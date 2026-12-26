@@ -3448,5 +3448,12 @@
   "Unstage all": "すべてステージを解除",
   "Open in File Explorer": "ファイルエクスプローラーで開く",
   "Staged changes of these files are lost too: {}": "これらのファイルのステージ済みの変更も失われます: {}",
-  "Staged changes are kept.": "ステージ済みの変更は残ります。"
+  "Staged changes are kept.": "ステージ済みの変更は残ります。",
+  "Project Settings": "プロジェクトの設定",
+  "Hide from Sidebar": "サイドバーから隠す",
+  "Open Project in New Window": "プロジェクトを新しいウィンドウで開く",
+  "{} hidden": "{} を隠しました",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "ターミナルとエージェントは動き続けます。一覧の下の「隠したプロジェクト」からまた表示できます。",
+  "{} was removed from orcxide.": "{} は orcxide から削除されています。",
+  "Hidden projects ({})": "隠したプロジェクト ({})"
 }

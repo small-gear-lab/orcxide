@@ -107,6 +107,10 @@ pub(super) struct Sidebar {
     /// The repositories under a folder, to choose which are added.
     pub(super) review: Option<Review>,
     pub(super) hidden: bool,
+    /// The project that was hidden last, while its notice is shown.
+    pub(super) hid: Option<super::hidden_projects::Hid>,
+    /// The list of hidden projects is unfolded.
+    pub(super) hidden_open: bool,
     /// What the right sidebar showed before it was hidden.
     pub(super) side_was: Option<super::side::Side>,
     /// What waits in the field of a chat that is not shown, by the pane of its agent.
@@ -1226,6 +1230,8 @@ impl Workbench {
                         cx,
                     ),
                 )
+                .children(self.hidden_notice(cx))
+                .children(self.hidden_projects(cx))
                 .children(
                     self.sidebar
                         .busy
@@ -1451,7 +1457,9 @@ impl Workbench {
             )
             .children(project.problem.clone());
         self.draggable_project(row, &project.repository.path, cx)
-            .context_menu(move |menu, _, _| Self::project_menu(&workbench, &path, folder, menu))
+            .context_menu(move |menu, window, cx| {
+                Self::project_menu(&workbench, &path, folder, menu, window, cx)
+            })
             .into_any_element()
     }
 }
@@ -1541,7 +1549,7 @@ pub(super) fn badge(name: &str) -> Div {
 }
 
 /// The badge of a project, in the color that it was given.
-fn project_badge(number: usize, repository: &orcxide_core::Repository) -> Div {
+pub(super) fn project_badge(number: usize, repository: &orcxide_core::Repository) -> Div {
     let color = repository.settings.color.as_deref();
     let color = color.and_then(|color| u32::from_str_radix(color.strip_prefix('#')?, 16).ok());
     badge(&repository.name).when_some(color, |badge, color| {

@@ -2569,6 +2569,11 @@ Settings, where it is shown again, and what runs in it keeps running.
 Not as in Orca yet: icons and emoji of a project, hiding it from the pickers too, its GitHub account, following a
 fork, the command for a GitHub issue, the default Jira project, the trust of agents, and its browser profile.
 
+As in Orca, the menu of a project hides it, a notice at the foot of the sidebar offers to undo that, and the folded list
+"Hidden projects" under the sidebar brings each back, also into a filter of projects (#633). There are no toasts, so the
+notice stays until it is closed. "Open Project in New Window" moves the workspaces this window has open of the project,
+or its primary checkout: a window holds workspaces here, not projects, so a worktree made later stays in the main one.
+
 ## A workspace references several issues and reviews (#578)
 
 - The `reference` commands and the reading of addresses are ported from Orca. The list is `links` in the details of a

@@ -3449,5 +3449,12 @@
   "Unstage all": "Tümünü stage'den çıkar",
   "Open in File Explorer": "Dosya Gezgini'nde Aç",
   "Staged changes of these files are lost too: {}": "Bu dosyaların hazırlanan değişiklikleri de kaybolacak: {}",
-  "Staged changes are kept.": "Hazırlanan değişiklikler korunur."
+  "Staged changes are kept.": "Hazırlanan değişiklikler korunur.",
+  "Project Settings": "Proje ayarları",
+  "Hide from Sidebar": "Kenar çubuğundan gizle",
+  "Open Project in New Window": "Projeyi yeni pencerede aç",
+  "{} hidden": "{} gizlendi",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "Terminalleri ve ajanları çalışmaya devam eder. Listenin altındaki Gizli projeler bölümünden yeniden gösterin.",
+  "{} was removed from orcxide.": "{} orcxide’den kaldırıldı.",
+  "Hidden projects ({})": "Gizli projeler ({})"
 }

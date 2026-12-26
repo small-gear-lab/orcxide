@@ -26,6 +26,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::project_env::EnvRows;
 use super::project_secrets::Secrets;
+use super::settings::Section;
 use crate::backend::Change;
 use crate::i18n::tr;
 
@@ -187,6 +188,17 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The settings of the project, from its menu in the sidebar.
+    pub(super) fn open_project_settings(
+        &mut self,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_settings_at(Section::Projects, window, cx);
+        self.edit_project(repository, window, cx);
+    }
+
     fn listed(&self, repository: &PathBuf) -> Option<&Project> {
         let projects = self.sidebar.projects.iter();
         projects
@@ -215,6 +227,11 @@ impl Workbench {
             let value = input.read(cx).value().trim().to_owned();
             (!value.is_empty()).then_some(value)
         };
+        // It was hidden when it was first said, not at each save since.
+        let hidden_at = match listed.map(|p| &p.repository.settings) {
+            Some(kept) if kept.hidden => kept.hidden_at,
+            _ => super::now(),
+        };
         let settings = RepositorySettings {
             base: Some(text(&form.base)).filter(|base| !base.is_empty()),
             location: Some(text(&form.location))
@@ -230,6 +247,7 @@ impl Workbench {
             agents_ask: form.agents_ask,
             color: form.color,
             hidden: form.hidden,
+            hidden_at: if form.hidden { hidden_at } else { 0 },
         };
         let change = Change::Configure {
             repository: form.repository,

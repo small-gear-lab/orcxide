@@ -817,6 +817,112 @@ impl Workbench {
         Self::destination_entries(workbench, moved, destinations, menu, window, cx)
     }
 
+    /// The entries of the menu of a project for windows: its workspaces go to one of their own, or come back.
+    pub(super) fn project_window_entries(
+        workbench: &WeakEntity<Self>,
+        repository: &Path,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        let paths = this.paths_of(repository);
+        let away: Vec<Other> = paths
+            .iter()
+            .filter_map(|path| this.elsewhere(path, cx))
+            .collect();
+        // All of it that is open is in other windows.
+        if !away.is_empty() && !paths.iter().any(|path| this.holds(Some(path))) {
+            let path = paths
+                .iter()
+                .find(|p| this.elsewhere(p, cx).is_some())
+                .cloned();
+            let menu =
+                menu.separator()
+                    .item(entry(workbench, "Show Window", move |this, window, cx| {
+                        if let Some(path) = path.clone() {
+                            this.show_workspace(Some(path), window, cx);
+                        }
+                    }));
+            if this.is_secondary() {
+                return menu;
+            }
+            let at = repository.to_owned();
+            return menu.item(entry(
+                workbench,
+                "Move to Main Window",
+                move |this, _, cx| this.bring_project_back(&at, cx),
+            ));
+        }
+        let at = repository.to_owned();
+        let menu = menu.separator().item(entry(
+            workbench,
+            "Open Project in New Window",
+            move |this, window, cx| this.open_project_window(&at, window, cx),
+        ));
+        let destinations = this.destinations(cx);
+        let held: Vec<Option<PathBuf>> = paths
+            .into_iter()
+            .filter(|path| this.holds(Some(path)))
+            .map(Some)
+            .collect();
+        if held.is_empty() {
+            return menu;
+        }
+        Self::destination_entries(
+            workbench,
+            Moved::Workspaces(held),
+            destinations,
+            menu,
+            window,
+            cx,
+        )
+    }
+
+    fn paths_of(&self, repository: &Path) -> Vec<PathBuf> {
+        let projects = self.sidebar.projects.iter();
+        projects
+            .filter(|p| p.repository.path == repository)
+            .flat_map(|p| p.worktrees.iter().map(|w| w.path.clone()))
+            .collect()
+    }
+
+    /// Move what this window has open of the project to a new one; without anything open, its primary checkout.
+    pub(super) fn open_project_window(
+        &mut self,
+        repository: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let paths = self.paths_of(repository);
+        let mut held: Vec<Option<PathBuf>> = paths
+            .iter()
+            .filter(|path| self.holds(Some(path)))
+            .cloned()
+            .map(Some)
+            .collect();
+        if held.is_empty() {
+            let Some(primary) = paths.into_iter().next() else {
+                return;
+            };
+            self.show_workspace(Some(primary.clone()), window, cx);
+            held.push(Some(primary));
+        }
+        self.move_to_window(Moved::Workspaces(held), Destination::New, cx);
+    }
+
+    /// Have the other windows give the workspaces of the project back to this one, the main one.
+    fn bring_project_back(&self, repository: &Path, cx: &mut Context<Self>) {
+        for path in self.paths_of(repository) {
+            if let Some(other) = self.elsewhere(&path, cx) {
+                self.bring_back(other.number, path, cx);
+            }
+        }
+    }
+
     /// The entries of the menu of a tab that move it to another window.
     pub(super) fn moved_entries(
         workbench: &WeakEntity<Self>,

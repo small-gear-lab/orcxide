@@ -3449,5 +3449,12 @@
   "Unstage all": "Remover tudo do stage",
   "Open in File Explorer": "Abrir no Explorador de Arquivos",
   "Staged changes of these files are lost too: {}": "As alterações preparadas destes arquivos também serão perdidas: {}",
-  "Staged changes are kept.": "As alterações preparadas são mantidas."
+  "Staged changes are kept.": "As alterações preparadas são mantidas.",
+  "Project Settings": "Configurações do projeto",
+  "Hide from Sidebar": "Ocultar da barra lateral",
+  "Open Project in New Window": "Abrir projeto em nova janela",
+  "{} hidden": "{} ocultado",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "Os terminais e agentes continuam em execução. Mostre-o novamente em Projetos ocultos, abaixo da lista.",
+  "{} was removed from orcxide.": "{} foi removido do orcxide.",
+  "Hidden projects ({})": "Projetos ocultos ({})"
 }

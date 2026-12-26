@@ -105,6 +105,7 @@ mod frame;
 mod gitlab_page;
 mod guide;
 mod handoff;
+mod hidden_projects;
 mod hosts;
 mod integrations;
 mod jump;

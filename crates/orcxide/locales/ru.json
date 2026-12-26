@@ -3449,5 +3449,12 @@
   "Unstage all": "Убрать всё из индекса",
   "Open in File Explorer": "Открыть в проводнике",
   "Staged changes of these files are lost too: {}": "Подготовленные изменения этих файлов тоже будут потеряны: {}",
-  "Staged changes are kept.": "Подготовленные изменения сохранятся."
+  "Staged changes are kept.": "Подготовленные изменения сохранятся.",
+  "Project Settings": "Настройки проекта",
+  "Hide from Sidebar": "Скрыть из боковой панели",
+  "Open Project in New Window": "Открыть проект в новом окне",
+  "{} hidden": "{} скрыт",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "Его терминалы и агенты продолжают работать. Вернуть его можно в разделе скрытых проектов под списком.",
+  "{} was removed from orcxide.": "{} удалён из orcxide.",
+  "Hidden projects ({})": "Скрытые проекты ({})"
 }

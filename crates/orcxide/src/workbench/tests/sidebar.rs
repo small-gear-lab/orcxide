@@ -141,3 +141,52 @@ fn removing_a_project_names_its_terminals_and_closes_them(cx: &mut TestAppContex
     assert_eq!(open_tabs(&view, &topic, cx), 0);
     assert!(topic.is_dir() && scratch.repository.is_dir());
 }
+
+#[gpui_kit::test]
+fn a_hidden_project_leaves_the_sidebar_and_is_brought_back(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("hide-project", &[]);
+    let (view, cx) = scratch.window(cx);
+    let hide = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.set_project_hidden(&scratch.repository, true, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let hidden = || scratch.projects.list().remove(0).repository.settings.hidden;
+    hide(cx);
+    assert!(hidden());
+    click_selector("undo-hiding", cx);
+    cx.run_until_parked();
+    assert!(!hidden());
+
+    hide(cx);
+    click_selector("hidden-projects-fold", cx);
+    cx.run_until_parked();
+    click_selector("show-project-0", cx);
+    cx.run_until_parked();
+    assert!(!hidden());
+    assert!(cx.debug_bounds("hidden-projects-fold").is_none());
+    assert!(cx.debug_bounds("undo-hiding").is_none());
+}
+
+#[gpui_kit::test]
+fn a_project_is_opened_in_a_window_of_its_own(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("project-window", &["topic"]);
+    let topic = scratch.worktree("topic");
+    let (view, cx) = scratch.window(cx);
+    show(&view, &topic, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.open_project_window(&scratch.repository, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(open_tabs(&view, &topic, cx), 0);
+    cx.read_entity(&view, |this, cx| {
+        let others = this.other_windows(cx);
+        assert_eq!(others.len(), 1);
+        assert!(others[0].workbench.read(cx).holds(Some(&topic)));
+    });
+}

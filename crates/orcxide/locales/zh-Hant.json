@@ -3449,5 +3449,12 @@
   "Unstage all": "全部取消暫存",
   "Open in File Explorer": "在檔案總管中開啟",
   "Staged changes of these files are lost too: {}": "這些檔案已暫存的變更也會遺失：{}",
-  "Staged changes are kept.": "已暫存的變更會保留。"
+  "Staged changes are kept.": "已暫存的變更會保留。",
+  "Project Settings": "專案設定",
+  "Hide from Sidebar": "從側邊欄隱藏",
+  "Open Project in New Window": "在新視窗中開啟專案",
+  "{} hidden": "已隱藏 {}",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "其終端機和代理會繼續執行。可在清單下方的「隱藏的專案」中重新顯示。",
+  "{} was removed from orcxide.": "{} 已從 orcxide 中移除。",
+  "Hidden projects ({})": "隱藏的專案 ({})"
 }

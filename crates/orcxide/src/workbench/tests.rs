@@ -5248,8 +5248,9 @@ fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(made.exists());
 
-    // Forgetting the project is asked about, and only then done. New Workspace, File Manager, Copy Path, Remove.
-    menu_of("project-0", "down down down enter", cx);
+    // Forgetting the project is asked about, and only then done. New Workspace, Project Settings, File Manager, Copy Path, New Window,
+    // Hide, Remove.
+    menu_of("project-0", "down down down down enter", cx);
     assert_eq!(copied(cx), Some(repository.display().to_string()));
     menu_of("project-0", "up enter", cx);
     assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Remove repo?")));

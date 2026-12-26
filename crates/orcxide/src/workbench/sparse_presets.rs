@@ -56,7 +56,7 @@ fn link(id: impl Into<ElementId>, name: String, label: &'static str) -> Stateful
 }
 
 impl Workbench {
-    fn project_at(&self, repository: &Path) -> Option<&Project> {
+    pub(super) fn project_at(&self, repository: &Path) -> Option<&Project> {
         let mut projects = self.sidebar.projects.iter();
         projects.find(|p| p.repository.path == repository)
     }

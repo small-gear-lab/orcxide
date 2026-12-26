@@ -3449,5 +3449,12 @@
   "Unstage all": "Alle Vormerkungen aufheben",
   "Open in File Explorer": "In File Explorer öffnen",
   "Staged changes of these files are lost too: {}": "Auch die vorgemerkten Änderungen dieser Dateien gehen verloren: {}",
-  "Staged changes are kept.": "Vorgemerkte Änderungen bleiben erhalten."
+  "Staged changes are kept.": "Vorgemerkte Änderungen bleiben erhalten.",
+  "Project Settings": "Projekteinstellungen",
+  "Hide from Sidebar": "In Seitenleiste ausblenden",
+  "Open Project in New Window": "Projekt in neuem Fenster öffnen",
+  "{} hidden": "{} ausgeblendet",
+  "Its terminals and agents keep running. Show it again from Hidden projects below the list.": "Seine Terminals und Agenten laufen weiter. Unter „Ausgeblendete Projekte“ unter der Liste wieder einblenden.",
+  "{} was removed from orcxide.": "{} wurde aus orcxide entfernt.",
+  "Hidden projects ({})": "Ausgeblendete Projekte ({})"
 }

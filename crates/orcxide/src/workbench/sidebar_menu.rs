@@ -280,6 +280,8 @@ impl Workbench {
         repository: &Path,
         folder: bool,
         menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
         let mut menu = menu;
         if !folder {
@@ -301,10 +303,20 @@ impl Workbench {
             cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
         });
         let at = repository.to_owned();
+        let settings = entry(workbench, "Project Settings", move |this, window, cx| {
+            this.open_project_settings(at.clone(), window, cx);
+        });
+        let at = repository.to_owned();
+        let hide = entry(workbench, "Hide from Sidebar", move |this, window, cx| {
+            this.set_project_hidden(&at, true, window, cx);
+        });
+        let at = repository.to_owned();
         let remove = entry(workbench, "Remove Project", move |this, window, cx| {
             this.ask_to_remove_project(at.clone(), window, cx);
         });
-        menu.item(manager).item(copy).separator().item(remove)
+        let menu = menu.item(settings).item(manager).item(copy);
+        let menu = Self::project_window_entries(workbench, repository, menu, window, cx);
+        menu.separator().item(hide).item(remove)
     }
 
     /// Change what the user says about a workspace.

@@ -62,6 +62,8 @@ pub struct RepositorySettings {
     pub color: Option<String>,
     /// Left out of the sidebar; what runs in it keeps running.
     pub hidden: bool,
+    /// When it was hidden, in seconds since 1970: the last hidden one is listed first among the hidden.
+    pub hidden_at: u64,
 }
 
 impl RepositorySettings {
@@ -92,6 +94,7 @@ impl RepositorySettings {
                 digits.is_some_and(|d| d.len() == 6 && d.chars().all(|c| c.is_ascii_hexdigit()))
             }),
             hidden: self.hidden,
+            hidden_at: if self.hidden { self.hidden_at } else { 0 },
         }
     }
 }
