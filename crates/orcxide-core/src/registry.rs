@@ -51,6 +51,8 @@ pub struct RepositorySettings {
     /// Run when a worktree is made, and before one is removed, where `orca.yaml` has no such script.
     pub setup: Option<String>,
     pub archive: Option<String>,
+    /// A file of the project whose words the chats of a bot bound to it are told; a path from its root.
+    pub instructions: Option<String>,
     pub setup_run: SetupRun,
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
     pub env: BTreeMap<String, String>,
@@ -83,6 +85,7 @@ impl RepositorySettings {
             location: self.location.filter(|path| !path.as_os_str().is_empty()),
             setup: text(self.setup),
             archive: text(self.archive),
+            instructions: text(self.instructions),
             setup_run: self.setup_run,
             env: self
                 .env

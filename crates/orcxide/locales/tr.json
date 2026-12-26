@@ -3618,5 +3618,7 @@
   "URL": "URL",
   "sample": "örnek",
   "Standard Webhooks": "Standard Webhooks",
-  "Allow this bot to use this project secret during owner-approved runs.": "Bot sahibinin onayladığı çalıştırmalarda bu botun bu proje gizli bilgisini kullanmasına izin verin."
+  "Allow this bot to use this project secret during owner-approved runs.": "Bot sahibinin onayladığı çalıştırmalarda bu botun bu proje gizli bilgisini kullanmasına izin verin.",
+  "Bot instructions file": "Bot talimat dosyası",
+  "A file of this project that the bots bound to it are told. A path from the project root.": "Bu projeye bağlı botlara aktarılan bir proje dosyası. Proje kökünden bir yol."
 }

@@ -3618,5 +3618,7 @@
   "Webhooks": "Webhooks",
   "sample": "prueba",
   "Standard Webhooks": "Standard Webhooks",
-  "Allow this bot to use this project secret during owner-approved runs.": "Permitir que este bot use este secreto del proyecto en ejecuciones aprobadas por el propietario del bot."
+  "Allow this bot to use this project secret during owner-approved runs.": "Permitir que este bot use este secreto del proyecto en ejecuciones aprobadas por el propietario del bot.",
+  "Bot instructions file": "Archivo de instrucciones para bots",
+  "A file of this project that the bots bound to it are told. A path from the project root.": "Un archivo de este proyecto que se comunica a los bots vinculados a él. Una ruta desde la raíz del proyecto."
 }

@@ -3335,5 +3335,8 @@ grant back. They are given to a chat that the owner starts, from the window or w
 runs unattended (automations) or to a chat that a bot starts; Orca has the switches and the rule ("owner-approved runs")
 but, at 2d3012bf3, no run that passes them. The client only names the project and the granted secrets to the daemon,
 which reads the values when it starts the terminal, so none is kept in a layout or sent by a client. This keeps a
-secret from being handed over by mistake, not from an agent that runs as the user. Not built: the project's own
-instructions file (Orca's `instructionsPath` has no setting of its own either).
+secret from being handed over by mistake, not from an agent that runs as the user.
+
+The project's instructions file (Orca's `instructionsPath`) is a setting of the project, "Bot instructions file", which
+Orca has no field for on a screen. As in Orca it is a path from the project root, at most 32,768 bytes of it are told,
+and nothing is told when it is a link, leads out of the project or is not a plain file.

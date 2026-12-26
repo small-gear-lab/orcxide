@@ -499,12 +499,24 @@ pub fn is_bot_opening(title: &str, home: &Path) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bots {
     root: PathBuf,
+    /// The registry of the projects, for what a bound bot is told of its project.
+    registry: Option<PathBuf>,
 }
 
 impl Bots {
     #[must_use]
     pub const fn new(root: PathBuf) -> Self {
-        Self { root }
+        Self {
+            root,
+            registry: None,
+        }
+    }
+
+    /// Read the settings of the projects from the registry at `file`.
+    #[must_use]
+    pub fn with_registry(mut self, file: PathBuf) -> Self {
+        self.registry = Some(file);
+        self
     }
 
     /// The folder a bot's home would be: one plain name in the folder of the bots.
@@ -942,6 +954,11 @@ impl Bots {
     pub fn write_preamble(&self, bot: &Bot) -> Result<PathBuf, BotError> {
         let read = |file: &str| fs::read_to_string(bot.home.join(file)).unwrap_or_default();
         let mut text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"));
+        if let Some(section) = self.project_instructions(bot) {
+            text.push('\n');
+            text.push_str(&section);
+            text.push('\n');
+        }
         let bound = bot.settings.project.as_deref();
         if let Some(section) = crate::bot_skills::linked_section(&bot.home, bound) {
             text.push('\n');
@@ -960,6 +977,17 @@ impl Bots {
         Ok(file)
     }
 
+    /// The words of the instructions file that the bound project names, fenced.
+    fn project_instructions(&self, bot: &Bot) -> Option<String> {
+        let project = bot.settings.project.as_deref()?;
+        let registry = crate::Registry::load(self.registry.clone()?).ok()?;
+        let named = registry.settings(project).instructions?;
+        let words = bounded_instructions(project, Path::new(&named))?;
+        Some(format!(
+            "### Project Instructions (`{named}`)\n<project-instructions>\n{words}\n</project-instructions>"
+        ))
+    }
+
     /// Write the preamble of `bot` again, when a chat had one written.
     ///
     /// # Errors
@@ -971,6 +999,33 @@ impl Bots {
         }
         Ok(())
     }
+}
+
+/// The largest part of an instructions file that is told, as in Orca.
+const INSTRUCTION_BYTES: u64 = 32_768;
+
+/// The text of the file at `named` under `root`: a plain file that is inside it, never through a link.
+fn bounded_instructions(root: &Path, named: &Path) -> Option<String> {
+    if named.is_absolute() {
+        return None;
+    }
+    let root = root.canonicalize().ok()?;
+    let file = root.join(named);
+    if !file.symlink_metadata().ok()?.is_file() {
+        return None;
+    }
+    let file = file.canonicalize().ok()?;
+    if !file.starts_with(&root) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    let opened = fs::File::open(file).ok()?;
+    opened
+        .take(INSTRUCTION_BYTES)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let words = String::from_utf8_lossy(&bytes).trim().to_owned();
+    (!words.is_empty()).then_some(words)
 }
 
 fn write_new(file: &Path, text: &str) -> Result<(), BotError> {
@@ -996,6 +1051,25 @@ fn write_guides(home: &Path, name: &str) -> Result<(), BotError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instructions_are_read_only_from_a_plain_file_inside_the_project() {
+        let root = std::env::temp_dir().join(format!("orcxide-told-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let project = root.join("app");
+        fs::create_dir_all(project.join("docs")).expect("folders");
+        fs::write(root.join("outside.md"), "secret").expect("written");
+        fs::write(project.join("docs/bot.md"), "  Ask before a deploy.\n").expect("written");
+        std::os::unix::fs::symlink(root.join("outside.md"), project.join("link.md"))
+            .expect("linked");
+        std::os::unix::fs::symlink(&root, project.join("up")).expect("linked");
+        let read = |named: &str| bounded_instructions(&project, Path::new(named));
+        assert_eq!(read("docs/bot.md").as_deref(), Some("Ask before a deploy."));
+        for refused in ["link.md", "../outside.md", "up/outside.md", "docs", "no.md"] {
+            assert_eq!(read(refused), None, "{refused}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn the_fold_of_the_section_is_kept() {
@@ -1211,6 +1285,29 @@ mod tests {
         let told = read(bots.write_preamble(&bot).expect("written"));
         assert!(told.contains("## Bound Project"), "{told}");
         assert!(told.contains("- **api** at `/srv/code/api`"), "{told}");
+        let project = root.join("app");
+        fs::create_dir_all(&project).expect("folder");
+        fs::write(project.join("BOT.md"), "Ask before a deploy.\n").expect("written");
+        let registry = root.join("registry.json");
+        let mut known = crate::Registry::load(registry.clone()).expect("read");
+        let added = known.add(&project).expect("added");
+        let named = crate::RepositorySettings {
+            instructions: Some("BOT.md".to_owned()),
+            ..Default::default()
+        };
+        known.configure(&added.path, "", named).expect("set");
+        let mut settings = bot.settings;
+        settings.project = Some(added.path);
+        bots.change("scout", "", settings).expect("changed");
+        let bots = bots.with_registry(registry);
+        let bot = bots.get("scout").expect("read");
+        let told = read(bots.write_preamble(&bot).expect("written"));
+        assert!(
+            told.contains(
+                "### Project Instructions (`BOT.md`)\n<project-instructions>\nAsk before a deploy."
+            ),
+            "{told}"
+        );
         drop(fs::remove_dir_all(root));
     }
 

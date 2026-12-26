@@ -3618,5 +3618,7 @@
   "URL": "URL",
   "sample": "пробный",
   "Standard Webhooks": "Standard Webhooks",
-  "Allow this bot to use this project secret during owner-approved runs.": "Если включено, этот bot может использовать этот секрет проекта в запусках, одобренных владельцем."
+  "Allow this bot to use this project secret during owner-approved runs.": "Если включено, этот bot может использовать этот секрет проекта в запусках, одобренных владельцем.",
+  "Bot instructions file": "Файл инструкций для ботов",
+  "A file of this project that the bots bound to it are told. A path from the project root.": "Файл этого проекта, содержимое которого сообщается привязанным к нему ботам. Путь от корня проекта."
 }

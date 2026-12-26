@@ -37,6 +37,7 @@ pub(super) struct Form {
     pub(super) name: Entity<InputState>,
     pub(super) base: Entity<InputState>,
     pub(super) location: Entity<InputState>,
+    pub(super) instructions: Entity<InputState>,
     pub(super) setup: Entity<TextareaState>,
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
@@ -100,6 +101,7 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
     [
         ("Default worktree base", settings.base.clone()),
         ("Worktree location", location),
+        ("Bot instructions file", settings.instructions.clone()),
         ("Setup script", settings.setup.clone()),
         ("Archive script", settings.archive.clone()),
         ("When to run", run.map(|r| tr(r.1).to_owned())),
@@ -148,6 +150,7 @@ impl Workbench {
         let base = line(settings.base.unwrap_or_default(), "origin/main");
         let location = settings.location.map(|p| p.display().to_string());
         let location = line(location.unwrap_or_default(), "");
+        let instructions = line(settings.instructions.unwrap_or_default(), "docs/bot.md");
         let mut script = |value: Option<String>| {
             cx.new(|cx| {
                 TextareaState::new(window, cx)
@@ -182,6 +185,7 @@ impl Workbench {
             name,
             base,
             location,
+            instructions,
             setup,
             archive,
             setup_run: settings.setup_run,
@@ -247,6 +251,7 @@ impl Workbench {
             location: Some(text(&form.location))
                 .filter(|location| !location.is_empty())
                 .map(PathBuf::from),
+            instructions: Some(text(&form.instructions)).filter(|file| !file.is_empty()),
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
@@ -491,6 +496,11 @@ impl Workbench {
                     "Project-specific directory for new worktrees. Relative paths resolve from this project root.",
                 ))
                 .child(Input::new(&form.location))
+                .child(titled(
+                    "Bot instructions file",
+                    "A file of this project that the bots bound to it are told. A path from the project root.",
+                ))
+                .child(Input::new(&form.instructions))
                 .child(titled(
                     "Worktree hooks",
                     "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.",

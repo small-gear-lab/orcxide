@@ -3618,5 +3618,7 @@
   "URL": "URL",
   "sample": "示例",
   "Standard Webhooks": "Standard Webhooks",
-  "Allow this bot to use this project secret during owner-approved runs.": "允许此 bot 在所有者批准的运行中使用此项目密钥。"
+  "Allow this bot to use this project secret during owner-approved runs.": "允许此 bot 在所有者批准的运行中使用此项目密钥。",
+  "Bot instructions file": "机器人指示文件",
+  "A file of this project that the bots bound to it are told. A path from the project root.": "告知绑定到此项目的机器人的项目文件。相对项目根目录的路径。"
 }

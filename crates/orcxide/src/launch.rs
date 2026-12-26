@@ -157,7 +157,13 @@ pub fn bots_of_user() -> Option<Bots> {
     };
     variable("XDG_DATA_HOME")
         .or_else(|| variable("HOME").map(|home| home.join(".local/share")))
-        .map(|data| Bots::new(data.join("orcxide/bots")))
+        .map(|data| {
+            let bots = Bots::new(data.join("orcxide/bots"));
+            match orcxide_core::Places::of_user() {
+                Some(places) => bots.with_registry(places.registry),
+                None => bots,
+            }
+        })
 }
 
 /// Give a launch in the home of `bot` what the bot is told in every chat, and to a new chat the model of the bot.

@@ -3618,5 +3618,7 @@
   "URL": "URL",
   "sample": "샘플",
   "Standard Webhooks": "Standard Webhooks",
-  "Allow this bot to use this project secret during owner-approved runs.": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다."
+  "Allow this bot to use this project secret during owner-approved runs.": "봇 소유자가 승인한 실행에서 이 봇이 이 프로젝트 시크릿을 사용할 수 있게 합니다.",
+  "Bot instructions file": "봇 지침 파일",
+  "A file of this project that the bots bound to it are told. A path from the project root.": "이 프로젝트에 연결된 봇에게 알려 주는 파일입니다. 프로젝트 루트 기준 경로입니다."
 }
