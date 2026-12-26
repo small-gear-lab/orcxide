@@ -8,7 +8,7 @@ use gpui_kit::*;
 use std::rc::Rc;
 
 use orcxide_core::{BranchPrefix, Scope};
-use orcxide_terminal::SpawnOptions;
+use orcxide_terminal::{Rgb, SpawnOptions};
 
 use super::Workbench;
 use super::floating::Floating;
@@ -52,14 +52,21 @@ pub(super) struct Prefs {
     /// The pictures of files and folders of a plugin, when one is chosen.
     pub(super) icons: Option<Rc<IconTheme>>,
     pub(super) chat: ChatConfig,
+    /// The color and the strength of the tint of the left sidebar; none for the usual one.
+    pub(super) tint: Option<(Rgb, f32)>,
 }
 
 /// The buttons of the rail that are not wanted.
 #[derive(Debug, Clone, Copy, Default)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub(super) struct Hidden {
     pub(super) tasks: bool,
     pub(super) automations: bool,
     pub(super) status_bar: bool,
+    pub(super) status_ssh: bool,
+    pub(super) status_resources: bool,
+    pub(super) status_ports: bool,
 }
 
 impl Prefs {
@@ -132,7 +139,11 @@ impl Workbench {
             tasks: !config.appearance.show_tasks_button,
             automations: !config.appearance.show_automations_button,
             status_bar: !config.appearance.show_status_bar,
+            status_ssh: !config.appearance.status_bar_ssh,
+            status_resources: !config.appearance.status_bar_resources,
+            status_ports: !config.appearance.status_bar_ports,
         };
+        self.prefs.tint = config.appearance.sidebar_tint();
         self.prefs.icons = config
             .icon_theme
             .as_deref()

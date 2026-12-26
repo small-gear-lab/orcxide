@@ -3780,5 +3780,19 @@
   "Start with options…": "設定して始める…",
   "New agent": "新しいエージェント",
   "First prompt": "最初のプロンプト",
-  "Set by your Arguments": "引数で指定されている"
+  "Set by your Arguments": "引数で指定されている",
+  "Sidebar appearance": "サイドバーの外観",
+  "Tinted": "色付き",
+  "Default": "既定",
+  "The background of the left sidebar.": "左サイドバーの背景です。",
+  "Sidebar tint": "サイドバーの色合い",
+  "Color added to the sidebar background.": "サイドバーの背景に加える色。",
+  "Tint strength": "色合いの強さ",
+  "Adjust the sidebar tint intensity.": "サイドバーに加える色の強さを調整します。",
+  "Remote hosts": "リモートホスト",
+  "Connection status for SSH hosts.": "SSH ホストの接続状態です。",
+  "Resource manager": "リソースマネージャー",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "リソースマネージャーを開き、CPU、メモリ、セッションの確認やデーモン操作、ディスクスキャンを行います。",
+  "See workspace ports and external listeners.": "ワークスペースのポートと外部リスナーを確認します。",
+  "Git Blame": "Git Blame"
 }

@@ -3781,5 +3781,19 @@
   "Start with options…": "按选项启动…",
   "New agent": "新建代理",
   "First prompt": "首个提示词",
-  "Set by your Arguments": "由你的参数指定"
+  "Set by your Arguments": "由你的参数指定",
+  "Sidebar appearance": "侧边栏外观",
+  "Tinted": "色调",
+  "Default": "默认",
+  "The background of the left sidebar.": "左侧边栏的背景。",
+  "Sidebar tint": "边栏色调",
+  "Color added to the sidebar background.": "添加到侧边栏背景的颜色。",
+  "Tint strength": "色调强度",
+  "Adjust the sidebar tint intensity.": "调整侧边栏着色强度。",
+  "Remote hosts": "远程主机",
+  "Connection status for SSH hosts.": "SSH 主机的连接状态。",
+  "Resource manager": "资源管理器",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "打开资源管理器，查看 CPU、内存、会话、守护进程控制和磁盘扫描。",
+  "See workspace ports and external listeners.": "查看工作区端口和外部监听器。",
+  "Git Blame": "Git Blame"
 }

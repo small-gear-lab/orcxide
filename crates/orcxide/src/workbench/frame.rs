@@ -363,8 +363,14 @@ impl Workbench {
                     .children(self.floating_status(cx))
                     .children(self.blame_segment())
                     .child(self.keep_awake_segment(cx))
-                    .children(self.hosts_segment(cx))
-                    .child(self.terminals_segment(cx))
+                    .children(
+                        (!self.prefs.hidden.status_ssh)
+                            .then(|| self.hosts_segment(cx))
+                            .flatten(),
+                    )
+                    .children(
+                        (!self.prefs.hidden.status_resources).then(|| self.terminals_segment(cx)),
+                    )
                     .child(
                         div()
                             .id("status-activity")
@@ -374,7 +380,7 @@ impl Workbench {
                                 window.dispatch_action(Box::new(ShowActivity), cx);
                             }),
                     )
-                    .child(
+                    .children((!self.prefs.hidden.status_ports).then(|| {
                         div()
                             .id("status-ports")
                             .flex()
@@ -393,8 +399,8 @@ impl Workbench {
                             })
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_ports_card(window, cx);
-                            })),
-                    ),
+                            }))
+                    })),
             )
             .context_menu(self.usage_menu(cx))
     }

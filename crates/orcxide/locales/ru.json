@@ -3781,5 +3781,19 @@
   "Start with options…": "Запустить с параметрами…",
   "New agent": "Новый агент",
   "First prompt": "Первый запрос",
-  "Set by your Arguments": "Задано вашими аргументами"
+  "Set by your Arguments": "Задано вашими аргументами",
+  "Sidebar appearance": "Оформление боковой панели",
+  "Tinted": "С оттенком",
+  "Default": "По умолчанию",
+  "The background of the left sidebar.": "Фон левой боковой панели.",
+  "Sidebar tint": "Оттенок боковой панели",
+  "Color added to the sidebar background.": "Цвет, добавляемый к фону боковой панели.",
+  "Tint strength": "Интенсивность оттенка",
+  "Adjust the sidebar tint intensity.": "Настройте интенсивность оттенка боковой панели.",
+  "Remote hosts": "Удалённые серверы",
+  "Connection status for SSH hosts.": "Состояние подключения к SSH-хостам.",
+  "Resource manager": "Диспетчер ресурсов",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Откройте диспетчер ресурсов для просмотра процессора, памяти и сессий, управления демоном и проверки диска.",
+  "See workspace ports and external listeners.": "Просмотр портов рабочего пространства и внешних слушающих процессов.",
+  "Git Blame": "Авторство строк Git"
 }

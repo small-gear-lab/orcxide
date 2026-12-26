@@ -11797,3 +11797,71 @@ fn a_project_is_pinned_its_columns_arranged_and_items_typed_and_added(cx: &mut T
     assert!(added.contains(r#""content":"C9""#), "{added}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn what_the_status_bar_shows_is_chosen_and_the_sidebar_is_tinted(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-status-items-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = workbench(cx);
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.put_setting(
+                "appearance.status_bar_ports",
+                Some(false.into()),
+                window,
+                cx,
+            );
+            workbench.put_setting(
+                "appearance.status_bar_resources",
+                Some(false.into()),
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("status-bar").is_some());
+    assert!(cx.debug_bounds("status-ports").is_none());
+    assert!(cx.debug_bounds("status-resources").is_none());
+    cx.read_entity(&view, |workbench, _| {
+        assert!(workbench.prefs.tint.is_none());
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.put_setting("appearance.status_bar_ports", Some(true.into()), window, cx);
+            workbench.put_setting(
+                "appearance.sidebar_appearance",
+                Some("tinted".into()),
+                window,
+                cx,
+            );
+            workbench.put_setting(
+                "appearance.sidebar_tint_strength",
+                Some(0.9.into()),
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("status-ports").is_some());
+    // A strength over the most counts as the most.
+    cx.read_entity(&view, |workbench, _| {
+        let (color, strength) = workbench.prefs.tint.expect("tinted");
+        assert_eq!(Some(color), orcxide_terminal::Rgb::parse("#18181b"));
+        assert!((strength - 0.35).abs() < 1e-6);
+    });
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(
+        written.contains("sidebar_appearance = \"tinted\""),
+        "{written}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

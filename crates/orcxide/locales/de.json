@@ -3781,5 +3781,19 @@
   "Start with options…": "Mit Optionen starten…",
   "New agent": "Neuer Agent",
   "First prompt": "Erster Prompt",
-  "Set by your Arguments": "Durch Ihre Argumente festgelegt"
+  "Set by your Arguments": "Durch Ihre Argumente festgelegt",
+  "Sidebar appearance": "Darstellung der Seitenleiste",
+  "Tinted": "Getönt",
+  "Default": "Standard",
+  "The background of the left sidebar.": "Der Hintergrund der linken Seitenleiste.",
+  "Sidebar tint": "Farbtönung der Seitenleiste",
+  "Color added to the sidebar background.": "Dem Hintergrund der Seitenleiste beigemischte Farbe.",
+  "Tint strength": "Stärke der Farbtönung",
+  "Adjust the sidebar tint intensity.": "Intensität der Seitenleisten-Tönung anpassen.",
+  "Remote hosts": "Remote-Hosts",
+  "Connection status for SSH hosts.": "Verbindungsstatus der SSH-Hosts.",
+  "Resource manager": "Ressourcenverwaltung",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "Öffne die Ressourcenverwaltung für CPU, Arbeitsspeicher, Sitzungen, Daemon-Steuerung und Speicherplatzanalysen.",
+  "See workspace ports and external listeners.": "Ports des Arbeitsbereichs und externe lauschende Dienste anzeigen.",
+  "Git Blame": "Git Blame"
 }

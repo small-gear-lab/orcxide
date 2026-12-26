@@ -278,6 +278,28 @@ impl Workbench {
             .filter(|&p| self.rates.installed(p))
             .map(|p| (p, p.chosen(self.rates.shown)))
             .collect();
+        let others = [
+            (
+                "Remote Hosts",
+                "appearance.status_bar_ssh",
+                !self.prefs.hidden.status_ssh,
+            ),
+            (
+                "Resource Manager",
+                "appearance.status_bar_resources",
+                !self.prefs.hidden.status_resources,
+            ),
+            (
+                "Ports",
+                "appearance.status_bar_ports",
+                !self.prefs.hidden.status_ports,
+            ),
+            (
+                "Git Blame",
+                "editor.status_bar_blame",
+                self.editing.config.status_bar_blame,
+            ),
+        ];
         move |mut menu, _, _| {
             for &(provider, shown) in &items {
                 let workbench = workbench.clone();
@@ -292,6 +314,16 @@ impl Workbench {
                     // The window may be gone by then.
                     let _ = workbench.update(cx, |this, cx| {
                         this.put_setting(provider.setting(), Some((!shown).into()), window, cx);
+                    });
+                }));
+            }
+            for &(label, key, shown) in &others {
+                let workbench = workbench.clone();
+                let item = PopupMenuItem::new(tr(label)).checked(shown);
+                menu = menu.item(item.on_click(move |_, window, cx| {
+                    // The window may be gone by then.
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.put_setting(key, Some((!shown).into()), window, cx);
                     });
                 }));
             }

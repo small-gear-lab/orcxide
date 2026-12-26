@@ -3546,3 +3546,12 @@ searched when a flag of `orca search` is given (`orcxide search --query TEXT`).
 "Start with options…" in the menu of new tabs asks for the agent, its model and effort, the permission and the first
 prompt. It offers first what the settings start the agent with, and changes nothing in them: a choice holds for the
 one session. Arguments of the user that name a model or an effort stand, and the dialog says so.
+
+## Appearance and general switches (#647)
+
+- "Sidebar appearance" has Orca's tint color and strength (`#18181b`, 0.08, at most 0.35), mixed into the background of
+  the window for the left sidebar only. Orca also takes the colors of rows and borders from the tint and offers the
+  setting only to who has it on already; here the rows keep the colors of the theme, and the setting is always offered.
+- What the status bar shows besides the usage of agents is chosen in Appearance and in the menu of the bar: remote
+  hosts, the Resource Manager, ports and git blame. The keep-awake switch and the button of the activity have no
+  switch, as Orca's bar has no such items.

@@ -10,7 +10,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
-use gpui_kit::{App, Font, FontFallbacks, Hsla, SharedString, Styled as _, px, rgb};
+use gpui_kit::{App, Font, FontFallbacks, Hsla, Rgba, SharedString, Styled as _, px, rgb};
 
 use crate::config::AppearanceConfig;
 use crate::plugins::{Mode, PluginTheme};
@@ -190,6 +190,23 @@ pub fn set_interface(cx: &mut App, appearance: &AppearanceConfig) {
     });
 }
 
+/// The background of a tinted left sidebar: the tint mixed into the background of the window, as Orca mixes it.
+pub fn tinted(tint: orcxide_terminal::Rgb, strength: f32, cx: &App) -> Hsla {
+    let under = Rgba::from(cx.theme().background);
+    mix(rgb(tint.to_u32()), strength, under).into()
+}
+
+/// `over` of one color and the rest of another, as `color-mix(in srgb, …)` does.
+fn mix(color: Rgba, over: f32, under: Rgba) -> Rgba {
+    let part = |a: f32, b: f32| a.mul_add(over, b * (1.0 - over));
+    Rgba {
+        r: part(color.r, under.r),
+        g: part(color.g, under.g),
+        b: part(color.b, under.b),
+        a: 1.0,
+    }
+}
+
 /// The color of a file with this status of git.
 pub fn git_color(status: char, cx: &App) -> Hsla {
     let (light, dark) = match status {
@@ -223,6 +240,12 @@ pub fn status_icon(status: Status, cx: &App) -> Icon {
 mod tests {
     use gpui_kit::TestAppContext;
     use gpui_kit::component::{Theme, ThemeMode};
+
+    #[test]
+    fn a_tint_is_mixed_into_the_background_by_its_strength() {
+        let mixed = super::mix(gpui_kit::rgb(0x00ff_0000), 0.25, gpui_kit::rgb(0x0000_00ff));
+        assert!((mixed.r - 0.25).abs() < 1e-6 && (mixed.b - 0.75).abs() < 1e-6);
+    }
 
     #[test]
     fn the_colors_of_a_plugin_stand_in_place_of_those_of_the_theme() {

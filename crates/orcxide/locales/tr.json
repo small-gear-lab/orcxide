@@ -3781,5 +3781,19 @@
   "Start with options…": "Seçeneklerle başlat…",
   "New agent": "Yeni ajan",
   "First prompt": "İlk istem",
-  "Set by your Arguments": "Argümanlarınızla belirlenmiş"
+  "Set by your Arguments": "Argümanlarınızla belirlenmiş",
+  "Sidebar appearance": "Kenar çubuğu görünümü",
+  "Tinted": "Renk Tonlu",
+  "Default": "Varsayılan",
+  "The background of the left sidebar.": "Sol kenar çubuğunun arka planı.",
+  "Sidebar tint": "Kenar Çubuğu Rengi",
+  "Color added to the sidebar background.": "Kenar çubuğu arka planına eklenen renk.",
+  "Tint strength": "Renk Yoğunluğu",
+  "Adjust the sidebar tint intensity.": "Kenar çubuğu renk tonunun yoğunluğunu ayarlayın.",
+  "Remote hosts": "Uzak ana makineler",
+  "Connection status for SSH hosts.": "SSH ana makinelerinin bağlantı durumu.",
+  "Resource manager": "Kaynak Yöneticisi",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "CPU, bellek, oturumlar, arka plan hizmeti kontrolleri ve disk taramaları için Kaynak Yöneticisini açın.",
+  "See workspace ports and external listeners.": "Çalışma alanı portlarını ve dış dinleyicileri görün.",
+  "Git Blame": "Git blame"
 }

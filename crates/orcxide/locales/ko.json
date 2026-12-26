@@ -3781,5 +3781,19 @@
   "Start with options…": "옵션을 정해 시작…",
   "New agent": "새 에이전트",
   "First prompt": "첫 프롬프트",
-  "Set by your Arguments": "인수에 지정됨"
+  "Set by your Arguments": "인수에 지정됨",
+  "Sidebar appearance": "사이드바 모양",
+  "Tinted": "색조 적용",
+  "Default": "기본값",
+  "The background of the left sidebar.": "왼쪽 사이드바의 배경입니다.",
+  "Sidebar tint": "사이드바 색조",
+  "Color added to the sidebar background.": "사이드바 배경에 추가할 색상입니다.",
+  "Tint strength": "색조 강도",
+  "Adjust the sidebar tint intensity.": "사이드바 색조 강도를 조절합니다.",
+  "Remote hosts": "원격 호스트",
+  "Connection status for SSH hosts.": "SSH 호스트의 연결 상태입니다.",
+  "Resource manager": "리소스 관리자",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "리소스 관리자에서 CPU, 메모리, 세션, 데몬 제어 및 디스크 스캔을 확인합니다.",
+  "See workspace ports and external listeners.": "워크스페이스 포트와 외부 리스너를 확인합니다.",
+  "Git Blame": "Git Blame"
 }

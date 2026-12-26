@@ -241,6 +241,16 @@ pub struct AppearanceConfig {
     pub show_automations_button: bool,
     /// The line at the foot of the window.
     pub show_status_bar: bool,
+    /// Whether the left sidebar has a tint of its own.
+    pub sidebar_appearance: SidebarAppearance,
+    /// The color that is mixed into the background of a tinted sidebar, as `#rrggbb`.
+    pub sidebar_tint_color: String,
+    /// How much of it, from 0 to [`SIDEBAR_TINT_MAX`].
+    pub sidebar_tint_strength: f32,
+    /// What the status bar shows besides the usage of agents.
+    pub status_bar_ssh: bool,
+    pub status_bar_resources: bool,
+    pub status_bar_ports: bool,
 }
 
 impl Default for AppearanceConfig {
@@ -252,7 +262,46 @@ impl Default for AppearanceConfig {
             show_tasks_button: true,
             show_automations_button: true,
             show_status_bar: true,
+            sidebar_appearance: SidebarAppearance::default(),
+            sidebar_tint_color: SIDEBAR_TINT.0.to_owned(),
+            sidebar_tint_strength: SIDEBAR_TINT.1,
+            status_bar_ssh: true,
+            status_bar_resources: true,
+            status_bar_ports: true,
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarAppearance {
+    #[default]
+    Default,
+    Tinted,
+}
+
+/// The color and the strength of the tint of the sidebar, and the strongest it gets, as Orca has them.
+// Ported from Orca (https://github.com/stablyai/orca), commit 544803b9c:
+//   src/shared/sidebar-list/appearance/left-sidebar-appearance.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+pub const SIDEBAR_TINT: (&str, f32) = ("#18181b", 0.08);
+pub const SIDEBAR_TINT_MAX: f32 = 0.35;
+
+impl AppearanceConfig {
+    /// The tint of a tinted sidebar: its color and how much of it. A color that is none counts as the usual one.
+    #[must_use]
+    pub fn sidebar_tint(&self) -> Option<(Rgb, f32)> {
+        if self.sidebar_appearance != SidebarAppearance::Tinted {
+            return None;
+        }
+        let color =
+            Rgb::parse(self.sidebar_tint_color.trim()).or_else(|| Rgb::parse(SIDEBAR_TINT.0))?;
+        let strength = if self.sidebar_tint_strength.is_finite() {
+            self.sidebar_tint_strength.clamp(0.0, SIDEBAR_TINT_MAX)
+        } else {
+            SIDEBAR_TINT.1
+        };
+        Some((color, strength))
     }
 }
 

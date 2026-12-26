@@ -3781,5 +3781,19 @@
   "Start with options…": "依選項啟動…",
   "New agent": "新增代理",
   "First prompt": "第一個提示詞",
-  "Set by your Arguments": "由你的參數指定"
+  "Set by your Arguments": "由你的參數指定",
+  "Sidebar appearance": "側邊欄外觀",
+  "Tinted": "色調",
+  "Default": "預設",
+  "The background of the left sidebar.": "左側邊欄的背景。",
+  "Sidebar tint": "側邊欄色調",
+  "Color added to the sidebar background.": "加入側邊欄背景的顏色。",
+  "Tint strength": "色調強度",
+  "Adjust the sidebar tint intensity.": "調整側邊欄的色調強度。",
+  "Remote hosts": "遠端主機",
+  "Connection status for SSH hosts.": "SSH 主機的連線狀態。",
+  "Resource manager": "資源管理員",
+  "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.": "開啟資源管理員，查看 CPU、記憶體、工作階段、常駐程式控制與磁碟掃描。",
+  "See workspace ports and external listeners.": "查看工作區連接埠與外部監聽器。",
+  "Git Blame": "Git Blame"
 }

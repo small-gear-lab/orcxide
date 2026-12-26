@@ -145,6 +145,11 @@ impl Number {
         (25.0, 500.0),
         "%",
     );
+    pub(super) const SIDEBAR_TINT: Self = Self::of(
+        |c| f64::from(c.appearance.sidebar_tint_strength),
+        (0.0, crate::config::SIDEBAR_TINT_MAX as f64),
+        "0-0.35",
+    );
     pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");
     pub(super) const PADDING_X: Self =
         Self::of(|c| f64::from(c.terminal.padding_x), (0.0, 512.0), "px");

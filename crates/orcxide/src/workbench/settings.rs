@@ -29,7 +29,8 @@ use super::{Overlay, Workbench};
 use crate::config::{
     CacheDuration, ChatWidth, CompareBase, Config, Contrast, CursorStyle, DashboardMode,
     DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures, Percentage,
-    PrefixChoice, SendShortcut, ShortcutPriority, Surface, ThemeChoice, UnreadBadge,
+    PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance, Surface, ThemeChoice,
+    UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -684,6 +685,54 @@ const SETTINGS: &[Setting] = &[
         title: "Show Status Bar",
         said: "Show the status bar at the bottom of the window.",
         control: Control::Switch(|c| c.appearance.show_status_bar),
+    },
+    Setting {
+        key: "appearance.sidebar_appearance",
+        section: Section::Appearance,
+        title: "Sidebar appearance",
+        said: "The background of the left sidebar.",
+        control: Control::Named(&[("default", "Default"), ("tinted", "Tinted")], |c| match c
+            .appearance
+            .sidebar_appearance
+        {
+            SidebarAppearance::Default => "default",
+            SidebarAppearance::Tinted => "tinted",
+        }),
+    },
+    Setting {
+        key: "appearance.sidebar_tint_color",
+        section: Section::Appearance,
+        title: "Sidebar tint",
+        said: "Color added to the sidebar background.",
+        control: Control::Color(|c| c.appearance.sidebar_tint_color.clone()),
+    },
+    Setting {
+        key: "appearance.sidebar_tint_strength",
+        section: Section::Appearance,
+        title: "Tint strength",
+        said: "Adjust the sidebar tint intensity.",
+        control: Control::Number(terminal::Number::SIDEBAR_TINT),
+    },
+    Setting {
+        key: "appearance.status_bar_ssh",
+        section: Section::Appearance,
+        title: "Remote hosts",
+        said: "Connection status for SSH hosts.",
+        control: Control::Switch(|c| c.appearance.status_bar_ssh),
+    },
+    Setting {
+        key: "appearance.status_bar_resources",
+        section: Section::Appearance,
+        title: "Resource manager",
+        said: "Open Resource Manager for CPU, memory, sessions, daemon controls and disk scans.",
+        control: Control::Switch(|c| c.appearance.status_bar_resources),
+    },
+    Setting {
+        key: "appearance.status_bar_ports",
+        section: Section::Appearance,
+        title: "Ports",
+        said: "See workspace ports and external listeners.",
+        control: Control::Switch(|c| c.appearance.status_bar_ports),
     },
     Setting {
         key: "appearance.ui_zoom",

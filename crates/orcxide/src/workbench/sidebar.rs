@@ -1257,6 +1257,9 @@ impl Workbench {
                 }))
                 .w(px(f32::from(self.kept.view.sidebar_width)))
                 .relative()
+                .when_some(self.prefs.tint, |sidebar, (tint, strength)| {
+                    sidebar.bg(crate::look::tinted(tint, strength, cx))
+                })
                 // A press anywhere else lets go of the picked rows.
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| this.unpick_workspaces(cx)))
                 .on_drag_move(cx.listener(Self::drag_sidebar_width))
