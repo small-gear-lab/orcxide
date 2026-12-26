@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext};
 use orcxide_core::{Places, ProjectIcon, Projects};
 
 use super::super::Workbench;
@@ -237,4 +237,89 @@ fn the_icon_of_a_project_is_picked_in_its_settings(cx: &mut TestAppContext) {
     cx.run_until_parked();
     save(cx);
     assert_eq!(kept(), None);
+}
+
+fn pick(view: &Entity<Workbench>, path: &Path, held: Modifiers, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.click_workspace(path, held, window, cx));
+    });
+    cx.run_until_parked();
+}
+
+fn picked(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
+    cx.read_entity(view, |this, _| this.picked_workspaces().len())
+}
+
+#[gpui_kit::test]
+fn several_workspaces_are_picked_and_removed_after_a_question_naming_what_is_lost(
+    cx: &mut TestAppContext,
+) {
+    let scratch = Scratch::new("batch", &["one", "two"]);
+    let (one, two) = (scratch.worktree("one"), scratch.worktree("two"));
+    std::fs::write(one.join("kept-nowhere.txt"), "work").expect("write");
+    let (view, cx) = scratch.window(cx);
+    show(&view, &two, cx);
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    pick(&view, &two, Modifiers::default(), cx);
+    pick(&view, &one, secondary, cx);
+    assert_eq!(picked(&view, cx), 2);
+    pick(&view, &scratch.repository, Modifiers::shift(), cx);
+    let range = cx.read_entity(&view, |this, _| this.picked_workspaces());
+    assert!(range.contains(&scratch.repository) && range.contains(&one));
+    let all = [scratch.repository.clone(), one.clone(), two.clone()];
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.ask_workspaces_removal(&all, window, cx));
+        });
+        cx.run_until_parked();
+    };
+    ask(cx);
+    assert_says(&view, cx, "Delete 2 workspaces?");
+    assert_says(&view, cx, "Workspaces that are not deleted: 1");
+    assert_says(&view, cx, "kept-nowhere.txt");
+    assert_says(&view, cx, "Terminals and agents that will be closed: 1");
+    click_selector("cancel", cx);
+    assert!(one.is_dir() && two.is_dir());
+
+    ask(cx);
+    click_selector("remove", cx);
+    cx.run_until_parked();
+    assert!(!one.exists() && !two.exists());
+    assert!(scratch.repository.is_dir());
+    assert_eq!(open_tabs(&view, &two, cx), 0);
+    let branches = std::process::Command::new("git")
+        .args(["branch", "--format=%(refname:short)"])
+        .current_dir(&scratch.repository)
+        .output()
+        .expect("git");
+    assert_eq!(String::from_utf8_lossy(&branches.stdout).trim(), "main");
+}
+
+#[gpui_kit::test]
+fn the_status_of_several_workspaces_is_set_and_they_are_put_to_sleep(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("batch-status", &["one", "two"]);
+    let both = vec![scratch.worktree("one"), scratch.worktree("two")];
+    let (view, cx) = scratch.window(cx);
+    for path in &both {
+        show(&view, path, cx);
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.set_statuses(both.clone(), orcxide_core::Status::InReview, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let details = scratch.projects.list().remove(0).details;
+    for path in &both {
+        assert_eq!(details[path].status, orcxide_core::Status::InReview);
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.sleep_workspaces(both.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    for path in &both {
+        assert_eq!(open_tabs(&view, path, cx), 0);
+    }
 }

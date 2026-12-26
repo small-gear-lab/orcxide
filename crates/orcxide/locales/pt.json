@@ -3487,5 +3487,15 @@
   "Shapes": "Formas",
   "Box": "Caixa",
   "Copy ID": "Copiar ID",
-  "Dismiss agent": "Dispensar agente"
+  "Dismiss agent": "Dispensar agente",
+  "Sleep {} Workspaces": "Suspender {} espaços de trabalho",
+  "Sleep {} Workspace": "Suspender {} espaço de trabalho",
+  "Delete {} Workspaces": "Excluir {} espaços de trabalho",
+  "Delete {} Workspace": "Excluir {} espaço de trabalho",
+  "Delete Selected": "Excluir selecionados",
+  "Delete {} workspaces?": "Excluir {} espaços de trabalho?",
+  "Workspaces that are not deleted: {}": "Espaços de trabalho que não serão excluídos: {}",
+  "Move {} to Main Window": "Mover {} para a janela principal",
+  "Open {} Workspaces in New Window": "Abrir {} espaços de trabalho em nova janela",
+  "Open {} Workspace in New Window": "Abrir {} espaço de trabalho em nova janela"
 }

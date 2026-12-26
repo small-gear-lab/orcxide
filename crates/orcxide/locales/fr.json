@@ -3487,5 +3487,15 @@
   "Shapes": "Formes",
   "Box": "Boîte",
   "Copy ID": "Copier l’ID",
-  "Dismiss agent": "Ignorer l’agent"
+  "Dismiss agent": "Ignorer l’agent",
+  "Sleep {} Workspaces": "Mettre {} espaces de travail en veille",
+  "Sleep {} Workspace": "Mettre {} espace de travail en veille",
+  "Delete {} Workspaces": "Supprimer {} espaces de travail",
+  "Delete {} Workspace": "Supprimer {} espace de travail",
+  "Delete Selected": "Supprimer la sélection",
+  "Delete {} workspaces?": "Supprimer {} espaces de travail ?",
+  "Workspaces that are not deleted: {}": "Espaces de travail non supprimés : {}",
+  "Move {} to Main Window": "Déplacer {} vers la fenêtre principale",
+  "Open {} Workspaces in New Window": "Ouvrir {} espaces de travail dans une nouvelle fenêtre",
+  "Open {} Workspace in New Window": "Ouvrir {} espace de travail dans une nouvelle fenêtre"
 }

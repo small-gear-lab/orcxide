@@ -113,6 +113,9 @@ pub(super) struct Sidebar {
     pub(super) hidden_open: bool,
     /// The tabs whose agent rows were dismissed, until their state changes.
     pub(super) dismissed: std::collections::HashSet<super::Id>,
+    /// The rows of workspaces that are picked, and the one a range starts at.
+    pub(super) selected: std::collections::BTreeSet<PathBuf>,
+    pub(super) anchor: Option<PathBuf>,
     /// What the right sidebar showed before it was hidden.
     pub(super) side_was: Option<super::side::Side>,
     /// What waits in the field of a chat that is not shown, by the pane of its agent.
@@ -1176,7 +1179,13 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let workbench = cx.weak_entity();
-        move |menu, window, cx| Self::workspace_menu(&workbench, &path, true, menu, window, cx)
+        move |menu, window, cx| {
+            if Self::picked_with_workspace(&workbench, &path, cx) {
+                Self::workspaces_menu(&workbench, menu, window, cx)
+            } else {
+                Self::workspace_menu(&workbench, &path, true, menu, window, cx)
+            }
+        }
     }
 
     pub(super) fn sidebar(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
@@ -1194,6 +1203,8 @@ impl Workbench {
                 }))
                 .w(px(f32::from(self.kept.view.sidebar_width)))
                 .relative()
+                // A press anywhere else lets go of the picked rows.
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| this.unpick_workspaces(cx)))
                 .on_drag_move(cx.listener(Self::drag_sidebar_width))
                 .flex_none()
                 .flex()

@@ -3487,5 +3487,15 @@
   "Shapes": "形状",
   "Box": "盒子",
   "Copy ID": "复制 ID",
-  "Dismiss agent": "忽略代理"
+  "Dismiss agent": "忽略代理",
+  "Sleep {} Workspaces": "休眠 {} 个工作区",
+  "Sleep {} Workspace": "休眠 {} 个工作区",
+  "Delete {} Workspaces": "删除 {} 个工作区",
+  "Delete {} Workspace": "删除 {} 个工作区",
+  "Delete Selected": "删除所选项",
+  "Delete {} workspaces?": "删除 {} 个工作区？",
+  "Workspaces that are not deleted: {}": "不会删除的工作区：{}",
+  "Move {} to Main Window": "将 {} 个移到主窗口",
+  "Open {} Workspaces in New Window": "在新窗口中打开 {} 个工作区",
+  "Open {} Workspace in New Window": "在新窗口中打开 {} 个工作区"
 }

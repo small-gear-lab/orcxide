@@ -599,6 +599,15 @@ something, "Copy ID", "Dismiss agent" and, one step further, the menu of the wor
 subagent has none. A dismissed row comes back when the state of its agent changes; the dashboard and the activity page
 still show the agent. The row of a subagent or a worker has no "Dismiss agent".
 
+Several workspaces are picked as in Orca (#633): Ctrl adds or takes one, Shift takes all from the last one, a plain click
+picks and shows one, and a press outside the sidebar lets go. A right click on one of several offers "Sleep N
+Workspaces", "Delete N Workspaces", "Move to Status" and the entries for windows; dragging one of them in the manual order
+takes all. "Delete" asks once, naming for each worktree its changed, untracked and ignored files, terminals, unsaved files,
+review notes and chats, and those that stay (primary checkouts and folders). Only changes that the question names are
+thrown away, branches are deleted only when merged, and with a terminal or unsaved file since the question it is asked
+again. Nothing is forced, and an archive script that was not accepted yet keeps its worktree and is reported: removing
+that one alone asks to accept it. There is no rectangle of selection.
+
 ## Adding a folder (#310)
 
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories

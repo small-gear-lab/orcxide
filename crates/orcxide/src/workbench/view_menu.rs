@@ -19,7 +19,7 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::card::{Cards, Layout, Property};
-use super::listing::{Filter, GroupBy, ProjectOrder, SortBy, moved};
+use super::listing::{Filter, GroupBy, ProjectOrder, SortBy, moved, moved_together};
 use crate::i18n::{tr, trf};
 
 /// A workspace, or else a repository, that is dragged to another place in the list.
@@ -283,6 +283,9 @@ impl Workbench {
         } else {
             self.listed_workspaces()
         };
+        // A picked row takes the other picked ones with it.
+        let picked = self.picked_workspaces();
+        let together = !row.project && picked.contains(&row.path);
         self.arrange_window(
             |view| {
                 let order = if row.project {
@@ -290,7 +293,11 @@ impl Workbench {
                 } else {
                     &mut view.list.workspaces
                 };
-                *order = moved(order, &shown, &row.path, target);
+                *order = if together {
+                    moved_together(order, &shown, &picked, target)
+                } else {
+                    moved(order, &shown, &row.path, target)
+                };
             },
             cx,
         );

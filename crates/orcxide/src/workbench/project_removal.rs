@@ -18,13 +18,13 @@ use crate::backend::Change;
 use crate::i18n::{tr, trf};
 
 /// What a removal of a project would close or lose.
-struct Lost {
+pub(super) struct Lost {
     /// The names of its terminals and agents, in every window.
     terminals: Vec<String>,
     /// Its files with changes that are not on disk.
     unsaved: Vec<PathBuf>,
     /// Tells each of them apart from one that was opened since: titles change while programs run.
-    marks: Vec<String>,
+    pub(super) marks: Vec<String>,
 }
 
 impl Workbench {
@@ -99,7 +99,7 @@ impl Workbench {
         self.ask_confirmation(asked, window, cx);
     }
 
-    fn lost_with(&self, paths: &[PathBuf], cx: &App) -> Lost {
+    pub(super) fn lost_with(&self, paths: &[PathBuf], cx: &App) -> Lost {
         let mut lost = Lost {
             terminals: Vec::new(),
             unsaved: Vec::new(),

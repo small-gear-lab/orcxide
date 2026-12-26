@@ -3486,5 +3486,15 @@
   "Shapes": "図形",
   "Box": "ボックス",
   "Copy ID": "ID をコピー",
-  "Dismiss agent": "エージェントを消す"
+  "Dismiss agent": "エージェントを消す",
+  "Sleep {} Workspaces": "{} 件のワークスペースをスリープ",
+  "Sleep {} Workspace": "{} 件のワークスペースをスリープ",
+  "Delete {} Workspaces": "{} 件のワークスペースを削除",
+  "Delete {} Workspace": "{} 件のワークスペースを削除",
+  "Delete Selected": "選択項目を削除",
+  "Delete {} workspaces?": "{} 件のワークスペースを削除しますか？",
+  "Workspaces that are not deleted: {}": "削除しないワークスペース: {}",
+  "Move {} to Main Window": "{} 件をメインウィンドウへ移動",
+  "Open {} Workspaces in New Window": "{} 件のワークスペースを新しいウィンドウで開く",
+  "Open {} Workspace in New Window": "{} 件のワークスペースを新しいウィンドウで開く"
 }

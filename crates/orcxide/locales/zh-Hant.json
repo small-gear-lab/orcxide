@@ -3487,5 +3487,15 @@
   "Shapes": "形狀",
   "Box": "盒子",
   "Copy ID": "複製 ID",
-  "Dismiss agent": "忽略代理"
+  "Dismiss agent": "忽略代理",
+  "Sleep {} Workspaces": "讓 {} 個工作區休眠",
+  "Sleep {} Workspace": "讓 {} 個工作區休眠",
+  "Delete {} Workspaces": "刪除 {} 個工作區",
+  "Delete {} Workspace": "刪除 {} 個工作區",
+  "Delete Selected": "刪除所選項目",
+  "Delete {} workspaces?": "刪除 {} 個工作區？",
+  "Workspaces that are not deleted: {}": "不會刪除的工作區：{}",
+  "Move {} to Main Window": "將 {} 個移到主視窗",
+  "Open {} Workspaces in New Window": "在新視窗中開啟 {} 個工作區",
+  "Open {} Workspace in New Window": "在新視窗中開啟 {} 個工作區"
 }

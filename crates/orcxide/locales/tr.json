@@ -3487,5 +3487,15 @@
   "Shapes": "Şekiller",
   "Box": "Kutu",
   "Copy ID": "Kimliği kopyala",
-  "Dismiss agent": "Ajanı kapat"
+  "Dismiss agent": "Ajanı kapat",
+  "Sleep {} Workspaces": "{} çalışma alanını uyut",
+  "Sleep {} Workspace": "{} çalışma alanını uyut",
+  "Delete {} Workspaces": "{} çalışma alanını sil",
+  "Delete {} Workspace": "{} çalışma alanını sil",
+  "Delete Selected": "Seçilenleri sil",
+  "Delete {} workspaces?": "{} çalışma alanı silinsin mi?",
+  "Workspaces that are not deleted: {}": "Silinmeyecek çalışma alanları: {}",
+  "Move {} to Main Window": "{} tanesini ana pencereye taşı",
+  "Open {} Workspaces in New Window": "{} çalışma alanını yeni pencerede aç",
+  "Open {} Workspace in New Window": "{} çalışma alanını yeni pencerede aç"
 }

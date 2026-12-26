@@ -397,8 +397,13 @@ impl Workbench {
             .rounded_lg()
             .cursor_pointer()
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.show_workspace(Some(path.clone()), window, cx);
+            .when(self.is_picked(&worktree.path), |row| {
+                row.bg(cx.theme().sidebar_accent)
+                    .border_1()
+                    .border_color(cx.theme().primary)
+            })
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                this.click_workspace(&path, event.modifiers(), window, cx);
             }))
             .children(status.map(|status| crate::look::status_icon(status, cx)))
             .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))

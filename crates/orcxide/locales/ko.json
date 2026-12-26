@@ -3487,5 +3487,15 @@
   "Shapes": "도형",
   "Box": "상자",
   "Copy ID": "ID 복사",
-  "Dismiss agent": "에이전트 닫기"
+  "Dismiss agent": "에이전트 닫기",
+  "Sleep {} Workspaces": "워크스페이스 {}개 절전",
+  "Sleep {} Workspace": "워크스페이스 {}개 절전",
+  "Delete {} Workspaces": "워크스페이스 {}개 삭제",
+  "Delete {} Workspace": "워크스페이스 {}개 삭제",
+  "Delete Selected": "선택 항목 삭제",
+  "Delete {} workspaces?": "워크스페이스 {}개를 삭제할까요?",
+  "Workspaces that are not deleted: {}": "삭제하지 않는 워크스페이스: {}",
+  "Move {} to Main Window": "{}개를 기본 창으로 이동",
+  "Open {} Workspaces in New Window": "새 창에서 워크스페이스 {}개 열기",
+  "Open {} Workspace in New Window": "새 창에서 워크스페이스 {}개 열기"
 }

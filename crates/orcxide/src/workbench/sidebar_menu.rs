@@ -375,7 +375,12 @@ impl Workbench {
         });
     }
 
-    fn put_to_sleep(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn put_to_sleep(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(at) = self
             .workspaces
             .iter()

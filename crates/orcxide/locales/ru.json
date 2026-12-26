@@ -3487,5 +3487,15 @@
   "Shapes": "Фигуры",
   "Box": "Коробка",
   "Copy ID": "Копировать ID",
-  "Dismiss agent": "Убрать агента"
+  "Dismiss agent": "Убрать агента",
+  "Sleep {} Workspaces": "Усыпить рабочие области: {}",
+  "Sleep {} Workspace": "Усыпить рабочие области: {}",
+  "Delete {} Workspaces": "Удалить рабочие области: {}",
+  "Delete {} Workspace": "Удалить рабочие области: {}",
+  "Delete Selected": "Удалить выбранные",
+  "Delete {} workspaces?": "Удалить рабочие области ({})?",
+  "Workspaces that are not deleted: {}": "Рабочие области, которые не будут удалены: {}",
+  "Move {} to Main Window": "Переместить в главное окно: {}",
+  "Open {} Workspaces in New Window": "Открыть рабочие области в новом окне: {}",
+  "Open {} Workspace in New Window": "Открыть рабочие области в новом окне: {}"
 }

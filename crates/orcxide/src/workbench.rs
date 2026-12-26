@@ -158,6 +158,7 @@ mod shortcuts;
 mod side;
 mod sidebar;
 mod sidebar_menu;
+mod sidebar_select;
 mod skills;
 mod space;
 mod sparse_presets;

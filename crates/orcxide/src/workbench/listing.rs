@@ -494,6 +494,35 @@ pub(super) fn moved(
     all
 }
 
+/// The order after all of `dragged`, which are of `shown` and in its order, were dropped on `target`: they stand
+/// together where one of them alone would.
+pub(super) fn moved_together(
+    order: &[PathBuf],
+    shown: &[PathBuf],
+    dragged: &[PathBuf],
+    target: &Path,
+) -> Vec<PathBuf> {
+    let at = |wanted: &Path| shown.iter().position(|p| p == wanted);
+    let (Some(first), Some(to)) = (dragged.first().and_then(|p| at(p)), at(target)) else {
+        return order.to_vec();
+    };
+    if dragged.iter().any(|p| p == target) {
+        return order.to_vec();
+    }
+    let mut all: Vec<PathBuf> = shown.to_vec();
+    all.extend(order.iter().filter(|p| !shown.contains(p)).cloned());
+    all.retain(|p| !dragged.contains(p));
+    let Some(mut into) = all.iter().position(|p| p == target) else {
+        return order.to_vec();
+    };
+    // Dragged down they come after the target, and dragged up before it.
+    if first < to {
+        into += 1;
+    }
+    all.splice(into..into, dragged.iter().cloned());
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -501,6 +530,18 @@ mod tests {
     use orcxide_core::{Repository, RepositorySettings};
 
     use super::*;
+
+    #[test]
+    fn several_dragged_rows_stand_together_at_the_target() {
+        let paths = |names: &str| -> Vec<PathBuf> { names.split(' ').map(PathBuf::from).collect() };
+        let shown = paths("a b c d e");
+        let dropped = |dragged: &str, target: &str| {
+            moved_together(&[], &shown, &paths(dragged), Path::new(target))
+        };
+        assert_eq!(dropped("a c", "d"), paths("b d a c e"));
+        assert_eq!(dropped("c e", "b"), paths("a c e b d"));
+        assert_eq!(dropped("a c", "c"), Vec::<PathBuf>::new());
+    }
 
     fn project(name: &str, branches: &[&str], details: &[(&str, Details)]) -> Project {
         let path = |branch: &str| PathBuf::from(format!("/{name}/{branch}"));
