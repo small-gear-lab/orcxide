@@ -97,6 +97,7 @@ impl Workbench {
         let this = this.read(cx);
         let list = this.kept.view.list.clone();
         let cards = this.kept.view.cards.clone();
+        let secondary = this.is_secondary();
         let repositories: Vec<(PathBuf, String)> = this
             .sidebar
             .projects
@@ -153,6 +154,10 @@ impl Workbench {
         menu = Self::card_menus(workbench, cards, menu, window, cx);
         menu = menu.separator().label(tr("Filters"));
         for filter in Filter::ALL {
+            // A window beside the main one lists only what it has.
+            if matches!(filter, Filter::HidePoppedOut) && secondary {
+                continue;
+            }
             // The exemption only matters while the sleeping ones are hidden.
             if matches!(filter, Filter::ExceptDefaultBranch)
                 && !list.filters.get(Filter::HideSleeping)
@@ -241,7 +246,7 @@ impl Workbench {
     /// Sort the list so. What is dragged by hand starts from what was seen.
     pub(super) fn sort_by(&mut self, sort_by: SortBy, cx: &mut Context<Self>) {
         let seen = (sort_by == SortBy::Manual && self.kept.view.list.workspaces.is_empty())
-            .then(|| self.listed_workspaces());
+            .then(|| self.listed_workspaces(cx));
         self.arrange_window(
             |view| {
                 view.list.sort_by = sort_by;
@@ -270,7 +275,7 @@ impl Workbench {
     /// Put what was dragged where `target` is.
     fn drop_row(&mut self, row: &Row, target: &Path, cx: &mut Context<Self>) {
         let shown: Vec<PathBuf> = if row.project {
-            let groups = self.groups();
+            let groups = self.groups(cx);
             groups
                 .iter()
                 .filter_map(|group| match group.head {
@@ -281,10 +286,10 @@ impl Workbench {
                 })
                 .collect()
         } else {
-            self.listed_workspaces()
+            self.listed_workspaces(cx)
         };
         // A picked row takes the other picked ones with it.
-        let picked = self.picked_workspaces();
+        let picked = self.picked_workspaces(cx);
         let together = !row.project && picked.contains(&row.path);
         self.arrange_window(
             |view| {

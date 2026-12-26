@@ -1081,7 +1081,7 @@ impl Workbench {
         let folded = &self.kept.view.list.folded;
         let mut rows: Vec<AnyElement> = Vec::new();
         let mut shown_at = None;
-        for mut group in self.groups() {
+        for mut group in self.groups(cx) {
             // A window beside the main one lists what is in it.
             if self.is_secondary() {
                 group
@@ -1343,6 +1343,7 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(tr("Projects")),
             )
+            .child(self.reveal_button(cx))
             .child(self.options_button(cx))
             .child(
                 small("cleanup-worktrees", IconName::BrushCleaning)

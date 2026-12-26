@@ -77,7 +77,7 @@ impl Workbench {
             }
             self.sidebar.anchor = Some(path.to_owned());
         } else if held.shift {
-            let shown = self.listed_workspaces();
+            let shown = self.listed_workspaces(cx);
             let at = |wanted: &Path| shown.iter().position(|p| p == wanted);
             let from = self.sidebar.anchor.as_deref().and_then(at);
             if let (Some(from), Some(to)) = (from, at(path)) {
@@ -109,8 +109,8 @@ impl Workbench {
     }
 
     /// The picked workspaces that are listed, in the order of the list.
-    pub(super) fn picked_workspaces(&self) -> Vec<PathBuf> {
-        let mut listed = self.listed_workspaces();
+    pub(super) fn picked_workspaces(&self, cx: &App) -> Vec<PathBuf> {
+        let mut listed = self.listed_workspaces(cx);
         listed.retain(|path| self.sidebar.selected.contains(path));
         listed
     }
@@ -127,7 +127,7 @@ impl Workbench {
                 if !picked {
                     this.unpick_workspaces(cx);
                 }
-                picked && this.picked_workspaces().len() > 1
+                picked && this.picked_workspaces(cx).len() > 1
             })
             .unwrap_or_default()
     }
@@ -169,7 +169,7 @@ impl Workbench {
             return menu;
         };
         let this = this.read(cx);
-        let picked = this.picked_workspaces();
+        let picked = this.picked_workspaces(cx);
         let sleepable: Vec<PathBuf> = picked
             .iter()
             .filter(|path| {

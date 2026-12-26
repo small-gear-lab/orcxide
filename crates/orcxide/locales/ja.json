@@ -3496,5 +3496,7 @@
   "Workspaces that are not deleted: {}": "削除しないワークスペース: {}",
   "Move {} to Main Window": "{} 件をメインウィンドウへ移動",
   "Open {} Workspaces in New Window": "{} 件のワークスペースを新しいウィンドウで開く",
-  "Open {} Workspace in New Window": "{} 件のワークスペースを新しいウィンドウで開く"
+  "Open {} Workspace in New Window": "{} 件のワークスペースを新しいウィンドウで開く",
+  "Hide popped-out workspaces": "別ウィンドウのワークスペースを隠す",
+  "Reveal current": "現在の項目を表示"
 }

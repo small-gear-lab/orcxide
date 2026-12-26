@@ -7003,8 +7003,8 @@ fn the_list_is_folded_grouped_and_dragged_into_an_order(cx: &mut TestAppContext)
     });
     cx.run_until_parked();
     let listed = |cx: &VisualTestContext| {
-        cx.read_entity(&view, |this, _| {
-            let names = this.listed_workspaces().into_iter().map(|path| {
+        cx.read_entity(&view, |this, cx| {
+            let names = this.listed_workspaces(cx).into_iter().map(|path| {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
                 name.unwrap_or_default()
             });

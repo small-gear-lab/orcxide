@@ -3497,5 +3497,7 @@
   "Workspaces that are not deleted: {}": "Рабочие области, которые не будут удалены: {}",
   "Move {} to Main Window": "Переместить в главное окно: {}",
   "Open {} Workspaces in New Window": "Открыть рабочие области в новом окне: {}",
-  "Open {} Workspace in New Window": "Открыть рабочие области в новом окне: {}"
+  "Open {} Workspace in New Window": "Открыть рабочие области в новом окне: {}",
+  "Hide popped-out workspaces": "Скрывать вынесенные рабочие области",
+  "Reveal current": "Показать текущую"
 }

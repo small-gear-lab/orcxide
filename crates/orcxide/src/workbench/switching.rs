@@ -225,7 +225,7 @@ impl Workbench {
         let paths: Vec<PathBuf> = bots
             .iter()
             .map(|(_, home)| home.clone())
-            .chain(self.listed_workspaces())
+            .chain(self.listed_workspaces(cx))
             .collect();
         let at = self
             .workspace()
@@ -278,7 +278,7 @@ impl Workbench {
             }
         }))
         .on_action(cx.listener(|this, action: &SelectWorkspace, window, cx| {
-            if let Some(path) = this.listed_workspaces().into_iter().nth(action.0) {
+            if let Some(path) = this.listed_workspaces(cx).into_iter().nth(action.0) {
                 this.show_workspace(Some(path), window, cx);
             }
         }))

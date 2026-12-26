@@ -3497,5 +3497,7 @@
   "Workspaces that are not deleted: {}": "Silinmeyecek çalışma alanları: {}",
   "Move {} to Main Window": "{} tanesini ana pencereye taşı",
   "Open {} Workspaces in New Window": "{} çalışma alanını yeni pencerede aç",
-  "Open {} Workspace in New Window": "{} çalışma alanını yeni pencerede aç"
+  "Open {} Workspace in New Window": "{} çalışma alanını yeni pencerede aç",
+  "Hide popped-out workspaces": "Ayrı penceredeki çalışma alanlarını gizle",
+  "Reveal current": "Geçerli olanı göster"
 }

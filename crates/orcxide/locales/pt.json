@@ -3497,5 +3497,7 @@
   "Workspaces that are not deleted: {}": "Espaços de trabalho que não serão excluídos: {}",
   "Move {} to Main Window": "Mover {} para a janela principal",
   "Open {} Workspaces in New Window": "Abrir {} espaços de trabalho em nova janela",
-  "Open {} Workspace in New Window": "Abrir {} espaço de trabalho em nova janela"
+  "Open {} Workspace in New Window": "Abrir {} espaço de trabalho em nova janela",
+  "Hide popped-out workspaces": "Ocultar espaços de trabalho destacados",
+  "Reveal current": "Mostrar o atual"
 }

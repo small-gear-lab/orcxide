@@ -104,15 +104,18 @@ pub(super) enum Filter {
     HideDefaultBranch,
     HideCliCreated,
     HideDetachedHead,
+    /// Those that another window has; only the main window offers it.
+    HidePoppedOut,
 }
 
 impl Filter {
-    pub(super) const ALL: [Self; 5] = [
+    pub(super) const ALL: [Self; 6] = [
         Self::HideSleeping,
         Self::ExceptDefaultBranch,
         Self::HideDefaultBranch,
         Self::HideCliCreated,
         Self::HideDetachedHead,
+        Self::HidePoppedOut,
     ];
 
     pub(super) const fn name(self) -> &'static str {
@@ -122,6 +125,7 @@ impl Filter {
             Self::HideDefaultBranch => "Hide default branch",
             Self::HideCliCreated => "Hide CLI-created",
             Self::HideDetachedHead => "Hide detached HEAD",
+            Self::HidePoppedOut => "Hide popped-out workspaces",
         }
     }
 }
@@ -219,6 +223,8 @@ pub(super) struct Facts {
     /// The lower the sooner it wants the user: it asks, it is done and unread, it works, the rest.
     pub(super) attention: u8,
     pub(super) pr: PrGroup,
+    /// Another window has it, and this one nothing of it.
+    pub(super) popped_out: bool,
 }
 
 /// A worktree of the list: the repository it is of and its place in git's list.
@@ -299,7 +305,8 @@ fn listed(
         && facts.sleeping
         && !facts.shown
         && !(primary && filters.get(Filter::ExceptDefaultBranch));
-    !kind && !swept
+    let popped_out = facts.popped_out && filters.get(Filter::HidePoppedOut);
+    !kind && !swept && !popped_out
 }
 
 /// Whether the filters that hide a kind of worktree take the one at `path` out of the list. Which projects are
@@ -592,6 +599,7 @@ mod tests {
         Facts {
             sleeping: path != "/web/fix-10",
             shown: false,
+            popped_out: false,
             activity: match &*path {
                 "/api/loose" => 30,
                 "/web/fix-10" => 20,

@@ -3497,5 +3497,7 @@
   "Workspaces that are not deleted: {}": "不會刪除的工作區：{}",
   "Move {} to Main Window": "將 {} 個移到主視窗",
   "Open {} Workspaces in New Window": "在新視窗中開啟 {} 個工作區",
-  "Open {} Workspace in New Window": "在新視窗中開啟 {} 個工作區"
+  "Open {} Workspace in New Window": "在新視窗中開啟 {} 個工作區",
+  "Hide popped-out workspaces": "隱藏已彈出的工作區",
+  "Reveal current": "定位目前項目"
 }

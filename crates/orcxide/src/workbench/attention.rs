@@ -285,7 +285,7 @@ impl Workbench {
 
     /// Whether nothing is to be said of the workspace at `path`, or of the SSH host `host`: the workspace was
     /// muted or is hidden from the list, or the host was muted.
-    fn muted(&self, path: Option<&Path>, host: Option<&str>) -> bool {
+    fn muted(&self, path: Option<&Path>, host: Option<&str>, cx: &gpui_kit::App) -> bool {
         let of = &self.notifications;
         let of_host =
             host.is_some_and(|host| of.sources.muted_hosts.iter().any(|muted| muted == host));
@@ -300,7 +300,7 @@ impl Workbench {
                             projects,
                             path,
                             &self.kept.view.list.filters,
-                            self.facts(path),
+                            self.facts(path, cx),
                         )
             })
     }
@@ -327,7 +327,7 @@ impl Workbench {
         };
         let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
         let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
-        if self.muted(workspace, self.host_of(tab)) || unwanted || !self.notifications.enabled {
+        if self.muted(workspace, self.host_of(tab), cx) || unwanted || !self.notifications.enabled {
             return;
         }
         let place = workspace.map_or_else(
@@ -381,7 +381,7 @@ impl Workbench {
         );
         let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
         let shown = seen && self.notifications.suppress_when_focused;
-        if off || lately || shown || self.muted(workspace.as_deref(), self.host_of(id)) {
+        if off || lately || shown || self.muted(workspace.as_deref(), self.host_of(id), cx) {
             return;
         }
         let terminal = named.unwrap_or_else(|| {
@@ -599,25 +599,25 @@ mod tests {
             problem: None,
         };
         cx.update(|_, cx| {
-            view.update(cx, |this, _| {
+            view.update(cx, |this, cx| {
                 this.sidebar.projects = vec![project];
                 let primary = std::path::Path::new("/nowhere/main");
-                assert!(!this.muted(Some(primary), None));
+                assert!(!this.muted(Some(primary), None, cx));
                 this.kept
                     .view
                     .list
                     .filters
                     .toggle(Filter::HideDefaultBranch);
-                assert!(this.muted(Some(primary), None));
-                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None));
+                assert!(this.muted(Some(primary), None, cx));
+                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None, cx));
                 // A project that is not listed is not muted by that.
                 this.kept.view.list.filters.projects = vec!["/elsewhere".into()];
-                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None));
+                assert!(!this.muted(Some(std::path::Path::new("/nowhere/other")), None, cx));
                 this.notifications.sources.hidden_workspaces = true;
-                assert!(!this.muted(Some(primary), None));
+                assert!(!this.muted(Some(primary), None, cx));
                 this.notifications.sources.muted_hosts = vec!["box".to_owned()];
-                assert!(this.muted(None, Some("box")));
-                assert!(!this.muted(None, Some("other")));
+                assert!(this.muted(None, Some("box"), cx));
+                assert!(!this.muted(None, Some("other"), cx));
             });
         });
     }

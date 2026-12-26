@@ -150,7 +150,7 @@ impl Workbench {
     }
 
     /// What only the window knows of the workspace of `path`.
-    pub(super) fn facts(&self, path: &Path) -> Facts {
+    pub(super) fn facts(&self, path: &Path, cx: &App) -> Facts {
         let workspace = self
             .workspaces
             .iter()
@@ -167,20 +167,21 @@ impl Workbench {
             activity: workspace.and_then(|w| w.stirred).unwrap_or(0),
             attention,
             pr: self.pr_group(path),
+            popped_out: !self.is_secondary() && self.elsewhere(path, cx).is_some(),
         }
     }
 
     /// The groups of the list of workspaces, as the sidebar shows them.
-    pub(super) fn groups(&self) -> Vec<Group> {
+    pub(super) fn groups(&self, cx: &App) -> Vec<Group> {
         arrange(&self.sidebar.projects, &self.kept.view.list, &|path| {
-            self.facts(path)
+            self.facts(path, cx)
         })
     }
 
     /// The workspaces of the list in the order they are listed, those of folded groups among them.
-    pub(super) fn listed_workspaces(&self) -> Vec<PathBuf> {
+    pub(super) fn listed_workspaces(&self, cx: &App) -> Vec<PathBuf> {
         let projects = &self.sidebar.projects;
-        self.groups()
+        self.groups(cx)
             .iter()
             .flat_map(|group| &group.entries)
             .map(|entry| projects[entry.project].worktrees[entry.place].path.clone())

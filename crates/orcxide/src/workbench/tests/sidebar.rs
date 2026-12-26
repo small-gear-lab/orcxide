@@ -7,7 +7,9 @@ use gpui_kit::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestCon
 use orcxide_core::{Places, ProjectIcon, Projects};
 
 use super::super::Workbench;
+use super::super::listing::Filter;
 use super::super::settings::SettingsFiles;
+use super::super::windows::{Destination, Moved};
 use super::{click_selector, git, workbench};
 use crate::backend::Backend;
 
@@ -247,7 +249,7 @@ fn pick(view: &Entity<Workbench>, path: &Path, held: Modifiers, cx: &mut VisualT
 }
 
 fn picked(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
-    cx.read_entity(view, |this, _| this.picked_workspaces().len())
+    cx.read_entity(view, |this, cx| this.picked_workspaces(cx).len())
 }
 
 #[gpui_kit::test]
@@ -264,7 +266,7 @@ fn several_workspaces_are_picked_and_removed_after_a_question_naming_what_is_los
     pick(&view, &one, secondary, cx);
     assert_eq!(picked(&view, cx), 2);
     pick(&view, &scratch.repository, Modifiers::shift(), cx);
-    let range = cx.read_entity(&view, |this, _| this.picked_workspaces());
+    let range = cx.read_entity(&view, Workbench::picked_workspaces);
     assert!(range.contains(&scratch.repository) && range.contains(&one));
     let all = [scratch.repository.clone(), one.clone(), two.clone()];
     let ask = |cx: &mut VisualTestContext| {
@@ -322,4 +324,53 @@ fn the_status_of_several_workspaces_is_set_and_they_are_put_to_sleep(cx: &mut Te
     for path in &both {
         assert_eq!(open_tabs(&view, path, cx), 0);
     }
+}
+
+#[gpui_kit::test]
+fn popped_out_workspaces_are_hidden_and_the_shown_one_is_revealed(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("reveal", &["one", "two"]);
+    let (one, two) = (scratch.worktree("one"), scratch.worktree("two"));
+    let (view, cx) = scratch.window(cx);
+    show(&view, &two, cx);
+    show(&view, &one, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let moved = Moved::Workspace(Some(two.clone()));
+            this.move_to_window(moved, Destination::New, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed = |cx: &VisualTestContext| cx.read_entity(&view, Workbench::listed_workspaces);
+    assert!(listed(cx).contains(&two));
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.arrange_window(|view| view.list.filters.toggle(Filter::HidePoppedOut), cx);
+        });
+    });
+    assert!(!listed(cx).contains(&two) && listed(cx).contains(&one));
+
+    // The one in front is left out by a filter and its group is folded: both are undone.
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let repository = format!("repo:{}", scratch.repository.display());
+            this.arrange_window(
+                |view| {
+                    view.list.filters.projects = vec![PathBuf::from("/elsewhere")];
+                    view.list.folded = vec![repository];
+                },
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert!(!listed(cx).contains(&one));
+    click_selector("reveal-current", cx);
+    cx.run_until_parked();
+    assert!(listed(cx).contains(&one));
+    assert!(
+        cx.debug_bounds("workspace-0-1").is_some() || cx.debug_bounds("workspace-0-2").is_some()
+    );
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.kept.view.list.folded, Vec::<String>::new());
+    });
 }

@@ -149,6 +149,7 @@ mod removal;
 mod reopen;
 mod resources;
 mod restore;
+mod reveal;
 mod review;
 mod search;
 mod settings;

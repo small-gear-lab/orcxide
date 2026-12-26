@@ -608,6 +608,12 @@ thrown away, branches are deleted only when merged, and with a terminal or unsav
 again. Nothing is forced, and an archive script that was not accepted yet keeps its worktree and is reported: removing
 that one alone asks to accept it. There is no rectangle of selection.
 
+"Hide popped-out workspaces" is among the filters of the main window, and "Reveal current" stands beside them (#633). It
+unfolds the group of the shown workspace and scrolls to it; filters that leave it out are cleared. For the home of a bot
+it only unfolds the section of the bots, without scrolling in it or lighting the row, and for a workspace of a hidden
+project it opens "Hidden projects" rather than showing the project unasked. Orca's button stands under the list and also
+says why it is off in cases that do not arise here.
+
 ## Adding a folder (#310)
 
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories

@@ -60,8 +60,8 @@ impl Workbench {
         projects.find_map(|project| project.details.get(path).map(|d| d.status))
     }
 
-    fn cards(&self, status: Status) -> Vec<Card> {
-        self.groups()
+    fn cards(&self, status: Status, cx: &App) -> Vec<Card> {
+        self.groups(cx)
             .iter()
             .flat_map(|group| &group.entries)
             .filter_map(|entry| {
@@ -147,7 +147,7 @@ impl Workbench {
         let mut number = 0;
         let columns = Status::ALL.map(|status| {
             let cards: Vec<AnyElement> = self
-                .cards(status)
+                .cards(status, cx)
                 .into_iter()
                 .map(|card| {
                     number += 1;
