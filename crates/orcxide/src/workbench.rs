@@ -104,6 +104,7 @@ mod floating;
 mod forwards;
 mod frame;
 mod gitlab_page;
+mod graph;
 mod guide;
 mod handoff;
 mod hidden_projects;
@@ -347,6 +348,8 @@ enum Overlay {
     Activity,
     Chat,
     Diff,
+    /// The graph of the commits.
+    Graph,
     Search,
     File,
     Skills,
@@ -1258,7 +1261,7 @@ impl Workbench {
     fn terminal_elsewhere(&self) -> bool {
         let other = matches!(
             self.overlay,
-            Some(Overlay::File | Overlay::Diff | Overlay::Browser)
+            Some(Overlay::File | Overlay::Diff | Overlay::Graph | Overlay::Browser)
         );
         other && self.workspace().groups.is_split()
     }
@@ -1623,6 +1626,7 @@ impl Workbench {
             Some(Overlay::Activity) => self.activity(cx).into_any_element(),
             Some(Overlay::Chat) => self.chat_view(cx),
             Some(Overlay::Diff) => self.diff_view(true, cx).into_any_element(),
+            Some(Overlay::Graph) => self.graph_view(cx),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),

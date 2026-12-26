@@ -39,6 +39,7 @@ mod env_vars;
 mod files;
 mod first_work;
 mod git;
+mod graph;
 mod handoff;
 mod history;
 mod hooks;
@@ -167,6 +168,10 @@ pub use first_work::{
     branch_name_request, branch_slug, creature_name, humanized, rename_branch, renameable_branch,
 };
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
+pub use graph::{
+    CURRENT_COLOR, CommitAction, GRAPH_PAGE, Graph, LANE_COLORS, Lane, Node, Outcome, Ref, RefKind,
+    Refusal, Row as GraphRow, UPSTREAM_COLOR, commit_action, graph, lanes,
+};
 pub use handoff::Handoff;
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};

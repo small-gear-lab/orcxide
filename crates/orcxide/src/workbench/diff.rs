@@ -61,6 +61,8 @@ pub(super) struct Review {
     pictures: Option<picture::Pictures>,
     /// The pictures of the files among the diffs of all.
     among: std::rc::Rc<picture::Among>,
+    /// The graph of the commits, which is kept when the changes are of another directory.
+    pub(super) graph: super::graph::GraphView,
     /// Of the files of all changes, those that have nothing uncommitted.
     committed: Vec<String>,
     /// The sizes that were chosen for the two sides of a picture.
@@ -180,6 +182,7 @@ impl Workbench {
                     Scope::Commit(_) => Scope::Uncommitted,
                     other => other,
                 },
+                graph: std::mem::take(&mut self.diff.graph),
                 ..Review::default()
             };
             let message = cx.new(|cx| {

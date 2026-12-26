@@ -47,6 +47,7 @@ impl Workbench {
                 None | Some(
                     Overlay::File
                         | Overlay::Diff
+                        | Overlay::Graph
                         | Overlay::Browser
                         | Overlay::Chat
                         | Overlay::Guide
@@ -79,6 +80,7 @@ impl Workbench {
         match self.overlay {
             Some(Overlay::File) => self.file().map(|file| Item::File(file.id)),
             Some(Overlay::Diff) => Some(Item::Diff),
+            Some(Overlay::Graph) => Some(Item::Graph),
             Some(Overlay::Browser) => Some(Item::Browser),
             None | Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide) => {
                 terminal().or_else(file)
@@ -137,6 +139,7 @@ impl Workbench {
                 Some(Overlay::File)
             }
             Item::Diff => Some(Overlay::Diff),
+            Item::Graph => Some(Overlay::Graph),
             Item::Browser => Some(Overlay::Browser),
         };
         if !paged {
@@ -174,6 +177,12 @@ impl Workbench {
     pub(super) fn ready_views(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.view_shown(Item::Diff) {
             self.open_changes(window, cx);
+        }
+        // It takes the overlay, which stays as it is here.
+        if self.view_shown(Item::Graph) && !self.graph_is_read() {
+            let front = self.overlay;
+            self.open_graph(window, cx);
+            self.overlay = front;
         }
     }
 
@@ -268,7 +277,7 @@ impl Workbench {
         items.into_iter().any(|&item| match item {
             Item::Terminal(id) => workspace.tabs.iter().any(|t| t.id == id && t.pinned),
             Item::File(id) => self.files.iter().any(|f| f.id == id && f.pinned),
-            Item::Diff | Item::Browser => false,
+            Item::Diff | Item::Graph | Item::Browser => false,
         })
     }
 
@@ -285,7 +294,7 @@ impl Workbench {
                     panes.extend(tab.into_iter().flat_map(|tab| tab.layout.panes()));
                 }
                 Item::File(id) => files.push(id),
-                Item::Diff | Item::Browser => views.push(item),
+                Item::Diff | Item::Graph | Item::Browser => views.push(item),
             }
         }
         // First what runs, then what is not saved: the terminals stay while the user may still cancel.
@@ -515,6 +524,7 @@ impl Workbench {
                     .into_any_element()
             }
             Some(Item::Diff) => self.diff_view(focused, cx).into_any_element(),
+            Some(Item::Graph) => self.graph_view(cx),
             Some(Item::Browser) => self.browser_view(focused, cx),
             None => div().into_any_element(),
         }
@@ -529,10 +539,10 @@ impl Workbench {
     ) -> impl IntoElement + use<> {
         let shown = group.shown == Some(item);
         let group = group.id;
-        let (name, icon, title) = if item == Item::Diff {
-            ("diff-tab", IconName::GitBranch, self.diff_title())
-        } else {
-            ("browser-tab", IconName::Globe, self.browser_title())
+        let (name, icon, title) = match item {
+            Item::Diff => ("diff-tab", IconName::GitBranch, self.diff_title()),
+            Item::Graph => ("graph-tab", IconName::GitBranch, Self::graph_title()),
+            _ => ("browser-tab", IconName::Globe, self.browser_title()),
         };
         let dragged = Dragged {
             item,

@@ -34,7 +34,7 @@ impl Workbench {
     /// Show this in the right sidebar, or put the sidebar away when it shows it already.
     pub(super) fn toggle_side(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
         self.cleanup = None;
-        let beside = |o| matches!(o, Overlay::Diff | Overlay::Chat);
+        let beside = |o| matches!(o, Overlay::Diff | Overlay::Graph | Overlay::Chat);
         if self.shown_side() == Some(side) && self.overlay.is_none_or(beside) {
             self.side = None;
             self.keep_side_closed(true, cx);

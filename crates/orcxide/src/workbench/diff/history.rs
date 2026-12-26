@@ -29,6 +29,8 @@ pub(in crate::workbench) struct Log {
     pub(in crate::workbench) read: Option<Result<History, SharedString>>,
     /// The commit whose changes are shown.
     pub(super) picked: Option<Commit>,
+    /// The picked commit is of the graph, and need not be among those listed here.
+    elsewhere: bool,
     /// What the menu of a commit last has to say.
     pub(super) said: Option<SharedString>,
 }
@@ -63,6 +65,7 @@ impl Workbench {
     fn show_scope(&mut self, scope: Scope, picked: Option<Commit>) {
         self.diff.scope = scope;
         self.diff.log.picked = picked;
+        self.diff.log.elsewhere = false;
         self.diff.log.open = false;
     }
 
@@ -76,6 +79,17 @@ impl Workbench {
         self.show_scope(scope, picked);
         self.read_changes(window, cx);
         cx.notify();
+    }
+
+    /// Show what a commit of the graph changed, which may be of another branch.
+    pub(in crate::workbench) fn pick_commit_elsewhere(
+        &mut self,
+        commit: Commit,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.pick_scope(Scope::Commit(commit.id), Some(commit), window, cx);
+        self.diff.log.elsewhere = true;
     }
 
     pub(in crate::workbench) fn toggle_history(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -96,7 +110,7 @@ impl Workbench {
     ) {
         let gone = match (&self.diff.log.picked, &read) {
             // Only a whole list proves that it is not there.
-            (Some(picked), Ok(history)) => {
+            (Some(picked), Ok(history)) if !self.diff.log.elsewhere => {
                 history.commits.len() < HISTORY_LIMIT
                     && !history.commits.iter().any(|c| c.id == picked.id)
             }
@@ -251,6 +265,17 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .child(Icon::new(IconName::RefreshCw).size_3p5())
             .on_click(cx.listener(|this, _, window, cx| this.read_changes(window, cx)));
+        let graph = div()
+            .id("open-graph")
+            .debug_selector(|| "open-graph".to_owned())
+            .flex_none()
+            .cursor_pointer()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr("Graph"))
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.open_graph(window, cx);
+            }));
         let menu = log.open.then(|| {
             let fixed = [
                 ("All changes", self.branch_scope()),
@@ -287,6 +312,8 @@ impl Workbench {
                     .justify_between()
                     .gap_2()
                     .child(trigger)
+                    .child(div().flex_1())
+                    .child(graph)
                     .child(refresh),
             )
             .children(menu)

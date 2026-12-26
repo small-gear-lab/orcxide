@@ -95,7 +95,7 @@ impl Workbench {
         // A view over the tabs does not show one.
         if !matches!(
             self.overlay,
-            None | Some(Overlay::File | Overlay::Diff | Overlay::Browser)
+            None | Some(Overlay::File | Overlay::Diff | Overlay::Graph | Overlay::Browser)
         ) {
             return;
         }
@@ -129,6 +129,9 @@ impl Workbench {
                     self.cleanup = None;
                     self.focus_active(window, cx);
                 }
+            }
+            Item::Graph => {
+                self.open_graph(window, cx);
             }
             Item::Browser => {
                 if self.overlay != Some(Overlay::Browser) {
@@ -324,6 +327,7 @@ impl Workbench {
                     file.path.file_name()?.to_string_lossy().into_owned()
                 }
                 Item::Diff => self.diff_title().to_string(),
+                Item::Graph => Self::graph_title().to_string(),
                 Item::Browser => self.browser_title().to_string(),
             };
             Some(

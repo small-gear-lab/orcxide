@@ -232,7 +232,7 @@ impl Workbench {
             .iter()
             .filter_map(|&item| match item {
                 Item::Terminal(tab) => Some(tab),
-                Item::File(_) | Item::Diff | Item::Browser => None,
+                Item::File(_) | Item::Diff | Item::Graph | Item::Browser => None,
             })
             .collect()
     }

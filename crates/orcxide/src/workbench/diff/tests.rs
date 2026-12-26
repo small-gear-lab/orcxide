@@ -529,3 +529,75 @@ fn all_changes_lists_what_is_only_committed_apart_from_what_is_not(cx: &mut Test
     assert_eq!(listed, ("a done".to_owned(), "done".to_owned()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_git_graph_asks_before_it_acts_on_a_commit_and_shows_its_changes(cx: &mut TestAppContext) {
+    let root = scratch("graph-tab");
+    repository(&root);
+    git(&root, &["switch", "-qc", "side"]);
+    std::fs::write(root.join("b"), "side\n").expect("write");
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-qm", "of the side"]);
+    git(&root, &["switch", "-q", "main"]);
+    std::fs::write(root.join("a"), "two\n").expect("write");
+    git(&root, &["commit", "-qam", "two"]);
+    let (view, cx) = window(&root, cx);
+    cx.update(|_, cx| super::super::bind_fixed_keys(cx));
+    let open = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.open_graph(window, cx));
+        });
+        cx.run_until_parked();
+    };
+    open(cx);
+    // Of the current branch: two commits; the other one comes with all branches.
+    assert!(cx.debug_bounds("graph-commit-1").is_some());
+    assert!(cx.debug_bounds("graph-commit-2").is_none());
+    let side = git(&root, &["rev-parse", "side"]);
+    let side = orcxide_core::CommitId::new(side.trim()).expect("a name");
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.select_commit(side, cx);
+                workbench.ask_commit_action(
+                    orcxide_core::CommitAction::CherryPick,
+                    side,
+                    window,
+                    cx,
+                );
+            });
+        });
+        cx.run_until_parked();
+    };
+    let subject = || git(&root, &["log", "-1", "--format=%s"]);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.diff.graph.all = true;
+            cx.notify();
+        });
+    });
+    open(cx);
+    assert!(cx.debug_bounds("graph-commit-2").is_some());
+    ask(cx);
+    assert!(cx.read_entity(&view, |workbench, _| workbench.confirmation.is_some()));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(subject().trim(), "two");
+    ask(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(subject().trim(), "of the side");
+    assert!(cx.debug_bounds("graph-said").is_some());
+    // What a commit of another branch changed is shown, and stays shown.
+    let older = git(&root, &["rev-parse", "side"]);
+    let older = orcxide_core::CommitId::new(older.trim()).expect("a name");
+    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.select_commit(older, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("commit-file-0").is_some());
+    let at = cx.debug_bounds("commit-file-0").expect("the file").center();
+    cx.simulate_click(at, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    let shown = cx.read_entity(&view, |workbench, _| workbench.diff.scope);
+    assert_eq!(shown, orcxide_core::Scope::Commit(older));
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -49,6 +49,8 @@ impl Workbench {
             }
             Item::Diff => Some(SavedItem::Diff),
             Item::Browser => Some(SavedItem::Browser),
+            // Not kept over a restart.
+            Item::Graph => None,
         }
     }
 

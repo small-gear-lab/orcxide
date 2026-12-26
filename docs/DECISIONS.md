@@ -2483,6 +2483,17 @@ than that of the repository (that of a to-do) can be read too.
   Places in diffs are not kept.
 - Going through code is in "Going through code without a language server (#640)".
 
+## The Git Graph (#640)
+
+- "Graph" beside the scope of the changes opens a tab with the commits of the current branch or of all branches, 50 at a
+  time, with Orca's lanes and colors. Clicking a commit shows its message and files; "Open diff" and a file show them in
+  the diffs.
+- Check out branch, Create branch here, Check out commit, Cherry-pick and Revert each ask first, naming the commit and
+  what moves. None of them throws away what is not committed: `git` refuses, and that is said.
+- Not built from Orca: choosing single branches or tags to show and searching them, going to another workspace from a
+  branch, aborting or continuing from the tab (Source Control does it), resizing the column of the graph, paging while
+  scrolling, and keeping the tab over a restart.
+
 ## All changes (#640)
 
 - "All changes" of the scope menu is what "Branch" was: each file once, compared from where the branch left its base to
