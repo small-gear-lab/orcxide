@@ -3739,5 +3739,9 @@
   "Sharing is off, but the server didn’t stop.": "Le partage est désactivé, mais le serveur ne s’est pas arrêté.",
   "{} Run: {}": "{} Exécutez : {}",
   "Name tabs automatically": "Nommer les onglets automatiquement",
-  "Titles come from the first agent prompt unless you rename the tab.": "Les titres viennent du premier message à l’agent, sauf si vous renommez l’onglet."
+  "Titles come from the first agent prompt unless you rename the tab.": "Les titres viennent du premier message à l’agent, sauf si vous renommez l’onglet.",
+  "Start with options…": "Démarrer avec des options…",
+  "New agent": "Nouvel agent",
+  "First prompt": "Premier prompt",
+  "Set by your Arguments": "Défini par vos arguments"
 }

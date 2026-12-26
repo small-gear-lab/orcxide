@@ -3739,5 +3739,9 @@
   "Sharing is off, but the server didn’t stop.": "Paylaşım kapalı ama sunucu durmadı.",
   "{} Run: {}": "{} Çalıştırın: {}",
   "Name tabs automatically": "Sekmeleri otomatik adlandır",
-  "Titles come from the first agent prompt unless you rename the tab.": "Sekmeyi yeniden adlandırmadığınız sürece başlıklar ajana ilk isteminizden alınır."
+  "Titles come from the first agent prompt unless you rename the tab.": "Sekmeyi yeniden adlandırmadığınız sürece başlıklar ajana ilk isteminizden alınır.",
+  "Start with options…": "Seçeneklerle başlat…",
+  "New agent": "Yeni ajan",
+  "First prompt": "İlk istem",
+  "Set by your Arguments": "Argümanlarınızla belirlenmiş"
 }

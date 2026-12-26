@@ -37,6 +37,8 @@ pub(super) const KEY: &str = "quick_commands";
 
 #[derive(Default)]
 pub(super) struct Quick {
+    /// The dialog that starts an agent with choices of its own.
+    pub(super) picker: Option<super::launch_picker::Picker>,
     /// The menu that a key opened.
     pub(super) menu: Option<(Entity<PopupMenu>, Subscription)>,
     pub(super) commands: Vec<QuickCommand>,
@@ -719,7 +721,7 @@ impl Workbench {
 }
 
 /// One of the values that can be chosen in the dialog.
-fn chip(
+pub(super) fn chip(
     id: (&'static str, usize),
     said: SharedString,
     chosen: bool,

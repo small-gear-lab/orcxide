@@ -152,6 +152,9 @@ impl Workbench {
         if let Some((title, content)) = self.quick_form_view(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some(content) = self.launch_picker_view(cx) {
+            return Some(modal(tr("New agent"), content, cx));
+        }
         if let Some(review) = self.review_view(cx) {
             return Some(modal(tr("Import repositories from folder"), review, cx));
         }

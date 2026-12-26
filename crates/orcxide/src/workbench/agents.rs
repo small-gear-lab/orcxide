@@ -6,6 +6,7 @@ use crate::said::first_request;
 use crate::saved::OnHost;
 use crate::tab_title::tab_title;
 use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
@@ -185,13 +186,16 @@ impl Workbench {
 
     /// The installed agents and the commands of the user.
     pub(super) fn launches(&self) -> Vec<Launch> {
-        let search = self
-            .agent_path
+        launches_of(&self.agents, &self.agent_search_path())
+    }
+
+    /// Where the agents that can be started are looked for.
+    pub(super) fn agent_search_path(&self) -> OsString {
+        self.agent_path
             .clone()
             // A test never starts an agent of the machine it runs on.
             .or_else(|| std::env::var_os("PATH").filter(|_| !cfg!(test)))
-            .unwrap_or_default();
-        launches_of(&self.agents, &search)
+            .unwrap_or_default()
     }
 
     /// Updating the installed agents, installing the others, and the SSH hosts, as offered after the agents.
@@ -422,8 +426,20 @@ impl Workbench {
 
     pub(super) fn start_launch(
         &mut self,
+        launch: Launch,
+        resumed: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_launch_with(launch, resumed, None, window, cx);
+    }
+
+    /// Start `launch`; a new session with what `chosen` says in place of the settings, when this start has its own.
+    pub(super) fn start_launch_with(
+        &mut self,
         mut launch: Launch,
         resumed: bool,
+        chosen: Option<&AgentsConfig>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -432,7 +448,7 @@ impl Workbench {
         self.told_by_bot(&mut launch, bot.as_ref(), resumed);
         // After the bot has seen which agent it is.
         if !resumed {
-            for_new_session(&mut launch, &self.agents);
+            for_new_session(&mut launch, chosen.unwrap_or(&self.agents));
         }
         self.keep_on_host(&mut launch, None);
         let directory = self.workspace().path.clone();

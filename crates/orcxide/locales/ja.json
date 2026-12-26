@@ -3738,5 +3738,9 @@
   "Sharing is off, but the server didn’t stop.": "共有はオフになりましたが、サーバーは停止しませんでした。",
   "{} Run: {}": "{} 実行してください: {}",
   "Name tabs automatically": "タブ名を自動で付ける",
-  "Titles come from the first agent prompt unless you rename the tab.": "タブ名を変更しない限り、エージェントへの最初のプロンプトからタイトルを作ります。"
+  "Titles come from the first agent prompt unless you rename the tab.": "タブ名を変更しない限り、エージェントへの最初のプロンプトからタイトルを作ります。",
+  "Start with options…": "設定して始める…",
+  "New agent": "新しいエージェント",
+  "First prompt": "最初のプロンプト",
+  "Set by your Arguments": "引数で指定されている"
 }

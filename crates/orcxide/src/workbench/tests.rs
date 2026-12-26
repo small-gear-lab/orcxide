@@ -7,6 +7,7 @@ mod command_line;
 mod dashboard;
 mod editing;
 mod history;
+mod launch_picker;
 mod sidebar;
 mod tabs;
 mod windows;

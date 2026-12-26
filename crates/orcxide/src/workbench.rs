@@ -114,6 +114,7 @@ mod integrations;
 mod item_edit;
 mod jump;
 mod keybound;
+mod launch_picker;
 mod listing;
 mod mcp_servers;
 mod new_markdown;
@@ -1197,6 +1198,7 @@ impl Workbench {
             || self.focus_review(window, cx)
             || self.focus_host_form(window, cx)
             || self.focus_quick_form(window, cx)
+            || self.focus_launch_picker(window, cx)
             || self.focus_account_form(window, cx)
             || self.focus_mcp_form(window, cx)
         {

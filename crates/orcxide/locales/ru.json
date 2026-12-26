@@ -3739,5 +3739,9 @@
   "Sharing is off, but the server didn’t stop.": "Общий доступ отключён, но сервер не остановился.",
   "{} Run: {}": "{} Выполните: {}",
   "Name tabs automatically": "Называть вкладки автоматически",
-  "Titles come from the first agent prompt unless you rename the tab.": "Названия берутся из первого запроса агенту, если вы не переименуете вкладку."
+  "Titles come from the first agent prompt unless you rename the tab.": "Названия берутся из первого запроса агенту, если вы не переименуете вкладку.",
+  "Start with options…": "Запустить с параметрами…",
+  "New agent": "Новый агент",
+  "First prompt": "Первый запрос",
+  "Set by your Arguments": "Задано вашими аргументами"
 }

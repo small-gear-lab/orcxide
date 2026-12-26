@@ -3739,5 +3739,9 @@
   "Sharing is off, but the server didn’t stop.": "Die Freigabe ist aus, aber der Server wurde nicht beendet.",
   "{} Run: {}": "{} Ausführen: {}",
   "Name tabs automatically": "Tabs automatisch benennen",
-  "Titles come from the first agent prompt unless you rename the tab.": "Titel stammen aus dem ersten Prompt an den Agenten, sofern du den Tab nicht umbenennst."
+  "Titles come from the first agent prompt unless you rename the tab.": "Titel stammen aus dem ersten Prompt an den Agenten, sofern du den Tab nicht umbenennst.",
+  "Start with options…": "Mit Optionen starten…",
+  "New agent": "Neuer Agent",
+  "First prompt": "Erster Prompt",
+  "Set by your Arguments": "Durch Ihre Argumente festgelegt"
 }

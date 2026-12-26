@@ -3498,3 +3498,9 @@ cores: there is nothing to turn on, to fall behind or to hold a second copy of w
 large history; an index can be added behind the same flags. All words must be said in one conversation; what tools
 printed is not searched. `orcxide search TEXT` was already the search of the files here and stays so: the history is
 searched when a flag of `orca search` is given (`orcxide search --query TEXT`).
+
+## Starting an agent with options (#657)
+
+"Start with options…" in the menu of new tabs asks for the agent, its model and effort, the permission and the first
+prompt. It offers first what the settings start the agent with, and changes nothing in them: a choice holds for the
+one session. Arguments of the user that name a model or an effort stand, and the dialog says so.

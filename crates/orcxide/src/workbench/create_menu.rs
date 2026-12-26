@@ -182,6 +182,12 @@ impl Workbench {
                 let _ = workbench.update(cx, |this, cx| this.start_agent(launch, window, cx));
             }))
         });
+        let picker = workbench.clone();
+        let menu = menu.item(PopupMenuItem::new(tr("Start with options…")).on_click(
+            move |_, window, cx| {
+                let _ = picker.update(cx, |this, cx| this.open_launch_picker(window, cx));
+            },
+        ));
         // Updating and installing agents, and the SSH hosts, are in the list of all of them.
         let more = workbench.clone();
         let menu = menu
