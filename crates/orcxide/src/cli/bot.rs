@@ -60,10 +60,14 @@ fn create(
     if name.is_empty() || name.starts_with('-') || !name.chars().all(plain) {
         return Err(format!("{name:?}: a name of letters, digits, - and _"));
     }
-    if let Some(template) = template {
-        return crate::bot_template::make(bots, automations, name, chosen, "", template, &[]);
-    }
-    bots.create(name, chosen).map_err(|error| said(&error))
+    let made = match template {
+        Some(template) => {
+            crate::bot_template::make(bots, automations, name, chosen, "", template, &[])?
+        }
+        None => bots.create(name, chosen).map_err(|error| said(&error))?,
+    };
+    // As those made in the window do. Without one it has the badge of its name, which is no failure.
+    Ok(bots.give_a_mascot(&made.folder).unwrap_or(made))
 }
 
 fn said(error: &BotError) -> String {

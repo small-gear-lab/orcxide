@@ -966,6 +966,19 @@ impl Bots {
         )
     }
 
+    /// A new bot has one of the mascots for its picture, as in Orca: one of them by chance.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be written.
+    pub fn give_a_mascot(&self, folder: &str) -> Result<Bot, BotError> {
+        let ids: Vec<&str> = crate::pickable_mascots().collect();
+        let now = nanoseconds().unwrap_or_default();
+        // The last digits of the time: chance enough for a picture.
+        let id = ids[usize::try_from(now % ids.len() as u64).unwrap_or_default()];
+        self.set_mascot(folder, id, crate::MASCOT_SKY, None)
+    }
+
     fn write_picture(&self, folder: &str, name: String, bytes: &[u8]) -> Result<Bot, BotError> {
         let bot = self.get(folder)?;
         let file = bot.home.join(&name);

@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Colorize as _;
+use gpui_kit::component::color_picker::{ColorPicker, ColorPickerState};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
@@ -489,12 +491,10 @@ impl Workbench {
 
     fn settings_root(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let card = Self::picture_card(bot, page, cx);
-        let card = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(card)
-            .children(page.mascots.then(|| Self::mascot_picker(bot, cx)));
+        let card = div().flex().flex_col().gap_2().child(card).children(
+            page.mascots
+                .then(|| Self::mascot_picker(bot, &page.mascot_color, cx)),
+        );
         let agent = group(Some("Agent"), cx)
             .child(
                 row(
@@ -638,7 +638,7 @@ impl Workbench {
     }
 
     /// The mascots to take as the picture, and the colors behind one.
-    fn mascot_picker(bot: &Bot, cx: &Context<Self>) -> Div {
+    fn mascot_picker(bot: &Bot, any: &Entity<ColorPickerState>, cx: &Context<Self>) -> Div {
         let shown = bot.picture.as_deref().and_then(orcxide_core::mascot_of);
         let color = shown
             .as_ref()
@@ -688,7 +688,11 @@ impl Workbench {
                             this.pick_mascot(id, hex, outfit, window, cx);
                         }))
                 });
-            div().flex().flex_wrap().gap_1().children(swatches)
+            let any = div()
+                .debug_selector(|| "mascot-color-any".to_owned())
+                .child(ColorPicker::new(any).small());
+            let row = div().flex().flex_wrap().items_center().gap_1();
+            row.children(swatches).child(any)
         });
         div()
             .flex()
@@ -755,6 +759,22 @@ impl Workbench {
             window,
             cx,
         );
+    }
+
+    /// Put `color` behind the mascot that is the picture.
+    pub(super) fn color_mascot(
+        &mut self,
+        color: Hsla,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = self.bot_here().and_then(|bot| bot.picture.as_deref());
+        let Some(shown) = shown.and_then(orcxide_core::mascot_of) else {
+            return;
+        };
+        // Without the digits of the transparency, which a tile has not.
+        let color: String = color.to_hex().chars().take(7).collect();
+        self.pick_mascot(shown.id, &color.to_lowercase(), shown.outfit, window, cx);
     }
 
     /// Take the picture that the clipboard holds.

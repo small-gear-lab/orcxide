@@ -5626,6 +5626,14 @@ fn a_mascot_is_picked_and_colored_and_a_brought_picture_replaced_only_once_agree
     assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4 tie"));
     press("mascot-outfit-none", cx);
     assert_eq!(mascot(cx).as_deref(), Some("B1 #b3dbf4"));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.color_mascot(gpui_kit::rgb(0x12_34_56).into(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(mascot(cx).as_deref(), Some("B1 #123456"));
+    press("mascot-color-0", cx);
 
     // What the clipboard holds is taken over a mascot without a question.
     let bytes = b"\x89PNG\r\n\x1a\n".to_vec();

@@ -414,13 +414,7 @@ impl Workbench {
 
     /// A new bot has one of the mascots for its picture, as in Orca.
     fn give_a_mascot(&mut self, folder: &str) {
-        let ids: Vec<&str> = orcxide_core::pickable_mascots().collect();
-        let now = std::time::UNIX_EPOCH.elapsed().unwrap_or_default();
-        let id = ids[now.subsec_nanos() as usize % ids.len()];
-        let given = self
-            .bots
-            .shown()
-            .map(|store| store.set_mascot(folder, id, orcxide_core::MASCOT_SKY, None));
+        let given = self.bots.shown().map(|store| store.give_a_mascot(folder));
         if let Some(Err(error)) = given {
             self.sidebar.report(said(&error));
         }

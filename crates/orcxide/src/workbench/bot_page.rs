@@ -16,6 +16,7 @@ use std::io::Read as _;
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::tooltip::Tooltip;
@@ -87,6 +88,8 @@ pub(super) struct BotPage {
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
     pub(super) mascots: bool,
+    /// Any color behind the mascot, apart from those offered.
+    pub(super) mascot_color: Entity<ColorPickerState>,
     /// The field of its name in the settings.
     pub(super) name: Entity<InputState>,
     /// The field of a new fact.
@@ -221,9 +224,18 @@ impl Workbench {
         });
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
         let item_input = Self::enter_input(Self::send_item_words, window, cx);
+        let mascot_color = cx.new(|cx| ColorPickerState::new(window, cx));
+        cx.subscribe_in(&mascot_color, window, |this, _, event, window, cx| {
+            let ColorPickerEvent::Change(color) = event;
+            if let Some(color) = color {
+                this.color_mascot(*color, window, cx);
+            }
+        })
+        .detach();
         BotPage {
             channels: Vec::new(),
             mascots: false,
+            mascot_color,
             item_open: None,
             item_input,
             all_suggestions: false,

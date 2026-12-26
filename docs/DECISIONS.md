@@ -3463,16 +3463,17 @@ Not built: installing an agent that is missing, as Orca downloads its own copies
 
 ## Bots: mascots, colours and pasted pictures (#655)
 
-A new bot made in the window has one of Orca's mascots, and its settings offer them with Orca's colours. A mascot is
-written into the home of the bot as an SVG with its color filled in, as Orca fills it for its own pictures, and its
-file name says which mascot and color it is; so everything that shows a bot's picture shows it, and no field of
-`bot.json` is added. "Paste picture" takes a PNG or JPEG from the clipboard. Replacing a picture that was brought asks,
-as its copy is deleted; replacing a mascot does not. Bots made by the command line keep the badge of their name.
-A mascot can wear one of Orca's nine outfits, which its file name says too. The art is Orca's large sheets; the picture
-holds its outfit's whole sheet and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is
-up to about 400 KB). The face an outfit redraws (eyes looking down) is drawn as Orca draws it.
-Missing: generated pictures, any color of one's own, the crop of a brought picture to a square file, and the icons of
-folders.
+A new bot, made in the window or with `orcxide bot create`, has one of Orca's mascots. Its settings offer them with
+Orca's colours and any color of one's own. A mascot is written into the home of the bot as an SVG with its color filled
+in, as Orca fills it for its own pictures, and its file name says which mascot, color and outfit it is; so everything
+that shows a bot's picture shows it, and no field of `bot.json` is added. "Paste picture" takes a PNG or JPEG from the
+clipboard. Replacing a picture that was brought asks, as its copy is deleted; replacing a mascot does not.
+
+A mascot can wear one of Orca's nine outfits. The art is Orca's large sheets; the picture holds its outfit's whole sheet
+and shows the mascot's part of it, so no image is decoded or cut here (a dressed picture is up to about 400 KB). The face
+an outfit redraws (eyes looking down) is drawn as Orca draws it.
+
+Missing: generated pictures, the crop of a brought picture to a square file, and the icons of folders.
 
 ## `automations`, as Orca names it (#658)
 
