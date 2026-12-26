@@ -586,8 +586,8 @@ name. Its turn is done when the title is at rest after that. An agent with hooks
 
 ## Menus of the sidebar (#310)
 
-The entries of a right click and their order are Orca's, for what orcxide has: not its windows, project groups,
-lineage, bots, project icons or hidden projects. "Sleep" closes the terminals of the workspace, asking first as closing
+The entries of a right click and their order are Orca's, for what orcxide has: not its project groups or
+lineage. "Sleep" closes the terminals of the workspace, asking first as closing
 them does when something runs in them, and keeps each agent's session to continue it from the list of agents. "Remove
 Project" is asked about with Orca's wording (#633). As in Orca, its terminals are closed with it; the question names each
 terminal and agent and each file with unsaved changes, and one that was opened after the question was asked brings the
