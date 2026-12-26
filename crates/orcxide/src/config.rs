@@ -42,6 +42,8 @@ pub struct Config {
     pub open_in_applications: OpenInApplications,
     pub workspaces: WorkspacesConfig,
     pub appearance: AppearanceConfig,
+    /// How the menu of the button for a new tab is arranged.
+    pub new_tab_menu: NewTabMenuConfig,
     /// By extension: the command that formats a saved file, to which its path is added.
     pub formatters: BTreeMap<String, Vec<String>>,
     /// Save a file that is edited a moment after the typing stops.
@@ -211,6 +213,15 @@ impl WorkspacesConfig {
         let directory = self.directory.trim();
         wanted.directory = (!directory.is_empty()).then(|| crate::workbench::expanded(directory));
     }
+}
+
+/// The order of the kinds of tabs in the menu of the button for a new tab, and those left out of it: `terminal`,
+/// `browser`, `markdown`, `open-markdown`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct NewTabMenuConfig {
+    pub order: Vec<String>,
+    pub hidden: Vec<String>,
 }
 
 /// The typeface and the size of the window.

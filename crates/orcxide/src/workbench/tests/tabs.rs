@@ -160,6 +160,29 @@ fn a_pane_is_moved_by_its_header_beside_another_and_to_a_tab(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn the_menu_of_the_new_tab_button_searches_the_open_tabs(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t ctrl-t");
+    call_tabs(&view, &["alpha", "beta", "gamma"], cx);
+    assert_eq!(shape(&view, cx).1, 2);
+    press("new-tab", cx);
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("alpha");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx), (vec![1, 1, 1], 0));
+    // The terminal follows the search.
+    press("new-tab", cx);
+    for key in ["down", "down", "enter"] {
+        cx.simulate_keystrokes(key);
+    }
+    cx.run_until_parked();
+    assert_eq!(shape(&view, cx), (vec![1, 1, 1, 1], 3));
+}
+
+#[gpui_kit::test]
 fn a_middle_click_closes_a_tab_and_asks_when_something_runs(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t ctrl-t");

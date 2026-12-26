@@ -3355,5 +3355,19 @@
   "Tab ID copied": "탭 ID 복사됨",
   "Open Markdown Preview": "Markdown 미리보기 열기",
   "Save the file before moving it": "옮기기 전에 파일을 저장하세요",
-  "Failed to rename '{}'.": "'{}'의 이름을 바꾸지 못했습니다."
+  "Failed to rename '{}'.": "'{}'의 이름을 바꾸지 못했습니다.",
+  "Customize": "사용자 지정",
+  "Hidden": "숨김",
+  "In the + menu": "+ 메뉴에 표시",
+  "Reset Order": "순서 초기화",
+  "Always shown": "항상 표시됨",
+  "Open Markdown...": "Markdown 열기...",
+  "Open URL": "URL 열기",
+  "Switch to tab": "탭으로 전환",
+  "Launch agent": "에이전트 실행",
+  "Open page": "페이지 열기",
+  "Search {}": "{} 검색",
+  "Search open tabs, history, files, URLs, agents…": "열린 탭, 방문 기록, 파일, URL, 에이전트 검색…",
+  "Move Up": "위로 이동",
+  "Move Down": "아래로 이동"
 }

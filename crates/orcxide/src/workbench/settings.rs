@@ -1600,6 +1600,8 @@ const VALUES: &[&str] = &[
     "terminal.colors_light",
     "external_editor",
     "open_in_applications",
+    // Arranged from the menu of the button for a new tab.
+    "new_tab_menu",
     "formatters",
     "keybindings",
     "network.proxy",
@@ -1934,6 +1936,24 @@ impl Workbench {
             Err(error) => {
                 self.settings.said = Some(error.into());
                 cx.notify();
+            }
+        }
+    }
+
+    /// Write how the menu of the button for a new tab is arranged.
+    pub(super) fn keep_new_tab_menu(&mut self, layout: &crate::config::NewTabMenuConfig) {
+        let Some(files) = &self.settings.files else {
+            return;
+        };
+        for (key, ids) in [
+            ("new_tab_menu.order", &layout.order),
+            ("new_tab_menu.hidden", &layout.hidden),
+        ] {
+            let array: toml_edit::Array = ids.iter().map(String::as_str).collect();
+            if !managed(&files.managed, key)
+                && let Err(error) = write(&files.user, key, Some(array.into()))
+            {
+                self.sidebar.report(error);
             }
         }
     }

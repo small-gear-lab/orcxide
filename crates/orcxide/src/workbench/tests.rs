@@ -4609,9 +4609,9 @@ fn an_agent_is_started_shown_and_resumed_with_buttons_and_a_notification_leads_t
         workbench.side == Some(super::side::Side::Sessions)
     }));
 
-    // The menu of the button for a new tab starts with a terminal, then the agents.
+    // The menu of the button for a new tab has the search, the kinds of tabs, then the agents.
     press("new-tab", cx);
-    cx.simulate_keystrokes("down down enter");
+    cx.simulate_keystrokes("down down down down down down enter");
     cx.run_until_parked();
     assert_eq!(shape(&view, cx).0.len(), 4);
     assert!(view.read_with(cx, |workbench, _| {
@@ -5970,8 +5970,8 @@ fn a_side_chat_with_another_agent_is_the_bot_with_that_agents_model(cx: &mut Tes
     let (view, cx, root) = in_the_home_of_scout("bot-side", cx);
     std::fs::write(root.join("told"), "").expect("emptied");
     press("new-tab", cx);
-    // New Terminal, and under the name of the side chats Claude and Codex.
-    cx.simulate_keystrokes("down down down enter");
+    // Under the search and the kinds of tabs, the name of the side chats, then Claude and Codex.
+    cx.simulate_keystrokes("down down down down down down down enter");
     let said = told(&root, "developer_instructions=", cx);
     assert!(!said.contains("opus"), "{said}");
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));

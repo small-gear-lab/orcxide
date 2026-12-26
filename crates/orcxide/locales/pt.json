@@ -3355,5 +3355,19 @@
   "Tab ID copied": "ID da aba copiado",
   "Open Markdown Preview": "Abrir Pré-visualização de Markdown",
   "Save the file before moving it": "Salve o arquivo antes de movê-lo",
-  "Failed to rename '{}'.": "Falha ao renomear '{}'."
+  "Failed to rename '{}'.": "Falha ao renomear '{}'.",
+  "Customize": "Personalizar",
+  "Hidden": "Oculto",
+  "In the + menu": "No menu +",
+  "Reset Order": "Redefinir Ordem",
+  "Always shown": "Sempre mostrado",
+  "Open Markdown...": "Abrir Markdown...",
+  "Open URL": "Abrir URL",
+  "Switch to tab": "Mudar para a aba",
+  "Launch agent": "Iniciar agente",
+  "Open page": "Abrir página",
+  "Search {}": "Buscar {}",
+  "Search open tabs, history, files, URLs, agents…": "Buscar abas abertas, histórico, arquivos, URLs, agentes…",
+  "Move Up": "Mover para cima",
+  "Move Down": "Mover para baixo"
 }

@@ -54,7 +54,7 @@ fn now() -> i64 {
 }
 
 /// The history of the user; none in a test.
-pub(super) fn kept() -> History {
+pub(in crate::workbench) fn kept() -> History {
     let places = orcxide_core::Places::of_user().filter(|_| !cfg!(test));
     History::read(places.map(|places| places.registry.with_file_name("browser-history.json")))
 }

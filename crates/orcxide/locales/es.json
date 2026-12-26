@@ -3355,5 +3355,19 @@
   "Tab ID copied": "ID de pestaña copiado",
   "Open Markdown Preview": "Abrir vista previa de Markdown",
   "Save the file before moving it": "Guarda el archivo antes de moverlo",
-  "Failed to rename '{}'.": "No se pudo cambiar el nombre de '{}'."
+  "Failed to rename '{}'.": "No se pudo cambiar el nombre de '{}'.",
+  "Customize": "Personalizar",
+  "Hidden": "Oculto",
+  "In the + menu": "En el menú +",
+  "Reset Order": "Restablecer orden",
+  "Always shown": "Siempre visible",
+  "Open Markdown...": "Abrir Markdown...",
+  "Open URL": "Abrir URL",
+  "Switch to tab": "Cambiar a la pestaña",
+  "Launch agent": "Iniciar agente",
+  "Open page": "Abrir página",
+  "Search {}": "Buscar en {}",
+  "Search open tabs, history, files, URLs, agents…": "Buscar pestañas abiertas, historial, archivos, URL y agentes…",
+  "Move Up": "Subir",
+  "Move Down": "Bajar"
 }

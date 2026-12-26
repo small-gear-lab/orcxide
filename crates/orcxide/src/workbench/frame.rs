@@ -5,7 +5,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -19,7 +19,7 @@ use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
 use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
-    ToggleSidebar, Workbench, palette,
+    ToggleSidebar, Workbench,
 };
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
@@ -629,56 +629,9 @@ impl Workbench {
             .small()
             .icon(IconName::Plus)
             .tooltip(crate::i18n::tr("New tab"))
-            .dropdown_menu(move |menu, _, cx| Self::new_tab_entries(&workbench, menu, cx))
-    }
-
-    fn new_tab_entries(workbench: &WeakEntity<Self>, menu: PopupMenu, cx: &App) -> PopupMenu {
-        let Some(this) = workbench.upgrade() else {
-            return menu;
-        };
-        let terminal = workbench.clone();
-        let more = workbench.clone();
-        let markdown = workbench.clone();
-        let menu = menu.item(
-            PopupMenuItem::new(crate::i18n::tr("New Terminal"))
-                .icon(IconName::SquareTerminal)
-                .on_click(move |_, window, cx| {
-                    let _ = terminal.update(cx, |this, cx| this.open_shell_tab(window, cx));
-                }),
-        );
-        // In the home of a bot, its side chats are offered in place of every agent.
-        let (agents, bot) = {
-            let this = this.read(cx);
-            this.bot_here().map_or_else(
-                || (this.launches(), None),
-                |bot| (this.bot_launches(), Some(bot.name.clone())),
-            )
-        };
-        let menu = menu.separator();
-        let menu = match bot {
-            Some(name) => menu.label(crate::i18n::trf("{} · Side chats", &[&name])),
-            None => menu,
-        };
-        let menu = agents.into_iter().fold(menu, |menu, launch| {
-            let workbench = workbench.clone();
-            let name = launch.name.clone();
-            menu.item(PopupMenuItem::new(name).on_click(move |_, window, cx| {
-                let launch = launch.clone();
-                let _ = workbench.update(cx, |this, cx| this.start_agent(launch, window, cx));
-            }))
-        });
-        // Updating and installing agents, and the SSH hosts, are in the list of all of them.
-        let menu = menu
-            .separator()
-            .item(
-                PopupMenuItem::new(crate::i18n::tr("More…")).on_click(move |_, window, cx| {
-                    let _ = more.update(cx, |this, cx| {
-                        this.open_palette(palette::Kind::Agents, window, cx);
-                    });
-                }),
-            );
-        // Last, so that the keys of the menu keep their places.
-        this.read(cx).new_markdown_entries(&markdown, menu, cx)
+            .dropdown_menu(move |menu, window, cx| {
+                Self::new_tab_entries(&workbench, menu, window, cx)
+            })
     }
 
     /// The tabs of a group as pills, with the button for a new one.

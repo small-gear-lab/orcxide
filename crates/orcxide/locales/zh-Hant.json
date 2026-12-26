@@ -3355,5 +3355,19 @@
   "Tab ID copied": "已複製分頁 ID",
   "Open Markdown Preview": "開啟 Markdown 預覽",
   "Save the file before moving it": "移動前請先儲存檔案",
-  "Failed to rename '{}'.": "無法重新命名「{}」。"
+  "Failed to rename '{}'.": "無法重新命名「{}」。",
+  "Customize": "自訂",
+  "Hidden": "已隱藏",
+  "In the + menu": "在 + 選單中",
+  "Reset Order": "重設順序",
+  "Always shown": "一律顯示",
+  "Open Markdown...": "開啟 Markdown...",
+  "Open URL": "開啟網址",
+  "Switch to tab": "切換到分頁",
+  "Launch agent": "啟動代理程式",
+  "Open page": "開啟頁面",
+  "Search {}": "搜尋 {}",
+  "Search open tabs, history, files, URLs, agents…": "搜尋開啟的分頁、歷史記錄、檔案、URL、代理程式…",
+  "Move Up": "上移",
+  "Move Down": "下移"
 }

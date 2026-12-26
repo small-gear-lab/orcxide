@@ -3355,5 +3355,19 @@
   "Tab ID copied": "ID de l'onglet copié",
   "Open Markdown Preview": "Ouvrir l'aperçu Markdown",
   "Save the file before moving it": "Enregistrez le fichier avant de le déplacer",
-  "Failed to rename '{}'.": "Impossible de renommer « {} »."
+  "Failed to rename '{}'.": "Impossible de renommer « {} ».",
+  "Customize": "Personnaliser",
+  "Hidden": "Masquée",
+  "In the + menu": "Dans le menu +",
+  "Reset Order": "Réinitialiser l'ordre",
+  "Always shown": "Toujours affiché",
+  "Open Markdown...": "Ouvrir un Markdown...",
+  "Open URL": "Ouvrir une URL",
+  "Switch to tab": "Basculer vers l'onglet",
+  "Launch agent": "Lancer un agent",
+  "Open page": "Ouvrir la page",
+  "Search {}": "Rechercher dans {}",
+  "Search open tabs, history, files, URLs, agents…": "Recherchez les onglets ouverts, l’historique, les fichiers, les URL, les agents…",
+  "Move Up": "Monter",
+  "Move Down": "Descendre"
 }

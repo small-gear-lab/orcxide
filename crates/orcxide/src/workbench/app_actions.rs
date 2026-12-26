@@ -117,7 +117,7 @@ impl Workbench {
     }
 
     /// Ask for a Markdown file of this machine and open it.
-    fn pick_markdown(window: &Window, cx: &Context<Self>) {
+    pub(super) fn pick_markdown(window: &Window, cx: &Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,

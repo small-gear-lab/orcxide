@@ -3355,5 +3355,19 @@
   "Tab ID copied": "Sekme kimliği kopyalandı",
   "Open Markdown Preview": "Markdown Önizlemesini Aç",
   "Save the file before moving it": "Taşımadan önce dosyayı kaydedin",
-  "Failed to rename '{}'.": "“{}” yeniden adlandırılamadı."
+  "Failed to rename '{}'.": "“{}” yeniden adlandırılamadı.",
+  "Customize": "Özelleştir",
+  "Hidden": "Gizli",
+  "In the + menu": "+ menüsünde",
+  "Reset Order": "Sıralamayı Sıfırla",
+  "Always shown": "Her zaman gösterilir",
+  "Open Markdown...": "Markdown Aç...",
+  "Open URL": "URL Aç",
+  "Switch to tab": "Sekmeye geç",
+  "Launch agent": "Ajanı başlat",
+  "Open page": "Sayfayı aç",
+  "Search {}": "{} içinde ara",
+  "Search open tabs, history, files, URLs, agents…": "Açık sekmelerde, geçmişte, dosyalarda, URL'lerde, ajanlarda ara…",
+  "Move Up": "Yukarı Taşı",
+  "Move Down": "Aşağı Taşı"
 }

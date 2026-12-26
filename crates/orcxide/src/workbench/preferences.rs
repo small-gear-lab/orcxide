@@ -14,9 +14,10 @@ use super::Workbench;
 use super::floating::Floating;
 use super::project_secrets::Keyring;
 use crate::backend::Change;
+use crate::browser::address::SearchEngine;
 use crate::config::{
-    ChatConfig, CompareBase, Config, ConfirmationsConfig, FloatingConfig, OpenInApplication,
-    SourceControlConfig, WorkspacesConfig,
+    ChatConfig, CompareBase, Config, ConfirmationsConfig, FloatingConfig, NewTabMenuConfig,
+    OpenInApplication, SourceControlConfig, WorkspacesConfig,
 };
 use crate::i18n::tr;
 use crate::icon_theme::IconTheme;
@@ -42,6 +43,10 @@ pub(super) struct Prefs {
     /// Where orcxide makes worktrees when nothing else is said; none until it is given.
     worktrees_root: Option<PathBuf>,
     pub(super) follow_symlinks: bool,
+    /// Where what is typed in the search of the menu of a new tab is searched for.
+    pub(super) search_engine: SearchEngine,
+    /// How the menu of the button for a new tab is arranged.
+    pub(super) new_tab_menu: NewTabMenuConfig,
     /// The buttons of the rail that are left out.
     pub(super) hidden: Hidden,
     /// The pictures of files and folders of a plugin, when one is chosen.
@@ -120,6 +125,8 @@ impl Workbench {
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
+        self.prefs.search_engine = config.browser.search_engine;
+        self.prefs.new_tab_menu = config.new_tab_menu.clone();
         self.prefs.follow_symlinks = config.files.follow_symlinks;
         self.prefs.hidden = Hidden {
             tasks: !config.appearance.show_tasks_button,

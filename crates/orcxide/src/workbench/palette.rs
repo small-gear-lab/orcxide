@@ -14,6 +14,7 @@ use orcxide_core::{Link, Session, files, follow_links, rank, symbols};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use super::browser::history;
 use super::jump::{Entry, Found, Part, find};
 use super::palette_actions::Do;
 use super::palette_filter::{Choices, Filter, Menu};
@@ -22,6 +23,11 @@ use super::past::time_ago;
 use super::recent_files::recent_first;
 use super::settings::Section;
 use super::ssh_hosts::host_files;
+use crate::browser::address::{address, typed_address};
+use crate::browser::history::History;
+
+/// How many visited pages the search of the menu of a new tab lists.
+const VISITED: usize = 5;
 
 /// How many past sessions are listed.
 pub(super) const SESSIONS: usize = 200;
@@ -72,6 +78,8 @@ const ROWS: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
+    /// An address for the browser view.
+    Page(String),
     /// A file of a workspace of a host.
     HostFile {
         place: (String, PathBuf),
@@ -125,6 +133,8 @@ pub(super) enum Kind {
     Files,
     Agents,
     Sessions,
+    /// The search of the menu of the button for a new tab.
+    Create,
 }
 
 pub(super) struct Palette {
@@ -133,6 +143,8 @@ pub(super) struct Palette {
     /// What can be chosen, with the words that are searched.
     targets: Vec<Target>,
     labels: Vec<String>,
+    /// The visited pages, for the search of the menu of the button for a new tab.
+    visited: History,
     /// What the list to jump with searches, in place of the two above.
     entries: Vec<Entry>,
     /// What fits the query, best first.
@@ -174,6 +186,7 @@ impl Workbench {
             Kind::Files => tr("Open a file"),
             Kind::Agents => tr("Start an agent"),
             Kind::Sessions => tr("Resume a session"),
+            Kind::Create => tr("Search open tabs, history, files, URLs, agents…"),
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -190,6 +203,7 @@ impl Workbench {
                 .chain(self.chores())
                 .map(|launch| (launch.name.clone(), Target::Agent(Box::new(launch))))
                 .collect(),
+            Kind::Create => self.open_tabs_and_agents(cx),
         };
         let (labels, targets) = listed.into_iter().unzip();
         let entries = if kind == Kind::Jump {
@@ -204,6 +218,11 @@ impl Workbench {
             input,
             targets,
             labels,
+            visited: if kind == Kind::Create {
+                history::kept()
+            } else {
+                History::default()
+            },
             entries,
             shown: Vec::new(),
             selected: 0,
@@ -222,10 +241,52 @@ impl Workbench {
         });
         self.filter(cx);
         match kind {
-            Kind::Files => self.read_files(window, cx),
+            Kind::Files | Kind::Create => self.read_files(window, cx),
             Kind::Sessions => self.read_sessions(window, cx),
             Kind::Jump | Kind::Agents => {}
         }
+    }
+
+    /// The open tabs and the agents, which are listed before anything is typed.
+    fn open_tabs_and_agents(&self, cx: &App) -> Vec<(String, Target)> {
+        let tabs = self.jump_entries(cx).into_iter();
+        let tabs = tabs.filter(|entry| entry.part == Part::Tabs);
+        let agents = self.launches().into_iter();
+        tabs.map(|entry| (entry.title, entry.target))
+            .chain(agents.map(|launch| (launch.name.clone(), Target::Agent(Box::new(launch)))))
+            .collect()
+    }
+
+    /// What was found, with the pages that fit what is typed: an address that is typed leads, and the visited pages
+    /// and a search for the text follow.
+    fn with_pages(&self, typed: &str, found: Vec<Found>) -> Vec<Found> {
+        let page = |title: String, why: String, url: String| Found {
+            part: None,
+            title,
+            why: Some(why),
+            target: Target::Page(url),
+        };
+        let engine = self.prefs.search_engine;
+        let url = typed_address(typed, engine);
+        let is_address = url == address(typed)
+            && (typed.contains("://") || typed.contains('.') || typed.starts_with("localhost"));
+        let mut rows = Vec::new();
+        // A file of that name is what is meant.
+        if is_address && !found.iter().any(|row| row.title == typed) {
+            rows.push(page(url.clone(), tr("Open URL").to_owned(), url));
+        }
+        rows.extend(found);
+        let visited = self.palette.as_ref().map(|p| p.visited.rows(typed));
+        for visit in visited.into_iter().flatten().take(VISITED) {
+            let title = Some(visit.title.clone()).filter(|title| !title.is_empty());
+            let title = title.unwrap_or_else(|| visit.url.clone());
+            rows.push(page(title, tr("Open page").to_owned(), visit.url.clone()));
+        }
+        if !is_address {
+            let title = trf("Search {}", &[engine.title()]);
+            rows.push(page(title, typed.to_owned(), engine.search(typed)));
+        }
+        rows
     }
 
     fn read_files(&self, window: &Window, cx: &Context<Self>) {
@@ -248,9 +309,12 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update(cx, |this, cx| {
-                if let Some(palette) = this.palette.as_mut().filter(|p| p.kind == Kind::Files) {
-                    palette.targets = found.iter().map(|f| Target::File(root.join(f))).collect();
-                    palette.labels = found;
+                let lists = |p: &&mut Palette| matches!(p.kind, Kind::Files | Kind::Create);
+                if let Some(palette) = this.palette.as_mut().filter(lists) {
+                    // After the tabs and the agents, where those are listed.
+                    let files = found.iter().map(|f| Target::File(root.join(f)));
+                    palette.targets.extend(files);
+                    palette.labels.extend(found);
                     this.filter(cx);
                 }
             });
@@ -316,6 +380,7 @@ impl Workbench {
             return;
         };
         let mut query = palette.input.read(cx).value().trim().to_owned();
+        let typed = query.clone();
         palette.at = (None, None);
         palette.symbols = None;
         palette.searching = None;
@@ -339,36 +404,23 @@ impl Workbench {
         palette.shown = if palette.kind == Kind::Jump {
             find(narrowed.as_deref().unwrap_or(&palette.entries), &query)
         } else {
-            let mut order = rank(&query, &palette.labels);
-            if palette.kind == Kind::Files {
-                order = recent_first(order, &palette.labels, &recent);
-            }
-            // Sessions are also found by what was said in them, after those found by their title.
-            if palette.kind == Kind::Sessions && !query.is_empty() {
-                let wanted = query.to_lowercase();
-                let said = palette.targets.iter().enumerate().filter(|(at, target)| {
-                    !order.contains(at)
-                        && matches!(target, Target::Session { session, .. } if session.text.contains(&wanted))
-                });
-                let said: Vec<usize> = said.map(|(at, _)| at).collect();
-                order.extend(said);
-            }
-            order
-                .into_iter()
-                .take(100)
-                .map(|at| Found {
-                    part: None,
-                    title: palette.labels[at].clone(),
-                    why: None,
-                    target: palette.targets[at].clone(),
-                })
-                .collect()
+            ranked(palette, &query, &recent)
         };
         if palette.kind == Kind::Jump {
             palette.shown.extend(pages);
         }
         let searched = (palette.kind == Kind::Jump).then(|| query.clone());
         let pasted = searched.as_deref().and_then(pasted);
+        if palette.kind == Kind::Create && !typed.is_empty() {
+            let found = std::mem::take(&mut palette.shown);
+            let shown = self.with_pages(&typed, found);
+            if let Some(palette) = &mut self.palette {
+                palette.shown = shown;
+                palette.selected = 0;
+            }
+            cx.notify();
+            return;
+        }
         if palette.kind == Kind::Jump
             && !query.is_empty()
             && let Some(repository) = repository
@@ -583,6 +635,7 @@ impl Workbench {
             }
             Target::PluginCommand(action) => self.run_plugin_command(&action, window, cx),
             Target::PluginPanel(action) => self.open_panel(action, window, cx),
+            Target::Page(url) => self.open_in_browser(url, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }
@@ -763,6 +816,39 @@ pub(super) fn plugin_actions() -> Vec<(String, Target)> {
         }
     }
     listed
+}
+
+/// The rows of a list that is ranked by its labels, best first.
+fn ranked(palette: &Palette, query: &str, recent: &[String]) -> Vec<Found> {
+    let mut order = rank(query, &palette.labels);
+    if palette.kind == Kind::Files {
+        order = recent_first(order, &palette.labels, recent);
+    }
+    // Sessions are also found by what was said in them, after those found by their title.
+    if palette.kind == Kind::Sessions && !query.is_empty() {
+        let wanted = query.to_lowercase();
+        let said = palette.targets.iter().enumerate().filter(|(at, target)| {
+            !order.contains(at)
+                && matches!(target, Target::Session { session, .. } if session.text.contains(&wanted))
+        });
+        let said: Vec<usize> = said.map(|(at, _)| at).collect();
+        order.extend(said);
+    }
+    order
+        .into_iter()
+        .take(100)
+        .map(|at| Found {
+            part: None,
+            title: palette.labels[at].clone(),
+            why: match &palette.targets[at] {
+                _ if palette.kind != Kind::Create => None,
+                Target::Tab { .. } => Some(tr("Switch to tab").to_owned()),
+                Target::Agent(_) => Some(tr("Launch agent").to_owned()),
+                _ => Some(tr("Open file").to_owned()),
+            },
+            target: palette.targets[at].clone(),
+        })
+        .collect()
 }
 
 #[cfg(test)]

@@ -3082,3 +3082,13 @@ with its pane: which pane that is was taken to be the first one before, and is n
 A pinned tab does not lose its last pane, and a pane stays on its SSH host. Not built: Orca's preview of the tab under
 the pointer, and cancelling a drag with Escape.
 
+## The menu of the button for a new tab (#637)
+
+The menu starts with "Search open tabs, history, files, URLs, agents…", which opens a list like the one to jump with:
+it has the open tabs and the agents, and as it is typed into also the files of the workspace, the visited pages, an
+address that is typed, and a search for the text. Orca has the field inside the menu, ranks its sources together with
+its own rules and offers to create a file of the name; here the field is in the list, and no file is created from it.
+The kinds of tabs under it are a terminal, a browser tab, a new Markdown file and "Open Markdown...", and Customize
+moves them up and down, hides them (not the terminal) and resets the order. It is kept as `new_tab_menu` in the
+settings, under the names Orca uses. Orca drags the entries and records their shortcuts there; neither is built.
+

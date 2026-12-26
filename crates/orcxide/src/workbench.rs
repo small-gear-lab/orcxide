@@ -82,6 +82,7 @@ mod code;
 mod commands;
 mod composer;
 mod confirm;
+mod create_menu;
 mod dashboard;
 mod design;
 mod details;

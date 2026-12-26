@@ -21,7 +21,7 @@ use super::{Overlay, Workbench};
 mod context;
 mod downloads;
 mod find;
-mod history;
+pub(super) mod history;
 mod menu;
 
 use find::Find;

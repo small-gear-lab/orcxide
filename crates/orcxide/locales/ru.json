@@ -3355,5 +3355,19 @@
   "Tab ID copied": "ID вкладки скопирован",
   "Open Markdown Preview": "Открыть предпросмотр Markdown",
   "Save the file before moving it": "Сохраните файл перед перемещением",
-  "Failed to rename '{}'.": "Не удалось переименовать «{}»."
+  "Failed to rename '{}'.": "Не удалось переименовать «{}».",
+  "Customize": "Настроить",
+  "Hidden": "Скрыто",
+  "In the + menu": "В меню +",
+  "Reset Order": "Сбросить порядок",
+  "Always shown": "Всегда показывается",
+  "Open Markdown...": "Открыть Markdown…",
+  "Open URL": "Открыть URL",
+  "Switch to tab": "Переключиться на вкладку",
+  "Launch agent": "Запустить агента",
+  "Open page": "Открыть страницу",
+  "Search {}": "Поиск через {}",
+  "Search open tabs, history, files, URLs, agents…": "Поиск открытых вкладок, истории, файлов, URL, агентов…",
+  "Move Up": "Переместить вверх",
+  "Move Down": "Переместить вниз"
 }

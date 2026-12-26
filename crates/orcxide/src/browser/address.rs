@@ -36,7 +36,17 @@ impl SearchEngine {
         }
     }
 
-    fn search(self, query: &str) -> String {
+    /// As it is written for people.
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Google => "Google",
+            Self::DuckDuckGo => "DuckDuckGo",
+            Self::Bing => "Bing",
+            Self::Kagi => "Kagi",
+        }
+    }
+
+    pub fn search(self, query: &str) -> String {
         let before = match self {
             Self::Google => "https://www.google.com/search?q=",
             Self::DuckDuckGo => "https://duckduckgo.com/?q=",

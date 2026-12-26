@@ -3354,5 +3354,19 @@
   "Tab ID copied": "タブ ID をコピーしました",
   "Open Markdown Preview": "Markdown プレビューを開く",
   "Save the file before moving it": "移動する前にファイルを保存してください",
-  "Failed to rename '{}'.": "「{}」の名前を変更できませんでした。"
+  "Failed to rename '{}'.": "「{}」の名前を変更できませんでした。",
+  "Customize": "カスタマイズ",
+  "Hidden": "非表示",
+  "In the + menu": "+ メニュー内",
+  "Reset Order": "順序をリセット",
+  "Always shown": "常に表示",
+  "Open Markdown...": "Markdown を開く…",
+  "Open URL": "URLを開く",
+  "Switch to tab": "タブに切り替える",
+  "Launch agent": "Agent を起動",
+  "Open page": "ページを開く",
+  "Search {}": "{} で検索",
+  "Search open tabs, history, files, URLs, agents…": "開いているタブ、履歴、ファイル、URL、Agent を検索…",
+  "Move Up": "上へ移動",
+  "Move Down": "下へ移動"
 }

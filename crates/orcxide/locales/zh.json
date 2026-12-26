@@ -3355,5 +3355,19 @@
   "Tab ID copied": "已复制标签页 ID",
   "Open Markdown Preview": "打开 Markdown 预览",
   "Save the file before moving it": "移动前请先保存文件",
-  "Failed to rename '{}'.": "重命名“{}”失败"
+  "Failed to rename '{}'.": "重命名“{}”失败",
+  "Customize": "自定义",
+  "Hidden": "隐藏",
+  "In the + menu": "显示在 + 菜单中",
+  "Reset Order": "重置顺序",
+  "Always shown": "始终显示",
+  "Open Markdown...": "打开 Markdown...",
+  "Open URL": "打开网址",
+  "Switch to tab": "切换到标签页",
+  "Launch agent": "启动智能体",
+  "Open page": "打开页面",
+  "Search {}": "使用 {} 搜索",
+  "Search open tabs, history, files, URLs, agents…": "搜索打开的标签页、历史记录、文件、URL 和智能体…",
+  "Move Up": "上移",
+  "Move Down": "下移"
 }

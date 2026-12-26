@@ -3355,5 +3355,19 @@
   "Tab ID copied": "Tab-ID kopiert",
   "Open Markdown Preview": "Markdown-Vorschau öffnen",
   "Save the file before moving it": "Speichern Sie die Datei, bevor Sie sie verschieben",
-  "Failed to rename '{}'.": "„{}“ konnte nicht umbenannt werden."
+  "Failed to rename '{}'.": "„{}“ konnte nicht umbenannt werden.",
+  "Customize": "Anpassen",
+  "Hidden": "Ausgeblendet",
+  "In the + menu": "Im Menü +",
+  "Reset Order": "Reihenfolge zurücksetzen",
+  "Always shown": "Immer angezeigt",
+  "Open Markdown...": "Markdown öffnen…",
+  "Open URL": "URL öffnen",
+  "Switch to tab": "Zum Tab wechseln",
+  "Launch agent": "Agenten starten",
+  "Open page": "Seite öffnen",
+  "Search {}": "{} durchsuchen",
+  "Search open tabs, history, files, URLs, agents…": "Offene Tabs, Verlauf, Dateien, URLs und Agenten suchen…",
+  "Move Up": "Nach oben",
+  "Move Down": "Nach unten"
 }

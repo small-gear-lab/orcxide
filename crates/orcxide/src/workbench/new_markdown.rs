@@ -37,9 +37,7 @@ impl Workbench {
                 });
             })
         };
-        let menu = menu
-            .separator()
-            .item(entry(tr("New Markdown").into(), None));
+        let menu = menu.item(entry(tr("New Markdown").into(), None));
         let menu = Self::plugin_file_entries(workbench, menu);
         templates(&root).into_iter().fold(menu, |menu, template| {
             let label = trf("New Markdown: {}", &[&template.name]);
