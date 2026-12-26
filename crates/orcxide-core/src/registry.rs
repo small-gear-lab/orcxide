@@ -205,12 +205,53 @@ impl Registry {
     ///
     /// When the file cannot be written.
     pub fn set_details(&mut self, path: &Path, details: Details) -> Result<(), Error> {
+        if let Some(parent) = &details.parent
+            && self.below(parent, path)
+        {
+            return Err(Error::Invalid(format!(
+                "{} cannot be nested under itself or under one of its children",
+                path.display()
+            )));
+        }
         if details == Details::default() {
             self.data.details.remove(path);
         } else {
             self.data.details.insert(path.to_owned(), details);
         }
         self.save()
+    }
+
+    /// Whether `at` is `target` or nested below it.
+    fn below(&self, at: &Path, target: &Path) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut at = Some(at);
+        while let Some(one) = at.filter(|one| seen.insert(*one)) {
+            if one == target {
+                return true;
+            }
+            at = self
+                .details(one)
+                .and_then(|details| details.parent.as_deref());
+        }
+        false
+    }
+
+    /// Make the children of the workspace at `path` top ones, as it is gone or another one takes its place. Theirs
+    /// stay under them.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn detach_children(&mut self, path: &Path) -> Result<(), Error> {
+        let mut changed = false;
+        self.data.details.retain(|_, details| {
+            if details.parent.as_deref() == Some(path) {
+                details.parent = None;
+                changed = true;
+            }
+            *details != Details::default()
+        });
+        if changed { self.save() } else { Ok(()) }
     }
 
     /// The settings of the repository at `path`, the usual ones when it is not listed.

@@ -606,8 +606,7 @@ name. Its turn is done when the title is at rest after that. An agent with hooks
 
 ## Menus of the sidebar (#310)
 
-The entries of a right click and their order are Orca's, for what orcxide has: not its project groups or
-lineage. "Sleep" closes the terminals of the workspace, asking first as closing
+The entries of a right click and their order are Orca's, for what orcxide has. "Sleep" closes the terminals of the workspace, asking first as closing
 them does when something runs in them, and keeps each agent's session to continue it from the list of agents. "Remove
 Project" is asked about with Orca's wording (#633). As in Orca, its terminals are closed with it; the question names each
 terminal and agent and each file with unsaved changes, and one that was opened after the question was asked brings the
@@ -633,6 +632,26 @@ unfolds the group of the shown workspace and scrolls to it; filters that leave i
 it only unfolds the section of the bots, without scrolling in it or lighting the row, and for a workspace of a hidden
 project it opens "Hidden projects" rather than showing the project unasked. Orca's button stands under the list and also
 says why it is off in cases that do not arise here.
+
+## Nested workspaces (#634)
+
+As in Orca, a workspace can be nested under another, also one of another repository: "Parent & Children" in its menu has
+"New Child Worktree...", "Set Parent Worktree..." (a searchable list of those that would not make a loop), "Open Parent
+Worktree" and "Remove from Parent". A child is listed under its parent, in the group (project, status, pull request or
+Pinned) of the one at the top; a mark on the parent folds its children away. A parent that is hidden or filtered out
+leaves its children as top ones. The link is kept with what the user says about the child (`parent` in the registry),
+by path: Orca also keeps an id of each instance of a worktree, orcxide drops the links instead when a worktree is
+removed or another is made at its path. A worktree that was removed and made again by other programs, both while
+nothing of orcxide was watching, keeps them.
+
+Removing a workspace with others nested under it always asks, also where confirmations are off, and names for each what
+is lost. "Delete all" removes them deepest first, and leaves what holds one that could not be removed. "Keep children"
+removes only the one asked about; those right under it become top ones. It is not offered when a child's folder lies
+inside the parent's. Orca has a checkbox for this, and lets one review each row folded; here both are buttons and the
+rows are all listed. "Sleep" of a parent offers "This Workspace" and "With Descendants (N)".
+
+Not ported: nesting by dragging a row onto another, parents on other machines, the "Nest under" picker of the dialog of
+a new workspace (the menu entry names the parent, and the dialog can only take it back), and a toggle by key.
 
 ## Adding a folder (#310)
 

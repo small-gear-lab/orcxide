@@ -12,7 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Details, Hooks, NewWorktree, Project, Removal, Step, environment, model_arguments,
+    Details, Hooks, Naming, NewWorktree, Project, Removal, Step, environment, model_arguments,
     names_a_model,
 };
 use orcxide_terminal::SpawnOptions;
@@ -21,7 +21,7 @@ use super::Workbench;
 use super::admission::Review;
 use super::dialog::button;
 use super::emoji_field::EmojiField;
-use super::listing::Head;
+use super::listing::{Entry, Head, lineage_key, pruned, unfolded};
 use super::new_project::{Kind, NewProject};
 use super::new_workspace::Work;
 use super::palette::Kind as Kind_;
@@ -126,6 +126,10 @@ pub(super) struct Sidebar {
     pub(super) projects: Vec<Project>,
     /// The subagents and workers of the agent of each tab.
     pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,
+    /// The workspace a parent is being chosen for.
+    pub(super) parenting: Option<PathBuf>,
+    /// The workspace that the one being asked for is made under.
+    pub(super) child_of: Option<PathBuf>,
     /// The preset of a sparse checkout that is being made or edited.
     pub(super) preset: Option<PresetForm>,
     /// The picker and the suggestions of emoji under a name field.
@@ -475,12 +479,17 @@ impl Workbench {
         self.admit(path, window, cx);
     }
 
-    /// Give a new workspace the name it is shown by.
-    fn show_as(&mut self, path: PathBuf, name: String, window: &Window, cx: &mut Context<Self>) {
-        let details = Details {
-            name: Some(name),
-            ..Details::default()
-        };
+    /// Say what is known of a workspace that was just made: there is nothing else that was said about it.
+    fn describe_new(
+        &mut self,
+        path: PathBuf,
+        details: Details,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if details == Details::default() {
+            return;
+        }
         let change = Change::Details { path, details };
         self.change(change, window, cx, |_, _, _, _| {});
     }
@@ -515,6 +524,7 @@ impl Workbench {
             let work = self.sidebar.field.as_ref()?.work.as_ref()?;
             work.setup.as_ref()?.run
         });
+        let parent = asking.as_ref().and_then(|_| self.sidebar.child_of.clone());
         let agent = self.sidebar.agent.clone();
         let mut launch =
             agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
@@ -552,12 +562,17 @@ impl Workbench {
                 this.sidebar.model = None;
                 this.close_field(window, cx);
             }
-            if let Some(name) = shown {
-                this.show_as(path.clone(), name, window, cx);
-            }
-            if unnamed {
-                this.await_first_request(path.clone(), window, cx);
-            }
+            let details = Details {
+                name: shown,
+                naming: if unnamed {
+                    Naming::FromFirstRequest
+                } else {
+                    Naming::Kept
+                },
+                parent,
+                ..Details::default()
+            };
+            this.describe_new(path.clone(), details, window, cx);
             match created {
                 Some(repository) => {
                     this.start_worktree(repository, path, launch, decision, window, cx);
@@ -590,11 +605,13 @@ impl Workbench {
             cx,
         );
         self.ask_work(repository, window, cx);
+        self.sidebar.child_of = None;
         self.sidebar.agent = self.default_agent_name();
     }
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
+        self.sidebar.child_of = None;
         self.sidebar.preset = None;
         self.sidebar.emoji = EmojiField::default();
         if !self.focus_templates(window, cx) {
@@ -1089,9 +1106,9 @@ impl Workbench {
         for mut group in self.groups(cx) {
             // A window beside the main one lists what is in it.
             if self.is_secondary() {
-                group
-                    .entries
-                    .retain(|e| self.holds(Some(&projects[e.project].worktrees[e.place].path)));
+                group.entries = pruned(&group.entries, |e| {
+                    self.holds(Some(&projects[e.project].worktrees[e.place].path))
+                });
                 if group.entries.is_empty() {
                     continue;
                 }
@@ -1114,7 +1131,11 @@ impl Workbench {
             if closed {
                 continue;
             }
-            for entry in group.entries {
+            let nested_closed = |e: Entry| {
+                let path = &projects[e.project].worktrees[e.place].path;
+                e.children > 0 && folded.contains(&lineage_key(path))
+            };
+            for entry in unfolded(&group.entries, nested_closed) {
                 let shown = active == Some(&projects[entry.project].worktrees[entry.place].path);
                 shown_at = shown.then_some(rows.len()).or(shown_at);
                 rows.push(self.workspace_row(entry, group.head, shown, cx));

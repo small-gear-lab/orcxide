@@ -11,6 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
+use super::listing::lineage_key;
 use super::sidebar::small;
 use crate::i18n::tr;
 
@@ -64,7 +65,7 @@ impl Workbench {
             );
         }
         let projects = &self.sidebar.projects;
-        let folded: Vec<String> = self
+        let mut folded: Vec<String> = self
             .groups(cx)
             .iter()
             .filter(|group| {
@@ -75,6 +76,16 @@ impl Workbench {
             })
             .map(|group| group.head.key(projects))
             .collect();
+        // Those it is nested under are unfolded with its group.
+        let mut above = self.parent_of(&path);
+        while let Some(parent) = above {
+            let key = lineage_key(&parent);
+            if folded.contains(&key) {
+                break;
+            }
+            folded.push(key);
+            above = self.parent_of(&parent);
+        }
         self.arrange_window(
             |view| view.list.folded.retain(|key| !folded.contains(key)),
             cx,

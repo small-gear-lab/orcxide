@@ -282,6 +282,7 @@ impl Workbench {
     fn above_field(&self, field: &Field, cx: &Context<Self>) -> Option<Div> {
         match &field.question {
             Question::HandOver(path) => Some(self.hand_over_choice(path, cx)),
+            Question::Worktree(_) => self.nest_under(cx),
             _ => field.project.as_ref().map(|p| Self::project_kinds(p, cx)),
         }
     }

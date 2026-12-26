@@ -266,7 +266,7 @@ impl Projects {
         let mut wanted = wanted.clone();
         wanted.start = wanted.start.or(settings.base);
         let shared = wanted.directory.clone();
-        match (settings.location, shared) {
+        let made = match (settings.location, shared) {
             (Some(location), _) => {
                 worktree::create_in(repository, &wanted, &repository.join(location))
             }
@@ -278,7 +278,10 @@ impl Projects {
                 let root = directory.as_deref().unwrap_or(&self.root);
                 worktree::create(repository, &wanted, root)
             }
-        }
+        }?;
+        // A workspace that was there before may have had children, which are not this one's.
+        self.registry().detach_children(&made.path)?;
+        Ok(made)
     }
 
     /// The commands for a worktree, and whether the user accepted them.
@@ -346,7 +349,11 @@ impl Projects {
         }
         let removed = worktree::remove(repository, path, how)?;
         // A new worktree at the same place is other work.
-        self.registry().set_details(path, Details::default())?;
+        {
+            let mut registry = self.registry();
+            registry.set_details(path, Details::default())?;
+            registry.detach_children(path)?;
+        }
         // The worktree is gone by now: notes that could not be dropped are no reason to say it is not.
         let _ = self.notes.forget(path);
         Ok(removed)

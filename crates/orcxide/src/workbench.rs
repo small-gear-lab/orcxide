@@ -117,6 +117,7 @@ mod keybound;
 mod launch_picker;
 mod listing;
 mod mcp_servers;
+mod nesting;
 mod new_markdown;
 mod new_project;
 mod new_ticket;

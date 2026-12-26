@@ -123,6 +123,8 @@ pub(super) enum Target {
     /// An issue or a review that a workspace is made for.
     Task(Link),
     AskWorktree(PathBuf),
+    /// The workspace that the one asked about is nested under.
+    Parent(PathBuf),
     Remove {
         repository: PathBuf,
         path: PathBuf,
@@ -137,6 +139,8 @@ pub(super) enum Kind {
     Sessions,
     /// The search of the menu of the button for a new tab.
     Create,
+    /// The parent of a workspace.
+    Parent,
 }
 
 pub(super) struct Palette {
@@ -183,12 +187,17 @@ impl Workbench {
             self.close_palette(window, cx);
             return;
         }
-        let placeholder = match kind {
-            Kind::Jump => tr("Jump to..."),
-            Kind::Files => tr("Open a file"),
-            Kind::Agents => tr("Start an agent"),
-            Kind::Sessions => tr("Resume a session"),
-            Kind::Create => tr("Search open tabs, history, files, URLs, agents…"),
+        let placeholder: SharedString = match kind {
+            Kind::Jump => tr("Jump to...").into(),
+            Kind::Files => tr("Open a file").into(),
+            Kind::Agents => tr("Start an agent").into(),
+            Kind::Sessions => tr("Resume a session").into(),
+            Kind::Create => tr("Search open tabs, history, files, URLs, agents…").into(),
+            Kind::Parent => {
+                let child = self.sidebar.parenting.as_deref();
+                let name = child.map_or_default(|path| self.workspace_name(path));
+                trf("Set parent for {}", &[&name]).into()
+            }
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -206,6 +215,10 @@ impl Workbench {
                 .map(|launch| (launch.name.clone(), Target::Agent(Box::new(launch))))
                 .collect(),
             Kind::Create => self.open_tabs_and_agents(cx),
+            Kind::Parent => {
+                let child = self.sidebar.parenting.clone();
+                child.map_or_default(|child| self.parent_choices(&child))
+            }
         };
         let (labels, targets) = listed.into_iter().unzip();
         let entries = if kind == Kind::Jump {
@@ -245,7 +258,7 @@ impl Workbench {
         match kind {
             Kind::Files | Kind::Create => self.read_files(window, cx),
             Kind::Sessions => self.read_sessions(window, cx),
-            Kind::Jump | Kind::Agents => {}
+            Kind::Jump | Kind::Agents | Kind::Parent => {}
         }
     }
 
@@ -638,6 +651,7 @@ impl Workbench {
             Target::PluginCommand(action) => self.run_plugin_command(&action, window, cx),
             Target::PluginPanel(action) => self.open_panel(action, window, cx),
             Target::Page(url) => self.open_in_browser(url, window, cx),
+            Target::Parent(parent) => self.take_parent(parent, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }

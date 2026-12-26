@@ -45,6 +45,7 @@ mod history;
 mod hooks;
 mod kept;
 mod limits;
+mod lineage;
 mod mascots;
 mod models;
 mod navigation;
@@ -177,6 +178,7 @@ pub use handoff::Handoff;
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
+pub use lineage::{can_nest, descendants, resolved_parents};
 pub use mascots::{MASCOT_COLORS, MASCOT_SKY, mascot_of, mascot_svg, pickable_mascots};
 pub use models::{
     Model, effort_arguments, effort_name, efforts, model_arguments, models, names_a_model,

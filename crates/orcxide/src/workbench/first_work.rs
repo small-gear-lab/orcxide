@@ -32,22 +32,6 @@ fn filled(template: Option<&str>, first: &str) -> String {
 }
 
 impl Workbench {
-    /// Note that the workspace just made at `path` waits to be named.
-    pub(super) fn await_first_request(
-        &mut self,
-        path: PathBuf,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
-        // It is new: there is nothing else that was said about it.
-        let details = Details {
-            naming: Naming::FromFirstRequest,
-            ..Details::default()
-        };
-        let change = Change::Details { path, details };
-        self.change(change, window, cx, |_, _, _, _| {});
-    }
-
     /// What was said about the workspace at `path`, when it still waits to be named.
     fn unnamed(&self, path: &Path) -> Option<Details> {
         let projects = &self.sidebar.projects;

@@ -6,15 +6,17 @@
 //   src/shared/worktree/visibility/workspace-kinds.ts
 //   src/shared/sidebar-list/sorting/stamp-order.ts
 //   src/shared/sidebar-list/sections/pinned-group-rows.ts
+//   src/shared/sidebar-list/lineage/worktree-lineage-placement.ts
+//   src/shared/sidebar-list/lineage/worktree-occurrence-plan.ts (commit 544803b9c3fb)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The groups of the list of workspaces: what is hidden, what goes together and what comes first.
 
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{Details, Project, Status, Worktree};
+use orcxide_core::{Details, Project, Status, Worktree, resolved_parents};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,10 +230,16 @@ pub(super) struct Facts {
 }
 
 /// A worktree of the list: the repository it is of and its place in git's list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Entry {
     pub(super) project: usize,
     pub(super) place: usize,
+    /// How many workspaces it is nested under in its group.
+    pub(super) depth: usize,
+    /// How many are nested right under it there.
+    pub(super) children: usize,
+    /// It is of another repository than the one it is nested under.
+    pub(super) foreign: bool,
 }
 
 /// What a group is of.
@@ -433,21 +441,37 @@ pub(super) fn arrange(
         for (place, worktree) in project.worktrees.iter().enumerate() {
             let known = facts(&worktree.path);
             if listed(project, place, worktree, &arrangement.filters, known) {
-                let entry = Entry { project: at, place };
+                let entry = Entry {
+                    project: at,
+                    place,
+                    ..Entry::default()
+                };
                 entries.push((key(project, entry, worktree, arrangement, known), entry));
             }
         }
     }
     entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let entries: Vec<Entry> = entries.into_iter().map(|(_, entry)| entry).collect();
+    let nesting = Nesting::of(projects, &entries);
+    // What is nested under a pinned one goes with it.
     let (pinned, others): (Vec<Entry>, Vec<Entry>) = entries
         .into_iter()
-        .map(|(_, entry)| entry)
-        .partition(|&entry| details(entry).pinned);
+        .partition(|&entry| nesting.chain(entry).any(|e| details(e).pinned));
+    // Where an entry goes is where the one at the top of its nest goes.
     let of = |wanted: &dyn Fn(Entry) -> bool| -> Vec<Entry> {
-        others.iter().copied().filter(|&e| wanted(e)).collect()
+        let root = |e| nesting.chain(e).last().unwrap_or(e);
+        others
+            .iter()
+            .copied()
+            .filter(|&e| wanted(root(e)))
+            .collect()
     };
-    let filled =
-        |head, entries: Vec<Entry>| (!entries.is_empty()).then_some(Group { head, entries });
+    let filled = |head, entries: Vec<Entry>| {
+        (!entries.is_empty()).then(|| Group {
+            head,
+            entries: nesting.nest(&entries),
+        })
+    };
     let mut groups: Vec<Group> = filled(Head::Pinned, pinned).into_iter().collect();
     match arrangement.group_by {
         GroupBy::None => groups.extend(filled(Head::All, others.clone())),
@@ -472,12 +496,129 @@ pub(super) fn arrange(
                     }
                     Group {
                         head: Head::Project(at),
-                        entries,
+                        entries: nesting.nest(&entries),
                     }
                 }),
         ),
     }
     groups
+}
+
+/// Which of the listed entries is nested under which.
+struct Nesting {
+    /// By project and place.
+    parents: BTreeMap<(usize, usize), Entry>,
+}
+
+impl Nesting {
+    fn of(projects: &[Project], entries: &[Entry]) -> Self {
+        let path = |e: &Entry| projects[e.project].worktrees[e.place].path.clone();
+        let listed: BTreeMap<PathBuf, Entry> = entries.iter().map(|e| (path(e), *e)).collect();
+        let said = projects
+            .iter()
+            .flat_map(|project| &project.details)
+            .filter_map(|(child, details)| Some((child.clone(), details.parent.clone()?)))
+            .collect();
+        let parents = resolved_parents(&said, &listed.keys().cloned().collect());
+        let parents = parents
+            .into_iter()
+            .filter_map(|(child, parent)| {
+                let child = listed.get(&child)?;
+                Some(((child.project, child.place), *listed.get(&parent)?))
+            })
+            .collect();
+        Self { parents }
+    }
+
+    /// The entry and those above it, the top one last.
+    fn chain(&self, entry: Entry) -> impl Iterator<Item = Entry> {
+        std::iter::successors(Some(entry), |e| {
+            self.parents.get(&(e.project, e.place)).copied()
+        })
+    }
+
+    /// The entries of a group with each followed by what is nested under it, in the order they came in.
+    fn nest(&self, entries: &[Entry]) -> Vec<Entry> {
+        let members: BTreeSet<(usize, usize)> =
+            entries.iter().map(|e| (e.project, e.place)).collect();
+        let mut children: BTreeMap<(usize, usize), Vec<Entry>> = BTreeMap::new();
+        let mut waiting = Vec::new();
+        for &entry in entries {
+            let parent = self.parents.get(&(entry.project, entry.place));
+            match parent.filter(|p| members.contains(&(p.project, p.place))) {
+                Some(parent) => children
+                    .entry((parent.project, parent.place))
+                    .or_default()
+                    .push(Entry {
+                        foreign: parent.project != entry.project,
+                        ..entry
+                    }),
+                None => waiting.push(entry),
+            }
+        }
+        waiting.reverse();
+        let mut nested = Vec::with_capacity(entries.len());
+        while let Some(mut entry) = waiting.pop() {
+            let under = children.remove(&(entry.project, entry.place));
+            let under = under.unwrap_or_default();
+            entry.children = under.len();
+            waiting.extend(under.into_iter().rev().map(|child| Entry {
+                depth: entry.depth + 1,
+                ..child
+            }));
+            nested.push(entry);
+        }
+        nested
+    }
+}
+
+/// What the folding of the workspaces nested under `path` is kept by.
+pub(super) fn lineage_key(path: &Path) -> String {
+    format!("lineage:{}", path.display())
+}
+
+/// The entries of a nested list without those that `keep` does not keep; what was nested under one of them moves up
+/// to what holds it.
+pub(super) fn pruned(entries: &[Entry], keep: impl Fn(Entry) -> bool) -> Vec<Entry> {
+    let mut kept: Vec<Entry> = Vec::new();
+    // The entries above the one that is looked at: how deep they were, and where they are kept.
+    let mut above: Vec<(usize, Option<usize>)> = Vec::new();
+    for &entry in entries {
+        above.retain(|&(depth, _)| depth < entry.depth);
+        let parent = above.iter().rev().find_map(|&(_, at)| at);
+        let at = keep(entry).then(|| {
+            if let Some(parent) = parent {
+                kept[parent].children += 1;
+            }
+            let depth = parent.map_or(0, |parent| kept[parent].depth + 1);
+            kept.push(Entry {
+                depth,
+                children: 0,
+                ..entry
+            });
+            kept.len() - 1
+        });
+        above.push((entry.depth, at));
+    }
+    kept
+}
+
+/// The entries of a nested list without what is under one that is `closed`.
+pub(super) fn unfolded(entries: &[Entry], closed: impl Fn(Entry) -> bool) -> Vec<Entry> {
+    let mut below = usize::MAX;
+    let mut shown = Vec::new();
+    for &entry in entries {
+        if entry.depth > below {
+            continue;
+        }
+        below = if closed(entry) {
+            entry.depth
+        } else {
+            usize::MAX
+        };
+        shown.push(entry);
+    }
+    shown
 }
 
 /// `order` with `moved` put before `target`, or after it when it came from before; `shown` are the ones that are
@@ -763,6 +904,94 @@ mod tests {
         assert_eq!(filters.active(), 0);
         filters.toggle(Filter::HideSleeping);
         assert_eq!(filters.active(), 2);
+    }
+
+    /// Each row of each group as its indentation, its path and the marks of nesting.
+    fn nested(projects: &[Project], group_by: GroupBy) -> Vec<String> {
+        let arrangement = Arrangement {
+            group_by,
+            ..Arrangement::default()
+        };
+        arrange(projects, &arrangement, &known)
+            .iter()
+            .map(|group| {
+                let rows: Vec<String> = group.entries.iter().map(|&e| row(projects, e)).collect();
+                format!("{}: {}", group.head.key(projects), rows.join(" "))
+            })
+            .collect()
+    }
+
+    fn row(projects: &[Project], e: Entry) -> String {
+        let path = &projects[e.project].worktrees[e.place].path;
+        let path = path.to_string_lossy();
+        let foreign = if e.foreign { "*" } else { "" };
+        format!("{}{}{foreign}", ">".repeat(e.depth), &path[1..])
+    }
+
+    fn under(projects: &mut [Project], project: usize, child: &str, parent: &str) {
+        let details = projects[project].details.entry(child.into()).or_default();
+        details.parent = Some(parent.into());
+    }
+
+    #[test]
+    fn a_child_is_listed_under_its_parent_even_in_another_repository() {
+        let mut projects = projects();
+        under(&mut projects, 1, "/api/loose", "/web/fix-10");
+        under(&mut projects, 0, "/web/fix-9", "/api/loose");
+        assert_eq!(
+            nested(&projects, GroupBy::Project),
+            [
+                "pinned: api/Zed",
+                "repo:/web: web/main web/fix-10 >api/loose* >>web/fix-9*",
+                "repo:/api: api/main",
+            ]
+        );
+        // The group is that of the one at the top, whatever the status of those below.
+        assert_eq!(
+            nested(&projects, GroupBy::Status),
+            [
+                "pinned: api/Zed",
+                "status:In progress: web/fix-10 >api/loose* >>web/fix-9* web/main api/main",
+            ]
+        );
+    }
+
+    #[test]
+    fn what_is_under_a_pinned_one_is_pinned_with_it_and_a_hidden_parent_nests_nothing() {
+        let mut projects = projects();
+        under(&mut projects, 0, "/web/fix-10", "/api/Zed");
+        assert_eq!(
+            nested(&projects, GroupBy::Project),
+            [
+                "pinned: api/Zed >web/fix-10*",
+                "repo:/web: web/main web/fix-9",
+                "repo:/api: api/main api/loose",
+            ]
+        );
+        projects[1].repository.settings.hidden = true;
+        assert_eq!(
+            nested(&projects, GroupBy::None),
+            ["all: web/fix-10 web/fix-9 web/main"]
+        );
+    }
+
+    #[test]
+    fn folding_and_leaving_out_keep_the_rest_in_place() {
+        let mut projects = projects();
+        under(&mut projects, 0, "/web/fix-10", "/web/main");
+        under(&mut projects, 0, "/web/fix-9", "/web/fix-10");
+        let groups = arrange(&projects, &Arrangement::default(), &known);
+        let web = &groups[1].entries;
+        let shown = |entries: Vec<Entry>| -> Vec<String> {
+            entries.into_iter().map(|e| row(&projects, e)).collect()
+        };
+        assert_eq!(
+            shown(unfolded(web, |e| e.place == 1)),
+            ["web/main", ">web/fix-10"]
+        );
+        let without = pruned(web, |e| e.place != 1);
+        assert_eq!(without[0].children, 1);
+        assert_eq!(shown(without), ["web/main", ">web/fix-9"]);
     }
 
     #[test]

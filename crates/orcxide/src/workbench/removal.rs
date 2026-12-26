@@ -29,6 +29,11 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.care.doomed.clear();
+        // A parent is never removed without saying what becomes of its children.
+        if !orcxide_core::descendants(&self.parents(), &path).is_empty() {
+            self.ask_parent_removal(repository, path, how, window, cx);
+            return;
+        }
         // Nothing that only the window holds goes unasked.
         let unsaved = self.unsaved_files(cx);
         let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));

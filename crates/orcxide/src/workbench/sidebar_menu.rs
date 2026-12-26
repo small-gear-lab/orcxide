@@ -11,17 +11,18 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_core::{Details, Removal, Status};
+use orcxide_core::{Details, Removal, Status, descendants};
 
 use super::Workbench;
 use super::details::name_of;
 use super::settings::Section;
 use crate::backend::Change;
 use crate::config::OpenInApplication;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::saved::Asleep;
 use crate::status::session_file;
 
@@ -98,7 +99,7 @@ impl Workbench {
         else {
             return menu;
         };
-        let menu = Self::state_entries(workbench, path, &shown, menu);
+        let menu = Self::state_entries(workbench, path, &shown, menu, window, cx);
         let menu = if deletes {
             Self::delete_entries(workbench, path, &shown, menu)
         } else {
@@ -116,17 +117,63 @@ impl Workbench {
         Self::elsewhere_entries(workbench, path, shown, menu, window, cx)
     }
 
-    /// Sleep, read and unread, and the notifications.
+    /// "Sleep", which for a parent also offers its descendants.
+    fn sleep_entries(
+        workbench: &WeakEntity<Self>,
+        path: &Path,
+        open: bool,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let at = path.to_owned();
+        let sleeps = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.sleep_workspace(&at, window, cx);
+        };
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        let below = descendants(&this.parents(), path);
+        if below.is_empty() {
+            return menu.item(entry(workbench, "Sleep", sleeps).disabled(!open));
+        }
+        let count = below.len();
+        let mut all = below;
+        all.push(path.to_owned());
+        let any = this
+            .workspaces
+            .iter()
+            .any(|w| !w.tabs.is_empty() && w.path.as_ref().is_some_and(|p| all.contains(p)));
+        if !any {
+            return menu.item(PopupMenuItem::new(tr("Sleep")).disabled(true));
+        }
+        let (of, sleeps) = (workbench.clone(), Rc::new(sleeps));
+        menu.submenu(tr("Sleep"), window, cx, move |menu, _, _| {
+            let sleeps = sleeps.clone();
+            let this_one = entry(&of, "This Workspace", move |this, window, cx| {
+                sleeps(this, window, cx);
+            });
+            let label = trf("With Descendants ({})", &[&count.to_string()]);
+            let (of, all) = (of.clone(), all.clone());
+            let item = PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                let _ = of.update(cx, |this, cx| {
+                    this.sleep_workspaces(all.clone(), window, cx);
+                });
+            });
+            menu.item(this_one.disabled(!open)).item(item)
+        })
+    }
+
+    /// Read and unread, and the notifications.
     fn state_entries(
         workbench: &WeakEntity<Self>,
         path: &Path,
         shown: &Shown,
         menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
-        let at = path.to_owned();
-        let sleep = entry(workbench, "Sleep", move |this, window, cx| {
-            this.sleep_workspace(&at, window, cx);
-        });
         let (at, unread) = (path.to_owned(), shown.unread);
         let read = entry(
             workbench,
@@ -145,9 +192,8 @@ impl Workbench {
                 this.change_details(at.clone(), |details| details.muted = !muted, window, cx);
             },
         );
-        menu.item(sleep.disabled(!shown.open))
-            .item(read.disabled(!shown.open))
-            .item(mute)
+        let menu = Self::sleep_entries(workbench, path, shown.open, menu, window, cx);
+        menu.item(read.disabled(!shown.open)).item(mute)
     }
 
     fn delete_entries(
@@ -267,7 +313,7 @@ impl Workbench {
                     }))
             });
         let (of, at, name) = (workbench.clone(), path.to_owned(), shown.name);
-        menu.submenu(tr("Copy"), window, cx, move |menu, _, _| {
+        let menu = menu.submenu(tr("Copy"), window, cx, move |menu, _, _| {
             let path = at.display().to_string();
             let copy_path = entry(&of, "Path", move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
@@ -277,7 +323,8 @@ impl Workbench {
                 cx.write_to_clipboard(ClipboardItem::new_string(name.clone()));
             });
             menu.item(copy_path).item(copy_name)
-        })
+        });
+        Self::lineage_entries(workbench, path, menu, window, cx)
     }
 
     pub(super) fn project_menu(
@@ -329,7 +376,7 @@ impl Workbench {
     }
 
     /// Change what the user says about a workspace.
-    fn change_details(
+    pub(super) fn change_details(
         &mut self,
         path: PathBuf,
         change: impl FnOnce(&mut Details),

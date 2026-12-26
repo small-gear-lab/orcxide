@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -24,7 +25,7 @@ use serde_json::Value;
 use super::Workbench;
 use super::agent_menu::AgentRow;
 use super::details::name_of;
-use super::listing::{Entry, GroupBy, Head, PrGroup};
+use super::listing::{Entry, GroupBy, Head, PrGroup, lineage_key};
 use super::sidebar::small;
 use crate::dashboard::Review;
 use crate::github::branch::State as Checked;
@@ -359,6 +360,9 @@ impl Workbench {
         let Entry {
             project: number,
             place,
+            depth,
+            children,
+            ..
         } = entry;
         let project = &self.sidebar.projects[number];
         let worktree = &project.worktrees[place];
@@ -391,7 +395,12 @@ impl Workbench {
             } else {
                 38.
             }))
-            .mx_2()
+            .mr_2()
+            // Each step of nesting moves a row in.
+            .ml(px(14.0_f32.mul_add(
+                f32::from(u8::try_from(depth.min(8)).unwrap_or(8)),
+                8.,
+            )))
             .px_2()
             .py_1()
             .rounded_lg()
@@ -405,6 +414,7 @@ impl Workbench {
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 this.click_workspace(&path, event.modifiers(), window, cx);
             }))
+            .children((children > 0).then(|| self.lineage_toggle(id, &worktree.path, children, cx)))
             .children(status.map(|status| crate::look::status_icon(status, cx)))
             .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
             .child(
@@ -445,6 +455,47 @@ impl Workbench {
             .into_any_element()
     }
 
+    /// The mark of a row with workspaces nested under it, which folds them away.
+    fn lineage_toggle(
+        &self,
+        id: usize,
+        path: &Path,
+        children: usize,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let key = lineage_key(path);
+        let closed = self.kept.view.list.folded.contains(&key);
+        let label = match (closed, children) {
+            (true, 1) => trf("Show {} child workspace", &["1"]),
+            (true, more) => trf("Show {} child workspaces", &[&more.to_string()]),
+            (false, 1) => trf("Hide {} child workspace", &["1"]),
+            (false, more) => trf("Hide {} child workspaces", &[&more.to_string()]),
+        };
+        let mark = if closed {
+            IconName::ChevronRight
+        } else {
+            IconName::ChevronDown
+        };
+        div()
+            .id(("lineage", id))
+            .debug_selector(move || format!("lineage-{id}"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .rounded_sm()
+            .cursor_pointer()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(Icon::new(mark).size_3())
+            .children(closed.then(|| children.to_string()))
+            .tooltip(move |window, cx| Tooltip::new(label.clone()).build(window, cx))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                // Not also a click on the row, which goes to the workspace.
+                cx.stop_propagation();
+                this.toggle_fold(key.clone(), cx);
+            }))
+    }
+
     /// The lines of a card under its name.
     fn card_lines(
         &self,
@@ -466,7 +517,8 @@ impl Workbench {
         };
         let mut lines = Vec::new();
         // Under another heading than that of its repository, it says which that is.
-        let of = (!matches!(head, Head::Project(_))).then(|| project.repository.name.clone());
+        let elsewhere = !matches!(head, Head::Project(_)) || entry.foreign;
+        let of = elsewhere.then(|| project.repository.name.clone());
         let branch = (detailed && !project.repository.folder && !worktree.bare).then(|| {
             let branch = worktree.branch.clone();
             branch.unwrap_or_else(|| tr("detached HEAD").to_owned())

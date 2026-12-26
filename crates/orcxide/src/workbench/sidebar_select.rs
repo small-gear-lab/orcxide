@@ -6,6 +6,8 @@
 //   src/renderer/src/components/sidebar/workspace-actions/context-menu/workspace-batch-action-labels.ts
 //   src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeBatchWindowMenuItems.tsx
 //   src/renderer/src/components/sidebar/workspace-actions/deletion/delete-worktree-dialog-copy.ts
+//   src/renderer/src/components/sidebar/workspace-actions/deletion/workspace-delete-lineage.ts (commit 544803b9c3fb)
+//   src/renderer/src/components/sidebar/workspace-actions/deletion/DeleteWorktreeKeepChildren.tsx (commit 544803b9c3fb)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Several workspaces at once, picked with Ctrl or Shift: putting them to sleep, removing them, setting their status
@@ -28,19 +30,19 @@ use crate::i18n::{tr, trf};
 
 /// A worktree that is to be removed: its repository, its path and the name the list gives it.
 #[derive(Clone)]
-struct Picked {
+pub(super) struct Picked {
     repository: PathBuf,
-    path: PathBuf,
+    pub(super) path: PathBuf,
     name: String,
 }
 
 /// What was agreed to be removed, with the chats that the question named for each.
 #[derive(Default)]
-struct Agreed {
-    removals: Vec<(PathBuf, PathBuf, Changes)>,
-    chats: Vec<(PathBuf, Vec<ChatWithin>)>,
+pub(super) struct Agreed {
+    pub(super) removals: Vec<(PathBuf, PathBuf, Changes)>,
+    pub(super) chats: Vec<(PathBuf, Vec<ChatWithin>)>,
     /// The terminals, agents and unsaved files the question named.
-    marks: Vec<String>,
+    pub(super) marks: Vec<String>,
 }
 
 /// "{}" of `many`, or `one` of a single one.
@@ -133,7 +135,7 @@ impl Workbench {
     }
 
     /// What of `paths` can be removed, and the names of those that cannot: a primary checkout or a folder.
-    fn removable(&self, paths: &[PathBuf]) -> (Vec<Picked>, Vec<String>) {
+    pub(super) fn removable(&self, paths: &[PathBuf]) -> (Vec<Picked>, Vec<String>) {
         let mut removable = Vec::new();
         let mut kept = Vec::new();
         for path in paths {
@@ -156,6 +158,30 @@ impl Workbench {
             }
         }
         (removable, kept)
+    }
+
+    /// The statuses that the picked workspaces can be moved to; the one that all have is ticked.
+    fn statuses_entries(
+        of: WeakEntity<Self>,
+        paths: Vec<PathBuf>,
+        statuses: &[Status],
+    ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
+        let shared = statuses
+            .first()
+            .filter(|first| statuses.iter().all(|s| s == *first))
+            .copied();
+        move |mut menu, _, _| {
+            for status in Status::ALL {
+                let entry = PopupMenuItem::new(status.label()).checked(shared == Some(status));
+                let (of, paths) = (of.clone(), paths.clone());
+                menu = menu.item(entry.on_click(move |_, window, cx| {
+                    let _ = of.update(cx, |this, cx| {
+                        this.set_statuses(paths.clone(), status, window, cx);
+                    });
+                }));
+            }
+            menu
+        }
     }
 
     /// What a right click on one of several picked workspaces offers.
@@ -187,10 +213,6 @@ impl Workbench {
                 details.next().map_or_else(Status::default, |d| d.status)
             })
             .collect();
-        let shared = statuses
-            .first()
-            .filter(|first| statuses.iter().all(|s| s == *first))
-            .copied();
         let away: Vec<(u32, PathBuf)> = picked
             .iter()
             .filter_map(|path| Some((this.elsewhere(path, cx)?.number, path.clone())))
@@ -201,6 +223,7 @@ impl Workbench {
             .cloned()
             .map(Some)
             .collect();
+        let unnest = this.unnest_entry(workbench, &picked);
         let secondary = this.is_secondary();
         let destinations = this.destinations(cx);
 
@@ -221,25 +244,18 @@ impl Workbench {
                 this.ask_workspaces_removal(&paths, window, cx);
             })
         };
-        let (of, paths) = (workbench.clone(), picked);
+        let status = Self::statuses_entries(workbench.clone(), picked, &statuses);
         let menu = menu
             .label(tr("Workspace"))
             .item(sleep)
             .item(delete)
             .separator()
-            .submenu(tr("Move to Status"), window, cx, move |mut menu, _, _| {
-                for status in Status::ALL {
-                    let entry = PopupMenuItem::new(status.label()).checked(shared == Some(status));
-                    let (of, paths) = (of.clone(), paths.clone());
-                    menu = menu.item(entry.on_click(move |_, window, cx| {
-                        let _ = of.update(cx, |this, cx| {
-                            this.set_statuses(paths.clone(), status, window, cx);
-                        });
-                    }));
-                }
-                menu
-            });
-        let mut menu = menu.separator();
+            .submenu(tr("Move to Status"), window, cx, status);
+        let mut menu = match unnest {
+            Some(unnest) => menu.item(unnest),
+            None => menu,
+        }
+        .separator();
         if !secondary && !away.is_empty() {
             let label = if away.len() == 1 {
                 tr("Move to Main Window").to_owned()
@@ -319,7 +335,13 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (chosen, kept) = self.removable(paths);
+        let (mut chosen, kept) = self.removable(paths);
+        // What is nested goes before what it is nested under.
+        let parents = self.parents();
+        let depth = |path: &Path| {
+            std::iter::successors(parents.get(path), |above| parents.get(*above)).count()
+        };
+        chosen.sort_by_key(|picked| std::cmp::Reverse(depth(&picked.path)));
         let title = match chosen.as_slice() {
             [] => return,
             [one] => trf("Remove {}?", &[&one.name]),
@@ -382,7 +404,7 @@ impl Workbench {
     }
 
     /// The lines of the question, and what agreeing to them removes.
-    fn losses(
+    pub(super) fn losses(
         &self,
         found: Vec<(Picked, Option<Loss>)>,
         going: Vec<Vec<ChatWithin>>,
@@ -421,7 +443,7 @@ impl Workbench {
 
     /// Remove one after another, and then say all that failed: each change forgets the problem of the one before.
     /// Nothing is forced, and an archive script that was not accepted keeps its worktree.
-    fn remove_each(
+    pub(super) fn remove_each(
         &mut self,
         mut queue: Vec<(PathBuf, PathBuf, Changes)>,
         mut failures: Vec<String>,
@@ -447,13 +469,21 @@ impl Workbench {
             path: path.clone(),
             how,
         };
+        let parents = self.parents();
         self.change(change, window, cx, move |this, result, window, cx| {
             match result {
                 Ok(_) => {
                     this.delete_doomed_chats(&path, cx);
                     this.drop_workspace(&path, window, cx);
                 }
-                Err(problem) => failures.push(format!("{}: {problem}", path.display())),
+                Err(problem) => {
+                    failures.push(format!("{}: {problem}", path.display()));
+                    // What holds one that stays is not removed from around it.
+                    let above: Vec<&PathBuf> =
+                        std::iter::successors(parents.get(&path), |above| parents.get(*above))
+                            .collect();
+                    queue.retain(|(_, queued, _)| !above.contains(&queued));
+                }
             }
             this.remove_each(queue, failures, window, cx);
         });

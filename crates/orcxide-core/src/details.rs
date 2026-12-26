@@ -1,5 +1,7 @@
 //! What the user says about a workspace, which git does not know.
 
+use std::path::PathBuf;
+
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Where the work stands: Orca's default statuses.
@@ -62,6 +64,8 @@ pub struct Details {
     #[serde(alias = "link", deserialize_with = "one_or_many")]
     pub links: Vec<Link>,
     pub naming: Naming,
+    /// The workspace it is nested under, which may be of another repository.
+    pub parent: Option<PathBuf>,
 }
 
 /// The list of links, or the one link or nothing that was kept before there could be several.

@@ -50,6 +50,14 @@ impl Scratch {
         }
     }
 
+    pub(super) fn projects(&self) -> &Projects {
+        &self.projects
+    }
+
+    pub(super) fn repository(&self) -> &Path {
+        &self.repository
+    }
+
     pub(super) fn worktree(&self, name: &str) -> PathBuf {
         self.root.join("workspaces").join(name)
     }

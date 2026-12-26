@@ -8,6 +8,7 @@ mod dashboard;
 mod editing;
 mod history;
 mod launch_picker;
+mod nesting;
 mod sidebar;
 mod tabs;
 mod windows;
@@ -5243,7 +5244,8 @@ fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
         cx,
     );
     assert_eq!(details(cx).status, orcxide_core::Status::InReview);
-    menu_of("workspace-0-1", "up right enter", cx);
+    // "Parent & Children" is last, under Copy.
+    menu_of("workspace-0-1", "up up right enter", cx);
     assert_eq!(copied(cx), Some(made.display().to_string()));
     menu_of("workspace-0-1", "down down enter", cx);
     assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Remove made?")));
