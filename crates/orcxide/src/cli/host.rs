@@ -95,11 +95,11 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "file open-changed",
         summary: "Open all git-changed files as tabs",
-        usage: "file open-changed [--mode edit] [--json]",
+        usage: "file open-changed [--mode edit|diff|both] [--json]",
         flags: "mode",
         notes: &[
-            "Changed files come from git status of the worktree here. Deleted files are skipped.",
-            "Orca opens diffs by default; orcxide only opens the files, and shows diffs in its Changes panel.",
+            "Changed files come from git status of the worktree here. --mode is diff without one.",
+            "A deleted file is not opened to edit, and one with a conflict has no diff to open.",
         ],
         run: open_changed,
         ..SPEC
@@ -352,24 +352,52 @@ fn open_changed(call: &Call) -> Result<Reply, Failure> {
 }
 
 fn open_changed_in(call: &Call, socket: &Path) -> Result<Reply, Failure> {
-    if call.optional("mode").is_some_and(|mode| mode != "edit") {
-        return Err(Failure::argument("Only --mode edit is built."));
+    let mode = call.optional("mode").unwrap_or("diff");
+    if !matches!(mode, "edit" | "diff" | "both") {
+        return Err(Failure::argument(
+            "Invalid --mode. Use edit, diff, or both.",
+        ));
     }
     let top = top_of(call.here)?;
     let changed = changed_files(&top, Scope::Uncommitted).map_err(Failure::runtime)?;
+    let unmerged = unmerged_of(&top)?;
     let mut opened = Vec::new();
     for file in changed {
         let path = top.join(&file.path);
-        if path.is_file() {
+        let edit = mode != "diff" && path.is_file();
+        let diff = mode != "edit" && !unmerged.contains(&file.path);
+        if edit {
             requests::ask(socket, &path).map_err(Failure::runtime)?;
+        }
+        if diff {
+            let asked = requests::Asked::Diff {
+                workspace: top.clone(),
+                path: file.path.clone(),
+                focus: false,
+            };
+            requests::tell(socket, &asked).map_err(Failure::runtime)?;
+        }
+        if edit || diff {
             opened.push(file.path);
         }
     }
     let text = format!("Opened {} changed files.", opened.len());
     Ok(Reply {
-        result: json!({"opened": opened}),
+        result: json!({"mode": mode, "opened": opened}),
         text,
     })
+}
+
+/// The files of the worktree at `top` whose conflict is not resolved.
+fn unmerged_of(top: &Path) -> Result<Vec<String>, Failure> {
+    let found = Command::new("git")
+        .current_dir(top)
+        .args(["diff", "--name-only", "-z", "--diff-filter=U"])
+        .output()
+        .map_err(Failure::runtime)?;
+    let names = String::from_utf8_lossy(&found.stdout);
+    let names = names.split('\0').filter(|name| !name.is_empty());
+    Ok(names.map(str::to_owned).collect())
 }
 
 /// The top of the worktree that `directory` is in.

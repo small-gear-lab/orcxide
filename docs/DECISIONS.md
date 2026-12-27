@@ -2432,7 +2432,8 @@ terminals.
 - `status`, `open`, `account select`, `agent models`, `agent hooks status|on|off`, `file open-changed` and
   `diagnostics memory` take Orca's words.
 - Replacing a selected account and `agent hooks off` need `--force`.
-- `file open-changed` opens the files only (`--mode edit`, which is the default here). Orca opens diffs by default.
+- `file open-changed` opens diffs unless `--mode edit` or `both`, as in Orca; a diff here is of all uncommitted changes,
+  not of the staged or the unstaged ones.
 - Not built: `mcp connect` and `mcp exec`, which Orca writes into the configurations of agents; orcxide hands an agent
   its servers when it starts it.
 

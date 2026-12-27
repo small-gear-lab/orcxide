@@ -99,12 +99,25 @@ fn the_changed_files_are_opened_and_memory_is_told() {
     let sockets = directory("changed-socket");
     let socket = sockets.join("window.sock");
     let call = |words: &[&str]| test_call("file open-changed", &inside, words);
-    assert!(open_changed_in(&call(&["--mode", "diff"]), &socket).is_err());
+    assert!(open_changed_in(&call(&["--mode", "new"]), &socket).is_err());
     assert!(open_changed_in(&call(&[]), &socket).is_err(), "no window");
     let listener = requests::listen(&socket).expect("listen");
     let opened = open_changed_in(&call(&[]), &socket).expect("opened");
     assert_eq!(opened.text, "Opened 1 changed files.");
-    assert_eq!(requests::take(&listener), [Asked::File(inside.join("a"))]);
+    let diff = Asked::Diff {
+        workspace: top_of(&inside).expect("top"),
+        path: "sub/a".to_owned(),
+        focus: false,
+    };
+    assert_eq!(requests::take(&listener), std::slice::from_ref(&diff));
+    open_changed_in(&call(&["--mode", "both"]), &socket).expect("opened");
+    assert_eq!(
+        requests::take(&listener),
+        [
+            Asked::File(top_of(&inside).expect("top").join("sub/a")),
+            diff
+        ]
+    );
 
     let proc = sockets.join("proc");
     fs::create_dir_all(proc.join("12")).expect("directory");
