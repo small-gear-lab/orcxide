@@ -2650,7 +2650,7 @@ fn the_conversation_of_an_agent_is_followed_and_answered_as_a_chat(cx: &mut Test
         "{\"type\":\"user\",\"message\":{\"content\":\"the question\"}}\n",
     )
     .expect("write");
-    let script = "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\necho started\nread line\necho \"heard $line\"\nexec cat\n";
+    let script = "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\nprintf '\\033[?2004h'\necho started\nread line\necho \"heard $line\"\ncat\n";
     // `claude` is the directory of its sessions here, so the program has a directory of its own.
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
@@ -2711,7 +2711,7 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
     // Says what it asks for and that it waits, then reads one key.
-    let script = "#!/bin/sh\nprintf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"},\"permission_suggestions\":[{\"destination\":\"session\"}]}' > \"$ORCXIDE_STATUS.permission\"\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\nexec cat\n";
+    let script = "#!/bin/sh\nprintf '%s' '{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"},\"permission_suggestions\":[{\"destination\":\"session\"}]}' > \"$ORCXIDE_STATUS.permission\"\necho waiting > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho started\nkey=$(dd bs=1 count=1 2>/dev/null)\necho \"pressed $key\"\ncat\n";
     crate::stand_in::write(bin.join("claude"), script);
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -2993,13 +2993,18 @@ fn send_the_notes(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
         problem.expect("why").as_ref(),
         "The agent takes no input now: the notes are kept"
     );
-    // A program that takes pasted text stands in for the agent.
+    // A program of the name of an agent, which takes pasted text, stands in for it.
+    let beside = std::env::temp_dir().join(format!("orcxide-notes-agent-{}", std::process::id()));
+    std::fs::create_dir_all(&beside).expect("directory");
+    crate::stand_in::write(beside.join("claude"), "printf '\\033[?2004h'\ncat\n");
+    let started = format!("exec sh {}\r", beside.join("claude").display());
     let pane = cx.read_entity(view, |workbench, _| {
         workbench.active_view().expect("a pane").clone()
     });
-    cx.update(|_, cx| pane.read(cx).say("printf '\\033[?2004h'; exec cat"));
+    cx.update(|_, cx| pane.read(cx).send_bytes(started.into_bytes()));
+    let reader = cx.read_entity(view, |workbench, _| workbench.reader(None));
     let deadline = Instant::now() + Duration::from_secs(10);
-    while cx.read_entity(&pane, |pane, _| pane.prompting().is_none()) {
+    while cx.read_entity(&pane, |pane, _| pane.prompting(&reader).is_none()) {
         assert!(Instant::now() < deadline, "it takes no input");
         std::thread::sleep(Duration::from_millis(10));
         cx.run_until_parked();
@@ -3024,6 +3029,7 @@ fn send_the_notes(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     assert_eq!(send(cx), (false, None));
     assert!(cx.read_entity(view, |workbench, _| workbench.overlay.is_none()));
     wait_for(view, "User comment: \"use a constant\"", cx);
+    std::fs::remove_dir_all(beside).expect("removed");
 }
 
 #[gpui_kit::test]
@@ -5406,7 +5412,9 @@ fn chatting<'a>(
     let (bin, work) = (root.join("bin"), root.join("work"));
     std::fs::create_dir_all(&bin).expect("directory");
     std::fs::create_dir_all(&work).expect("directory");
-    crate::stand_in::write(bin.join("claude"), script);
+    // As an agent does once its prompt is up, it asks for pastes to be marked.
+    let script = script.replacen('\n', "\nprintf '\\033[?2004h'\n", 1);
+    crate::stand_in::write(bin.join("claude"), &script);
     let options = SpawnOptions {
         environment: Vec::new(),
         command: Some(("sh".to_owned(), Vec::new())),
@@ -5494,7 +5502,7 @@ fn a_file_of_the_explorer_dropped_on_the_chat_is_attached(cx: &mut TestAppContex
 
 /// A stand-in that takes pastes as such and shows every byte it is given.
 const SHOWS_KEYS: &str =
-    "#!/bin/sh\nstty -icanon -echo -icrnl\nprintf '\\033[?2004h'\necho started\nexec cat -v\n";
+    "#!/bin/sh\nstty -icanon -echo -icrnl\nprintf '\\033[?2004h'\necho started\ncat -v\n";
 
 #[gpui_kit::test]
 fn a_message_has_several_lines_completed_names_and_attachments(cx: &mut TestAppContext) {
@@ -5887,7 +5895,7 @@ fn with_bots<'a>(
     let root = root.canonicalize().expect("canonical");
     for agent in ["claude", "codex"] {
         let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$*\" >> {}\nexec tee -a {}\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$*\" >> {}\nprintf '\\033[?2004h'\ntee -a {}\n",
             root.join("told").display(),
             // What is typed to them.
             root.join("typed").display()

@@ -6,6 +6,7 @@
 
 //! Messages that wait for the turn of the agent to end, and are then sent one for each turn.
 
+use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -24,10 +25,21 @@ use crate::workbench::{Id, Workbench};
 #[derive(Default)]
 pub(in crate::workbench) struct Queue {
     pub(in crate::workbench) messages: Vec<String>,
+    /// The agent they were written for.
+    kind: String,
     /// When the agent had reported as one of them was sent: the next waits for it to report again.
     sent: Option<SystemTime>,
     /// The user stopped the agent: nothing is sent until they say so.
     paused: bool,
+}
+
+impl Queue {
+    /// Keep a message that could not be sent, first, until the user says to go on.
+    pub(in crate::workbench) fn put_back(&mut self, kind: &str, text: String) {
+        kind.clone_into(&mut self.kind);
+        self.messages.insert(0, text);
+        self.paused = true;
+    }
 }
 
 fn told(status_file: &Path) -> Option<SystemTime> {
@@ -54,6 +66,7 @@ impl Workbench {
             return false;
         }
         let queue = self.sidebar.queued.entry(chat.pane).or_default();
+        chat.kind().clone_into(&mut queue.kind);
         queue.messages.push(text.to_owned());
         true
     }
@@ -66,12 +79,16 @@ impl Workbench {
         }
     }
 
-    fn send_message(&mut self, pane: Id, text: String, cx: &Context<Self>) {
+    fn send_message(&mut self, pane: Id, kind: &str, text: String, cx: &Context<Self>) {
         let writes = vec![
-            (Duration::ZERO, Written::Paste(text)),
+            (Duration::ZERO, Written::Paste(text.clone())),
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
         ];
-        self.write_to(pane, writes, cx);
+        let kept = Kept::Message {
+            text,
+            attached: Vec::new(),
+        };
+        self.write_to(pane, kind, writes, kept, cx);
     }
 
     /// Send the first message that waits for the agent of the chat, without waiting for its turn to end.
@@ -99,7 +116,7 @@ impl Workbench {
                 })?;
                 let now = told(&file);
                 // Never into the shell that is left when an agent ends.
-                let takes = held.view.read(cx).prompting().is_some();
+                let takes = held.view.read(cx).read_by(&self.reader(Some(&queue.kind)));
                 (takes && Status::read(&file) == Some(Status::Done) && queue.sent != now)
                     .then_some((pane, now))
             })
@@ -110,7 +127,8 @@ impl Workbench {
             };
             queue.sent = now;
             let text = queue.messages.remove(0);
-            self.send_message(pane, text, cx);
+            let kind = queue.kind.clone();
+            self.send_message(pane, &kind, text, cx);
             cx.notify();
         }
     }
@@ -126,8 +144,14 @@ impl Workbench {
             return;
         };
         let (pane, input) = (chat.pane, chat.composer.input.clone());
+        let kind = chat.kind().to_owned();
         // Enter would answer the prompt.
         if matches!(choice, Choice::Steer) && Self::asks_permission(chat) {
+            return;
+        }
+        // One that cannot be sent stays where it is.
+        if matches!(choice, Choice::Steer) && !self.agent_reads(pane, Some(&kind), cx) {
+            self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
             return;
         }
         let Some(queue) = self.sidebar.queued.get_mut(&pane) else {
@@ -138,7 +162,7 @@ impl Workbench {
         }
         let text = queue.messages.remove(at);
         match choice {
-            Choice::Steer => self.send_message(pane, text, cx),
+            Choice::Steer => self.send_message(pane, &kind, text, cx),
             Choice::Edit => input.update(cx, |input, cx| {
                 let draft = input.value();
                 let value = if draft.trim().is_empty() {

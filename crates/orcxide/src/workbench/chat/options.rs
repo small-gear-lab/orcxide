@@ -7,6 +7,7 @@
 
 //! The model, effort and permission mode of the agent of a chat, switched with its own commands.
 
+use crate::workbench::agent_input::Kept;
 use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -76,35 +77,32 @@ impl Workbench {
     fn idle(&self, chat: &Chat, cx: &App) -> bool {
         !Self::works(chat)
             && Status::read(&chat.status_file) != Some(Status::Waiting)
-            && self
-                .panes
-                .get(&chat.pane)
-                .is_some_and(|pane| pane.view.read(cx).prompting().is_some())
+            && self.agent_reads(chat.pane, Some(chat.kind()), cx)
     }
 
-    /// The pane of the chat, when its agent takes a command now.
-    fn commanded(&self, cx: &App) -> Option<Id> {
+    /// The pane of the chat and its agent, when that takes a command now.
+    fn commanded(&self, cx: &App) -> Option<(Id, String)> {
         self.chat
             .as_ref()
             .filter(|chat| self.idle(chat, cx))
-            .map(|chat| chat.pane)
+            .map(|chat| (chat.pane, chat.kind().to_owned()))
     }
 
     /// Send a command of Claude Code, as it is pasted.
     pub(super) fn send_command(&mut self, command: String, cx: &Context<Self>) {
-        let Some(pane) = self.commanded(cx) else {
+        let Some((pane, kind)) = self.commanded(cx) else {
             return;
         };
         let writes = vec![
             (Duration::ZERO, Written::Paste(command)),
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
         ];
-        self.write_to(pane, writes, cx);
+        self.write_to(pane, &kind, writes, Kept::Nothing, cx);
     }
 
     /// Switch the model of Claude Code, and agree when it asks about what it cached.
     pub(in crate::workbench) fn switch_model(&mut self, model: &str, cx: &Context<Self>) {
-        let Some(pane) = self.commanded(cx) else {
+        let Some((pane, kind)) = self.commanded(cx) else {
             return;
         };
         self.send_command(format!("/model {model}"), cx);
@@ -114,13 +112,15 @@ impl Workbench {
                 cx.background_executor().timer(LOOK).await;
                 waited += LOOK;
                 let answered = this.update(cx, |this, cx| {
+                    let reader = this.reader(Some(&kind));
                     let Some(held) = this.panes.get(&pane) else {
                         return true;
                     };
                     let view = held.view.read(cx);
                     let asked = asks_to_switch(&view.screen_text());
                     if asked {
-                        view.send_bytes(b"\r".to_vec());
+                        // Not agreed to where the agent left the question behind.
+                        let _ = view.type_to(&reader, &b"\r"[..]);
                     }
                     asked
                 });
@@ -139,7 +139,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(pane) = self.commanded(cx) else {
+        let Some((pane, kind)) = self.commanded(cx) else {
             return;
         };
         // Ctrl+U takes away what was left in its field.
@@ -150,20 +150,17 @@ impl Workbench {
                 .map(|c| (BETWEEN_KEYS, Written::Keys(c.to_string().into_bytes()))),
         );
         writes.push((BETWEEN_KEYS, Written::Keys(b"\r".to_vec())));
-        self.write_to(pane, writes, cx);
+        self.write_to(pane, &kind, writes, Kept::Nothing, cx);
         self.leave_chat(window, cx);
     }
 
     /// Have Claude Code go to its next permission mode, with the key it takes for that.
     pub(super) fn next_permission_mode(&mut self, cx: &Context<Self>) {
-        let Some(pane) = self.commanded(cx) else {
+        let Some((pane, kind)) = self.commanded(cx) else {
             return;
         };
-        self.write_to(
-            pane,
-            vec![(Duration::ZERO, Written::Keys(b"\x1b[Z".to_vec()))],
-            cx,
-        );
+        let writes = vec![(Duration::ZERO, Written::Keys(b"\x1b[Z".to_vec()))];
+        self.write_to(pane, &kind, writes, Kept::Nothing, cx);
         // Its screen says the new mode a moment later.
         cx.spawn(async move |this, cx| {
             cx.background_executor()

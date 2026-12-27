@@ -17,7 +17,7 @@ const SAID: &str = concat!(
 
 /// Each writes what it was started with beside itself. Claude Code takes pasted text and shows what reaches it.
 const CODEX: &str = "#!/bin/sh\nprintf '%s' \"$*\" > \"$0.got\"\nexec cat\n";
-const CLAUDE: &str = "#!/bin/sh\nprintf '%s' \"$*\" > \"$0.got\"\nstty raw -echo\nprintf '\\033[?2004hready'\nexec cat -v\n";
+const CLAUDE: &str = "#!/bin/sh\nprintf '%s' \"$*\" > \"$0.got\"\nstty raw -echo\nprintf '\\033[?2004hready'\ncat -v\n";
 
 struct Place {
     root: PathBuf,

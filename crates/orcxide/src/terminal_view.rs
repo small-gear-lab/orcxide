@@ -17,12 +17,14 @@ mod zoom;
 
 use crate::i18n::{tr, trf};
 pub use recent::Recent;
+use std::borrow::Cow;
 use std::io;
 use std::ops::Range;
 use std::path::PathBuf;
 
 use crate::config::{FontConfig, TerminalConfig};
 use crate::layout::Direction;
+use crate::reader::Reader;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
@@ -422,13 +424,20 @@ impl TerminalView {
             .collect()
     }
 
-    /// The screen, when a program runs that takes pasted text: not the shell that is left when it ends.
-    pub fn prompting(&self) -> Option<String> {
+    /// Whether the agent that `reader` means is what reads this terminal. Nothing meant for an agent is written
+    /// otherwise: the shell that is left when it ends would run it.
+    pub fn read_by(&self, reader: &Reader) -> bool {
         // A lost connection to the daemon takes nothing.
-        let session = self.session.as_ref().filter(|_| self.error.is_none())?;
-        if !session.takes_paste() || !matches!(session.running(), Running::Program(_)) {
+        let session = self.session.as_ref().filter(|_| self.error.is_none());
+        session.is_some_and(|session| reader.reads(session, self.host.is_some()))
+    }
+
+    /// The screen, when the agent reads.
+    pub fn prompting(&self, reader: &Reader) -> Option<String> {
+        if !self.read_by(reader) {
             return None;
         }
+        let session = self.session.as_ref()?;
         let snapshot = session.snapshot();
         Some(
             (0..session.size().rows)
@@ -440,13 +449,6 @@ impl TerminalView {
     /// What the terminal still holds: its history and its screen.
     pub fn retained_text(&self) -> String {
         self.session.as_ref().map_or_default(Session::retained_text)
-    }
-
-    /// Paste a text, without entering it.
-    pub fn enter_text(&self, text: &str) {
-        if let Some(session) = &self.session {
-            session.paste(text);
-        }
     }
 
     /// The middle of a cell, as a point of the window.
@@ -466,47 +468,46 @@ impl TerminalView {
         }
     }
 
-    /// Enter a message into a program that takes messages.
-    pub fn say(&self, text: &str) {
-        if let Some(session) = &self.session {
-            session.paste(text);
-            session.input(&b"\r"[..]);
-        }
+    /// Enter a message for the agent; false, with nothing written, when it does not read.
+    #[must_use]
+    pub fn say(&self, reader: &Reader, text: &str) -> bool {
+        self.paste_to(reader, text) && self.type_to(reader, &b"\r"[..])
     }
 
-    /// Put text into the input of the program as a paste, which it does not take yet.
+    /// Put text into the input of the agent as a paste, which it does not take yet; false, with nothing written,
+    /// when it does not read.
+    #[must_use]
+    pub fn paste_to(&self, reader: &Reader, text: &str) -> bool {
+        let session = self.session.as_ref().filter(|_| self.read_by(reader));
+        session.inspect(|session| session.paste(text)).is_some()
+    }
+
+    /// Send keys to the agent as they are; false, with nothing written, when it does not read.
+    #[must_use]
+    pub fn type_to(&self, reader: &Reader, keys: impl Into<Cow<'static, [u8]>>) -> bool {
+        let session = self.session.as_ref().filter(|_| self.read_by(reader));
+        session.inspect(|session| session.input(keys)).is_some()
+    }
+
+    /// Put text that the user dictated into the terminal they chose.
     pub fn paste(&self, text: &str) {
         if let Some(session) = &self.session {
             session.paste(text);
         }
     }
 
-    /// Paste `text` where it stays unsent, which takes a program that asked for pastes to be marked.
-    pub fn paste_unsent(&self, text: &str) -> bool {
-        let session = self.session.as_ref().filter(|s| s.marks_pastes());
-        session.inspect(|session| session.paste(text)).is_some()
-    }
-
-    /// Send keys to the program as they are.
+    /// Send keys that are meant for whatever is there, as those of a command for the shell.
     pub fn send_bytes(&self, keys: Vec<u8>) {
         if let Some(session) = &self.session {
             session.input(keys);
         }
     }
 
-    /// Send a key to the program.
-    pub fn send_key(&self, key: &'static [u8]) {
-        if let Some(session) = &self.session {
-            session.input(key);
-        }
-    }
-
-    /// Put a line into the input of the program, which the user sends.
-    pub fn paste_line(&self, line: &str) {
-        if let Some(session) = &self.session {
-            let line: String = line.chars().filter(|c| !c.is_control()).collect();
-            session.paste(&line);
-        }
+    /// Put a line into the input of the agent, which the user sends.
+    #[must_use]
+    pub fn paste_line(&self, reader: &Reader, line: &str) -> bool {
+        let line: String = line.chars().filter(|c| !c.is_control()).collect();
+        self.paste_to(reader, &line)
     }
 
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {

@@ -56,7 +56,7 @@ fn chat_in<'a>(
     std::fs::write(project.join("s-9.jsonl"), said).expect("write");
     std::fs::create_dir_all(root.join("bin")).expect("directory");
     let script = format!(
-        "#!/bin/sh\nprintf s-9 > \"${{ORCXIDE_STATUS%.*}}.session\"\necho started\n{script}\n"
+        "#!/bin/sh\nprintf s-9 > \"${{ORCXIDE_STATUS%.*}}.session\"\nprintf '\\033[?2004h'\necho started\n{script}\n"
     );
     crate::stand_in::write(root.join("bin/claude"), &script);
     let (view, cx) = window(cx);
@@ -94,7 +94,7 @@ fn the_conversation_of_grok_is_shown_as_a_chat(cx: &mut TestAppContext) {
     std::fs::create_dir_all(root.join("bin")).expect("directory");
     crate::stand_in::write(
         root.join("bin/grok"),
-        "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\necho started\nexec cat\n",
+        "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\necho started\ncat\n",
     );
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
@@ -143,8 +143,9 @@ printf ROOT/record.jsonl > "$beside.acp"
 echo '{"tool_name":"Bash","tool_input":{"command":"rm a"},"always":true}' > "$beside.permission"
 printf waiting > "$ORCXIDE_STATUS"
 stty -echo -icanon
+printf '\033[?2004h'
 dd bs=1 count=1 of=ROOT/key 2>/dev/null
-exec cat
+cat
 "#
     .replace("ROOT", &root.to_string_lossy());
     crate::stand_in::write(root.join("client"), &script);
@@ -193,7 +194,7 @@ exec cat
 /// What came while the reader was in another window is marked until they write.
 #[gpui_kit::test]
 fn what_came_while_the_reader_was_away_is_marked(cx: &mut TestAppContext) {
-    let (place, view, cx) = chat("chat-new-mark", TOOLS, "exec cat", cx);
+    let (place, view, cx) = chat("chat-new-mark", TOOLS, "cat", cx);
     let look = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             view.update(cx, |workbench, cx| {
@@ -245,7 +246,7 @@ const TOOLS: &str = concat!(
 
 #[gpui_kit::test]
 fn a_tool_opens_to_its_changes_or_output(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-tools", TOOLS, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-tools", TOOLS, "cat", cx);
     let calls = cx.read_entity(&view, |workbench, _| {
         let chat = workbench.chat.as_ref().expect("chat");
         chat.messages
@@ -273,7 +274,7 @@ fn a_tool_opens_to_its_changes_or_output(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_chat_is_searched_from_the_latest_message(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-find", TOOLS, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-find", TOOLS, "cat", cx);
     cx.simulate_keystrokes("ctrl-f");
     cx.run_until_parked();
     cx.simulate_input("M");
@@ -297,7 +298,7 @@ fn the_chat_is_searched_from_the_latest_message(cx: &mut TestAppContext) {
 }
 
 /// Claude Code that is at work until `done` appears, and keeps what it is sent.
-const BUSY: &str = "echo working > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\n(while [ ! -e \"$0.done\" ]; do sleep 0.05; done; echo done > \"$ORCXIDE_STATUS\") &\nexec cat > \"$0.got\"";
+const BUSY: &str = "echo working > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\n(while [ ! -e \"$0.done\" ]; do sleep 0.05; done; echo done > \"$ORCXIDE_STATUS\") &\ncat > \"$0.got\"";
 
 #[gpui_kit::test]
 fn what_is_written_while_the_agent_works_waits_for_its_turn_to_end(cx: &mut TestAppContext) {
@@ -361,7 +362,7 @@ fn messages_are_copied_and_earlier_ones_are_loaded(cx: &mut TestAppContext) {
         r#"{"type":"user","isMeta":true,"message":{"content":[{"type":"text","text":"[Image: source: /nowhere.png]"}]}}"#,
         "\n",
     ));
-    let (_place, view, cx) = chat("chat-earlier", &said, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-earlier", &said, "cat", cx);
     let shown = |cx: &mut VisualTestContext| {
         cx.read_entity(&view, |workbench, _| {
             let messages = &workbench.chat.as_ref().expect("chat").messages;
@@ -461,7 +462,7 @@ fn the_send_key_and_the_queueing_of_follow_ups_are_those_that_are_chosen(cx: &mu
 
 #[gpui_kit::test]
 fn the_chat_is_as_wide_as_the_settings_say(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-width", TOOLS, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-width", TOOLS, "cat", cx);
     cx.simulate_resize(size(px(2000.), px(900.)));
     let width = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
@@ -480,7 +481,7 @@ fn the_chat_is_as_wide_as_the_settings_say(cx: &mut TestAppContext) {
 }
 
 /// Claude Code that waits for text and keeps what it is sent.
-const IDLE: &str = "echo done > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\nexec cat > \"$0.got\"";
+const IDLE: &str = "echo done > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\ncat > \"$0.got\"";
 
 #[gpui_kit::test]
 fn a_turn_that_a_limit_ended_is_continued_once_the_limit_resets(cx: &mut TestAppContext) {
@@ -544,7 +545,7 @@ fn the_reasoning_is_folded_and_events_are_lines(cx: &mut TestAppContext) {
         r#"{"type":"system","subtype":"compact_boundary"}"#,
         "\n",
     );
-    let (_place, _view, cx) = chat("chat-asides", said, "exec cat", cx);
+    let (_place, _view, cx) = chat("chat-asides", said, "cat", cx);
     assert!(cx.debug_bounds("aside-1").is_some());
     assert!(cx.debug_bounds("reasoning-text").is_none());
     click_selector("aside-0", cx);
@@ -565,7 +566,7 @@ fn a_turn_ends_with_what_it_changed(cx: &mut TestAppContext) {
         r#"{"type":"user","message":{"content":"thanks"}}"#,
         "\n",
     );
-    let (_place, _view, cx) = chat("chat-turn", said, "exec cat", cx);
+    let (_place, _view, cx) = chat("chat-turn", said, "cat", cx);
     // Before what was said next, and not after it, as that turn changed nothing.
     assert!(cx.debug_bounds("turn-changes-2").is_some());
     assert!(cx.debug_bounds("turn-changes-3").is_none());
@@ -586,7 +587,7 @@ fn the_task_list_is_shown_where_it_changed_and_above_the_field(cx: &mut TestAppC
         r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t3","content":"Command running in background with ID: b1."}]}}"#,
         "\n",
     );
-    let (_place, _view, cx) = chat("chat-plan", said, "exec cat", cx);
+    let (_place, _view, cx) = chat("chat-plan", said, "cat", cx);
     assert!(cx.debug_bounds("plan-0").is_some() && cx.debug_bounds("plan-2").is_some());
     assert!(cx.debug_bounds("whole-plan").is_none());
     click_selector("full-list-2", cx);
@@ -605,7 +606,7 @@ fn a_usage_limit_is_a_card_and_the_context_a_ring(cx: &mut TestAppContext) {
         r#"{"type":"assistant","isApiErrorMessage":true,"timestamp":"2026-03-02T09:00:00Z","message":{"content":[{"type":"text","text":"You've hit your session limit · resets 3pm (UTC)"}]}}"#,
         "\n",
     );
-    let script = "read -r said; printf '%s' \"$said\" > \"${ORCXIDE_STATUS%.*}.heard\"; exec cat";
+    let script = "read -r said; printf '%s' \"$said\" > \"${ORCXIDE_STATUS%.*}.heard\"; cat";
     let (place, _view, cx) = chat("chat-limit-card", said, script, cx);
     assert!(cx.debug_bounds("context-ring").is_some());
     assert!(cx.debug_bounds("limit-card").is_some());
@@ -648,7 +649,7 @@ fn a_sub_agent_opens_to_what_it_does(cx: &mut TestAppContext) {
         "mkdir -p \"$d\"\n",
         "printf '%s' '{\"toolUseId\":\"t1\",\"agentType\":\"Explore\",\"description\":\"Survey\"}' > \"$d/agent-a.meta.json\"\n",
         "printf '%s' '{\"type\":\"user\",\"isSidechain\":true,\"message\":{\"content\":\"Look around\"}}' > \"$d/agent-a.jsonl\"\n",
-        "exec cat",
+        "cat",
     );
     let (_place, view, cx) = chat("chat-agents", said, script, cx);
     let started = Instant::now();
@@ -681,14 +682,14 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
     let script = concat!(
         "stty raw -echo\n",
         "printf '\\033[?2004haccept edits on'\n",
-        "exec cat > \"${ORCXIDE_STATUS%.*}.heard\"",
+        "cat > \"${ORCXIDE_STATUS%.*}.heard\"",
     );
     let (place, view, cx) = chat("chat-options", said, script, cx);
     let started = Instant::now();
     let idle = |cx: &VisualTestContext| {
         cx.read_entity(&view, |workbench, cx| {
             let pane = workbench.chat.as_ref().expect("chat").pane;
-            workbench.panes[&pane].view.read(cx).prompting().is_some()
+            workbench.agent_reads(pane, Some("claude"), cx)
         })
     };
     while !idle(cx) {
@@ -743,7 +744,7 @@ fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppCon
         r#"{"type":"assistant","uuid":"4","sessionId":"s-9","message":{"content":"second"}}"#,
         "\n",
     );
-    let (place, view, cx) = chat("chat-rewind", said, "exec cat", cx);
+    let (place, view, cx) = chat("chat-rewind", said, "cat", cx);
     // Nothing comes before the first words, and each answer can be forked from.
     assert!(cx.debug_bounds("rewind-0").is_none());
     assert!(cx.debug_bounds("fork-1").is_some() && cx.debug_bounds("fork-3").is_some());
@@ -788,7 +789,7 @@ fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppCon
 
 #[gpui_kit::test]
 fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
-    let (place, view, cx) = chat("chat-bot-mention", TOOLS, "exec cat", cx);
+    let (place, view, cx) = chat("chat-bot-mention", TOOLS, "cat", cx);
     let bots = orcxide_core::Bots::new(place.root.join("bots"));
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
@@ -884,7 +885,7 @@ fn goes_on(root: &std::path::Path, view: &Entity<Workbench>, cx: &mut VisualTest
 
 #[gpui_kit::test]
 fn a_reader_of_older_messages_keeps_their_place(cx: &mut TestAppContext) {
-    let (place, view, cx) = chat("chat-place", &long_talk(60), "exec cat", cx);
+    let (place, view, cx) = chat("chat-place", &long_talk(60), "cat", cx);
     drawn(cx);
     assert!(below(&view, cx) < 1.);
     assert!(cx.debug_bounds("jump-latest").is_none());
@@ -913,7 +914,7 @@ fn a_reader_of_older_messages_keeps_their_place(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_rail_goes_back_to_what_was_asked(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-rail", &long_talk(60), "exec cat", cx);
+    let (_place, view, cx) = chat("chat-rail", &long_talk(60), "cat", cx);
     cx.simulate_resize(size(px(900.), px(600.)));
     drawn(cx);
     // Sampled to what fits, with both ends.
@@ -951,7 +952,7 @@ fn the_rail_goes_back_to_what_was_asked(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_reply_quotes_what_it_answers(cx: &mut TestAppContext) {
     // Keeps what it is sent.
-    let keeps = "stty -icanon -echo\necho taking\nexec cat > \"$0.got\"";
+    let keeps = "stty -icanon -echo\necho taking\ncat > \"$0.got\"";
     let (place, view, cx) = chat("chat-reply", &long_talk(1), keeps, cx);
     wait_for(&view, "taking", cx);
     drawn(cx);
@@ -1005,7 +1006,7 @@ fn a_reply_quotes_what_it_answers(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_commands_of_the_project_are_offered(cx: &mut TestAppContext) {
-    let (place, view, cx) = chat("chat-commands", TOOLS, "exec cat", cx);
+    let (place, view, cx) = chat("chat-commands", TOOLS, "cat", cx);
     let claude = place.root.join("claude");
     std::fs::create_dir_all(claude.join("commands/git")).expect("directory");
     std::fs::write(claude.join("commands/git/ship.md"), "Ship it\n").expect("command");
@@ -1021,7 +1022,7 @@ fn a_file_that_is_named_is_a_link_to_it(cx: &mut TestAppContext) {
         r#"{"type":"assistant","message":{"content":[{"type":"text","text":"see notes.txt:1"}]}}"#,
         "\n",
     );
-    let (place, view, cx) = chat("chat-links", said, "exec cat", cx);
+    let (place, view, cx) = chat("chat-links", said, "cat", cx);
     std::fs::write(place.root.join("notes.txt"), "x").expect("write");
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -1042,7 +1043,7 @@ fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
     // Two pictures of one pixel.
     let pixel = r#"{"type":"image","source":{"type":"base64","media_type":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}}"#;
     let said = format!("{{\"type\":\"user\",\"message\":{{\"content\":[{pixel},{pixel}]}}}}\n");
-    let (_place, view, cx) = chat("chat-pictures", &said, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-pictures", &said, "cat", cx);
     drawn(cx);
     click_selector("picture-0-0", cx);
     drawn(cx);
@@ -1064,7 +1065,7 @@ fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_worker_of_the_chat_is_allowed_from_it(cx: &mut TestAppContext) {
-    let (place, view, cx) = chat("chat-workers", TOOLS, "exec cat", cx);
+    let (place, view, cx) = chat("chat-workers", TOOLS, "cat", cx);
     let store = place.root.join("store");
     std::fs::create_dir_all(&store).expect("directory");
     let state = serde_json::json!({
@@ -1123,7 +1124,7 @@ fn a_reader_who_went_up_keeps_their_place_on_send_where_that_is_chosen(cx: &mut 
 
 #[gpui_kit::test]
 fn a_tab_keeps_its_chat_view_and_another_group_shows_a_chat_of_its_own(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-several", TOOLS, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-several", TOOLS, "cat", cx);
     let first = cx.read_entity(&view, |w, _| w.chat.as_ref().expect("a chat").pane);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
@@ -1168,7 +1169,7 @@ fn a_tab_keeps_its_chat_view_and_another_group_shows_a_chat_of_its_own(cx: &mut 
 
 #[gpui_kit::test]
 fn a_chat_covers_its_pane_and_leaves_the_terminal_beside_it(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-pane-cover", TOOLS, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-pane-cover", TOOLS, "cat", cx);
     let whole = cx.debug_bounds("chat").expect("the chat").size.width;
     cx.dispatch_action(crate::workbench::SplitRight);
     cx.run_until_parked();
@@ -1232,7 +1233,7 @@ fn clipboard(cx: &VisualTestContext) -> String {
 
 #[gpui_kit::test]
 fn a_right_press_offers_what_was_pressed(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat("chat-menu", BLOCK, "exec cat", cx);
+    let (_place, view, cx) = chat("chat-menu", BLOCK, "cat", cx);
     right_press("words-1", cx);
     for row in [
         "chat-menu-Copy code",
@@ -1309,7 +1310,7 @@ fn rooted(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext
 
 #[gpui_kit::test]
 fn a_selection_is_offered_where_it_was_pressed_and_dropped_elsewhere(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat_in("chat-menu-selection", BLOCK, "exec cat", rooted, cx);
+    let (_place, view, cx) = chat_in("chat-menu-selection", BLOCK, "cat", rooted, cx);
     let words = cx.debug_bounds("words-0").expect("words");
     let start = point(words.left() + px(1.), words.center().y);
     let end = point(words.left() + px(60.), words.center().y);
@@ -1337,4 +1338,105 @@ fn a_selection_is_offered_where_it_was_pressed_and_dropped_elsewhere(cx: &mut Te
     // It is gone, not only left out.
     right_press_at(point(words.left() + px(20.), words.center().y), cx);
     assert!(cx.debug_bounds("chat-menu-Copy").is_none());
+}
+
+/// The stand-in for an agent that did not start: a shell is there, as ready for a paste as an agent would be.
+const LEFT_SHELL: &str = "exec env HISTFILE=/dev/null PS1='left> ' bash --norc --noprofile -i";
+
+#[gpui_kit::test]
+fn what_is_written_to_an_agent_that_is_gone_is_not_run_by_the_shell(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-gone", TOOLS, LEFT_SHELL, cx);
+    wait_for(&view, "left>", cx);
+    let marker = place.root.join("run");
+    let command = format!("touch {}", marker.display());
+    cx.simulate_input(&command);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert!(!marker.exists(), "run by the shell");
+    assert!(cx.debug_bounds("not-sent").is_some());
+    // What was written stays in the field, to be added to.
+    assert_eq!(super::chat_typed(&view, cx), command);
+    cx.simulate_input("!");
+    assert_eq!(super::chat_typed(&view, cx), format!("{command}!"));
+}
+
+#[gpui_kit::test]
+fn an_agent_that_ends_after_the_paste_gets_no_enter(cx: &mut TestAppContext) {
+    // It takes the paste of `mend` and leaves; what reads then keeps what it is given.
+    let script = concat!(
+        "stty raw -echo\n",
+        "printf '\\033[?2004h'\necho taking\n",
+        "head -c 16 > \"$0.got\"\n",
+        "exec cat > \"$0.after\"",
+    );
+    let (place, view, cx) = chat("chat-half-sent", TOOLS, script, cx);
+    wait_for(&view, "taking", cx);
+    cx.simulate_input("mend");
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let after = place.root.join("bin/claude.after");
+    cx.run_until_parked();
+    while !after.exists() {
+        assert!(Instant::now() < deadline, "the agent did not leave");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert_eq!(std::fs::read_to_string(&after).expect("read"), "");
+    // The message waits, and nothing sends it until the user says so.
+    assert!(cx.debug_bounds("queued-0").is_some());
+    assert!(cx.debug_bounds("queued-resume").is_some());
+    assert!(cx.debug_bounds("not-sent").is_some());
+}
+
+#[gpui_kit::test]
+fn an_answer_to_an_agent_that_is_gone_is_not_typed_into_the_shell(cx: &mut TestAppContext) {
+    // It asked, and ended before it was answered.
+    let script = format!(
+        "printf '%s' '{}' > \"$ORCXIDE_STATUS.permission\"\necho waiting > \"$ORCXIDE_STATUS\"\n{LEFT_SHELL}",
+        r#"{"tool_name":"Bash","tool_input":{"command":"ls"}}"#
+    );
+    let (_place, view, cx) = chat("chat-gone-asked", TOOLS, &script, cx);
+    wait_for(&view, "left>", cx);
+    pass(cx);
+    cx.refresh().expect("drawn");
+    click_selector("allow", cx);
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("not-sent").is_some());
+    // It is still asked, and nothing is on the line of the shell.
+    assert!(cx.debug_bounds("permission").is_some());
+    let shows = view.update(cx, |workbench, cx| {
+        let pane = workbench.chat.as_ref().expect("chat").pane;
+        workbench.panes[&pane].view.read(cx).screen_text()
+    });
+    assert!(shows.trim_end().ends_with("left>"), "{shows}");
+}
+
+#[gpui_kit::test]
+fn a_queued_message_is_not_steered_into_the_shell(cx: &mut TestAppContext) {
+    // It works until it is told to leave.
+    let script = format!(
+        "echo working > \"$ORCXIDE_STATUS\"\nwhile [ ! -e \"$0.go\" ]; do sleep 0.05; done\n{LEFT_SHELL}"
+    );
+    let (place, view, cx) = chat("chat-gone-queued", TOOLS, &script, cx);
+    // The status is looked at on a timer.
+    pass(cx);
+    let marker = place.root.join("run");
+    let command = format!("touch {}", marker.display());
+    cx.simulate_input(&command);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_some(), "not queued");
+    std::fs::write(place.root.join("bin/claude.go"), "").expect("write");
+    wait_for(&view, "left>", cx);
+    click_selector("queued-steer-0", cx);
+    pass(cx);
+    cx.refresh().expect("drawn");
+    assert!(!marker.exists(), "run by the shell");
+    assert!(cx.debug_bounds("queued-0").is_some(), "the message is gone");
+    assert!(cx.debug_bounds("not-sent").is_some());
 }

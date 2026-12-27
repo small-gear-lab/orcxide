@@ -102,7 +102,7 @@ impl Workbench {
             self.quote_field(quote, window, cx);
         } else if let Some(pane) = pane.and_then(|pane| self.panes.get(&pane)) {
             // An agent without a chat is given it in its own field.
-            if !pane.view.read(cx).paste_unsent(&quote) {
+            if !pane.view.read(cx).paste_to(&self.reader(None), &quote) {
                 self.sidebar.report(
                     tr("The agent cannot be given text without sending it right now").to_owned(),
                 );

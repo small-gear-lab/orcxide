@@ -99,7 +99,7 @@ impl Workbench {
                 return;
             }
         }
-        let to = self.home_chat_of(bot);
+        let to = self.home_chat_of(bot, cx);
         // What cannot be taken up stays owed.
         match &to {
             To::Later => return,
@@ -116,7 +116,12 @@ impl Workbench {
             }
         };
         if let To::Pane(view) = to {
-            view.read(cx).say(&one_line(&words));
+            if !view.read(cx).say(&self.reader(None), &one_line(&words))
+                && let Err(error) = kept.owe(&owed.key, &words)
+            {
+                self.sidebar
+                    .report(format!("{}: {error}", bot.home.display()));
+            }
         } else {
             self.in_home(&bot.home, window, cx, |this, window, cx| {
                 this.say_to_home(bot, &words, window, cx);

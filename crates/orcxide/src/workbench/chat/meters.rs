@@ -9,6 +9,7 @@
 
 //! How full the context is, and what to do about a usage limit.
 
+use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
 use std::time::Duration;
 
 use gpui_kit::component::button::Button;
@@ -97,12 +98,20 @@ pub(super) fn ring(used: Used) -> impl IntoElement {
 }
 
 impl Workbench {
-    fn send_continue(&mut self, pane: Id, cx: &Context<Self>) {
+    fn send_continue(&mut self, pane: Id, cx: &mut Context<Self>) {
+        let Some(chat) = self.chat_in(pane) else {
+            return;
+        };
+        let kind = chat.kind().to_owned();
+        if !self.agent_reads(pane, Some(&kind), cx) {
+            self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
+            return;
+        }
         let writes = vec![
             (Duration::ZERO, Written::Paste(CONTINUE.to_owned())),
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
         ];
-        self.write_to(pane, writes, cx);
+        self.write_to(pane, &kind, writes, Kept::Nothing, cx);
     }
 
     /// The card of the limit the chat ran into.

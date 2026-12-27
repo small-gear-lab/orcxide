@@ -760,11 +760,17 @@ impl Workbench {
             self.tasks.said = Some(tr("The report cannot be written").into());
             return;
         };
-        if let Some(view) = self.active_view() {
-            view.read(cx).paste_line(&format!(
-                "Read {} and address the failed checks and review comments in it. ",
-                file.display()
-            ));
+        let line = format!(
+            "Read {} and address the failed checks and review comments in it. ",
+            file.display()
+        );
+        let reader = self.reader(None);
+        if let Some(view) = self.active_view()
+            && !view.read(cx).paste_line(&reader, &line)
+        {
+            self.tasks.said =
+                Some(tr("The agent cannot be given text without sending it right now").into());
+            return;
         }
         self.overlay = None;
         self.focus_active(window, cx);

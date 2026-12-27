@@ -1214,6 +1214,7 @@ exec sh -c "$1"
 /// A Claude Code that keeps its conversation in a file and says where that is, as its hooks do.
 const CLAUDE_AFAR: &str = r#"#!/bin/sh
 f=$PWD/talk.jsonl
+printf '\033[?2004h'
 printf '%s\n' '{"type":"user","message":{"role":"user","content":"asked from afar"}}' > "$f"
 hook() { "$ORCXIDE_CLI" hook from claude "$1"; }
 printf '{"session_id":"afar","transcript_path":"%s"}' "$f" | hook Stop
@@ -1221,7 +1222,7 @@ read -r line
 printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"answered from afar"}]}}' >> "$f"
 echo '{"prompt":"go on"}' | hook UserPromptSubmit
 echo '{}' | hook Stop
-exec sleep 30
+sleep 30
 "#;
 
 #[gpui_kit::test]

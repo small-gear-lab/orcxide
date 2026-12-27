@@ -39,8 +39,9 @@ impl Workbench {
         words: &str,
         cx: &mut Context<Self>,
     ) -> bool {
-        if let To::Pane(view) = self.chat_of(Some(&card.chat)) {
-            view.read(cx).say(&one_line(words));
+        if let To::Pane(view) = self.chat_of(Some(&card.chat), cx)
+            && view.read(cx).say(&self.reader(None), &one_line(words))
+        {
             return true;
         }
         self.sidebar

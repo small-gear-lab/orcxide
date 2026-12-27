@@ -348,20 +348,22 @@ impl Workbench {
         }
         // The notes go only where it is known that they arrive, as in Orca: not to the shell that is left when the
         // agent ended, and not to a question of the agent, which Enter would answer.
+        let ids: Vec<u64> = notes.iter().map(|note| note.id).collect();
         let refused = if asks {
             Some(tr("The agent asks something: the notes are kept"))
-        } else if view.read(cx).prompting().is_none() {
-            Some(tr("The agent takes no input now: the notes are kept"))
-        } else {
+        } else if view
+            .read(cx)
+            .say(&self.reader(None), &format_review_notes(notes))
+        {
             None
+        } else {
+            Some(tr("The agent takes no input now: the notes are kept"))
         };
         if let Some(why) = refused {
             self.diff.problem = Some(why.into());
             cx.notify();
             return;
         }
-        let ids: Vec<u64> = notes.iter().map(|note| note.id).collect();
-        view.read(cx).say(&format_review_notes(notes));
         self.diff.problem = None;
         self.delete_notes(&self.diff.directory.clone(), &ids, cx);
         self.show_tab(at, window, cx);

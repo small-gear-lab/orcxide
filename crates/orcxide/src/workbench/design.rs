@@ -96,7 +96,12 @@ impl Workbench {
             cx.notify();
             return false;
         };
-        view.read(cx).say(text);
+        if !view.read(cx).say(&self.reader(None), text) {
+            self.browser.said =
+                Some(tr("The agent cannot be given text without sending it right now").into());
+            cx.notify();
+            return false;
+        }
         self.show_tab(at, window, cx);
         true
     }

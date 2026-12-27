@@ -8,6 +8,7 @@
 
 //! The permission request of the agent of a chat: what it wants to run or change, and the choices of its prompt.
 
+use crate::workbench::agent_input::ANSWER_NOT_SENT;
 use std::fs;
 use std::path::Path;
 
@@ -142,8 +143,14 @@ impl Workbench {
             self.read_approval(cx);
             return;
         }
-        if let Some(pane) = self.panes.get(&chat.pane) {
-            pane.view.read(cx).send_key(choice.keys());
+        let (pane, reader) = (chat.pane, self.reader(Some(chat.kind())));
+        let answered = self
+            .panes
+            .get(&pane)
+            .is_some_and(|held| held.view.read(cx).type_to(&reader, choice.keys()));
+        if !answered {
+            self.say_not_sent(pane, ANSWER_NOT_SENT, cx);
+            return;
         }
         if let Some(approval) = self.chat.as_mut().and_then(|c| c.approval.as_mut()) {
             approval.answered = true;

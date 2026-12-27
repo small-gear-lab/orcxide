@@ -53,6 +53,7 @@ mod opencode;
 mod pages;
 mod pictures;
 mod plugins;
+mod reader;
 mod relay;
 mod remotes;
 mod requests;

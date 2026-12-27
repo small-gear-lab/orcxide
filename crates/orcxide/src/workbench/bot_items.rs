@@ -131,7 +131,7 @@ impl Workbench {
         }
     }
 
-    pub(super) fn chat_of(&self, chat: Option<&PathBuf>) -> To {
+    pub(super) fn chat_of(&self, chat: Option<&PathBuf>, cx: &App) -> To {
         let Some(file) = chat else {
             return To::Gone;
         };
@@ -146,7 +146,10 @@ impl Workbench {
         // After its agent ended a shell is there, which would run what is typed.
         if said.is_empty() || said.starts_with("exited") {
             To::Gone
-        } else if Status::parse(&said) == Some(Status::Waiting) {
+        } else if Status::parse(&said) == Some(Status::Waiting)
+            // Also one that is starting, or that left its shell without saying so.
+            || !pane.view.read(cx).read_by(&self.reader(None))
+        {
             To::Later
         } else {
             To::Pane(pane.view.clone())
@@ -161,12 +164,12 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let to = self.chat_of(chat);
+        let to = self.chat_of(chat, cx);
         let here = self.bot_here().filter(|bot| bot.folder == folder).cloned();
         // What is of a chat that is gone goes to the Home Chat, in the home that is shown.
         let waits = match (&to, &here) {
             (To::Later, _) | (To::Gone, None) => true,
-            (To::Gone, Some(bot)) => matches!(self.home_chat_of(bot), To::Later),
+            (To::Gone, Some(bot)) => matches!(self.home_chat_of(bot, cx), To::Later),
             (To::Pane(_), _) => false,
         };
         if waits {
@@ -184,7 +187,17 @@ impl Workbench {
         // One line, so that no part of it is entered by itself.
         let said: String = owed.join(" ").chars().filter(|c| !c.is_control()).collect();
         match (to, here) {
-            (To::Pane(view), _) => view.read(cx).say(&said),
+            (To::Pane(view), _) => {
+                if !view.read(cx).say(&self.reader(None), &said) {
+                    // It stopped reading just now: what it is owed stays so.
+                    if let Some(store) = self.bots.shown()
+                        && let Err(error) = store.items().owe_again(number, owed)
+                    {
+                        self.sidebar.report(error);
+                    }
+                    self.read_items();
+                }
+            }
             (_, Some(bot)) => {
                 self.say_to_home(&bot, &said, window, cx);
             }

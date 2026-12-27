@@ -43,7 +43,7 @@ impl Workbench {
         self.chats().find(|chat| chat.pane == pane)
     }
 
-    pub(super) fn chat_mut(&mut self, pane: Id) -> Option<&mut Chat> {
+    pub(in crate::workbench) fn chat_mut(&mut self, pane: Id) -> Option<&mut Chat> {
         let chats = self.chat.iter_mut().chain(&mut self.care.beside);
         chats.into_iter().find(|chat| chat.pane == pane)
     }

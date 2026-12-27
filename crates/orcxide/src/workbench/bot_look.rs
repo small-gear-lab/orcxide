@@ -567,7 +567,7 @@ impl Workbench {
             self.bots.unsent = None;
             return;
         };
-        let To::Pane(view) = self.home_chat_of(&bot) else {
+        let To::Pane(view) = self.home_chat_of(&bot, cx) else {
             return;
         };
         let words = unsent.words.clone();
@@ -575,7 +575,7 @@ impl Workbench {
         let held = self.panes.iter().find(holds).map(|(&id, _)| id);
         if let Some(chat) = held.and_then(|id| self.chat_in(id)) {
             chat.composer.draft(&words, window, cx);
-        } else if !view.read(cx).paste_unsent(&words) {
+        } else if !view.read(cx).paste_to(&self.reader(None), &words) {
             return;
         }
         self.bots.unsent = None;

@@ -854,6 +854,19 @@ impl Items {
         self.one(number, |item| Ok(std::mem::take(&mut item.owed)))
     }
 
+    /// Owe again what was taken and could not be given, before what has been owed since.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn owe_again(&self, number: u64, words: Vec<String>) -> Result<(), String> {
+        self.one(number, |item| {
+            let since = std::mem::replace(&mut item.owed, words);
+            item.owed.extend(since);
+            Ok(())
+        })
+    }
+
     /// Cancel what is open of a bot that is deleted.
     ///
     /// # Errors

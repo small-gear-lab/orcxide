@@ -101,7 +101,7 @@ fn the_runs_of_a_closed_replaced_or_deleted_chat_of_a_bot_go_to_its_home_chat(
     std::fs::create_dir_all(root.join("store")).expect("store");
     let state = root.join("store/orchestration-state.json");
     let follow = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| view.update(cx, |this, _| this.follow_runs()));
+        cx.update(|_, cx| view.update(cx, |this, cx| this.follow_runs(cx)));
     };
     let side_chat = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {

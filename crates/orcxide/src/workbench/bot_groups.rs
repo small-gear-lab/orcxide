@@ -10,6 +10,7 @@
 //! A room of several bots: its row beside them, what is said in it, and giving each member its turn in a chat of
 //! its own, in its home. Files and pictures can be posted with what is said.
 
+use crate::workbench::agent_input::MESSAGE_NOT_SENT;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -270,7 +271,7 @@ impl Workbench {
         let Some(bot) = self.bot_in(folder).cloned() else {
             return;
         };
-        let view = match self.chat_of(chat.as_ref()) {
+        let view = match self.chat_of(chat.as_ref(), cx) {
             super::bot_items::To::Later => return,
             super::bot_items::To::Pane(view) => Some(view),
             super::bot_items::To::Gone => None,
@@ -303,7 +304,9 @@ impl Workbench {
         };
         let said = pointer(&file, &name);
         if let Some(view) = view {
-            view.read(cx).say(&said);
+            if !view.read(cx).say(&self.reader(None), &said) {
+                self.room_mut(id).said = Some(tr(MESSAGE_NOT_SENT).into());
+            }
         } else {
             let chat = self.start_behind(&bot, &said, window, cx);
             if let Some(store) = self.bots.shown()
@@ -1081,13 +1084,10 @@ impl Workbench {
                 for chat in chats {
                     let busy =
                         matches!(Status::read(&chat), Some(Status::Working | Status::Waiting));
-                    if let super::bot_items::To::Pane(view) = self.chat_of(Some(&chat)) {
-                        if busy {
-                            view.read(cx).send_key(b"\x1b");
-                        }
-                    } else if busy && let Some(pane) = self.pane_of(&chat) {
-                        // One that asks is told to nothing but its keys.
-                        pane.read(cx).send_key(b"\x1b");
+                    // One that asks is told to nothing but its keys.
+                    if busy && let Some(view) = self.pane_of(&chat) {
+                        // Nothing is left to stop where the agent does not read.
+                        let _ = view.read(cx).type_to(&self.reader(None), &b"\x1b"[..]);
                     }
                 }
                 self.read_groups();
@@ -1115,8 +1115,8 @@ impl Workbench {
     ) {
         if approval::waiting(chat).as_deref() == Some(told)
             && let Some(view) = self.pane_of(chat)
+            && view.read(cx).type_to(&self.reader(None), choice.keys())
         {
-            view.read(cx).send_key(choice.keys());
             let answered = (chat.to_owned(), told.to_owned());
             self.room_mut(id).answered.push(answered);
         }

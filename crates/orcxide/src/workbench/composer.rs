@@ -1,5 +1,6 @@
 //! The field of the chat: several lines, names of files, commands and skills to complete, and files to attach.
 
+use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -100,6 +101,8 @@ pub(super) struct Composer {
     /// How many sets of files are being copied to the host of the agent.
     pub(super) copying: usize,
     pub(super) reply: Option<Reply>,
+    /// Why what was written last was not sent.
+    pub(super) not_sent: Option<(&'static str, String)>,
     _events: Subscription,
 }
 
@@ -136,6 +139,13 @@ impl Composer {
         });
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::Change => {
+                // It is said until the words change: the Enter that was refused is told as a change too.
+                if let Some(composer) = this.composer_mut() {
+                    let value = composer.input.read(cx).value();
+                    composer
+                        .not_sent
+                        .take_if(|(_, of)| value.trim_end_matches('\n') != of);
+                }
                 this.answered_chat(cx);
                 this.suggest(window, cx);
             }
@@ -153,6 +163,7 @@ impl Composer {
             attached: Vec::new(),
             copying: 0,
             reply: None,
+            not_sent: None,
             _events: events,
         }
     }
@@ -482,30 +493,41 @@ impl Workbench {
 
     /// Write these into the terminal of `pane`, one after the other, each after its wait. What was asked to be
     /// written before goes first.
+    /// Nothing more is written once the agent `kind` does not read the terminal, and `kept` is given back.
     pub(super) fn write_to(
         &mut self,
         pane: super::Id,
+        kind: &str,
         writes: Vec<(Duration, Written)>,
+        kept: Kept,
         cx: &Context<Self>,
     ) {
+        let kind = kind.to_owned();
         let before = self.writing.take();
         self.writing = Some(cx.spawn(async move |this, cx| {
             if let Some(before) = before {
                 before.await;
             }
+            let mut kept = Some(kept);
             for (wait, written) in writes {
                 if !wait.is_zero() {
                     cx.background_executor().timer(wait).await;
                 }
                 let told = this.update(cx, |this, cx| {
-                    let Some(pane) = this.panes.get(&pane) else {
+                    let reader = this.reader(Some(&kind));
+                    // A pane that was closed takes its field with it.
+                    let Some(held) = this.panes.get(&pane) else {
                         return false;
                     };
-                    match written {
-                        Written::Paste(text) => pane.view.read(cx).paste(&text),
-                        Written::Keys(keys) => pane.view.read(cx).send_bytes(keys),
+                    let view = held.view.read(cx);
+                    let written = match written {
+                        Written::Paste(text) => view.paste_to(&reader, &text),
+                        Written::Keys(keys) => view.type_to(&reader, keys),
+                    };
+                    if !written && let Some(kept) = kept.take() {
+                        this.keep_unsent(pane, &kind, kept, cx);
                     }
-                    true
+                    written
                 });
                 if !matches!(told, Ok(true)) {
                     break;
@@ -527,6 +549,19 @@ impl Workbench {
             return;
         }
         let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        // What is typed where the agent does not read would be run by the shell: it stays in the field.
+        if !self.agent_reads(pane, Some(&agent), cx) {
+            // Without the line that its Enter left.
+            let typed = value.trim_end_matches('\n').to_owned();
+            let end = typed.len();
+            chat.composer.input.clone().update(cx, |input, cx| {
+                input.set_value(typed, window, cx);
+                input.set_selected_range(end..end, cx);
+            });
+            self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
+            return;
+        }
+        let typed = value.trim_end_matches('\n').to_owned();
         // A command goes as it is: the agent would not take it for one after a quote.
         if let Some(reply) = &chat.composer.reply
             && !text.trim().is_empty()
@@ -583,10 +618,15 @@ impl Workbench {
             composer.offered.clear();
             composer.dismissed = None;
             composer.reply = None;
+            composer.not_sent = None;
             let input = composer.input.clone();
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
-        self.write_to(pane, writes, cx);
+        let kept = Kept::Message {
+            text: typed,
+            attached,
+        };
+        self.write_to(pane, &agent, writes, kept, cx);
         // Who sends is brought to the end, where it shows.
         if self.prefs.chat.scroll_to_latest_on_send {
             self.follow_chat();
@@ -768,6 +808,12 @@ impl Workbench {
             }))
             .children(Self::offered_view(composer, cx))
             .children(Self::reply_strip(composer, cx))
+            .children(composer.not_sent.as_ref().map(|&(said, _)| {
+                div()
+                    .debug_selector(|| "not-sent".to_owned())
+                    .text_color(cx.theme().danger)
+                    .child(tr(said))
+            }))
             .child(
                 div()
                     .flex()

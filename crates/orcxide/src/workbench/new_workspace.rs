@@ -520,16 +520,18 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
-        let Some(view) = self.active_view().cloned() else {
+        let (Some(view), Some(pane)) = (self.active_view().cloned(), self.active_pane()) else {
             return;
         };
         let view = view.downgrade();
+        // Whichever agent the tab was opened with.
+        let reader = self.reader(None);
         cx.spawn_in(window, async move |this, cx| {
             let (mut screen, mut still) = (None, 0);
             for _ in 0..LOOKS {
                 cx.background_executor().timer(LOOK).await;
                 // The terminal was closed.
-                let Ok(now) = view.read_with(cx, |view, _| view.prompting()) else {
+                let Ok(now) = view.read_with(cx, |view, _| view.prompting(&reader)) else {
                     return;
                 };
                 still = if now.is_some() && now == screen {
@@ -541,16 +543,28 @@ impl Workbench {
                 if still < SETTLED {
                     continue;
                 }
-                let _ = view.update(cx, |view, _| view.enter_text(&prompt));
+                let pasted = view.update(cx, |view, _| view.paste_to(&reader, &prompt));
+                if !matches!(pasted, Ok(true)) {
+                    break;
+                }
                 if !send {
                     return;
                 }
                 // Some do not take a return that arrives with the paste.
                 cx.background_executor().timer(LOOK).await;
-                let _ = view.update(cx, |view, _| view.send_key(b"\r"));
-                return;
+                let entered = view.update(cx, |view, _| view.type_to(&reader, &b"\r"[..]));
+                if matches!(entered, Ok(true)) {
+                    return;
+                }
+                break;
             }
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Kept for the field of the chat.
+                if let Some(chat) = this.chat_in(pane) {
+                    chat.composer.draft(&prompt, window, cx);
+                } else {
+                    this.sidebar.unsent.insert(pane, prompt);
+                }
                 let said = trf(
                     "The prompt was not sent: {} did not get ready for it",
                     &[&agent],

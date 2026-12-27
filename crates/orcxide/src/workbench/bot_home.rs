@@ -143,9 +143,9 @@ impl Workbench {
     }
 
     /// Where the Home Chat of `bot` can be typed to now.
-    pub(super) fn home_chat_of(&self, bot: &Bot) -> To {
+    pub(super) fn home_chat_of(&self, bot: &Bot, cx: &App) -> To {
         let kept = Self::home_of(bot);
-        self.chat_of(kept.and_then(|home| home.tab).as_ref())
+        self.chat_of(kept.and_then(|home| home.tab).as_ref(), cx)
     }
 
     /// Say `words` in the Home Chat of `bot`, whose home is the shown workspace; whether they were given to an agent.
@@ -156,9 +156,11 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        match self.home_chat_of(bot) {
+        match self.home_chat_of(bot, cx) {
             To::Pane(view) => {
-                view.read(cx).say(&one_line(words));
+                if !view.read(cx).say(&self.reader(None), &one_line(words)) {
+                    return false;
+                }
                 if let Some(at) = Self::home_of(bot).and_then(|home| self.home_tab(&home)) {
                     self.show_tab(at, window, cx);
                 }

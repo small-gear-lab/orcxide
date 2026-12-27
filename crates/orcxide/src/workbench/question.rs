@@ -1,5 +1,6 @@
 //! A question of the agent with its choices, answered in the chat.
 
+use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
 use std::fs;
 use std::time::Duration;
 
@@ -30,7 +31,7 @@ pub(super) struct Asked {
     /// A field for words of the user, for each question.
     others: Vec<Entity<InputState>>,
     /// The answer is on its way: the question is not shown again.
-    sent: bool,
+    pub(super) sent: bool,
 }
 
 impl Workbench {
@@ -101,7 +102,15 @@ impl Workbench {
         let Some(chat) = &mut self.chat else {
             return;
         };
-        let (pane, codex) = (chat.pane, chat.kind() == "codex");
+        let (pane, kind) = (chat.pane, chat.kind().to_owned());
+        let codex = kind == "codex";
+        if !self.agent_reads(pane, Some(&kind), cx) {
+            self.say_not_sent(pane, ANSWER_NOT_SENT, cx);
+            return;
+        }
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
         let Some(asked) = chat.asked.as_mut().filter(|a| !a.sent) else {
             return;
         };
@@ -138,7 +147,7 @@ impl Workbench {
                 (wait, written)
             })
             .collect();
-        self.write_to(pane, writes, cx);
+        self.write_to(pane, &kind, writes, Kept::Answer, cx);
         cx.notify();
     }
 

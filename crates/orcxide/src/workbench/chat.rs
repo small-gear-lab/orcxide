@@ -32,6 +32,7 @@ mod tools;
 use crate::config::ChatWidth;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
+use crate::workbench::agent_input::Kept;
 use orcxide_core::custom_commands;
 use orcxide_core::quoted_reply;
 use std::collections::HashSet;
@@ -335,12 +336,16 @@ impl Workbench {
         let Some(pane) = self.panes.get(&chat.pane) else {
             return false;
         };
-        pane.view.read(cx).send_key(b"\x1b");
+        let reader = self.reader(Some(chat.kind()));
+        if !pane.view.read(cx).type_to(&reader, &b"\x1b"[..]) {
+            return false;
+        }
         // `OpenCode` asks to be told twice; together the two would be one other key.
         let over_protocol = crate::acp::marker(&chat.status_file).exists();
         if chat_transcript(&chat.agent) == Some("opencode") && !over_protocol {
             let again = Written::Keys(b"\x1b".to_vec());
-            self.write_to(chat.pane, vec![(SECOND_ESCAPE, again)], cx);
+            let (pane, kind) = (chat.pane, chat.kind().to_owned());
+            self.write_to(pane, &kind, vec![(SECOND_ESCAPE, again)], Kept::Nothing, cx);
         }
         // What waits is not for an agent that was stopped.
         self.pause_queue();

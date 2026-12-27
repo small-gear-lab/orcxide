@@ -38,6 +38,7 @@ mod accounts;
 mod activity;
 mod add_to_chat;
 mod admission;
+mod agent_input;
 mod agent_menu;
 mod agents;
 mod annotate;

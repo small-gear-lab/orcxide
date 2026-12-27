@@ -11,6 +11,7 @@
 use std::fs;
 use std::path::Path;
 
+use gpui_kit::App;
 use orcxide_core::{Bot, ChatNotes, HomeChat};
 
 use super::Workbench;
@@ -119,7 +120,7 @@ impl Workbench {
     }
 
     /// Give what waits for a Home Chat to the terminal that it has now.
-    pub(super) fn follow_runs(&mut self) {
+    pub(super) fn follow_runs(&mut self, cx: &App) {
         let Some((store, daemon)) = self.orchestration() else {
             return;
         };
@@ -135,7 +136,7 @@ impl Workbench {
                 continue;
             };
             // A chat whose agent has ended is continued first, by what it is told.
-            if matches!(self.home_chat_of(&bot), To::Gone) {
+            if matches!(self.home_chat_of(&bot, cx), To::Gone) {
                 continue;
             }
             let Some(file) = Self::home_of(&bot).and_then(|chat| chat.tab) else {

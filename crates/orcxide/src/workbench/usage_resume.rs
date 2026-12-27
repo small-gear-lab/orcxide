@@ -5,6 +5,7 @@
 
 //! Agents whose turn a usage limit ended are told to go on when the limit resets.
 
+use crate::workbench::agent_input::Kept;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -166,10 +167,7 @@ impl Workbench {
             at.is_some_and(|at| now() >= at + GRACE && now() - at <= OVERDUE)
         });
         // Never into the shell that is left when an agent ends, nor into a question of it.
-        let takes = self
-            .panes
-            .get(&agent.pane)
-            .is_some_and(|held| held.view.read(cx).prompting().is_some());
+        let takes = self.agent_reads(agent.pane, Some(&agent.kind), cx);
         let told = std::fs::read_to_string(&agent.status_file).unwrap_or_default();
         if !due
             || !takes
@@ -187,7 +185,7 @@ impl Workbench {
             (AFTER_PASTE, Written::Paste(CONTINUE.to_owned())),
             (AFTER_PASTE * 2, Written::Keys(b"\r".to_vec())),
         ];
-        self.write_to(agent.pane, writes, cx);
+        self.write_to(agent.pane, &agent.kind, writes, Kept::Nothing, cx);
         cx.notify();
     }
 
