@@ -217,35 +217,50 @@ fn words(query: &str) -> Vec<(Option<&'static str>, String)> {
 /// Whether `session` of the project `project` fits `query`: every `repo:` word in the name of its project, every
 /// `path:` word in its directory or file, and every other word in its title, id, agent, places or what was said.
 fn fits(session: &Session, project: Option<&str>, query: &str) -> bool {
-    if query.len() > QUERY {
-        return false;
-    }
+    query.len() <= QUERY && holds(session, project, words(query))
+}
+
+/// Whether what the full-text search found for `query` is within its `repo:` and `path:` words, as in Orca.
+fn within(session: &Session, project: Option<&str>, query: &str) -> bool {
+    let operators = words(query).into_iter().filter(|(o, _)| o.is_some());
+    holds(session, project, operators.collect())
+}
+
+/// The words of `query` that are searched for in what was said.
+fn said(query: &str) -> String {
+    let free = words(query).into_iter().filter(|(o, _)| o.is_none());
+    free.map(|(_, word)| word).collect::<Vec<_>>().join(" ")
+}
+
+fn holds(
+    session: &Session,
+    project: Option<&str>,
+    words: Vec<(Option<&'static str>, String)>,
+) -> bool {
     let directory = session.directory.as_ref();
     let directory = directory.map_or_default(|d| d.display().to_string().to_lowercase());
     let file = session.file.display().to_string().to_lowercase();
-    words(query)
-        .into_iter()
-        .all(|(operator, word)| match operator {
-            Some("repo:") => project
-                .map_or_else(|| folder_label(session.directory.as_deref()), str::to_owned)
-                .to_lowercase()
-                .contains(&word),
-            Some(_) => directory.contains(&word) || file.contains(&word),
-            None => {
-                [
-                    session.title.as_str(),
-                    &session.id,
-                    session.agent,
-                    agent_label(session.agent),
-                    &session.preview,
-                    &session.text,
-                ]
-                .into_iter()
-                .any(|text| text.to_lowercase().contains(&word))
-                    || directory.contains(&word)
-                    || file.contains(&word)
-            }
-        })
+    words.into_iter().all(|(operator, word)| match operator {
+        Some("repo:") => project
+            .map_or_else(|| folder_label(session.directory.as_deref()), str::to_owned)
+            .to_lowercase()
+            .contains(&word),
+        Some(_) => directory.contains(&word) || file.contains(&word),
+        None => {
+            [
+                session.title.as_str(),
+                &session.id,
+                session.agent,
+                agent_label(session.agent),
+                &session.preview,
+                &session.text,
+            ]
+            .into_iter()
+            .any(|text| text.to_lowercase().contains(&word))
+                || directory.contains(&word)
+                || file.contains(&word)
+        }
+    })
 }
 
 /// The text of a turn or a title as two of them are compared.
@@ -420,7 +435,7 @@ impl Workbench {
                 return;
             }
             let sought = ConversationSought {
-                query: query.clone(),
+                query: said(&query),
                 ..ConversationSought::default()
             };
             let found = cx
@@ -503,7 +518,9 @@ impl Workbench {
             .map(|found| (self.project_name(&found.1), found))
             .filter(|(project, (_, session))| {
                 fits(session, *project, &query)
-                    || (past.full.0 == query && past.full.1.contains(&session.id))
+                    || (past.full.0 == query
+                        && past.full.1.contains(&session.id)
+                        && within(session, *project, &query))
             })
             .collect();
         wanted.sort_by_key(|(_, (_, session))| {
@@ -978,7 +995,7 @@ mod tests {
 
     use orcxide_core::Session;
 
-    use super::{fits, folder_label, time_ago};
+    use super::{fits, folder_label, time_ago, within};
 
     #[test]
     fn repo_and_path_words_look_at_the_project_and_the_places() {
@@ -1008,6 +1025,13 @@ mod tests {
         ));
         assert!(!fits(&session, None, "\"cart the\""));
         assert!(!fits(&session, None, &"a".repeat(3000)));
+        // What the full text finds is held to the operators, and is searched for without them.
+        assert!(within(&session, Some("Store"), "repo:sto nowhere"));
+        assert!(!within(&session, Some("Store"), "repo:work nowhere"));
+        assert_eq!(
+            super::said("repo:sto \"the cart\" path:p now"),
+            "the cart now"
+        );
     }
 
     #[test]
