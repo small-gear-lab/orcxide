@@ -728,6 +728,7 @@ impl Workbench {
         self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
         self.follow_chats(window, cx);
+        changed |= self.follow_names(cx);
         self.follow_idle(window, cx);
         self.keep_awake();
         self.count_unread();

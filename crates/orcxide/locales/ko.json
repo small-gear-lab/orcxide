@@ -4817,5 +4817,9 @@
   "4 hours": "4시간",
   "8 hours": "8시간",
   "1 day": "1일",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "메모리를 확보하기 위해 에이전트를 중지했습니다. Enter 키를 누르거나 채팅에서 메시지를 보내면 다시 시작합니다."
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "메모리를 확보하기 위해 에이전트를 중지했습니다. Enter 키를 누르거나 채팅에서 메시지를 보내면 다시 시작합니다.",
+  "Name chats automatically": "채팅 이름 자동 지정",
+  "Chat name": "채팅 이름",
+  "Generate a short name from the first message in a new chat.": "새 채팅의 첫 메시지에서 짧은 이름을 생성합니다.",
+  "Titles default to the first message.": "제목은 기본적으로 첫 메시지를 사용합니다."
 }

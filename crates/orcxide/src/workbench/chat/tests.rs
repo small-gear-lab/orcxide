@@ -1787,3 +1787,74 @@ fn a_stopped_chat_stays_stopped_when_its_terminal_is_lost(
     });
     super::stop(&directory, daemon);
 }
+
+/// The name of the tab of the chat.
+fn named(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<String> {
+    cx.read_entity(view, |workbench, _| {
+        let workspace = &workbench.workspaces[workbench.active];
+        workspace.tabs[workspace.current].chat_name.clone()
+    })
+}
+
+/// Report `status` for the chat whose first request was `prompt`, and let the names follow.
+fn asked(view: &Entity<Workbench>, prompt: &str, status: &str, cx: &mut VisualTestContext) {
+    let file = cx.read_entity(view, |workbench, _| {
+        workbench.chat.as_ref().expect("a chat").status_file.clone()
+    });
+    std::fs::write(file.with_extension("prompt"), prompt).expect("write");
+    std::fs::write(&file, status).expect("write");
+    cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.follow_names(cx)));
+    cx.run_until_parked();
+}
+
+const ASKED: &str = "Please fix the failing test of the parser and then write it down";
+
+#[gpui_kit::test]
+fn a_chat_is_named_after_its_first_message_and_then_by_its_agent(cx: &mut TestAppContext) {
+    let titled = format!(
+        "{TOOLS}\n{}",
+        r#"{"type":"ai-title","aiTitle":"Parser test"}"#
+    );
+    let (_place, view, cx) = chat("chat-named", &titled, RECORDS, cx);
+    // While the turn goes on the first message names it.
+    asked(&view, ASKED, "working", cx);
+    assert_eq!(
+        named(&view, cx).as_deref(),
+        Some("Please fix the failing test of the parser and…")
+    );
+    asked(&view, ASKED, "done", cx);
+    assert_eq!(named(&view, cx).as_deref(), Some("Parser test"));
+}
+
+#[gpui_kit::test]
+fn a_chat_keeps_its_first_message_as_name_where_names_are_not_made(cx: &mut TestAppContext) {
+    let titled = format!(
+        "{TOOLS}\n{}",
+        r#"{"type":"ai-title","aiTitle":"Parser test"}"#
+    );
+    let (_place, view, cx) = chat("chat-unnamed", &titled, RECORDS, cx);
+    set(&view, cx, |chat| chat.auto_name = false);
+    asked(&view, "Fix it", "working", cx);
+    asked(&view, "Fix it", "done", cx);
+    assert_eq!(named(&view, cx).as_deref(), Some("Fix it"));
+}
+
+#[gpui_kit::test]
+fn the_recipe_of_chat_names_writes_the_name(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-recipe", TOOLS, RECORDS, cx);
+    let namer = place.root.join("namer");
+    crate::stand_in::write(&namer, "#!/bin/sh\necho '## \"Parser fix\"'\n");
+    view.update(cx, |workbench, _| {
+        workbench.ai.config.custom_command = namer.display().to_string();
+        let recipe = orcxide_core::source_ai::Recipe {
+            agent: Some("custom".to_owned()),
+            ..orcxide_core::source_ai::Recipe::default()
+        };
+        let actions = &mut workbench.ai.config.actions;
+        actions.insert("conversation_name".to_owned(), recipe);
+    });
+    asked(&view, ASKED, "working", cx);
+    super::until(cx, "named", |cx| {
+        named(&view, cx).as_deref() == Some("Parser fix")
+    });
+}

@@ -728,6 +728,7 @@ fn run_tab(
         resting: None,
         name: title.filter(|title| !title.is_empty()),
         custom_title: None,
+        chat_name: None,
         host: None,
         layout: Node::Pane(pane),
         active: pane,

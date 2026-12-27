@@ -4817,5 +4817,9 @@
   "4 hours": "4 heures",
   "8 hours": "8 heures",
   "1 day": "1 jour",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "L’agent a été arrêté pour libérer de la mémoire. Appuyez sur Entrée ou envoyez un message dans le chat pour le redémarrer."
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "L’agent a été arrêté pour libérer de la mémoire. Appuyez sur Entrée ou envoyez un message dans le chat pour le redémarrer.",
+  "Name chats automatically": "Nommer automatiquement les chats",
+  "Chat name": "Nom du chat",
+  "Generate a short name from the first message in a new chat.": "Génère un nom court à partir du premier message d’un nouveau chat.",
+  "Titles default to the first message.": "Par défaut, les titres reprennent le premier message."
 }

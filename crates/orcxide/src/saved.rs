@@ -69,6 +69,9 @@ pub struct SavedTab {
     /// The conversation that its agent, which was stopped for sitting idle, goes on with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resting: Option<String>,
+    /// The name that its chat was given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

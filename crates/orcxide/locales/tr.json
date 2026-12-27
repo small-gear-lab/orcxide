@@ -4817,5 +4817,9 @@
   "4 hours": "4 saat",
   "8 hours": "8 saat",
   "1 day": "1 gün",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Belleği boşaltmak için aracı durduruldu. Yeniden başlatmak için Enter’a basın veya sohbette bir mesaj gönderin."
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Belleği boşaltmak için aracı durduruldu. Yeniden başlatmak için Enter’a basın veya sohbette bir mesaj gönderin.",
+  "Name chats automatically": "Sohbetleri otomatik adlandır",
+  "Chat name": "Sohbet adı",
+  "Generate a short name from the first message in a new chat.": "Yeni bir sohbetin ilk mesajından kısa bir ad oluşturun.",
+  "Titles default to the first message.": "Başlıklar varsayılan olarak ilk mesajdır."
 }

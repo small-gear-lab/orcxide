@@ -359,6 +359,8 @@ pub struct Shown {
     pub cache: Option<PromptCache>,
     /// Something it set up is to start a turn by itself.
     pub scheduled: bool,
+    /// The title its agent gave it, where it saves one.
+    pub named: Option<String>,
 }
 
 /// What a chat shows of a session, with its last `limit` messages.
@@ -391,6 +393,7 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         limit: reading.spent,
         cache: reading.cache,
         scheduled,
+        named: reading.named,
     }
 }
 

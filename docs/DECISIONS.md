@@ -3952,6 +3952,16 @@ the protocol, so both act on that program.
   left alone. The line of such a compaction reads "Context compacted while idle" while the chat is open.
 - Not verified with a signed-in agent: the tests use stand-ins.
 
+## Names of chats (#649)
+
+- "Name chats automatically" (`chat.auto_name`, on) as Orca's: the tab of a chat is named after its first message, cut
+  at 48 characters; when its turn ends, the title the agent saved itself (Claude Code's `ai-title`) takes its place.
+  With a recipe for "Chat name" (an agent, a model, arguments or a template of its own), that agent is asked for the
+  name instead, and twice more if it fails. A name the user gave is never touched; bot chats and workers are skipped.
+- Differences: the recipe is edited under Git, "Source Control AI", with the other recipes; a failed naming is not
+  reported; Orca's Antigravity switch does not exist, as no agent here names a chat through its own connection; an
+  agent that saves no title (Codex's interface, clients of the protocol) keeps the first message.
+
 ## Automations: a worktree for each run, and how a run is started (#659)
 
 As in Orca, an automation says either to work in its directory or to make a new worktree for each run

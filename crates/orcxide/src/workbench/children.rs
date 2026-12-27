@@ -279,6 +279,7 @@ impl Workbench {
             resting: None,
             name: None,
             custom_title: None,
+            chat_name: None,
             host: None,
             layout: Node::Pane(pane),
             active: pane,

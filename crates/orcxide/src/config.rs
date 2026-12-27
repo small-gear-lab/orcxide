@@ -760,6 +760,8 @@ pub struct ChatConfig {
     pub scroll_to_latest_on_send: bool,
     /// Stop the agent of a chat that sits idle, until the next message.
     pub idle_stop: IdleStop,
+    /// Name chats after their first message, and then as their agent or the recipe of "Chat name" says.
+    pub auto_name: bool,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -790,6 +792,7 @@ impl Default for ChatConfig {
             composer_spellcheck: true,
             scroll_to_latest_on_send: true,
             idle_stop: IdleStop::default(),
+            auto_name: true,
             idle_compaction: true,
             delete_with_workspace: false,
             cache_timer: false,

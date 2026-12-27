@@ -4817,5 +4817,9 @@
   "4 hours": "4 часа",
   "8 hours": "8 часов",
   "1 day": "1 день",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Агент остановлен, чтобы освободить память. Нажмите Enter или отправьте сообщение в чате, чтобы перезапустить его."
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Агент остановлен, чтобы освободить память. Нажмите Enter или отправьте сообщение в чате, чтобы перезапустить его.",
+  "Name chats automatically": "Называть чаты автоматически",
+  "Chat name": "Название чата",
+  "Generate a short name from the first message in a new chat.": "Создать короткое название по первому сообщению нового чата.",
+  "Titles default to the first message.": "По умолчанию названием служит первое сообщение."
 }

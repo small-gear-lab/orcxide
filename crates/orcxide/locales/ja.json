@@ -4816,5 +4816,9 @@
   "4 hours": "4時間",
   "8 hours": "8時間",
   "1 day": "1日",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "メモリを解放するためにエージェントを停止しました。Enter キーを押すか、チャットでメッセージを送ると再起動します。"
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "メモリを解放するためにエージェントを停止しました。Enter キーを押すか、チャットでメッセージを送ると再起動します。",
+  "Name chats automatically": "チャットに自動で名前を付ける",
+  "Chat name": "チャット名",
+  "Generate a short name from the first message in a new chat.": "新規チャットの最初のメッセージから短い名前を生成します。",
+  "Titles default to the first message.": "タイトルは、既定では最初のメッセージになります。"
 }

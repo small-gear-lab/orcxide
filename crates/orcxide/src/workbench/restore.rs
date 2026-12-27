@@ -229,6 +229,7 @@ impl Workbench {
             id: self.next_id(),
             name,
             custom_title: saved.custom_title.clone(),
+            chat_name: saved.chat_name.clone(),
             host,
             status: status_file.as_deref().and_then(Status::read),
             status_file,

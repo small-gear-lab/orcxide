@@ -99,6 +99,11 @@ fn run(planned: &Planned, directory: &Path) -> Result<String, String> {
 }
 
 impl Writer {
+    /// Have `agent` write, in place of the one that was chosen.
+    pub(super) fn by_agent(&mut self, agent: String) {
+        self.by = By::Agent(agent);
+    }
+
     /// What is answered in `directory` when `prompt` is asked.
     pub(super) fn ask(&self, directory: &Path, prompt: &str) -> Result<String, String> {
         let said = |problem: &'static str| tr(problem).to_owned();

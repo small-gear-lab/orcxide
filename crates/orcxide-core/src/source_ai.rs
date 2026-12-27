@@ -7,6 +7,7 @@
 //! The recipe of each AI action of source control: which agent, with what, and the template of what it is asked.
 
 mod command;
+mod conversation_name;
 mod failures;
 mod generate;
 mod review;
@@ -15,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Permissions;
 pub use command::{PROMPT_PLACEHOLDER, Planned, plan_custom, words};
+pub use conversation_name::{generated_name, name_prompt, name_seed};
 pub use failures::{
     Failed, FailedEntry, commit_failure_prompt, details as failure_details, has_details,
     is_push_hook_failure, kind_label, push_failure_prompt, summarize,
@@ -39,6 +41,7 @@ pub enum ActionId {
     CommitMessage,
     PullRequest,
     BranchName,
+    ConversationName,
     FixCommitFailure,
     FixPushFailure,
     FixChecks,
@@ -47,10 +50,11 @@ pub enum ActionId {
 }
 
 impl ActionId {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::CommitMessage,
         Self::PullRequest,
         Self::BranchName,
+        Self::ConversationName,
         Self::FixCommitFailure,
         Self::FixPushFailure,
         Self::FixChecks,
@@ -65,6 +69,7 @@ impl ActionId {
             Self::CommitMessage => "commit_message",
             Self::PullRequest => "pull_request",
             Self::BranchName => "branch_name",
+            Self::ConversationName => "conversation_name",
             Self::FixCommitFailure => "fix_commit_failure",
             Self::FixPushFailure => "fix_push_failure",
             Self::FixChecks => "fix_checks",
@@ -79,6 +84,7 @@ impl ActionId {
             Self::CommitMessage => "Commit message",
             Self::PullRequest => "Pull request details",
             Self::BranchName => "Branch name",
+            Self::ConversationName => "Chat name",
             Self::FixCommitFailure => "Commit failure fixes",
             Self::FixPushFailure => "Push failure fixes",
             Self::FixChecks => "Broken checks fixes",
@@ -93,6 +99,7 @@ impl ActionId {
             Self::CommitMessage => "Generate the commit message from staged changes.",
             Self::PullRequest => "Generate the hosted review title and description.",
             Self::BranchName => "Rename Orca-created branches from the initial agent task.",
+            Self::ConversationName => "Generate a short name from the first message in a new chat.",
             Self::FixCommitFailure => "Start an agent when a commit hook or git commit fails.",
             Self::FixPushFailure => "Start an agent when a pre-push hook or git push fails.",
             Self::FixChecks => "Start an agent from failed hosted-review checks.",
@@ -106,7 +113,7 @@ impl ActionId {
     pub const fn is_text(self) -> bool {
         matches!(
             self,
-            Self::CommitMessage | Self::PullRequest | Self::BranchName
+            Self::CommitMessage | Self::PullRequest | Self::BranchName | Self::ConversationName
         )
     }
 
@@ -133,6 +140,7 @@ impl ActionId {
                 "linkedIssue",
             ],
             Self::BranchName => &["basePrompt", "firstPrompt", "assistantMessage"],
+            Self::ConversationName => &["basePrompt", "firstPrompt"],
             _ => &["basePrompt"],
         }
     }

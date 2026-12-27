@@ -331,6 +331,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.resume_interrupted),
     },
     Setting {
+        key: "chat.auto_name",
+        section: Section::Chat,
+        title: "Name chats automatically",
+        said: "Titles default to the first message.",
+        control: Control::Switch(|c| c.chat.auto_name),
+    },
+    Setting {
         key: "chat.idle_stop",
         section: Section::Chat,
         title: "Stop idle agents after",

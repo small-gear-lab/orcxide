@@ -310,6 +310,8 @@ struct Tab {
     name: Option<String>,
     /// What the user called it, shown before any other name.
     custom_title: Option<String>,
+    /// The name of its chat, made of the first message or given by an agent.
+    chat_name: Option<String>,
     /// The SSH host its terminal is on, so that removing the host closes it.
     host: Option<OnHost>,
     layout: Node,
@@ -414,6 +416,8 @@ const EDITOR: &str = if cfg!(test) {
 struct ChatCare {
     /// What is known of the sessions of agents, for the limits that end their turns.
     limits: BTreeMap<Id, usage_resume::Watched>,
+    /// The tabs whose chat name is being written.
+    naming: std::collections::HashSet<Id>,
     /// The chats that sit idle.
     rest: chat::idle::Idle,
     /// Since when each tab of an idle Claude has been so.
@@ -1093,6 +1097,7 @@ impl Workbench {
                             working: tab.status == Some(Status::Working),
                             chat: self.chat_pane_of(tab).and_then(session),
                             resting: tab.resting.clone(),
+                            chat_name: tab.chat_name.clone(),
                         })
                     })
                     .collect(),
@@ -1132,6 +1137,7 @@ impl Workbench {
             resting: None,
             name: None,
             custom_title: None,
+            chat_name: None,
             host: None,
             layout: Node::Pane(pane),
             active: pane,
@@ -1172,6 +1178,7 @@ impl Workbench {
             .then(|| self.inbox.titles.get(&tab.id));
         tab.custom_title
             .clone()
+            .or_else(|| tab.chat_name.clone())
             .or_else(|| made.flatten().cloned())
             .or_else(|| tab.name.clone())
             .or_else(|| self.recognised_name(tab).map(str::to_owned))

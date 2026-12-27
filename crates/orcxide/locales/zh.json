@@ -4817,5 +4817,9 @@
   "4 hours": "4小时",
   "8 hours": "8小时",
   "1 day": "1天",
-  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "为释放内存，代理已停止。按 Enter 或在聊天中发送消息即可重新启动。"
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "为释放内存，代理已停止。按 Enter 或在聊天中发送消息即可重新启动。",
+  "Name chats automatically": "自动为聊天命名",
+  "Chat name": "聊天名称",
+  "Generate a short name from the first message in a new chat.": "根据新聊天的首条消息生成简短名称",
+  "Titles default to the first message.": "标题默认为第一条消息。"
 }

@@ -15,6 +15,7 @@ pub(super) mod idle;
 mod issue_links;
 mod link_card;
 pub(super) mod meters;
+mod names;
 pub(super) mod new_rows;
 mod opened;
 mod options;
@@ -121,6 +122,8 @@ pub(super) struct Chat {
     earlier: Option<usize>,
     /// When a compaction was sent for being idle, in seconds since 1970.
     pub(super) compacted_at: Vec<i64>,
+    /// The title the agent gave its conversation.
+    pub(super) named: Option<String>,
 }
 
 impl Chat {
@@ -222,6 +225,7 @@ impl Workbench {
             more: false,
             earlier: None,
             compacted_at: Vec::new(),
+            named: None,
         });
     }
 
