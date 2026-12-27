@@ -3962,6 +3962,18 @@ the protocol, so both act on that program.
   reported; Orca's Antigravity switch does not exist, as no agent here names a chat through its own connection; an
   agent that saves no title (Codex's interface, clients of the protocol) keeps the first message.
 
+## Suggested prompts (#649)
+
+- "Suggested prompts" (`chat.prompt_suggestions`, on): after a turn of a chat on screen that was seen at work ends
+  with a reply, a suggestion stands in the empty field; Tab, the right arrow or the "Tab" button put it there, and
+  nothing is sent. "Suggest next prompt for other agents" (off) and "Suggestion predictor" as Orca's.
+- Differences: Orca takes the suggestions of Claude Code and Codex from their own connections. Here the agent is a
+  terminal program, so it is asked once without a terminal (Claude Code with `haiku`, Codex as for drafts), which
+  costs more than a native suggestion; the program of `drafts.command` is asked instead where one is set. The
+  predictor is Claude Code or Codex only. What is sent is shorter than Orca's: the first and last messages of the
+  user and the end of the last reply, without the files and commands of the turn. Claude Code's own grey suggestion
+  in the terminal is left as it is.
+
 ## Automations: a worktree for each run, and how a run is started (#659)
 
 As in Orca, an automation says either to work in its directory or to make a new worktree for each run

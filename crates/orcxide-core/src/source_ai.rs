@@ -10,6 +10,7 @@ mod command;
 mod conversation_name;
 mod failures;
 mod generate;
+mod prompt_suggestion;
 mod review;
 
 use serde::{Deserialize, Serialize};
@@ -25,6 +26,7 @@ pub use generate::{
     GENERATORS, Since, Staged, cleaned, commit_message, commit_prompt, headless,
     pull_request_details, pull_request_prompt, since, staged,
 };
+pub use prompt_suggestion::{suggestion, suggestion_prompt};
 pub use review::{
     BrokenCheck, CHECKS_WITH_LOGS, CommentThread, Review, Said, broken_checks_prompt,
     review_comments_prompt,

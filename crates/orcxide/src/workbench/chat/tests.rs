@@ -1858,3 +1858,60 @@ fn the_recipe_of_chat_names_writes_the_name(cx: &mut TestAppContext) {
         named(&view, cx).as_deref() == Some("Parser fix")
     });
 }
+
+/// A turn that ended with a reply.
+const REPLIED: &str = concat!(
+    r#"{"type":"user","message":{"content":"mend it"}}"#,
+    "\n",
+    r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Mended. Shall I run the tests?"}]}}"#,
+    "\n",
+);
+
+/// What the field of the chat offers after a turn that was seen to work and end.
+fn suggested(view: &Entity<Workbench>, cx: &mut VisualTestContext) -> Option<String> {
+    let file = cx.read_entity(view, |workbench, _| {
+        workbench.chat.as_ref().expect("a chat").status_file.clone()
+    });
+    for state in ["working", "done"] {
+        std::fs::write(&file, state).expect("write");
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.follow_suggestions(window, cx));
+        });
+    }
+    cx.run_until_parked();
+    cx.read_entity(view, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("a chat");
+        chat.composer.suggestion.clone()
+    })
+}
+
+#[gpui_kit::test]
+fn the_next_message_is_suggested_and_taken_with_tab(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (place, view, cx) = chat("chat-suggest", REPLIED, RECORDS, cx);
+    let predictor = place.root.join("predictor");
+    crate::stand_in::write(
+        &predictor,
+        "#!/bin/sh\ncat >/dev/null\necho '\"run the tests\"'\n",
+    );
+    view.update(cx, |workbench, _| {
+        workbench.ai.drafts.command = vec![predictor.display().to_string()];
+    });
+    set(&view, cx, |chat| chat.prompt_suggestions = false);
+    assert_eq!(suggested(&view, cx), None);
+    set(&view, cx, |chat| chat.prompt_suggestions = true);
+    super::until(cx, "suggested", |cx| {
+        suggested(&view, cx).as_deref() == Some("run the tests")
+    });
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("accept-suggestion").is_some());
+
+    cx.simulate_keystrokes("tab");
+    assert_eq!(super::chat_typed(&view, cx), "run the tests");
+    // Nothing was sent by it.
+    let screen = cx.read_entity(&view, |workbench, cx| {
+        let pane = workbench.active_view().expect("a pane");
+        pane.read(cx).screen_text()
+    });
+    assert!(!screen.contains("run the tests"));
+}

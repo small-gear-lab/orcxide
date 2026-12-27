@@ -4821,5 +4821,13 @@
   "Name chats automatically": "Sohbetleri otomatik adlandır",
   "Chat name": "Sohbet adı",
   "Generate a short name from the first message in a new chat.": "Yeni bir sohbetin ilk mesajından kısa bir ad oluşturun.",
-  "Titles default to the first message.": "Başlıklar varsayılan olarak ilk mesajdır."
+  "Titles default to the first message.": "Başlıklar varsayılan olarak ilk mesajdır.",
+  "Suggested prompts": "Önerilen istemler",
+  "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.": "Kabul etmek için Tab'a basın. Her öneri ek bir Claude veya Codex isteği sayılır.",
+  "Suggest next prompt for other agents": "Diğer ajanlar için sonraki istemi öner",
+  "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.": "Etkin bir ajana hızlı bir ek istek göndererek Antigravity, OpenCode, Grok ve diğer ACP sohbetlerinde sonraki istemi tahmin edin.",
+  "Suggestion predictor": "Öneri oluşturan ajan",
+  "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "Etkin ajanlardan hangisinin kullanılabilir olduğunda ek bir istekle öneri oluşturacağını seçin. Claude ve Codex sohbetleri her zaman kendi önerilerini kullanır.",
+  "Automatic (fastest available)": "Otomatik (kullanılabilir en hızlı ajan)",
+  "Accept suggestion": "Öneriyi kullan"
 }

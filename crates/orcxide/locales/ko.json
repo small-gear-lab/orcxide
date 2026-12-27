@@ -4821,5 +4821,13 @@
   "Name chats automatically": "채팅 이름 자동 지정",
   "Chat name": "채팅 이름",
   "Generate a short name from the first message in a new chat.": "새 채팅의 첫 메시지에서 짧은 이름을 생성합니다.",
-  "Titles default to the first message.": "제목은 기본적으로 첫 메시지를 사용합니다."
+  "Titles default to the first message.": "제목은 기본적으로 첫 메시지를 사용합니다.",
+  "Suggested prompts": "추천 프롬프트",
+  "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.": "Tab 키로 수락하세요. 제안마다 Claude 또는 Codex 요청이 추가로 발생합니다.",
+  "Suggest next prompt for other agents": "다른 에이전트에 다음 프롬프트 제안",
+  "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.": "활성화된 에이전트에 빠른 추가 요청을 보내 Antigravity, OpenCode, Grok 등 ACP 채팅의 다음 프롬프트를 예측합니다.",
+  "Suggestion predictor": "제안 생성 에이전트",
+  "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "활성화된 에이전트 중 사용 가능할 때 추가 요청으로 제안을 생성할 에이전트를 선택합니다. Claude와 Codex 채팅에서는 항상 자체 제안을 사용합니다.",
+  "Automatic (fastest available)": "자동(사용 가능한 가장 빠른 에이전트)",
+  "Accept suggestion": "추천 문구 사용"
 }

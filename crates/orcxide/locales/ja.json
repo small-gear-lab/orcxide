@@ -4820,5 +4820,13 @@
   "Name chats automatically": "チャットに自動で名前を付ける",
   "Chat name": "チャット名",
   "Generate a short name from the first message in a new chat.": "新規チャットの最初のメッセージから短い名前を生成します。",
-  "Titles default to the first message.": "タイトルは、既定では最初のメッセージになります。"
+  "Titles default to the first message.": "タイトルは、既定では最初のメッセージになります。",
+  "Suggested prompts": "プロンプトの提案",
+  "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.": "Tab で候補を採用します。候補ごとに Claude または Codex のリクエストが 1 回追加されます。",
+  "Suggest next prompt for other agents": "他の Agent 向けに次のプロンプトを提案",
+  "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.": "有効な Agent に高速な追加リクエストを送り、Antigravity、OpenCode、Grok などの ACP チャットで次のプロンプトを予測します。",
+  "Suggestion predictor": "提案を生成する Agent",
+  "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "有効な Agent の中から、利用可能なときに追加リクエストで提案を生成する Agent を選択します。Claude と Codex のチャットでは常にそれぞれの提案機能を使います。",
+  "Automatic (fastest available)": "自動（利用可能な中で最速）",
+  "Accept suggestion": "候補を使用"
 }

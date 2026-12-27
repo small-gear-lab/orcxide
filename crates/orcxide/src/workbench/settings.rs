@@ -35,7 +35,7 @@ use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, IdleStop, KeepAwake, KeyCasing,
     Ligatures, Percentage, PrRefresh, PrefixChoice, SendShortcut, ShortcutPriority,
-    SidebarAppearance, Surface, TabOrder, ThemeChoice, UnreadBadge,
+    SidebarAppearance, SuggestionPredictor, Surface, TabOrder, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -336,6 +336,38 @@ const SETTINGS: &[Setting] = &[
         title: "Name chats automatically",
         said: "Titles default to the first message.",
         control: Control::Switch(|c| c.chat.auto_name),
+    },
+    Setting {
+        key: "chat.prompt_suggestions",
+        section: Section::Chat,
+        title: "Suggested prompts",
+        said: "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.",
+        control: Control::Switch(|c| c.chat.prompt_suggestions),
+    },
+    Setting {
+        key: "chat.prompt_suggestions_fallback",
+        section: Section::Chat,
+        title: "Suggest next prompt for other agents",
+        said: "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.",
+        control: Control::Switch(|c| c.chat.prompt_suggestions_fallback),
+    },
+    Setting {
+        key: "chat.suggestion_predictor",
+        section: Section::Chat,
+        title: "Suggestion predictor",
+        said: "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.",
+        control: Control::Named(
+            &[
+                ("auto", "Automatic (fastest available)"),
+                ("claude", "Claude"),
+                ("codex", "Codex"),
+            ],
+            |c| match c.chat.suggestion_predictor {
+                SuggestionPredictor::Auto => "auto",
+                SuggestionPredictor::Claude => "claude",
+                SuggestionPredictor::Codex => "codex",
+            },
+        ),
     },
     Setting {
         key: "chat.idle_stop",

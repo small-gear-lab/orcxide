@@ -4821,5 +4821,13 @@
   "Name chats automatically": "自動為聊天命名",
   "Chat name": "聊天名稱",
   "Generate a short name from the first message in a new chat.": "根據新聊天的第一則訊息產生簡短名稱。",
-  "Titles default to the first message.": "標題預設為第一則訊息。"
+  "Titles default to the first message.": "標題預設為第一則訊息。",
+  "Suggested prompts": "建議的提示詞",
+  "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.": "按 Tab 接受。每個建議都算一次額外的 Claude 或 Codex 請求。",
+  "Suggest next prompt for other agents": "為其他代理程式建議下一個提示詞",
+  "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.": "向已啟用的代理程式傳送額外的快速請求，為 Antigravity、OpenCode、Grok 和其他 ACP 聊天預測下一個提示詞。",
+  "Suggestion predictor": "產生建議的代理程式",
+  "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "選擇一個已啟用的代理程式，在可用時透過額外請求產生建議。Claude 和 Codex 聊天一律使用各自的原生建議。",
+  "Automatic (fastest available)": "自動（選擇可用的最快代理程式）",
+  "Accept suggestion": "採用建議"
 }

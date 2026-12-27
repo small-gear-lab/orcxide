@@ -611,6 +611,7 @@ impl Workbench {
             self.with_chat(pane, |this| this.read_question(window, cx));
         }
         self.read_chat(window, cx);
+        self.follow_suggestions(window, cx);
         self.mark_new_rows(window, cx);
     }
 

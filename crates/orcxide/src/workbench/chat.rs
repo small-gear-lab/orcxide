@@ -22,6 +22,7 @@ mod options;
 mod panes;
 mod paths;
 mod place;
+mod predict;
 pub(super) mod queue;
 mod rail;
 mod reply;
@@ -124,6 +125,8 @@ pub(super) struct Chat {
     pub(super) compacted_at: Vec<i64>,
     /// The title the agent gave its conversation.
     pub(super) named: Option<String>,
+    /// How far the next message of the chat is from being asked about.
+    predicted: predict::Turn,
 }
 
 impl Chat {
@@ -226,6 +229,7 @@ impl Workbench {
             earlier: None,
             compacted_at: Vec::new(),
             named: None,
+            predicted: predict::Turn::Unseen,
         });
     }
 

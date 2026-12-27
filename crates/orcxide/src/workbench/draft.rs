@@ -99,6 +99,16 @@ fn run(planned: &Planned, directory: &Path) -> Result<String, String> {
 }
 
 impl Writer {
+    /// `agent` asked as `recipe` says; the program of `drafts.command` in its place where one is set.
+    pub(super) fn of_agent(command: &[String], agent: &str, recipe: Recipe) -> Self {
+        let by = if command.is_empty() {
+            By::Agent(agent.to_owned())
+        } else {
+            By::Program(command.to_vec())
+        };
+        Self { by, recipe }
+    }
+
     /// Have `agent` write, in place of the one that was chosen.
     pub(super) fn by_agent(&mut self, agent: String) {
         self.by = By::Agent(agent);

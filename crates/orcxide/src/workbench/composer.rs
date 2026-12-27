@@ -11,7 +11,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
-    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveRight, MoveUp, Textarea, TextareaState,
 };
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -107,6 +107,8 @@ pub(super) struct Composer {
     pub(super) reply: Option<Reply>,
     /// Why what was written last was not sent.
     pub(super) not_sent: Option<(&'static str, String)>,
+    /// What could be written next; it stands in the empty field.
+    pub(super) suggestion: Option<String>,
     _events: Subscription,
 }
 
@@ -174,6 +176,7 @@ impl Composer {
             copying: 0,
             reply: None,
             not_sent: None,
+            suggestion: None,
             _events: events,
         }
     }
@@ -773,6 +776,32 @@ impl Workbench {
         }
     }
 
+    /// Why what was written last was not sent.
+    fn not_sent_line(composer: &Composer, cx: &Context<Self>) -> Option<Div> {
+        composer.not_sent.as_ref().map(|&(said, _)| {
+            div()
+                .debug_selector(|| "not-sent".to_owned())
+                .text_color(cx.theme().danger)
+                .child(tr(said))
+        })
+    }
+
+    /// The key that takes the suggestion, while one stands in the empty field.
+    fn suggestion_key(composer: &Composer, cx: &Context<Self>) -> Option<Button> {
+        let shown = composer.suggestion.is_some() && composer.input.read(cx).value().is_empty();
+        shown.then(|| {
+            Button::new("accept-suggestion")
+                .debug_selector(|| "accept-suggestion".to_owned())
+                .ghost()
+                .small()
+                .label("Tab")
+                .tooltip(tr("Accept suggestion"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.accept_suggestion(window, cx);
+                }))
+        })
+    }
+
     /// The list of names, the attached files and the field with its buttons.
     pub(super) fn composer_view(composer: &Composer, working: bool, cx: &Context<Self>) -> Div {
         // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
@@ -815,7 +844,12 @@ impl Workbench {
                 }
             }))
             .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
-                if this.accept_offer(None, window, cx) {
+                if this.accept_offer(None, window, cx) || this.accept_suggestion(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(|this, _: &MoveRight, window, cx| {
+                if this.accept_suggestion(window, cx) {
                     cx.stop_propagation();
                 }
             }))
@@ -827,12 +861,7 @@ impl Workbench {
             }))
             .children(Self::offered_view(composer, cx))
             .children(Self::reply_strip(composer, cx))
-            .children(composer.not_sent.as_ref().map(|&(said, _)| {
-                div()
-                    .debug_selector(|| "not-sent".to_owned())
-                    .text_color(cx.theme().danger)
-                    .child(tr(said))
-            }))
+            .children(Self::not_sent_line(composer, cx))
             .child(
                 div()
                     .flex()
@@ -860,6 +889,7 @@ impl Workbench {
                                     .unwrap_or(false)
                             })),
                     )
+                    .children(Self::suggestion_key(composer, cx))
                     .child(
                         Button::new("attach")
                             .debug_selector(|| "attach".to_owned())

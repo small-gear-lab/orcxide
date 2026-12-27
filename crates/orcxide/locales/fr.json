@@ -4821,5 +4821,13 @@
   "Name chats automatically": "Nommer automatiquement les chats",
   "Chat name": "Nom du chat",
   "Generate a short name from the first message in a new chat.": "Génère un nom court à partir du premier message d’un nouveau chat.",
-  "Titles default to the first message.": "Par défaut, les titres reprennent le premier message."
+  "Titles default to the first message.": "Par défaut, les titres reprennent le premier message.",
+  "Suggested prompts": "Prompts suggérés",
+  "Press Tab to accept. Each suggestion counts as an extra Claude or Codex request.": "Appuyez sur Tab pour accepter. Chaque suggestion compte comme une requête Claude ou Codex supplémentaire.",
+  "Suggest next prompt for other agents": "Suggérer le prochain prompt pour les autres agents",
+  "Predict follow-ups for Antigravity, OpenCode, Grok, and other ACP chats using a fast sidecar request on an enabled agent.": "Prédire le prochain prompt pour Antigravity, OpenCode, Grok et les autres chats ACP via une requête rapide supplémentaire à un agent activé.",
+  "Suggestion predictor": "Agent de suggestion",
+  "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "Choisissez quel agent activé génère les suggestions via une requête supplémentaire lorsqu’il est disponible. Les chats Claude et Codex conservent toujours leurs propres suggestions.",
+  "Automatic (fastest available)": "Automatique (le plus rapide disponible)",
+  "Accept suggestion": "Accepter la suggestion"
 }

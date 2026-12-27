@@ -658,6 +658,16 @@ pub enum ChatWidth {
     Full,
 }
 
+/// Who suggests the next message of a chat whose agent cannot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SuggestionPredictor {
+    #[default]
+    Auto,
+    Claude,
+    Codex,
+}
+
 /// How long a chat sits idle before its agent is stopped, after Orca's choices.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IdleStop {
@@ -762,6 +772,11 @@ pub struct ChatConfig {
     pub idle_stop: IdleStop,
     /// Name chats after their first message, and then as their agent or the recipe of "Chat name" says.
     pub auto_name: bool,
+    /// Suggest the next message of a chat after each turn.
+    pub prompt_suggestions: bool,
+    /// Also for agents other than Claude Code and Codex.
+    pub prompt_suggestions_fallback: bool,
+    pub suggestion_predictor: SuggestionPredictor,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -793,6 +808,9 @@ impl Default for ChatConfig {
             scroll_to_latest_on_send: true,
             idle_stop: IdleStop::default(),
             auto_name: true,
+            prompt_suggestions: true,
+            prompt_suggestions_fallback: false,
+            suggestion_predictor: SuggestionPredictor::Auto,
             idle_compaction: true,
             delete_with_workspace: false,
             cache_timer: false,
