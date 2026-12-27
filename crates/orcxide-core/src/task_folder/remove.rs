@@ -136,6 +136,13 @@ fn keep_detached(member: &MemberCheckout) -> Result<(), Error> {
     )))
 }
 
+fn has_branch(source: &Path, branch: &str) -> bool {
+    let full = format!("refs/heads/{branch}");
+    Local
+        .run(source, &["show-ref", "--verify", "--quiet", &full])
+        .is_ok()
+}
+
 /// Whether what is at the checkout is what was made there.
 fn verify(member: &MemberCheckout) -> Result<(), Error> {
     let real = fs::symlink_metadata(&member.checkout).is_ok_and(|f| f.is_dir());
@@ -154,7 +161,12 @@ fn verify(member: &MemberCheckout) -> Result<(), Error> {
     )))
 }
 
-fn remove_member(member: &MemberCheckout, how: Removal) -> Result<(), Error> {
+/// `renamed` is the branch of the workspace, which this member's branch is named after when it was renamed along.
+fn remove_member(
+    member: &MemberCheckout,
+    how: Removal,
+    renamed: Option<&str>,
+) -> Result<(), Error> {
     if member.folder {
         // Only the link goes, never what it leads to.
         let linked = fs::symlink_metadata(&member.checkout).is_ok_and(|f| f.is_symlink());
@@ -187,10 +199,11 @@ fn remove_member(member: &MemberCheckout, how: Removal) -> Result<(), Error> {
     if how.delete_branch
         && member.branch_created
         && let Some(branch) = &member.branch
-        && on.as_ref() == Some(branch)
+        && let Some(on) = &on
+        && (on == branch || Some(on.as_str()) == renamed && !has_branch(&member.source, branch))
     {
         // `-d`, never `-D`: commits are not thrown away here.
-        let _ = Local.run(&member.source, &["branch", "-d", "--", branch]);
+        let _ = Local.run(&member.source, &["branch", "-d", "--", on]);
     }
     Ok(())
 }
@@ -211,10 +224,14 @@ pub fn beside(
         .filter(|member| member.checkout != workspace)
         .collect();
     members.sort_by_key(|member| std::cmp::Reverse(member.checkout.components().count()));
+    let current = ["symbolic-ref", "--quiet", "--short", "HEAD"];
+    // The root of a folder of repositories has no branch: what they were renamed to is then unknown.
+    let renamed = Local.run(workspace, &current).ok();
+    let renamed = renamed.as_deref().map(str::trim);
     let mut failed = Vec::new();
     let mut said = Vec::new();
     for member in members {
-        if let Err(error) = remove_member(member, how) {
+        if let Err(error) = remove_member(member, how, renamed) {
             said.push(format!("{} ({error})", member.name));
             failed.push(member.clone());
         }

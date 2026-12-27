@@ -6,7 +6,7 @@ use std::process::Command;
 
 use orcxide_core::{
     Changes, MANIFEST, NewWorktree, Places, ProjectMember, Projects, Removal, RepositorySettings,
-    TaskFolder,
+    TaskFolder, rename_along,
 };
 
 struct Scratch(PathBuf);
@@ -317,4 +317,20 @@ fn a_folder_of_repositories_becomes_a_folder_of_their_worktrees() {
     );
     assert!(web.join("first").is_file() && api.join("first").is_file());
     assert_eq!(git(&web, &["worktree", "list"]).lines().count(), 1);
+}
+
+#[test]
+fn a_branch_that_was_renamed_along_goes_with_the_folder() {
+    let scratch = Scratch::new("renamed");
+    let (projects, web, api, workspace) = two(&scratch);
+    // As a workspace that was named by a creature is after the first request.
+    let root = scratch.0.join("workspaces/web/work");
+    git(&workspace, &["branch", "-m", "fix-login"]);
+    git(&root.join("api"), &["branch", "-m", "work", "Seahorse"]);
+    assert!(rename_along(&root.join("api"), "Seahorse", "fix-login").expect("renamed"));
+    assert!(!rename_along(&root.join("api"), "Seahorse", "other").expect("kept"));
+    projects
+        .remove(&web, &workspace, removal(false, Changes::Keep))
+        .expect("removed");
+    assert_eq!(branches(&api), "main\n");
 }

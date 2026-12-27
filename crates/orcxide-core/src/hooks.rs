@@ -91,6 +91,12 @@ impl Hooks {
     }
 }
 
+/// The setup script that the `orca.yaml` of a checkout brings; nothing when it cannot be read.
+#[must_use]
+pub fn brought_setup(checkout: &Path) -> Option<String> {
+    RepositoryConfig::load(checkout).ok()?.setup
+}
+
 /// What can be done to the environment of a worktree besides making and removing it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {

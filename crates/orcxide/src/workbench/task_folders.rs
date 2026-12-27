@@ -17,14 +17,15 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::*;
 use orcxide_core::{
-    Changes, ChatWithin, Loss, NewWorktree, Removal, Repository, TaskFolder, loss, member_losses,
+    Changes, ChatWithin, Loss, NewWorktree, Removal, Repository, TaskFolder, brought_setup, loss,
+    member_losses,
 };
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::removal::{chat_lines, found_lines};
-use super::sidebar::Field;
+use super::sidebar::{Field, Prompt, Purpose};
 use crate::i18n::{tr, trf};
 
 /// A repository that a new workspace can have.
@@ -36,6 +37,14 @@ struct Row {
     included: bool,
     /// The repository the workspace is made from, which cannot be left out.
     anchor: bool,
+}
+
+/// Another checkout of a task folder, for its setup script.
+pub(super) struct Companion {
+    workspace: PathBuf,
+    name: String,
+    source: PathBuf,
+    checkout: PathBuf,
 }
 
 /// The section of the dialog of a new workspace that names the repositories of the project.
@@ -123,10 +132,121 @@ impl Workbench {
         projects.find_map(|project| project.task_folders.get(path))
     }
 
+    /// Keep what a workspace that was just made is made of, until the list is read again.
+    pub(super) fn learn_task_folder(
+        &mut self,
+        repository: &Path,
+        path: PathBuf,
+        folder: TaskFolder,
+    ) {
+        let mut projects = self.sidebar.projects.iter_mut();
+        if let Some(project) = projects.find(|p| p.repository.path == repository) {
+            project.task_folders.insert(path, folder);
+        }
+    }
+
     /// Where what runs in the workspace at `path` starts: the root of its task folder, else the workspace itself.
     pub(super) fn start_directory(&self, path: &Path) -> PathBuf {
         self.task_folder(path)
             .map_or_else(|| path.to_path_buf(), |folder| folder.root.clone())
+    }
+
+    /// The checkouts of the task folder at `path` besides the one it is named by.
+    pub(super) fn companion_setups(&self, path: &Path) -> Vec<Companion> {
+        let Some(folder) = self.task_folder(path) else {
+            return Vec::new();
+        };
+        let others = folder.repositories().filter(|m| m.checkout != path);
+        others
+            .map(|member| Companion {
+                workspace: path.to_path_buf(),
+                name: member.name.clone(),
+                source: member.source.clone(),
+                checkout: member.checkout.clone(),
+            })
+            .collect()
+    }
+
+    /// Run the setup scripts that the other checkouts bring, one after another, asking where one is not accepted
+    /// yet.
+    pub(super) fn next_companion(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.sidebar.prompt.is_some() || self.sidebar.companions.is_empty() {
+            return;
+        }
+        let next = self.sidebar.companions.remove(0);
+        let Some(setup) = brought_setup(&next.checkout) else {
+            self.next_companion(window, cx);
+            return;
+        };
+        let (source, checkout) = (next.source.clone(), next.checkout.clone());
+        self.with_hooks(
+            source,
+            checkout,
+            window,
+            cx,
+            move |this, hooks, window, cx| {
+                let Companion {
+                    workspace,
+                    name,
+                    source,
+                    checkout,
+                } = next;
+                match hooks {
+                    Ok(hooks) if hooks.trusted => {
+                        this.run_companion_setup(
+                            &source, &workspace, &checkout, &setup, window, cx,
+                        );
+                        this.next_companion(window, cx);
+                    }
+                    // One question at a time; this one waits for the other.
+                    Ok(_) if this.sidebar.prompt.is_some() => {
+                        this.sidebar.companions.insert(
+                            0,
+                            Companion {
+                                workspace,
+                                name,
+                                source,
+                                checkout,
+                            },
+                        );
+                    }
+                    Ok(hooks) => {
+                        this.sidebar.prompt = Some(Prompt {
+                            repository: source,
+                            path: checkout,
+                            hooks,
+                            purpose: Purpose::Companion { workspace, setup },
+                            host: None,
+                        });
+                    }
+                    Err(problem) => {
+                        this.sidebar.problem = Some(format!("{name}: {problem}").into());
+                        this.next_companion(window, cx);
+                    }
+                }
+            },
+        );
+    }
+
+    /// A tab of the workspace that runs `setup` in one of its other checkouts.
+    pub(super) fn run_companion_setup(
+        &mut self,
+        source: &Path,
+        workspace: &Path,
+        checkout: &Path,
+        setup: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let options = self.script_tab(source, checkout, "-e", setup);
+        self.active = self.workspace_of(Some(workspace.to_path_buf()));
+        self.open_tab(options, None, window, cx);
+        let of = checkout.file_name().unwrap_or_default().to_string_lossy();
+        let name = format!("{} · {of}", tr("Setup"));
+        if let Some(tab) = self.tab_mut() {
+            tab.name = Some(name);
+        }
+        self.remember();
     }
 
     fn toggle_member(&mut self, at: usize, cx: &mut Context<Self>) {

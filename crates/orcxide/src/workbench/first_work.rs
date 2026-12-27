@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 use gpui_kit::{AppContext as _, Context, Window};
 use orcxide_core::source_ai::ActionId;
 use orcxide_core::{
-    Details, Naming, branch_name_request, branch_slug, humanized, rename_branch, renameable_branch,
+    Details, Naming, branch_name_request, branch_slug, humanized, rename_along, rename_branch,
+    renameable_branch,
 };
 
 use super::Workbench;
@@ -73,6 +74,14 @@ impl Workbench {
                     .find_map(|recipes| recipes.branch_name.clone())
             })
             .filter(|template| !template.trim().is_empty());
+        // The other repositories of a task folder that are on the same branch take the same name.
+        let companions: Vec<(PathBuf, String)> = self.task_folder(&path).map_or_default(|folder| {
+            let others = folder.repositories().filter(|m| m.checkout != path);
+            others
+                .filter(|m| m.branch_created)
+                .filter_map(|m| Some((m.checkout.clone(), m.branch.clone()?)))
+                .collect()
+        });
         let at = path.clone();
         let naming = cx.background_spawn(async move {
             // What was published or renamed since is left alone, and no model is asked for it.
@@ -85,7 +94,17 @@ impl Workbench {
             if slug.is_empty() {
                 return Ok(None);
             }
-            rename_branch(&at, &slug).map_err(|e| e.to_string())
+            let old = renameable_branch(&at).map_err(|e| e.to_string())?;
+            let renamed = rename_branch(&at, &slug).map_err(|e| e.to_string())?;
+            if let (Some(old), Some(new)) = (&old, &renamed) {
+                for (checkout, branch) in companions {
+                    // One that switched, was published or has the name already keeps its own.
+                    if branch == *old {
+                        let _ = rename_along(&checkout, old, new);
+                    }
+                }
+            }
+            Ok(renamed)
         });
         cx.spawn_in(window, async move |this, cx| {
             let renamed: Result<Option<String>, String> = naming.await;

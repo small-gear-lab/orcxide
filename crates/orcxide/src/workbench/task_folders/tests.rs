@@ -156,6 +156,51 @@ fn all_of_a_task_folder_is_looked_at_before_it_is_removed(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_setup_script_of_another_repository_runs_once_accepted(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-setup", cx);
+    let api = scratch.0.join("api");
+    fs::write(
+        api.join("orca.yaml"),
+        "scripts:\n  setup: |\n    touch made-by-setup\n",
+    )
+    .expect("write");
+    git(&api, &["add", "orca.yaml"]);
+    git(&api, &["commit", "-q", "-m", "setup"]);
+    create(&view, cx, &scratch.0.join("web"));
+    cx.refresh().expect("drawn");
+    // What is opened in it starts at the root of the folder, not in the checkout of the first repository.
+    let root = scratch.0.join("workspaces/web/work");
+    cx.simulate_keystrokes("ctrl-t");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let started = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            workbench.active_view()?.read(cx).working_directory()
+        })
+    };
+    while started(cx).as_ref() != Some(&root) {
+        cx.run_until_parked();
+        assert!(std::time::Instant::now() < deadline, "{:?}", started(cx));
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let done = scratch.0.join("workspaces/web/work/api/made-by-setup");
+    assert!(!done.exists());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.answer_prompt(true, window, cx);
+        });
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !done.exists() {
+        cx.run_until_parked();
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the script did not run"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[gpui_kit::test]
 fn a_new_workspace_can_leave_repositories_out(cx: &mut TestAppContext) {
     let (view, cx, scratch) = window("task-dialog", cx);
     let repository = scratch.0.join("web");

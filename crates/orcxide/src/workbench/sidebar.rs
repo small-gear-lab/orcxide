@@ -32,6 +32,7 @@ use super::sections::Section;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
 use super::ssh_hosts::HostAsked;
+use super::task_folders::Companion;
 use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::emoji::has_emoji;
@@ -88,10 +89,15 @@ impl Field {
 }
 
 /// What accepting the commands of a repository leads to.
-#[derive(Clone, Copy)]
-enum Purpose {
+#[derive(Clone)]
+pub(super) enum Purpose {
     /// Run them in a new worktree.
     Start,
+    /// Run the setup script in another checkout of the task folder at `workspace`.
+    Companion {
+        workspace: PathBuf,
+        setup: String,
+    },
     /// Run the archive script and remove the worktree.
     Removal(Removal),
     Environment(Step),
@@ -99,13 +105,13 @@ enum Purpose {
 
 /// Commands the user has not seen, waiting for an answer.
 #[derive(Clone)]
-struct Prompt {
-    repository: PathBuf,
-    path: PathBuf,
-    hooks: Hooks,
-    purpose: Purpose,
+pub(super) struct Prompt {
+    pub(super) repository: PathBuf,
+    pub(super) path: PathBuf,
+    pub(super) hooks: Hooks,
+    pub(super) purpose: Purpose,
     /// Set when the repository is on an SSH host.
-    host: Option<HostAsked>,
+    pub(super) host: Option<HostAsked>,
 }
 
 #[derive(Default)]
@@ -116,7 +122,7 @@ pub(super) struct Sidebar {
     pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
     pub(super) naming: HashSet<PathBuf>,
-    prompt: Option<Prompt>,
+    pub(super) prompt: Option<Prompt>,
     /// The repositories under a folder, to choose which are added.
     pub(super) review: Option<Review>,
     pub(super) hidden: bool,
@@ -163,6 +169,8 @@ pub(super) struct Sidebar {
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
     /// script.
     refused: Option<(PathBuf, PathBuf, bool)>,
+    /// The other checkouts of a new task folder whose setup scripts are still to be seen to.
+    pub(super) companions: Vec<Companion>,
     /// Where the list is scrolled to.
     pub(super) scroll: ScrollHandle,
     /// The workspace whose row the list was last scrolled to, so that it can be scrolled away from again.
@@ -327,14 +335,32 @@ impl Workbench {
                 .map(|branch| (repository.clone(), branch)),
             _ => None,
         };
+        // A task folder is known before what follows its creation: that starts things at its root.
+        let of_several = match &change {
+            Change::Create { repository, .. } => self
+                .project_at(repository)
+                .filter(|project| !project.repository.settings.members.is_empty())
+                .map(|_| repository.clone()),
+            _ => None,
+        };
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
         self.sidebar.refused = None;
         cx.notify();
-        let changing = cx.background_spawn(async move { repositories.change(change) });
+        let changing = cx.background_spawn(async move {
+            let result = repositories.change(change);
+            let made = result.as_ref().ok().zip(of_several);
+            let folder = made.and_then(|(path, repository)| {
+                let listed = repositories.list().into_iter();
+                let mut project = listed.filter(|p| p.repository.path == repository);
+                let folder = project.next()?.task_folders.remove(path)?;
+                Some((repository, path.clone(), folder))
+            });
+            (result, folder)
+        });
         cx.spawn_in(window, async move |this, cx| {
-            let result = changing.await;
+            let (result, folder) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
                 if let Err(problem) = &result {
@@ -342,6 +368,9 @@ impl Workbench {
                 }
                 if let Some((repository, branch)) = leaving.filter(|_| result.is_ok()) {
                     this.say_kept_branch(repository, branch, window, cx);
+                }
+                if let Some((repository, path, folder)) = folder {
+                    this.learn_task_folder(&repository, path, folder);
                 }
                 then(this, result, window, cx);
                 this.refresh(window, cx);
@@ -863,6 +892,11 @@ impl Workbench {
         cx: &Context<Self>,
     ) {
         let made = path.clone();
+        let companions = if setup == Some(false) {
+            Vec::new()
+        } else {
+            self.companion_setups(&path)
+        };
         // Without a choice the policy of the project decides, and one that asks has the question below.
         let setup = setup.or_else(|| usual(self.setup_policy(&repository)));
         self.with_hooks(
@@ -905,12 +939,14 @@ impl Workbench {
                 if let Some(warning) = this.task_folder(&made).and_then(|f| f.warning.clone()) {
                     this.sidebar.problem = Some(warning.into());
                 }
+                this.sidebar.companions = companions;
+                this.next_companion(window, cx);
             },
         );
     }
 
     /// A terminal that runs `script` of a repository in a worktree, and stays with a shell when it ends.
-    fn script_tab(
+    pub(super) fn script_tab(
         &self,
         repository: &Path,
         path: &Path,
@@ -1062,6 +1098,10 @@ impl Workbench {
         let Some(prompt) = self.sidebar.prompt.take() else {
             return;
         };
+        // Skipping the setup of a new workspace skips that of all of its checkouts.
+        if !run && matches!(prompt.purpose, Purpose::Start) {
+            self.sidebar.companions.clear();
+        }
         self.focus_active(window, cx);
         cx.notify();
         let Prompt {
@@ -1076,6 +1116,9 @@ impl Workbench {
             return;
         }
         if !run {
+            if matches!(purpose, Purpose::Companion { .. }) {
+                self.next_companion(window, cx);
+            }
             if let Purpose::Removal(how) = purpose {
                 let how = Removal {
                     skip_archive: true,
@@ -1094,7 +1137,14 @@ impl Workbench {
                 return;
             }
             match purpose {
-                Purpose::Start => this.run_hooks(&repository, path, &hooks, window, cx),
+                Purpose::Start => {
+                    this.run_hooks(&repository, path, &hooks, window, cx);
+                    this.next_companion(window, cx);
+                }
+                Purpose::Companion { workspace, setup } => {
+                    this.run_companion_setup(&repository, &workspace, &path, &setup, window, cx);
+                    this.next_companion(window, cx);
+                }
                 Purpose::Environment(step) => {
                     this.run_step(&repository, path, step, &hooks, window, cx);
                 }
@@ -1572,7 +1622,9 @@ impl Workbench {
     pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
-            Purpose::Start | Purpose::Environment(_) => (tr("Run"), tr("Do not run")),
+            Purpose::Start | Purpose::Companion { .. } | Purpose::Environment(_) => {
+                (tr("Run"), tr("Do not run"))
+            }
             Purpose::Removal(_) => (tr("Run and remove"), tr("Remove without running")),
         };
         Some(

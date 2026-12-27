@@ -182,7 +182,8 @@ pub use disk::disk_space;
 pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart, follow_links};
 pub use first_work::{
-    branch_name_request, branch_slug, creature_name, humanized, rename_branch, renameable_branch,
+    branch_name_request, branch_slug, creature_name, humanized, rename_along, rename_branch,
+    renameable_branch,
 };
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
 pub use graph::{
@@ -191,7 +192,7 @@ pub use graph::{
 };
 pub use handoff::{Handoff, bounded_transcript};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
-pub use hooks::{Hooks, Step, Trust, environment, run as run_script};
+pub use hooks::{Hooks, Step, Trust, brought_setup, environment, run as run_script};
 pub use kept_branch::{
     Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
 };

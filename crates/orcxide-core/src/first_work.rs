@@ -137,6 +137,28 @@ pub fn rename_branch(worktree: &Path, slug: &str) -> Result<Option<String>, Erro
     Ok(None)
 }
 
+/// Give the branch of another repository of a task folder the name `to` that the workspace got, when it still has
+/// the one the workspace had, was not published and `to` is free. Whether it was renamed.
+///
+/// # Errors
+///
+/// When `git` refuses.
+pub fn rename_along(checkout: &Path, from: &str, to: &str) -> Result<bool, Error> {
+    let found = run(
+        checkout,
+        &[
+            "for-each-ref",
+            "--format=%(refname)",
+            &format!("refs/heads/{to}"),
+        ],
+    )?;
+    if renameable_branch(checkout)?.as_deref() != Some(from) || !found.trim().is_empty() {
+        return Ok(false);
+    }
+    run(checkout, &["branch", "-m", from, to])?;
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

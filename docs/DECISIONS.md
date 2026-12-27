@@ -741,6 +741,26 @@ contained projects" when a group is deleted, "Refresh projects", dragging groups
 for projects of hosts. An older daemon reads a change without the group, or without the parent of a workspace, and
 says it made it: the list is read back, and the user is told to end that daemon.
 
+## Projects with several repositories (#897)
+
+As in Orca, a project can have more repositories and folders than the one it is, and a new workspace of it is then a
+task folder: `<workspaces>/<project>/<name>` with a worktree of each repository, all on one branch name. The members
+are kept in the `settings` of the project, by their paths, and each made task folder is recorded in the registry; that
+record, not the `.orca-task-folder.json` written at the root, is what orcxide goes by. A project that is a repository
+keeps its own checkout inside the folder as the workspace; for a project that is a folder, the root is the workspace,
+and the loose files of the folder are linked into it. Terminals, agents, the file explorer and past sessions start at
+the root. The dialog of a new workspace has "Repos", to leave repositories out and to name where each starts.
+
+Removing is blocked while any repository has uncommitted or untracked files, unless it is forced after a refusal; the
+question names the files of each, ignored ones included, and cannot be turned off. Commits on a detached HEAD are first
+kept on a `detached-<folder>-<commit>` branch, a branch is only deleted where `git branch -d` agrees, a checkout that
+was replaced by another one is left, links are removed and never what they lead to, and files that the user put at the
+root keep the root. An older daemon reads settings without the members and says it kept them: the list is read back,
+and the user is told to end that daemon.
+
+Different from Orca: a setup script of another repository that was not accepted before is asked about after the
+workspace is made (Orca asks before). Missing: projects of SSH hosts, which Orca refuses too.
+
 ## Sections of the sidebar (#634)
 
 As in Orca, "Hide this section" on a right click of a heading and "Customize sidebar" in the menus of the sections hide
