@@ -644,7 +644,6 @@ impl Workbench {
             .flex()
             .items_center()
             .gap_1()
-            .px_2()
             .cursor_pointer()
             .child(
                 div()
