@@ -1,5 +1,6 @@
 // Look around in the window follows Orca (https://github.com/stablyai/orca), commit 51bdb5677:
 //   src/main/bots/look-around/bot-look-around-runner.ts
+//   src/shared/bots/look-around/bot-look-around.ts (which agents can be held to reads)
 //   src/renderer/src/components/bots/BotUpNextSection.tsx
 //   src/renderer/src/components/bots/BotLookAroundSection.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -17,8 +18,9 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Bot, HomeChat, Look, LookEvery, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus, find_command,
-    look_now, model_arguments, suggestion_link_label,
+    AGENTS, Bot, CodexLook, HomeChat, Look, LookEnd, LookEvery, SUGGESTIONS_SHOWN, Suggestion,
+    SuggestionStatus, find_command, look_now, model_arguments, run_codex_look,
+    suggestion_link_label,
 };
 
 use super::Workbench;
@@ -27,13 +29,14 @@ use super::bot_page::BotPage;
 use super::dialog::button;
 use super::settings::switch;
 use crate::i18n::{tr, trf};
+use crate::launch::command_of;
 
 /// How long a look may take.
 const LIMIT: Duration = Duration::from_mins(10);
 
 /// Whether the agent can be held to reads.
 pub(super) fn looks_around(agent: &str) -> bool {
-    agent == "claude"
+    matches!(agent, "claude" | "codex")
 }
 
 /// A word of a command line of a shell.
@@ -187,17 +190,7 @@ impl Workbench {
         let Some((run, prompt)) = self.change_look(&bot.folder, begun, cx) else {
             return;
         };
-        let search = self.agent_path.clone().or_else(|| std::env::var_os("PATH"));
-        let search = search.unwrap_or_default();
-        let preamble = self.bots.shown().and_then(|store| {
-            let written = store.write_preamble(&bot);
-            written
-                .inspect_err(|e| eprintln!("orcxide: preamble: {e}"))
-                .ok()
-        });
-        let program = find_command("claude", &search);
-        let orcxide = std::env::current_exe().ok();
-        let (Some(program), Some(preamble), Some(orcxide)) = (program, preamble, orcxide) else {
+        let Some(runner) = self.look_runner(&bot, &run, prompt) else {
             let why = Some("The look couldn't start.".to_owned());
             self.change_look(
                 &bot.folder,
@@ -209,30 +202,15 @@ impl Workbench {
             );
             return;
         };
-        // The look names its program bare: that of this process comes first, then where the agent was found.
-        let own = orcxide.parent().map(Path::to_owned);
-        let inherited = std::env::var_os("PATH").unwrap_or_default();
-        let path = std::env::join_paths(
-            own.into_iter()
-                .chain(std::env::split_paths(&search))
-                .chain(std::env::split_paths(&inherited)),
-        );
-        let mut command = Command::new(program);
-        command
-            .args(arguments(&bot, &preamble, &orcxide))
-            .current_dir(&bot.home)
-            .env("PATH", path.unwrap_or(search))
-            .env("ORCXIDE_CLI", &orcxide)
-            .env(crate::cli::bot::look::RUN_KEY, &run);
         self.bots.looking.insert(bot.folder.clone());
         cx.notify();
         let folder = bot.folder;
         let work = cx.background_spawn(async move {
-            match super::bot_tidy::run_to_end(command, prompt, LIMIT) {
-                Err(_) => Some("The look couldn't start.".to_owned()),
-                Ok(None) => Some("The look was stopped after 10 min.".to_owned()),
-                Ok(Some((status, _))) if !status.success() => Some("The look failed.".to_owned()),
-                Ok(Some(_)) => None,
+            match runner() {
+                LookEnd::Done => None,
+                LookEnd::Failed => Some("The look failed.".to_owned()),
+                LookEnd::TimedOut => Some("The look was stopped after 10 min.".to_owned()),
+                LookEnd::CouldNotStart => Some("The look couldn't start.".to_owned()),
             }
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -251,6 +229,66 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// What runs the look to its end, or nothing when its agent cannot be started.
+    fn look_runner(
+        &self,
+        bot: &Bot,
+        run: &str,
+        prompt: String,
+    ) -> Option<Box<dyn FnOnce() -> LookEnd + Send>> {
+        let search = self.agent_path.clone().or_else(|| std::env::var_os("PATH"));
+        let search = search.unwrap_or_default();
+        let preamble = self.bots.shown().and_then(|store| {
+            let written = store.write_preamble(bot);
+            written
+                .inspect_err(|e| eprintln!("orcxide: preamble: {e}"))
+                .ok()
+        })?;
+        let codex = bot.settings.agent == "codex";
+        let (program, head) = if codex {
+            let agent = AGENTS.iter().find(|agent| agent.id == "codex")?;
+            let own = self.agents.settings.get("codex");
+            command_of(agent, own.and_then(|s| s.command.as_deref()), &search)?
+        } else {
+            (find_command("claude", &search)?, Vec::new())
+        };
+        let orcxide = std::env::current_exe().ok()?;
+        // The look names its program bare: that of this process comes first, then where the agent was found.
+        let own = orcxide.parent().map(Path::to_owned);
+        let inherited = std::env::var_os("PATH").unwrap_or_default();
+        let path = std::env::join_paths(
+            own.into_iter()
+                .chain(std::env::split_paths(&search))
+                .chain(std::env::split_paths(&inherited)),
+        );
+        let mut command = Command::new(program);
+        command
+            .args(head)
+            .current_dir(&bot.home)
+            .env("PATH", path.unwrap_or_else(|_| search.clone()))
+            .env("ORCXIDE_CLI", &orcxide)
+            .env(crate::cli::bot::look::RUN_KEY, run);
+        if codex {
+            let look = CodexLook {
+                directory: bot.home.to_string_lossy().into_owned(),
+                model: bot.settings.model.clone(),
+                preamble: std::fs::read_to_string(preamble).ok()?,
+                prompt,
+            };
+            Some(Box::new(move || run_codex_look(command, &look, LIMIT)))
+        } else {
+            command.args(arguments(bot, &preamble, &orcxide));
+            Some(Box::new(move || {
+                match super::bot_tidy::run_to_end(command, prompt, LIMIT) {
+                    Err(_) => LookEnd::CouldNotStart,
+                    Ok(None) => LookEnd::TimedOut,
+                    Ok(Some((status, _))) if !status.success() => LookEnd::Failed,
+                    Ok(Some(_)) => LookEnd::Done,
+                }
+            }))
+        }
     }
 
     /// "Look now".
@@ -493,7 +531,9 @@ impl Workbench {
         let note = |text: String| div().px_2().text_xs().text_color(muted).child(text);
         let group = super::bot_settings::group(Some("Look around"), cx);
         if !looks_around(&bot.settings.agent) {
-            return group.child(note(tr("Look around works with Claude.").to_owned()));
+            return group.child(note(
+                tr("Look around works with Claude and Codex.").to_owned(),
+            ));
         }
         let setting = self
             .bots

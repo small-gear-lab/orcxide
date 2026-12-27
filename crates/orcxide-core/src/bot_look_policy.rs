@@ -1,4 +1,5 @@
-// What a look-around run may do follows Orca (https://github.com/stablyai/orca), commit 51bdb5677:
+// What a look-around run may do follows Orca (https://github.com/stablyai/orca), commits 51bdb5677 and
+// 544803b9c3fb (the shell wrapper of Codex):
 //   src/main/bots/bot-look-around-policy.ts
 //   src/main/bots/look-around/bot-look-around-shell-syntax.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -274,11 +275,69 @@ fn part_refusal(part: &str) -> Option<String> {
     None
 }
 
+/// One word as shlex joins it: runs of 'single quotes', "double quotes" without expansion, and `\'`.
+fn shlex_word(word: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = word;
+    // Two single-quoted runs that touch are read as one quote by zsh, so they are refused.
+    let mut single = false;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('\'') {
+            let (run, after) = after.split_once('\'')?;
+            if single {
+                return None;
+            }
+            out.push_str(run);
+            (rest, single) = (after, true);
+        } else if let Some(after) = rest.strip_prefix("\\'") {
+            out.push('\'');
+            (rest, single) = (after, false);
+        } else {
+            let mut chars = rest.strip_prefix('"')?.char_indices();
+            let end = loop {
+                let (at, c) = chars.next()?;
+                match c {
+                    '"' => break at,
+                    '$' | '`' | '!' => return None,
+                    '\\' => match chars.next()?.1 {
+                        escaped @ ('"' | '\\') => out.push(escaped),
+                        _ => return None,
+                    },
+                    c => out.push(c),
+                }
+            };
+            (rest, single) = (&rest[end + 2..], false);
+        }
+    }
+    Some(out)
+}
+
+/// The command that a shell wrapper of Codex runs, `/bin/bash -lc <command>`, to be checked whole. Only a bare
+/// shell name or a system path may come before it, or that could itself run something.
+fn unwrap_shell(command: &str) -> Option<String> {
+    let (shell, rest) = command.split_once([' ', '\t'])?;
+    let shell = ["/usr/local/bin/", "/usr/bin/", "/bin/"]
+        .iter()
+        .find_map(|at| shell.strip_prefix(at))
+        .unwrap_or(shell);
+    if !matches!(shell, "sh" | "bash" | "zsh") {
+        return None;
+    }
+    let (flag, word) = rest
+        .trim_start_matches([' ', '\t'])
+        .split_once([' ', '\t'])?;
+    matches!(flag, "-c" | "-lc")
+        .then(|| shlex_word(word.trim_start_matches([' ', '\t'])))
+        .flatten()
+}
+
 /// Why a shell command is not reads the run may make, or nothing when it is: each part of a chain is held to the
 /// same rules, and one refused part refuses the whole command.
 #[must_use]
 pub fn look_command_refusal(command: &str) -> Option<String> {
     let command = command.trim_matches([' ', '\t']);
+    let unwrapped = unwrap_shell(command);
+    let command = unwrapped.as_deref().unwrap_or(command);
     let invisible = |c: char| {
         (c.is_control() && !matches!(c, '\t' | '\n' | '\r'))
             || matches!(c, '\u{2028}' | '\u{2029}' | '\u{feff}')
@@ -338,6 +397,9 @@ mod tests {
             "git branch -a && orcxide bot item list",
             "\"$ORCXIDE_CLI\" bot suggest --title 'Review it' --why 'Asked; today' --ask 'Please review'",
             "orcxide worktree ps || orcxide repo list 2>/dev/null",
+            "/bin/bash -lc 'git status'",
+            "bash -c \"gh pr list\"",
+            "/bin/zsh -lc 'orcxide bot suggest --title '\\''Review it'\\'''",
         ] {
             assert_eq!(look_command_refusal(read), None, "{read}");
         }
@@ -368,6 +430,10 @@ mod tests {
             "cd /tmp",
             "git show \u{2018}x\u{2019}",
             "",
+            "/bin/bash -lc 'git push'",
+            "./bash -lc 'git status'",
+            "bash -lc 'git status' x",
+            "bash -lc \"git log $(touch x)\"",
         ] {
             assert!(look_command_refusal(write).is_some(), "{write}");
         }

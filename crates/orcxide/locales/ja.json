@@ -218,7 +218,7 @@
   "Log out of Codex": "Codex からログアウト",
   "Look around": "見回り",
   "Look around turned off: the last {} looks failed. Turn it back on in Settings.": "見回りをオフにしました: 直近{}回が失敗しました。設定で再びオンにしてください。",
-  "Look around works with Claude.": "見回りは Claude で使えます。",
+  "Look around works with Claude and Codex.": "見回りは Claude と Codex で使えます。",
   "Look for": "探すもの",
   "Look now": "今すぐ見回る",
   "Looking around": "見回り中",

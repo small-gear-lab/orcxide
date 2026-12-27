@@ -152,7 +152,7 @@
   "Log out of Codex": "退出 Codex 登录",
   "Look around": "四处查看",
   "Look around turned off: the last {} looks failed. Turn it back on in Settings.": "已关闭查看：最近 {} 次均失败。请在设置中重新开启。",
-  "Look around works with Claude.": "查看功能适用于 Claude。",
+  "Look around works with Claude and Codex.": "查看功能适用于 Claude 和 Codex。",
   "Look for": "查找内容",
   "Look now": "立即查看",
   "Looking around": "查看中",

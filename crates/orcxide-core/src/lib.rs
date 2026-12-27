@@ -13,6 +13,7 @@ mod bot_import;
 mod bot_items;
 mod bot_look;
 mod bot_look_policy;
+mod bot_look_run;
 mod bot_memory;
 mod bot_mentions;
 mod bot_offer;
@@ -123,6 +124,7 @@ pub use bot_look::{
     suggestion_link_label,
 };
 pub use bot_look_policy::{look_command_refusal, look_tool_refusal};
+pub use bot_look_run::{CodexLook, LookEnd, run_codex_look};
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,
