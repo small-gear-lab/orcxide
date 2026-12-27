@@ -1,12 +1,17 @@
-//! A commit that a hook stops is shown as a card, and an agent is started on it, at once or through the dialog.
+//! A commit that a hook stops is shown as a card, and an agent is started on it; a draft is written by the agent
+//! of its recipe.
 
 use std::fs;
 
 use gpui_kit::TestAppContext;
+use orcxide_core::source_ai::{ActionId, CUSTOM, Recipe};
 
 use super::super::diff::Act;
 use super::super::diff::tests::{git, repository, scratch, window};
+use super::super::draft::Draft;
+use super::super::side::Side;
 use super::wait_for;
+use crate::config::SourceAiConfig;
 
 #[gpui_kit::test]
 fn a_commit_stopped_by_a_hook_is_handed_to_an_agent(cx: &mut TestAppContext) {
@@ -66,4 +71,47 @@ fn a_commit_stopped_by_a_hook_is_handed_to_an_agent(cx: &mut TestAppContext) {
     assert!(asked.contains("\"say-two\""), "{asked}");
     let _ = fs::remove_dir_all(&root);
     let _ = fs::remove_dir_all(&aside);
+}
+
+#[gpui_kit::test]
+fn a_draft_is_written_by_the_agent_of_its_recipe(cx: &mut TestAppContext) {
+    let root = scratch("recipe-draft");
+    repository(&root);
+    std::fs::write(root.join("added"), "b\n").expect("write");
+    git(&root, &["add", "added"]);
+    let aside = scratch("recipe-draft-aside");
+    let program = aside.join("writer");
+    crate::stand_in::write(
+        program.clone(),
+        "#!/bin/sh\ncat > \"$(dirname \"$0\")/asked\"\necho '- Add b.'\n",
+    );
+    let (view, cx) = window(&root, cx);
+    let line = program.display().to_string();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let mut config = SourceAiConfig {
+                custom_command: line,
+                ..SourceAiConfig::default()
+            };
+            config.actions.insert(
+                ActionId::CommitMessage.key().to_owned(),
+                Recipe {
+                    agent: Some(CUSTOM.to_owned()),
+                    template: Some("Staged now:\n{stagedFiles}\n{basePrompt}".to_owned()),
+                    ..Recipe::default()
+                },
+            );
+            workbench.set_source_ai(config);
+            workbench.toggle_side(Side::Changes, window, cx);
+            workbench.draft(Draft::Commit, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let message = cx.update(|_, cx| view.read(cx).message(cx));
+    assert_eq!(message, "Add b");
+    let asked = std::fs::read_to_string(aside.join("asked")).expect("asked");
+    assert!(asked.starts_with("Staged now:\nA\tadded\n"), "{asked}");
+    assert!(asked.contains("single git commit message"), "{asked}");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&aside);
 }

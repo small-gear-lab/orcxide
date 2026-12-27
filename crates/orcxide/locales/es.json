@@ -4236,5 +4236,11 @@
   "Clear queued comments": "Limpiar comentarios en cola",
   "Queue for agent": "Poner en cola para el agente",
   "Resolve {} Comments With AI": "Resolver comentarios de {} con IA",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Revisa el prompt antes de iniciar un agente. Una vez entregado el prompt, Orcxide resuelve los hilos seleccionados en el host."
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Revisa el prompt antes de iniciar un agente. Una vez entregado el prompt, Orcxide resuelve los hilos seleccionados en el host.",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "El comando personalizado está vacío. Añade uno en Ajustes -> Git -> Source Control AI.",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "Elige un agente compatible con Source Control AI para esta acción en Ajustes -> Git -> Source Control AI. Agentes compatibles: {}, o «Comando personalizado».",
+  "Command template is empty for commit messages.": "La plantilla de comando para mensajes de commit está vacía.",
+  "Command template is empty for pull request details.": "La plantilla de comando para detalles de pull requests está vacía.",
+  "Generated pull request details could not be parsed.": "No se pudieron analizar los detalles generados de la pull request.",
+  "Custom command is empty.": "El comando personalizado está vacío."
 }

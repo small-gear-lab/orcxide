@@ -8,6 +8,7 @@
 
 mod command;
 mod failures;
+mod generate;
 mod review;
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,10 @@ pub use command::{PROMPT_PLACEHOLDER, Planned, plan_custom, words};
 pub use failures::{
     Failed, FailedEntry, commit_failure_prompt, details as failure_details, has_details,
     is_push_hook_failure, kind_label, push_failure_prompt, summarize,
+};
+pub use generate::{
+    GENERATORS, Since, Staged, cleaned, commit_message, commit_prompt, headless,
+    pull_request_details, pull_request_prompt, since, staged,
 };
 pub use review::{
     BrokenCheck, CHECKS_WITH_LOGS, CommentThread, Review, Said, broken_checks_prompt,

@@ -4236,5 +4236,11 @@
   "Clear queued comments": "대기 중인 댓글 지우기",
   "Queue for agent": "에이전트 대기열에 추가",
   "Resolve {} Comments With AI": "AI로 {} 댓글 해결",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "에이전트를 시작하기 전에 프롬프트를 확인하세요. 프롬프트가 전달된 후 Orcxide가 선택한 호스트 스레드를 해결합니다."
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "에이전트를 시작하기 전에 프롬프트를 확인하세요. 프롬프트가 전달된 후 Orcxide가 선택한 호스트 스레드를 해결합니다.",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "사용자 지정 명령이 비어 있습니다. 설정 -> Git -> 소스 제어 AI에서 추가하세요.",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "설정 -> Git -> 소스 제어 AI에서 이 작업에 사용할 수 있는 에이전트를 선택하세요. 지원되는 에이전트: {} 또는 사용자 지정 명령.",
+  "Command template is empty for commit messages.": "커밋 메시지용 명령 템플릿이 비어 있습니다.",
+  "Command template is empty for pull request details.": "PR 세부 정보용 명령 템플릿이 비어 있습니다.",
+  "Generated pull request details could not be parsed.": "생성된 PR 세부 정보를 구문 분석할 수 없습니다.",
+  "Custom command is empty.": "사용자 지정 명령이 비어 있습니다."
 }

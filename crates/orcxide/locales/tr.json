@@ -4236,5 +4236,11 @@
   "Clear queued comments": "Kuyruktaki yorumları temizle",
   "Queue for agent": "Ajan için kuyruğa al",
   "Resolve {} Comments With AI": "{} Yorumu AI ile Çöz",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Bir ajan başlatmadan önce istemi gözden geçirin. İstem iletildikten sonra Orcxide, sunucudaki seçili yorum dizilerini çözüldü olarak işaretler."
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Bir ajan başlatmadan önce istemi gözden geçirin. İstem iletildikten sonra Orcxide, sunucudaki seçili yorum dizilerini çözüldü olarak işaretler.",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "Özel komut boş. Ayarlar -> Git -> Kaynak Kontrolü AI bölümünde bir komut ekleyin.",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "Bu eylem için Ayarlar -> Git -> Kaynak Kontrolü AI bölümünde desteklenen bir ajan seçin. Desteklenen ajanlar: {} veya Özel komut.",
+  "Command template is empty for commit messages.": "Commit mesajları için komut şablonu boş.",
+  "Command template is empty for pull request details.": "Pull request ayrıntıları için komut şablonu boş.",
+  "Generated pull request details could not be parsed.": "Oluşturulan pull request ayrıntıları ayrıştırılamadı.",
+  "Custom command is empty.": "Özel komut boş."
 }

@@ -4236,5 +4236,11 @@
   "Clear queued comments": "清除佇列中的留言",
   "Queue for agent": "加入代理程式佇列",
   "Resolve {} Comments With AI": "使用 AI 解決 {} 留言",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "啟動代理程式前請檢查提示詞。提示詞送達後，Orcxide 會將代管平台上選取的討論串標記為已解決。"
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "啟動代理程式前請檢查提示詞。提示詞送達後，Orcxide 會將代管平台上選取的討論串標記為已解決。",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "自訂命令為空白。請在「設定 -> Git -> 原始碼控制 AI」中新增。",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "請在「設定 -> Git -> 原始碼控制 AI」中，為此操作選擇支援的代理程式。支援的代理程式：{}，或選擇「自訂命令」。",
+  "Command template is empty for commit messages.": "提交訊息的命令範本為空白。",
+  "Command template is empty for pull request details.": "PR 詳細資料的命令範本為空白。",
+  "Generated pull request details could not be parsed.": "無法解析產生的 PR 詳細資料。",
+  "Custom command is empty.": "自訂命令是空的。"
 }

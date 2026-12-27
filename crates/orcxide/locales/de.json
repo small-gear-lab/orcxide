@@ -4236,5 +4236,11 @@
   "Clear queued comments": "Kommentarwarteschlange leeren",
   "Queue for agent": "Für den Agenten einreihen",
   "Resolve {} Comments With AI": "{} Kommentare mit KI erledigen",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Vor dem Start eines Agenten den Prompt prüfen. Nach der Übermittlung des Prompts markiert Orcxide die ausgewählten Threads auf der Plattform als erledigt."
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Vor dem Start eines Agenten den Prompt prüfen. Nach der Übermittlung des Prompts markiert Orcxide die ausgewählten Threads auf der Plattform als erledigt.",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "Der benutzerdefinierte Befehl ist leer. Unter Einstellungen -> Git und Review -> KI-Standardeinstellungen der Quellcodeverwaltung einen hinzufügen.",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "Für diese Aktion unter Einstellungen -> Git und Review -> KI-Standardeinstellungen der Quellcodeverwaltung einen unterstützten Agenten auswählen. Unterstützte Agenten: {} oder „Benutzerdefinierter Befehl“.",
+  "Command template is empty for commit messages.": "Die Befehlsvorlage für Commit-Nachrichten ist leer.",
+  "Command template is empty for pull request details.": "Die Befehlsvorlage für Pull-Request-Details ist leer.",
+  "Generated pull request details could not be parsed.": "Die generierten Pull-Request-Details konnten nicht geparst werden.",
+  "Custom command is empty.": "Der benutzerdefinierte Befehl ist leer."
 }

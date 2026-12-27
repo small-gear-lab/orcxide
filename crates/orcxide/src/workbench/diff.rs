@@ -518,8 +518,17 @@ impl Workbench {
                     .child(tr("Amend"))
                     .on_click(cx.listener(|this, _, window, cx| this.ask_amend(window, cx))),
             )
-            .child(Self::draft_button(Draft::Commit, tr("Draft message"), cx))
-            .child(Self::draft_button(Draft::PullRequest, tr("Draft PR"), cx))
+            .children(
+                self.ai_offered()
+                    .then(|| {
+                        [
+                            Self::draft_button(Draft::Commit, tr("Draft message"), cx),
+                            Self::draft_button(Draft::PullRequest, tr("Draft PR"), cx),
+                        ]
+                    })
+                    .into_iter()
+                    .flatten(),
+            )
             .child(Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx))
             .child(
                 div()

@@ -1152,7 +1152,11 @@ impl Workbench {
                 input.update(cx, |input, cx| input.set_value(base, window, cx));
             }
         }
-        if form.pull.is_some() && self.prefs.source_control.generate_on_open {
+        let repository = self.sidebar.repository_holding(&form.directory);
+        if form.pull.is_some()
+            && self.prefs.source_control.generate_on_open
+            && self.ai.config.enabled_in(repository.as_deref())
+        {
             self.draft_details(&form, window, cx);
         }
         form

@@ -6,7 +6,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use gpui_kit::*;
-use orcxide_core::{Error, branch_change, comparison_base, find_command, staged_change};
+use orcxide_core::source_ai::{
+    ActionId, CUSTOM, DEFAULT_TEMPLATE, GENERATORS, Planned, Recipe, commit_message, commit_prompt,
+    headless, plan_custom, pull_request_details, pull_request_prompt, render, since, staged, words,
+};
+use orcxide_core::{Error, branch_change, comparison_base, staged_change};
 
 use super::Workbench;
 use super::write::Form;
@@ -24,12 +28,8 @@ pub(super) enum Draft {
     PullRequest,
 }
 
-/// The request for a draft: the recipe, then the change.
+/// The request for a draft of the program of `drafts.command`: the recipe, then the change.
 fn request(directory: &Path, draft: Draft, recipes: &[Option<&Recipes>]) -> Result<String, Error> {
-    let chosen = recipes.iter().flatten().find_map(|r| match draft {
-        Draft::Commit => r.commit.as_deref(),
-        Draft::PullRequest => r.pull_request.as_deref(),
-    });
     let (recipe, change) = match draft {
         Draft::Commit => (COMMIT, staged_change(directory)?),
         Draft::PullRequest => {
@@ -37,17 +37,42 @@ fn request(directory: &Path, draft: Draft, recipes: &[Option<&Recipes>]) -> Resu
             (PULL_REQUEST, branch_change(directory, &base)?)
         }
     };
+    let chosen = instruction(draft, recipes);
     Ok(format!("{}\n\n{change}", chosen.unwrap_or(recipe)))
 }
 
-/// Hand the request to the program and give back what it wrote.
-pub(super) fn ask(command: &[String], directory: &Path, request: &str) -> Result<String, String> {
-    let (program, arguments) = command
-        .split_first()
-        .ok_or_else(|| tr("neither claude nor codex is installed: set drafts.command"))?;
+/// What `drafts.recipes` of the settings asks in the place of the usual words.
+fn instruction<'a>(draft: Draft, recipes: &[Option<&'a Recipes>]) -> Option<&'a str> {
+    recipes.iter().flatten().find_map(|r| match draft {
+        Draft::Commit => r.commit.as_deref(),
+        Draft::PullRequest => r.pull_request.as_deref(),
+    })
+}
+
+/// Who is asked for a text, and how.
+#[derive(Clone)]
+pub(super) struct Writer {
+    by: By,
+    recipe: Recipe,
+}
+
+#[derive(Clone)]
+enum By {
+    /// The program of `drafts.command`, which reads the request and answers in plain words.
+    Program(Vec<String>),
+    /// An agent that is asked once, by its id.
+    Agent(String),
+    /// The custom command of Source Control AI.
+    Custom(String),
+}
+
+/// Run what was planned and give back what it wrote.
+fn run(planned: &Planned, directory: &Path) -> Result<String, String> {
+    let program = &planned.program;
     let failed = |error: std::io::Error| format!("{program}: {error}");
     let mut child = Command::new(program)
-        .args(arguments)
+        .args(&planned.arguments)
+        .envs(planned.environment.iter().map(|(n, v)| (n, v)))
         .current_dir(directory)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -55,11 +80,12 @@ pub(super) fn ask(command: &[String], directory: &Path, request: &str) -> Result
         .spawn()
         .map_err(failed)?;
     let stdin = child.stdin.take();
+    let input = planned.input.as_deref().unwrap_or_default();
     // Written while the answer is read, so that neither side waits for the other.
     let done = std::thread::scope(|scope| {
         scope.spawn(move || {
             // A program may answer without reading all of it.
-            stdin.map(|mut stdin| stdin.write_all(request.as_bytes()))
+            stdin.map(|mut stdin| stdin.write_all(input.as_bytes()))
         });
         child.wait_with_output()
     })
@@ -72,25 +98,141 @@ pub(super) fn ask(command: &[String], directory: &Path, request: &str) -> Result
     Ok(answer)
 }
 
-impl Workbench {
-    /// The command of the settings, or else the first of Claude Code and Codex that is there.
-    pub(super) fn draft_command(&self) -> Vec<String> {
-        if !self.ai.drafts.command.is_empty() {
-            return self.ai.drafts.command.clone();
+impl Writer {
+    /// What is answered in `directory` when `prompt` is asked.
+    pub(super) fn ask(&self, directory: &Path, prompt: &str) -> Result<String, String> {
+        let said = |problem: &'static str| tr(problem).to_owned();
+        let added = words(self.recipe.arguments.as_deref().unwrap_or_default()).map_err(said)?;
+        let planned = match &self.by {
+            By::Program(command) => {
+                let (program, arguments) = command
+                    .split_first()
+                    .ok_or_else(|| said("Custom command is empty."))?;
+                Planned {
+                    program: program.clone(),
+                    arguments: arguments.to_vec(),
+                    environment: Vec::new(),
+                    input: Some(prompt.to_owned()),
+                }
+            }
+            By::Custom(line) if line.trim().is_empty() => {
+                return Err(tr(
+                    "Custom command is empty. Add one in Settings -> Git -> Source Control AI.",
+                )
+                .to_owned());
+            }
+            By::Custom(line) => {
+                let mut planned = plan_custom(line, prompt).map_err(said)?;
+                planned.arguments.extend(added);
+                planned
+            }
+            By::Agent(agent) => {
+                let model = self.recipe.model.as_deref();
+                let effort = self.recipe.effort.as_deref();
+                headless(agent, model, effort, &added, prompt).ok_or_else(|| {
+                    let names = GENERATORS.map(|(_, name)| name).join(", ");
+                    trf(
+                        "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.",
+                        &[&names],
+                    )
+                })?
+            }
+        };
+        run(&planned, directory)
+    }
+}
+
+/// What the writer gives for `draft` of what is in `directory`: a commit message, or the title of a pull request,
+/// an empty line and its description.
+fn drafted(
+    writer: &Writer,
+    directory: &Path,
+    draft: Draft,
+    recipes: &[Option<&Recipes>],
+    title: &str,
+) -> Result<String, String> {
+    let said = |error: Error| error.to_string();
+    if matches!(writer.by, By::Program(_)) {
+        let request = request(directory, draft, recipes).map_err(said)?;
+        return writer.ask(directory, &request);
+    }
+    // The template of the recipe, else what `drafts.recipes` adds to the usual words.
+    let template = writer.recipe.template.clone().unwrap_or_else(|| {
+        instruction(draft, recipes).map_or_else(
+            || DEFAULT_TEMPLATE.to_owned(),
+            |words| format!("{DEFAULT_TEMPLATE}\n\n{words}"),
+        )
+    });
+    let filled = |variables: &[(&str, &str)], empty: &'static str| {
+        let prompt = render(&template, variables);
+        if prompt.trim().is_empty() {
+            return Err(tr(empty).to_owned());
         }
-        let search = std::env::var_os("PATH").unwrap_or_default();
-        // Both read the request from their input and end after answering.
-        [["claude", "-p"], ["codex", "exec"]]
-            .into_iter()
-            .find(|[program, _]| find_command(program, &search).is_some())
-            .map_or_default(|words| words.map(str::to_owned).into())
+        writer.ask(directory, &prompt)
+    };
+    match draft {
+        Draft::Commit => {
+            let staged = staged(directory).map_err(said)?;
+            let base = commit_prompt(&staged);
+            let answer = filled(
+                &[
+                    ("basePrompt", &base),
+                    ("branch", staged.branch.as_deref().unwrap_or("(detached)")),
+                    ("stagedFiles", &staged.summary),
+                    ("stagedPatch", &staged.patch),
+                    ("linkedIssue", ""),
+                ],
+                "Command template is empty for commit messages.",
+            )?;
+            Ok(commit_message(&answer))
+        }
+        Draft::PullRequest => {
+            let from = comparison_base(directory).map_err(said)?;
+            let since = since(directory, &from).map_err(said)?;
+            let base = pull_request_prompt(&since, title, "");
+            let answer = filled(
+                &[
+                    ("basePrompt", &base),
+                    ("branch", since.branch.as_deref().unwrap_or("(detached)")),
+                    ("baseBranch", &since.base),
+                    ("currentTitle", title),
+                    ("currentBody", ""),
+                    ("commitSummary", &since.commits),
+                    ("changedFiles", &since.files),
+                    ("patch", &since.patch),
+                    ("linkedIssue", ""),
+                ],
+                "Command template is empty for pull request details.",
+            )?;
+            let (title, body) = pull_request_details(&answer, title, "")
+                .ok_or_else(|| tr("Generated pull request details could not be parsed."))?;
+            Ok(format!("{title}\n\n{body}"))
+        }
+    }
+}
+
+impl Workbench {
+    /// Who writes the text of `action` in `repository`: the agent of its recipe, else the program of
+    /// `drafts.command`, else the preferred agent, else Claude.
+    pub(super) fn writer(&self, action: ActionId, repository: Option<&Path>) -> Writer {
+        let recipe = self.ai.config.recipe(action, repository);
+        let preferred = Some(self.agents.default.clone()).filter(|a| !a.is_empty());
+        let by = match recipe.named_agent() {
+            Some(CUSTOM) => By::Custom(self.ai.config.custom_command.clone()),
+            Some(agent) => By::Agent(agent.to_owned()),
+            None if !self.ai.drafts.command.is_empty() => {
+                By::Program(self.ai.drafts.command.clone())
+            }
+            None => By::Agent(preferred.unwrap_or_else(|| "claude".to_owned())),
+        };
+        Writer { by, recipe }
     }
 
     pub(super) fn draft(&mut self, draft: Draft, window: &Window, cx: &mut Context<Self>) {
         let directory = self.diff.directory.clone();
         self.diff.problem = Some(tr("Drafting…").into());
         cx.notify();
-        let drafting = self.ask_draft(directory.clone(), draft, cx);
+        let drafting = self.ask_draft(directory.clone(), draft, String::new(), cx);
         cx.spawn_in(window, async move |this, cx| {
             let drafted = drafting.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -127,7 +269,8 @@ impl Workbench {
             return;
         }
         let was = title.read(cx).value().to_string();
-        let asked = self.ask_draft(form.directory.clone(), Draft::PullRequest, cx);
+        let directory = form.directory.clone();
+        let asked = self.ask_draft(directory, Draft::PullRequest, was.clone(), cx);
         cx.spawn_in(window, async move |this, cx| {
             let drafted = asked.await;
             let _ = this.update_in(cx, |this, window, cx| match drafted {
@@ -148,21 +291,25 @@ impl Workbench {
         .detach();
     }
 
-    /// Ask the program of the settings for a draft of what is in `directory`.
+    /// Ask for a draft of what is in `directory`; `title` is that of a pull request that is being written.
     fn ask_draft(
         &self,
         directory: PathBuf,
         draft: Draft,
+        title: String,
         cx: &Context<Self>,
     ) -> Task<Result<String, String>> {
-        let command = self.draft_command();
-        let config = self.ai.drafts.clone();
         let repository: Option<PathBuf> = self.sidebar.repository_holding(&directory);
+        let action = match draft {
+            Draft::Commit => ActionId::CommitMessage,
+            Draft::PullRequest => ActionId::PullRequest,
+        };
+        let writer = self.writer(action, repository.as_deref());
+        let config = self.ai.drafts.clone();
         cx.background_spawn(async move {
             let own = repository.and_then(|r| config.repositories.get(&r));
-            let request = request(&directory, draft, &[own, Some(&config.recipes)])
-                .map_err(|error| error.to_string())?;
-            let mut answer = ask(&command, &directory, &request)?;
+            let recipes = [own, Some(&config.recipes)];
+            let mut answer = drafted(&writer, &directory, draft, &recipes, &title)?;
             if !config.attribution.is_empty() {
                 answer = format!("{answer}\n\n{}", config.attribution);
             }

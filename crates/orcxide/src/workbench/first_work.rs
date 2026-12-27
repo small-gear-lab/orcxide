@@ -8,12 +8,12 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::{AppContext as _, Context, Window};
+use orcxide_core::source_ai::ActionId;
 use orcxide_core::{
     Details, Naming, branch_name_request, branch_slug, humanized, rename_branch, renameable_branch,
 };
 
 use super::Workbench;
-use super::draft::ask;
 use crate::backend::Change;
 use crate::i18n::trf;
 use crate::said::first_request;
@@ -57,15 +57,21 @@ impl Workbench {
             return;
         };
         self.sidebar.naming.insert(path.clone());
-        let command = self.draft_command();
-        let own = self
-            .sidebar
-            .repository_holding(&path)
-            .and_then(|r| self.ai.drafts.repositories.get(&r));
-        let template = own
-            .into_iter()
-            .chain([&self.ai.drafts.recipes])
-            .find_map(|recipes| recipes.branch_name.clone())
+        let repository = self.sidebar.repository_holding(&path);
+        let writer = self.writer(ActionId::BranchName, repository.as_deref());
+        // The template of the recipe, else that of `drafts.recipes`.
+        let saved = self
+            .ai
+            .config
+            .recipe(ActionId::BranchName, repository.as_deref())
+            .template;
+        let own = repository.and_then(|r| self.ai.drafts.repositories.get(&r));
+        let template = saved
+            .or_else(|| {
+                own.into_iter()
+                    .chain([&self.ai.drafts.recipes])
+                    .find_map(|recipes| recipes.branch_name.clone())
+            })
             .filter(|template| !template.trim().is_empty());
         let at = path.clone();
         let naming = cx.background_spawn(async move {
@@ -74,7 +80,7 @@ impl Workbench {
                 return Ok(None);
             }
             let wanted = filled(template.as_deref(), &request);
-            let answer = ask(&command, &at, &wanted)?;
+            let answer = writer.ask(&at, &wanted)?;
             let slug = branch_slug(&answer);
             if slug.is_empty() {
                 return Ok(None);

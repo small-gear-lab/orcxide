@@ -4235,5 +4235,11 @@
   "Clear queued comments": "キュー内のコメントをクリア",
   "Queue for agent": "Agent のキューに追加",
   "Resolve {} Comments With AI": "{} のコメントを AI で解決",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Agent を開始する前にプロンプトを確認してください。プロンプトの送信後、Orcxide はホスト上の選択したスレッドを解決します。"
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Agent を開始する前にプロンプトを確認してください。プロンプトの送信後、Orcxide はホスト上の選択したスレッドを解決します。",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "カスタムコマンドが空です。設定 → Git とレビュー → ソース管理 AI のデフォルト で追加してください。",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "この操作に対応する Agent を設定 → Git とレビュー → ソース管理 AI のデフォルト で選択してください。対応 Agent: {}、またはカスタムコマンド。",
+  "Command template is empty for commit messages.": "コミットメッセージ用のコマンドテンプレートが空です。",
+  "Command template is empty for pull request details.": "PR の詳細用のコマンドテンプレートが空です。",
+  "Generated pull request details could not be parsed.": "生成された PR の詳細を解析できませんでした。",
+  "Custom command is empty.": "カスタムコマンドが空です。"
 }

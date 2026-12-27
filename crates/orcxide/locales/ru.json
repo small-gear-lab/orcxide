@@ -4236,5 +4236,11 @@
   "Clear queued comments": "Очистить очередь комментариев",
   "Queue for agent": "Добавить в очередь агента",
   "Resolve {} Comments With AI": "Разобрать комментарии с ИИ: {}",
-  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Проверьте запрос перед запуском агента. После его отправки Orcxide закроет выбранные обсуждения на хостинге."
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Проверьте запрос перед запуском агента. После его отправки Orcxide закроет выбранные обсуждения на хостинге.",
+  "Custom command is empty. Add one in Settings -> Git -> Source Control AI.": "Своя команда не задана. Добавьте её в разделе «Настройки -> Git -> ИИ для управления версиями».",
+  "Choose a supported Source Control AI agent for this action in Settings -> Git -> Source Control AI. Supported agents: {}, or Custom command.": "Выберите поддерживаемого агента для этого действия в разделе «Настройки -> Git -> ИИ для управления версиями». Поддерживаемые агенты: {} или «Своя команда».",
+  "Command template is empty for commit messages.": "Шаблон команды для сообщений коммитов пуст.",
+  "Command template is empty for pull request details.": "Шаблон команды для сведений о пул-реквестах пуст.",
+  "Generated pull request details could not be parsed.": "Не удалось разобрать сгенерированные сведения о пул-реквесте.",
+  "Custom command is empty.": "Пользовательская команда пуста."
 }
