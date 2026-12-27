@@ -3641,9 +3641,8 @@ one session. Arguments of the user that name a model or an effort stand, and the
 - "PR Updates" (`source_control.pr_auto_refresh`) is Orca's cadence: the usual intervals, five times them, or none but
   a first read and what is read on coming back to the window. It applies to the pull requests of the sidebar and to the
   checks panel. `minimal` is read from the file and shown as "Less often", which is what Orca's window offers.
-- The terminal's font (`font.family`) and line height (`font.line_height`, a multiple of the size, 0.8 to 3) are
-  settings. Each field of a font (terminal, interface, editor, chat) can be typed or picked from the installed families.
-  The line height keeps orcxide's default of 1.35; Orca's is 1 in its own unit.
+- The terminal's font (`font.family`) and line height (`font.line_height`, 1 to 3) are settings. As in Orca, the line
+  height is a multiple of the height that the font itself asks for, and 1 without a value. Each field of a font (terminal, interface, editor, chat) can be typed or picked from the installed families.
 - "App icon" is the icon in the tray: orcxide has no icon of its own in the launcher to change, since it installs no
   desktop entry. The built in pictures (classic, light, blue) are orcxide's own prompt sign, not Orca's logos. A custom
   image is checked as Orca checks it (PNG or JPEG, square, 64 to 2048 pixels, at most 10 MB) and is read from where it

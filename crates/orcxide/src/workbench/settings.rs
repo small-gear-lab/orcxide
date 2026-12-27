@@ -977,7 +977,7 @@ const SETTINGS: &[Setting] = &[
         key: "font.line_height",
         section: Section::Terminal,
         title: "Line height",
-        said: "The height of a line of the terminal, as a multiple of the font size.",
+        said: "The height of a line of the terminal, as a multiple of the height of the font.",
         control: Control::Number(terminal::Number::LINE_HEIGHT),
     },
     Setting {

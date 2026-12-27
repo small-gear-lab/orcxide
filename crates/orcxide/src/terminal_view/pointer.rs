@@ -227,7 +227,7 @@ impl TerminalView {
     }
 
     pub(super) fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let height = self.line_height();
+        let height = self.row;
         let turned = event.delta.pixel_delta(height).y / height;
         self.scrolled = turned.mul_add(self.scroll_speed(event.modifiers), self.scrolled);
         let lines = self.scrolled.trunc();

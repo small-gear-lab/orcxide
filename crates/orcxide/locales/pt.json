@@ -3807,7 +3807,7 @@
   "Less often": "Com menos frequência",
   "Installed fonts": "Fontes instaladas",
   "Font of the terminal. Empty for the monospace font of the theme.": "Fonte do terminal. Vazio para a fonte monoespaçada do tema.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Altura da linha do terminal, como múltiplo do tamanho da fonte.",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "A altura de uma linha do terminal, como múltiplo da altura da fonte.",
   "App icon": "Ícone do App",
   "Appears in the system tray.": "Aparece na bandeja do sistema.",
   "Classic": "Clássico",

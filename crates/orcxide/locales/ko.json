@@ -3807,7 +3807,7 @@
   "Less often": "덜 자주",
   "Installed fonts": "설치된 글꼴",
   "Font of the terminal. Empty for the monospace font of the theme.": "터미널 글꼴입니다. 비워 두면 테마의 고정폭 글꼴을 사용합니다.",
-  "The height of a line of the terminal, as a multiple of the font size.": "터미널 줄 높이(글꼴 크기의 배수)입니다.",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "터미널 한 줄의 높이(글꼴 높이의 배수)입니다.",
   "App icon": "앱 아이콘",
   "Appears in the system tray.": "시스템 트레이에 표시됩니다.",
   "Classic": "클래식",

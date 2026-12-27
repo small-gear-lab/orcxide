@@ -1620,7 +1620,7 @@ impl Default for FontConfig {
             ],
             size: 14.0,
             weight: 500,
-            line_height: 1.35,
+            line_height: 1.0,
         }
     }
 }
@@ -1800,13 +1800,15 @@ impl Config {
     }
 
     fn checked(self) -> Result<Self, String> {
-        let config = self;
+        let mut config = self;
         if !(4.0..=200.0).contains(&config.font.size) {
             return Err(tr("font.size must be between 4 and 200").to_owned());
         }
         if !(0.8..=3.0).contains(&config.font.line_height) {
             return Err(tr("font.line_height must be between 0.8 and 3").to_owned());
         }
+        // As in Orca, a row is never lower than the font asks for.
+        config.font.line_height = config.font.line_height.max(1.0);
         if !(CHAT_TEXT_SIZES.0..=CHAT_TEXT_SIZES.1).contains(&config.chat.text_size) {
             return Err(tr("chat.text_size must be between 12 and 28").to_owned());
         }

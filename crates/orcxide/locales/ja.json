@@ -3806,7 +3806,7 @@
   "Less often": "低頻度",
   "Installed fonts": "インストール済みのフォント",
   "Font of the terminal. Empty for the monospace font of the theme.": "ターミナルのフォントです。空欄の場合はテーマの等幅フォントを使います。",
-  "The height of a line of the terminal, as a multiple of the font size.": "ターミナルの行の高さ（フォントサイズの倍数）です。",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "ターミナルの行の高さ（フォントの高さの倍数）です。",
   "App icon": "アプリアイコン",
   "Appears in the system tray.": "システムトレイに表示されます。",
   "Classic": "クラシック",

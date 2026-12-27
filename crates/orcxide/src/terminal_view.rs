@@ -202,6 +202,8 @@ pub struct TerminalView {
     /// What the program says, and what hears it in the window the view is in.
     listening: Option<(async_channel::Receiver<Event>, Task<()>)>,
     layout: Option<Layout>,
+    /// The height of a row as last drawn.
+    row: Pixels,
     /// What is left of a scroll that was less than a line.
     scrolled: f32,
     /// The pointer is over the pane, which shows the scrollbar.
@@ -355,15 +357,20 @@ impl TerminalView {
             heard_focus: focus_events.into(),
             listening,
             layout: None,
+            row: px(1.0),
             scrolled: 0.0,
             over: false,
             bar: scrollbar::State::default(),
         }
     }
 
-    /// A whole number of pixels, so that the backgrounds of the rows meet.
-    fn line_height(&self) -> Pixels {
-        px((self.size() * self.font.line_height).round())
+    /// The height of a row: as in Orca, a multiple of what the font itself asks for. A whole number of pixels, so
+    /// that the backgrounds of the rows meet.
+    fn row_of(&self, style: &CellFont, window: &Window) -> Pixels {
+        let text = window.text_system();
+        let font = text.resolve_font(&style.font);
+        let natural = text.ascent(font, style.size) + text.descent(font, style.size).abs();
+        px((f32::from(natural) * self.font.line_height).round())
     }
 
     /// Take what the settings say, now and for the frames that follow.
@@ -1196,7 +1203,8 @@ impl Render for TerminalView {
             bold: FontWeight(f32::from(settings.bold_weight.clamp(100, 900))),
             floor: look::floor(settings, self.palette(cx).background()),
         };
-        let line_height = self.line_height();
+        let line_height = self.row_of(&style, window);
+        self.row = line_height;
 
         let screen = Self::screen(focus, style, line_height, cx);
 

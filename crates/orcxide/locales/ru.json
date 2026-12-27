@@ -3807,7 +3807,7 @@
   "Less often": "Реже",
   "Installed fonts": "Установленные шрифты",
   "Font of the terminal. Empty for the monospace font of the theme.": "Шрифт терминала. Пусто — моноширинный шрифт темы.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Высота строки терминала в долях размера шрифта.",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "Высота строки терминала в долях высоты шрифта.",
   "App icon": "Значок приложения",
   "Appears in the system tray.": "Отображается в системном трее.",
   "Classic": "Классический",

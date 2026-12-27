@@ -161,7 +161,7 @@ impl Number {
     pub(super) const CHAT_CONTRAST: Self =
         Self::of(|c| f64::from(c.chat.contrast), (50.0, 150.0), "%");
     pub(super) const LINE_HEIGHT: Self =
-        Self::of(|c| f64::from(c.font.line_height), (0.8, 3.0), "x");
+        Self::of(|c| f64::from(c.font.line_height), (1.0, 3.0), "x");
     pub(super) const FONT_WEIGHT: Self = Self::of(|c| f64::from(c.font.weight), (100.0, 900.0), "");
     pub(super) const PADDING_X: Self =
         Self::of(|c| f64::from(c.terminal.padding_x), (0.0, 512.0), "px");

@@ -3807,7 +3807,7 @@
   "Less often": "Daha seyrek",
   "Installed fonts": "Yüklü yazı tipleri",
   "Font of the terminal. Empty for the monospace font of the theme.": "Terminalin yazı tipi. Boşsa temanın eş aralıklı yazı tipi kullanılır.",
-  "The height of a line of the terminal, as a multiple of the font size.": "Yazı tipi boyutunun katı olarak terminal satır yüksekliği.",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "Terminaldeki bir satırın yazı tipi yüksekliğinin katı olarak yüksekliği.",
   "App icon": "Uygulama Simgesi",
   "Appears in the system tray.": "Sistem tepsisinde görünür.",
   "Classic": "Klasik",

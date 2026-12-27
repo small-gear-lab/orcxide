@@ -3807,7 +3807,7 @@
   "Less often": "較不頻繁",
   "Installed fonts": "已安裝的字型",
   "Font of the terminal. Empty for the monospace font of the theme.": "終端機字型。留空則使用主題的等寬字型。",
-  "The height of a line of the terminal, as a multiple of the font size.": "終端機行高（字型大小的倍數）。",
+  "The height of a line of the terminal, as a multiple of the height of the font.": "終端機行高，為字型高度的倍數。",
   "App icon": "應用程式圖示",
   "Appears in the system tray.": "顯示在系統匣中。",
   "Classic": "經典",
