@@ -184,7 +184,7 @@ const YIELDING: &[&str] = &[
 /// the same keys for them.
 const BENEATH: [(&str, &str); 8] = [
     ("BrowserAddressBar", "ToggleRightSidebar"),
-    ("AddReviewNote", "StartAgent"),
+    ("AddReviewNote", "SelectAllTerminal"),
     ("ZoomIn", "AppZoomIn"),
     ("ZoomOut", "AppZoomOut"),
     ("ResetSize", "AppZoomReset"),
@@ -295,7 +295,7 @@ shortcuts! {
         NewWorktree, "Create worktree", CONTEXT, ["ctrl-n", "ctrl-shift-n"];
         DeleteWorktree, "Delete Selected Workspace", CONTEXT, ["ctrl-shift-backspace"];
         OpenFile, "Go to File", CONTEXT, ["ctrl-p"];
-        ShowSettings, "Open Settings", CONTEXT, ["ctrl-,"];
+        ShowSettings, "Open Settings", CONTEXT, [];
         ToggleDictation, "Dictation", CONTEXT, ["ctrl-e"];
         JumpTo, "Search everything", CONTEXT, ["ctrl-k"];
         PreviousWorkspace, "Previous worktree", CONTEXT, ["ctrl-shift-up"];
@@ -308,18 +308,18 @@ shortcuts! {
         CollapseProjects, "Collapse / Expand All Projects", CONTEXT, ["ctrl-shift-h"];
         ToggleBoard, "Toggle Workspace Board", CONTEXT, [];
         ToggleDashboard, "Toggle Agent Dashboard", CONTEXT, [];
-        ShowTasks, "Open Tasks", CONTEXT, ["ctrl-shift-u"];
+        ShowTasks, "Open Tasks", CONTEXT, [];
         ShowFiles, "Show Explorer", CONTEXT, ["ctrl-shift-e"];
         SearchText, "Show Search", CONTEXT, ["ctrl-shift-f"];
         ShowDiff, "Show Source Control", CONTEXT, ["ctrl-shift-g"];
-        StartAgent, "Start an agent", CONTEXT, ["ctrl-shift-a"];
-        ResumeSession, "Resume a session", CONTEXT, ["ctrl-alt-h"];
+        StartAgent, "Start an agent", CONTEXT, [];
+        ResumeSession, "Resume a session", CONTEXT, [];
         ShowActivity, "Show activity", CONTEXT, [];
         ToggleFloatingTerminal, "Toggle Floating Terminal", CONTEXT, ["ctrl-alt-a"];
         ShowAutomations, "Open Automations", CONTEXT, [];
         ShowBrowser, "Open Browser", CONTEXT, [];
-        ShowSkills, "Open Skills", CONTEXT, ["ctrl-shift-l"];
-        OpenExternally, "Open in external editor", CONTEXT, ["ctrl-shift-x"];
+        ShowSkills, "Open Skills", CONTEXT, [];
+        OpenExternally, "Open in external editor", CONTEXT, [];
         RenameWorktree, "Rename worktree", CONTEXT, [];
         ShowChecks, "Show Checks", CONTEXT, [];
         ShowPorts, "Show Ports", CONTEXT, [];
@@ -393,8 +393,7 @@ shortcuts! {
         CopyTerminalSelection, "Copy terminal selection", terminal_view::CONTEXT, [terminal_view::COPY_KEYS[0], terminal_view::COPY_KEYS[1]];
         PasteIntoTerminal, "Paste into terminal", terminal_view::CONTEXT, [terminal_view::PASTE_KEYS[0], terminal_view::PASTE_KEYS[1], terminal_view::PASTE_KEYS[2]];
         SearchTerminal, "Search active pane", terminal_view::CONTEXT, [terminal_view::SEARCH_KEY];
-        // Orca's Ctrl+Shift+A starts an agent here.
-        SelectAllTerminal, "Select all terminal text", terminal_view::CONTEXT, [];
+        SelectAllTerminal, "Select all terminal text", terminal_view::CONTEXT, ["ctrl-shift-a"];
         ClearTerminal, "Clear active pane", terminal_view::CONTEXT, [];
         EqualizePanes, "Equalize pane sizes", CONTEXT, [];
         SetPaneTitle, "Set Title…", CONTEXT, [];

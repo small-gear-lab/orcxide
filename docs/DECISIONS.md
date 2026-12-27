@@ -52,9 +52,9 @@ shortcut wins over the terminal, and the setting "Terminal shortcuts" turns that
 Orca; it replaces the earlier choice of asking for Shift. A key that the settings file already gives to another action
 stays with it. Since #631 the search of files is on Ctrl+Shift+F, the search in a terminal on Ctrl+F, the chat on
 Ctrl+Shift+J or Ctrl+Shift+F11, a new browser tab on Ctrl+Shift+B, a new and an opened Markdown tab on Ctrl+Shift+M
-and Ctrl+Shift+O, and F11 fills the screen; the board, the activity and the automations have no key, as in Orca. Not
-Orca's: Ctrl+, stays for the settings (Orca has no key for them on Linux), Ctrl+Shift+A starts an agent (in Orca it
-selects all of a terminal), and Ctrl+Shift+U, L, X and Ctrl+Alt+H, which Orca leaves free. Where no terminal or page
+and Ctrl+Shift+O, and F11 fills the screen; Ctrl+Shift+A selects all of a terminal. As in Orca, the settings, the
+tasks, starting an agent, resuming a session, the skills, the external editor, the board, the activity and the
+automations have no key. Where no terminal or page
 is in front, Ctrl+=, Ctrl+- and Ctrl+0 zoom the window. Showing the status bar has no key, as in Orca: it is in the
 Appearance settings.
 Pane focus is on Ctrl+brackets as in Orca (Ctrl+Alt+brackets are Orca's tabs of
@@ -1732,7 +1732,7 @@ be read, so nothing was made up.
   sidebar (Ctrl+L), word wrap (Alt+Z), Markdown preview (Ctrl+Shift+V), close all editor tabs (Ctrl+Alt+W), next and
   previous change (F7, Shift+F7) and collapsing all projects (Ctrl+Shift+H) have the keys of Orca, and can be changed
   in the settings.
-- Ctrl+Shift+H was "Resume a session", which Orca has no key for: it moves to Ctrl+Alt+H.
+- "Resume a session" has no default key, as Orca has none for it.
 - As in Orca, the keys of the window are taken before the program of a terminal gets them (Ctrl+N, Ctrl+L), unless the
   setting says terminal first.
 - F7, Shift+F7 and the preview key work only where the changes or a file are shown, so that terminal programs keep
@@ -2029,7 +2029,7 @@ browser out.
 - The daemon is told through an optional field of `Resize`. A new kind of message would make a daemon from before this
   drop the connection, and a new protocol version would refuse it; with the field it only ignores the request, and its
   replay shows what was cleared again.
-- Select all has no default key: Orca's Ctrl+Shift+A starts an agent in orcxide.
+- Select all is on Ctrl+Shift+A, as in Orca.
 - A pane title is shown over its pane, and is not the title of the tab.
 
 ## The settings of the terminal (#477)
@@ -2398,12 +2398,10 @@ terminals.
 
 - The keys are those of Orca's editor on Linux (Monaco): Ctrl+G, Ctrl+D, Ctrl+Shift+L, Ctrl+/, Shift+Alt+A, Alt+Up/Down,
   Ctrl+Alt+Shift+Up/Down (copy lines), Ctrl+Shift+K, Ctrl+Enter, Ctrl+Shift+Enter and Ctrl+Shift+\\.
-- In the text of a file they come before the keys of the window: Ctrl+Shift+L does not open Skills there, and
-  Ctrl+Shift+Enter does not zoom the pane.
-- In the text of a file Ctrl+L selects the line, as Monaco does; anywhere else it shows the right sidebar. Orca
-  takes the key for the sidebar before its editor sees it, so this is where orcxide differs.
-- Ctrl+U puts the cursors back where they were, up to 50 places, until the text changes. Ctrl+J joins lines: it is
-  Monaco's key on macOS, as Monaco has none on Linux.
+- In the text of a file they come before the keys of the window: Ctrl+Shift+Enter does not zoom the pane there.
+- Ctrl+L shows the right sidebar in the text of a file too: Orca takes the key before its editor sees it. Joining
+  lines has no key, as Monaco has none on Linux.
+- Ctrl+U puts the cursors back where they were, up to 50 places, until the text changes.
 
 ## Claude Agent Teams (#548)
 

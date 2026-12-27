@@ -1924,7 +1924,7 @@ echo \"$4|$5\" >> '{}'
             workbench.programs.notify = notify.clone();
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-a");
+    cx.dispatch_action(super::StartAgent);
     cx.simulate_input("claude");
     cx.simulate_keystrokes("enter");
     wait_for(&view, "agent got: --dangerously-skip-permissions more", cx);
@@ -2010,7 +2010,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
             workbench.session_roots = Some(orcxide_core::Roots::under(&root));
         });
     });
-    cx.simulate_keystrokes("ctrl-alt-h");
+    cx.dispatch_action(super::ResumeSession);
     cx.run_until_parked();
     cx.simulate_input("zebras");
     cx.simulate_keystrokes("enter");
@@ -2750,7 +2750,7 @@ fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
                 .set_external_editor(["sh", "-c", &script, "editor"].map(str::to_owned).into());
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-x");
+    cx.dispatch_action(super::OpenExternally);
     let written = || std::fs::read_to_string(&opened).unwrap_or_default();
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while written().is_empty() && std::time::Instant::now() < deadline {
@@ -2779,7 +2779,7 @@ fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppC
             shared: root.join("shared"),
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.dispatch_action(super::ShowSkills);
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |this, _| this.skills.found.len()), 1);
 
@@ -2813,7 +2813,7 @@ fn picked_skills_are_deleted_together_after_one_question(cx: &mut TestAppContext
             shared: root.join("shared"),
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.dispatch_action(super::ShowSkills);
     cx.run_until_parked();
     assert!(cx.debug_bounds("skills-delete-picked").is_none());
     click_selector("skill-pick-0", cx);
@@ -2845,7 +2845,7 @@ fn the_skills_of_orcxide_are_installed_and_a_changed_one_is_asked_about(cx: &mut
             shared: root.join("shared"),
         });
     });
-    cx.simulate_keystrokes("ctrl-shift-l");
+    cx.dispatch_action(super::ShowSkills);
     cx.run_until_parked();
     click_selector("skills-bundled-0", cx);
     cx.run_until_parked();
@@ -2860,7 +2860,7 @@ fn the_skills_of_orcxide_are_installed_and_a_changed_one_is_asked_about(cx: &mut
 #[gpui_kit::test]
 fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     view.update_in(cx, |this, window, cx| {
         this.hand_over(7, "report", window, cx);
@@ -2877,7 +2877,7 @@ fn what_stands_against_a_pull_request_is_handed_only_to_an_agent(cx: &mut TestAp
 #[gpui_kit::test]
 fn a_pull_request_is_merged_only_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let root = stand_in(&view, "merge", MERGE_ANSWERS, cx);
     let target = Target::of("https://github.com/o/n/pull/3").expect("a pull request");
@@ -2964,7 +2964,7 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
     });
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(super::ShowSettings);
     cx.run_until_parked();
     let row = cx.debug_bounds("setting-autosave").expect("the row");
     cx.simulate_click(row.center(), gpui_kit::Modifiers::default());
@@ -4346,7 +4346,7 @@ const PULL_ANSWERS: &str = r#"
 #[gpui_kit::test]
 fn a_pull_request_is_read_in_the_window(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let root = stand_in(&view, "read-pull", PULL_ANSWERS, cx);
     let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
@@ -4381,7 +4381,7 @@ fn a_pull_request_is_read_in_the_window(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_item_that_cannot_be_read_says_why(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let root = stand_in(&view, "read-nothing", "", cx);
     let target = Target::of("https://github.com/o/n/issues/1").expect("an issue");
@@ -4438,7 +4438,7 @@ fn said(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
 #[gpui_kit::test]
 fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let answers = format!(
         "{PULL_ANSWERS}\n\"pr comment 7 \"*) cat >> given; test -e allow || {{ echo refused >&2; exit 1; }};;"
@@ -4476,7 +4476,7 @@ fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestApp
 #[gpui_kit::test]
 fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let answers = r#"
 "repo view --json url,defaultBranchRef") printf '%s' '{"url":"https://github.com/o/n","defaultBranchRef":{"name":"main"}}';;
@@ -4524,7 +4524,7 @@ fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     // 40 pull requests, one more than a page asks for on the second one.
     let pulls: Vec<String> = (1..=40)
@@ -5524,7 +5524,7 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
     assert_eq!(shape(&view, cx), (vec![1], 0));
     // An agent that is started by hand in the home is the bot too.
     std::fs::write(root.join("told"), "").expect("emptied");
-    cx.simulate_keystrokes("ctrl-shift-a");
+    cx.dispatch_action(super::StartAgent);
     cx.simulate_input("claude");
     cx.simulate_keystrokes("enter");
     told(&root, "--append-system-prompt-file", cx);
@@ -5884,7 +5884,7 @@ fn the_settings_of_the_terminal_are_written_and_given_to_the_panes(cx: &mut Test
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
     });
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(super::ShowSettings);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.put_setting("font.size", Some(18_i64.into()), window, cx);
@@ -6040,12 +6040,12 @@ fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut Test
         cx.run_until_parked();
     };
     let read = |user: &std::path::Path| std::fs::read_to_string(user).expect("read");
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(super::ShowSettings);
     cx.run_until_parked();
     click(cx, "section-Shortcuts");
 
     // A key of another action is refused, and it goes on listening.
-    click(cx, "record-ShowSettings-0");
+    click(cx, "add-ShowSettings");
     cx.simulate_keystrokes("ctrl-t");
     cx.run_until_parked();
     cx.read_entity(&view, |workbench, _| {
@@ -6082,12 +6082,12 @@ fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut Test
     assert!(!read(&user).contains("ShowSettings"));
 
     // Escape leaves it as it was.
-    click(cx, "record-ShowSettings-0");
+    click(cx, "add-ShowSettings");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     cx.read_entity(&view, |workbench, _| assert!(!workbench.is_recording()));
     assert!(!read(&user).contains("ShowSettings"));
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(super::ShowSettings);
     cx.run_until_parked();
     assert!(cx.debug_bounds("shortcut-ShowSettings").is_none());
     let _ = std::fs::remove_dir_all(&root);
@@ -8486,7 +8486,7 @@ fn an_issue_of_a_tracker_is_shown_and_commented(cx: &mut TestAppContext) {
         "identifier":"EN-1","title":"Add it","url":"https://linear.app/x/issue/EN-1","priority":0,
         "state":{"name":"Todo"}}}}"#;
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let (url, served) = crate::github::trackers::tests::answering(&[
         ISSUE,
@@ -8526,7 +8526,7 @@ fn a_new_issue_of_a_tracker_is_created_and_shown(cx: &mut TestAppContext) {
     const ISSUE: &str = r#"{"data":{"viewer":{"assignedIssues":{"nodes":[]}},"issue":{"id":"u-9",
         "identifier":"EN-9","title":"A title","url":"https://linear.app/x/issue/EN-9"}}}"#;
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let (url, served) = crate::github::trackers::tests::answering(&[
         CHOICES,
@@ -10414,22 +10414,22 @@ fn the_editor_takes_the_keys_of_its_operations(cx: &mut TestAppContext) {
     press(cx, "ctrl-home ctrl-d ctrl-shift-l");
     cx.simulate_input("z");
     assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
-    // The line is selected, then the next one with it, and what is typed takes their place.
-    press(cx, "ctrl-home ctrl-l ctrl-l");
-    cx.simulate_input("w\n");
-    assert_eq!(text(cx), "w\nf(y);\n");
-    press(cx, "ctrl-home ctrl-j");
-    assert_eq!(text(cx), "w f(y);\n");
+    // As in Orca, Ctrl+L shows the right sidebar in the text of a file too.
+    press(cx, "ctrl-l");
+    view.read_with(cx, |workbench, _| assert!(workbench.side.is_some()));
+    press(cx, "ctrl-l");
+    view.read_with(cx, |workbench, _| assert!(workbench.side.is_none()));
+    assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
     // The cursor goes back to where it was, until the text changes.
     press(cx, "ctrl-home end");
     let column = |cx: &VisualTestContext| {
         cx.read_entity(&view, Workbench::cursor_in_file)
             .map(|(_, _, column)| column)
     };
-    assert_eq!(column(cx), Some(8));
+    assert_eq!(column(cx), Some(10));
     press(cx, "ctrl-u");
     assert_eq!(column(cx), Some(1));
-    assert_eq!(text(cx), "w f(y);\n");
+    assert_eq!(text(cx), "z xs = y;\ng();\nf(y);\n");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -11979,7 +11979,7 @@ fn refuse_then_agree(
 #[gpui_kit::test]
 fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let root = stand_in(&view, "edit-pull", EDIT_ANSWERS, cx);
     let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
@@ -12063,7 +12063,7 @@ const FILTER_ANSWERS: &str = r#"
 #[gpui_kit::test]
 fn the_tasks_are_narrowed_paged_and_listed_of_several_repositories(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    cx.simulate_keystrokes("ctrl-shift-u");
+    cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
     let root = stand_in(&view, "narrow", FILTER_ANSWERS, cx);
     let file = root.join("tasks-view.json");

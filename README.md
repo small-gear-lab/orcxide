@@ -128,7 +128,7 @@ with `delete_ignored = false` the rules leave such a worktree. What they remove 
 
 ## Agents
 
-Ctrl+Shift+A lists the installed CLI agents (Claude, Codex and the others of Orca's catalog) and starts one in a new
+"Start an agent" (in the search of everything, Ctrl+K) lists the installed CLI agents (Claude, Codex and the others of Orca's catalog) and starts one in a new
 tab of the workspace. A shell stays when it ends. As in Orca, an agent has full access by default: it runs commands and changes files without
 asking.
 
@@ -309,7 +309,7 @@ repository = "/srv/app"
 forward = [3000]
 ```
 
-Ctrl+Shift+A then offers a shell in that repository on the host, with its port 3000 reachable here while the shell is
+"Start an agent" then offers a shell in that repository on the host, with its port 3000 reachable here while the shell is
 open. `orcxide remote worktrees box` lists its worktrees, without asking for a password, so a key or an agent of SSH is
 needed for that. The host needs a POSIX shell and git.
 
@@ -328,7 +328,7 @@ A file or picture dropped or pasted into a terminal of a host is copied there, a
 
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
-Ctrl+Shift+A also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.
+"Start an agent" also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.
 
 ## Proxy
 
@@ -372,12 +372,12 @@ application menu. Running it from a newer build updates it, and `orcxide app uni
 
 ## Settings
 
-Ctrl+, lists the settings that can be changed in the window; typing finds one, and a press gives it the next value. It is
+The Settings page lists the settings that can be changed in the window; typing finds one, and a press gives it the next value. It is
 written to the configuration file, whose comments stay. The rest is edited in the file from there.
 
 ## Bitbucket, Gitea and Azure DevOps
 
-`orcxide github list` and Ctrl+Shift+U also list the open pull requests of a repository whose `origin` is on one of
+`orcxide github list` and the Tasks page also list the open pull requests of a repository whose `origin` is on one of
 these. A token is read from the environment (of the window, or of the shell) and stored nowhere; `curl` is needed.
 The same tokens are used to read and make the pull request of a branch.
 
@@ -389,7 +389,7 @@ The same tokens are used to read and make the pull request of a branch.
 
 ## Linear and Jira
 
-`orcxide tracker list` and Ctrl+Shift+U show the open issues assigned to you. The window can move one to another
+`orcxide tracker list` and the Tasks page show the open issues assigned to you. The window can move one to another
 state and make a workspace for it; `orcxide tracker comment` and `title` change the rest; `curl` is needed.
 
 Settings, Integrations says which services are connected and how much of the API budgets of GitHub and GitLab is
@@ -499,7 +499,7 @@ does closing the window, one file after the other. A formatter runs on each save
 rs = ["rustfmt", "--edition", "2024"]
 ```
 
-Ctrl+Shift+X opens the workspace, and ↗ in the tree a file or directory, in the editor outside:
+"Open in external editor" opens the workspace, and ↗ in the tree a file or directory, in the editor outside:
 
 ```toml
 external_editor = ["code"]

@@ -31,16 +31,14 @@ mod keys {
             InsertLineBelow,
             InsertLineAbove,
             GoToBracket,
-            SelectLine,
-            JoinLines,
             UndoCursor
         ]
     );
 }
 use keys::{
     AddNextOccurrence, CopyLinesDown, CopyLinesUp, DeleteLines, GoToBracket, GoToLine,
-    InsertLineAbove, InsertLineBelow, JoinLines, MoveLinesDown, MoveLinesUp, SelectAllOccurrences,
-    SelectLine, ToggleBlockComment, ToggleLineComment, UndoCursor,
+    InsertLineAbove, InsertLineBelow, MoveLinesDown, MoveLinesUp, SelectAllOccurrences,
+    ToggleBlockComment, ToggleLineComment, UndoCursor,
 };
 
 /// Where the text of a file is edited: the text field within the view of a file.
@@ -59,10 +57,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-alt-shift-up", CopyLinesUp, Some(EDITOR)),
         KeyBinding::new("ctrl-alt-shift-down", CopyLinesDown, Some(EDITOR)),
         KeyBinding::new("ctrl-shift-k", DeleteLines, Some(EDITOR)),
-        // Before the window's: there Ctrl+L shows the right sidebar.
-        KeyBinding::new("ctrl-l", SelectLine, Some(EDITOR)),
-        // Monaco has a key for this on macOS only.
-        KeyBinding::new("ctrl-j", JoinLines, Some(EDITOR)),
         KeyBinding::new("ctrl-u", UndoCursor, Some(EDITOR)),
         KeyBinding::new("ctrl-enter", InsertLineBelow, Some(EDITOR)),
         KeyBinding::new("ctrl-shift-enter", InsertLineAbove, Some(EDITOR)),
@@ -366,12 +360,6 @@ impl Workbench {
             }))
             .on_action(cx.listener(|this, _: &GoToBracket, _, cx| this.go_to_bracket(cx)))
             .on_action(cx.listener(|this, _: &UndoCursor, _, cx| this.undo_cursor(cx)));
-        let view = lines!(view, SelectLine, |text, at, _| Some(
-            commands::select_lines(text, at)
-        ));
-        let view = lines!(view, JoinLines, |text, at, _| Some(commands::join_lines(
-            text, at
-        )));
         let view = lines!(view, ToggleLineComment, |text, at, language| {
             commands::comments(language).map(|with| commands::toggle_line_comment(text, at, with))
         });

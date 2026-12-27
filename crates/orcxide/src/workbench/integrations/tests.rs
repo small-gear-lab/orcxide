@@ -111,7 +111,7 @@ fn linear_is_connected_once_it_answers_and_disconnected_once_agreed(cx: &mut Tes
             workbench.review.variables = vec![("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone())];
         });
     });
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(crate::workbench::ShowSettings);
     click("section-Integrations", cx);
     wait(cx, "the budget", |cx| {
         cx.debug_bounds("budget-gh").is_some()
@@ -182,7 +182,7 @@ fn one_source_stays_visible_in_tasks(cx: &mut TestAppContext) {
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
     });
-    cx.simulate_keystrokes("ctrl-,");
+    cx.dispatch_action(crate::workbench::ShowSettings);
     click("section-Tasks", cx);
     for row in [
         "setting-tasks.github",
