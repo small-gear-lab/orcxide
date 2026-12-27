@@ -351,6 +351,7 @@ impl Workbench {
             self.update_card(cx),
             self.notice_card(cx),
             self.kept_branch_card(cx),
+            self.cleared_toast(cx),
         ]
         .into_iter()
         .flatten()

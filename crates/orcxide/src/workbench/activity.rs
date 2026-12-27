@@ -32,7 +32,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Limit, codex_limits};
@@ -619,51 +619,90 @@ impl Workbench {
         }
     }
 
-    /// The bar that acts on the picked ones, or says what was cleared.
+    /// The bar that acts on the picked ones, with Orca's icons.
     fn activity_bar(&self, cx: &Context<Self>) -> Option<Div> {
-        let act = |id: &'static str, label: &'static str| {
-            button(id, tr(label), false, cx).debug_selector(move || id.to_owned())
-        };
-        let bar = div().flex().flex_none().items_center().gap_2();
         let picked = self.picked_entries(cx);
-        if !picked.is_empty() {
-            let dim = |chip: Stateful<Div>, on: bool| chip.when(!on, |chip| chip.opacity(0.4));
-            let read = picked.iter().any(|e| !e.unread);
-            let unread = picked.iter().any(|e| e.unread);
-            let finished = picked.iter().any(Entry::finished);
-            return Some(
-                bar.child(trf("{} selected", &[&picked.len().to_string()]))
-                    .child(
-                        dim(act("picked-read", "Mark as read"), unread)
-                            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(false, cx))),
-                    )
-                    .child(
-                        dim(act("picked-unread", "Mark as unread"), read)
-                            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(true, cx))),
-                    )
-                    .child(
-                        dim(act("picked-clear", "Clear"), finished).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                let picked = this.picked_entries(cx);
-                                this.clear_many(&picked, cx);
-                                this.drop_picks(cx);
-                            },
-                        )),
-                    ),
-            );
+        if picked.is_empty() {
+            return None;
         }
+        let act = |id: &'static str, label: &'static str, icon: IconName, on: bool| {
+            Button::new(id)
+                .icon(icon)
+                .outline()
+                .xsmall()
+                .disabled(!on)
+                .tooltip(tr(label))
+        };
+        let shown = |id: &'static str, button: Button| {
+            div().debug_selector(move || id.to_owned()).child(button)
+        };
+        let read = picked.iter().any(|e| !e.unread);
+        let unread = picked.iter().any(|e| e.unread);
+        let finished = picked.iter().any(Entry::finished);
+        let mark_read = act("picked-read", "Mark as read", IconName::Check, unread)
+            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(false, cx)));
+        let mark_unread = act("picked-unread", "Mark as unread", IconName::Bell, read)
+            .on_click(cx.listener(|this, _, _, cx| this.mark_picked(true, cx)));
+        let clear = act("picked-clear", "Clear", IconName::ListX, finished).on_click(cx.listener(
+            |this, _, _, cx| {
+                let picked = this.picked_entries(cx);
+                this.clear_many(&picked, cx);
+                this.drop_picks(cx);
+            },
+        ));
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_2()
+                .child(trf("{} selected", &[&picked.len().to_string()]))
+                .child(shown("picked-read", mark_read))
+                .child(shown("picked-unread", mark_unread))
+                .child(shown("picked-clear", clear)),
+        )
+    }
+
+    /// The toast that says what was cleared and offers the way back, wherever one is.
+    pub(super) fn cleared_toast(&self, cx: &Context<Self>) -> Option<Div> {
         let cleared = self.inbox.undo.len();
-        (cleared > 0).then(|| {
-            let said = if cleared == 1 {
-                "Cleared {} completed agent"
-            } else {
-                "Cleared {} completed agents"
-            };
-            bar.child(trf(said, &[&cleared.to_string()])).child(
-                act("undo-clear", "Undo")
-                    .on_click(cx.listener(|this, _, _, cx| this.undo_clear(cx))),
-            )
-        })
+        if cleared == 0 {
+            return None;
+        }
+        let said = if cleared == 1 {
+            "Cleared {} completed agent"
+        } else {
+            "Cleared {} completed agents"
+        };
+        let undo = button("undo-clear", tr("Undo"), false, cx)
+            .debug_selector(|| "undo-clear".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| this.undo_clear(cx)));
+        let toast = div()
+            .occlude()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_3()
+            .py_2()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .text_sm()
+            .shadow_md()
+            .child(trf(said, &[&cleared.to_string()]))
+            .child(undo);
+        Some(
+            div()
+                .absolute()
+                .bottom_4()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(toast),
+        )
     }
 
     /// The menu that picks rows by their kind.

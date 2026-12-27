@@ -3863,8 +3863,8 @@ their box, with Ctrl and Shift, or by kind with "Select rows". "Clear completed"
 failed and offers "Undo" for four seconds. Clearing closes no tab and ends no agent, so it does not ask. What was cleared
 is kept with the tab over a restart, and is listed again when its agent does something after it was cleared.
 
-Orca shows the buttons of its bulk bar as icons and the way back as a toast; here they are words in a line under the
-toolbar. Not built: the marks of bot items, which are not in this list.
+The bulk bar shows Orca's icons with tooltips, and the way back is a toast at the bottom of the window. "Mark as unread"
+has the bell that the row uses, not Orca's own icon. Not built: the marks of bot items, which are not in this list.
 
 ## The session history: groups, order, latest turns and deletion (#643)
 
