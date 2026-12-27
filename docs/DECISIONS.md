@@ -3158,8 +3158,11 @@ The dialog picks the bot, takes an optional goal and offers a new bot named afte
 - **How the bot is told:** Orca's words for the take-over are said in the bot's Home Chat.
 - **Without a goal** the bot is told to run nothing and ask what to do. With one it asks the agents of the workspace
   where things stand and then starts on the goal.
+- As in Orca, a Task that another coordinator started keeps its Dispatch when its workspace is handed over: its mail
+  still goes to that coordinator, and the bot takes the work over by asking the agent, never by rewriting it.
 - **Not as Orca:** the agents of the workspace are named by their tabs, and the bot gets their handles with
-  `terminal list`; the runs of their Tasks are not rebound to the bot.
+  `terminal list`. When a bot's chat is replaced or deleted, Orca moves the runs it coordinated to the next Home Chat
+  and says so there; here they stay with the chat that started them.
 
 ## Bots: one Home Chat (#651)
 
