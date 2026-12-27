@@ -299,8 +299,11 @@ impl Workbench {
         }
         if let Some(index) = first {
             self.show_tab(index, window, cx);
+            // What `show_workspace` brings to the workspace that it shows.
+            self.follow_active_lines(cx);
+            self.refresh_side(window, cx);
+            self.ready_views(window, cx);
         } else {
-            self.overlay = None;
             self.show_workspace(Some(path), window, cx);
         }
         if let Some(pane) = as_chat {
