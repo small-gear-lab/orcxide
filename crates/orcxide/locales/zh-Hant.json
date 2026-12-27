@@ -4657,5 +4657,9 @@
   "Checks pending": "等待檢查",
   "Checks passing": "檢查已通過",
   "1 comment": "1 則留言",
-  "{} comments": "{} 則留言"
+  "{} comments": "{} 則留言",
+  "Opened pull requests": "已建立的 PR",
+  "List pull requests opened each turn with titles and line counts.": "列出每回合開啟的 PR、標題與行數。",
+  "Opened {}": "已建立 {}",
+  "Opened {} pull requests": "已建立 {} 個 PR"
 }

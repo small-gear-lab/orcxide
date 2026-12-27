@@ -287,6 +287,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.mark_new_messages),
     },
     Setting {
+        key: "chat.opened_pull_requests",
+        section: Section::Chat,
+        title: "Opened pull requests",
+        said: "List pull requests opened each turn with titles and line counts.",
+        control: Control::Switch(|c| c.chat.opened_pull_requests),
+    },
+    Setting {
         key: "chat.link_previews",
         section: Section::Chat,
         title: "Link previews",

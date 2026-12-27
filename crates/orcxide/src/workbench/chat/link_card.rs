@@ -4,6 +4,7 @@
 //   src/renderer/src/components/native-chat/links/previews/NativeChatGitHubLinkPeek.tsx
 //   src/renderer/src/components/native-chat/links/previews/NativeChatGitHubPeekChecksStatus.tsx
 //   src/renderer/src/components/native-chat/links/previews/use-url-peek-body.tsx
+//   src/renderer/src/components/native-chat/tools/pull-requests/NativeChatOpenedPullRequestCard.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The card that says where a link leads.
@@ -20,6 +21,8 @@ use gpui_kit::*;
 use serde_json::Value;
 use url::Url;
 
+use super::rows::LinkOpener;
+use super::{issue_links, opened};
 use crate::github::Gh;
 use crate::i18n::{tr, trf};
 use crate::link_preview::{self, Picture, Preview};
@@ -517,6 +520,173 @@ impl Render for LinkCard {
             None => page(None, true, &self.address, cx),
         };
         frame.child(body)
+    }
+}
+
+/// How often an open pull request is read while its line is on the screen, and the most between reads that fail.
+const OPEN_REFRESH: Duration = Duration::from_mins(1);
+const MOST_REFRESH: Duration = Duration::from_mins(15);
+
+/// What was read of a pull request that the agent opened.
+struct Opened {
+    /// `repo#3`, or `owner/other#5` for one of another repository than the chat's.
+    name: String,
+    item: Option<Item>,
+    settled: bool,
+}
+
+/// Read one of `address`, only of a repository of the chat's own remotes.
+fn opened_item(address: &str, asking: &Asking) -> (String, Option<Item>) {
+    let Some((owner, repository, number)) = opened::pull_request(address) else {
+        return (address.to_owned(), None);
+    };
+    let project = asking.project.as_deref();
+    let own = project.and_then(issue_links::Repository::at);
+    let theirs = own.as_ref().is_some_and(|own| {
+        !own.owner.eq_ignore_ascii_case(&owner) || !own.name.eq_ignore_ascii_case(&repository)
+    });
+    let name = if theirs {
+        format!("{owner}/{repository}#{number}")
+    } else {
+        format!("{repository}#{number}")
+    };
+    let found = project
+        .filter(|_| own.is_some() && !theirs)
+        .and_then(|project| {
+            let gh = Gh::new(&asking.gh, project.to_path_buf());
+            item(&gh, &owner, &repository, number, true)
+        });
+    (name, found)
+}
+
+impl Opened {
+    /// Read `address` now, and again while the pull request is open and this is kept.
+    fn follow(address: &SharedString, asking: Asking, cx: &Context<Self>) -> Self {
+        let read_of = address.clone();
+        cx.spawn(async move |this, cx| {
+            let mut wait = OPEN_REFRESH;
+            loop {
+                let (address, asking) = (read_of.clone(), asking.clone());
+                let (name, found) = cx
+                    .background_spawn(async move { opened_item(&address, &asking) })
+                    .await;
+                let failed = found.is_none();
+                let done = this.update(cx, |opened: &mut Self, cx| {
+                    let ended = found
+                        .as_ref()
+                        .is_some_and(|i| matches!(i.state, State::Merged | State::Closed));
+                    opened.name = name;
+                    // A read that failed keeps what was read before.
+                    opened.item = found.or_else(|| opened.item.take());
+                    opened.settled = true;
+                    cx.notify();
+                    ended
+                });
+                if done.unwrap_or(true) {
+                    return;
+                }
+                wait = if failed {
+                    (wait * 2).min(MOST_REFRESH)
+                } else {
+                    OPEN_REFRESH
+                };
+                cx.background_executor().timer(wait).await;
+            }
+        })
+        .detach();
+        let name = opened::pull_request(address).map_or_else(
+            || address.to_string(),
+            |(_, repository, number)| format!("{repository}#{number}"),
+        );
+        Self {
+            name,
+            item: None,
+            settled: false,
+        }
+    }
+}
+
+/// The line of a pull request that the agent opened.
+#[derive(IntoElement)]
+pub(super) struct PullLine {
+    pub at: (usize, usize),
+    pub address: String,
+    /// The last command that may have changed it: with another, it is read anew.
+    pub change: String,
+    pub asking: Asking,
+    /// Whether it is the only one of its turn, which says so itself.
+    pub alone: bool,
+    pub opens: LinkOpener,
+}
+
+impl RenderOnce for PullLine {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            at: (end, at),
+            address,
+            change,
+            asking,
+            alone,
+            opens,
+        } = self;
+        let address: SharedString = address.into();
+        let key = ElementId::Name(format!("pull-{address}-{change}").into());
+        let read = address.clone();
+        let opened =
+            window.use_keyed_state(key, cx, move |_, cx| Opened::follow(&read, asking, cx));
+        let opened = opened.read(cx);
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let tone = opened.item.as_ref().map_or(muted, |item| match item.state {
+            State::Open => theme.success,
+            State::Merged => theme.info,
+            State::Closed => theme.danger,
+            State::Draft => muted,
+        });
+        let name = if alone {
+            trf("Opened {}", &[&opened.name])
+        } else {
+            opened.name.clone()
+        };
+        let waiting = (!opened.settled).then(|| div().h_3().w_40().rounded_sm().bg(theme.muted));
+        let counts = opened.item.as_ref().map(|item| {
+            div()
+                .flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_color(theme.success)
+                        .child(format!("+{}", item.additions)),
+                )
+                .child(
+                    div()
+                        .text_color(theme.danger)
+                        .child(format!("−{}", item.deletions)),
+                )
+        });
+        div()
+            .id(("opened-pull", end * 100 + at))
+            .debug_selector(move || format!("opened-pull-{end}-{at}"))
+            .flex()
+            .items_center()
+            .gap_2()
+            .min_w_0()
+            .cursor_pointer()
+            .child(
+                Icon::new(IconName::GitPullRequest)
+                    .size_3p5()
+                    .text_color(tone),
+            )
+            .child(div().flex_none().text_color(muted).child(name))
+            .children(
+                opened
+                    .item
+                    .as_ref()
+                    .map(|item| div().min_w_0().truncate().child(item.title.clone())),
+            )
+            .children(waiting)
+            .children(counts)
+            .on_click(move |click, window, cx| opens(&address, click, window, cx))
     }
 }
 

@@ -4657,5 +4657,9 @@
   "Checks pending": "Denetimler bekliyor",
   "Checks passing": "Denetimler başarılı",
   "1 comment": "1 yorum",
-  "{} comments": "{} yorum"
+  "{} comments": "{} yorum",
+  "Opened pull requests": "Açılan pull request'ler",
+  "List pull requests opened each turn with titles and line counts.": "Her turda açılan pull request'leri başlıkları ve satır sayılarıyla listeler.",
+  "Opened {}": "{} açıldı",
+  "Opened {} pull requests": "{} pull request açıldı"
 }

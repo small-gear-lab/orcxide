@@ -712,6 +712,8 @@ pub struct ChatConfig {
     pub link_issue_numbers: bool,
     /// A web link under the pointer shows what the page says about itself, which the site can see being asked.
     pub link_previews: bool,
+    /// The pull requests that a turn opened are listed under its reply.
+    pub opened_pull_requests: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -738,6 +740,7 @@ impl Default for ChatConfig {
             mark_new_messages: true,
             link_issue_numbers: true,
             link_previews: true,
+            opened_pull_requests: true,
             scroll_to_latest_on_send: true,
             delete_with_workspace: false,
             cache_timer: false,

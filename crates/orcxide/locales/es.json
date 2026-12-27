@@ -4657,5 +4657,9 @@
   "Checks pending": "Comprobaciones pendientes",
   "Checks passing": "Comprobaciones correctas",
   "1 comment": "1 comentario",
-  "{} comments": "{} comentarios"
+  "{} comments": "{} comentarios",
+  "Opened pull requests": "Solicitudes de extracción creadas",
+  "List pull requests opened each turn with titles and line counts.": "Lista los pull requests abiertos en cada turno con títulos y número de líneas.",
+  "Opened {}": "Se abrió {}",
+  "Opened {} pull requests": "Se abrieron {} pull requests"
 }

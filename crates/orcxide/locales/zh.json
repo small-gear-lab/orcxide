@@ -4657,5 +4657,9 @@
   "Checks pending": "检查待定",
   "Checks passing": "检查通过",
   "1 comment": "1 条评论",
-  "{} comments": "{} 条评论"
+  "{} comments": "{} 条评论",
+  "Opened pull requests": "已创建的拉取请求",
+  "List pull requests opened each turn with titles and line counts.": "列出每轮创建的拉取请求，包括标题和行数。",
+  "Opened {}": "已创建 {}",
+  "Opened {} pull requests": "已创建 {} 个 PR"
 }

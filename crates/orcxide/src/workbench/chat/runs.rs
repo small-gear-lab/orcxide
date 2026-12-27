@@ -4,6 +4,7 @@
 //   src/shared/native-chat/tools/native-chat-tool-icon.ts
 //   src/shared/native-chat/tools/native-chat-turn-diffs.ts
 //   src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx
+//   src/renderer/src/components/native-chat/tools/pull-requests/NativeChatOpenedPullRequestCard.tsx (commit 7873f6ff7)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Runs of calls folded into one line, and the changes of each turn at its end.
@@ -13,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{FileEdit, Message};
 
-use super::{Chat, tools};
+use super::{Chat, link_card, opened, tools};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -167,6 +168,8 @@ pub(super) enum Row {
     Run(usize, usize),
     /// The changes of the turn that ends before this message.
     Changes(usize),
+    /// The pull requests opened by the turn that ends before this message.
+    Opened(usize),
     /// Calls in a row that each changed the task list, shown as one card.
     Plan(usize, usize),
 }
@@ -190,6 +193,9 @@ pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
             if !changes(&messages[began..index]).is_empty() {
                 rows.push(Row::Changes(index));
             }
+            if !opened::opened(&messages[began..index]).is_empty() {
+                rows.push(Row::Opened(index));
+            }
         }
     }
     rows
@@ -200,7 +206,7 @@ pub(super) fn row_of(messages: &[Message], working: bool, message: usize) -> usi
     let holds = |row: &Row| match *row {
         Row::One(at) => at == message,
         Row::Run(start, end) | Row::Plan(start, end) => (start..end).contains(&message),
-        Row::Changes(_) => false,
+        Row::Changes(_) | Row::Opened(_) => false,
     };
     rows(messages, working)
         .iter()
@@ -317,6 +323,43 @@ impl Workbench {
             .gap_1()
             .child(head)
             .children(members)
+            .into_any_element()
+    }
+
+    /// The pull requests that a turn opened, when the setting shows them.
+    pub(super) fn turn_pulls(
+        chat: &Chat,
+        end: usize,
+        asking: Option<&link_card::Asking>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(asking) = asking else {
+            return div().into_any_element();
+        };
+        let began = turn_start(&chat.messages, end).unwrap_or_default();
+        let found = opened::opened(&chat.messages[began..end]);
+        let change = opened::last_change(&chat.messages).unwrap_or_default();
+        let alone = found.len() == 1;
+        let head = (!alone)
+            .then(|| div().child(trf("Opened {} pull requests", &[&found.len().to_string()])));
+        let lines = found
+            .into_iter()
+            .enumerate()
+            .map(|(at, address)| link_card::PullLine {
+                at: (end, at),
+                address,
+                change: change.to_owned(),
+                asking: asking.clone(),
+                alone,
+                opens: Self::link_opener(cx),
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_2()
+            .children(head)
+            .children(lines)
             .into_any_element()
     }
 

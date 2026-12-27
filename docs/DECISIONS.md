@@ -3567,6 +3567,13 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   this preview for numbers like #123"; it opens after the delay of tooltips, not 350 ms; AVIF pictures are not shown;
   agents on SSH hosts get web previews fetched from this machine, and none from `gh`. Not built: the card over a link
   in a terminal.
+- As in Orca, the pull requests that a turn's `gh pr create` printed are listed under it ("Opened pull requests", on by
+  default), with title and counts read with `gh` while the line is on the screen, again each minute while open and
+  after a later `git push` or `gh pr merge`/`edit`/`close`/`reopen`/`ready`. Only repositories of the chat's remotes
+  are read. Not as Orca: no button on the line that turns the setting off; several are not folded away; a command's
+  here-documents and quotes are read more simply; no GitLab (Orca shows none either) and none for the commands of
+  sub-agents.
+- Not built: the lines saying how CI went ("CI results"), which in Orca come from a host that watches the checks.
 
 ## Pictures in the chat (ported from Orca)
 

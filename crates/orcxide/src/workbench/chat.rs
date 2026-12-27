@@ -15,6 +15,7 @@ mod issue_links;
 mod link_card;
 pub(super) mod meters;
 pub(super) mod new_rows;
+mod opened;
 mod options;
 mod panes;
 mod paths;
@@ -132,7 +133,7 @@ pub(super) fn row_times(messages: &[Message], working: bool) -> Vec<Option<i64>>
     rows.map(|row| {
         let first = match row {
             runs::Row::One(at) | runs::Row::Run(at, _) | runs::Row::Plan(at, _) => at,
-            runs::Row::Changes(end) => end.saturating_sub(1),
+            runs::Row::Changes(end) | runs::Row::Opened(end) => end.saturating_sub(1),
         };
         messages.get(first).and_then(|message| message.at)
     })
@@ -372,6 +373,7 @@ impl Workbench {
     fn chat_rows(
         chat: &Chat,
         previews: Option<&link_card::Asking>,
+        pulls: Option<&link_card::Asking>,
         found: Option<usize>,
         new: Option<usize>,
         cx: &Context<Self>,
@@ -424,6 +426,7 @@ impl Workbench {
                         Self::run_row(chat, start, end, working, found, cx),
                     ),
                     runs::Row::Changes(end) => (false, Self::turn_changes(chat, end, cx)),
+                    runs::Row::Opened(end) => (false, Self::turn_pulls(chat, end, pulls, cx)),
                     runs::Row::Plan(start, end) => (
                         new.is_some_and(|new| (start..end).contains(&new)),
                         Self::plan_card(chat, start, end, cx),
@@ -628,7 +631,9 @@ impl Workbench {
         let new = self.care.readers.mark(chat.pane, &chat.messages);
         let previews = self.prefs.chat.link_previews;
         let previews = previews.then(|| self.link_asking(chat));
-        let mut rows = Self::chat_rows(chat, previews.as_ref(), found, new, cx);
+        let pulls = self.prefs.chat.opened_pull_requests;
+        let pulls = pulls.then(|| self.link_asking(chat));
+        let mut rows = Self::chat_rows(chat, previews.as_ref(), pulls.as_ref(), found, new, cx);
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
         let notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
         for (added, (place, note)) in notes.into_iter().enumerate() {

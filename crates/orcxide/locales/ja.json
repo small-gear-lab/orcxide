@@ -4656,5 +4656,9 @@
   "Checks pending": "チェック待ち",
   "Checks passing": "チェック成功",
   "1 comment": "コメント 1 件",
-  "{} comments": "コメント {} 件"
+  "{} comments": "コメント {} 件",
+  "Opened pull requests": "開いたプルリクエスト",
+  "List pull requests opened each turn with titles and line counts.": "各ターンで作成した PR を、タイトルと行数とともに表示します。",
+  "Opened {}": "{} を作成",
+  "Opened {} pull requests": "{} 件の PR を作成"
 }

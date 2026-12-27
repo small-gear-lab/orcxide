@@ -582,6 +582,24 @@ fn a_turn_ends_with_what_it_changed(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_turn_names_the_pull_request_it_opened(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"user","message":{"content":"ship it"}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"gh pr create --fill"}}]}}"#,
+        "\n",
+        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"https://github.com/o/r/pull/7\n"}]}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"text","text":"done"}]}}"#,
+        "\n",
+    );
+    let (_place, view, cx) = chat("chat-opened", said, "cat", cx);
+    assert!(cx.debug_bounds("opened-pull-3-0").is_some());
+    set(&view, cx, |c| c.opened_pull_requests = false);
+    assert!(cx.debug_bounds("opened-pull-3-0").is_none());
+}
+
+#[gpui_kit::test]
 fn the_task_list_is_shown_where_it_changed_and_above_the_field(cx: &mut TestAppContext) {
     let said = concat!(
         r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[{"content":"a","status":"pending"}]}}]}}"#,

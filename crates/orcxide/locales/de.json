@@ -4657,5 +4657,9 @@
   "Checks pending": "Checks ausstehend",
   "Checks passing": "Checks erfolgreich",
   "1 comment": "1 Kommentar",
-  "{} comments": "{} Kommentare"
+  "{} comments": "{} Kommentare",
+  "Opened pull requests": "Erstellte Pull Requests",
+  "List pull requests opened each turn with titles and line counts.": "Pro Durchgang geöffnete Pull Requests mit Titeln und Zeilenzahlen auflisten.",
+  "Opened {}": "{} geöffnet",
+  "Opened {} pull requests": "{} Pull Requests geöffnet"
 }
