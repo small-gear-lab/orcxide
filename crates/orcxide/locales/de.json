@@ -4665,5 +4665,7 @@
   "Open links as": "Links öffnen als",
   "Split opens beside the current pane. Tab opens inside it.": "„Geteilt“ öffnet neben dem aktuellen Bereich. „Tab“ öffnet darin.",
   "Split": "Geteilt",
-  "Tab": "Tab"
+  "Tab": "Tab",
+  "Spellcheck": "Rechtschreibprüfung",
+  "Underline misspellings in the chat box.": "Rechtschreibfehler im Chatfeld unterstreichen."
 }

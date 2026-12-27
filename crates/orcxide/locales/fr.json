@@ -4665,5 +4665,7 @@
   "Open links as": "Ouvrir les liens en",
   "Split opens beside the current pane. Tab opens inside it.": "Scindé ouvre à côté du volet courant. Onglet ouvre à l’intérieur.",
   "Split": "Scindé",
-  "Tab": "Onglet"
+  "Tab": "Onglet",
+  "Spellcheck": "Vérification orthographique",
+  "Underline misspellings in the chat box.": "Souligne les fautes dans la zone de saisie du chat."
 }

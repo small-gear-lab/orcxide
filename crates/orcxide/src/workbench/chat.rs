@@ -165,6 +165,7 @@ impl Workbench {
             .filter(|_| host.is_none())
             .and_then(crate::terminal_view::TerminalView::working_directory);
         let composer = Composer::new(directory, window, cx);
+        composer.check_spelling(self.prefs.chat.composer_spellcheck, cx);
         if let Some(draft) = self.sidebar.unsent.remove(&pane) {
             composer
                 .input

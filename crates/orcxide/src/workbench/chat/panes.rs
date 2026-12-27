@@ -301,6 +301,14 @@ impl Workbench {
         }
     }
 
+    /// Have the boxes of the chats check their spelling, or not, as the setting says.
+    pub(in crate::workbench) fn check_spelling(&self, cx: &mut Context<Self>) {
+        let on = self.prefs.chat.composer_spellcheck;
+        for chat in self.chat.iter().chain(&self.care.beside) {
+            chat.composer.check_spelling(on, cx);
+        }
+    }
+
     /// Read the conversations anew, after a setting that changes how they are shown.
     pub(in crate::workbench) fn read_chats_again(&mut self) {
         let chats = self.chat.iter_mut().chain(&mut self.care.beside);

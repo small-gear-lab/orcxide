@@ -65,6 +65,7 @@ mod screen_awake;
 mod shell_history;
 mod sounds;
 mod speech;
+mod spelling;
 mod ssh_target;
 #[cfg(test)]
 mod stand_in;

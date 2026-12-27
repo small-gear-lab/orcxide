@@ -4665,5 +4665,7 @@
   "Open links as": "Открывать ссылки как",
   "Split opens beside the current pane. Tab opens inside it.": "«Разделение» открывает ссылку рядом с текущей панелью. «Вкладка» открывает её внутри панели.",
   "Split": "Разделение",
-  "Tab": "Вкладка"
+  "Tab": "Вкладка",
+  "Spellcheck": "Проверка орфографии",
+  "Underline misspellings in the chat box.": "Подчёркивать орфографические ошибки в поле чата."
 }

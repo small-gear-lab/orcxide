@@ -4665,5 +4665,7 @@
   "Open links as": "Abrir enlaces como",
   "Split opens beside the current pane. Tab opens inside it.": "Dividir abre junto al panel actual. Pestaña abre dentro de él.",
   "Split": "Dividir",
-  "Tab": "Pestaña"
+  "Tab": "Pestaña",
+  "Spellcheck": "Corrector ortográfico",
+  "Underline misspellings in the chat box.": "Subraya las faltas de ortografía en el cuadro del chat."
 }

@@ -4665,5 +4665,7 @@
   "Open links as": "Abrir links como",
   "Split opens beside the current pane. Tab opens inside it.": "Dividir abre ao lado do painel atual. Aba abre dentro dele.",
   "Split": "Dividir",
-  "Tab": "Aba"
+  "Tab": "Aba",
+  "Spellcheck": "Verificação ortográfica",
+  "Underline misspellings in the chat box.": "Sublinha erros de ortografia na caixa do chat."
 }

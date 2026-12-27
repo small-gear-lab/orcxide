@@ -714,6 +714,8 @@ pub struct ChatConfig {
     pub link_previews: bool,
     /// The pull requests that a turn opened are listed under its reply.
     pub opened_pull_requests: bool,
+    /// Misspellings are underlined in the box of a chat.
+    pub composer_spellcheck: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -741,6 +743,7 @@ impl Default for ChatConfig {
             link_issue_numbers: true,
             link_previews: true,
             opened_pull_requests: true,
+            composer_spellcheck: true,
             scroll_to_latest_on_send: true,
             delete_with_workspace: false,
             cache_timer: false,

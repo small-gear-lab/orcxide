@@ -288,6 +288,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.mark_new_messages),
     },
     Setting {
+        key: "chat.composer_spellcheck",
+        section: Section::Chat,
+        title: "Spellcheck",
+        said: "Underline misspellings in the chat box.",
+        control: Control::Switch(|c| c.chat.composer_spellcheck),
+    },
+    Setting {
         key: "chat.opened_pull_requests",
         section: Section::Chat,
         title: "Opened pull requests",
@@ -2530,6 +2537,7 @@ impl Workbench {
         self.sync_claude_theme(cx);
         self.note_chat_code_size(cx);
         self.read_chats_again();
+        self.check_spelling(cx);
         self.set_bots_enabled(config.bots.enabled);
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());

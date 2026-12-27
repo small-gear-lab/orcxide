@@ -4665,5 +4665,7 @@
   "Open links as": "링크 열기 방식",
   "Split opens beside the current pane. Tab opens inside it.": "분할은 현재 창 옆에 엽니다. 탭은 현재 창 안에 엽니다.",
   "Split": "분할",
-  "Tab": "탭"
+  "Tab": "탭",
+  "Spellcheck": "맞춤법 검사",
+  "Underline misspellings in the chat box.": "채팅 입력란의 맞춤법 오류에 밑줄을 긋습니다."
 }

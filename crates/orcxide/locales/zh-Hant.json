@@ -4665,5 +4665,7 @@
   "Open links as": "連結開啟方式",
   "Split opens beside the current pane. Tab opens inside it.": "「分割」會在目前窗格旁開啟。「分頁」會在該窗格內開啟。",
   "Split": "分割",
-  "Tab": "分頁"
+  "Tab": "分頁",
+  "Spellcheck": "拼字檢查",
+  "Underline misspellings in the chat box.": "在聊天框中為拼字錯誤加上底線。"
 }

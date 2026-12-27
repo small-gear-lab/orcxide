@@ -4665,5 +4665,7 @@
   "Open links as": "Bağlantıları şöyle aç",
   "Split opens beside the current pane. Tab opens inside it.": "Böl, geçerli bölmenin yanında açar. Sekme, içinde açar.",
   "Split": "Böl",
-  "Tab": "Sekme"
+  "Tab": "Sekme",
+  "Spellcheck": "Yazım denetimi",
+  "Underline misspellings in the chat box.": "Sohbet kutusundaki yazım hatalarının altını çizer."
 }

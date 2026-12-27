@@ -3857,6 +3857,12 @@ one session. Arguments of the user that name a model or an effort stand, and the
   theme, and puts that back when turned off. Turning it on in the window asks first, naming the file. Unlike Orca, only
   the usual configuration directory (`CLAUDE_CONFIG_DIR` or `~/.claude`) is synced, not those of accounts, and the
   version of Claude Code is not asked for whether it loads custom themes.
+- Spellcheck of the chat box ("Spellcheck", on by default): words are checked with `spellbook` against the Hunspell
+  dictionary of the language of the locale in `/usr/share/hunspell`, else `en_US`; the menu of an underlined word
+  offers corrections and "Learn Spelling", kept in `dictionary.txt` beside the configuration. Code, paths, addresses,
+  `@` and `/` words, words with digits or inner capitals, and Japanese, Chinese and Korean are not checked. Not as
+  Orca: Chromium's dictionaries and rules are not there, and there are no system text replacements on Linux, so the
+  setting is called and described without them; one dictionary at a time.
 
 ## Automations: a worktree for each run, and how a run is started (#659)
 

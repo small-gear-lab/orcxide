@@ -41,6 +41,8 @@ impl Workbench {
     ) {
         if let Some(chat) = &mut self.chat {
             chat.composer = crate::workbench::composer::Composer::new(Some(directory), window, cx);
+            chat.composer
+                .check_spelling(self.prefs.chat.composer_spellcheck, cx);
             chat.read = None;
         }
         self.read_chat(window, cx);

@@ -4665,5 +4665,7 @@
   "Open links as": "链接打开方式",
   "Split opens beside the current pane. Tab opens inside it.": "“拆分”在当前窗格旁打开，“标签页”在当前窗格内打开。",
   "Split": "拆分",
-  "Tab": "标签页"
+  "Tab": "标签页",
+  "Spellcheck": "拼写检查",
+  "Underline misspellings in the chat box.": "在聊天框中为拼写错误添加下划线。"
 }

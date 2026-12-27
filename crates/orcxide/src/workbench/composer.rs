@@ -2,10 +2,13 @@
 
 use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::Duration;
 
+use crate::spelling;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
     Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
 };
@@ -107,6 +110,12 @@ pub(super) struct Composer {
 }
 
 impl Composer {
+    pub(super) fn check_spelling(&self, on: bool, cx: &mut Context<Workbench>) {
+        let checker = on.then(|| Rc::new(spelling::System) as Rc<dyn SpellChecker>);
+        self.input
+            .update(cx, |input, cx| input.set_spell_checker(checker, cx));
+    }
+
     /// Put `words` into the box, after what is typed there, unsent.
     pub(super) fn draft(&self, words: &str, window: &mut Window, cx: &mut App) {
         self.input.update(cx, |input, cx| {

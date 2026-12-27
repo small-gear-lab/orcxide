@@ -69,6 +69,8 @@ psl = "2"
 # The addresses and the encodings of web pages, for the previews of links. Both are part of what is built already.
 url = "2"
 encoding_rs = "0.8"
+# Spelling with the Hunspell dictionaries of the system (MPL-2.0).
+spellbook = "0.4"
 
 [dev-dependencies]
 # A window without a display, to test the views.
