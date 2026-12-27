@@ -776,7 +776,6 @@
   "Open as Folder": "Ouvrir comme dossier",
   "Import": "Importer",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Ce dossier n’est pas un dépôt Git. Vous aurez l’éditeur, le terminal et la recherche, mais pas les fonctions liées à Git.",
-  "Repositories that could not be added: {} ({})": "Dépôts qui n’ont pas pu être ajoutés : {} ({})",
   "Default model": "Modèle par défaut",
   "Forward": "Suivant",
   "the page did not close": "La page ne s’est pas fermée",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Supprime du disque tous les worktrees de cet espace de travail, y compris les fichiers ignorés. Les dépôts d’origine et les dossiers liés sont conservés.",
   "Commit or stash changes in each repository before deleting.": "Commitez ou remisez les modifications dans chaque dépôt avant de supprimer.",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide n’a pas pu vérifier chaque dépôt. Restaurez les checkouts manquants à leur emplacement d’origine et réessayez.",
-  "Project defaults": "Valeurs par défaut du projet"
+  "Project defaults": "Valeurs par défaut du projet",
+  "Create a Multi-Repo Project?": "Créer un projet multi-dépôts ?",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "Recommandé lorsque ces dépôts fonctionnent ensemble. orcxide crée un seul projet avec des worktrees multi-dépôts coordonnés et un contrôle de code source unifié.",
+  "Group in sidebar when importing separately": "Regrouper dans la barre latérale lors d’une importation séparée",
+  "Import separately": "Importer séparément",
+  "Create Multi-Repo Project": "Créer un projet multi-dépôts",
+  "No repositories imported": "Aucun dépôt importé",
+  "Some repositories could not be imported": "Certains dépôts n'ont pas pu être importés",
+  "{} failed": "{} en échec",
+  "Not a valid git repository": "Ce n'est pas un dépôt Git valide"
 }

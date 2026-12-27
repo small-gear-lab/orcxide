@@ -229,3 +229,61 @@ fn a_new_workspace_can_leave_repositories_out(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(wanted(cx).members, Some(vec![repository]));
 }
+
+#[gpui_kit::test]
+fn a_folder_of_repositories_becomes_one_project_or_a_group(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-import", cx);
+    for repository in ["shop/front", "shop/back", "tools/one", "tools/two"] {
+        let directory = scratch.0.join(repository);
+        fs::create_dir_all(&directory).expect("directory");
+        git(&directory, &["init", "-q", "-b", "main"]);
+        git(
+            &directory,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
+    }
+    let review = |cx: &mut VisualTestContext, folder: &str| {
+        let folder = scratch.0.join(folder);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.drop_folder(&[folder], window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+    };
+    let listed = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let projects = workbench.repositories().list().into_iter();
+            projects.map(|p| p.repository).collect::<Vec<_>>()
+        })
+    };
+    review(cx, "shop");
+    click_selector("project-name", cx);
+    cx.simulate_input("The shop");
+    click_selector("create-multi-repo", cx);
+    cx.run_until_parked();
+    let repositories = listed(cx);
+    let shop = repositories
+        .iter()
+        .find(|r| r.path == scratch.0.join("shop"))
+        .expect("the folder");
+    assert_eq!(shop.name, "The shop");
+    let members: Vec<&str> = shop.settings.members.iter().map(|m| &*m.name).collect();
+    assert_eq!(members, ["back", "front"]);
+    // They are members, not projects of their own.
+    assert!(!repositories.iter().any(|r| r.name == "back"));
+
+    review(cx, "tools");
+    click_selector("group-imported", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("import", cx);
+    cx.run_until_parked();
+    let groups: Vec<Option<String>> = listed(cx)
+        .into_iter()
+        .filter(|r| r.path.starts_with(scratch.0.join("tools")))
+        .map(|r| r.settings.group.map(|g| g.name))
+        .collect();
+    assert_eq!(groups, [Some("tools".to_owned()), Some("tools".to_owned())]);
+}

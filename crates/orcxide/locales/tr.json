@@ -776,7 +776,6 @@
   "Open as Folder": "Klasör olarak aç",
   "Import": "İçe aktar",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Bu klasör bir Git deposu değil. Düzenleyici, terminal ve arama kullanılabilir, ancak Git tabanlı özellikler kullanılamaz.",
-  "Repositories that could not be added: {} ({})": "Eklenemeyen depolar: {} ({})",
   "Default model": "Varsayılan model",
   "Forward": "İleri",
   "the page did not close": "Sayfa kapanmadı",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Yoksayılan dosyalar dâhil bu çalışma alanındaki tüm worktree’leri diskten siler. Özgün repository’ler ve bağlı klasörler korunur.",
   "Commit or stash changes in each repository before deleting.": "Silmeden önce her repository’deki değişiklikleri commit edin veya stash’leyin.",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide her repository’yi kontrol edemedi. Eksik checkout’ları özgün yollarına geri yükleyip tekrar deneyin.",
-  "Project defaults": "Proje varsayılanları"
+  "Project defaults": "Proje varsayılanları",
+  "Create a Multi-Repo Project?": "Çok Repolu Proje oluşturulsun mu?",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "Bu repository'ler birbirine ait olduğunda önerilir. orcxide, koordineli çok repolu worktree'ler ve birleşik Kaynak Denetimi ile tek bir proje oluşturur.",
+  "Group in sidebar when importing separately": "Ayrı ayrı içe aktarırken kenar çubuğunda grupla",
+  "Import separately": "Ayrı içe aktar",
+  "Create Multi-Repo Project": "Çok Repolu Proje Oluştur",
+  "No repositories imported": "Hiçbir repo içe aktarılmadı",
+  "Some repositories could not be imported": "Bazı repolar içe aktarılamadı",
+  "{} failed": "{} hata verdi",
+  "Not a valid git repository": "Geçerli bir Git reposu değil"
 }

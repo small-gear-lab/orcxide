@@ -841,7 +841,6 @@
   "Open as Folder": "フォルダーとして開く",
   "Import": "取り込む",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "このフォルダーは Git リポジトリではありません。エディター、ターミナル、検索は使えますが、Git を使う機能は使えません。",
-  "Repositories that could not be added: {} ({})": "追加できなかったリポジトリ: {} ({})",
   "Default model": "既定のモデル",
   "Forward": "進む",
   "the page did not close": "ページが閉じませんでした",
@@ -4767,5 +4766,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "このワークスペース内のすべてのワークツリーを、無視されたファイルを含めてディスクから削除します。元のリポジトリとリンクされたフォルダーは保持されます。",
   "Commit or stash changes in each repository before deleting.": "削除する前に各リポジトリの変更をコミットまたはスタッシュしてください。",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide はすべてのリポジトリを確認できませんでした。不足しているチェックアウトを元のパスに復元してから再試行してください。",
-  "Project defaults": "プロジェクトのデフォルト"
+  "Project defaults": "プロジェクトのデフォルト",
+  "Create a Multi-Repo Project?": "マルチリポジトリプロジェクトを作成しますか？",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "これらのリポジトリが関連している場合に推奨されます。連携したマルチリポジトリワークツリーと統合されたソース管理を備えた 1 つのプロジェクトを作成します。",
+  "Group in sidebar when importing separately": "個別にインポートする場合はサイドバーでグループ化する",
+  "Import separately": "個別にインポート",
+  "Create Multi-Repo Project": "マルチリポジトリプロジェクトを作成",
+  "No repositories imported": "リポジトリをインポートできませんでした",
+  "Some repositories could not be imported": "一部のリポジトリをインポートできませんでした",
+  "{} failed": "{} 件が失敗",
+  "Not a valid git repository": "有効な Git リポジトリではありません"
 }

@@ -776,7 +776,6 @@
   "Open as Folder": "Открыть как папку",
   "Import": "Импортировать",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Эта папка не является репозиторием Git. Редактор, терминал и поиск будут доступны, а функции Git — нет.",
-  "Repositories that could not be added: {} ({})": "Не удалось добавить репозитории: {} ({})",
   "Default model": "Модель по умолчанию",
   "Forward": "Вперёд",
   "the page did not close": "Страница не закрылась",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Удаляет с диска все worktree в этом рабочем пространстве, включая игнорируемые файлы. Исходные репозитории и связанные папки сохраняются.",
   "Commit or stash changes in each repository before deleting.": "Закоммитьте или спрячьте изменения в каждом репозитории перед удалением.",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide не удалось проверить все репозитории. Восстановите отсутствующие копии по исходным путям и повторите попытку.",
-  "Project defaults": "По умолчанию для проекта"
+  "Project defaults": "По умолчанию для проекта",
+  "Create a Multi-Repo Project?": "Создать проект с несколькими репозиториями?",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "Рекомендуется, если эти репозитории связаны. orcxide создаст один проект с согласованными рабочими деревьями для всех репозиториев и общим управлением версиями.",
+  "Group in sidebar when importing separately": "Сгруппировать в боковой панели при раздельном импорте",
+  "Import separately": "Импортировать отдельно",
+  "Create Multi-Repo Project": "Создать проект с несколькими репозиториями",
+  "No repositories imported": "Репозитории не импортированы",
+  "Some repositories could not be imported": "Некоторые репозитории не удалось импортировать",
+  "{} failed": "{} дал сбой",
+  "Not a valid git repository": "Недействительный Git-репозиторий"
 }

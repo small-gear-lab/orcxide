@@ -776,7 +776,6 @@
   "Open as Folder": "Abrir como pasta",
   "Import": "Importar",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Esta pasta não é um repositório Git. Você terá o editor, o terminal e a busca, mas os recursos baseados em Git não estarão disponíveis.",
-  "Repositories that could not be added: {} ({})": "Repositórios que não puderam ser adicionados: {} ({})",
   "Default model": "Modelo padrão",
   "Forward": "Avançar",
   "the page did not close": "A página não fechou",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Exclui do disco todos os worktrees deste espaço de trabalho, incluindo arquivos ignorados. Os repositórios originais e as pastas vinculadas são mantidos.",
   "Commit or stash changes in each repository before deleting.": "Faça commit ou stash das alterações em cada repositório antes de excluir.",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "O orcxide não conseguiu verificar todos os repositórios. Restaure os checkouts ausentes em seus caminhos originais e tente novamente.",
-  "Project defaults": "Padrões do projeto"
+  "Project defaults": "Padrões do projeto",
+  "Create a Multi-Repo Project?": "Criar um Projeto multirrepositório?",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "Recomendado quando esses repositórios trabalham juntos. O orcxide cria um único projeto com worktrees multirrepositório coordenadas e Controle de código-fonte unificado.",
+  "Group in sidebar when importing separately": "Agrupar na barra lateral ao importar separadamente",
+  "Import separately": "Importar separadamente",
+  "Create Multi-Repo Project": "Criar Projeto multirrepositório",
+  "No repositories imported": "Nenhum repositório importado",
+  "Some repositories could not be imported": "Alguns repositórios não puderam ser importados",
+  "{} failed": "{} falhou",
+  "Not a valid git repository": "Não é um repositório Git válido"
 }

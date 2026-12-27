@@ -776,7 +776,6 @@
   "Open as Folder": "以資料夾開啟",
   "Import": "匯入",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "此資料夾不是 Git 儲存庫。可使用編輯器、終端機與搜尋，但無法使用 Git 相關功能。",
-  "Repositories that could not be added: {} ({})": "無法新增的儲存庫：{}（{}）",
   "Default model": "預設模型",
   "Forward": "向前",
   "the page did not close": "頁面未關閉",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "從磁碟刪除此工作區中的所有工作樹（包含略過的檔案）。原始存放庫與連結的資料夾將保留。",
   "Commit or stash changes in each repository before deleting.": "刪除前請先提交或儲藏每個存放庫中的變更。",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide 無法檢查每個存放庫。請將缺少的檢出還原到原始路徑後重試。",
-  "Project defaults": "專案預設值"
+  "Project defaults": "專案預設值",
+  "Create a Multi-Repo Project?": "要建立多存放庫專案嗎？",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "當這些存放庫屬於同一個專案時建議使用。orcxide 會建立單一專案，提供協調運作的多存放庫工作樹和統一的原始碼控制。",
+  "Group in sidebar when importing separately": "分開匯入時在側邊欄中歸為群組",
+  "Import separately": "分開匯入",
+  "Create Multi-Repo Project": "建立多存放庫專案",
+  "No repositories imported": "沒有匯入存放庫",
+  "Some repositories could not be imported": "某些存放庫無法匯入",
+  "{} failed": "{} 個失敗",
+  "Not a valid git repository": "不是有效的 Git 存放庫"
 }

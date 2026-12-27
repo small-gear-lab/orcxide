@@ -786,9 +786,9 @@ moving through the list with the arrow keys, and a closed thread of a workspace 
 
 A folder that was typed, chosen or dropped is looked at first, as Orca does: a repository is added at once; repositories
 under it (three directories deep, at most 100, with what `.gitignore` and the usual build directories leave out) are
-offered to be added separately; any other folder is added after it was said that it has no Git features. The list is
-not grouped under the folder: Orca's "Create Multi-Repo Project" and "Group in sidebar when importing separately"
-are missing.
+offered; any other folder is added after it was said that it has no Git features. "Create Multi-Repo Project" adds
+the folder as one project with the chosen repositories as its members, which are not projects of their own; "Import
+separately" adds each, in a group of the projects when "Group in sidebar when importing separately" is checked.
 Choosing several folders at once in the file dialog is missing too. The `.gitignore` files are read by the `ignore`
 crate, which was already in the build.
 

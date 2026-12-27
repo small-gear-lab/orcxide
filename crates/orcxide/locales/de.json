@@ -776,7 +776,6 @@
   "Open as Folder": "Als Ordner öffnen",
   "Import": "Importieren",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "Dieser Ordner ist kein Git-Repository. Editor, Terminal und Suche stehen zur Verfügung, Git-Funktionen jedoch nicht.",
-  "Repositories that could not be added: {} ({})": "Repositorys, die nicht hinzugefügt werden konnten: {} ({})",
   "Default model": "Standardmodell",
   "Forward": "Vorwärts",
   "the page did not close": "Die Seite wurde nicht geschlossen",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Löscht alle Worktrees in diesem Arbeitsbereich von der Festplatte, einschließlich ignorierter Dateien. Ursprüngliche Repositorys und verknüpfte Ordner bleiben erhalten.",
   "Commit or stash changes in each repository before deleting.": "Committe oder stashe Änderungen in jedem Repository vor dem Löschen.",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide konnte nicht jedes Repository prüfen. Stelle fehlende Checkouts an ihren ursprünglichen Pfaden wieder her und versuche es erneut.",
-  "Project defaults": "Projektstandards"
+  "Project defaults": "Projektstandards",
+  "Create a Multi-Repo Project?": "Multi-Repo-Projekt erstellen?",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "Empfohlen, wenn diese Repositorys zusammengehören. orcxide erstellt ein Projekt mit koordinierten Multi-Repo-Worktrees und einheitlicher Quellcodeverwaltung.",
+  "Group in sidebar when importing separately": "Beim getrennten Importieren in der Seitenleiste gruppieren",
+  "Import separately": "Getrennt importieren",
+  "Create Multi-Repo Project": "Multi-Repo-Projekt erstellen",
+  "No repositories imported": "Keine Repositorys importiert",
+  "Some repositories could not be imported": "Einige Repositorys konnten nicht importiert werden",
+  "{} failed": "{} fehlgeschlagen",
+  "Not a valid git repository": "Kein gültiges Git-Repository"
 }

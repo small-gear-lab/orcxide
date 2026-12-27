@@ -776,7 +776,6 @@
   "Open as Folder": "作为文件夹打开",
   "Import": "导入",
   "This folder isn't a Git repository. You'll have the editor, terminal, and search, but Git-based features won't be available.": "此文件夹不是 Git 仓库。可使用编辑器、终端和搜索，但无法使用基于 Git 的功能。",
-  "Repositories that could not be added: {} ({})": "无法添加的仓库：{}（{}）",
   "Default model": "默认模型",
   "Forward": "前进",
   "the page did not close": "页面未关闭",
@@ -4768,5 +4767,14 @@
   "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "从磁盘删除此工作区中的所有 worktree（包括被忽略的文件）。原始仓库和关联文件夹将保留。",
   "Commit or stash changes in each repository before deleting.": "删除前请先提交或储藏（stash）每个仓库中的更改。",
   "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide 无法检查每个仓库。请将缺失的检出恢复到原始路径后重试。",
-  "Project defaults": "项目默认"
+  "Project defaults": "项目默认",
+  "Create a Multi-Repo Project?": "创建多仓库项目？",
+  "Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control.": "当这些仓库属于同一项目时推荐使用。orcxide 将创建一个包含协同多仓库工作树和统一源代码管理的项目。",
+  "Group in sidebar when importing separately": "分别导入时在侧边栏中分组",
+  "Import separately": "单独导入",
+  "Create Multi-Repo Project": "创建多仓库项目",
+  "No repositories imported": "没有导入存储库",
+  "Some repositories could not be imported": "某些存储库无法导入",
+  "{} failed": "{} 个失败",
+  "Not a valid git repository": "不是有效的 Git 仓库"
 }

@@ -82,7 +82,7 @@ fn group_name(typed: &str) -> String {
     }
 }
 
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     format!("{:x}", now.map_or(0, |now| now.as_nanos()))
 }

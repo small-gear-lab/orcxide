@@ -1,9 +1,12 @@
 // What is asked before a folder that is no repository is added, and its wording, follow Orca
-// (https://github.com/stablyai/orca), commit 5958ef38f8c1:
+// (https://github.com/stablyai/orca), commits 5958ef38f8c1 and 7873f6ff7468:
 //   src/renderer/src/components/sidebar/project-admission/dialog/NonGitFolderDialog.tsx
 //   src/renderer/src/components/sidebar/project-admission/nested-import/AddRepoNestedImportStep.tsx
 //   src/renderer/src/components/sidebar/project-admission/nested-import/useAddRepoNestedReviewState.ts
 //   src/renderer/src/components/repo/NestedRepoChecklist.tsx
+//   src/renderer/src/components/sidebar/project-admission/nested-import/nested-import-result-toasts.ts
+//   src/main/project-groups/nested-multi-repo-project-import.ts
+//   src/main/project-groups/nested-repo-import.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A folder that is to be added: a repository goes on the list at once, one with repositories under it offers them,
@@ -13,16 +16,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::*;
-use orcxide_core::{Folder, scan_folder};
+use orcxide_core::{Folder, ProjectGroup, ProjectMember, Repository, scan_folder};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
+use super::project_groups::new_id;
 use super::sidebar::Question;
-use crate::backend::Change;
+use crate::backend::{Change, Repositories};
 use crate::i18n::{tr, trf};
 
 /// The repositories under a folder, and which of them are to be added.
@@ -32,6 +37,26 @@ pub(super) struct Review {
     repositories: Vec<(PathBuf, bool)>,
     truncated: bool,
     focus: FocusHandle,
+    /// What the project, or the group, is to be called; empty for the name of the folder.
+    name: Entity<InputState>,
+    /// Imported separately, they are grouped in the sidebar.
+    group: bool,
+}
+
+/// What the chosen repositories become.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Import {
+    /// A project each.
+    Separately,
+    /// One project, of the folder, with all of them.
+    MultiRepo,
+}
+
+/// What could not be imported, and the first of what was.
+#[derive(Default)]
+struct Imported {
+    first: Option<PathBuf>,
+    failed: Vec<String>,
 }
 
 impl Workbench {
@@ -93,11 +118,15 @@ impl Workbench {
                     this.ask_folder(real, window, cx);
                 } else {
                     let focus = cx.focus_handle();
+                    let called = file_name(&real);
+                    let name = cx.new(|cx| InputState::new(window, cx).placeholder(called));
                     this.sidebar.review = Some(Review {
                         folder: real,
                         repositories: repositories.into_iter().map(|r| (r, true)).collect(),
                         truncated,
                         focus,
+                        name,
+                        group: false,
                     });
                     this.focus_active(window, cx);
                 }
@@ -141,12 +170,18 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    /// Add the chosen repositories, or with none chosen the folder itself.
-    pub(super) fn import_reviewed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Import the chosen repositories as said, or with none chosen add the folder itself.
+    pub(super) fn import_reviewed(
+        &mut self,
+        how: Import,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(review) = self.sidebar.review.take() else {
             return;
         };
         self.focus_active(window, cx);
+        let typed = review.name.read(cx).value().trim().to_owned();
         let chosen: Vec<PathBuf> = review
             .repositories
             .into_iter()
@@ -156,28 +191,36 @@ impl Workbench {
             self.submit(Change::Add(review.folder), window, cx);
             return;
         }
+        let group = (how == Import::Separately && review.group).then(|| ProjectGroup {
+            id: new_id(),
+            name: if typed.is_empty() {
+                file_name(&review.folder)
+            } else {
+                typed.clone()
+            },
+        });
         let repositories = self.backend.repositories();
+        let folder = review.folder;
         let adding = cx.background_spawn(async move {
-            let mut first = None;
-            let mut failed = Vec::new();
-            for path in chosen {
-                match repositories.change(Change::Add(path)) {
-                    Ok(added) => {
-                        first.get_or_insert(added);
-                    }
-                    Err(problem) => failed.push(problem),
-                }
+            match how {
+                Import::Separately => import_each(&repositories, chosen, group.as_ref()),
+                Import::MultiRepo => import_project(&repositories, &folder, &typed, chosen),
             }
-            (first, failed)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (first, failed) = adding.await;
+            let Imported { first, failed } = adding.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 if let Some(problem) = failed.first() {
-                    this.sidebar.report(trf(
-                        "Repositories that could not be added: {} ({})",
-                        &[&failed.len().to_string(), problem],
-                    ));
+                    let said = if first.is_none() {
+                        format!("{}: {problem}", tr("No repositories imported"))
+                    } else {
+                        format!(
+                            "{}: {} ({problem})",
+                            tr("Some repositories could not be imported"),
+                            trf("{} failed", &[&failed.len().to_string()])
+                        )
+                    };
+                    this.sidebar.report(said);
                 }
                 if let Some(path) = first {
                     this.show_workspace(Some(path), window, cx);
@@ -187,6 +230,14 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Group the repositories in the sidebar when they are imported separately, or do not.
+    fn group_reviewed(&mut self, group: bool, cx: &mut Context<Self>) {
+        if let Some(review) = &mut self.sidebar.review {
+            review.group = group;
+            cx.notify();
+        }
     }
 
     /// Choose the repository at `at`, or leave it; all of them without `at`.
@@ -226,7 +277,10 @@ impl Workbench {
                 .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                     match event.keystroke.key.as_str() {
                         "escape" => this.close_review(window, cx),
-                        "enter" => this.import_reviewed(window, cx),
+                        // Not while the name is being typed.
+                        "enter" if this.review_focused(window) => {
+                            this.import_reviewed(Import::Separately, window, cx);
+                        }
                         _ => return,
                     }
                     cx.stop_propagation();
@@ -241,7 +295,27 @@ impl Workbench {
                 .children((count == 0).then(|| {
                     div().text_color(muted).child(tr("No repositories are selected. Open the parent folder instead to use editor, terminal, and search without Git features."))
                 }))
-                .child(Self::review_buttons(count, cx))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(tr("Create a Multi-Repo Project?"))
+                        .child(div().text_color(muted).child(tr("Recommended when these repositories belong together. orcxide creates one project with coordinated multi-repo worktrees and unified Source Control."))),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(tr("Project name"))
+                        .child(
+                            div()
+                                .debug_selector(|| "project-name".to_owned())
+                                .child(Input::new(&review.name)),
+                        ),
+                )
+                .child(Self::review_buttons(review, count, cx))
                 .into_any_element(),
         )
     }
@@ -301,26 +375,172 @@ impl Workbench {
         [head, list]
     }
 
-    fn review_buttons(count: usize, cx: &Context<Self>) -> Div {
-        let import = if count == 0 {
-            tr("Open as Folder")
-        } else {
-            tr("Import")
+    fn review_buttons(review: &Review, count: usize, cx: &Context<Self>) -> Div {
+        let none = count == 0;
+        let group = Checkbox::new("group-imported")
+            .label(tr("Group in sidebar when importing separately"))
+            .checked(review.group)
+            .disabled(none)
+            .on_click(cx.listener(|this, &group: &bool, _, cx| this.group_reviewed(group, cx)));
+        let folder = review.folder.clone();
+        let choice = |id: &'static str, label: &'static str, primary: bool| {
+            button(id, tr(label), primary, cx).debug_selector(move || id.to_owned())
+        };
+        let import = |how: Import| {
+            cx.listener(move |this, _, window, cx| this.import_reviewed(how, window, cx))
         };
         div()
             .flex()
-            .justify_end()
+            .flex_col()
             .gap_2()
             .child(
-                button("cancel-import", tr("Cancel"), false, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.close_review(window, cx))),
+                div()
+                    .debug_selector(|| "group-imported".to_owned())
+                    .child(group),
             )
             .child(
-                button("import", import, true, cx)
-                    .debug_selector(|| "import".to_owned())
-                    .on_click(cx.listener(|this, _, window, cx| this.import_reviewed(window, cx))),
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        choice("cancel-import", "Cancel", false).on_click(
+                            cx.listener(|this, _, window, cx| this.close_review(window, cx)),
+                        ),
+                    )
+                    .children(none.then(|| {
+                        choice("open-as-folder", "Open as Folder", false).on_click(cx.listener(
+                            move |this, _, window, cx| {
+                                this.close_review(window, cx);
+                                this.submit(Change::Add(folder.clone()), window, cx);
+                            },
+                        ))
+                    }))
+                    // With nothing chosen neither import does anything.
+                    .children((!none).then(|| {
+                        choice("import", "Import separately", false)
+                            .on_click(import(Import::Separately))
+                    }))
+                    .children((!none).then(|| {
+                        choice("create-multi-repo", "Create Multi-Repo Project", true)
+                            .on_click(import(Import::MultiRepo))
+                    })),
             )
     }
+
+    fn review_focused(&self, window: &Window) -> bool {
+        let review = self.sidebar.review.as_ref();
+        review.is_some_and(|review| review.focus.is_focused(window))
+    }
+}
+
+fn file_name(folder: &Path) -> String {
+    super::removal::file_name(folder)
+}
+
+/// Add each repository as a project of its own, in `group` when one is named.
+fn import_each(
+    repositories: &Repositories,
+    chosen: Vec<PathBuf>,
+    group: Option<&ProjectGroup>,
+) -> Imported {
+    let mut imported = Imported::default();
+    for path in chosen {
+        match repositories.change(Change::Add(path)) {
+            Ok(added) => {
+                if let Some(group) = group
+                    && let Some(mut project) = listed(repositories, &added)
+                {
+                    project.settings.group = Some(group.clone());
+                    let change = Change::Configure {
+                        repository: added.clone(),
+                        name: project.name,
+                        settings: project.settings,
+                    };
+                    if let Err(problem) = repositories.change(change) {
+                        imported.failed.push(problem);
+                    }
+                }
+                imported.first.get_or_insert(added);
+            }
+            Err(problem) => imported.failed.push(problem),
+        }
+    }
+    imported
+}
+
+fn listed(repositories: &Repositories, path: &Path) -> Option<Repository> {
+    let mut listed = repositories.list().into_iter().map(|p| p.repository);
+    listed.find(|repository| repository.path == path)
+}
+
+/// Make `folder` one project with the chosen repositories as its members. A project that is listed already keeps
+/// what it has and gets those that are new.
+fn import_project(
+    repositories: &Repositories,
+    folder: &Path,
+    name: &str,
+    chosen: Vec<PathBuf>,
+) -> Imported {
+    let mut imported = Imported::default();
+    let listed_before: Vec<Repository> = repositories
+        .list()
+        .into_iter()
+        .map(|p| p.repository)
+        .collect();
+    let mut members = Vec::new();
+    for path in chosen {
+        if !path.join(".git").exists() {
+            imported
+                .failed
+                .push(tr("Not a valid git repository").to_owned());
+            continue;
+        }
+        let known = listed_before.iter().find(|r| r.path == path);
+        members.push(ProjectMember {
+            name: known.map_or_else(|| file_name(&path), |r| r.name.clone()),
+            path,
+            ..ProjectMember::default()
+        });
+    }
+    if members.is_empty() {
+        return imported;
+    }
+    let anchor = match repositories.change(Change::Add(folder.to_path_buf())) {
+        Ok(anchor) => anchor,
+        Err(problem) => {
+            imported.failed.push(problem);
+            return imported;
+        }
+    };
+    let Some(mut project) = listed(repositories, &anchor) else {
+        return imported;
+    };
+    for member in members {
+        if !project
+            .settings
+            .members
+            .iter()
+            .any(|m| m.path == member.path)
+        {
+            project.settings.members.push(member);
+        }
+    }
+    let change = Change::Configure {
+        repository: anchor.clone(),
+        name: if name.is_empty() {
+            project.name
+        } else {
+            name.to_owned()
+        },
+        settings: project.settings,
+    };
+    match repositories.change(change) {
+        Ok(_) => imported.first = Some(anchor),
+        Err(problem) => imported.failed.push(problem),
+    }
+    imported
 }
 
 /// The path of a repository as said of the folder it is in.
