@@ -4175,5 +4175,6 @@
   "Close PR #{}?": "關閉 PR #{}？",
   "Reopen PR #{}?": "重新開啟 PR #{}？",
   "This will close the pull request on GitHub.": "這將關閉 GitHub 上的 PR。",
-  "This will reopen the pull request on GitHub.": "這將在 GitHub 上重新開啟 PR。"
+  "This will reopen the pull request on GitHub.": "這將在 GitHub 上重新開啟 PR。",
+  "Chat actions": "聊天操作"
 }

@@ -12,17 +12,22 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{AGENTS, Bot, ChatNotes, HomeChat, WorkerPart};
 
+use super::bot_chats::TAKEN_OFF;
+use super::confirm::{Choice, Confirmation, Line, listed};
 use super::project_icon::project_badge;
 use super::sidebar::badge_of;
-use super::{Backend, Workbench, now};
+use super::sidebar_menu::entry;
+use super::{Backend, Workbench, age, now};
 use crate::automations::Outcome;
 use crate::i18n::{tr, trf};
+use crate::layout::Id;
 use crate::status::{Status, session_file};
 
 /// How many workers of a chat are listed before "Show more": those that run, those that do not, and each step.
@@ -47,6 +52,9 @@ pub(super) struct ChatRow {
     /// Where its terminal reports, which tells its tab from the others.
     tab: Option<PathBuf>,
     status: Option<Status>,
+    /// The conversation of its agent, when the agent has told of it.
+    session: Option<String>,
+    unread: bool,
     /// When its agent last told of itself.
     at: Option<i64>,
     workers: Vec<WorkerRow>,
@@ -58,6 +66,61 @@ pub(super) struct WorkerRow {
     name: String,
     /// None: nothing runs there.
     status: Option<Status>,
+}
+
+/// A chat that its menu can delete.
+#[derive(Clone)]
+struct ChatGone {
+    folder: String,
+    name: String,
+    tab: Option<PathBuf>,
+    session: Option<String>,
+}
+
+/// The dots of a chat's row, shown under the mouse.
+fn chat_dots(
+    selector: String,
+    group: SharedString,
+    menu: impl Fn(PopupMenu) -> PopupMenu + 'static,
+) -> Div {
+    div()
+        .flex_none()
+        .opacity(0.)
+        .group_hover(group, |dots| dots.opacity(1.))
+        // A press here is not one of the row.
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(
+            Button::new(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .icon(IconName::Ellipsis)
+                .ghost()
+                .xsmall()
+                .tooltip(tr("Chat actions"))
+                .dropdown_menu(move |popup, _, _| menu(popup)),
+        )
+}
+
+/// What the menu of a chat's row offers, from its dots and from a right click.
+fn chat_menu(
+    workbench: &WeakEntity<Workbench>,
+    folder: &str,
+    origin: Origin,
+    tab: Option<PathBuf>,
+    gone: Option<&ChatGone>,
+    menu: PopupMenu,
+) -> PopupMenu {
+    let of = folder.to_owned();
+    let open = entry(workbench, "Open", move |this, window, cx| {
+        this.open_tree_chat(&of, origin, tab.as_deref(), window, cx);
+    });
+    let menu = menu.item(open.icon(IconName::ArrowUpRight));
+    let Some(gone) = gone.cloned() else {
+        return menu;
+    };
+    let delete = entry(workbench, "Delete chat", move |this, window, cx| {
+        this.ask_tree_chat_deletion(&gone, window, cx);
+    });
+    menu.separator().item(delete.icon(IconName::Trash))
 }
 
 /// A workspace that a chat of a bot has a worker in.
@@ -193,6 +256,8 @@ impl Workbench {
                 name: tr("Home Chat").to_owned(),
                 tab: None,
                 status: None,
+                session: None,
+                unread: false,
                 at: None,
                 workers: Vec::new(),
             },
@@ -230,6 +295,8 @@ impl Workbench {
             if is_home && chats[0].0.tab.is_none() {
                 let (chat, of) = &mut chats[0];
                 (chat.tab, chat.status, chat.at, *of) = (Some(file), tab.status, at, sessions);
+                chat.session = conversation.map(str::to_owned);
+                chat.unread = tab.unread;
                 continue;
             }
             let run = runs.iter().find(|(s, _)| sessions.contains(s));
@@ -250,6 +317,8 @@ impl Workbench {
                 name,
                 tab: Some(file),
                 status: tab.status,
+                session: conversation.map(str::to_owned),
+                unread: tab.unread,
                 at,
                 workers: Vec::new(),
             };
@@ -384,11 +453,6 @@ impl Workbench {
             chat.tab.as_deref().map_or_default(Path::to_string_lossy)
         );
         let open = self.bots.open_chats.contains(&key);
-        let (icon, kind) = match chat.origin {
-            Origin::Home => (IconName::House, tr("Home Chat")),
-            Origin::Automation => (IconName::CalendarClock, tr("Automation run")),
-            Origin::Side => (IconName::MessageSquare, tr("Side chat")),
-        };
         let fold = (!workers.is_empty()).then(|| {
             Self::fold_workers(
                 &key,
@@ -399,26 +463,188 @@ impl Workbench {
                 cx,
             )
         });
-        let (of, tab, origin) = (folder.to_owned(), chat.tab.clone(), chat.origin);
-        let selector = format!("tree-{folder}-{at}");
-        rows.push(
-            tree_row(selector, px(20.), cx)
-                .child(div().id("kind").child(Icon::new(icon).xsmall()).tooltip(
-                    move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(kind).build(window, cx)
-                    },
-                ))
-                .child(div().flex_1().min_w_0().truncate().child(chat.name.clone()))
-                .children(status_dot(chat.status, cx))
-                .children(fold)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_tree_chat(&of, origin, tab.as_deref(), window, cx);
-                }))
-                .into_any_element(),
-        );
+        rows.push(self.chat_line(folder, at, chat, &workers, open, fold, cx));
         if open {
             self.worker_rows(&key, &format!("{folder}-{at}"), &workers, rows, cx);
         }
+    }
+
+    /// The row of a chat: what it is and does, what waits for the owner in it, else when it last did something, and
+    /// its menu.
+    #[allow(clippy::too_many_arguments)]
+    fn chat_line(
+        &self,
+        folder: &str,
+        at: usize,
+        chat: &ChatRow,
+        workers: &[&WorkerRow],
+        open: bool,
+        fold: Option<Stateful<Div>>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let (icon, kind) = match chat.origin {
+            Origin::Home => (IconName::House, tr("Home Chat")),
+            Origin::Automation => (IconName::CalendarClock, tr("Automation run")),
+            Origin::Side => (IconName::MessageSquare, tr("Side chat")),
+        };
+        let live = chat
+            .status
+            .filter(|s| matches!(s, Status::Working | Status::Waiting | Status::Failed));
+        let glyph = div()
+            .id("kind")
+            .relative()
+            .flex_none()
+            .child(Icon::new(icon).xsmall().text_color(muted))
+            .children(status_dot(live, cx).map(|dot| {
+                let selector = format!("live-{folder}-{at}");
+                dot.debug_selector(move || selector)
+                    .absolute()
+                    .right(px(-3.))
+                    .bottom(px(-2.))
+            }))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(kind).build(window, cx)
+            });
+        // Unfolded, a worker's own line says that it waits.
+        let counted = |status| {
+            let held = workers.iter().filter(|w| !open && w.status == Some(status));
+            held.count()
+        };
+        let asks = usize::from(chat.status == Some(Status::Waiting)) + counted(Status::Waiting);
+        let running = counted(Status::Working);
+        let beside = if running > 0 {
+            Some(trf("{} running", &[&running.to_string()]))
+        } else if asks > 0 {
+            None
+        } else {
+            let since = chat.at.map(|at| now().cast_signed() - at);
+            since.map(|since| age(u64::try_from(since).unwrap_or_default()))
+        };
+        let badge = (asks > 0).then(|| {
+            let selector = format!("asks-{folder}-{at}-{asks}");
+            div()
+                .debug_selector(move || selector)
+                .flex_none()
+                .px_1()
+                .rounded_md()
+                .bg(theme.warning.opacity(0.15))
+                .text_color(theme.warning)
+                .text_size(px(10.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(asks.to_string())
+        });
+        let shown = chat.tab.as_deref().is_some_and(|file| {
+            let tab = self.tab().and_then(|tab| tab.status_file.as_deref());
+            tab == Some(file)
+        });
+        let (of, tab, origin) = (folder.to_owned(), chat.tab.clone(), chat.origin);
+        // The Home Chat that is listed is the living one, which stays.
+        let gone = (chat.origin != Origin::Home && chat.tab.is_some()).then(|| ChatGone {
+            folder: folder.to_owned(),
+            name: chat.name.clone(),
+            tab: tab.clone(),
+            session: chat.session.clone(),
+        });
+        let selector = format!("tree-{folder}-{at}");
+        let group = SharedString::from(selector.clone());
+        let workbench = cx.weak_entity();
+        let menu = {
+            let (of, tab) = (of.clone(), tab.clone());
+            move |menu: PopupMenu| {
+                chat_menu(&workbench, &of, origin, tab.clone(), gone.as_ref(), menu)
+            }
+        };
+        let dots = chat_dots(
+            format!("chat-menu-{folder}-{at}"),
+            group.clone(),
+            menu.clone(),
+        );
+        tree_row(selector, px(20.), cx)
+            .group(group)
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+            .child(glyph)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .when(chat.unread || shown, |name| {
+                        name.font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .child(chat.name.clone()),
+            )
+            .children(beside.map(|beside| div().flex_none().text_color(muted).child(beside)))
+            .children(badge)
+            .child(dots)
+            .children(fold)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_tree_chat(&of, origin, tab.as_deref(), window, cx);
+            }))
+            .context_menu(move |popup, _, _| menu(popup))
+            .into_any_element()
+    }
+
+    /// Ask before a chat of the list of bots is deleted.
+    fn ask_tree_chat_deletion(
+        &mut self,
+        gone: &ChatGone,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.prefs.confirmations.chats {
+            self.delete_tree_chat(gone, window, cx);
+            return;
+        }
+        let Some(bot) = self.bots.list.iter().find(|bot| bot.folder == gone.folder) else {
+            return;
+        };
+        let mut lines = vec![
+            Line::Heading(gone.name.clone()),
+            Line::Text(trf(TAKEN_OFF, &[&bot.name])),
+        ];
+        let panes = self.panes_of_status(gone.tab.as_deref());
+        lines.extend(listed(
+            "Running programs that will be stopped: {}",
+            &self.running_in(&panes, cx),
+        ));
+        let gone = gone.clone();
+        let delete = Choice::new("delete-chat", "Delete", true, move |this, window, cx| {
+            this.delete_tree_chat(&gone, window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Delete this chat?").to_owned();
+        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx)
+            .skippable("confirmations.chats");
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// The panes of the tab whose agent reports in `file`.
+    fn panes_of_status(&self, file: Option<&Path>) -> Vec<Id> {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs.find(|tab| file.is_some() && tab.status_file.as_deref() == file);
+        tab.map_or_default(|tab| tab.layout.panes())
+    }
+
+    fn delete_tree_chat(&mut self, gone: &ChatGone, window: &mut Window, cx: &mut Context<Self>) {
+        let bot = self.bots.list.iter().find(|bot| bot.folder == gone.folder);
+        let Some(home) = bot.map(|bot| bot.home.clone()) else {
+            return;
+        };
+        let kept = gone
+            .session
+            .as_deref()
+            .map(|id| ChatNotes::remove(&home, id));
+        if let Some(Err(error)) = kept {
+            self.sidebar.report(format!("chats.toml: {error}"));
+            return;
+        }
+        let panes = self.panes_of_status(gone.tab.as_deref());
+        self.close_panes(&panes, window, cx);
+        self.read_bot_page(cx);
+        self.follow_bot_rows(cx);
+        cx.notify();
     }
 
     /// The workspaces of a chat that is unfolded, as many as "Show more" asked for.
@@ -764,6 +990,8 @@ mod tests {
             name: String::new(),
             tab: None,
             status: None,
+            session: None,
+            unread: false,
             at: Some(0),
             workers: Vec::new(),
         };

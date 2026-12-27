@@ -22,7 +22,7 @@ use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 use crate::status::session_file;
 
-const TAKEN_OFF: &str = "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.";
+pub(super) const TAKEN_OFF: &str = "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.";
 
 impl Workbench {
     /// The row of a chat with its menu; one that has said nothing has no record to name or delete.

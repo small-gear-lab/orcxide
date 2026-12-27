@@ -4174,5 +4174,6 @@
   "Close PR #{}?": "PR #{} を閉じますか？",
   "Reopen PR #{}?": "PR #{} を再度開きますか？",
   "This will close the pull request on GitHub.": "これにより、GitHub 上の PR が閉じられます。",
-  "This will reopen the pull request on GitHub.": "これにより、GitHub 上の PR が再オープンされます。"
+  "This will reopen the pull request on GitHub.": "これにより、GitHub 上の PR が再オープンされます。",
+  "Chat actions": "チャットの操作"
 }

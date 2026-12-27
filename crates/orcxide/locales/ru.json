@@ -4175,5 +4175,6 @@
   "Close PR #{}?": "Закрыть PR #{}?",
   "Reopen PR #{}?": "Снова открыть PR #{}?",
   "This will close the pull request on GitHub.": "Пул-реквест на GitHub будет закрыт.",
-  "This will reopen the pull request on GitHub.": "Пул-реквест на GitHub будет открыт снова."
+  "This will reopen the pull request on GitHub.": "Пул-реквест на GitHub будет открыт снова.",
+  "Chat actions": "Действия с чатом"
 }

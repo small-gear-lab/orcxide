@@ -11346,6 +11346,27 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
     press("tree-scout-0", cx);
     assert_eq!(active_path(&view, cx), Some(scout.home));
 
+    // A side chat can be deleted from its menu, and the Home Chat, which goes on, cannot.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let bot = workbench.bots.list[0].clone();
+            assert!(workbench.start_bot_chat(&bot, None, window, cx));
+            workbench.follow_bot_rows(cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    let tabs = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().tabs.len())
+    };
+    let before = tabs(cx);
+    press("chat-menu-scout-1", cx);
+    // Open and Delete chat, with a line between them.
+    cx.simulate_keystrokes("down down enter");
+    press("delete-chat", cx);
+    assert_eq!(tabs(cx), before - 1);
+    assert!(cx.debug_bounds("tree-scout-1").is_none());
+
     // The whole list of a bot folds, and stays so.
     press("fold-scout", cx);
     assert!(cx.debug_bounds("tree-scout-0").is_none());
