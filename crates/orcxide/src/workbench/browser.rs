@@ -570,6 +570,16 @@ fn fit(page: &mut Session, at: &At<'_>) -> Result<u16, String> {
     Ok(percent)
 }
 
+/// What a page is told as it loads is told before a reload that comes ahead of the rest.
+fn before_reload(page: &mut Session, at: &At<'_>) -> Result<(), String> {
+    let screen = at.viewports.borrow().get(&page.shown()).copied();
+    if screen.is_some_and(|screen| screen.mobile) {
+        page.identity(true)?;
+        page.touch(true)?;
+    }
+    Ok(())
+}
+
 /// Give the tab that was turned to its size, and bring it to the front: one behind draws no picture.
 fn make_ready(page: &mut Session, at: &At<'_>) -> Result<(), String> {
     fit(page, at)?;
@@ -742,6 +752,7 @@ fn ask(
     // A page held by a dialog that nothing listened to answers nothing else.
     let reloading = asked.first() == Some(&Ask::Reload);
     if reloading {
+        before_reload(&mut page, at)?;
         page.call("Page.reload", &serde_json::json!({}))?;
     }
     make_ready(&mut page, at)?;
@@ -1775,7 +1786,7 @@ mod tests {
         Ask, At, Browser, Came, Listening, RefCell, carry_out, heading, in_order, page_key, queue,
         tab_title,
     };
-    use super::{Display, Scheme, Step, display};
+    use super::{Display, Scheme, Step, before_reload, display};
     use crate::browser::tests::stand_in;
     use crate::browser::viewport::preset;
     use crate::browser::{BrowserTab, Key, Session};
@@ -1924,6 +1935,35 @@ mod tests {
         assert_eq!(asked[7]["params"]["enabled"], false);
         assert_eq!(asked[8]["params"]["userAgent"], "");
         assert_eq!(asked[10]["params"]["width"], 900.0);
+        std::fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn a_phone_is_told_before_the_page_is_loaded_again() {
+        let none = serde_json::json!({});
+        let version = serde_json::json!({ "product": "Chrome/153.0.1.2" });
+        let (profile, browser) = stand_in("reload-phone", vec![version, none.clone(), none]);
+        let listening = Listening::default();
+        let viewports = RefCell::default();
+        let at = At {
+            size: (900, 600),
+            profile: &profile,
+            listening: &listening,
+            zoom: 100,
+            home: "",
+            scheme: Scheme::Light,
+            viewports: &viewports,
+        };
+        let mut page = Session::connect(&profile).expect("connect");
+        // A tab that fills the view is told nothing.
+        before_reload(&mut page, &at).expect("none");
+        let phone = preset("mobile-m").expect("preset");
+        viewports.borrow_mut().insert(page.shown(), phone);
+        before_reload(&mut page, &at).expect("phone");
+
+        let asked = browser.join().expect("asked");
+        assert_eq!(asked[1]["method"], "Emulation.setUserAgentOverride");
+        assert_eq!(asked[2]["params"]["enabled"], true);
         std::fs::remove_dir_all(&profile).expect("remove");
     }
 
