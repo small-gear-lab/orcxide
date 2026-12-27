@@ -598,6 +598,13 @@ impl Session {
             .map_or_else(Vec::new, running::foreground_programs)
     }
 
+    /// The arguments of each program that may be reading what is typed: none when a shell is, or it cannot be told.
+    #[must_use]
+    pub fn reading_programs(&self) -> Vec<Vec<String>> {
+        self.process()
+            .map_or_else(Vec::new, running::reading_programs)
+    }
+
     /// Where the program that was started is now, to start another one beside it, and to find the files it names.
     /// A process that the daemon runs for us is on this machine too.
     #[cfg(target_os = "linux")]

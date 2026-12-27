@@ -393,3 +393,14 @@ fn no_picture_is_taken_by_a_process_that_was_started_without_them() {
     assert_eq!(session.snapshot().pictures.len(), 0);
     assert_eq!(session.snapshot().row_text(0), "text");
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_shell_that_waits_is_what_reads_whatever_was_left_in_its_group() {
+    // What a script started stays in its group, and so beside the shell that takes its place.
+    let script = "sleep 30 & HISTFILE=/dev/null PS1='left> ' exec bash --norc --noprofile -i";
+    let session = waiting(script, "left>");
+    let left = |programs: Vec<Vec<String>>| programs.iter().any(|words| words[0] == "sleep");
+    assert!(left(session.foreground_programs()));
+    assert_eq!(session.reading_programs(), Vec::<Vec<String>>::new());
+}

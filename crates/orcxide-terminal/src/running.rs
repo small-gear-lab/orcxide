@@ -79,6 +79,31 @@ pub const fn foreground_programs(_root: u32) -> Vec<Vec<String>> {
     Vec::new()
 }
 
+/// The arguments of the programs that may be reading what is typed into the terminal whose first process is `root`:
+/// those of the job in front. None when a shell that takes commands leads that job: it is what reads, whatever it
+/// left running beside itself.
+#[cfg(target_os = "linux")]
+#[must_use]
+pub fn reading_programs(root: u32) -> Vec<Vec<String>> {
+    let shell_reads = Process::read(root).is_some_and(|first| {
+        u32::try_from(first.front).is_ok_and(|front| front == first.group)
+            && SHELLS.contains(&first.name.as_str())
+            && waits(root)
+    });
+    if shell_reads {
+        Vec::new()
+    } else {
+        foreground_programs(root)
+    }
+}
+
+/// Not told on this platform.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub const fn reading_programs(_root: u32) -> Vec<Vec<String>> {
+    Vec::new()
+}
+
 #[cfg(target_os = "linux")]
 fn words(id: u32) -> Option<Vec<String>> {
     let line = std::fs::read(format!("/proc/{id}/cmdline")).ok()?;
