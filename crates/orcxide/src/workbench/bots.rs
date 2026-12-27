@@ -32,7 +32,7 @@ use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
 use super::sections::Section;
-use super::sidebar::{Question, avatar, small};
+use super::sidebar::{Question, small};
 use super::sidebar_menu::entry;
 use crate::automations::Store;
 use crate::cli::automation::store;
@@ -927,20 +927,31 @@ impl Workbench {
     pub(super) fn bot_row(&self, number: usize, bot: &Bot, cx: &Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let shown = self.workspace().path.as_ref() == Some(&bot.home);
-        let status = self.agent_status(&bot.home);
         let folder = bot.folder.clone();
         let (menued, workbench) = (bot.folder.clone(), cx.weak_entity());
+        let group = SharedString::from(format!("bot-row-{number}"));
+        let fold = self.tree_fold(bot, &group, cx);
+        let folds = fold.is_some();
+        let end = self.bot_row_end(bot, cx);
+        // Hovered, the arrow takes the place of the time; the count of what waits stays.
+        let counted = self
+            .bots
+            .facts
+            .get(&bot.folder)
+            .is_some_and(|facts| facts.needing() > 0);
         let row = div()
             .id(("bot", number))
             .debug_selector(move || format!("bot-{number}"))
+            .group(group.clone())
             .flex()
             .flex_none()
             .items_center()
             .gap_2()
-            .min_h(px(32.))
-            .py_0p5()
+            .min_h(px(48.))
+            .py(px(5.))
             .mx_2()
-            .px_2()
+            .pl(px(5.))
+            .pr_2p5()
             .rounded_lg()
             .cursor_pointer()
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
@@ -953,37 +964,54 @@ impl Workbench {
                 this.click_bot(&folder, event.modifiers(), window, cx);
             }))
             .when(bot.settings.paused, |row| row.opacity(0.6))
-            .child(self.tree_fold(bot, cx))
-            .child(avatar(bot))
+            .child(self.bot_picture(bot, cx))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .child(
                         div()
-                            .truncate()
-                            .when(self.is_unread(&bot.home), |name| {
-                                name.font_weight(FontWeight::BOLD)
-                            })
-                            .child(bot.name.clone()),
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .when(self.is_unread(&bot.home), |name| {
+                                        name.font_weight(FontWeight::BOLD)
+                                    })
+                                    .child(bot.name.clone()),
+                            )
+                            .when(bot.settings.muted, |line| {
+                                let folder = bot.folder.clone();
+                                line.child(
+                                    div()
+                                        .debug_selector(move || format!("muted-{folder}"))
+                                        .flex_none()
+                                        .text_color(muted)
+                                        .child(Icon::new(IconName::BellOff).size_3()),
+                                )
+                            }),
                     )
                     .children(self.bot_line(bot, cx)),
             )
-            .when(bot.settings.paused, |row| {
-                let folder = bot.folder.clone();
-                row.child(
-                    div()
-                        .debug_selector(move || format!("paused-{folder}"))
-                        .flex_none()
-                        .text_color(muted)
-                        .child(Icon::new(IconName::Pause).size_3p5()),
-                )
-            })
-            .children(self.limit_mark(bot, cx))
-            .children(status.map(|status| crate::look::status_icon(status, cx)))
-            .children(
-                self.age_of(&bot.home)
-                    .map(|age| div().text_xs().text_color(muted).child(age)),
+            .child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .min_w(px(14.))
+                    .children(end.map(|end| {
+                        div()
+                            .when(folds && !counted, |end| {
+                                end.group_hover(group.clone(), |end| end.opacity(0.))
+                            })
+                            .child(end)
+                    }))
+                    .children(fold),
             )
             .context_menu(move |menu, window, cx| {
                 if Self::picked_with(&workbench, &menued, cx) {

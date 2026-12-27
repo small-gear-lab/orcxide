@@ -3287,8 +3287,6 @@
   "Save your changes before restarting orcxide.": "请先保存更改，再重新启动 orcxide。",
   "Replying": "正在回复",
   "{} working": "{} 个正在工作",
-  "Continues at {}": "{} 继续",
-  "Hit limit · resets {}": "已达上限 · {} 重置",
   "Waiting for {} · until {}": "正在等待 {} · 直到 {}",
   "Usage limit reached · Resumes {}": "已达用量上限 · {} 恢复",
   "Usage limit reached · Resets {}": "已达用量上限 · {} 重置",
@@ -4103,5 +4101,9 @@
   "Describe a look…": "描述外观…",
   "Use this picture": "使用此图片",
   "Throw away the generated picture?": "丢弃生成的图片？",
-  "The picture that was made is lost.": "生成的图片将丢失。"
+  "The picture that was made is lost.": "生成的图片将丢失。",
+  "Waiting on {} events": "正在等待 {} 个事件",
+  "Resumes {}": "{} 恢复",
+  "Resets {}": "{} 重置",
+  "Usage limit reached": "已达用量上限"
 }

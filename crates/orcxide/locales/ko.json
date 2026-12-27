@@ -3287,8 +3287,6 @@
   "Save your changes before restarting orcxide.": "orcxide를 다시 시작하기 전에 변경 사항을 저장하세요.",
   "Replying": "답변 중",
   "{} working": "{}개 작업 중",
-  "Continues at {}": "{}에 계속",
-  "Hit limit · resets {}": "한도 도달 · {}에 재설정",
   "Waiting for {} · until {}": "{} 대기 중 · {}까지",
   "Usage limit reached · Resumes {}": "사용 한도 도달 · {}에 재개",
   "Usage limit reached · Resets {}": "사용 한도 도달 · {}에 재설정",
@@ -4103,5 +4101,9 @@
   "Describe a look…": "모습을 설명하세요…",
   "Use this picture": "이 사진 사용",
   "Throw away the generated picture?": "생성한 사진을 버릴까요?",
-  "The picture that was made is lost.": "만든 사진은 사라집니다."
+  "The picture that was made is lost.": "만든 사진은 사라집니다.",
+  "Waiting on {} events": "이벤트 {}개 대기 중",
+  "Resumes {}": "{}에 재개",
+  "Resets {}": "{}에 초기화",
+  "Usage limit reached": "사용량 한도에 도달함"
 }

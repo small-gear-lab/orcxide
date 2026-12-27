@@ -3287,8 +3287,6 @@
   "Save your changes before restarting orcxide.": "orcxide'i yeniden başlatmadan önce değişikliklerinizi kaydedin.",
   "Replying": "Yanıtlıyor",
   "{} working": "{} çalışıyor",
-  "Continues at {}": "{} saatinde devam eder",
-  "Hit limit · resets {}": "Sınıra ulaşıldı · {} sıfırlanır",
   "Waiting for {} · until {}": "{} bekleniyor · {} kadar",
   "Usage limit reached · Resumes {}": "Kullanım sınırına ulaşıldı · {} devam eder",
   "Usage limit reached · Resets {}": "Kullanım sınırına ulaşıldı · {} sıfırlanır",
@@ -4103,5 +4101,9 @@
   "Describe a look…": "Bir görünüm tarif edin…",
   "Use this picture": "Bu görseli kullan",
   "Throw away the generated picture?": "Oluşturulan görsel atılsın mı?",
-  "The picture that was made is lost.": "Oluşturulan görsel kaybolur."
+  "The picture that was made is lost.": "Oluşturulan görsel kaybolur.",
+  "Waiting on {} events": "{} olay bekleniyor",
+  "Resumes {}": "{} devam eder",
+  "Resets {}": "{} sıfırlanır",
+  "Usage limit reached": "Kullanım sınırına ulaşıldı"
 }

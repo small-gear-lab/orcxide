@@ -13,19 +13,19 @@
 use std::collections::HashMap;
 use std::time::UNIX_EPOCH;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::hover_card::HoverCard;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{Bot, soul_description};
 
-use super::sidebar::avatar;
+use super::sidebar::{avatar, avatar_of};
 use super::{Workbench, age, now};
-use crate::automations::Schedule;
 use crate::i18n::{tr, trf};
 use crate::said::Said;
 use crate::status::Status;
@@ -43,8 +43,8 @@ pub(super) struct Facts {
     pub(super) working_workers: usize,
     /// What one of its chats replied last, and when.
     pub(super) said: Option<(String, i64)>,
-    /// The automation of it that runs next, and when.
-    pub(super) next: Option<(String, i64)>,
+    /// What it waits for once, each with its deadline, the soonest first.
+    pub(super) waits: Vec<(String, i64)>,
     pub(super) purpose: Option<String>,
     /// When the usage limit that stopped a chat resets, and whether the chat then goes on by itself.
     pub(super) limit: Option<(i64, bool)>,
@@ -56,14 +56,14 @@ pub(super) enum Kind {
     Paused,
     NeedsYou,
     Working,
-    Limit,
     Said,
     Wait,
     Purpose,
 }
 
 impl Facts {
-    /// What needs the owner first, then what works, then a limit, the last words and the next run.
+    /// Paused, else what one of its chats asks, what works, the last words, and only then what it waits for. What
+    /// needs the owner elsewhere and a usage limit stand in their own marks of the row.
     pub(super) fn line(&self, now: i64) -> Option<(Kind, String)> {
         let line = |kind, text: String| Some((kind, text));
         if self.paused {
@@ -72,11 +72,6 @@ impl Facts {
         if let Some(asked) = &self.asks {
             return line(Kind::NeedsYou, asked.clone());
         }
-        match self.need_you {
-            0 => {}
-            1 => return line(Kind::NeedsYou, tr("1 needs you").to_owned()),
-            n => return line(Kind::NeedsYou, trf("{} need you", &[&n.to_string()])),
-        }
         if let Some(doing) = &self.replying {
             return line(Kind::Working, doing.clone());
         }
@@ -84,22 +79,27 @@ impl Facts {
             let n = self.working_workers.to_string();
             return line(Kind::Working, trf("{} working", &[&n]));
         }
-        if let Some((at, goes_on)) = self.limit.filter(|&(at, _)| at > now) {
-            let template = if goes_on {
-                "Continues at {}"
-            } else {
-                "Hit limit · resets {}"
-            };
-            return line(Kind::Limit, trf(template, &[&clock(at, now)]));
-        }
         if let Some((text, _)) = &self.said {
             return line(Kind::Said, text.clone());
         }
-        if let Some((name, at)) = &self.next {
-            let words = trf("Waiting for {} · until {}", &[name, &clock(*at, now)]);
+        // A deadline that has passed is the end of the wait.
+        let mut waits = self.waits.iter().filter(|(_, by)| *by > now);
+        if let Some((name, by)) = waits.next() {
+            let words = match waits.count() {
+                0 => trf("Waiting for {} · until {}", &[name, &clock(*by, now)]),
+                more => trf("Waiting on {} events", &[&(more + 1).to_string()]),
+            };
             return line(Kind::Wait, words);
         }
         self.purpose.clone().map(|text| (Kind::Purpose, text))
+    }
+
+    /// How many things wait for the owner: the number at the end of the row.
+    pub(super) fn needing(&self) -> usize {
+        if self.paused {
+            return 0;
+        }
+        self.need_you + usize::from(self.asks.is_some())
     }
 
     /// Where it stands among the faces of a folded section: the lower, the sooner.
@@ -136,8 +136,6 @@ fn clock(at: i64, now: i64) -> String {
 impl Workbench {
     /// Look again at what the rows of the bots say; true when one of them says something else.
     pub(super) fn read_bot_rows(&mut self) -> bool {
-        let now = now().cast_signed();
-        let zone = TimeZone::system();
         let automations = self.bots.automations.as_ref();
         let automations = automations.and_then(|store| store.automations().ok());
         let facts: HashMap<String, Facts> = self
@@ -145,21 +143,14 @@ impl Workbench {
             .list
             .iter()
             .map(|bot| {
-                let next = automations
+                let mut waits: Vec<(String, i64)> = automations
                     .iter()
                     .flatten()
-                    .filter(|a| {
-                        a.directory == bot.home && !a.paused && (a.on.is_none() || a.once.is_some())
-                    })
-                    .filter_map(|a| {
-                        if let Some(due) = a.wait_due() {
-                            return Some((a.name.clone(), due));
-                        }
-                        let schedule = Schedule::parse(&a.schedule).ok()?;
-                        Some((a.name.clone(), schedule.next(now, &zone)?))
-                    })
-                    .min_by_key(|(_, at)| *at);
-                (bot.folder.clone(), self.facts_of(bot, next))
+                    .filter(|a| a.directory == bot.home && !a.paused)
+                    .filter_map(|a| Some((a.name.clone(), a.wait_due()?)))
+                    .collect();
+                waits.sort_by_key(|(_, by)| *by);
+                (bot.folder.clone(), self.facts_of(bot, waits))
             })
             .collect();
         let changed = facts != self.bots.facts;
@@ -167,11 +158,11 @@ impl Workbench {
         self.read_bot_trees() || changed
     }
 
-    fn facts_of(&self, bot: &Bot, next: Option<(String, i64)>) -> Facts {
+    fn facts_of(&self, bot: &Bot, waits: Vec<(String, i64)>) -> Facts {
         let mut facts = Facts {
             paused: bot.settings.paused,
             need_you: self.need_you(&bot.folder),
-            next,
+            waits,
             ..Facts::default()
         };
         let tabs = self
@@ -218,7 +209,7 @@ impl Workbench {
                 }
             }
         }
-        if facts.said.is_none() && facts.next.is_none() {
+        if facts.said.is_none() && facts.waits.is_empty() {
             let soul = std::fs::read_to_string(bot.home.join("SOUL.md")).ok();
             facts.purpose = soul.and_then(|soul| soul_description(&soul));
         }
@@ -229,17 +220,19 @@ impl Workbench {
         self.bots.facts.get(folder).cloned().unwrap_or_default()
     }
 
-    /// The second line of the row of a bot, and its mark of a usage limit.
+    /// The second line of the row of a bot.
     pub(super) fn bot_line(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
         let facts = self.facts_for(&bot.folder);
         let (kind, text) = facts.line(now().cast_signed())?;
         let theme = cx.theme();
-        let color = match kind {
-            Kind::NeedsYou => theme.warning,
-            _ => theme.muted_foreground,
+        let color = if self.is_unread(&bot.home) {
+            theme.foreground
+        } else {
+            theme.muted_foreground
         };
         let folder = bot.folder.clone();
         let selector = match kind {
+            Kind::Paused => format!("paused-{folder}"),
             Kind::NeedsYou => format!("needs-{folder}"),
             _ => format!("line-{folder}"),
         };
@@ -254,27 +247,140 @@ impl Workbench {
         )
     }
 
-    /// A mark that a chat of the bot is stopped on its usage limit.
-    pub(super) fn limit_mark(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
-        let now = now().cast_signed();
-        let (at, goes_on) = self.facts_for(&bot.folder).limit.filter(|l| l.0 > now)?;
-        let template = if goes_on {
-            "Usage limit reached · Resumes {}"
+    /// What stands at the end of the row: how many things wait for the owner, else how long ago it did something.
+    pub(super) fn bot_row_end(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
+        let facts = self.facts_for(&bot.folder);
+        let theme = cx.theme();
+        let count = facts.needing();
+        if count > 0 {
+            let folder = bot.folder.clone();
+            let shown = if count > 999 {
+                "999+".to_owned()
+            } else {
+                count.to_string()
+            };
+            return Some(
+                div()
+                    .debug_selector(move || format!("needing-{folder}-{count}"))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .h_4()
+                    .min_w_5()
+                    .px_1p5()
+                    .rounded_md()
+                    .bg(theme.warning.opacity(0.15))
+                    .text_color(theme.warning)
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(shown)
+                    .into_any_element(),
+            );
+        }
+        if facts.paused {
+            return None;
+        }
+        let ago = if facts.replying.is_some() {
+            age(0)
         } else {
-            "Usage limit reached · Resets {}"
+            let (_, at) = facts.said.as_ref()?;
+            age(u64::try_from(now().cast_signed() - at).unwrap_or_default())
         };
-        let tip = SharedString::from(trf(template, &[&clock(at, now)]));
-        let folder = bot.folder.clone();
         Some(
             div()
-                .id(SharedString::from(format!("limit-{folder}")))
-                .debug_selector(move || format!("limit-{folder}"))
                 .flex_none()
-                .text_color(cx.theme().warning)
-                .child(gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Clock).size_3p5())
-                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(ago)
                 .into_any_element(),
         )
+    }
+
+    /// The picture of the bot in its row, with the mark of its state on the corner.
+    pub(super) fn bot_picture(&self, bot: &Bot, cx: &Context<Self>) -> Div {
+        let facts = self.facts_for(&bot.folder);
+        div()
+            .relative()
+            .flex_none()
+            .child(avatar_of(bot, px(32.)))
+            .children(self.corner_mark(bot, &facts, cx))
+    }
+
+    /// What needs the owner first, then what works; a stop on a usage limit where neither does; a moon over a bot
+    /// that sleeps, and a grey dot over one that is paused.
+    fn corner_mark(&self, bot: &Bot, facts: &Facts, cx: &Context<Self>) -> Option<AnyElement> {
+        let theme = cx.theme();
+        let folder = bot.folder.clone();
+        let mark = |name: &str| {
+            let selector = format!("{name}-{folder}");
+            div()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .absolute()
+                .right(px(-4.))
+                .bottom(px(-4.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .bg(theme.sidebar)
+        };
+        let status = self.agent_status(&bot.home);
+        let waiting = facts.needing() > 0 || status == Some(Status::Waiting);
+        let working = facts.replying.is_some()
+            || facts.working_workers > 0
+            || status == Some(Status::Working);
+        if !facts.paused && waiting {
+            let icon = crate::look::status_icon(Status::Waiting, cx);
+            return Some(mark("asking").size_4().child(icon).into_any_element());
+        }
+        if !facts.paused && working {
+            let icon = crate::look::status_icon(Status::Working, cx);
+            return Some(mark("working").size_4().child(icon).into_any_element());
+        }
+        let now = now().cast_signed();
+        if let Some((at, goes_on)) = facts.limit.filter(|l| !facts.paused && l.0 > now) {
+            let detail = if goes_on { "Resumes {}" } else { "Resets {}" };
+            let detail = SharedString::from(trf(detail, &[&clock(at, now)]));
+            let gauge = Icon::new(IconName::Gauge)
+                .size_3()
+                .text_color(theme.background);
+            return Some(
+                mark("limit")
+                    .size_4()
+                    .bg(theme.warning)
+                    .child(gauge)
+                    .tooltip(move |window, cx| {
+                        let detail = detail.clone();
+                        Tooltip::element(move |_, _| {
+                            div()
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(tr("Usage limit reached")),
+                                )
+                                .child(detail.clone())
+                        })
+                        .build(window, cx)
+                    })
+                    .into_any_element(),
+            );
+        }
+        let open = self
+            .workspaces
+            .iter()
+            .any(|w| w.path.as_ref() == Some(&bot.home) && !w.tabs.is_empty());
+        if !open {
+            let moon = Icon::new(IconName::Moon)
+                .size_3()
+                .text_color(theme.muted_foreground);
+            return Some(mark("asleep").size_4().child(moon).into_any_element());
+        }
+        facts.paused.then(|| {
+            let dot = div().size_2().rounded_full().bg(theme.muted_foreground);
+            mark("off").size_3().child(dot).into_any_element()
+        })
     }
 
     /// `row`, with the card that shows over it: who the bot is, what it does, and what needs the owner.
@@ -287,13 +393,19 @@ impl Workbench {
     ) -> impl IntoElement {
         let facts = self.facts_for(&bot.folder);
         let now = now().cast_signed();
-        let state = if facts.paused {
-            tr("Paused").to_owned()
-        } else {
-            match facts.line(now) {
-                Some((Kind::NeedsYou | Kind::Working | Kind::Limit | Kind::Wait, text)) => text,
-                _ => tr("Idle").to_owned(),
+        let limit = facts.limit.filter(|l| l.0 > now);
+        let state = match (facts.line(now), limit) {
+            (Some((Kind::Paused | Kind::NeedsYou | Kind::Working, text)), _) => text,
+            (_, Some((at, goes_on))) => {
+                let template = if goes_on {
+                    "Usage limit reached · Resumes {}"
+                } else {
+                    "Usage limit reached · Resets {}"
+                };
+                trf(template, &[&clock(at, now)])
             }
+            (Some((Kind::Wait, text)), _) => text,
+            _ => tr("Idle").to_owned(),
         };
         let latest = facts.said.as_ref().map(|(text, at)| {
             let since = u64::try_from(now - at).unwrap_or_default();
@@ -439,7 +551,7 @@ mod tests {
         let now = 1_000_000;
         let mut facts = Facts {
             said: Some(("Done.".to_owned(), now)),
-            next: Some(("digest".to_owned(), now + 60)),
+            waits: vec![("digest".to_owned(), now + 60)],
             purpose: Some("Watches the build".to_owned()),
             ..Facts::default()
         };
@@ -447,16 +559,16 @@ mod tests {
         assert_eq!(kind(&facts), Some(Kind::Said));
         facts.said = None;
         assert_eq!(kind(&facts), Some(Kind::Wait));
-        facts.next = None;
+        let words = |facts: &Facts| facts.line(now).map(|(_, words)| words);
+        facts.waits.push(("review".to_owned(), now + 90));
+        assert_eq!(words(&facts).as_deref(), Some("Waiting on 2 events"));
+        // A deadline that has passed is no wait.
+        facts.waits = vec![("digest".to_owned(), now)];
         assert_eq!(kind(&facts), Some(Kind::Purpose));
-        facts.limit = Some((now + 60, true));
-        let (limit, words) = facts.line(now).expect("a line");
-        assert_eq!(limit, Kind::Limit);
-        assert!(words.starts_with("Continues at "), "{words}");
-        // A reset that is past is no stop.
-        facts.limit = Some((now - 1, false));
+        // What needs the owner elsewhere is counted at the end of the row, not said in its second line.
+        facts.need_you = 2;
         assert_eq!(kind(&facts), Some(Kind::Purpose));
-        facts.limit = Some((now + 60, false));
+        assert_eq!(facts.needing(), 2);
         facts.working_workers = 2;
         assert_eq!(
             facts.line(now),
@@ -467,17 +579,14 @@ mod tests {
             facts.line(now),
             Some((Kind::Working, "Replying".to_owned()))
         );
-        facts.need_you = 2;
-        assert_eq!(
-            facts.line(now),
-            Some((Kind::NeedsYou, "2 need you".to_owned()))
-        );
         facts.asks = Some("Which branch?".to_owned());
         assert_eq!(
             facts.line(now),
             Some((Kind::NeedsYou, "Which branch?".to_owned()))
         );
+        assert_eq!(facts.needing(), 3);
         facts.paused = true;
+        assert_eq!(facts.needing(), 0);
         assert_eq!(kind(&facts), Some(Kind::Paused));
     }
 }

@@ -1644,13 +1644,22 @@ pub(super) fn badge_of(name: &str, letters: String) -> Div {
 
 /// The picture of a bot, or else the badge of its name.
 pub(super) fn avatar(bot: &orcxide_core::Bot) -> Div {
+    avatar_of(bot, px(16.))
+}
+
+/// [`avatar`] as large as `size`.
+pub(super) fn avatar_of(bot: &orcxide_core::Bot, size: Pixels) -> Div {
+    let large = size > px(16.);
     let Some(picture) = bot.picture.clone() else {
-        return badge(&bot.name);
+        return badge(&bot.name)
+            .size(size)
+            .when(large, |badge| badge.text_sm().rounded_md());
     };
     div()
-        .size_4()
+        .size(size)
         .flex_none()
         .rounded_sm()
+        .when(large, Styled::rounded_md)
         .overflow_hidden()
         .child(img(picture).size_full().object_fit(ObjectFit::Cover))
 }

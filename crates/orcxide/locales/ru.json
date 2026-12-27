@@ -3287,8 +3287,6 @@
   "Save your changes before restarting orcxide.": "Сохраните изменения перед перезапуском orcxide.",
   "Replying": "Отвечает",
   "{} working": "Работают: {}",
-  "Continues at {}": "Продолжит в {}",
-  "Hit limit · resets {}": "Лимит исчерпан · сброс {}",
   "Waiting for {} · until {}": "Ждёт {} · до {}",
   "Usage limit reached · Resumes {}": "Достигнут лимит использования · Возобновит {}",
   "Usage limit reached · Resets {}": "Достигнут лимит использования · Сброс {}",
@@ -4103,5 +4101,9 @@
   "Describe a look…": "Опишите внешний вид…",
   "Use this picture": "Использовать это изображение",
   "Throw away the generated picture?": "Удалить созданное изображение?",
-  "The picture that was made is lost.": "Созданное изображение будет потеряно."
+  "The picture that was made is lost.": "Созданное изображение будет потеряно.",
+  "Waiting on {} events": "Ожидает событий: {}",
+  "Resumes {}": "Возобновится {}",
+  "Resets {}": "Сбросится {}",
+  "Usage limit reached": "Достигнут лимит использования"
 }

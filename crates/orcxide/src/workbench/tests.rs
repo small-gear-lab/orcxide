@@ -6828,7 +6828,7 @@ fn what_needs_the_owner_shows_on_the_bot_and_the_answer_reaches_it(cx: &mut Test
     ask("Ship it", Some(chat));
     cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
     cx.run_until_parked();
-    assert!(cx.debug_bounds("needs-scout").is_some(), "the row");
+    assert!(cx.debug_bounds("needing-scout-1").is_some(), "the row");
     press("bot-banner", cx);
     press("item-1", cx);
     press("option-0-0", cx);
@@ -6838,7 +6838,7 @@ fn what_needs_the_owner_shows_on_the_bot_and_the_answer_reaches_it(cx: &mut Test
     // Given to that chat: no other one is started.
     assert_eq!(items[0].owed, Vec::<String>::new());
     assert_eq!(shape(&view, cx), (vec![1], 0));
-    assert!(cx.debug_bounds("needs-scout").is_none());
+    assert!(cx.debug_bounds("needing-scout-1").is_none());
 
     // The chat that asked is gone: the Home Chat is told, which is the open one.
     ask("Tag it", Some(root.join("status/gone")));

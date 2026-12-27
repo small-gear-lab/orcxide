@@ -264,10 +264,17 @@ impl Workbench {
     }
 
     /// What folds the list under a bot, with how many workspaces are in it.
-    pub(super) fn tree_fold(&self, bot: &Bot, cx: &Context<Self>) -> Stateful<Div> {
+    pub(super) fn tree_fold(
+        &self,
+        bot: &Bot,
+        group: &SharedString,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        // Nothing to fold, no arrow.
+        if self.bots.trees.get(&bot.folder).is_none_or(Vec::is_empty) {
+            return None;
+        }
         let folded = self.bots.layout.folded_bots.contains(&bot.folder);
-        let tree = self.bots.trees.get(&bot.folder);
-        let workspaces: usize = tree.map_or(0, |chats| chats.iter().map(|c| c.workers.len()).sum());
         let said = if folded {
             trf("Unfold {}", &[&bot.name])
         } else {
@@ -275,31 +282,33 @@ impl Workbench {
         };
         let of = bot.folder.clone();
         let selector = format!("fold-{of}");
-        div()
-            .id(SharedString::from(selector.clone()))
-            .debug_selector(move || selector)
-            .flex()
-            .items_center()
-            .text_xs()
-            .text_color(cx.theme().muted_foreground)
-            .child(
-                Icon::new(if folded {
-                    IconName::ChevronRight
-                } else {
-                    IconName::ChevronDown
+        Some(
+            div()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .absolute()
+                .right_0()
+                .flex()
+                .items_center()
+                .text_color(cx.theme().muted_foreground)
+                .opacity(0.)
+                .group_hover(group.clone(), |fold| fold.opacity(1.))
+                .child(
+                    Icon::new(if folded {
+                        IconName::ChevronRight
+                    } else {
+                        IconName::ChevronDown
+                    })
+                    .size_3p5(),
+                )
+                .tooltip(move |window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
                 })
-                .xsmall(),
-            )
-            .when(folded && workspaces > 0, |fold| {
-                fold.child(workspaces.to_string())
-            })
-            .tooltip(move |window, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
-            })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                this.fold_bot(&of, cx);
-            }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.fold_bot(&of, cx);
+                })),
+        )
     }
 
     /// The rows under the row of the bot.

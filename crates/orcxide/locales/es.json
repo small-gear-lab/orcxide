@@ -3287,8 +3287,6 @@
   "Save your changes before restarting orcxide.": "Guarda los cambios antes de reiniciar orcxide.",
   "Replying": "Respondiendo",
   "{} working": "{} trabajando",
-  "Continues at {}": "Continúa a las {}",
-  "Hit limit · resets {}": "Límite alcanzado · se restablece {}",
   "Waiting for {} · until {}": "Esperando {} · hasta {}",
   "Usage limit reached · Resumes {}": "Límite de uso alcanzado · Se reanuda {}",
   "Usage limit reached · Resets {}": "Límite de uso alcanzado · Se restablece {}",
@@ -4103,5 +4101,9 @@
   "Describe a look…": "Describe un aspecto…",
   "Use this picture": "Usar esta imagen",
   "Throw away the generated picture?": "¿Descartar la imagen generada?",
-  "The picture that was made is lost.": "La imagen creada se pierde."
+  "The picture that was made is lost.": "La imagen creada se pierde.",
+  "Waiting on {} events": "Esperando {} eventos",
+  "Resumes {}": "Se reanuda {}",
+  "Resets {}": "Se restablece {}",
+  "Usage limit reached": "Límite de uso alcanzado"
 }

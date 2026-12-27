@@ -3286,8 +3286,6 @@
   "Save your changes before restarting orcxide.": "orcxide を再起動する前に変更を保存してください。",
   "Replying": "返信中",
   "{} working": "{} 件が作業中",
-  "Continues at {}": "{} に続行",
-  "Hit limit · resets {}": "上限に到達 · {} にリセット",
   "Waiting for {} · until {}": "{} を待機中 · {} まで",
   "Usage limit reached · Resumes {}": "使用量の上限に到達 · {} に再開",
   "Usage limit reached · Resets {}": "使用量の上限に到達 · {} にリセット",
@@ -4102,5 +4100,9 @@
   "Describe a look…": "見た目を説明…",
   "Use this picture": "この画像を使う",
   "Throw away the generated picture?": "生成した画像を破棄しますか？",
-  "The picture that was made is lost.": "作った画像は失われます。"
+  "The picture that was made is lost.": "作った画像は失われます。",
+  "Waiting on {} events": "{} 件のイベントを待機中",
+  "Resumes {}": "{} に再開",
+  "Resets {}": "{} にリセット",
+  "Usage limit reached": "使用量の上限に到達"
 }
