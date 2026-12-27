@@ -314,6 +314,12 @@ fn what_is_written_while_the_agent_works_waits_for_its_turn_to_end(cx: &mut Test
     assert_eq!(super::chat_typed(&view, cx), "");
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("queued-2").is_some());
+    // The menu of the chat opens over the queue too.
+    right_press("queued-0", cx);
+    assert!(cx.debug_bounds("chat-menu-Copy Context").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
     // Taken back into the field, and thrown away.
     click_selector("queued-edit-2", cx);
     cx.run_until_parked();
@@ -1198,6 +1204,64 @@ fn a_chat_covers_its_pane_and_leaves_the_terminal_beside_it(cx: &mut TestAppCont
     // It does not move to the pane beside it.
     assert!(cx.debug_bounds("chat").is_none());
     assert!(cx.read_entity(&view, |workbench, _| workbench.chat.is_none()));
+}
+
+#[gpui_kit::test]
+fn a_chat_view_is_kept_when_the_window_is_opened_again(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-chat-kept-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let _place = Place { root: root.clone() };
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(project.join("s-9.jsonl"), TOOLS).expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    crate::stand_in::write(
+        root.join("bin/claude"),
+        "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\nprintf '\\033[?2004h'\necho started\ncat\n",
+    );
+    let directory = orcxide_protocol::RuntimeDirectory::new(root.join("runtime"));
+    let set_up = |workbench: &mut Workbench| {
+        workbench.agent_path = Some(root.join("bin").into_os_string());
+        workbench.status_directory = Some(root.join("status"));
+        workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+    };
+    let daemon = super::serve(&directory, &root);
+    {
+        let (view, cx) = super::connected_with(&directory, first, set_up);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let launch = workbench.launches().remove(0);
+                workbench.start_agent(launch, window, cx);
+            });
+        });
+        wait_for(&view, "started", cx);
+        cx.simulate_keystrokes("ctrl-shift-j");
+        cx.run_until_parked();
+        // The daemon hears the window on a connection of its own.
+        let client = crate::backend::Client::connect(&directory).expect("connect");
+        super::until(cx, "saved", |_| {
+            client
+                .layout()
+                .ok()
+                .flatten()
+                .is_some_and(|layout| layout.contains("\"chat\":"))
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+
+    let (view, cx) = super::connected_with(&directory, second, set_up);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("chat").is_some());
+    cx.read_entity(&view, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("a chat");
+        assert_eq!(Some(chat.pane), workbench.active_pane());
+    });
+    super::stop(&directory, daemon);
 }
 
 const BLOCK: &str = concat!(

@@ -1082,6 +1082,7 @@ impl Workbench {
                             pinned: tab.pinned,
                             cleared: tab.cleared,
                             working: tab.status == Some(Status::Working),
+                            chat: self.chat_pane_of(tab).and_then(session),
                         })
                     })
                     .collect(),

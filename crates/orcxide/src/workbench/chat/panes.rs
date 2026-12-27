@@ -282,6 +282,25 @@ impl Workbench {
         self.with_chat(pane, |this| this.read_question(window, cx));
     }
 
+    /// Show the pane of a tab that was brought back as a chat again, when its agent is still or again there.
+    pub(in crate::workbench) fn restore_chat(
+        &mut self,
+        tab: Id,
+        pane: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let found = tabs
+            .find(|t| t.id == tab)
+            .and_then(|tab| self.pane_chat_agent(tab, pane));
+        if let Some(of) = found {
+            self.park_chat();
+            self.open_chat(pane, of, window, cx);
+            self.park_chat();
+        }
+    }
+
     /// A press in the chat of `pane` gives that pane the keys.
     pub(super) fn chat_pressed(&mut self, pane: Id, cx: &mut Context<Self>) {
         self.bring_chat(pane);

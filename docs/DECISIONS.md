@@ -4016,10 +4016,14 @@ code, a message), then the chat (find, back to the terminal, hand off, copy the 
 equalize, expand, the ids, close). A selection that the press missed is dropped and not offered. "Copy Context" copies
 the recent text of the terminal under the chat, as Orca's does.
 
-- **Not as Orca:** the chat view of a tab is not kept over a restart. The menu opens on the transcript, not on what is
-  under it (the cards and the queue), and the field of the message keeps its own menu, with "Paste". "Rewind to here"
-  is offered where orcxide can rewind (Claude Code). The rows have no icons. "Delete from Slack" needs Orca's service
-  and is not there.
+A tab in chat view is one again after a restart, of the window or of the program: the layout that the daemon keeps
+names the pane of the chat by its session, and the chat is opened once its agent is there, still running or resumed.
+An agent that does not come back leaves the terminal. The menu opens on the transcript, the cards and the queue; the
+fields keep their own menus.
+
+- **Not as Orca:** "Rewind to here" is offered where orcxide can rewind (Claude Code). The rows have no icons. "Delete
+  from Slack" needs Orca's service and is not there.
+
 ## The statuses of workspaces (#636)
 
 - The statuses are Orca's, with their ids (`todo`, `in-progress`, `in-review`, `completed`), and are kept in

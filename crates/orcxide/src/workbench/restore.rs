@@ -101,8 +101,11 @@ impl Workbench {
             self.workspaces[at].used = workspace.used;
             self.workspaces[at].stirred = workspace.stirred;
             let mut back = Vec::new();
+            let mut chats = Vec::new();
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let path = workspace.path.as_deref();
+                let saved_chat = tab.chat;
+                let layout = tab.layout.panes();
                 let Some(tab) = self.restore_tab(tab, path, window, cx) else {
                     back.push(None);
                     continue;
@@ -111,7 +114,13 @@ impl Workbench {
                     self.workspaces[at].current = self.workspaces[at].tabs.len();
                 }
                 back.push(Some(tab.id));
+                // The panes keep their places in the layout, whatever their numbers now are.
+                let place = saved_chat.and_then(|chat| layout.iter().position(|&s| s == chat));
+                chats.extend(place.and_then(|at| Some((tab.id, *tab.layout.panes().get(at)?))));
                 self.workspaces[at].tabs.push(tab);
+            }
+            for (tab, pane) in chats {
+                self.restore_chat(tab, pane, window, cx);
             }
             let files: Vec<Id> = workspace
                 .files
@@ -145,7 +154,12 @@ impl Workbench {
         if self.tab().is_some() || self.files_here().next().is_some() {
             self.workspace_mut().unseen = false;
             self.bring_focused_forward();
+            self.settle_chat();
             self.focus_active(window, cx);
+            self.read_chat(window, cx);
+            for pane in self.shown_chats() {
+                self.with_chat(pane, |this| this.read_question(window, cx));
+            }
         }
     }
 

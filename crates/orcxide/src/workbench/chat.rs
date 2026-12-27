@@ -41,6 +41,7 @@ use std::time::{Duration, SystemTime};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -422,15 +423,6 @@ impl Workbench {
 
     pub(super) fn chat_view(&self, chat: &Chat, cx: &Context<Self>) -> AnyElement {
         let pane = chat.pane;
-        let question = chat
-            .asked
-            .as_ref()
-            .and_then(|asked| Self::question_view(asked, cx));
-        // A question of the agent also counts as waiting; its keys would choose in it.
-        let permission = chat.asked.is_none() && Self::asks_permission(chat);
-        let asks = chat.asked.is_none()
-            && !permission
-            && Status::read(&chat.status_file) == Some(Status::Waiting);
         div()
             .id(("chat", pane))
             .debug_selector(|| "chat".to_owned())
@@ -498,33 +490,59 @@ impl Workbench {
                         chat.more
                             .then(|| Self::older_row(chat.earlier.is_some(), cx)),
                     )
-                    .child(self.messages_area(chat, cx))
-                    .children(asks.then_some(tr(
-                        "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
-                    )))
-                    .children(
-                        permission
-                            .then(|| Self::permission_card(chat, cx))
-                            .flatten(),
-                    )
-                    .children(question)
-                    .children(self.limit_card(chat, cx))
-                    // Where the record of the chat does not say it, the watched session does.
-                    .children(
-                        chat.spent
-                            .is_none()
-                            .then(|| self.limit_line(chat.pane, cx))
-                            .flatten(),
-                    )
-                    .children(Self::agents_at_work(chat))
-                    .children(Self::docked(chat, cx))
-                    .children(Self::workers_dock(chat, cx))
-                    .children(self.queue_view(chat, cx))
+                    .child(self.under_the_menu(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
             )
             .relative()
             .children(Self::enlarged_view(chat, cx))
             .into_any_element()
+    }
+
+    /// The conversation and what stands under it. The menu of the chat is of all of this; a field in it keeps the
+    /// menu of its own.
+    fn under_the_menu(&self, chat: &Chat, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let (pane, workbench) = (chat.pane, cx.weak_entity());
+        let question = chat
+            .asked
+            .as_ref()
+            .and_then(|asked| Self::question_view(asked, cx));
+        // A question of the agent also counts as waiting; its keys would choose in it.
+        let permission = chat.asked.is_none() && Self::asks_permission(chat);
+        let asks = chat.asked.is_none()
+            && !permission
+            && Status::read(&chat.status_file) == Some(Status::Waiting);
+        div()
+            .id(("chat-menu", pane))
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(self.messages_area(chat, cx))
+            .children(asks.then_some(tr(
+                "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
+            )))
+            .children(
+                permission
+                    .then(|| Self::permission_card(chat, cx))
+                    .flatten(),
+            )
+            .children(question)
+            .children(self.limit_card(chat, cx))
+            // Where the record of the chat does not say it, the watched session does.
+            .children(
+                chat.spent
+                    .is_none()
+                    .then(|| self.limit_line(chat.pane, cx))
+                    .flatten(),
+            )
+            .children(Self::agents_at_work(chat))
+            .children(Self::docked(chat, cx))
+            .children(Self::workers_dock(chat, cx))
+            .children(self.queue_view(chat, cx))
+            .context_menu(move |menu, window, cx| {
+                Self::chat_menu(&workbench, pane, menu, window, cx)
+            })
     }
 
     /// Note the size of the text of code in the chat, after the settings changed.

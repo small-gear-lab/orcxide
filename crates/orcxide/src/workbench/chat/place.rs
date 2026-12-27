@@ -8,7 +8,6 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 
@@ -138,7 +137,7 @@ impl Workbench {
         chat: &super::Chat,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
-        let (pane, workbench) = (chat.pane, cx.weak_entity());
+        let pane = chat.pane;
         let away = !chat.following && below(&chat.scroll) > NEARBY;
         let jump = away.then(|| {
             let button = Button::new("jump-latest")
@@ -162,7 +161,7 @@ impl Workbench {
                 .child(div().rounded_full().bg(cx.theme().popover).child(button))
         });
         div()
-            .id(("chat-menu", pane))
+            .id(("messages-area", pane))
             .relative()
             .flex_1()
             .min_h_0()
@@ -174,8 +173,5 @@ impl Workbench {
             .children(self.prompt_rail(chat, cx))
             .children(jump)
             .children(Self::selection_button(chat, cx))
-            .context_menu(move |menu, window, cx| {
-                Self::chat_menu(&workbench, pane, menu, window, cx)
-            })
     }
 }

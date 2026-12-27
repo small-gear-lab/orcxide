@@ -63,6 +63,9 @@ pub struct SavedTab {
     /// Its agent was in the middle of a turn.
     #[serde(default)]
     pub working: bool,
+    /// The pane that was shown as a chat, by its session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat: Option<Id>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
