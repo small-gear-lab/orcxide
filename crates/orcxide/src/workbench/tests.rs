@@ -10116,7 +10116,7 @@ fn the_pin_of_a_file_is_kept_from_closing_all_editor_tabs(cx: &mut TestAppContex
 }
 
 /// A window over a project of its own, in a new temporary directory named for `name`.
-fn with_project<'a>(
+pub(super) fn with_project<'a>(
     name: &str,
     cx: &'a mut TestAppContext,
 ) -> (

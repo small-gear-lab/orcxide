@@ -45,6 +45,7 @@ use super::super::setup_choice::usual;
 use super::super::{Overlay, Workbench};
 use super::words;
 use crate::automations::{Automation, PRECHECK_TIMEOUT, Schedule};
+use crate::backend::Change;
 use crate::cli::automation::{add, rewrite};
 use crate::i18n::{tr, trf};
 
@@ -823,6 +824,69 @@ impl Workbench {
 
     /// Keep what the editor says, or say what is wrong with it.
     pub(super) fn save_automation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.ask_to_approve_setup(window, cx) {
+            self.keep_automation(window, cx);
+        }
+    }
+
+    /// Where the setup is to run and was not accepted, ask for it, as Orca does when the place, the choice of the
+    /// setup or the base branch is new. Whether it was asked: the automation is kept with the answer.
+    fn ask_to_approve_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(form) = &self.automations.form else {
+            return false;
+        };
+        let chosen = &form.chosen;
+        let Some(hooks) = form.hooks.clone() else {
+            return false;
+        };
+        if !chosen.new_workspace || !chosen.setup || hooks.trusted || hooks.commands().is_empty() {
+            return false;
+        }
+        let base = form.fields[BASE].read(cx).value().trim().to_owned();
+        let same = form.was.as_ref().is_some_and(|was| {
+            was.options.new_workspace
+                && was.options.setup
+                && Some(&was.directory) == chosen.directory.as_ref()
+                && was.options.base_branch.as_deref().unwrap_or_default() == base
+        });
+        let repository = chosen.directory.as_deref();
+        let Some(repository) = repository.and_then(|d| self.automation_project_of(d)) else {
+            return false;
+        };
+        if same {
+            return false;
+        }
+        let commands = hooks.commands();
+        let mut lines = vec![Line::Text(
+            tr("orca.yaml of this repository wants to run:").to_owned(),
+        )];
+        lines.extend(commands.lines().map(|line| Line::Item(line.to_owned())));
+        let run = Choice::new("approve-setup", "Run", false, move |this, window, cx| {
+            let change = Change::Accept {
+                repository: repository.clone(),
+                commands: commands.clone(),
+            };
+            this.change(change, window, cx, |this, result, window, cx| {
+                if result.is_ok() {
+                    this.keep_automation(window, cx);
+                }
+            });
+        });
+        let skip = Choice::new("skip-setup", "Do not run", false, |this, window, cx| {
+            if let Some(form) = &mut this.automations.form {
+                form.chosen.setup = false;
+                form.setup_chosen = true;
+            }
+            this.keep_automation(window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Setup script").to_owned();
+        let confirmation = Confirmation::new(title, lines, vec![skip, run], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+        true
+    }
+
+    fn keep_automation(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(form) = &self.automations.form else {
             return;
         };
@@ -1594,6 +1658,8 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
     use super::super::tests::{click, on_the_page};
@@ -1776,6 +1842,72 @@ mod tests {
             let all = store.automations().expect("read");
             assert_eq!(all.last().expect("one").name, name);
         }
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[gpui_kit::test]
+    fn a_setup_that_was_not_accepted_is_asked_for_before_it_is_saved(cx: &mut TestAppContext) {
+        let (view, cx, root, repository) = crate::workbench::tests::with_project("approve", cx);
+        std::fs::write(
+            repository.join("orca.yaml"),
+            "scripts:\n  setup: make deps\n",
+        )
+        .expect("orca.yaml");
+        std::fs::create_dir_all(root.join("store")).expect("store");
+        let store = Store::new(root.join("store"));
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.set_automations(Store::new(root.join("store")));
+                this.refresh(window, cx);
+                this.toggle_automations(window, cx);
+            });
+        });
+        let listed = |cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            view.update(cx, |this, _| !this.sidebar.projects.is_empty())
+        };
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !listed(cx) {
+            assert!(Instant::now() < deadline, "no project");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let write = |name: &str, cx: &mut VisualTestContext| {
+            click("add-automation", cx);
+            type_into(&view, None, "look", cx);
+            type_into(&view, Some(NAME), name, cx);
+            cx.update(|window, cx| {
+                view.update(cx, |this, cx| {
+                    this.choose_in_editor(
+                        |c| {
+                            c.new_workspace = true;
+                            c.setup = true;
+                        },
+                        cx,
+                    );
+                    let form = this.automations.form.as_mut().expect("editor");
+                    form.setup_chosen = true;
+                    this.place_automation(repository.clone(), window, cx);
+                });
+            });
+            cx.run_until_parked();
+            click("save-automation", cx);
+        };
+        let setup = |name: &str| {
+            let all = store.automations().expect("read");
+            all.iter().find(|a| a.name == name).map(|a| a.options.setup)
+        };
+
+        // Without it the automation is kept, and its setup is skipped.
+        write("skipping", cx);
+        assert_eq!(setup("skipping"), None, "asked first");
+        click("skip-setup", cx);
+        assert_eq!(setup("skipping"), Some(false));
+        write("running", cx);
+        click("approve-setup", cx);
+        assert_eq!(setup("running"), Some(true));
+        // Accepted once, it is not asked again.
+        write("again", cx);
+        assert_eq!(setup("again"), Some(true));
         let _ = std::fs::remove_dir_all(&root);
     }
 }

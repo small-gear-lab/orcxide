@@ -3830,7 +3830,8 @@ workspaces is where it goes.
 
 - `--setup run` starts the setup of the project in a terminal of its own beside the agent, and opens one for each
   default tab of `orca.yaml`, as Orca does. Each stays a shell when its command ends. Only commands that were accepted
-  run; a branch that changed the `orca.yaml` runs none, and opens no tab.
+  run: where a branch changed the `orca.yaml`, neither the setup runs nor does a tab with a command open. With
+  `--setup skip` every default tab opens as a shell and runs nothing.
 - "Open workspace" on the page of a run shows its worktree, with the terminals of the agent, the setup and the default
   tabs in tabs. A run of no window opens none by itself. A terminal that was closed, or whose daemon is gone, is not
   brought back.
@@ -3841,8 +3842,10 @@ workspaces is where it goes.
 - A bot's automation runs in its home with its bot's agent and model: it takes the zone and the time limit only.
 - `automation edit` keeps these and cannot change them; the page of the automations can.
 - A wait is of a bot only: Orca's command line refuses one of no bot too, and its editor makes none.
-- Not built: Orca's SSH target (an automation runs on this computer), the approval of a setup from the editor, and the
-  launch surface (chat or terminal).
+- As in Orca, saving from the editor asks to accept a setup that was not, when the automation is new or its workspace,
+  its setup choice or its base branch changed; "Do not run" keeps it with `skip`. What is shown is the `orca.yaml` of
+  the chosen repository, where Orca reads that of the base branch: a base branch with other commands runs none.
+- Not built: Orca's SSH target (an automation runs on this computer) and the launch surface (chat or terminal).
 
 ## Automations: the editor of the page (#643, #659)
 
