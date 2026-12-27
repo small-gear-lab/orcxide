@@ -4293,5 +4293,17 @@
   "Outside listed sources": "所列来源之外",
   "Hide non-orcxide worktrees": "隐藏非 orcxide 工作树",
   "Show hidden worktrees": "显示隐藏的工作树",
-  "Removes it from orcxide. The folder on disk is kept.": "将其从 orcxide 中移除。磁盘上的文件夹会保留"
+  "Removes it from orcxide. The folder on disk is kept.": "将其从 orcxide 中移除。磁盘上的文件夹会保留",
+  "Smart": "智能",
+  "Linear": "Linear",
+  "Jira": "Jira",
+  "GitLab": "GitLab",
+  "Type a name, #1234, branch, GitHub/GitLab, Linear, or Jira URL": "输入名称、#1234、分支、GitHub/GitLab、Linear 或 Jira URL",
+  "Search GitHub PRs and issues": "搜索 GitHub PR 和议题",
+  "Search GitLab MRs and issues": "搜索 GitLab MR 和议题",
+  "Search branches": "搜索分支",
+  "Search Linear issues": "搜索 Linear 议题",
+  "Search Jira issues or paste an issue URL": "搜索 Jira 议题或粘贴议题 URL",
+  "Workspace name": "工作区名称",
+  "Linked: {}": "已关联: {}"
 }

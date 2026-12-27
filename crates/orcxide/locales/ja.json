@@ -4292,5 +4292,17 @@
   "Outside listed sources": "一覧にないソース",
   "Hide non-orcxide worktrees": "orcxide 以外のワークツリーを非表示",
   "Show hidden worktrees": "非表示のワークツリーを表示",
-  "Removes it from orcxide. The folder on disk is kept.": "orcxide から削除します。ディスク上のフォルダーは保持されます。"
+  "Removes it from orcxide. The folder on disk is kept.": "orcxide から削除します。ディスク上のフォルダーは保持されます。",
+  "Smart": "スマート",
+  "Linear": "Linear",
+  "Jira": "Jira",
+  "GitLab": "GitLab",
+  "Type a name, #1234, branch, GitHub/GitLab, Linear, or Jira URL": "名前、#1234、ブランチ、GitHub/GitLab、Linear、または Jira URL を入力",
+  "Search GitHub PRs and issues": "GitHub PR と Issue を検索",
+  "Search GitLab MRs and issues": "GitLab MR と Issue を検索",
+  "Search branches": "ブランチを検索",
+  "Search Linear issues": "Linear Issue を検索",
+  "Search Jira issues or paste an issue URL": "Jira Issue を検索するか、Issue URL を貼り付け",
+  "Workspace name": "ワークスペース名",
+  "Linked: {}": "リンク済み: {}"
 }

@@ -88,7 +88,7 @@ fn repository_key(address: &str) -> Option<String> {
     (!host.is_empty() && !path.is_empty()).then(|| format!("{host}/{path}").to_lowercase())
 }
 
-fn origin_of(repository: &Path) -> Option<String> {
+pub(super) fn origin_of(repository: &Path) -> Option<String> {
     let output = Command::new("git")
         .args(["remote", "get-url", "origin"])
         .current_dir(repository)

@@ -124,6 +124,7 @@ mod keybound;
 mod launch_picker;
 mod listing;
 mod mcp_servers;
+mod name_search;
 mod nesting;
 mod new_markdown;
 mod new_project;

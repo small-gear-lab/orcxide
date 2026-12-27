@@ -219,9 +219,17 @@ impl Workbench {
             }))
             // The keys of the field that go through the offered directories, when there are any.
             .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
+                if this.move_in_names(true, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 this.choose_completion(true, cx);
             }))
             .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
+                if this.move_in_names(false, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 this.choose_completion(false, cx);
             }))
             .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
@@ -252,6 +260,7 @@ impl Workbench {
                 Question::Worktree(_) => self.anchored_name(&field.input, cx),
                 _ => div().child(Input::new(&field.input)),
             })
+            .children(self.name_sources(cx))
             .children(self.folder_choice(&field.question, cx))
             .children(field.project.as_ref().and_then(Self::project_fields))
             .children(

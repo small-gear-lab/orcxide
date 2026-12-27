@@ -4293,5 +4293,17 @@
   "Outside listed sources": "Listelenen kaynakların dışında",
   "Hide non-orcxide worktrees": "orcxide dışında oluşturulan worktree'leri gizle",
   "Show hidden worktrees": "Gizli worktree'leri göster",
-  "Removes it from orcxide. The folder on disk is kept.": "orcxide'dan kaldırır. Diskteki klasör korunur."
+  "Removes it from orcxide. The folder on disk is kept.": "orcxide'dan kaldırır. Diskteki klasör korunur.",
+  "Smart": "Akıllı",
+  "Linear": "Linear",
+  "Jira": "Jira",
+  "GitLab": "GitLab",
+  "Type a name, #1234, branch, GitHub/GitLab, Linear, or Jira URL": "Bir ad, #1234, branch, GitHub/GitLab, Linear veya Jira URL'si yazın",
+  "Search GitHub PRs and issues": "GitHub PR'larında ve sorunlarında ara",
+  "Search GitLab MRs and issues": "GitLab MR'larında ve sorunlarında ara",
+  "Search branches": "Branch'lerde ara",
+  "Search Linear issues": "Linear sorunlarında ara",
+  "Search Jira issues or paste an issue URL": "Jira sorunlarında arayın veya bir sorun URL'si yapıştırın",
+  "Workspace name": "Çalışma alanı adı",
+  "Linked: {}": "Bağlandı: {}"
 }

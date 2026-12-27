@@ -1481,6 +1481,110 @@ fn a_folder_project_has_more_workspaces_of_the_same_files(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_name_of_a_new_workspace_finds_a_pull_request(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    let there = root.join("there.git");
+    let at = there.to_str().expect("path");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    git(&repository, &["init", "-q", "--bare", at]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "proposed"],
+    );
+    git(&repository, &["push", "-q", at, "HEAD:refs/pull/7/head"]);
+    git(&repository, &["reset", "-q", "--hard", "HEAD~1"]);
+    let origin = "https://github.com/acme/web";
+    git(&repository, &["remote", "add", "origin", origin]);
+    // Stands in for `gh`: one pull request, and no issue.
+    let script = root.join("gh.sh");
+    std::fs::write(
+        &script,
+        "case \"$1\" in pr) echo '[{\"number\":7,\"title\":\"Fix it\",\"url\":\"https://github.com/acme/web/pull/7\"}]';; *) echo '[]';; esac\n",
+    )
+    .expect("script");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            backend,
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script.display().to_string()];
+            workbench.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+            workbench.sidebar.agent = None;
+        });
+    });
+    cx.run_until_parked();
+    click_selector("name-mode-GitHub", cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, cx| {
+        let field = workbench.sidebar.field.as_ref().expect("open");
+        assert_eq!(field.input.read(cx).value(), "pr 7 Fix it");
+    });
+    // Fetched from a directory that stands in for the forge.
+    let from = format!("url.{at}.insteadOf");
+    git(&repository, &["config", &from, origin]);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/pr-7-Fix-it");
+    assert!(made.exists());
+    let log = std::process::Command::new("git")
+        .args(["log", "-1", "--format=%s"])
+        .current_dir(&made)
+        .output()
+        .expect("git");
+    assert_eq!(String::from_utf8_lossy(&log.stdout).trim(), "proposed");
+    let listed = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects")
+    .list();
+    let links: Vec<_> = listed[0]
+        .details
+        .values()
+        .flat_map(|details| details.links.iter().map(|link| link.key.clone()))
+        .collect();
+    assert_eq!(links, ["#7"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

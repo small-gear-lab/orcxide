@@ -4293,5 +4293,17 @@
   "Outside listed sources": "Вне указанных источников",
   "Hide non-orcxide worktrees": "Скрыть рабочие деревья, созданные вне orcxide",
   "Show hidden worktrees": "Показать скрытые рабочие деревья",
-  "Removes it from orcxide. The folder on disk is kept.": "Удаляет его из orcxide. Папка на диске сохраняется."
+  "Removes it from orcxide. The folder on disk is kept.": "Удаляет его из orcxide. Папка на диске сохраняется.",
+  "Smart": "Умный ввод",
+  "Linear": "Linear",
+  "Jira": "Jira",
+  "GitLab": "GitLab",
+  "Type a name, #1234, branch, GitHub/GitLab, Linear, or Jira URL": "Введите название, #1234, ветку или URL GitHub/GitLab, Linear либо Jira",
+  "Search GitHub PRs and issues": "Поиск PR и задач GitHub",
+  "Search GitLab MRs and issues": "Поиск MR и задач GitLab",
+  "Search branches": "Поиск веток",
+  "Search Linear issues": "Поиск задач Linear",
+  "Search Jira issues or paste an issue URL": "Найдите задачи Jira или вставьте URL задачи",
+  "Workspace name": "Название рабочего пространства",
+  "Linked: {}": "Связано: {}"
 }

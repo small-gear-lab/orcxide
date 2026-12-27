@@ -4293,5 +4293,17 @@
   "Outside listed sources": "Fora das origens listadas",
   "Hide non-orcxide worktrees": "Ocultar worktrees que não são do orcxide",
   "Show hidden worktrees": "Mostrar worktrees ocultas",
-  "Removes it from orcxide. The folder on disk is kept.": "Remove-o do orcxide. A pasta no disco é mantida."
+  "Removes it from orcxide. The folder on disk is kept.": "Remove-o do orcxide. A pasta no disco é mantida.",
+  "Smart": "Inteligente",
+  "Linear": "Linear",
+  "Jira": "Jira",
+  "GitLab": "GitLab",
+  "Type a name, #1234, branch, GitHub/GitLab, Linear, or Jira URL": "Digite um nome, #1234, branch, URL do GitHub/GitLab, Linear, ou Jira",
+  "Search GitHub PRs and issues": "Buscar PRs e issues do GitHub",
+  "Search GitLab MRs and issues": "Buscar MRs e issues do GitLab",
+  "Search branches": "Buscar branches",
+  "Search Linear issues": "Buscar issues do Linear",
+  "Search Jira issues or paste an issue URL": "Buscar issues do Jira ou colar uma URL de issue",
+  "Workspace name": "Nome do espaço de trabalho",
+  "Linked: {}": "Vinculado: {}"
 }

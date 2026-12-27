@@ -362,7 +362,9 @@ impl Workbench {
             if matches!(event, InputEvent::PressEnter { .. }) {
                 if let Some(chosen) = this.sidebar.field.as_ref().and_then(|field| field.chosen) {
                     this.take_completion(chosen, window, cx);
-                } else if !this.take_emoji(input, None, window, cx) {
+                } else if !this.take_chosen_name(window, cx)
+                    && !this.take_emoji(input, None, window, cx)
+                {
                     let answer = input.read(cx).value().trim().to_owned();
                     this.answered(&answer, window, cx);
                 }
@@ -571,6 +573,7 @@ impl Workbench {
             work.setup.as_ref()?.run
         });
         let parent = asking.as_ref().and_then(|_| self.sidebar.child_of.clone());
+        let link = asking.as_ref().and_then(|_| self.picked_link());
         let comment = asking.as_ref().and_then(|_| self.note(cx));
         // The dialog stays for another one.
         let more = asking.is_some()
@@ -625,6 +628,7 @@ impl Workbench {
                 },
                 parent,
                 comment,
+                links: link.into_iter().collect(),
                 ..Details::default()
             };
             this.describe_new(path.clone(), details, window, cx);
@@ -760,6 +764,12 @@ impl Workbench {
                 }
             }
         };
+        // A pull request is fetched first: the workspace starts from it.
+        if let Change::Create { repository, wanted } = &change
+            && self.fetch_picked(repository, wanted, window, cx)
+        {
+            return;
+        }
         self.submit(change, window, cx);
     }
 

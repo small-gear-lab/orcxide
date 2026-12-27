@@ -28,6 +28,8 @@ const LOOKS: u32 = 150;
 
 /// The fields of a new workspace besides its name and its agent.
 pub(super) struct Work {
+    /// What the name field searches.
+    pub(super) search: super::name_search::NameSearch,
     /// The project is a folder, which has no branches.
     pub(super) folder: bool,
     /// An existing branch is checked out, rather than a new one made.
@@ -202,6 +204,7 @@ impl Workbench {
         };
         let name = field.input.clone();
         field.work = Some(Work {
+            search: super::name_search::NameSearch::default(),
             folder,
             existing: false,
             branch,
@@ -215,6 +218,7 @@ impl Workbench {
             _events: [branch_events, prompt_events, note_events],
         });
         Self::watch_emoji(&name, window, cx);
+        self.ready_name_search(&repository, window, cx);
         cx.subscribe(&name, |this, _, event, cx| {
             if matches!(event, InputEvent::Focus) {
                 this.offer_nothing(cx);
@@ -385,6 +389,10 @@ impl Workbench {
 
     /// Empty the dialog that stays open for another workspace, and put the keys in its name.
     pub(super) fn reset_for_next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(work) = self.sidebar.field.as_mut().and_then(|f| f.work.as_mut()) {
+            work.search.picked = None;
+            work.search.rows.clear();
+        }
         let Some(field) = &mut self.sidebar.field else {
             return;
         };
