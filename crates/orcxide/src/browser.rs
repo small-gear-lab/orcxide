@@ -27,6 +27,7 @@ pub mod downloads;
 pub mod history;
 pub mod links;
 pub mod owner;
+pub mod profile;
 pub mod view;
 pub mod viewport;
 pub mod zoom;
@@ -493,16 +494,22 @@ pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
 
 /// The directory of the profile named in the configuration.
 pub fn profile_directory(name: Option<&str>) -> Result<PathBuf, String> {
-    let runtime = orcxide_protocol::runtime_directory()
-        .ok_or_else(|| tr("there is no home directory").to_owned())?;
+    let nowhere = || tr("there is no home directory").to_owned();
+    let data = orcxide_core::Places::of_user().ok_or_else(nowhere)?;
+    let data = data.registry.parent().ok_or_else(nowhere)?;
     let name = name.filter(|name| {
         let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
         !name.is_empty() && name.chars().all(plain)
     });
-    Ok(runtime
-        .path()
-        .join("browser")
-        .join(name.unwrap_or("default")))
+    let name = name.unwrap_or("default");
+    let new = profile::directory(data)?.join(name);
+    let Some(runtime) = orcxide_protocol::runtime_directory() else {
+        return Ok(new);
+    };
+    // A data directory of this run only does not take the profile from the others of the runtime directory.
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    let keep = set("ORCXIDE_DATA_DIR") && !set("ORCXIDE_RUNTIME_DIR");
+    profile::settled(&runtime.path().join("browser").join(name), &new, keep)
 }
 
 /// A connection to a page of the browser, which is started first when it does not run.

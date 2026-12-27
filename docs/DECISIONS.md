@@ -302,6 +302,11 @@ is searched for with `[browser] search_engine` (Google unless set, as in Orca); 
 search. A new tab opens `[browser] home_page`, and a site without a zoom of its own has `[browser] default_zoom`.
 Profiles are directories of the browser, chosen with `[browser] profile`.
 
+They are in `browser/` of the data directory, which only the user can read, so that logins outlast the session of the
+desktop as Orca's do. A profile that an earlier orcxide left in the runtime directory is moved there at its first use,
+once its browser has ended; it is removed there only when all of it has been copied. With `ORCXIDE_DATA_DIR` set and
+`ORCXIDE_RUNTIME_DIR` not, it is only copied, as the other instances of that runtime directory use it too.
+
 Orca's other settings of the browser are not built (#566): the list of profiles, cookie import, passwords, extensions,
 site permissions, the browser identity (user agent), memory saving and the session link of Kagi.
 
