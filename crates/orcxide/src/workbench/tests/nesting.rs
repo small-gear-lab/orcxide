@@ -211,7 +211,7 @@ fn a_hidden_section_is_not_drawn_and_the_only_one_stays(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 fn projects_are_grouped_renamed_and_let_go_of_after_a_question(cx: &mut TestAppContext) {
-    let scratch = Scratch::new("groups", &[]);
+    let scratch = Scratch::new("project-groups", &[]);
     let (view, cx) = scratch.window(cx);
     let repository = scratch.repository().to_owned();
     let group = |scratch: &Scratch| {

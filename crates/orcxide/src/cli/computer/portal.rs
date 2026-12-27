@@ -523,7 +523,8 @@ mod tests {
     fn the_token_is_kept_for_the_user_alone() {
         use std::os::unix::fs::PermissionsExt;
 
-        let root = std::env::temp_dir().join(format!("orcxide-token-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-portal-token-{}", std::process::id()));
         assert!(
             token_file(Some(root.clone()), None)
                 .expect("path")

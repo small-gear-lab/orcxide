@@ -1128,7 +1128,7 @@ fn a_branch_that_outlives_its_worktree_is_said_and_can_be_deleted(cx: &mut TestA
         bind_keys(cx);
         super::bind_dashboard_keys(cx);
     });
-    let root = std::env::temp_dir().join(format!("orcxide-kept-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-kept-branch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("repo")).expect("directory");
     let root = root.canonicalize().expect("canonical");
@@ -3201,7 +3201,8 @@ fn a_workspace_is_opened_in_the_chosen_editor(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         bind_keys(cx);
     });
-    let root = std::env::temp_dir().join(format!("orcxide-outside-{}", std::process::id()));
+    let root =
+        std::env::temp_dir().join(format!("orcxide-outside-worktrees-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -3274,7 +3275,7 @@ fn a_skill_is_listed_and_deleted_once_the_question_is_answered(cx: &mut TestAppC
 
 #[gpui_kit::test]
 fn picked_skills_are_deleted_together_after_one_question(cx: &mut TestAppContext) {
-    let root = std::env::temp_dir().join(format!("orcxide-picked-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-picked-skills-{}", std::process::id()));
     let skills = ["a", "b", "c"].map(|name| root.join("claude").join(name));
     for skill in &skills {
         std::fs::create_dir_all(skill).expect("directory");
@@ -3460,7 +3461,7 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_newer_version_is_said_once_and_on_request(cx: &mut TestAppContext) {
-    let root = std::env::temp_dir().join(format!("orcxide-update-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-closed-update-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (view, cx) = workbench(cx);
     let body = r#"{"tag_name":"v99.0.0","html_url":"https://example.invalid/99"}"#;
@@ -4167,7 +4168,7 @@ fn files_are_open_in_tabs_and_closing_one_asks_about_its_changes(cx: &mut TestAp
 #[gpui_kit::test]
 fn quick_open_opens_a_file_in_the_editor_at_the_line_asked_for(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    let root = std::env::temp_dir().join(format!("orcxide-quick-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-quick-open-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("created");
     std::fs::write(root.join("notes"), "one\ntwo\nthree\n").expect("written");
@@ -7729,7 +7730,7 @@ fn drag_across(selector: &'static str, across: f32, cx: &mut VisualTestContext) 
 
 #[gpui_kit::test]
 fn the_right_sidebar_is_open_at_first_and_stays_as_it_was_left(cx: &mut TestAppContext) {
-    let root = std::env::temp_dir().join(format!("orcxide-side-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-side-kept-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let file = root.join("view.json");
     let (view, cx) = workbench(cx);
@@ -10920,7 +10921,7 @@ fn the_button_for_a_workspace_on_a_project_row_does_not_fold_the_project(cx: &mu
 #[gpui_kit::test]
 fn the_editor_takes_the_keys_of_its_operations(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    let root = std::env::temp_dir().join(format!("orcxide-editing-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-editing-files-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("directory");
     let file = root.join("a.rs");
     std::fs::write(&file, "let x = 1;\nlet xs = x;\nf(x);\n").expect("write");

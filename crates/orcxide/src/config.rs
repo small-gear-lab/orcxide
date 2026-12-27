@@ -2019,7 +2019,8 @@ mod tests {
 
     #[test]
     fn only_a_new_profile_carries_on_with_interrupted_agents_unasked() {
-        let root = std::env::temp_dir().join(format!("orcxide-resume-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-resume-profile-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let managed = root.join("managed.toml");
         let on = |user: &Path| {

@@ -377,7 +377,7 @@ mod tests {
     #[test]
     fn visits_are_kept_in_their_file_until_removed_or_cleared() {
         let directory =
-            std::env::temp_dir().join(format!("orcxide-history-{}", std::process::id()));
+            std::env::temp_dir().join(format!("orcxide-browser-history-{}", std::process::id()));
         let file = directory.join("history.json");
         let mut history = History::read(Some(file.clone()));
         history.visit("http://a.test", "a", 10).expect("kept");

@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn an_installation_is_made_updated_and_removed() {
-        let root = std::env::temp_dir().join(format!("orcxide-install-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orcxide-install-app-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("directory");
         let places = Places::new(&root.join("a home"), None);

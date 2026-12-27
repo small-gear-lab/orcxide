@@ -926,7 +926,8 @@ mod setup_tests {
 
     #[test]
     fn a_setup_script_runs_only_when_accepted_and_wanted() {
-        let root = std::env::temp_dir().join(format!("orcxide-setup-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-setup-worker-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let repository = root.join("repo");
         std::fs::create_dir_all(&repository).expect("directory");

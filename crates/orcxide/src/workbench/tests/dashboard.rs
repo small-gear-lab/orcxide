@@ -117,7 +117,7 @@ fn escape_closes_the_dialog_and_then_the_drawer(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn the_board_is_searched(cx: &mut TestAppContext) {
-    let (view, cx, file, root) = with_dashboard("search", DashboardMode::InWindow, cx);
+    let (view, cx, file, root) = with_dashboard("dashboard-search", DashboardMode::InWindow, cx);
     std::fs::write(file.with_extension("last-prompt"), "fix the parser").expect("prompt");
     say(&view, &file, "working", cx);
     press("dashboard-entry", cx);

@@ -268,7 +268,7 @@ fn picked(view: &Entity<Workbench>, cx: &VisualTestContext) -> usize {
 fn several_workspaces_are_picked_and_removed_after_a_question_naming_what_is_lost(
     cx: &mut TestAppContext,
 ) {
-    let scratch = Scratch::new("batch", &["one", "two"]);
+    let scratch = Scratch::new("sidebar-batch", &["one", "two"]);
     let (one, two) = (scratch.worktree("one"), scratch.worktree("two"));
     std::fs::write(one.join("kept-nowhere.txt"), "work").expect("write");
     let (view, cx) = scratch.window(cx);

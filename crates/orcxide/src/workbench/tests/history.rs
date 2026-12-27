@@ -9,7 +9,7 @@ use super::workbench;
 
 #[gpui_kit::test]
 fn the_filter_finds_words_past_what_the_list_keeps(cx: &mut TestAppContext) {
-    let root = std::env::temp_dir().join(format!("orcxide-past-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("orcxide-past-words-{}", std::process::id()));
     let project = root.join("claude/projects/p");
     fs::create_dir_all(&project).expect("directory");
     let record = |text: &str| {

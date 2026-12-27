@@ -3112,7 +3112,8 @@ mod tests {
 
     #[test]
     fn a_list_is_written_and_a_wrong_value_is_not() {
-        let root = std::env::temp_dir().join(format!("orcxide-values-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("orcxide-settings-values-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let file = root.join("config.toml");
         fs::write(&file, "# mine\nautosave = true\n").unwrap();
