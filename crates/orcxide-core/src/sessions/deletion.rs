@@ -257,7 +257,7 @@ fn delete_with_opencode(database: &Path, id: &str, opencode: &Path) -> Result<()
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    use std::os::unix::fs::symlink;
 
     use super::*;
 
@@ -273,6 +273,17 @@ mod tests {
             text: String::new(),
             preview: String::new(),
         }
+    }
+
+    /// A program that can be run at once. A file that this process wrote itself may be "busy" (`ETXTBSY`) while
+    /// another test starts a program, so a shell writes it.
+    fn write_program(path: &Path, script: &str) {
+        let written = std::process::Command::new("/bin/sh")
+            .args(["-c", r#"printf %s "$2" > "$1" && chmod 755 "$1""#, "sh"])
+            .arg(path)
+            .arg(script)
+            .status();
+        assert!(written.is_ok_and(|status| status.success()), "{path:?}");
     }
 
     #[test]
@@ -323,8 +334,7 @@ mod tests {
         let rollout = day.join("rollout.jsonl");
         fs::write(&rollout, "{}").expect("write");
         let script = "#!/bin/sh\necho \"$CODEX_HOME $*\" > \"$CODEX_HOME/asked\"\n";
-        fs::write(&stand_in, script).expect("write");
-        fs::set_permissions(&stand_in, fs::Permissions::from_mode(0o755)).expect("mode");
+        write_program(&stand_in, script);
         let id = "0199aaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
         delete_session(&roots, &session("codex", id, &rollout), &codex, &gone).expect("deleted");
         let asked = fs::read_to_string(roots.codex.join("asked")).expect("asked");
@@ -341,8 +351,7 @@ mod tests {
         );
 
         let script = "#!/bin/sh\necho \"$*\" > \"$0.asked\"\n";
-        fs::write(&codex.opencode, script).expect("write");
-        fs::set_permissions(&codex.opencode, fs::Permissions::from_mode(0o755)).expect("mode");
+        write_program(&codex.opencode, script);
         let database = roots.opencode.join("opencode.db");
         let row = database.with_extension("db#ses_1");
         delete_session(&roots, &session("opencode2", "ses_1", &row), &codex, &gone)
