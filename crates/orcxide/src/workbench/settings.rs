@@ -4,6 +4,7 @@ mod agents;
 #[cfg(test)]
 pub(super) use agents::Field as AgentField;
 mod shortcuts;
+mod source_ai;
 
 use super::keybound::SearchSettings;
 use crate::i18n::{Language, set_language, tr, trf};
@@ -1706,13 +1707,6 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.source_control_ai.enabled),
     },
     Setting {
-        key: "drafts.recipes.branch_name",
-        section: Section::SourceControl,
-        title: "Branch name command template",
-        said: "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.",
-        control: Control::Text(|c| c.drafts.recipes.branch_name.clone().unwrap_or_default()),
-    },
-    Setting {
         key: "cleanup.status",
         section: Section::Cleanup,
         title: "Automatic cleanup",
@@ -1854,6 +1848,13 @@ impl Setting {
 }
 
 /// The settings that no switch or choice gives, lists and tables among them.
+/// What a section shows in rows of its own.
+#[cfg(test)]
+const DRAWN: &[&str] = &[
+    "source_control_ai.custom_command",
+    "source_control_ai.actions",
+];
+
 const VALUES: &[&str] = &[
     "appearance.app_icon_file",
     "notifications.sources.muted_hosts",
@@ -1903,8 +1904,6 @@ const VALUES: &[&str] = &[
     "drafts.attribution",
     "drafts.recipes",
     "drafts.repositories",
-    "source_control_ai.custom_command",
-    "source_control_ai.actions",
     "source_control_ai.repositories",
     "quick_commands",
 ];
@@ -1937,6 +1936,7 @@ pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
     custom_app: Option<general::App>,
+    recipes: source_ai::Editors,
     /// A field for each of [`VALUES`], while the settings are shown.
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
     /// The fields of the numbers of the terminal.
@@ -2101,6 +2101,7 @@ impl Workbench {
         self.project_form = None;
         self.settings.values.clear();
         self.settings.numbers.clear();
+        self.settings.recipes = source_ai::Editors::default();
         self.settings.custom_rows = false;
         self.settings.custom_app = None;
         self.settings.colors = colors::Colors::opened(crate::terminal_view::scheme(cx));
@@ -2120,6 +2121,7 @@ impl Workbench {
             self.settings.search = Some((input, typed));
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
+            self.settings.recipes = self.recipe_fields(window, cx);
             self.open_plugin_market(window, cx);
             if self.settings.section == Section::Usage {
                 self.refresh_stats(cx);
@@ -2713,6 +2715,7 @@ impl Workbench {
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
             Section::Agents => self.agent_catalog(cx),
+            Section::SourceControl => self.recipe_rows(cx),
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
             Section::Cleanup => self.cleanup_activity(cx),
@@ -2979,7 +2982,7 @@ pub(super) fn switch(on: bool, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, SETTINGS, VALUES, managed, shown, write};
+    use super::{Config, DRAWN, SETTINGS, VALUES, managed, shown, write};
     use std::fs;
     use std::path::Path;
 
@@ -3008,7 +3011,9 @@ mod tests {
     fn every_setting_of_the_file_is_in_the_window() {
         // A table is there by its own name, or each of what is in it is.
         fn check(name: &str, value: &toml::Value) {
-            let known = SETTINGS.iter().any(|s| s.key == name) || VALUES.contains(&name);
+            let known = SETTINGS.iter().any(|s| s.key == name)
+                || VALUES.contains(&name)
+                || DRAWN.contains(&name);
             match value.as_table().filter(|_| !known) {
                 Some(table) => {
                     for (inner, value) in table {

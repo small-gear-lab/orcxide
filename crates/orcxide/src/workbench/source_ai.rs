@@ -463,7 +463,7 @@ impl Workbench {
     }
 
     /// The agents an action can start, by their ids.
-    fn action_agents(&self) -> Vec<(&'static str, String)> {
+    pub(super) fn action_agents(&self) -> Vec<(&'static str, String)> {
         self.launches()
             .into_iter()
             .filter_map(|launch| Some((launch.id?, launch.name)))

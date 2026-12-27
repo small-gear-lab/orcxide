@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "表单打开时运行一次详情生成。",
   "Open hosted review after creation": "创建后打开评审",
   "Open the created hosted review in your browser after submit.": "提交后在浏览器中打开创建的评审。",
-  "Branch name command template": "分支名称命令模板",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "使用 {basePrompt} 包含内置提示。使用 {firstPrompt} 提供上下文。",
   "Bold font weight": "粗体字重",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "有些字体的多个字重使用同一字形。如果粗体看起来没有变化，请降低常规字重或更换字体。",
   "Font ligatures": "字体连字",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "提交信息的命令模板为空",
   "Command template is empty for pull request details.": "PR 详情的命令模板为空",
   "Generated pull request details could not be parsed.": "无法解析生成的 PR 详情",
-  "Custom command is empty.": "自定义命令为空。"
+  "Custom command is empty.": "自定义命令为空。",
+  "Action recipes": "操作方案",
+  "Use variables to include context. Default follows your preferred agent.": "使用变量包含上下文。默认跟随你首选的智能体。",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "文本生成预设使用自定义命令时，Orcxide 运行的命令行",
+  "Custom command": "自定义命令",
+  "Supported agents for this recipe: {}.": "此预设支持的智能体：{}",
+  "Unsaved changes": "更改尚未保存",
+  "Command template": "提示词模板"
 }

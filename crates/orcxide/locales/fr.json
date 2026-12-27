@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Lance une fois la génération des détails à l’ouverture du formulaire.",
   "Open hosted review after creation": "Ouvrir la revue après sa création",
   "Open the created hosted review in your browser after submit.": "Ouvre la revue créée dans le navigateur après l’envoi.",
-  "Branch name command template": "Modèle de commande pour le nom de branche",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "Incluez le prompt intégré avec {basePrompt}. Utilisez {firstPrompt} pour le contexte.",
   "Bold font weight": "Graisse du texte en gras",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Certaines polices utilisent le même dessin pour plusieurs graisses. Si le gras ne change pas, réduisez la graisse normale ou changez de police.",
   "Font ligatures": "Ligatures",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "Le modèle de commande pour les messages de commit est vide.",
   "Command template is empty for pull request details.": "Le modèle de commande pour les détails des pull requests est vide.",
   "Generated pull request details could not be parsed.": "Impossible d’analyser les détails générés de la pull request.",
-  "Custom command is empty.": "La commande personnalisée est vide."
+  "Custom command is empty.": "La commande personnalisée est vide.",
+  "Action recipes": "Recettes d'action",
+  "Use variables to include context. Default follows your preferred agent.": "Utilisez des variables pour inclure du contexte. Par défaut suit votre agent préféré.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Ligne de commande qu'Orcxide exécute quand une recette texte utilise Commande personnalisée.",
+  "Custom command": "Commande personnalisée",
+  "Supported agents for this recipe: {}.": "Agents pris en charge pour cette recette : {}.",
+  "Unsaved changes": "Modifications non enregistrées",
+  "Command template": "Modèle de commande"
 }

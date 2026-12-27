@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Die Erzeugung der Details einmal ausführen, wenn das Formular geöffnet wird.",
   "Open hosted review after creation": "Nach dem Erstellen öffnen",
   "Open the created hosted review in your browser after submit.": "Die erstellte Review nach dem Absenden im Browser öffnen.",
-  "Branch name command template": "Befehlsvorlage für Branchnamen",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "Den eingebauten Prompt mit {basePrompt} einfügen. {firstPrompt} liefert den Kontext.",
   "Bold font weight": "Schriftstärke für Fettdruck",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Manche Schriften nutzen für mehrere Stärken denselben Schnitt. Wenn Fettdruck unverändert aussieht, verringern Sie die normale Stärke oder wechseln Sie die Schrift.",
   "Font ligatures": "Ligaturen",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "Die Befehlsvorlage für Commit-Nachrichten ist leer.",
   "Command template is empty for pull request details.": "Die Befehlsvorlage für Pull-Request-Details ist leer.",
   "Generated pull request details could not be parsed.": "Die generierten Pull-Request-Details konnten nicht geparst werden.",
-  "Custom command is empty.": "Der benutzerdefinierte Befehl ist leer."
+  "Custom command is empty.": "Der benutzerdefinierte Befehl ist leer.",
+  "Action recipes": "Aktionsrezepte",
+  "Use variables to include context. Default follows your preferred agent.": "Variablen verwenden, um Kontext einzubinden. „Standard“ folgt deinem bevorzugten Agenten.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Befehlszeile, die Orcxide ausführt, wenn ein Textrezept „Benutzerdefinierter Befehl“ verwendet.",
+  "Custom command": "Benutzerdefinierter Befehl",
+  "Supported agents for this recipe: {}.": "Unterstützte Agenten für dieses Rezept: {}.",
+  "Unsaved changes": "Ungespeicherte Änderungen",
+  "Command template": "Befehlsvorlage"
 }

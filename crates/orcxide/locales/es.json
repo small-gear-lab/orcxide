@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Genera los detalles una vez al abrir el formulario.",
   "Open hosted review after creation": "Abrir la revisión tras crearla",
   "Open the created hosted review in your browser after submit.": "Abre en el navegador la revisión creada tras enviarla.",
-  "Branch name command template": "Plantilla del comando para nombres de rama",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "Incluye el prompt integrado con {basePrompt}. Usa {firstPrompt} como contexto.",
   "Bold font weight": "Grosor de la negrita",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Algunas fuentes usan el mismo tipo para varios grosores. Si la negrita no cambia, reduce el grosor normal o cambia de fuente.",
   "Font ligatures": "Ligaduras de la fuente",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "La plantilla de comando para mensajes de commit está vacía.",
   "Command template is empty for pull request details.": "La plantilla de comando para detalles de pull requests está vacía.",
   "Generated pull request details could not be parsed.": "No se pudieron analizar los detalles generados de la pull request.",
-  "Custom command is empty.": "El comando personalizado está vacío."
+  "Custom command is empty.": "El comando personalizado está vacío.",
+  "Action recipes": "Recetas de acción",
+  "Use variables to include context. Default follows your preferred agent.": "Usa variables para incluir contexto. Predeterminado sigue tu agente preferido.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Línea de comando que Orcxide ejecuta cuando una receta de texto usa Comando personalizado.",
+  "Custom command": "Comando personalizado",
+  "Supported agents for this recipe: {}.": "Agentes compatibles con esta receta: {}.",
+  "Unsaved changes": "Cambios sin guardar",
+  "Command template": "Plantilla de comando"
 }

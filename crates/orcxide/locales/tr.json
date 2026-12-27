@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Form açıldığında ayrıntı üretimi bir kez çalıştırılır.",
   "Open hosted review after creation": "Oluşturduktan sonra incelemeyi aç",
   "Open the created hosted review in your browser after submit.": "Gönderdikten sonra oluşturulan incelemeyi tarayıcıda açar.",
-  "Branch name command template": "Dal adı komut şablonu",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "Yerleşik istemi {basePrompt} ile ekleyin. Bağlam için {firstPrompt} kullanın.",
   "Bold font weight": "Kalın yazı ağırlığı",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Bazı yazı tipleri birkaç ağırlık için aynı yüzü kullanır. Kalın yazı değişmiyorsa normal ağırlığı düşürün veya yazı tipini değiştirin.",
   "Font ligatures": "Yazı tipi bitişik harfleri",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "Commit mesajları için komut şablonu boş.",
   "Command template is empty for pull request details.": "Pull request ayrıntıları için komut şablonu boş.",
   "Generated pull request details could not be parsed.": "Oluşturulan pull request ayrıntıları ayrıştırılamadı.",
-  "Custom command is empty.": "Özel komut boş."
+  "Custom command is empty.": "Özel komut boş.",
+  "Action recipes": "Eylem tarifleri",
+  "Use variables to include context. Default follows your preferred agent.": "Bağlam eklemek için değişkenleri kullanın. Varsayılan, tercih ettiğiniz ajanı izler.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Bir metin tarifi Özel komut kullandığında Orcxide'nın çalıştırdığı komut satırı.",
+  "Custom command": "Özel komut",
+  "Supported agents for this recipe: {}.": "Bu tarif için desteklenen ajanlar: {}.",
+  "Unsaved changes": "Kaydedilmemiş değişiklikler",
+  "Command template": "Komut şablonu"
 }

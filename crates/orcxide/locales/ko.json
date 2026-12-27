@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "작성 화면이 열릴 때 세부 정보 생성을 한 번 실행합니다.",
   "Open hosted review after creation": "생성 후 리뷰 열기",
   "Open the created hosted review in your browser after submit.": "제출 후 생성한 리뷰를 브라우저에서 엽니다.",
-  "Branch name command template": "브랜치 이름 명령 템플릿",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "{basePrompt}로 기본 프롬프트를 포함합니다. 맥락에는 {firstPrompt}를 사용합니다.",
   "Bold font weight": "굵은 글꼴 두께",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "일부 글꼴은 여러 두께에 같은 서체를 사용합니다. 굵은 글꼴이 그대로 보이면 기본 두께를 낮추거나 글꼴을 바꾸세요.",
   "Font ligatures": "글꼴 합자",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "커밋 메시지용 명령 템플릿이 비어 있습니다.",
   "Command template is empty for pull request details.": "PR 세부 정보용 명령 템플릿이 비어 있습니다.",
   "Generated pull request details could not be parsed.": "생성된 PR 세부 정보를 구문 분석할 수 없습니다.",
-  "Custom command is empty.": "사용자 지정 명령이 비어 있습니다."
+  "Custom command is empty.": "사용자 지정 명령이 비어 있습니다.",
+  "Action recipes": "액션 레시피",
+  "Use variables to include context. Default follows your preferred agent.": "변수를 사용해 문맥을 포함하세요. 기본값은 선호하는 에이전트를 따릅니다.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "텍스트 레시피에서 '사용자 지정 명령'을 사용할 때 Orcxide가 실행할 명령줄입니다.",
+  "Custom command": "사용자 지정 명령",
+  "Supported agents for this recipe: {}.": "이 레시피에 지원되는 에이전트: {}.",
+  "Unsaved changes": "저장되지 않은 변경 사항",
+  "Command template": "명령 템플릿"
 }

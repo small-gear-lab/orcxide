@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Один раз запускать генерацию описания при открытии формы.",
   "Open hosted review after creation": "Открывать ревью после создания",
   "Open the created hosted review in your browser after submit.": "После отправки открывать созданное ревью в браузере.",
-  "Branch name command template": "Шаблон команды для имени ветки",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "{basePrompt} вставляет встроенный запрос. {firstPrompt} даёт контекст.",
   "Bold font weight": "Насыщенность жирного шрифта",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Некоторые шрифты используют одно начертание для нескольких весов. Если жирный шрифт не отличается, уменьшите обычный вес или смените шрифт.",
   "Font ligatures": "Лигатуры шрифта",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "Шаблон команды для сообщений коммитов пуст.",
   "Command template is empty for pull request details.": "Шаблон команды для сведений о пул-реквестах пуст.",
   "Generated pull request details could not be parsed.": "Не удалось разобрать сгенерированные сведения о пул-реквесте.",
-  "Custom command is empty.": "Пользовательская команда пуста."
+  "Custom command is empty.": "Пользовательская команда пуста.",
+  "Action recipes": "Рецепты действий",
+  "Use variables to include context. Default follows your preferred agent.": "Используйте переменные для добавления контекста. По умолчанию используется предпочитаемый агент.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Командная строка, которую Orcxide выполняет для текстового рецепта с вариантом «Своя команда».",
+  "Custom command": "Своя команда",
+  "Supported agents for this recipe: {}.": "Поддерживаемые агенты для этого рецепта: {}.",
+  "Unsaved changes": "Несохранённые изменения",
+  "Command template": "Шаблон команды"
 }

@@ -2928,8 +2928,6 @@
   "Run hosted-review detail generation once when the composer opens.": "Gera os detalhes uma vez quando o formulário é aberto.",
   "Open hosted review after creation": "Abrir a revisão após a criação",
   "Open the created hosted review in your browser after submit.": "Abre a revisão criada no navegador após o envio.",
-  "Branch name command template": "Modelo de comando para nome de branch",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "Inclua o prompt embutido com {basePrompt}. Use {firstPrompt} como contexto.",
   "Bold font weight": "Peso da fonte em negrito",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "Algumas fontes usam o mesmo desenho para vários pesos. Se o negrito não mudar, reduza o peso normal ou troque de fonte.",
   "Font ligatures": "Ligaduras da fonte",
@@ -4242,5 +4240,12 @@
   "Command template is empty for commit messages.": "O modelo de comando para mensagens de commit está vazio.",
   "Command template is empty for pull request details.": "O modelo de comando para detalhes de pull requests está vazio.",
   "Generated pull request details could not be parsed.": "Não foi possível interpretar os detalhes gerados do pull request.",
-  "Custom command is empty.": "O comando personalizado está vazio."
+  "Custom command is empty.": "O comando personalizado está vazio.",
+  "Action recipes": "Receitas de ação",
+  "Use variables to include context. Default follows your preferred agent.": "Use variáveis para incluir contexto. O padrão segue seu agente preferido.",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "Linha de comando que o Orcxide executa quando uma receita de texto usa Comando personalizado.",
+  "Custom command": "Comando personalizado",
+  "Supported agents for this recipe: {}.": "Agentes suportados para esta receita: {}.",
+  "Unsaved changes": "Alterações não salvas",
+  "Command template": "Modelo de comando"
 }

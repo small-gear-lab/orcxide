@@ -2927,8 +2927,6 @@
   "Run hosted-review detail generation once when the composer opens.": "作成フォームを開いたときに、タイトルと説明の生成を一度実行します。",
   "Open hosted review after creation": "作成後にレビューを開く",
   "Open the created hosted review in your browser after submit.": "送信後、作成したレビューをブラウザで開きます。",
-  "Branch name command template": "ブランチ名のコマンドテンプレート",
-  "Include the built-in prompt with {basePrompt}. Use {firstPrompt} for context.": "{basePrompt} で組み込みのプロンプトを含めます。文脈には {firstPrompt} を使います。",
   "Bold font weight": "太字の太さ",
   "Some fonts use the same face for several weights. If bold looks unchanged, lower the regular weight or switch fonts.": "複数の太さに同じ字形を使うフォントがあります。太字が変わらないときは、通常の太さを下げるか、フォントを変えてください。",
   "Font ligatures": "フォントの合字",
@@ -4241,5 +4239,12 @@
   "Command template is empty for commit messages.": "コミットメッセージ用のコマンドテンプレートが空です。",
   "Command template is empty for pull request details.": "PR の詳細用のコマンドテンプレートが空です。",
   "Generated pull request details could not be parsed.": "生成された PR の詳細を解析できませんでした。",
-  "Custom command is empty.": "カスタムコマンドが空です。"
+  "Custom command is empty.": "カスタムコマンドが空です。",
+  "Action recipes": "操作レシピ",
+  "Use variables to include context. Default follows your preferred agent.": "変数を使ってコンテキストを含められます。デフォルトは優先 Agent に従います。",
+  "Command line Orcxide runs when a text recipe uses Custom command.": "テキストレシピで「カスタムコマンド」を使用したときに Orcxide が実行するコマンドライン。",
+  "Custom command": "カスタムコマンド",
+  "Supported agents for this recipe: {}.": "このレシピでサポートされている Agent: {}。",
+  "Unsaved changes": "未保存の変更",
+  "Command template": "コマンドテンプレート"
 }

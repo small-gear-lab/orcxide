@@ -3,12 +3,13 @@
 
 use std::fs;
 
-use gpui_kit::TestAppContext;
+use gpui_kit::{Modifiers, TestAppContext, px, size};
 use orcxide_core::source_ai::{ActionId, CUSTOM, Recipe};
 
 use super::super::diff::Act;
 use super::super::diff::tests::{git, repository, scratch, window};
 use super::super::draft::Draft;
+use super::super::settings::Section;
 use super::super::side::Side;
 use super::wait_for;
 use crate::config::SourceAiConfig;
@@ -112,6 +113,44 @@ fn a_draft_is_written_by_the_agent_of_its_recipe(cx: &mut TestAppContext) {
     let asked = std::fs::read_to_string(aside.join("asked")).expect("asked");
     assert!(asked.starts_with("Staged now:\nA\tadded\n"), "{asked}");
     assert!(asked.contains("single git commit message"), "{asked}");
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&aside);
+}
+
+#[gpui_kit::test]
+fn a_recipe_is_saved_from_the_settings(cx: &mut TestAppContext) {
+    let root = scratch("recipe-settings");
+    repository(&root);
+    let aside = scratch("recipe-settings-aside");
+    let file = aside.join("config.toml");
+    let (view, cx) = window(&root, cx);
+    let files = crate::workbench::SettingsFiles {
+        user: file.clone(),
+        managed: aside.join("none"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(aside.clone().into_os_string());
+            workbench.settings.files = Some(files);
+            workbench.open_settings_at(Section::SourceControl, window, cx);
+        });
+    });
+    // Tall enough for the recipes, which stand under the other settings of the section.
+    cx.simulate_resize(size(px(1200.), px(4000.)));
+    cx.run_until_parked();
+    // With no agent installed, the text actions have the default agent and the custom command.
+    let at = cx.debug_bounds("recipe-agent-0-1").expect("Custom command");
+    cx.simulate_click(at.center(), Modifiers::default());
+    cx.run_until_parked();
+    let save = cx.debug_bounds("recipe-save-0").expect("Save");
+    cx.simulate_click(save.center(), Modifiers::default());
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&file).expect("settings");
+    assert!(
+        written.contains("[source_control_ai.actions.commit_message]"),
+        "{written}"
+    );
+    assert!(written.contains("agent = \"custom\""), "{written}");
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&aside);
 }
