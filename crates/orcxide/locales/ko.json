@@ -4661,5 +4661,9 @@
   "Opened pull requests": "열린 PR",
   "List pull requests opened each turn with titles and line counts.": "각 턴에서 연 PR을 제목 및 줄 수와 함께 나열합니다.",
   "Opened {}": "{} 생성",
-  "Opened {} pull requests": "PR {}개 생성"
+  "Opened {} pull requests": "PR {}개 생성",
+  "Open links as": "링크 열기 방식",
+  "Split opens beside the current pane. Tab opens inside it.": "분할은 현재 창 옆에 엽니다. 탭은 현재 창 안에 엽니다.",
+  "Split": "분할",
+  "Tab": "탭"
 }

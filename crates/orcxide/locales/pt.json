@@ -4661,5 +4661,9 @@
   "Opened pull requests": "Pull requests abertos",
   "List pull requests opened each turn with titles and line counts.": "Lista os pull requests abertos em cada turno, com títulos e contagem de linhas.",
   "Opened {}": "{} aberto",
-  "Opened {} pull requests": "{} pull requests abertos"
+  "Opened {} pull requests": "{} pull requests abertos",
+  "Open links as": "Abrir links como",
+  "Split opens beside the current pane. Tab opens inside it.": "Dividir abre ao lado do painel atual. Aba abre dentro dele.",
+  "Split": "Dividir",
+  "Tab": "Aba"
 }

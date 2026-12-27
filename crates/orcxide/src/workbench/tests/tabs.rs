@@ -234,3 +234,26 @@ fn a_middle_click_on_the_tab_of_a_file_keeps_what_is_not_saved_until_told(cx: &m
     );
     std::fs::remove_file(&file).expect("removed");
 }
+
+#[gpui_kit::test]
+fn a_browser_without_a_tab_comes_to_stand_beside_what_the_link_was_in(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let front = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| this.front_item())
+    };
+    let before = front(&view, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            assert!(this.browser_beside(window, cx));
+            // It has a group by now: nothing is moved.
+            assert!(!this.browser_beside(window, cx));
+        });
+    });
+    cx.run_until_parked();
+    // What the link was in stays in front, and both are drawn.
+    assert_eq!(front(&view, cx), before);
+    view.read_with(cx, |this, _| {
+        assert!(this.split_shown());
+        assert!(this.view_shown(crate::groups::Item::Browser));
+    });
+}

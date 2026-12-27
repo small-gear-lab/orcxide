@@ -4661,5 +4661,9 @@
   "Opened pull requests": "Pull requests créées",
   "List pull requests opened each turn with titles and line counts.": "Listez les pull requests ouvertes à chaque tour avec leurs titres et nombres de lignes.",
   "Opened {}": "{} ouverte",
-  "Opened {} pull requests": "{} pull requests ouvertes"
+  "Opened {} pull requests": "{} pull requests ouvertes",
+  "Open links as": "Ouvrir les liens en",
+  "Split opens beside the current pane. Tab opens inside it.": "Scindé ouvre à côté du volet courant. Onglet ouvre à l’intérieur.",
+  "Split": "Scindé",
+  "Tab": "Onglet"
 }

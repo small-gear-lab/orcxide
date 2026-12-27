@@ -4661,5 +4661,9 @@
   "Opened pull requests": "Açılan pull request'ler",
   "List pull requests opened each turn with titles and line counts.": "Her turda açılan pull request'leri başlıkları ve satır sayılarıyla listeler.",
   "Opened {}": "{} açıldı",
-  "Opened {} pull requests": "{} pull request açıldı"
+  "Opened {} pull requests": "{} pull request açıldı",
+  "Open links as": "Bağlantıları şöyle aç",
+  "Split opens beside the current pane. Tab opens inside it.": "Böl, geçerli bölmenin yanında açar. Sekme, içinde açar.",
+  "Split": "Böl",
+  "Tab": "Sekme"
 }

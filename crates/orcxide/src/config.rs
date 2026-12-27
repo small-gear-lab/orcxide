@@ -844,6 +844,16 @@ pub enum Percentage {
     Remaining,
 }
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LinkPlacement {
+    /// In a group of its own, beside what the link was in.
+    #[default]
+    Split,
+    /// As a tab of the group that the link was in.
+    Tab,
+}
+
 /// The browser that `orcxide browser` drives.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -862,6 +872,8 @@ pub struct BrowserConfig {
     pub open_links_modifier_inverts: bool,
     /// A link that opens in the view of the browser does so without turning to it.
     pub open_links_in_background: bool,
+    /// Where the browser first comes to stand when a link opens in it.
+    pub open_links_in_app_placement: LinkPlacement,
     /// What a new tab of the browser view opens; an empty page without this.
     pub home_page: String,
     /// Where the address bar searches.

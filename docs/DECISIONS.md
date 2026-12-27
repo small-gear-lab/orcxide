@@ -3843,9 +3843,12 @@ one session. Arguments of the user that name a model or an effort stand, and the
   `terminal.link_middle_click`) has Orca's choices, wording and defaults: the card of actions, opening it, or nothing of
   its own, in which case Ctrl-click is needed. The middle click applies to web addresses only, and a program that takes
   the mouse gets it first. Links of a chat are not governed by these.
-- `browser.open_links_in_background` opens a link in the view of the browser without turning to it. Orca's "split or
-  tab" placement has nothing to apply to while the browser is a view of its own. Labels for localhost per worktree are
-  not built.
+- `browser.open_links_in_background` opens a link in the view of the browser without turning to it. "Open links as"
+  (`browser.open_links_in_app_placement`, "Split" by default) is as in Orca: a link that opens in the browser while
+  the browser has no tab puts it in a group to the right of the one in use, which keeps what it shows; "Tab" adds it
+  to that group. Not as Orca: orcxide has one view of the browser, so once it has a tab, links open there, wherever it
+  stands, and "Split" goes by the group in use, not by the pane of the link. Labels for localhost per worktree are not
+  built.
 - The chat has Orca's code text size (12), line height (1.5) and contrast (100, where the text is 88% of its color over
   the background, so it is a little softer than before), "Match terminal interface" (the terminal's font, size and
   colors for the messages; buttons keep the colors of the app) and "Scroll to latest when sending".

@@ -43,7 +43,9 @@ use crate::browser::viewport::{self, Preset};
 use crate::browser::zoom::{self, Step};
 use crate::browser::{BrowserTab, Key, Place, Session, profile_directory, session};
 use crate::config::Config;
+use crate::config::LinkPlacement;
 use crate::design::Picked;
+use crate::groups::{Item, Side};
 use crate::i18n::{tr, trf};
 use crate::pages;
 use crate::saved::SavedBrowser;
@@ -985,12 +987,11 @@ impl Workbench {
         if !in_app {
             return cx.open_url(&url);
         }
-        if self.overlay != Some(Overlay::Browser) {
-            if Config::load()
-                .unwrap_or_default()
-                .browser
-                .open_links_in_background
-            {
+        if !self.view_shown(Item::Browser) {
+            let config = Config::load().unwrap_or_default().browser;
+            let beside = config.open_links_in_app_placement == LinkPlacement::Split
+                && self.browser_beside(window, cx);
+            if beside || config.open_links_in_background {
                 if self.browser.fields.is_none() {
                     self.make_browser(window, cx);
                 }
@@ -999,6 +1000,34 @@ impl Workbench {
             }
         }
         self.browse(Ask::Link(url), window, cx);
+    }
+
+    /// Put a browser that has no tab yet into a group beside the one that is used, which keeps what it shows.
+    /// Whether it was put there.
+    pub(super) fn browser_beside(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.sync_groups();
+        if self.covers() {
+            return false;
+        }
+        let groups = &mut self.workspace_mut().groups;
+        let from = groups.focused_id();
+        if groups.of(Item::Browser).is_some() {
+            return false;
+        }
+        let shown = groups.focused().and_then(|group| group.shown);
+        groups.add(Item::Browser);
+        if !groups.split(Item::Browser, from, Side::Right) {
+            groups.retain(|item| item != Item::Browser);
+            return false;
+        }
+        // The link was not followed to leave what it was in.
+        if let Some(shown) = shown {
+            groups.show(shown);
+        }
+        self.note_browser_used();
+        self.bring_focused_forward();
+        self.focus_active(window, cx);
+        true
     }
 
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {

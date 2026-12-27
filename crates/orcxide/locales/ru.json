@@ -4661,5 +4661,9 @@
   "Opened pull requests": "Созданные запросы на слияние",
   "List pull requests opened each turn with titles and line counts.": "Показывать пул-реквесты, открытые за каждый ход, с названиями и количеством строк.",
   "Opened {}": "Открыт {}",
-  "Opened {} pull requests": "Открыто запросов на слияние: {}"
+  "Opened {} pull requests": "Открыто запросов на слияние: {}",
+  "Open links as": "Открывать ссылки как",
+  "Split opens beside the current pane. Tab opens inside it.": "«Разделение» открывает ссылку рядом с текущей панелью. «Вкладка» открывает её внутри панели.",
+  "Split": "Разделение",
+  "Tab": "Вкладка"
 }

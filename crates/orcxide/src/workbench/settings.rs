@@ -29,6 +29,7 @@ mod terminal;
 
 use super::{Overlay, Workbench};
 use crate::browser::address::SearchEngine;
+use crate::config::LinkPlacement;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures,
@@ -1457,6 +1458,18 @@ const SETTINGS: &[Setting] = &[
         title: "Link routing",
         said: "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.",
         control: Control::Switch(|c| c.browser.open_links_in_app),
+    },
+    Setting {
+        key: "browser.open_links_in_app_placement",
+        section: Section::Browser,
+        title: "Open links as",
+        said: "Split opens beside the current pane. Tab opens inside it.",
+        control: Control::Named(&[("split", "Split"), ("tab", "Tab")], |c| {
+            match c.browser.open_links_in_app_placement {
+                LinkPlacement::Split => "split",
+                LinkPlacement::Tab => "tab",
+            }
+        }),
     },
     Setting {
         key: "browser.open_links_in_background",

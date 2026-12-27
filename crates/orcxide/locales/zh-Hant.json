@@ -4661,5 +4661,9 @@
   "Opened pull requests": "已建立的 PR",
   "List pull requests opened each turn with titles and line counts.": "列出每回合開啟的 PR、標題與行數。",
   "Opened {}": "已建立 {}",
-  "Opened {} pull requests": "已建立 {} 個 PR"
+  "Opened {} pull requests": "已建立 {} 個 PR",
+  "Open links as": "連結開啟方式",
+  "Split opens beside the current pane. Tab opens inside it.": "「分割」會在目前窗格旁開啟。「分頁」會在該窗格內開啟。",
+  "Split": "分割",
+  "Tab": "分頁"
 }

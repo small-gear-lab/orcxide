@@ -4661,5 +4661,9 @@
   "Opened pull requests": "Solicitudes de extracción creadas",
   "List pull requests opened each turn with titles and line counts.": "Lista los pull requests abiertos en cada turno con títulos y número de líneas.",
   "Opened {}": "Se abrió {}",
-  "Opened {} pull requests": "Se abrieron {} pull requests"
+  "Opened {} pull requests": "Se abrieron {} pull requests",
+  "Open links as": "Abrir enlaces como",
+  "Split opens beside the current pane. Tab opens inside it.": "Dividir abre junto al panel actual. Pestaña abre dentro de él.",
+  "Split": "Dividir",
+  "Tab": "Pestaña"
 }
