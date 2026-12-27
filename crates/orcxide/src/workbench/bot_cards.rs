@@ -5,19 +5,19 @@
 //   src/shared/bots/create/bot-create-offer-view.ts (the wording)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The cards of a chat of a bot: a new bot it proposes, and its items that the chat wrote last, whose questions are
-//! answered there.
+//! The cards of a chat of a bot: a new bot it proposes, and its items that the chat wrote last. A click on an item
+//! opens it, which is where its questions are answered.
 
 use std::path::Path;
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::*;
-use orcxide_core::{Bot, BotOffer, BotOffers, Item, ItemAnswer, ItemStatus, Template};
+use orcxide_core::{Bot, BotOffer, BotOffers, Item, ItemStatus, Template};
 
 use super::Workbench;
 use super::bot_items::status_name;
 use super::dialog::button;
+use super::side::Side;
 use crate::i18n::{tr, trf};
 
 /// A card and when what it shows happened.
@@ -217,64 +217,34 @@ impl Workbench {
         changed
     }
 
-    /// An item as the chat that wrote it last has it: its status, and what it asks.
+    /// An item as the chat that wrote it last has it: what it asks while it waits, else its title and status.
     fn item_card(item: &Item, cx: &Context<Self>) -> Card {
-        let muted = cx.theme().muted_foreground;
         let number = item.number;
         let waits = item.status == ItemStatus::NeedsYou;
-        let head = div()
+        let asked: Vec<String> = item
+            .asked()
+            .map(|(_, question)| question_line(&question.prompt))
+            .collect();
+        let rows: Vec<Div> = if asked.is_empty() {
+            vec![Self::item_status_row(item, cx)]
+        } else {
+            asked
+                .into_iter()
+                .map(|asked| Self::needs_you_row(asked, cx))
+                .collect()
+        };
+        let element = div()
+            .id(SharedString::from(format!("card-item-{number}")))
+            .debug_selector(move || format!("card-item-{number}"))
+            .flex_none()
             .flex()
-            .gap_2()
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(muted)
-                    .child(format!("#{number}")),
-            )
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(item.title.clone()),
-            )
-            .child(div().flex_1())
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(muted)
-                    .child(status_name(item.status)),
-            );
-        let questions = item.asked().filter(|_| waits).map(|(at, question)| {
-            let options = question.options.iter().enumerate().map(|(n, option)| {
-                let label = option.label.clone();
-                let said = if question.recommended == Some(n) {
-                    format!("{label} · {}", tr("Recommended"))
-                } else {
-                    label.clone()
-                };
-                let id = format!("card-option-{number}-{at}-{n}");
-                button(SharedString::from(id.clone()), said, false, cx)
-                    .debug_selector(move || id)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let answer = ItemAnswer::Pick(at, label.clone());
-                        this.answer_item(number, answer, window, cx);
-                    }))
-            });
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(question.prompt.clone())
-                // Several picks, or words, are given on the item.
-                .when(!question.multi, |asked| asked.children(options))
-        });
-        let element = frame(format!("card-item-{number}"), cx)
-            .child(head)
-            .when(!item.wait.is_empty(), |card| {
-                card.child(div().text_xs().text_color(muted).child(item.wait.clone()))
-            })
-            .children(questions)
+            .flex_col()
+            .gap_1()
+            .cursor_pointer()
+            .children(rows)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_asked_item(number, window, cx);
+            }))
             .into_any_element();
         Card {
             at: item.updated,
@@ -282,4 +252,82 @@ impl Workbench {
             element,
         }
     }
+
+    fn card_row(cx: &App) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+    }
+
+    fn open_mark(cx: &App) -> Icon {
+        Icon::new(IconName::ExternalLink).text_color(cx.theme().muted_foreground)
+    }
+
+    fn needs_you_row(asked: String, cx: &App) -> Div {
+        let color = cx.theme().warning;
+        Self::card_row(cx)
+            .child(div().flex_none().size_2p5().rounded_full().bg(color))
+            .child(
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(color)
+                    .child(tr("Needs you")),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(asked),
+            )
+            .child(Self::open_mark(cx))
+    }
+
+    fn item_status_row(item: &Item, cx: &App) -> Div {
+        Self::card_row(cx)
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(item.title.clone()),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(format!("· {}", status_name(item.status))),
+            )
+            .child(div().flex_1())
+            .child(Self::open_mark(cx))
+    }
+
+    /// Show an item of the bot whose chat this is.
+    fn open_asked_item(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.side = Some(Side::BotHome);
+        if self.open_bot_page(window, cx)
+            && self.page_mut().is_some_and(|p| p.item_open != Some(number))
+        {
+            self.toggle_item(number, window, cx);
+        }
+        cx.notify();
+    }
+}
+
+/// The first line of a question that has words, without what marks it as Markdown.
+fn question_line(prompt: &str) -> String {
+    let line = prompt.lines().map(str::trim).find(|line| !line.is_empty());
+    let line = line.unwrap_or_default();
+    let line = line.trim_start_matches(['#', '>', '-', '*', '+', ' ']);
+    line.replace("**", "").replace('`', "")
 }

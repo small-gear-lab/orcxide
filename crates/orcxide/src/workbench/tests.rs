@@ -11783,7 +11783,12 @@ fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAp
             this.follow_results(window, cx);
         });
     });
-    press("card-option-1-0-0", cx);
+    assert!(
+        cx.debug_bounds("card-option-1-0-0").is_none(),
+        "the card only says what is asked"
+    );
+    press("card-item-1", cx);
+    press("option-0-0", cx);
     let answered = store.items().list().expect("read").remove(0);
     assert_eq!(answered.questions, Vec::<orcxide_core::ItemQuestion>::new());
     assert!(
@@ -11792,7 +11797,6 @@ fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAp
             .iter()
             .any(|event| event.text.contains("Monday"))
     );
-    assert!(cx.debug_bounds("card-item-1").is_none(), "nothing waits");
     assert_eq!(store.list().len(), 1, "nothing is made before it is said");
     press("offer-create-1", cx);
     let made = store.get("nit").expect("made");
