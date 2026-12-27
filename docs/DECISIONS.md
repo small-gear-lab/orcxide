@@ -3270,6 +3270,14 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,
   no invisible characters, and the two-column diff is not framed (the file that is edited beside a diff is).
 
+## JSON schemas (#648)
+
+- A JSON file is checked against the schema of its `$schema`, or the one that the catalog of SchemaStore has for its
+  name, as in Orca; "Download JSON schemas" (on by default) turns both downloads off. The rules for what may be
+  downloaded are Orca's: HTTPS only, no host of this machine or its network, 2 MB, kept for ten minutes.
+- The language server of JSON, when installed, asks orcxide for the schemas of the network; without it, orcxide
+  checks the file itself. `curl` follows redirects here, and where it ends is held to the same rules.
+
 ## Middle click on a tab (#637)
 
 As in Orca, the middle button closes the tab it is let go over, of a terminal, a file, the diffs or the browser, and a

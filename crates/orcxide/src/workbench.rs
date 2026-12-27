@@ -89,6 +89,7 @@ mod claude_colors;
 mod cleanup;
 mod closing;
 mod code;
+pub use code::file_of;
 mod codex_server;
 mod commands;
 mod composer;

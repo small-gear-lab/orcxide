@@ -36,6 +36,7 @@ mod http;
 mod i18n;
 mod icon_theme;
 mod integrations;
+mod json_schemas;
 mod launch;
 mod launcher_badge;
 mod layout;

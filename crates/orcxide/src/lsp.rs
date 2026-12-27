@@ -3,6 +3,7 @@
 //! What is sent is written by a thread of its own, so that a server that does not read never stops the window, and
 //! what it says is read by another. Until the server has answered `initialize`, what is sent waits.
 
+use crate::json_schemas::Schemas;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -69,7 +70,7 @@ pub fn installed(program: &str) -> Option<PathBuf> {
         .find(|candidate| candidate.is_file())
 }
 
-/// What a server is told at its start, so that it fetches nothing and runs nothing of the workspace.
+/// What a server is told at its start, so that it fetches nothing by itself and runs nothing of the workspace.
 fn options(program: &Path) -> Value {
     let name = program
         .file_name()
@@ -108,6 +109,10 @@ struct State {
     triggers: Vec<String>,
     /// The documents that are open: how many editors have each, its version and its text.
     open: HashMap<String, (usize, i32, String)>,
+    /// Where the schemas of the network that the server asks for are from.
+    schemas: Option<Arc<Schemas>>,
+    /// The schema of the catalog for a document, by the address of the document.
+    associated: std::collections::BTreeMap<String, String>,
 }
 
 pub struct Client {
@@ -164,9 +169,27 @@ fn hear(message: &Value, state: &Mutex<State>, out: &Sender<Value>) {
                     let items = message["params"]["items"].as_array().map_or(0, Vec::len);
                     answer["result"] = json!(vec![Value::Null; items]);
                 }
-                // A schema on the network, which is not fetched.
+                // A schema on the network, which the server leaves to this client.
                 "vscode/content" => {
-                    answer["error"] = json!({ "code": -32000, "message": "refused" });
+                    let asked = message["params"][0].as_str();
+                    let asked = asked
+                        .or_else(|| message["params"].as_str())
+                        .map(str::to_owned);
+                    let schemas = lock(state).schemas.clone();
+                    let out = out.clone();
+                    // Downloading waits, and what the server says meanwhile is to be heard.
+                    std::thread::spawn(move || {
+                        let found = asked.zip(schemas).map_or_else(
+                            || Err("refused".to_owned()),
+                            |(url, schemas)| schemas.fetch(&url),
+                        );
+                        match found {
+                            Ok(text) => answer["result"] = json!(&*text),
+                            Err(why) => answer["error"] = json!({ "code": -32000, "message": why }),
+                        }
+                        let _ = out.send(answer);
+                    });
+                    return;
                 }
                 _ => answer["result"] = Value::Null,
             }
@@ -305,6 +328,26 @@ impl Client {
         from
     }
 
+    pub fn set_schemas(&self, schemas: Arc<Schemas>) {
+        lock(&self.state).schemas = Some(schemas);
+    }
+
+    /// Have the document at `uri` checked against the schema at `schema`.
+    pub fn associate(&self, uri: &str, schema: &str) {
+        let mut state = lock(&self.state);
+        state.associated.insert(uri.to_owned(), schema.to_owned());
+        let all: Vec<Value> = state
+            .associated
+            .iter()
+            .map(|(uri, schema)| json!({ "uri": schema, "fileMatch": [uri] }))
+            .collect();
+        self.send(
+            &mut state,
+            notification("json/schemaAssociations", &json!([all])),
+        );
+        drop(state);
+    }
+
     /// Whether it answers yet. A server that reads its project for the first time takes a while.
     pub fn ready(&self) -> bool {
         let state = lock(&self.state);
@@ -441,6 +484,28 @@ pub mod tests {
             let capabilities = json!({ "completionProvider": { "triggerCharacters": ["."] } });
             self.say(json!({ "id": asked["id"], "result": { "capabilities": capabilities } }));
         }
+    }
+
+    #[test]
+    fn a_server_gets_the_schemas_of_the_catalog_and_of_the_network_through_the_client() {
+        let (client, mut server) = Fake::start();
+        client.set_schemas(Arc::default());
+        server.answer_initialize();
+        client.associate("file:///w/a.json", "https://example.com/s.json");
+        let said = server.until("json/schemaAssociations");
+        assert_eq!(
+            said["params"],
+            json!([[{ "uri": "https://example.com/s.json", "fileMatch": ["file:///w/a.json"] }]])
+        );
+        // A test downloads nothing, so what is refused is what is told.
+        server
+            .say(json!({ "id": 3, "method": "vscode/content", "params": ["https://localhost/s"] }));
+        let answer = server.heard();
+        assert_eq!(answer["id"], 3);
+        assert_eq!(
+            answer["error"]["message"],
+            "Remote JSON schema host is not allowed"
+        );
     }
 
     #[test]

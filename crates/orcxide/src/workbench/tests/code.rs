@@ -212,3 +212,30 @@ fn without_a_server_definitions_are_peeked_uses_listed_and_the_signature_shown(
     assert!(cx.debug_bounds("signature").is_none());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_problems_of_a_json_file_are_counted_listed_and_gone_to(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-json-ui-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    let schema = r#"{"properties":{"port":{"type":"integer"}}}"#;
+    std::fs::write(root.join("s.json"), schema).expect("written");
+    let file = root.join("a.json");
+    std::fs::write(
+        &file,
+        "{\n  \"$schema\": \"s.json\",\n  \"port\": \"x\"\n}\n",
+    )
+    .expect("written");
+    let (view, cx) = workbench(cx);
+    open(&view, &file, 1, 1, cx);
+    until(cx, "counted", |cx| {
+        cx.debug_bounds("json-problems").is_some()
+    });
+    let button = cx.debug_bounds("json-problems").expect("shown");
+    cx.simulate_click(button.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    let row = cx.debug_bounds("json-problem-0").expect("listed");
+    cx.simulate_click(row.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(at(&view, cx), ("a.json".to_owned(), 3, 11));
+    let _ = std::fs::remove_dir_all(&root);
+}

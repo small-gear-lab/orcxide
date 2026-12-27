@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use super::Workbench;
 use super::file_view::linked;
 use super::places::{Place, Places};
+use crate::json_schemas::Schemas;
 use crate::lsp::{self, Client};
 
 // The derives that `actions!` writes are not ours to change.
@@ -37,6 +38,8 @@ const MOST: usize = 200;
 pub(super) struct Code {
     /// The servers that run, by their program and the directory they run for. Each goes with its last file.
     servers: HashMap<(&'static str, PathBuf), Weak<Client>>,
+    /// The JSON schemas that were downloaded.
+    pub(super) schemas: Arc<Schemas>,
     places: HashMap<Option<PathBuf>, Places>,
 }
 
@@ -53,6 +56,7 @@ impl Code {
             return None;
         }
         let client = Client::start(&lsp::installed(server.program)?, root)?;
+        client.set_schemas(self.schemas.clone());
         self.servers.insert(key, Arc::downgrade(&client));
         Some((client, language))
     }
@@ -372,7 +376,7 @@ impl HoverProvider for Help {
 }
 
 /// The path that an address of a file names.
-fn file_of(uri: &str) -> Option<PathBuf> {
+pub fn file_of(uri: &str) -> Option<PathBuf> {
     let mut rest = uri.strip_prefix("file://")?.bytes();
     let mut path = Vec::new();
     while let Some(byte) = rest.next() {
@@ -649,7 +653,11 @@ impl Workbench {
         let uri = crate::browser::address::address(&path.to_string_lossy());
         let server = self.code.client(path, &root);
         if let Some((client, language)) = &server {
-            client.open(&uri, language, &editor.read(cx).value());
+            let text = editor.read(cx).value();
+            client.open(&uri, language, &text);
+            if language.starts_with("json") {
+                self.associate_schema(client.clone(), uri.clone(), path.to_path_buf(), &text, cx);
+            }
         }
         // What the editor of a Markdown file offers already, which this must not replace.
         let links = editor.update(cx, |editor, _| editor.lsp_mut().completion_provider.clone());
@@ -696,6 +704,25 @@ impl Workbench {
             seen: Cell::new(0),
             _moved: cx.observe_in(editor, window, |this, _, window, cx| this.moved(window, cx)),
         }
+    }
+
+    /// Tell the JSON server the schema that the catalog has for the name of a file.
+    fn associate_schema(
+        &self,
+        client: Arc<Client>,
+        uri: String,
+        path: PathBuf,
+        text: &str,
+        cx: &Context<Self>,
+    ) {
+        let schemas = self.code.schemas.clone();
+        let value: Option<Value> = serde_json::from_str(text).ok();
+        cx.background_spawn(async move {
+            if let Some(schema) = schemas.of_catalog(&path, value.as_ref()) {
+                client.associate(&uri, &schema);
+            }
+        })
+        .detach();
     }
 
     /// Where the cursor of the file that is shown is.

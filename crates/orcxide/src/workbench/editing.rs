@@ -126,7 +126,13 @@ impl Workbench {
         }
         let whitespace = self.editing.config.diff_whitespace != config.diff_whitespace
             || self.editing.config.reading() != config.reading();
+        let schemas = config.remote_json_schemas;
+        let checked = self.editing.config.remote_json_schemas != schemas;
         self.editing.config = config;
+        self.code.schemas.set_enabled(schemas);
+        if checked {
+            self.check_files_again(cx);
+        }
         // What is boxed in the editors follows the setting.
         self.redraw_editors(cx);
         self.set_diff_context(cx);

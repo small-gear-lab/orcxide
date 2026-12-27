@@ -106,6 +106,8 @@ pub struct EditorConfig {
     pub end_of_line: EndOfLine,
     /// A save ends a text that has no line end at its end with one.
     pub insert_final_newline: bool,
+    /// Download the schemas that JSON files name, and the catalog of schemas by the names of files.
+    pub remote_json_schemas: bool,
     /// Box the letters that look like common ASCII ones.
     pub highlight_ambiguous_characters: bool,
 }
@@ -130,6 +132,7 @@ impl Default for EditorConfig {
             guess_file_encoding: true,
             end_of_line: EndOfLine::default(),
             insert_final_newline: false,
+            remote_json_schemas: true,
             highlight_ambiguous_characters: true,
         }
     }

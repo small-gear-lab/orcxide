@@ -12,6 +12,7 @@ mod encoding;
 mod export;
 pub(super) mod external;
 mod find;
+mod json_problems;
 mod language;
 pub(super) mod linked;
 #[cfg(test)]
@@ -56,6 +57,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Instant;
 
+use crate::json_schemas::{self, Problem};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_context_menu};
@@ -149,7 +151,7 @@ pub(super) struct FileView {
     /// The picture of a diagram, once it was asked for.
     diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
-    problems: (String, Vec<String>),
+    problems: (String, Vec<Problem>),
     /// The text as it was a moment ago, since when, and the one that autosave tried last.
     seen: String,
     seen_at: Option<Instant>,
@@ -726,10 +728,34 @@ impl Workbench {
             return;
         }
         let text = editor.read(cx).value().to_string();
-        if text != file.problems.0 {
-            file.problems = (text.clone(), aids::problems(&file.path, &text));
-            cx.notify();
+        if text == file.problems.0 {
+            return;
         }
+        file.problems.0.clone_from(&text);
+        let (id, path) = (file.id, file.path.clone());
+        let schemas = self.code.schemas.clone();
+        let checked = text.clone();
+        let checking =
+            cx.background_spawn(async move { json_schemas::problems(&schemas, &path, &checked) });
+        cx.spawn(async move |this, cx| {
+            let found = checking.await;
+            let _ = this.update(cx, |this, cx| {
+                let file = this.files.iter_mut().find(|file| file.id == id);
+                if let Some(file) = file.filter(|file| file.problems.0 == text) {
+                    file.problems.1 = found;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Check every JSON file again, as when what a schema is taken from changed.
+    pub(super) fn check_files_again(&mut self, cx: &mut Context<Self>) {
+        for file in &mut self.files {
+            file.problems = (String::new(), Vec::new());
+        }
+        self.check_file(cx);
     }
 
     /// Make the pictures of a PDF aside, and show them when the file is still the one looked at.
@@ -1610,19 +1636,18 @@ impl Workbench {
         .children(external::bar(file, cx))
         .children(Self::conflicts_of(file, cx))
         .child(
-            div().flex_1().min_h_0().child(
-                external::compared(file)
-                    .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
-            ),
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(
+                    external::compared(file)
+                        .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
+                )
+                .children(Self::json_problems(file, cx)),
         )
         .children(Self::signature_bar(file, cx))
         .children(self.peek_panel(file, cx))
-        .children(
-            file.problems
-                .1
-                .iter()
-                .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
-        )
         .into_any_element()
     }
 }
