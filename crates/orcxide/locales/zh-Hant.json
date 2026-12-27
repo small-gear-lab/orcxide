@@ -4420,5 +4420,8 @@
   "Wants your approval": "需要你的核准",
   "Your chat with {}": "你與 {} 的對話",
   "{} items it flagged for you": "為你標記的 {} 個項目",
-  "{} things need you": "{} 件事需要你"
+  "{} things need you": "{} 件事需要你",
+  "Delete Bots…": "刪除 bots…",
+  "Open {} in New Window": "在新視窗中開啟 {} 個",
+  "Pause Bots": "暫停 bots"
 }

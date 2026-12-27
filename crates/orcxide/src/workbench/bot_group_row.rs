@@ -210,6 +210,11 @@ impl Workbench {
             .cursor_pointer()
             .hover(|row| row.bg(theme.sidebar_accent))
             .when(shown, |row| row.bg(theme.sidebar_accent))
+            .when(self.bots.selected.contains(&key), |row| {
+                row.bg(theme.sidebar_accent)
+                    .border_1()
+                    .border_color(theme.primary)
+            })
             .child(picture)
             .child(
                 div()
@@ -232,10 +237,20 @@ impl Workbench {
                             .child(line)
                     })),
             )
-            .on_click(cx.listener(move |this, _, window, cx| this.open_group(id, window, cx)));
+            .on_click({
+                let key = key.clone();
+                cx.listener(move |this, event: &ClickEvent, window, cx| {
+                    this.click_row(&key, event.modifiers(), window, cx);
+                })
+            });
         let workbench = cx.weak_entity();
+        let menued = key.clone();
         let row = row.context_menu(move |menu, window, cx| {
-            Self::bot_group_menu(&workbench, id, menu, window, cx)
+            if Self::picked_with(&workbench, &menued, cx) {
+                Self::batch_menu(&workbench, menu, window, cx)
+            } else {
+                Self::bot_group_menu(&workbench, id, menu, window, cx)
+            }
         });
         // The card would lie over the field of its name.
         if self.renaming_row(&key) {
@@ -287,7 +302,7 @@ impl Workbench {
     }
 
     /// Mark the group as read in all its rooms, or as unread.
-    fn mark_group(&mut self, id: u64, unread: bool, cx: &mut Context<Self>) {
+    pub(super) fn mark_group(&mut self, id: u64, unread: bool, cx: &mut Context<Self>) {
         let Some(group) = self.group(id) else {
             return;
         };
@@ -313,7 +328,7 @@ impl Workbench {
         );
     }
 
-    fn mute_group(&mut self, id: u64, muted: bool, cx: &mut Context<Self>) {
+    pub(super) fn mute_group(&mut self, id: u64, muted: bool, cx: &mut Context<Self>) {
         if let Some(store) = self.bots.shown()
             && let Err(error) = store.groups().set_muted(id, muted)
         {
@@ -323,6 +338,22 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Close the window of the room of a group and show the room here.
+    pub(super) fn bring_group_back(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let room = self.bots.popped.remove(&id);
+        if let Some(handle) = room.and_then(|room| room.window()) {
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, _| window.remove_window());
+            });
+        }
+        self.open_group(id, window, cx);
+    }
+
     /// The entries for windows: a room can have one of its own.
     fn group_window_entries(
         &self,
@@ -330,25 +361,18 @@ impl Workbench {
         id: u64,
         menu: PopupMenu,
     ) -> PopupMenu {
-        let Some(room) = self.bots.popped.get(&id) else {
+        if !self.bots.popped.contains_key(&id) {
             let open = entry(workbench, "Open in New Window", move |this, window, cx| {
                 this.open_group(id, window, cx);
                 this.pop_out_group(id, window, cx);
             });
             return menu.item(open.icon(IconName::ExternalLink));
-        };
-        let handle = room.window();
+        }
         let show = entry(workbench, "Show Window", move |this, window, cx| {
             this.open_group(id, window, cx);
         });
         let back = entry(workbench, "Move to Main Window", move |this, window, cx| {
-            this.bots.popped.remove(&id);
-            if let Some(handle) = handle {
-                cx.defer(move |cx| {
-                    let _ = handle.update(cx, |_, window, _| window.remove_window());
-                });
-            }
-            this.open_group(id, window, cx);
+            this.bring_group_back(id, window, cx);
         });
         menu.item(show.icon(IconName::AppWindow))
             .item(back.icon(IconName::ArrowDownLeft))

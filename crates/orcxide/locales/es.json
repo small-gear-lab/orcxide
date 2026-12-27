@@ -4420,5 +4420,8 @@
   "Wants your approval": "Solicita tu aprobación",
   "Your chat with {}": "Tu chat con {}",
   "{} items it flagged for you": "{} elementos que marcó para ti",
-  "{} things need you": "{} asuntos te necesitan"
+  "{} things need you": "{} asuntos te necesitan",
+  "Delete Bots…": "Eliminar bots…",
+  "Open {} in New Window": "Abrir {} en una ventana nueva",
+  "Pause Bots": "Pausar bots"
 }

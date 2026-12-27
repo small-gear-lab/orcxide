@@ -4420,5 +4420,8 @@
   "Wants your approval": "Ждёт вашего одобрения",
   "Your chat with {}": "Ваш чат с {}",
   "{} items it flagged for you": "{} элемента, отмеченных для вас",
-  "{} things need you": "Ждут вас: {}"
+  "{} things need you": "Ждут вас: {}",
+  "Delete Bots…": "Удалить ботов…",
+  "Open {} in New Window": "Открыть {} в новом окне",
+  "Pause Bots": "Приостановить ботов"
 }

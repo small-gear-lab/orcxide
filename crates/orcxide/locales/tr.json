@@ -4420,5 +4420,8 @@
   "Wants your approval": "Onayınızı istiyor",
   "Your chat with {}": "{} ile sohbetiniz",
   "{} items it flagged for you": "Sizin için işaretlediği {} öğe",
-  "{} things need you": "Sizi bekleyen {} konu"
+  "{} things need you": "Sizi bekleyen {} konu",
+  "Delete Bots…": "Botları Sil…",
+  "Open {} in New Window": "{} Öğeyi Yeni Pencerede Aç",
+  "Pause Bots": "Botları Duraklat"
 }

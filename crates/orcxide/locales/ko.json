@@ -4420,5 +4420,8 @@
   "Wants your approval": "승인을 요청하는 중",
   "Your chat with {}": "{} 채팅",
   "{} items it flagged for you": "사용자님을 위해 표시한 항목 {}개",
-  "{} things need you": "확인 필요 {}개"
+  "{} things need you": "확인 필요 {}개",
+  "Delete Bots…": "봇 삭제…",
+  "Open {} in New Window": "{}개를 새 창에서 열기",
+  "Pause Bots": "봇 일시 중지"
 }

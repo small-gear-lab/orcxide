@@ -365,13 +365,20 @@ impl FolderLayout {
     /// Drop an entry beside another one, or into a folder or out of all. Beside another, the order becomes the
     /// one set by hand, with the rest where `shown` has it.
     pub fn drop_entry(&mut self, key: &str, place: &FolderPlace, shown: &[String]) {
-        let here = self.folder_of(key).map(str::to_owned);
+        self.drop_entries(&[key.to_owned()], place, shown);
+    }
+
+    /// [`Self::drop_entry`] for several entries dragged together, which keep their order.
+    pub fn drop_entries(&mut self, keys: &[String], place: &FolderPlace, shown: &[String]) {
         let folder = place.folder.clone().or_else(|| {
             let beside = place.beside.as_ref()?;
             self.folder_of(beside).map(str::to_owned)
         });
         // Into or out of a folder keeps the sort that was chosen.
-        let keeps = place.beside.is_some() && (self.sort == BotSort::Manual || here == folder);
+        let stays = keys
+            .iter()
+            .all(|key| self.folder_of(key) == folder.as_deref());
+        let keeps = place.beside.is_some() && (self.sort == BotSort::Manual || stays);
         if keeps && self.sort != BotSort::Manual {
             self.take_order(shown);
             self.sort = BotSort::Manual;
@@ -381,7 +388,7 @@ impl FolderLayout {
             beside: place.beside.clone().filter(|_| keeps),
             after: place.after,
         };
-        self.move_to(&[key.to_owned()], &place, shown);
+        self.move_to(keys, &place, shown);
     }
 
     /// Make the order that is shown the one set by hand.
@@ -704,5 +711,19 @@ mod tests {
         );
         assert!(folders.rename("9", "x").is_err());
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn entries_dragged_together_keep_their_order() {
+        let shown: Vec<String> = ["a", "b", "c", "d"].map(str::to_owned).to_vec();
+        let mut layout = FolderLayout::default();
+        let place = FolderPlace {
+            folder: None,
+            beside: Some("d".to_owned()),
+            after: true,
+        };
+        layout.drop_entries(&["a".to_owned(), "c".to_owned()], &place, &shown);
+        assert_eq!(layout.sort, BotSort::Manual);
+        assert_eq!(layout.arrange(&shown).1, ["b", "d", "a", "c"]);
     }
 }

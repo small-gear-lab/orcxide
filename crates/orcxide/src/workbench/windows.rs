@@ -33,7 +33,7 @@ use crate::status::Status;
 pub type Setup = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
 
 /// The number of the main window.
-const MAIN: u32 = 0;
+pub(super) const MAIN: u32 = 0;
 
 /// What the windows remember together: the daemon keeps one layout.
 #[derive(Default)]

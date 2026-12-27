@@ -13348,3 +13348,45 @@ fn the_row_of_a_group_chat_has_its_card_and_is_renamed_muted_and_marked(cx: &mut
     assert!(!marked(cx), "seen once opened");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_group_chat_is_picked_with_bots_and_muted_and_marked_with_them(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-group-batch", cx);
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let ctrl = gpui_kit::Modifiers {
+        control: true,
+        ..gpui_kit::Modifiers::default()
+    };
+    for row in ["bot-0", "group-1"] {
+        let at = cx.debug_bounds(row).expect("row").center();
+        cx.simulate_click(at, ctrl);
+    }
+    let picked = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            this.bots.selected.iter().cloned().collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(picked(cx), ["group:1", "scout"]);
+
+    // Open 2 in New Window, Move to folder, Pause, Mark, Mute, Clear, Delete.
+    menu_of("group-1", "down down down down down enter", cx);
+    assert!(store.groups().list().expect("read")[0].muted);
+    assert!(store.get("scout").expect("bot").settings.muted);
+    assert!(!store.get("rex").expect("bot").settings.muted);
+    assert_eq!(picked(cx), Vec::<String>::new());
+
+    for row in ["bot-0", "group-1"] {
+        let at = cx.debug_bounds(row).expect("row").center();
+        cx.simulate_click(at, ctrl);
+    }
+    menu_of("bot-0", "down down down down enter", cx);
+    cx.read_entity(&view, |this, _| {
+        assert!(this.bots.layout.unread.contains("group:1"));
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

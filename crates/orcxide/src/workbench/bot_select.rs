@@ -4,21 +4,24 @@
 //   src/renderer/src/components/bots/BotBatchWindowMenuItems.tsx
 //   src/renderer/src/components/bots/bot-batch-menu-policy.ts
 //   src/shared/bots/bot-sidebar-view.ts (the filters and when a bot sleeps)
+// and, at commit 544803b9c, group chats among the picked and dragging them together:
+//   src/renderer/src/components/bots/sidebar/use-bot-sidebar-selection.ts
+//   src/renderer/src/components/bots/sidebar/ordering/use-bot-multi-drag.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! Several bots at once, picked with Ctrl or Shift, and the bots that the list leaves out.
+//! Several bots and group chats at once, picked with Ctrl or Shift, and the bots that the list leaves out.
 
 use std::path::PathBuf;
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_core::{Bot, BotSettings, FolderRow};
+use orcxide_core::{Bot, BotSettings, FolderRow, Group};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::sidebar_menu::entry;
-use super::windows::{Destination, Moved};
-use crate::i18n::trf;
+use super::windows::{Destination, MAIN, Moved};
+use crate::i18n::{tr, trf};
 use crate::status::Status;
 
 /// The most names a question about several bots spells out.
@@ -88,8 +91,8 @@ impl Workbench {
             && self.workspace().path.as_ref() != Some(&bot.home)
     }
 
-    /// The bots whose rows show, from the top.
-    fn shown_bots(&self, cx: &App) -> Vec<String> {
+    /// The keys of the rows of bots and group chats that show, from the top.
+    fn shown_rows(&self, cx: &App) -> Vec<String> {
         let mut keys = self.bot_keys();
         let query = self.bot_query(cx);
         if query.is_empty() {
@@ -98,48 +101,59 @@ impl Workbench {
         let (rows, _) = self.bots.layout.arrange(&keys);
         rows.into_iter()
             .filter_map(|row| match row {
-                FolderRow::Entry(key, _) if self.bots.list.iter().any(|b| b.folder == key) => {
-                    Some(key)
-                }
-                _ => None,
+                FolderRow::Entry(key, _) => Some(key),
+                FolderRow::Folder(..) => None,
             })
             .collect()
     }
 
-    /// A click on the row of a bot: with Ctrl it is picked or let go, with Shift all from the last one to it are
-    /// picked, and otherwise the bot opens.
-    pub(super) fn click_bot(
+    /// The rows that go along when the row of `key` is dragged: all picked ones when it is one of several.
+    pub(super) fn dragged_keys(&self, key: &str) -> Vec<String> {
+        if self.bots.selected.len() < 2 || !self.bots.selected.contains(key) {
+            return vec![key.to_owned()];
+        }
+        let mut keys = self.bot_keys();
+        keys.retain(|key| self.bots.selected.contains(key));
+        keys
+    }
+
+    /// A click on the row of a bot or of a group chat: with Ctrl it is picked or let go, with Shift all from the
+    /// last one to it are picked, and otherwise it opens.
+    pub(super) fn click_row(
         &mut self,
-        folder: &str,
+        key: &str,
         held: Modifiers,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if held.secondary(cx) {
-            if !self.bots.selected.remove(folder) {
-                self.bots.selected.insert(folder.to_owned());
+            if !self.bots.selected.remove(key) {
+                self.bots.selected.insert(key.to_owned());
             }
-            self.bots.anchor = Some(folder.to_owned());
+            self.bots.anchor = Some(key.to_owned());
         } else if held.shift {
-            let shown = self.shown_bots(cx);
+            let shown = self.shown_rows(cx);
             let at = |key: &str| shown.iter().position(|k| k == key);
             let from = self.bots.anchor.as_deref().and_then(at);
-            if let (Some(from), Some(to)) = (from, at(folder)) {
+            if let (Some(from), Some(to)) = (from, at(key)) {
                 let range = from.min(to)..=from.max(to);
                 self.bots.selected = shown[range].iter().cloned().collect();
             } else {
-                self.bots.selected = [folder.to_owned()].into();
-                self.bots.anchor = Some(folder.to_owned());
+                self.bots.selected = [key.to_owned()].into();
+                self.bots.anchor = Some(key.to_owned());
             }
         } else {
             self.bots.selected.clear();
-            self.bots.anchor = Some(folder.to_owned());
-            self.open_bot_row(folder, window, cx);
+            self.bots.anchor = Some(key.to_owned());
+            match self.group_of_key(key).map(|group| group.id) {
+                Some(id) => self.open_group(id, window, cx),
+                None => self.open_bot_row(key, window, cx),
+            }
         }
         cx.notify();
     }
 
-    /// Whether the menu of the row of `folder` is that of the picked bots. A right click on another lets them go.
+    /// Whether the menu of the row of `folder` is that of the picked rows. A right click on another lets them go.
     pub(super) fn picked_with(
         workbench: &WeakEntity<Self>,
         folder: &str,
@@ -165,7 +179,107 @@ impl Workbench {
             .collect()
     }
 
-    /// What a right click on one of several picked bots offers.
+    /// The picked group chats that are still there.
+    fn picked_groups(&self) -> Vec<&Group> {
+        let groups = self.bots.groups.iter();
+        groups
+            .filter(|group| self.bots.selected.contains(&group.row_key()))
+            .collect()
+    }
+
+    /// The entries of the batch menu for windows: all go to a new one, or come back from others.
+    fn batch_window_entries(
+        workbench: &WeakEntity<Self>,
+        mut menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(entity) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = entity.read(cx);
+        let homes: Vec<PathBuf> = this.picked().iter().map(|bot| bot.home.clone()).collect();
+        let groups: Vec<u64> = this.picked_groups().iter().map(|group| group.id).collect();
+        let destinations = this.destinations(cx);
+        let secondary = this.is_secondary();
+        let total = homes.len() + groups.len();
+        let away: Vec<(u32, PathBuf)> = homes
+            .iter()
+            .filter_map(|home| Some((this.elsewhere(home, cx)?.number, home.clone())))
+            .collect();
+        let popped: Vec<u64> = groups
+            .iter()
+            .copied()
+            .filter(|id| this.bots.popped.contains_key(id))
+            .collect();
+        let out = away.len() + popped.len();
+        // All of them are what one other window holds: it is shown rather than a new one opened.
+        let one_window = out == total
+            && popped.is_empty()
+            && away.iter().all(|(number, _)| *number == away[0].0);
+        if one_window && let Some((_, home)) = away.first().cloned() {
+            menu = menu.item(item(
+                workbench,
+                tr("Show Window").to_owned(),
+                move |this, window, cx| {
+                    this.show_workspace(Some(home.clone()), window, cx);
+                },
+            ));
+        } else {
+            let label = if groups.is_empty() {
+                counted(
+                    "Open {} Bot in New Window",
+                    "Open {} Bots in New Window",
+                    total,
+                )
+            } else {
+                trf("Open {} in New Window", &[&total.to_string()])
+            };
+            let moved = Moved::Workspaces(homes.iter().cloned().map(Some).collect());
+            let (new, rooms) = (moved.clone(), groups.clone());
+            menu = menu.item(item(workbench, label, move |this, window, cx| {
+                this.bots.selected.clear();
+                // Each room has a window of its own.
+                for id in &rooms {
+                    if !this.bots.popped.contains_key(id) {
+                        this.open_group(*id, window, cx);
+                        this.pop_out_group(*id, window, cx);
+                    }
+                }
+                if !matches!(&new, Moved::Workspaces(homes) if homes.is_empty()) {
+                    this.move_to_window(new.clone(), Destination::New, cx);
+                }
+            }));
+            if groups.is_empty() {
+                menu = Self::destination_entries(workbench, moved, destinations, menu, window, cx);
+            }
+        }
+        // A window of its own gives nothing back to the main one.
+        let away: Vec<(u32, PathBuf)> = away
+            .into_iter()
+            .filter(|(number, _)| *number != MAIN && !secondary)
+            .collect();
+        let back = away.len() + popped.len();
+        if back > 0 {
+            let label = if back == total {
+                tr("Move to Main Window").to_owned()
+            } else {
+                trf("Move {} to Main Window", &[&back.to_string()])
+            };
+            menu = menu.item(item(workbench, label, move |this, window, cx| {
+                this.bots.selected.clear();
+                for (number, home) in &away {
+                    this.bring_back(*number, home.clone(), cx);
+                }
+                for id in &popped {
+                    this.bring_group_back(*id, window, cx);
+                }
+            }));
+        }
+        menu
+    }
+
+    /// What a right click on one of several picked rows offers.
     pub(super) fn batch_menu(
         workbench: &WeakEntity<Self>,
         menu: PopupMenu,
@@ -177,53 +291,26 @@ impl Workbench {
         };
         let this = this.read(cx);
         let picked = this.picked();
+        let groups = this.picked_groups();
         let folders: Vec<String> = picked.iter().map(|bot| bot.folder.clone()).collect();
-        let homes: Vec<PathBuf> = picked.iter().map(|bot| bot.home.clone()).collect();
+        let keys: Vec<String> = folders
+            .iter()
+            .cloned()
+            .chain(groups.iter().map(|group| group.row_key()))
+            .collect();
         let settings = |wanted: fn(&BotSettings) -> bool| -> Vec<String> {
             let of = picked.iter().filter(|bot| wanted(&bot.settings));
             of.map(|bot| bot.folder.clone()).collect()
         };
         let pausable = settings(|s| !s.paused);
         let resumable = settings(|s| s.paused);
-        let unmuted = settings(|s| !s.muted);
-        let open = |home: &PathBuf| {
-            let mut all = this.workspaces.iter();
-            all.any(|w| w.path.as_ref() == Some(home) && !w.tabs.is_empty())
-        };
-        let unread: Vec<PathBuf> = homes
-            .iter()
-            .filter(|home| this.is_unread(home))
-            .cloned()
-            .collect();
-        let (marks_unread, marked) = if unread.is_empty() {
-            (
-                true,
-                homes.iter().filter(|home| open(home)).cloned().collect(),
-            )
-        } else {
-            (false, unread)
-        };
-        let destinations = this.destinations(cx);
-        let popped = homes.iter().all(|home| this.elsewhere(home, cx).is_some());
-        let choices = this.folder_choices(&folders);
+        let choices = this.folder_choices(&keys);
         let count = folders.len();
 
-        let mut menu = menu.label(trf("{} selected", &[&count.to_string()]));
-        if !popped {
-            let moved = Moved::Workspaces(homes.iter().cloned().map(Some).collect());
-            let new = moved.clone();
-            let label = counted(
-                "Open {} Bot in New Window",
-                "Open {} Bots in New Window",
-                count,
-            );
-            menu = menu.item(item(workbench, label, move |this, _, cx| {
-                this.bots.selected.clear();
-                this.move_to_window(new.clone(), Destination::New, cx);
-            }));
-            menu = Self::destination_entries(workbench, moved, destinations, menu, window, cx);
-        }
-        menu = Self::move_to_folder_menu(workbench, folders.clone(), choices, menu, window, cx);
+        let marks = this.batch_marks(workbench);
+        let menu = menu.label(trf("{} selected", &[&keys.len().to_string()]));
+        let menu = Self::batch_window_entries(workbench, menu, window, cx);
+        let mut menu = Self::move_to_folder_menu(workbench, keys, choices, menu, window, cx);
         if !pausable.is_empty() {
             let label = counted("Pause {} Bot", "Pause {} Bots", pausable.len());
             menu = menu.item(set(workbench, label, pausable, |s| s.paused = true));
@@ -232,36 +319,110 @@ impl Workbench {
             let label = counted("Resume {} Bot", "Resume {} Bots", resumable.len());
             menu = menu.item(set(workbench, label, resumable, |s| s.paused = false));
         }
-        let read = if marks_unread {
-            trf("Mark {} Unread", &[&marked.len().to_string()])
+        if count == 0 {
+            menu = menu.item(PopupMenuItem::new(tr("Pause Bots")).disabled(true));
+        }
+        let [read, mute] = marks;
+        let delete = if count == 0 {
+            PopupMenuItem::new(tr("Delete Bots…")).disabled(true)
         } else {
-            trf("Mark {} Read", &[&marked.len().to_string()])
+            item(
+                workbench,
+                counted("Delete {} Bot…", "Delete {} Bots…", count),
+                Self::ask_bots_deletion,
+            )
         };
-        let none = marked.is_empty();
-        let read = item(workbench, read, move |this, _, cx| {
+        menu.separator()
+            .item(read)
+            .item(mute)
+            .item(entry(workbench, "Clear selection", |this, _, cx| {
+                this.bots.selected.clear();
+                cx.notify();
+            }))
+            .separator()
+            .item(delete)
+    }
+
+    /// "Mark {} Read" and "Mute Notifications for {}" of the picked rows, or their opposites.
+    fn batch_marks(&self, workbench: &WeakEntity<Self>) -> [PopupMenuItem; 2] {
+        let picked = self.picked();
+        let groups = self.picked_groups();
+        let open = |home: &PathBuf| {
+            let mut all = self.workspaces.iter();
+            all.any(|w| w.path.as_ref() == Some(home) && !w.tabs.is_empty())
+        };
+        let homes = picked.iter().map(|bot| &bot.home);
+        let unread_homes: Vec<PathBuf> = homes
+            .clone()
+            .filter(|home| self.is_unread(home))
+            .cloned()
+            .collect();
+        let unread_groups: Vec<u64> = groups
+            .iter()
+            .filter(|group| self.group_unread(group))
+            .map(|group| group.id)
+            .collect();
+        let marks_unread = unread_homes.is_empty() && unread_groups.is_empty();
+        let (homes, rooms) = if marks_unread {
+            (
+                homes.filter(|home| open(home)).cloned().collect(),
+                groups.iter().map(|group| group.id).collect(),
+            )
+        } else {
+            (unread_homes, unread_groups)
+        };
+        let marked = (homes.len() + rooms.len()).to_string();
+        let label = if marks_unread {
+            trf("Mark {} Unread", &[&marked])
+        } else {
+            trf("Mark {} Read", &[&marked])
+        };
+        let none = homes.is_empty() && rooms.is_empty();
+        let read = item(workbench, label, move |this, _, cx| {
             this.bots.selected.clear();
-            for home in &marked {
+            for home in &homes {
                 this.mark_unread(home, marks_unread, cx);
             }
+            for id in &rooms {
+                this.mark_group(*id, marks_unread, cx);
+            }
         });
-        menu = menu.separator().item(read.disabled(none));
-        menu = if unmuted.is_empty() {
-            let label = trf("Unmute Notifications for {}", &[&count.to_string()]);
-            menu.item(set(workbench, label, folders, |s| s.muted = false))
+
+        let unmuted: Vec<String> = picked
+            .iter()
+            .filter(|bot| !bot.settings.muted)
+            .map(|bot| bot.folder.clone())
+            .collect();
+        let unmuted_rooms: Vec<u64> = groups
+            .iter()
+            .filter(|group| !group.muted)
+            .map(|group| group.id)
+            .collect();
+        let mutes = !unmuted.is_empty() || !unmuted_rooms.is_empty();
+        let (folders, rooms): (Vec<String>, Vec<u64>) = if mutes {
+            (unmuted, unmuted_rooms)
         } else {
-            let label = trf("Mute Notifications for {}", &[&unmuted.len().to_string()]);
-            menu.item(set(workbench, label, unmuted, |s| s.muted = true))
+            (
+                picked.iter().map(|bot| bot.folder.clone()).collect(),
+                groups.iter().map(|group| group.id).collect(),
+            )
         };
-        menu.item(entry(workbench, "Clear selection", |this, _, cx| {
+        let count = (folders.len() + rooms.len()).to_string();
+        let label = if mutes {
+            trf("Mute Notifications for {}", &[&count])
+        } else {
+            trf("Unmute Notifications for {}", &[&count])
+        };
+        let mute = item(workbench, label, move |this, _, cx| {
             this.bots.selected.clear();
-            cx.notify();
-        }))
-        .separator()
-        .item(item(
-            workbench,
-            counted("Delete {} Bot…", "Delete {} Bots…", count),
-            Self::ask_bots_deletion,
-        ))
+            for folder in &folders {
+                this.change_bot_settings(folder, |settings| settings.muted = mutes, cx);
+            }
+            for id in &rooms {
+                this.mute_group(*id, mutes, cx);
+            }
+        });
+        [read.disabled(none), mute]
     }
 
     /// Ask before the picked bots are deleted, naming what goes with each.

@@ -305,9 +305,14 @@ impl Workbench {
             let bot = &self.bots.list[at];
             (bot.name.clone(), self.bot_row(at, bot, cx))
         };
+        let together = self.dragged_keys(key).len();
         let dragged = Dragged {
             key: key.to_owned(),
-            name: name.into(),
+            name: if together > 1 {
+                trf("{} selected", &[&together.to_string()]).into()
+            } else {
+                name.into()
+            },
         };
         let onto = key.to_owned();
         Some(
@@ -358,7 +363,8 @@ impl Workbench {
 
     /// Drop the dragged row on the row of `onto`: below it when it was dragged down, else above.
     pub(super) fn drop_on_entry(&mut self, key: &str, onto: &str, cx: &mut Context<Self>) {
-        if key == onto {
+        let moving = self.dragged_keys(key);
+        if key == onto || moving.iter().any(|k| k == onto) {
             return;
         }
         let keys = self.bot_keys();
@@ -390,7 +396,7 @@ impl Workbench {
                     beside: Some(onto),
                     after,
                 };
-                layout.drop_entry(&key, &place, &entries);
+                layout.drop_entries(&moving, &place, &entries);
             },
             cx,
         );
@@ -399,6 +405,7 @@ impl Workbench {
     /// Drop the dragged row on a folder: a bot or group goes into it, a folder goes beside it.
     fn drop_on_folder(&mut self, key: &str, folder: &str, cx: &mut Context<Self>) {
         let entries = self.bot_keys();
+        let moving = self.dragged_keys(key);
         let (key, folder) = (key.to_owned(), folder.to_owned());
         self.change_folders(
             move |layout| {
@@ -415,7 +422,7 @@ impl Workbench {
                     folder: Some(folder),
                     ..FolderPlace::default()
                 };
-                layout.move_to(&[key], &place, &entries);
+                layout.move_to(&moving, &place, &entries);
             },
             cx,
         );

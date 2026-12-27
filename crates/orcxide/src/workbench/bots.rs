@@ -982,7 +982,7 @@ impl Workbench {
                 if event.click_count() > 1 && !event.modifiers().modified() {
                     this.rename_bot_in_place(&folder, window, cx);
                 } else {
-                    this.click_bot(&folder, event.modifiers(), window, cx);
+                    this.click_row(&folder, event.modifiers(), window, cx);
                 }
             }))
             .when(bot.settings.paused, |row| row.opacity(0.6))

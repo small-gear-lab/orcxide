@@ -3132,9 +3132,11 @@ has unsaved changes.
 
 ## Bots: several at once and the filters of the list (#653)
 
-- Ctrl picks a bot, Shift a range; the menu of a picked one acts on all, as Orca's. Deleting asks once and names,
-  under each bot, what a single deletion would name. One bot that cannot be deleted now (unsaved files) stops all.
-- Group chats are not picked: Orca's batch menu takes them too.
+- Ctrl picks a bot or a group chat, Shift a range; the menu of a picked one acts on all, as Orca's: windows, folder,
+  read and notifications take both, pausing and deleting only the bots. Deleting asks once and names, under each
+  bot, what a single deletion would name. One bot that cannot be deleted now (unsaved files) stops all.
+- Dragging one of several picked rows moves all of them, into a folder or to a place in the order by hand. Each
+  picked room that is opened in a new window gets one of its own, as a room has no tab.
 - The filters are Orca's Hide sleeping, paused and popped-out bots, kept with the folders. A search shows what
   matches whatever the filters are. "Hide sleeping workers", "Worker display" and collapsing all belong to the
   chats and workers under a bot (#651).
