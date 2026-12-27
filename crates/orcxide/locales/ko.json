@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "{}에서 {}개의 쿠키를 가져왔습니다.",
   "{} cookies skipped.": "쿠키 {}개를 건너뛰었습니다.",
   "Switch terminal": "터미널 전환",
-  "Open task terminal": "작업 터미널 열기"
+  "Open task terminal": "작업 터미널 열기",
+  "{} is too large": "{}이(가) 너무 큽니다",
+  "the archive script failed: {}": "아카이브 스크립트가 실패했습니다: {}"
 }

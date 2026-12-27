@@ -73,14 +73,21 @@ impl Hooks {
     pub(crate) fn load(primary: &Path, worktree: &Path) -> Result<Self, Error> {
         let own = RepositoryConfig::load(worktree)?;
         let primary = RepositoryConfig::load(primary)?;
-        Ok(Self {
+        Ok(Self::of(own, primary))
+    }
+
+    /// What applies to a worktree with the `orca.yaml` `own`, of a repository whose primary checkout has `primary`.
+    /// Nothing of it is trusted yet.
+    #[must_use]
+    pub fn of(own: RepositoryConfig, primary: RepositoryConfig) -> Self {
+        Self {
             setup: own.setup,
             tabs: own.tabs,
             archive: primary.archive,
             suspend: primary.suspend,
             resume: primary.resume,
             trusted: false,
-        })
+        }
     }
 }
 
@@ -108,6 +115,7 @@ pub struct Trust {
 }
 
 impl Trust {
+    #[must_use]
     pub const fn new(file: PathBuf) -> Self {
         Self { file }
     }
@@ -121,6 +129,7 @@ impl Trust {
         }
     }
 
+    #[must_use]
     pub fn accepts(&self, repository: &Path, commands: &str) -> bool {
         self.all().is_ok_and(|all| {
             all.get(repository)
@@ -128,6 +137,11 @@ impl Trust {
         })
     }
 
+    /// Keep the acceptance.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
     pub fn accept(&self, repository: &Path, commands: String) -> Result<(), Error> {
         let mut all = self.all()?;
         let known = all.entry(repository.to_owned()).or_default();

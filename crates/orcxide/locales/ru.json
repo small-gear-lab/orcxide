@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "Импортировано {} файла cookie из {}.",
   "{} cookies skipped.": "Пропущено файлов cookie: {}.",
   "Switch terminal": "Переключить терминал",
-  "Open task terminal": "Открыть терминал задачи"
+  "Open task terminal": "Открыть терминал задачи",
+  "{} is too large": "Файл {} слишком велик",
+  "the archive script failed: {}": "Сценарий архивации завершился с ошибкой: {}"
 }

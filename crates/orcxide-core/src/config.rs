@@ -12,6 +12,9 @@ use crate::git::Error;
 /// Longer files are refused.
 const LIMIT: u64 = 256 * 1024;
 
+/// The most that is read of `orca.yaml` and `.worktreeinclude`.
+pub const CONFIG_LIMIT: u64 = LIMIT;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DefaultTab {
     pub title: Option<String>,
@@ -53,6 +56,18 @@ impl RepositoryConfig {
     /// When the file cannot be read or is not YAML.
     pub fn load(checkout: &Path) -> Result<Self, Error> {
         read(&checkout.join("orca.yaml"))?.map_or_else(|| Ok(Self::default()), |t| Self::parse(&t))
+    }
+
+    /// Read the text of an `orca.yaml`, as one that was fetched from a host.
+    ///
+    /// # Errors
+    ///
+    /// When it is too long or not YAML.
+    pub fn read_text(text: &str) -> Result<Self, Error> {
+        if text.len() as u64 > LIMIT {
+            return Err(Error::Invalid("orca.yaml is too large".to_owned()));
+        }
+        Self::parse(text)
     }
 
     fn parse(yaml: &str) -> Result<Self, Error> {
@@ -138,45 +153,64 @@ fn copy(source: &Path, target: &Path) -> io::Result<()> {
     }
 }
 
+/// What a new worktree is to have of the primary checkout, by paths inside it.
+///
+/// First the shared directories of its `orca.yaml`, which are linked, then what its `.worktreeinclude` names,
+/// which is copied. `true` is a link.
+#[must_use]
+pub fn carried(config: &RepositoryConfig, include: Option<&str>) -> Vec<(bool, String)> {
+    let shared = config.shared_directories.iter().map(String::as_str);
+    let copied = include.into_iter().flat_map(str::lines);
+    let copied = copied.map(str::trim).filter(|line| {
+        // Only literal paths.
+        !line.is_empty() && !line.starts_with(['#', '!']) && !line.contains(['*', '?', '['])
+    });
+    let entry = |link: bool| {
+        move |entry: &str| {
+            let path = inside(entry)?;
+            Some((link, path.to_str()?.to_owned()))
+        }
+    };
+    shared
+        .filter_map(entry(true))
+        .chain(copied.filter_map(entry(false)))
+        .collect()
+}
+
 /// Give a new worktree the shared directories and the copies the primary checkout asks for. Returns what failed.
 pub fn carry_over(primary: &Path, worktree: &Path) -> Vec<String> {
     let mut problems = Vec::new();
-    let mut make = |target: &Path, how: &dyn Fn() -> io::Result<()>| {
+    let mut failed = |target: &Path, error: &dyn std::fmt::Display| {
+        problems.push(format!("{}: {error}", target.display()));
+    };
+    let config = RepositoryConfig::load(primary).unwrap_or_else(|error| {
+        failed(worktree, &error);
+        RepositoryConfig::default()
+    });
+    let include = read(&primary.join(".worktreeinclude")).unwrap_or_else(|error| {
+        failed(worktree, &error);
+        None
+    });
+    for (link, entry) in carried(&config, include.as_deref()) {
+        let Some((source, target)) = wanted(primary, worktree, &entry) else {
+            continue;
+        };
+        if link && !source.is_dir() {
+            continue;
+        }
         let done = target
             .parent()
             .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| how());
-        if let Err(error) = done {
-            problems.push(format!("{}: {error}", target.display()));
-        }
-    };
-
-    match RepositoryConfig::load(primary) {
-        Ok(config) => {
-            for entry in &config.shared_directories {
-                if let Some((source, target)) = wanted(primary, worktree, entry)
-                    && source.is_dir()
-                {
-                    make(&target, &|| std::os::unix::fs::symlink(&source, &target));
+            .and_then(|()| {
+                if link {
+                    std::os::unix::fs::symlink(&source, &target)
+                } else {
+                    copy(&source, &target)
                 }
-            }
-        }
-        Err(error) => make(worktree, &|| Err(io::Error::other(error.to_string()))),
-    }
-    match read(&primary.join(".worktreeinclude")) {
-        Ok(Some(list)) => {
-            let entries = list.lines().map(str::trim).filter(|line| {
-                // Only literal paths.
-                !line.is_empty() && !line.starts_with(['#', '!']) && !line.contains(['*', '?', '['])
             });
-            for entry in entries {
-                if let Some((source, target)) = wanted(primary, worktree, entry) {
-                    make(&target, &|| copy(&source, &target));
-                }
-            }
+        if let Err(error) = done {
+            failed(&target, &error);
         }
-        Ok(None) => {}
-        Err(error) => make(worktree, &|| Err(io::Error::other(error.to_string()))),
     }
     problems
 }

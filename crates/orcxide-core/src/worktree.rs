@@ -79,7 +79,12 @@ pub fn base_ref(repository: &Path) -> Result<String, Error> {
     base_ref_with(&Local, repository)
 }
 
-fn base_ref_with(git: &dyn Git, repository: &Path) -> Result<String, Error> {
+/// [`base_ref`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`base_ref`].
+pub fn base_ref_with(git: &dyn Git, repository: &Path) -> Result<String, Error> {
     if let Some(chosen) = chosen_with(git, repository) {
         return Ok(chosen);
     }
@@ -150,7 +155,16 @@ pub struct Branch {
 ///
 /// When `git` fails.
 pub fn branches(repository: &Path) -> Result<Vec<Branch>, Error> {
-    let output = git::run(
+    branches_with(&Local, repository)
+}
+
+/// [`branches`], asked of `git`.
+///
+/// # Errors
+///
+/// As [`branches`].
+pub fn branches_with(git: &dyn Git, repository: &Path) -> Result<Vec<Branch>, Error> {
+    let output = git.run(
         repository,
         &[
             "for-each-ref",

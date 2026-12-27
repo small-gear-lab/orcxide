@@ -1282,3 +1282,162 @@ fn an_agent_on_a_host_is_shown_as_chat_and_given_files_there(cx: &mut TestAppCon
     assert_eq!(session.as_deref(), Some("afar"));
     assert!(host_home.join(".orcxide-remote/hook-cli").is_file());
 }
+
+/// Give the repository an `orca.yaml`, what it shares and copies, two directories and a branch.
+fn asking_for_setup(repository: &Path) {
+    let file = |name: &str, content: &str| {
+        let path = repository.join(name);
+        fs::create_dir_all(path.parent().expect("inside")).expect("directory");
+        fs::write(path, content).expect("write");
+    };
+    file(
+        "orca.yaml",
+        r#"scripts:
+  setup: echo "$ORCA_ROOT_PATH" > setup.ran
+  archive: cp setup.ran "$ORCA_ROOT_PATH/../archived"
+defaultTabs:
+  - title: Server
+    command: echo tab > tab.ran
+worktree:
+  sharedDirectories:
+    - cache
+    - ../outside
+"#,
+    );
+    file(".worktreeinclude", "local.env\nread.me\n");
+    file("app/a.txt", "a\n");
+    file("docs/b.txt", "b\n");
+    git(repository, &["add", "."]);
+    git(repository, &["commit", "-qm", "two"]);
+    git(repository, &["branch", "release"]);
+    file(".git/info/exclude", "cache\nlocal.env\n*.ran\n");
+    file("cache/kept", "kept\n");
+    file("local.env", "secret\n");
+}
+
+#[gpui_kit::test]
+fn a_workspace_on_a_host_is_set_up_as_its_repository_asks(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-setup");
+    let repository = &fixture.repository;
+    asking_for_setup(repository);
+
+    let (view, cx) = listing(&fixture, cx);
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        this.ask_host_worktree(remote, window, cx);
+    });
+    wait_until(&view, cx, |this| {
+        this.host_dialog_choices()
+            .is_some_and(|choices| choices.repository.is_some())
+    });
+    // A preset is made in the dialog, and chosen.
+    press(cx, "preset-new");
+    open(&view, cx, |this, window, cx| {
+        this.fill_preset("Only the app", "app", window, cx);
+    });
+    press(cx, "preset-save");
+    let chosen = view.read_with(cx, |this, _| {
+        this.host_dialog_choices()
+            .map(|c| (c.preset.clone(), c.presets.len()))
+    });
+    assert_eq!(chosen, Some((Some("Only the app".to_owned()), 1)));
+
+    open(&view, cx, |this, window, cx| {
+        this.focus_host_form(window, cx);
+    });
+    typed_and_entered(cx, "fix");
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    let made = repository.with_file_name("tool-fix");
+    // Sparse.
+    assert!(made.join("app/a.txt").exists());
+    assert!(!made.join("docs/b.txt").exists());
+    // Linked and copied, and what is tracked or outside is left alone.
+    assert_eq!(
+        fs::read_link(made.join("cache")).expect("a link"),
+        repository.join("cache")
+    );
+    assert_eq!(
+        fs::read_to_string(made.join("local.env")).expect("copied"),
+        "secret\n"
+    );
+    assert!(!repository.with_file_name("outside").exists());
+
+    // Nothing of orca.yaml runs before it is accepted.
+    wait_until(&view, cx, |this| this.host_commands_asked().is_some());
+    let asked = view
+        .read_with(cx, |this, _| this.host_commands_asked())
+        .expect("asked");
+    assert!(asked.contains("setup.ran"), "{asked}");
+    assert!(!made.join("setup.ran").exists());
+    open(&view, cx, |this, window, cx| {
+        this.answer_prompt(true, window, cx);
+    });
+    let ran = |name: &str| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if fs::read_to_string(made.join(name)).is_ok_and(|c| c.ends_with('\n')) {
+                return fs::read_to_string(made.join(name)).expect(name);
+            }
+            assert!(Instant::now() < deadline, "{name} did not appear");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    assert_eq!(
+        ran("setup.ran").trim_end(),
+        repository.display().to_string()
+    );
+    assert_eq!(ran("tab.ran"), "tab\n");
+    wait_until(&view, cx, |this| {
+        this.hosts.listed[0].1.as_ref().is_ok_and(|w| w.len() == 2)
+    });
+
+    // The archive script changed nothing that was accepted, but it is another command: asked before it runs.
+    ask_to_remove(&view, cx, &made);
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |this| this.host_commands_asked().is_some());
+    assert!(made.exists());
+    open(&view, cx, |this, window, cx| {
+        this.answer_prompt(true, window, cx);
+    });
+    wait_until(&view, cx, |this| {
+        this.hosts.listed[0].1.as_ref().is_ok_and(|w| w.len() == 1)
+    });
+    assert!(!made.exists());
+    assert!(repository.with_file_name("archived").exists());
+    assert!(repository.join("cache/kept").exists());
+}
+
+#[gpui_kit::test]
+fn a_workspace_on_a_host_stays_when_its_archive_script_fails(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-archive");
+    let repository = &fixture.repository;
+    fs::write(
+        repository.join("orca.yaml"),
+        "scripts:\n  archive: exit 3\n",
+    )
+    .expect("write");
+    git(repository, &["add", "."]);
+    git(repository, &["commit", "-qm", "two"]);
+    let made = repository.with_file_name("tool-kept");
+    let path = made.to_str().expect("UTF-8");
+    git(repository, &["worktree", "add", "-q", "-b", "kept", path]);
+    let (view, cx) = listing(&fixture, cx);
+
+    ask_to_remove(&view, cx, &made);
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |this| this.host_commands_asked().is_some());
+    open(&view, cx, |this, window, cx| {
+        this.answer_prompt(true, window, cx);
+    });
+    wait_until(&view, cx, |this| {
+        this.asked()
+            .is_some_and(|said| said.contains("the archive script failed"))
+    });
+    assert!(made.exists());
+    // Removed without it only when that is asked for.
+    cx.simulate_keystrokes("tab enter");
+    wait_until(&view, cx, |this| {
+        this.hosts.listed[0].1.as_ref().is_ok_and(|w| w.len() == 1)
+    });
+    assert!(!made.exists());
+}

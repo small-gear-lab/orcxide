@@ -20,6 +20,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::new_workspace::Work;
 use super::sidebar::Field;
+use super::ssh_hosts::HostChoices;
 use crate::backend::Change;
 use crate::i18n::{tr, trf};
 
@@ -61,7 +62,16 @@ impl Workbench {
         projects.find(|p| p.repository.path == repository)
     }
 
+    /// The dialog of a new workspace on a host, when `repository` is the one of it.
+    fn on_host_dialog(&self, repository: &Path) -> Option<&HostChoices> {
+        self.host_dialog_choices()
+            .filter(|choices| choices.key == repository)
+    }
+
     fn presets_of(&self, repository: &Path) -> &[SparsePreset] {
+        if let Some(choices) = self.on_host_dialog(repository) {
+            return &choices.presets;
+        }
         let project = self.project_at(repository);
         project.map_or(&[], |p| &p.repository.settings.sparse_presets)
     }
@@ -75,6 +85,11 @@ impl Workbench {
     }
 
     fn choose_preset(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        if self.host_dialog_choices().is_some() {
+            self.choose_host_preset(name);
+            cx.notify();
+            return;
+        }
         let field = self.sidebar.field.as_mut();
         if let Some(work) = field.and_then(|field| field.work.as_mut()) {
             work.preset = name;
@@ -121,6 +136,11 @@ impl Workbench {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        if self.on_host_dialog(repository).is_some() {
+            self.store_host_presets(change);
+            cx.notify();
+            return;
+        }
         let Some(project) = self.project_at(repository) else {
             return;
         };
@@ -296,8 +316,18 @@ impl Workbench {
         let work = field.work.as_ref().filter(|work| !work.folder)?;
         let repository = field.repository()?.to_owned();
         let chosen = self.chosen_preset(work).cloned();
+        Some(self.preset_row(&repository, chosen.as_ref(), cx))
+    }
+
+    /// The presets of `repository` to choose from, with `chosen` marked.
+    pub(super) fn preset_row(
+        &self,
+        repository: &Path,
+        chosen: Option<&SparsePreset>,
+        cx: &Context<Self>,
+    ) -> Div {
         let choice = |at: usize, label: String, name: Option<String>| {
-            let selected = chosen.as_ref().map(|p| &p.name) == name.as_ref();
+            let selected = chosen.map(|p| &p.name) == name.as_ref();
             div()
                 .id(("preset", at))
                 .debug_selector(move || format!("preset-{at}"))
@@ -311,47 +341,45 @@ impl Workbench {
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_preset(name.clone(), cx)))
         };
-        let presets = self.presets_of(&repository).iter().enumerate();
+        let presets = self.presets_of(repository).iter().enumerate();
         let choices: Vec<_> = presets
             .map(|(at, preset)| choice(at + 1, preset.name.clone(), Some(preset.name.clone())))
             .collect();
         let full = choice(0, tr("Full checkout").to_owned(), None);
-        let (new, edited) = (repository.clone(), repository.clone());
+        let (new, edited) = (repository.to_owned(), repository.to_owned());
         let new = link("preset-new", "preset-new".to_owned(), tr("New preset")).on_click(
             cx.listener(move |this, _, window, cx| {
                 this.edit_preset(new.clone(), None, window, cx);
             }),
         );
-        let edit = chosen.clone().map(|preset| {
+        let edit = chosen.cloned().map(|preset| {
             link("preset-edit", "preset-edit".to_owned(), tr("Edit")).on_click(cx.listener(
                 move |this, _, window, cx| {
                     this.edit_preset(edited.clone(), Some(preset.clone()), window, cx);
                 },
             ))
         });
-        Some(
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(tr("Sparse checkout")),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap_2()
-                        .child(full)
-                        .children(choices)
-                        .child(new)
-                        .children(edit),
-                )
-                .children(self.preset_editor(&repository, cx)),
-        )
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Sparse checkout")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(full)
+                    .children(choices)
+                    .child(new)
+                    .children(edit),
+            )
+            .children(self.preset_editor(repository, cx))
     }
 
     /// The presets in the settings of a project.

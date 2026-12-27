@@ -30,7 +30,7 @@ pub(super) struct SetupChoice {
 }
 
 /// The title, the choice that is preset and the question, for what there is to run.
-const fn words(setup: bool, tabs: bool) -> [&'static str; 3] {
+pub(super) const fn words(setup: bool, tabs: bool) -> [&'static str; 3] {
     match (setup, tabs) {
         (true, false) => ["Setup script", "Run setup", "Run setup now?"],
         (false, _) => [

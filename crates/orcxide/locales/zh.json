@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "已从 {} 导入 {} 个 Cookie",
   "{} cookies skipped.": "已跳过 {} 个 Cookie",
   "Switch terminal": "切换终端",
-  "Open task terminal": "打开任务终端"
+  "Open task terminal": "打开任务终端",
+  "{} is too large": "{} 过大",
+  "the archive script failed: {}": "归档脚本失败：{}"
 }

@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "已從 {} 匯入 {} 個 Cookie。",
   "{} cookies skipped.": "已略過 {} 個 Cookie。",
   "Switch terminal": "切換終端機",
-  "Open task terminal": "開啟任務終端機"
+  "Open task terminal": "開啟任務終端機",
+  "{} is too large": "{} 過大",
+  "the archive script failed: {}": "封存指令碼失敗：{}"
 }

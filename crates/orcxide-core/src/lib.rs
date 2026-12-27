@@ -158,7 +158,7 @@ pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
     trigger,
 };
-pub use config::{DefaultTab, RepositoryConfig};
+pub use config::{CONFIG_LIMIT, DefaultTab, RepositoryConfig, carried};
 pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve,
@@ -184,7 +184,7 @@ pub use graph::{
 };
 pub use handoff::{Handoff, bounded_transcript};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
-pub use hooks::{Hooks, Step, environment, run as run_script};
+pub use hooks::{Hooks, Step, Trust, environment, run as run_script};
 pub use kept_branch::{
     Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
 };
@@ -250,7 +250,7 @@ pub use usage::{
     disk_use, listening, machine_memory, own_memory, running, scan, stop_listener, terminal_memory,
 };
 pub use worktree::{
-    Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, branches,
-    choose_base_ref, chosen_base_ref, create, create_beside, list, list_with, loss, loss_with,
-    remove, remove_with, slug,
+    Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, base_ref_with,
+    branches, branches_with, choose_base_ref, chosen_base_ref, create, create_beside, list,
+    list_with, loss, loss_with, remove, remove_with, slug,
 };

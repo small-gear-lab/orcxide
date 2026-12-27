@@ -30,6 +30,7 @@ use super::project_groups::{Naming as GroupNaming, fold_key};
 use super::sections::Section;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
+use super::ssh_hosts::HostAsked;
 use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::emoji::has_emoji;
@@ -102,6 +103,8 @@ struct Prompt {
     path: PathBuf,
     hooks: Hooks,
     purpose: Purpose,
+    /// Set when the repository is on an SSH host.
+    host: Option<HostAsked>,
 }
 
 #[derive(Default)]
@@ -860,6 +863,7 @@ impl Workbench {
                                 path,
                                 hooks,
                                 purpose: Purpose::Start,
+                                host: None,
                             });
                         }
                     }
@@ -949,6 +953,7 @@ impl Workbench {
                         path,
                         hooks,
                         purpose: Purpose::Environment(step),
+                        host: None,
                     });
                 }
                 Ok(_) => {}
@@ -996,6 +1001,32 @@ impl Workbench {
         self.remember();
     }
 
+    /// The commands of a repository on a host that are asked about.
+    #[cfg(test)]
+    pub(super) fn host_commands_asked(&self) -> Option<String> {
+        let prompt = self.sidebar.prompt.as_ref()?;
+        prompt.host.as_ref()?;
+        Some(prompt.hooks.commands())
+    }
+
+    /// Ask whether the commands of a repository on a host, kept under `key`, may run.
+    pub(super) fn ask_host_commands(
+        &mut self,
+        key: PathBuf,
+        path: PathBuf,
+        hooks: Hooks,
+        removal: Option<Removal>,
+        host: HostAsked,
+    ) {
+        self.sidebar.prompt = Some(Prompt {
+            repository: key,
+            path,
+            hooks,
+            purpose: removal.map_or(Purpose::Start, Purpose::Removal),
+            host: Some(host),
+        });
+    }
+
     /// The user's answer to the prompt: run the commands, or go on without them.
     pub(super) fn answer_prompt(&mut self, run: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(prompt) = self.sidebar.prompt.take() else {
@@ -1008,7 +1039,12 @@ impl Workbench {
             path,
             hooks,
             purpose,
+            host,
         } = prompt;
+        if let Some(host) = host {
+            self.answer_host_commands(host, path, hooks, run, window, cx);
+            return;
+        }
         if !run {
             if let Purpose::Removal(how) = purpose {
                 let how = Removal {
@@ -1061,6 +1097,7 @@ impl Workbench {
                         path,
                         hooks,
                         purpose: Purpose::Removal(how),
+                        host: None,
                     });
                 }
                 // When they cannot be read, the removal says why.

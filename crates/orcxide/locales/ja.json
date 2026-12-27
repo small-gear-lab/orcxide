@@ -4457,5 +4457,7 @@
   "Imported {} cookies from {}.": "{} から {} 件の Cookie をインポートしました。",
   "{} cookies skipped.": "{} 件の Cookie をスキップしました。",
   "Switch terminal": "ターミナルを切り替え",
-  "Open task terminal": "タスクターミナルを開く"
+  "Open task terminal": "タスクターミナルを開く",
+  "{} is too large": "{} が大きすぎます",
+  "the archive script failed: {}": "アーカイブスクリプトが失敗しました: {}"
 }

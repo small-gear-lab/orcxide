@@ -779,8 +779,8 @@ The window runs the `git` of the host over `ssh` (`BatchMode`, every word quoted
 worktrees; the mount of D15 is not needed for them. As Orca does for SSH, a worktree is put beside the repository, as
 `<repository>-<name>`. Before one is removed, the host is asked what would be lost and that is named; without an answer
 only Cancel is offered. It is asked again at the removal, and if something else is there by then the question is put
-again. A branch is deleted with `-d` only. Not of Orca: setup and archive scripts, symlinks and copied files on a
-host, sparse checkouts, a list of branches to start from.
+again. A branch is deleted with `-d` only. Setup, shared files, sparse checkouts
+and base branches are in "What a repository on an SSH host asks of its worktrees".
 
 ## Files and changes of a workspace on an SSH host (#319)
 
@@ -3940,3 +3940,21 @@ terminal there.
   path of a conversation in it is fetched from the host and never read here.
 - What is longer than a title can take (48 kB) keeps only what names the conversation and the tool.
 - The cards of a question and of a permission request are shown for agents of hosts too.
+
+## What a repository on an SSH host asks of its worktrees (#660)
+
+As Orca does for a repository on its host, and as orcxide does for one on this machine:
+
+- The dialog of a new workspace offers the branches of the host for "Start from", the base that is used when it is
+  left empty, whether to run the setup script (on, Orca's default policy), and sparse checkout presets.
+- `orca.yaml` and `.worktreeinclude` are read over `ssh` and understood on this machine. A script of the host links
+  the shared directories and copies the other entries: only what git ignores, nothing over what is there, and nothing
+  outside of the worktree.
+- Nothing of `orca.yaml` runs before the user accepted exactly those commands for that repository on that host. What
+  was accepted is in `host-trust.json`, and the presets in `host-sparse-presets.json`, beside the settings. The presets
+  are not in `[[remotes]]`, where changing one would count as changing the project.
+- The setup script and the default tabs are terminals of the host. The archive script runs over `ssh` before the
+  worktree goes; when it fails the worktree stays, and can then be removed without it. That is what orcxide does on this machine; Orca
+  says so and deletes anyway.
+- A repository on a host has no settings of its own yet, so there are no scripts, base branch or setup policy of the
+  user for it, only those of `orca.yaml`. There are no settings pages for its presets: they are managed in the dialog.

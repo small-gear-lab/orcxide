@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "{} cookies importados de {}.",
   "{} cookies skipped.": "{} cookies ignorados.",
   "Switch terminal": "Mudar de terminal",
-  "Open task terminal": "Abrir terminal de tarefa"
+  "Open task terminal": "Abrir terminal de tarefa",
+  "{} is too large": "{} é grande demais",
+  "the archive script failed: {}": "O script de arquivamento falhou: {}"
 }

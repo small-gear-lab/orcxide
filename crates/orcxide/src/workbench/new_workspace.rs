@@ -52,7 +52,7 @@ pub(super) struct Work {
 }
 
 /// The names that what is typed of a branch can go on to.
-fn offered(branches: &[Branch], existing: bool, typed: &str) -> Vec<String> {
+pub(super) fn offered(branches: &[Branch], existing: bool, typed: &str) -> Vec<String> {
     let typed = typed.to_lowercase();
     let local = |name: &str| {
         branches

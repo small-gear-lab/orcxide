@@ -10,9 +10,10 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use orcxide_core::{
-    Changes, Loss, NewWorktree, Removal, create_beside, list_with, loss_with, remove_with,
+    Changes, Hooks, Loss, NewWorktree, Removal, create_beside, loss_with, remove_with,
 };
 
+use super::environment::{HostAsked, archive, carry_over, hooks_of, key_of, primary_of};
 use super::{HostForm, Workbench};
 use crate::i18n::{tr, trf};
 use crate::remotes::{Over, Remote, clean};
@@ -44,12 +45,18 @@ impl Workbench {
                 }
             })
         });
+        let ticket = self.next_id();
+        self.read_host_repository(&remote, ticket, window, cx);
+        // The branches that are offered follow what is typed.
+        cx.observe(&start, |_, _, cx| cx.notify()).detach();
+        let (choices, problem) = self.host_choices(&remote, ticket);
         self.hosts.form = Some(HostForm::Worktree {
             remote,
             name,
             start,
+            choices: Box::new(choices),
             waiting: None,
-            error: None,
+            error: problem,
             _events: events,
         });
         self.focus_host_form(window, cx);
@@ -62,6 +69,7 @@ impl Workbench {
             remote,
             name,
             start,
+            choices,
             waiting: waiting @ None,
             error,
             ..
@@ -79,6 +87,15 @@ impl Workbench {
         };
         // Where it is made is decided by the host; only what its branch is called is shared.
         wanted.prefix = self.prefs.prefix();
+        let setup = choices.setup;
+        let chosen = choices.preset.as_ref();
+        let preset = choices
+            .presets
+            .iter()
+            .find(|preset| Some(&preset.name) == chosen);
+        if let Some(preset) = preset {
+            wanted.sparse.clone_from(&preset.directories);
+        }
         *error = None;
         *waiting = Some(ticket);
         cx.notify();
@@ -86,13 +103,15 @@ impl Workbench {
             self.project_failed(tr("ssh is not installed").to_owned(), cx);
             return;
         };
+        let repository = remote.repository.clone();
         let making = cx.background_spawn(async move {
             // Beside the repository itself, also where a worktree of it is what was listed.
-            let primary = list_with(&git, &remote.repository)?
-                .into_iter()
-                .next()
-                .map_or_else(|| remote.repository.clone(), |first| first.path);
-            create_beside(&git, &primary, &wanted)
+            let primary = primary_of(&git, &repository)?;
+            let made = create_beside(&git, &primary, &wanted)?;
+            // The worktree is made; what could not be carried into it or read of it does not undo that.
+            let problems = carry_over(&git, &primary, &made.path);
+            let hooks = hooks_of(&git, &primary, &made.path);
+            Ok::<_, orcxide_core::Error>((primary, made.path, problems, hooks))
         });
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
@@ -104,9 +123,26 @@ impl Workbench {
                     Some(HostForm::Worktree { waiting, .. }) if *waiting == Some(ticket)
                 );
                 match made {
-                    Ok(_) if still => this.close_host_form(window, cx),
+                    Ok((primary, path, problems, hooks)) => {
+                        if still {
+                            this.close_host_form(window, cx);
+                        }
+                        if !problems.is_empty() {
+                            this.sidebar.report(problems.join("\n"));
+                        }
+                        match hooks {
+                            Ok(hooks) => {
+                                let host = HostAsked {
+                                    remote,
+                                    primary,
+                                    loss: None,
+                                };
+                                this.start_host_worktree(host, path, hooks, setup, window, cx);
+                            }
+                            Err(why) => this.sidebar.report(why),
+                        }
+                    }
                     Err(why) if still => this.project_failed(clean(&why.to_string()), cx),
-                    Ok(_) => {}
                     Err(why) => this.sidebar.report(clean(&why.to_string())),
                 }
             });
@@ -194,7 +230,7 @@ impl Workbench {
         self.ask_confirmation(asked, window, cx);
     }
 
-    /// Remove it, if it still holds only what was named; else ask again.
+    /// Read what the repository asks to run before the worktree goes, and remove it then, or ask first.
     fn remove_host_worktree(
         &self,
         remote: Remote,
@@ -207,12 +243,94 @@ impl Workbench {
             return;
         };
         let (repository, at) = (remote.repository.clone(), path.clone());
+        let reading = cx.background_spawn(async move {
+            let primary =
+                primary_of(&git, &repository).map_err(|error| clean(&error.to_string()))?;
+            hooks_of(&git, &primary, &at).map(|hooks| (primary, hooks))
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let read: Result<(PathBuf, Hooks), String> = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                match read {
+                    Ok((primary, hooks)) if hooks.archive.is_some() => {
+                        // Only what runs now is asked about.
+                        let hooks = Hooks {
+                            archive: hooks.archive,
+                            ..Hooks::default()
+                        };
+                        if this.host_trusts(&remote, &hooks) {
+                            this.remove_host_now(remote, path, named, hooks.archive, window, cx);
+                        } else {
+                            let key = key_of(&remote);
+                            let asked = HostAsked {
+                                remote,
+                                primary,
+                                loss: Some(named),
+                            };
+                            let how = Some(Removal::default());
+                            this.ask_host_commands(key, path, hooks, how, asked);
+                        }
+                    }
+                    Ok(_) => this.remove_host_now(remote, path, named, None, window, cx),
+                    // What cannot be read might have said what to keep.
+                    Err(why) => this.sidebar.report(why),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The user's answer to the commands of a repository on a host: run them, or go on without them.
+    pub(in crate::workbench) fn answer_host_commands(
+        &mut self,
+        asked: HostAsked,
+        path: PathBuf,
+        hooks: Hooks,
+        run: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if run && !self.accept_host_commands(&asked.remote, &hooks) {
+            return;
+        }
+        match asked.loss {
+            Some(named) => {
+                let script = hooks.archive.filter(|_| run);
+                self.remove_host_now(asked.remote, path, named, script, window, cx);
+            }
+            None if run => self.run_host_hooks(&asked, &path, &hooks, window, cx),
+            None => {}
+        }
+    }
+
+    /// Remove it, if it still holds only what was named; else ask again. `script` is run first.
+    fn remove_host_now(
+        &self,
+        remote: Remote,
+        path: PathBuf,
+        named: Loss,
+        script: Option<String>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let Some(git) = self.git_of(&remote.host) else {
+            return;
+        };
+        let (repository, at) = (remote.repository.clone(), path.clone());
+        let looked = named.clone();
         let removing = cx.background_spawn(async move {
-            if loss_with(&git, &at)? != named {
-                return Ok(false);
+            if loss_with(&git, &at)? != looked {
+                return Ok(Outcome::Changed);
+            }
+            if let Some(script) = script {
+                let primary = primary_of(&git, &repository)?;
+                if let Err(why) = archive(&git, &primary, &at, &script) {
+                    return Ok(Outcome::Failed(why));
+                }
             }
             // Only changes that the question named are thrown away.
-            let changes = if named.changed.is_empty() && named.untracked.is_empty() {
+            let changes = if looked.changed.is_empty() && looked.untracked.is_empty() {
                 Changes::Keep
             } else {
                 Changes::Discard
@@ -222,14 +340,28 @@ impl Workbench {
                 changes,
                 ..Removal::default()
             };
-            remove_with(&git, &repository, &at, how).map(|_| true)
+            remove_with(&git, &repository, &at, how).map(|_| Outcome::Removed)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let removed: Result<bool, orcxide_core::Error> = removing.await;
+            let removed: Result<Outcome, orcxide_core::Error> = removing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 match removed {
-                    Ok(true) => this.host_worktree_gone(&remote.host, &path, window, cx),
-                    Ok(false) => this.ask_host_worktree_removal(remote, path, window, cx),
+                    Ok(Outcome::Removed) => {
+                        this.host_worktree_gone(&remote.host, &path, window, cx);
+                    }
+                    Ok(Outcome::Changed) => {
+                        this.ask_host_worktree_removal(remote.clone(), path, window, cx);
+                    }
+                    Ok(Outcome::Failed(why)) => {
+                        this.ask_removal_without_archive(
+                            remote.clone(),
+                            path,
+                            named,
+                            &why,
+                            window,
+                            cx,
+                        );
+                    }
                     Err(why) => this.sidebar.report(clean(&why.to_string())),
                 }
                 this.read_hosts(window, cx);
@@ -237,6 +369,32 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// The archive script failed: the worktree stays, unless the user has it removed without that.
+    fn ask_removal_without_archive(
+        &mut self,
+        remote: Remote,
+        path: PathBuf,
+        named: Loss,
+        why: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ticket = self.next_id();
+        let title = removal_title(&path);
+        let shown = clean(&path.display().to_string());
+        let mut lines = vec![
+            Line::Text(format!("{} · {shown}", remote.host)),
+            Line::Text(clean(why)),
+        ];
+        lines.extend(cleaned(found_lines(Some(&named))));
+        let anyway = Choice::new("remove", "Remove", true, move |this, window, cx| {
+            let (remote, path, named) = (remote.clone(), path.clone(), named.clone());
+            this.remove_host_now(remote, path, named, None, window, cx);
+        });
+        let asked = Confirmation::new(title, lines, vec![anyway], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
     }
 
     fn host_worktree_gone(
@@ -251,6 +409,15 @@ impl Workbench {
         self.end_sessions(self.sessions_in(&panes));
         self.close_terminals(panes, window, cx);
     }
+}
+
+/// How an attempt to remove a worktree of a host ended.
+enum Outcome {
+    Removed,
+    /// It holds something else than what was named.
+    Changed,
+    /// The archive script failed.
+    Failed(String),
 }
 
 fn removal_title(path: &Path) -> String {

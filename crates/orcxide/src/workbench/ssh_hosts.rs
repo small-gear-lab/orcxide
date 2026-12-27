@@ -64,6 +64,7 @@ pub(super) enum HostForm {
         name: Entity<InputState>,
         /// The branch or commit to start from; the default branch when empty.
         start: Entity<InputState>,
+        choices: Box<environment::HostChoices>,
         /// Set while the host works on it.
         waiting: Option<u64>,
         error: Option<String>,
@@ -283,6 +284,8 @@ impl Workbench {
 
     fn close_host_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.hosts.form = None;
+        // A preset that was made or edited there goes with its dialog.
+        self.sidebar.preset = None;
         self.focus_active(window, cx);
     }
 
@@ -765,28 +768,15 @@ impl Workbench {
                 remote,
                 name,
                 start,
+                choices,
                 waiting,
                 error,
                 ..
             } => {
-                let label = if waiting.is_some() {
-                    tr("Creating...")
-                } else {
-                    tr("Create")
-                };
-                let confirm = button("confirm", label, true, cx)
-                    .debug_selector(|| "host-worktree-save".to_owned())
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.add_host_worktree(window, cx);
-                    }));
-                let repository = clean(&remote.repository.display().to_string());
-                let content = vec![
-                    dim_text(format!("{} · {repository}", remote.host), cx),
-                    div().child(Input::new(name)),
-                    dim(tr("Start from"), cx),
-                    div().child(Input::new(start)),
-                ];
-                let content = Self::host_dialog(content, error.as_ref(), confirm, cx);
+                let creating = waiting.is_some();
+                let fields = (remote, name, start);
+                let content =
+                    self.host_worktree_form(fields, choices, creating, error.as_ref(), cx);
                 (tr("Create a workspace"), content)
             }
             HostForm::Project {
@@ -834,6 +824,38 @@ impl Workbench {
     }
 
     /// The content of a dialog of a host, closed by Escape, with what went wrong and its buttons.
+    /// The dialog of a new workspace of the repository `remote`.
+    fn host_worktree_form(
+        &self,
+        (remote, name, start): (&Remote, &Entity<InputState>, &Entity<InputState>),
+        choices: &environment::HostChoices,
+        creating: bool,
+        error: Option<&String>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let label = if creating {
+            tr("Creating...")
+        } else {
+            tr("Create")
+        };
+        let confirm = button("confirm", label, true, cx)
+            .debug_selector(|| "host-worktree-save".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.add_host_worktree(window, cx);
+            }));
+        let repository = clean(&remote.repository.display().to_string());
+        let mut content = vec![
+            dim_text(format!("{} · {repository}", remote.host), cx),
+            div().child(Input::new(name)),
+            dim(tr("Start from"), cx),
+            div().child(Input::new(start)),
+        ];
+        content.extend(Self::host_base_choices(start, choices, cx));
+        content.extend(Self::host_setup_section(choices, cx));
+        content.push(self.host_sparse_section(choices, cx));
+        Self::host_dialog(content, error, confirm, cx)
+    }
+
     fn host_dialog(
         content: Vec<Div>,
         error: Option<&String>,
@@ -945,9 +967,12 @@ mod browse;
 mod commit;
 mod connect;
 mod edit;
+mod environment;
 mod left;
 mod viewer;
 mod worktrees;
+
+pub(super) use environment::{HostAsked, HostChoices};
 
 pub(super) use connect::Links;
 pub(super) use edit::{Draft as HostDraft, Key as HostKey};

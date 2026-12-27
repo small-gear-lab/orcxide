@@ -4458,5 +4458,7 @@
   "Imported {} cookies from {}.": "{} konumundan {} çerez içe aktarıldı.",
   "{} cookies skipped.": "{} çerez atlandı.",
   "Switch terminal": "Terminali değiştir",
-  "Open task terminal": "Görev terminalini aç"
+  "Open task terminal": "Görev terminalini aç",
+  "{} is too large": "{} çok büyük",
+  "the archive script failed: {}": "Arşivleme betiği başarısız oldu: {}"
 }
