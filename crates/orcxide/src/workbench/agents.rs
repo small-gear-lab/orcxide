@@ -663,7 +663,7 @@ impl Workbench {
         self.read_chat(window, cx);
         self.keep_awake();
         self.count_unread();
-        changed |= self.read_bot_rows();
+        changed |= self.follow_bot_rows(cx);
         if changed {
             // What was working is what a restart asks to carry on.
             self.remember();

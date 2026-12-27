@@ -81,6 +81,8 @@ pub(super) struct Roster {
     pub(super) open_chats: std::collections::BTreeSet<String>,
     pub(super) steps: HashMap<String, usize>,
     pub(super) older_shown: std::collections::BTreeSet<String>,
+    /// What each bot last had as the shown line of its workers, and whether only it listed them.
+    pub(super) active_lines: std::collections::HashMap<String, (bool, Option<std::path::PathBuf>)>,
     /// The bots picked to act on together, and the one a range starts at.
     pub(super) selected: std::collections::BTreeSet<String>,
     pub(super) anchor: Option<String>,
@@ -159,6 +161,7 @@ impl Default for Roster {
             open_chats: std::collections::BTreeSet::new(),
             steps: HashMap::new(),
             older_shown: std::collections::BTreeSet::new(),
+            active_lines: std::collections::HashMap::new(),
             hand_over: None,
             items: Vec::new(),
             linked: HashMap::new(),

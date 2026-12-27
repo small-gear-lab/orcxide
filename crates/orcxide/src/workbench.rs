@@ -948,6 +948,7 @@ impl Workbench {
             }
             self.focus_active(window, cx);
         }
+        self.follow_active_lines(cx);
         self.refresh_side(window, cx);
         self.ready_views(window, cx);
     }

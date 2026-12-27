@@ -11335,7 +11335,14 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
             .folded_bots
             .contains("scout")
     );
-    press("fold-scout", cx);
+    // A folded bot unfolds when one of its workers becomes the shown workspace.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(work.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("tree-scout-0").is_some());
 
     // A workspace where nothing runs can be left out.
     cx.update(|_, cx| {

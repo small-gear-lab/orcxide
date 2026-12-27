@@ -12,12 +12,14 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, ChatNotes, HomeChat, WorkerPart};
+use orcxide_core::{AGENTS, Bot, ChatNotes, HomeChat, WorkerPart};
 
 use super::project_icon::project_badge;
+use super::sidebar::badge_of;
 use super::{Backend, Workbench, now};
 use crate::automations::Outcome;
 use crate::i18n::{tr, trf};
@@ -430,8 +432,12 @@ impl Workbench {
     ) {
         let steps = self.bots.steps.get(key).copied().unwrap_or_default();
         let shown = shown_workers(workers, steps);
-        for (index, worker) in workers.iter().take(shown).enumerate() {
-            rows.push(self.worker_line(format!("worker-{of}-{index}"), worker, cx));
+        // The one that is shown stays listed.
+        let open = self.workspace().path.as_ref();
+        for (index, worker) in workers.iter().enumerate() {
+            if index < shown || open == Some(&worker.directory) {
+                rows.push(self.worker_line(&format!("worker-{of}-{index}"), worker, cx));
+            }
         }
         let rest = (workers.len() - shown).min(STEP);
         let key = key.to_owned();
@@ -463,8 +469,9 @@ impl Workbench {
         }
     }
 
-    /// The line of one workspace, with what "Worker display" asks of it.
-    fn worker_line(&self, selector: String, worker: &WorkerRow, cx: &Context<Self>) -> AnyElement {
+    /// The line of one workspace, with what "Worker display" asks of it, as a compact card of Orca: its state takes the
+    /// place of its time, and its menu is that of the workspace.
+    fn worker_line(&self, selector: &str, worker: &WorkerRow, cx: &Context<Self>) -> AnyElement {
         let layout = &self.bots.layout;
         let muted = cx.theme().muted_foreground;
         let directory = worker.directory.clone();
@@ -474,47 +481,115 @@ impl Workbench {
             .iter()
             .enumerate()
             .find(|(_, project)| project.worktrees.iter().any(|w| w.path == directory));
-        let workspace = self
+        let tabs = self
             .workspaces
             .iter()
-            .find(|w| w.path.as_ref() == Some(&directory));
-        let agent = workspace
-            .and_then(|w| w.tabs.iter().find_map(|tab| tab.agent.clone()))
+            .filter(|w| w.path.as_ref() == Some(&directory))
+            .flat_map(|w| &w.tabs);
+        let unread = tabs.clone().any(|tab| tab.unread);
+        // The agent behind the state of the line: the one that needs the owner, failed or works.
+        let agent = tabs
+            .filter_map(|tab| Some((urgency(tab.status), tab.agent.clone()?)))
+            .min_by_key(|(urgency, _)| std::cmp::Reverse(*urgency))
+            .map(|(_, agent)| agent)
             .filter(|_| layout.shows(WorkerPart::AgentIcon));
+        let state = worker
+            .status
+            .filter(|status| !matches!(status, Status::Done | Status::Running))
+            .filter(|_| layout.shows(WorkerPart::Status));
         let age = self
             .age_of(&directory)
-            .filter(|_| layout.shows(WorkerPart::Timestamp));
+            .filter(|_| state.is_none() && layout.shows(WorkerPart::Timestamp));
         let badge = project
             .filter(|_| layout.shows(WorkerPart::ProjectBadge))
             .map(|(number, project)| project_badge(number, &project.repository));
         let name = project
             .filter(|_| layout.shows(WorkerPart::ProjectName))
             .map(|(_, project)| project.repository.name.clone());
-        tree_row(selector, px(36.), cx)
+        let shown = self.workspace().path.as_ref() == Some(&directory);
+        let quiet = state.is_none() && !unread && !shown;
+        // The name of the project starts under that of the workspace.
+        let inset = badge.iter().count() + agent.iter().count();
+        let inset = px(f32::from(u8::try_from(inset).unwrap_or_default()).mul_add(22., 36.));
+        let line = tree_row(selector.to_owned(), px(36.), cx)
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
             .children(badge)
-            .children(agent.map(|agent| {
-                let said = SharedString::from(agent);
-                div()
-                    .id("agent")
-                    .child(Icon::new(IconName::Bot).xsmall())
-                    .tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
-                    })
-            }))
+            .children(agent.map(|agent| agent_mark(selector, &agent)))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
+                    .when(quiet, |name| name.text_color(muted))
+                    .when(unread, |name| name.font_weight(FontWeight::SEMIBOLD))
                     .child(worker.name.clone()),
             )
-            .children(name.map(|name| div().text_color(muted).child(name)))
-            .children(status_dot(worker.status, cx).filter(|_| layout.shows(WorkerPart::Status)))
-            .children(age.map(|age| div().text_color(muted).child(age)))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.show_workspace(Some(directory.clone()), window, cx);
+            .children(state.map(|state| {
+                let selector = format!("state-{selector}");
+                div()
+                    .debug_selector(move || selector)
+                    .flex_none()
+                    .size_3p5()
+                    .child(crate::look::status_icon(state, cx))
             }))
+            .children(age.map(|age| div().flex_none().text_color(muted).child(age)))
+            .on_click(cx.listener({
+                let directory = directory.clone();
+                move |this, _, window, cx| {
+                    this.show_workspace(Some(directory.clone()), window, cx);
+                }
+            }));
+        let workbench = cx.weak_entity();
+        div()
+            .id(SharedString::from(format!("card-{selector}")))
+            .flex()
+            .flex_col()
+            .child(line)
+            .children(name.map(|name| {
+                div()
+                    .mx_2()
+                    .pl(inset)
+                    .truncate()
+                    .text_size(px(10.))
+                    .text_color(muted)
+                    .child(name)
+            }))
+            .context_menu(move |menu, window, cx| {
+                Self::workspace_menu(&workbench, &directory, true, menu, window, cx)
+            })
             .into_any_element()
+    }
+
+    /// Read the rows of the bots again, and follow the workspace that is shown among them.
+    pub(super) fn follow_bot_rows(&mut self, cx: &mut Context<Self>) -> bool {
+        let changed = self.read_bot_rows();
+        self.follow_active_lines(cx);
+        changed
+    }
+
+    /// Unfold a folded bot when the workspace that is shown becomes one of its workers, which only it lists while bot
+    /// workspaces are hidden from the list of workspaces. A fold that the owner chose stays until then.
+    pub(super) fn follow_active_lines(&mut self, cx: &mut Context<Self>) {
+        let shown = self.workspace().path.clone();
+        let only_here = !self.kept.view.list.filters.list_bot_workspaces;
+        let mut unfold = Vec::new();
+        for (folder, chats) in &self.bots.trees {
+            let mut workers = chats.iter().flat_map(|chat| &chat.workers);
+            let active = workers
+                .find(|worker| Some(&worker.directory) == shown.as_ref())
+                .map(|worker| worker.directory.clone());
+            let seen = (only_here, active);
+            if self.bots.active_lines.get(folder) == Some(&seen) {
+                continue;
+            }
+            if only_here && seen.1.is_some() && self.bots.layout.folded_bots.contains(folder) {
+                unfold.push(folder.clone());
+            }
+            self.bots.active_lines.insert(folder.clone(), seen);
+        }
+        for folder in unfold {
+            self.fold_bot(&folder, cx);
+        }
     }
 
     /// The count and the arrow that fold the workers of a chat.
@@ -631,6 +706,33 @@ fn tree_row(selector: String, inset: Pixels, cx: &Context<Workbench>) -> Statefu
         .text_xs()
         .cursor_pointer()
         .hover(move |row| row.bg(hover))
+}
+
+/// How much a tab asks to be looked at.
+const fn urgency(status: Option<Status>) -> u8 {
+    match status {
+        Some(Status::Waiting) => 3,
+        Some(Status::Failed) => 2,
+        Some(Status::Working) => 1,
+        _ => 0,
+    }
+}
+
+/// The mark of an agent: the first letter of its name, which Orca shows for an agent without a logo of its own.
+fn agent_mark(line: &str, agent: &str) -> Stateful<Div> {
+    let kind = agent.split(':').next().unwrap_or(agent);
+    let named = AGENTS.iter().find(|one| one.id == kind);
+    let name = SharedString::from(named.map_or(kind, |one| one.name).to_owned());
+    let letter = name.chars().take(1).flat_map(char::to_uppercase).collect();
+    let selector = format!("agent-{kind}-{line}");
+    div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector)
+        .flex_none()
+        .child(badge_of(kind, letter))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(name.clone()).build(window, cx)
+        })
 }
 
 fn more_row(selector: String, said: String, cx: &Context<Workbench>) -> Stateful<Div> {
