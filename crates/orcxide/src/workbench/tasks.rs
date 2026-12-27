@@ -216,11 +216,7 @@ impl Workbench {
         };
         let ticket = self.next_id();
         self.tasks.ticket = ticket;
-        let chosen = if self.review.repositories.is_empty() {
-            vec![directory]
-        } else {
-            self.review.repositories.clone()
-        };
+        let chosen = self.listed_repositories(&directory);
         let asked: Vec<(PathBuf, Gh, Gh)> = chosen
             .into_iter()
             .map(|at| (at.clone(), self.gh_at(at.clone()), self.glab_at(at)))
@@ -264,6 +260,39 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// The repositories whose tasks are listed: those chosen, or all of them as in Orca. With all, that of the
+    /// workspace, at `directory`, comes first: what is not about one item is done for the first.
+    fn listed_repositories(&self, directory: &std::path::Path) -> Vec<PathBuf> {
+        if !self.review.repositories.is_empty() {
+            return self.review.repositories.clone();
+        }
+        let own = self.sidebar.repository_of(Some(&directory.to_path_buf()));
+        let others = self
+            .all_repositories()
+            .into_iter()
+            .filter(|path| path != directory && own.as_ref() != Some(path));
+        std::iter::once(directory.to_path_buf())
+            .chain(others)
+            .collect()
+    }
+
+    fn listed_repositories_count(&self) -> usize {
+        self.tasks
+            .repository
+            .as_ref()
+            .map_or(0, |directory| self.listed_repositories(directory).len())
+    }
+
+    /// The projects that are git repositories.
+    fn all_repositories(&self) -> Vec<PathBuf> {
+        self.sidebar
+            .projects
+            .iter()
+            .filter(|project| !project.repository.folder)
+            .map(|project| project.repository.path.clone())
+            .collect()
     }
 
     /// The repository of the item at `index`.
@@ -1017,7 +1046,7 @@ impl Workbench {
             .gap_3()
             .whitespace_nowrap()
             .children(
-                (!self.review.repositories.is_empty())
+                (self.listed_repositories_count() > 1)
                     .then(|| self.item_home(index))
                     .flatten()
                     .map(|home| div().opacity(0.6).child(folder_name(&home))),

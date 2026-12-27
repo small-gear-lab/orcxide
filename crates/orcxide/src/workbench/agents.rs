@@ -50,58 +50,6 @@ fn in_repository(remote: &Remote) -> OnHost {
     }
 }
 
-// The order follows `TUI_AGENT_AUTO_PICK_ORDER` of Orca (https://github.com/stablyai/orca), commit f1b33602821c:
-//   src/shared/agent-launch/catalog/tui-agent-selection.ts
-// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
-const AUTO_PICK_ORDER: [&str; 46] = [
-    "claude",
-    "openclaude",
-    "codex",
-    "antigravity",
-    "grok",
-    "copilot",
-    "opencode2",
-    "opencode",
-    "mimo-code",
-    "minimax-code",
-    "ante",
-    "trae",
-    "muse",
-    "dsh",
-    "reasonix",
-    "qoder",
-    "qoder-cn",
-    "zcode",
-    "pi",
-    "omp",
-    "prime-agent",
-    "gemini",
-    "aider",
-    "goose",
-    "amp",
-    "kilo",
-    "kiro",
-    "crush",
-    "aug",
-    "autohand",
-    "cline",
-    "codebuff",
-    "freebuff",
-    "command-code",
-    "continue",
-    "cursor",
-    "droid",
-    "kimi",
-    "mistral-vibe",
-    "qwen-code",
-    "rovo",
-    "hermes",
-    "devin",
-    "openclaw",
-    "codebuddy",
-    "jcode",
-];
-
 impl AgentsConfig {
     /// Take over what may be changed while the window runs.
     pub(super) fn follow(&mut self, config: &Self) {
@@ -140,7 +88,7 @@ impl Workbench {
         }
         let launches = self.launches();
         let named = |id: &str| launches.iter().find(|l| l.id == Some(id));
-        let launch = named(id).or_else(|| AUTO_PICK_ORDER.iter().find_map(|id| named(id)))?;
+        let launch = named(id).or_else(|| AGENTS.iter().find_map(|agent| named(agent.id)))?;
         Some(launch.name.clone())
     }
 

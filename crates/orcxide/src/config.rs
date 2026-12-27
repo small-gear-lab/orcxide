@@ -650,7 +650,7 @@ impl Default for ChatConfig {
             send_shortcut: SendShortcut::default(),
             queue_follow_ups: true,
             resume_after_limit: true,
-            resume_interrupted: false,
+            resume_interrupted: true,
             font_family: String::new(),
             text_size: 13.0,
             width: ChatWidth::default(),
@@ -1610,25 +1610,30 @@ impl Config {
         managed: &Path,
     ) -> Result<Self, String> {
         let mut config = Self::load_files(user, text, managed)?;
-        // A profile from before the cleanup of the finished workspaces of bots was on keeps it off, as in Orca,
-        // until it is chosen.
-        let chooses = |text: io::Result<String>| {
-            text.ok()
-                .and_then(|text| text.parse::<toml::Table>().ok())
-                .is_some_and(|table| {
-                    let cleanup = table.get("cleanup");
-                    cleanup.and_then(|c| c.get("bot_workspaces")).is_some()
-                })
-        };
+        // A profile from before these were on keeps them off until they are chosen, as in Orca: the cleanup of the
+        // finished workspaces of bots, and carrying on with interrupted agents after a restart.
         if let Some(user) = user
             && std::fs::read_to_string(user.with_file_name(PROFILE_MARK))
                 .is_ok_and(|mark| mark == FROM_BEFORE)
-            && !chooses(
-                text.map_or_else(|| std::fs::read_to_string(user), |text| Ok(text.to_owned())),
-            )
-            && !chooses(std::fs::read_to_string(managed))
         {
-            config.cleanup.bot_workspaces = false;
+            let own =
+                text.map_or_else(|| std::fs::read_to_string(user), |text| Ok(text.to_owned()));
+            let files = [own, std::fs::read_to_string(managed)]
+                .map(|read| read.ok().and_then(|text| text.parse::<toml::Table>().ok()));
+            let chooses = |section: &str, key: &str| {
+                files.iter().flatten().any(|table| {
+                    table
+                        .get(section)
+                        .and_then(|section| section.get(key))
+                        .is_some()
+                })
+            };
+            if !chooses("cleanup", "bot_workspaces") {
+                config.cleanup.bot_workspaces = false;
+            }
+            if !chooses("chat", "resume_interrupted") {
+                config.chat.resume_interrupted = false;
+            }
         }
         Ok(config)
     }
@@ -1874,6 +1879,26 @@ mod tests {
             Ok(KeepAwake::On)
         );
         assert!(read("[notifications]\nkeep_awake = \"later\"").is_err());
+    }
+
+    #[test]
+    fn only_a_new_profile_carries_on_with_interrupted_agents_unasked() {
+        let root = std::env::temp_dir().join(format!("orcxide-resume-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let managed = root.join("managed.toml");
+        let on = |user: &Path| {
+            let config = Config::load_from(Some(user), &managed).expect("valid");
+            config.chat.resume_interrupted
+        };
+        let new = root.join("new/config.toml");
+        Config::settle_defaults(&new, false).expect("noted");
+        assert!(on(&new));
+        let used = root.join("used/config.toml");
+        Config::settle_defaults(&used, true).expect("noted");
+        assert!(!on(&used));
+        std::fs::write(&used, "[chat]\nresume_interrupted = true").expect("write");
+        assert!(on(&used));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

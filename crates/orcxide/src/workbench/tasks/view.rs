@@ -80,7 +80,7 @@ impl Workbench {
         }
     }
 
-    /// List these repositories; none lists that of the workspace.
+    /// List these repositories; none lists all of them.
     pub(in crate::workbench) fn choose_repositories(
         &mut self,
         repositories: Vec<PathBuf>,
@@ -191,19 +191,13 @@ impl Workbench {
 
     /// The menu of the repositories that are listed, when there is more than one to choose.
     fn repository_menu(&self, cx: &Context<Self>) -> Option<Div> {
-        let all: Vec<PathBuf> = self
-            .sidebar
-            .projects
-            .iter()
-            .filter(|project| !project.repository.folder)
-            .map(|project| project.repository.path.clone())
-            .collect();
+        let all = self.all_repositories();
         let chosen = self.review.repositories.clone();
         if all.len() < 2 && chosen.is_empty() {
             return None;
         }
         let label = match chosen.as_slice() {
-            [] => tr("This repository").to_owned(),
+            [] => tr("All repositories").to_owned(),
             [one] => folder_name(one),
             several => trf("{} repositories", &[&several.len().to_string()]),
         };
@@ -223,23 +217,23 @@ impl Workbench {
                             });
                         })
                 };
-                let menu = menu
-                    .scrollable(true)
-                    .max_h(px(320.))
-                    .item(choice(
-                        tr("This repository").to_owned(),
-                        chosen.is_empty(),
-                        Vec::new(),
-                    ))
-                    .item(choice(
-                        tr("All repositories").to_owned(),
-                        chosen.len() == all.len(),
-                        all.clone(),
-                    ));
+                // Nothing chosen is all of them.
+                let menu = menu.scrollable(true).max_h(px(320.)).item(choice(
+                    tr("All repositories").to_owned(),
+                    chosen.is_empty(),
+                    Vec::new(),
+                ));
                 all.iter().fold(menu, |menu, repository| {
-                    let mut to = chosen.clone();
+                    let mut to = if chosen.is_empty() {
+                        all.clone()
+                    } else {
+                        chosen.clone()
+                    };
+                    let on = to.contains(repository);
                     toggle(&mut to, repository.clone());
-                    let on = chosen.contains(repository);
+                    if to.len() == all.len() {
+                        to.clear();
+                    }
                     menu.item(choice(folder_name(repository), on, to))
                 })
             });

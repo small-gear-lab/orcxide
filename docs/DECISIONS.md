@@ -529,8 +529,8 @@ is saved, and a list over several repositories.
 The list is also narrowed by author and labels (#642): `author:` and `label:` of the search of GitHub,
 `author_username` and `labels` of GitLab. The menus offer the labels of the repository (at most 200), those who can be
 assigned, who opened what is listed and `@me`. "Set as default view" keeps kind, state, whose, author and labels, and
-the chosen repositories are kept as they are chosen, both in `tasks-view.json` in the data directory. Unlike Orca, the
-list starts with the repository of the workspace, not with all of them. Several repositories are listed one after the
+the chosen repositories are kept as they are chosen, both in `tasks-view.json` in the data directory. As in Orca, the
+list starts with all repositories. Several repositories are listed one after the
 other, a page of each, with the name of the repository on each row; what is not about one item (new issue, to-dos) is
 done for the first. Where a list of GitHub has more than one page, GitHub is asked to count what matches (the search
 gives at most 1000) and the pages are numbered; with several repositories the longest counts. GitLab keeps Previous
@@ -3359,7 +3359,8 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 
 ## Carrying on after a restart (ported from Orca)
 
-- "Resume running agents on restart" is off by default, as in a new install of Orca. Agents are brought back in their
+- "Resume running agents on restart" is on by default for a new profile and off for one from before, as in Orca,
+  until it is chosen. Agents are brought back in their
   conversations either way (see "Bringing tabs back after a restart"); the setting asks the ones that were in the middle
   of a turn to carry on, with Orca's words.
 - What was working is what the status file of the agent says. A restart of the machine loses that file, so the window
