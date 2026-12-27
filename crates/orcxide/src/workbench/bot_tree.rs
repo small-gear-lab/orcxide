@@ -3,10 +3,14 @@
 //   src/renderer/src/components/bots/BotChatOriginIcon.tsx
 //   src/renderer/src/components/bots/use-bot-sidebar-older-chats.ts
 //   src/shared/bots/bot-sidebar-tree.ts and bot-chat-tree.ts (order, folds and paging)
+// and, at commit 544803b9c, the workspaces nested under a worker's:
+//   src/renderer/src/components/sidebar/AttachedWorktreeCards.tsx
+//   src/shared/bots/work/bot-line-lanes.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Under each bot: its Home Chat, its other open chats, and the workspaces of the workers each of them started.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -21,6 +25,7 @@ use orcxide_core::{AGENTS, Bot, ChatNotes, HomeChat, WorkerPart};
 
 use super::bot_chats::DELETED;
 use super::confirm::{Choice, Confirmation, Line, listed};
+use super::listing::lineage_key;
 use super::project_icon::project_badge;
 use super::sidebar::badge_of;
 use super::sidebar_menu::entry;
@@ -66,6 +71,18 @@ pub(super) struct WorkerRow {
     name: String,
     /// None: nothing runs there.
     status: Option<Status>,
+    /// A worker of the bot, not only a workspace nested under one.
+    own: bool,
+    /// The workspaces nested under this one.
+    under: Vec<Self>,
+}
+
+impl WorkerRow {
+    /// This line and all nested under it.
+    fn all(&self) -> Vec<&Self> {
+        let under = self.under.iter().flat_map(Self::all);
+        std::iter::once(self).chain(under).collect()
+    }
 }
 
 /// A chat that its menu can delete.
@@ -132,9 +149,14 @@ pub struct Work {
 }
 
 impl ChatRow {
+    /// Every workspace listed under this chat, nested ones too.
+    fn lines(&self) -> impl Iterator<Item = &WorkerRow> {
+        self.workers.iter().flat_map(WorkerRow::all)
+    }
+
     fn goes(&self) -> bool {
         matches!(self.status, Some(Status::Working | Status::Waiting))
-            || self.workers.iter().any(|worker| live(worker.status))
+            || self.lines().any(|line| live(line.status))
     }
 
     fn settled_long_ago(&self, now: i64) -> bool {
@@ -169,12 +191,58 @@ fn place(chats: &mut [(ChatRow, Vec<u64>)], works: Vec<Work>, name: impl Fn(&Pat
                 name: name(&work.directory),
                 directory: work.directory,
                 status: work.status,
+                own: true,
+                under: Vec::new(),
             });
         }
     }
     for (chat, _) in chats {
         chat.workers.sort_by_key(|worker| !live(worker.status));
     }
+}
+
+/// Take out of `works` those nested under another of them, which are listed there; their directories.
+fn lift(works: &mut Vec<Work>, parents: &BTreeMap<PathBuf, PathBuf>) -> BTreeSet<PathBuf> {
+    let held: BTreeSet<PathBuf> = works.iter().map(|work| work.directory.clone()).collect();
+    let nested = |directory: &Path| {
+        let mut above = std::iter::successors(parents.get(directory), |at| parents.get(*at));
+        above.any(|at| held.contains(at))
+    };
+    let lifted = held.iter().filter(|d| nested(d)).cloned().collect();
+    works.retain(|work| !nested(&work.directory));
+    lifted
+}
+
+/// Put under each line the workspaces that are nested under its own, those that wait for the owner first.
+/// `parents` has no loop.
+fn nest(
+    line: &mut WorkerRow,
+    parents: &BTreeMap<PathBuf, PathBuf>,
+    row: &impl Fn(&Path) -> (String, Option<Status>, bool),
+) {
+    let children = parents.iter().filter(|(_, at)| **at == line.directory);
+    line.under = children
+        .map(|(directory, _)| {
+            let (name, status, own) = row(directory);
+            let mut under = WorkerRow {
+                directory: directory.clone(),
+                name,
+                status,
+                own,
+                under: Vec::new(),
+            };
+            nest(&mut under, parents, row);
+            under
+        })
+        .collect();
+    line.under
+        .sort_by_key(|under| under.status != Some(Status::Waiting));
+}
+
+/// How many of the lines of `workers`, nested ones too, are at `status`.
+fn held(workers: &[&WorkerRow], status: Status) -> usize {
+    let lines = workers.iter().flat_map(|worker| worker.all());
+    lines.filter(|line| line.status == Some(status)).count()
 }
 
 /// How many of the workers of an open chat are listed after `steps` of "Show more".
@@ -244,7 +312,7 @@ impl Workbench {
     /// Whether the list of bots has the workspace of `path` under one of them.
     pub(super) fn under_a_bot(&self, path: &Path) -> bool {
         let mut chats = self.bots.trees.values().flatten();
-        chats.any(|chat| chat.workers.iter().any(|worker| worker.directory == path))
+        chats.any(|chat| chat.lines().any(|line| line.own && line.directory == path))
     }
 
     fn tree_of(&self, bot: &Bot, mut works: Vec<Work>, runs: &[(u64, String)]) -> Vec<ChatRow> {
@@ -327,20 +395,49 @@ impl Workbench {
             chats.push((row, sessions));
         }
         works.retain(|work| work.directory != bot.home);
+        self.place_works(&mut chats, works);
+        chats.into_iter().map(|(chat, _)| chat).collect()
+    }
+
+    /// Put the workspaces of the workers under their chats, with what is nested under each.
+    fn place_works(&self, chats: &mut [(ChatRow, Vec<u64>)], mut works: Vec<Work>) {
         // What has a terminal is not asleep, whether or not its worker still works.
         for work in &mut works {
-            let open = self
-                .workspaces
-                .iter()
-                .any(|w| w.path.as_ref() == Some(&work.directory) && !w.tabs.is_empty());
-            if open && !live(work.status) {
-                work.status = Some(Status::Done);
-            } else if !live(work.status) {
-                work.status = None;
+            work.status = self.line_status(&work.directory, work.status);
+        }
+        let parents = self.parents();
+        let said: BTreeMap<PathBuf, Option<Status>> = works
+            .iter()
+            .map(|work| (work.directory.clone(), work.status))
+            .collect();
+        let lifted = lift(&mut works, &parents);
+        place(chats, works, |path| self.labels_of(path).1);
+        let row = |path: &Path| {
+            let status = said.get(path).copied().flatten();
+            let status = self.line_status(path, status.filter(|s| live(Some(*s))));
+            (self.labels_of(path).1, status, lifted.contains(path))
+        };
+        for (chat, _) in chats {
+            for worker in &mut chat.workers {
+                nest(worker, &parents, &row);
             }
         }
-        place(&mut chats, works, |path| self.labels_of(path).1);
-        chats.into_iter().map(|(chat, _)| chat).collect()
+    }
+
+    /// What the line of the workspace at `path` shows, `said` being what is told of its worker.
+    fn line_status(&self, path: &Path, said: Option<Status>) -> Option<Status> {
+        if live(said) {
+            return said;
+        }
+        let tabs = self
+            .workspaces
+            .iter()
+            .filter(|w| w.path.as_deref() == Some(path))
+            .flat_map(|w| &w.tabs);
+        let shown = tabs.clone().filter_map(|tab| tab.status);
+        let waiting = shown.clone().find(|s| *s == Status::Waiting);
+        let live = waiting.or_else(|| shown.clone().find(|s| *s == Status::Working));
+        live.or_else(|| tabs.clone().next().map(|_| Status::Done))
     }
 
     /// What folds the list under a bot, with how many workspaces are in it.
@@ -448,7 +545,7 @@ impl Workbench {
         let workers: Vec<&WorkerRow> = chat
             .workers
             .iter()
-            .filter(|w| !hidden || w.status.is_some())
+            .filter(|w| !hidden || w.all().iter().any(|line| line.status.is_some()))
             .collect();
         let key = format!(
             "{folder}/{}",
@@ -510,10 +607,7 @@ impl Workbench {
                 gpui_kit::component::tooltip::Tooltip::new(kind).build(window, cx)
             });
         // Unfolded, a worker's own line says that it waits.
-        let counted = |status| {
-            let held = workers.iter().filter(|w| !open && w.status == Some(status));
-            held.count()
-        };
+        let counted = |status| if open { 0 } else { held(workers, status) };
         let asks = usize::from(chat.status == Some(Status::Waiting)) + counted(Status::Waiting);
         let running = counted(Status::Working);
         let beside = if running > 0 {
@@ -667,8 +761,9 @@ impl Workbench {
         // The one that is shown stays listed.
         let open = self.workspace().path.as_ref();
         for (index, worker) in workers.iter().enumerate() {
-            if index < shown || open == Some(&worker.directory) {
-                rows.push(self.worker_line(&format!("worker-{of}-{index}"), worker, cx));
+            let holds = worker.all().iter().any(|l| open == Some(&l.directory));
+            if index < shown || holds {
+                self.worker_branch(&format!("worker-{of}-{index}"), worker, 0, rows, cx);
             }
         }
         let rest = (workers.len() - shown).min(STEP);
@@ -701,9 +796,46 @@ impl Workbench {
         }
     }
 
+    /// The line of a workspace and, unless folded as in the list of workspaces, those nested under it.
+    fn worker_branch(
+        &self,
+        selector: &str,
+        worker: &WorkerRow,
+        depth: u8,
+        rows: &mut Vec<AnyElement>,
+        cx: &Context<Self>,
+    ) {
+        let key = lineage_key(&worker.directory);
+        let folded = self.kept.view.list.folded.contains(&key);
+        let fold = (!worker.under.is_empty()).then(|| {
+            let count = worker.under.len();
+            let selector = format!("fold-{selector}");
+            Self::fold_line(selector, &worker.name, count, !folded, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.toggle_fold(key.clone(), cx);
+                },
+            ))
+        });
+        rows.push(self.worker_line(selector, worker, depth, fold, cx));
+        if !folded {
+            for (index, under) in worker.under.iter().enumerate() {
+                let selector = format!("{selector}-{index}");
+                self.worker_branch(&selector, under, depth.saturating_add(1), rows, cx);
+            }
+        }
+    }
+
     /// The line of one workspace, with what "Worker display" asks of it, as a compact card of Orca: its state takes the
     /// place of its time, and its menu is that of the workspace.
-    fn worker_line(&self, selector: &str, worker: &WorkerRow, cx: &Context<Self>) -> AnyElement {
+    fn worker_line(
+        &self,
+        selector: &str,
+        worker: &WorkerRow,
+        depth: u8,
+        fold: Option<Stateful<Div>>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let layout = &self.bots.layout;
         let muted = cx.theme().muted_foreground;
         let directory = worker.directory.clone();
@@ -743,7 +875,8 @@ impl Workbench {
         // The name of the project starts under that of the workspace.
         let inset = badge.iter().count() + agent.iter().count();
         let inset = px(f32::from(u8::try_from(inset).unwrap_or_default()).mul_add(22., 36.));
-        let line = tree_row(selector.to_owned(), px(36.), cx)
+        let indent = px(f32::from(depth) * 12.);
+        let line = tree_row(selector.to_owned(), px(36.) + indent, cx)
             .when(shown, |row| row.bg(cx.theme().sidebar_accent))
             .children(badge)
             .children(agent.map(|agent| agent_mark(selector, &agent)))
@@ -765,6 +898,7 @@ impl Workbench {
                     .child(crate::look::status_icon(state, cx))
             }))
             .children(age.map(|age| div().flex_none().text_color(muted).child(age)))
+            .children(fold)
             .on_click(cx.listener({
                 let directory = directory.clone();
                 move |this, _, window, cx| {
@@ -780,7 +914,7 @@ impl Workbench {
             .children(name.map(|name| {
                 div()
                     .mx_2()
-                    .pl(inset)
+                    .pl(inset + indent)
                     .truncate()
                     .text_size(px(10.))
                     .text_color(muted)
@@ -806,7 +940,7 @@ impl Workbench {
         let only_here = !self.kept.view.list.filters.list_bot_workspaces;
         let mut unfold = Vec::new();
         for (folder, chats) in &self.bots.trees {
-            let mut workers = chats.iter().flat_map(|chat| &chat.workers);
+            let mut workers = chats.iter().flat_map(ChatRow::lines);
             let active = workers
                 .find(|worker| Some(&worker.directory) == shown.as_ref())
                 .map(|worker| worker.directory.clone());
@@ -833,12 +967,31 @@ impl Workbench {
         open: bool,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
+        let key = key.to_owned();
+        Self::fold_line(selector, name, count, open, cx).on_click(cx.listener(
+            move |this, _, _, cx| {
+                cx.stop_propagation();
+                if !this.bots.open_chats.remove(&key) {
+                    this.bots.open_chats.insert(key.clone());
+                }
+                cx.notify();
+            },
+        ))
+    }
+
+    /// The count and the arrow of what folds the lines under `name`.
+    fn fold_line(
+        selector: String,
+        name: &str,
+        count: usize,
+        open: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
         let said = if open {
             trf("Fold {}", &[name])
         } else {
             trf("Unfold {}", &[name])
         };
-        let key = key.to_owned();
         div()
             .id(SharedString::from(selector.clone()))
             .debug_selector(move || selector)
@@ -859,13 +1012,6 @@ impl Workbench {
             .tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
             })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                if !this.bots.open_chats.remove(&key) {
-                    this.bots.open_chats.insert(key.clone());
-                }
-                cx.notify();
-            }))
     }
 
     fn open_tree_chat(
@@ -987,7 +1133,7 @@ fn status_dot(status: Option<Status>, cx: &Context<Workbench>) -> Option<Div> {
 mod tests {
     use std::path::Path;
 
-    use super::{ChatRow, Origin, Work, place, shown_workers};
+    use super::{ChatRow, Origin, Work, lift, nest, place, shown_workers};
     use crate::status::Status;
 
     fn chat(origin: Origin, sessions: &[u64]) -> (ChatRow, Vec<u64>) {
@@ -1046,5 +1192,42 @@ mod tests {
         assert_eq!(shown_workers(workers, 0), 7);
         assert_eq!(shown_workers(workers, 1), 15);
         assert_eq!(shown_workers(workers, 2), 20);
+    }
+
+    #[test]
+    fn a_workspace_nested_under_a_worker_is_listed_under_it_and_not_twice() {
+        let work = |directory: &str| Work {
+            creator: None,
+            directory: directory.into(),
+            status: None,
+        };
+        let parents = [("/b", "/a"), ("/c", "/b"), ("/d", "/a")]
+            .map(|(child, parent)| (child.into(), parent.into()))
+            .into();
+        let mut works = vec![work("/c"), work("/a")];
+        let lifted = lift(&mut works, &parents);
+        assert_eq!(works.len(), 1);
+        assert!(lifted.contains(std::path::Path::new("/c")));
+        let mut line = super::WorkerRow {
+            directory: "/a".into(),
+            name: "a".to_owned(),
+            status: None,
+            own: true,
+            under: Vec::new(),
+        };
+        nest(&mut line, &parents, &|path| {
+            let status = (path == std::path::Path::new("/d")).then_some(Status::Waiting);
+            (path.display().to_string(), status, lifted.contains(path))
+        });
+        let lines: Vec<(&str, bool)> = line
+            .all()
+            .iter()
+            .map(|l| (l.name.as_str(), l.own))
+            .collect();
+        // The one that waits comes before its sibling.
+        assert_eq!(
+            lines,
+            [("a", true), ("/d", false), ("/b", false), ("/c", true)]
+        );
     }
 }

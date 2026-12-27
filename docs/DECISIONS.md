@@ -3130,6 +3130,13 @@ has unsaved changes.
   entries. A muted group says nothing of what its chats do. A room has a window of its own or none, so there is no
   "Move to Window" of another one.
 
+## Bots: workspaces nested under a worker's (#653)
+
+- Under a worker's line come the workspaces nested under its own, indented, as in the list of workspaces, those that
+  wait for the owner first, and they fold by the same setting as there. A worker whose workspace is nested under
+  another worker of the bot is listed there only. A nested workspace that is no worker of the bot stays in the list of
+  workspaces too.
+
 ## Bots: several at once and the filters of the list (#653)
 
 - Ctrl picks a bot or a group chat, Shift a range; the menu of a picked one acts on all, as Orca's: windows, folder,
