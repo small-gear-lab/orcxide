@@ -287,3 +287,67 @@ fn a_folder_of_repositories_becomes_one_project_or_a_group(cx: &mut TestAppConte
         .collect();
     assert_eq!(groups, [Some("tools".to_owned()), Some("tools".to_owned())]);
 }
+
+#[gpui_kit::test]
+fn the_changes_of_a_task_folder_are_of_the_repository_that_is_picked(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-changes", cx);
+    create(&view, cx, &scratch.0.join("web"));
+    cx.refresh().expect("drawn");
+    let root = scratch.0.join("workspaces/web/work");
+    fs::write(root.join("web/here"), "x").expect("write");
+    fs::write(root.join("api/there"), "x").expect("write");
+    let shown = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let files = workbench.diff.files.iter().map(|f| f.path.clone());
+            (workbench.diff.directory.clone(), files.collect::<Vec<_>>())
+        })
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            assert!(workbench.open_changes(window, cx));
+        });
+    });
+    // The repository that the workspace is named by comes first.
+    assert_eq!(shown(cx), (root.join("web"), vec!["here".to_owned()]));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.pick_member(root.join("api"), window, cx);
+        });
+    });
+    assert_eq!(shown(cx), (root.join("api"), vec!["there".to_owned()]));
+}
+
+#[gpui_kit::test]
+fn the_folder_of_repositories_shows_how_each_stands(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-overview", cx);
+    let shop = scratch.0.join("shop");
+    let front = shop.join("front");
+    fs::create_dir_all(&front).expect("directory");
+    git(&front, &["init", "-q", "-b", "main"]);
+    git(&front, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.drop_folder(std::slice::from_ref(&shop), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("create-multi-repo", cx);
+    cx.run_until_parked();
+    fs::write(front.join("draft"), "x").expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(shop.clone()), window, cx);
+            workbench.toggle_side(super::super::side::Side::Changes, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("repository-state-0").is_some());
+    click_selector("overview-create", cx);
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, cx| {
+        assert!(workbench.wanted_workspace("work", cx).is_some());
+    });
+}

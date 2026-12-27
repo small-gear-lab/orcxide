@@ -439,5 +439,6 @@ impl Workbench {
     }
 }
 
+pub(super) mod source;
 #[cfg(test)]
 mod tests;

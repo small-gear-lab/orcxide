@@ -4776,5 +4776,14 @@
   "No repositories imported": "Keine Repositorys importiert",
   "Some repositories could not be imported": "Einige Repositorys konnten nicht importiert werden",
   "{} failed": "{} fehlgeschlagen",
-  "Not a valid git repository": "Kein gültiges Git-Repository"
+  "Not a valid git repository": "Kein gültiges Git-Repository",
+  "Select repository": "Repository auswählen",
+  "Original checkouts": "Ursprüngliche Checkouts",
+  "Read-only view. Create a workspace to work on separate branches.": "Schreibgeschützte Ansicht. Erstelle einen Arbeitsbereich, um auf separaten Branches zu arbeiten.",
+  "Create workspace": "Arbeitsbereich erstellen",
+  "Refresh repositories": "Repositorys aktualisieren",
+  "Checking repositories…": "Repositorys werden geprüft…",
+  "Workspace repositories ({})": "Arbeitsbereichs-Repositorys ({})",
+  "Unavailable": "Nicht verfügbar",
+  "Working tree clean": "Arbeitsverzeichnis sauber"
 }

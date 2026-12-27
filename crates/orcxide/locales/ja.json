@@ -4775,5 +4775,14 @@
   "No repositories imported": "リポジトリをインポートできませんでした",
   "Some repositories could not be imported": "一部のリポジトリをインポートできませんでした",
   "{} failed": "{} 件が失敗",
-  "Not a valid git repository": "有効な Git リポジトリではありません"
+  "Not a valid git repository": "有効な Git リポジトリではありません",
+  "Select repository": "リポジトリを選択",
+  "Original checkouts": "元のチェックアウト",
+  "Read-only view. Create a workspace to work on separate branches.": "読み取り専用ビューです。別のブランチで作業するにはワークスペースを作成してください。",
+  "Create workspace": "ワークスペースを作成",
+  "Refresh repositories": "リポジトリを更新",
+  "Checking repositories…": "リポジトリを確認中…",
+  "Workspace repositories ({})": "ワークスペースのリポジトリ（{}）",
+  "Unavailable": "利用不可",
+  "Working tree clean": "作業ツリーはクリーンです"
 }

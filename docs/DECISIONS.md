@@ -758,6 +758,11 @@ was replaced by another one is left, links are removed and never what they lead 
 root keep the root. An older daemon reads settings without the members and says it kept them: the list is read back,
 and the user is told to end that daemon.
 
+The changes in the right sidebar are those of one repository of the task folder, picked over them, the one the
+workspace is named by at first; everything that is done there is done in that checkout. In the folder of a folder
+project they are "Original checkouts": how each repository of it stands, read only, with "Create workspace". Checks and
+the marks of changes in the file explorer do not follow the pick.
+
 Different from Orca: a setup script of another repository that was not accepted before is asked about after the
 workspace is made (Orca asks before). Missing: projects of SSH hosts, which Orca refuses too.
 

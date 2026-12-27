@@ -237,7 +237,7 @@ impl Workbench {
         }
         let unsaved = self.unsaved_anywhere(cx);
         let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
-        let notes = self.notes_under(path);
+        let notes = self.notes_under(&self.start_directory(path));
         if notes > 0 {
             lines.push(Line::Warning(trf(
                 "Review notes that will be deleted: {}",

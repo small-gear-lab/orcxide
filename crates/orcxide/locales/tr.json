@@ -4776,5 +4776,14 @@
   "No repositories imported": "Hiçbir repo içe aktarılmadı",
   "Some repositories could not be imported": "Bazı repolar içe aktarılamadı",
   "{} failed": "{} hata verdi",
-  "Not a valid git repository": "Geçerli bir Git reposu değil"
+  "Not a valid git repository": "Geçerli bir Git reposu değil",
+  "Select repository": "Depo seç",
+  "Original checkouts": "Özgün checkout’lar",
+  "Read-only view. Create a workspace to work on separate branches.": "Salt okunur görünüm. Ayrı branch’lerde çalışmak için bir çalışma alanı oluşturun.",
+  "Create workspace": "Çalışma alanı oluştur",
+  "Refresh repositories": "Repository'leri yenile",
+  "Checking repositories…": "Repository'ler kontrol ediliyor…",
+  "Workspace repositories ({})": "Çalışma alanı repository'leri ({})",
+  "Unavailable": "Kullanılamıyor",
+  "Working tree clean": "Çalışma ağacı temiz"
 }

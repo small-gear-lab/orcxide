@@ -164,10 +164,13 @@ pub(super) fn shown(line: &DiffLine) -> String {
 impl Workbench {
     /// Read the changes of the workspace; nothing when it is of no directory.
     pub(super) fn open_changes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let directory = self
-            .workspace()
-            .path
-            .clone()
+        // The folder of several repositories is no checkout: how those stand is shown instead.
+        if self.open_overview(window, cx) {
+            return true;
+        }
+        let path = self.workspace().path.as_deref();
+        let directory = path
+            .map(|path| self.changes_directory(path))
             .or_else(|| self.active_view()?.read(cx).working_directory());
         let Some(directory) = directory else {
             return false;
@@ -569,6 +572,9 @@ impl Workbench {
 
     /// The changes in the right sidebar: what is done with them, and the files.
     pub(super) fn changes_panel(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        if let Some(overview) = self.overview_panel(cx) {
+            return overview;
+        }
         div()
             .id("changes")
             .size_full()
@@ -577,6 +583,7 @@ impl Workbench {
             .gap_2()
             .p_2()
             .overflow_y_scroll()
+            .children(self.member_picker(cx))
             .children(self.source_rows(cx))
             .child(self.scope_menu(cx))
             .children(self.failure_cards(cx))
@@ -590,6 +597,7 @@ impl Workbench {
             )
             .children((!self.diff.files.is_empty()).then(|| self.changes_heading(cx)))
             .children(self.listing_rows(cx))
+            .into_any_element()
     }
 
     /// The button that throws the changes of one file away; not for a conflict, which is to be solved.

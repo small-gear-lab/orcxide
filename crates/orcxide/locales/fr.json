@@ -4776,5 +4776,14 @@
   "No repositories imported": "Aucun dépôt importé",
   "Some repositories could not be imported": "Certains dépôts n'ont pas pu être importés",
   "{} failed": "{} en échec",
-  "Not a valid git repository": "Ce n'est pas un dépôt Git valide"
+  "Not a valid git repository": "Ce n'est pas un dépôt Git valide",
+  "Select repository": "Sélectionner un dépôt",
+  "Original checkouts": "Checkouts d’origine",
+  "Read-only view. Create a workspace to work on separate branches.": "Vue en lecture seule. Créez un espace de travail pour travailler sur des branches distinctes.",
+  "Create workspace": "Créer un espace de travail",
+  "Refresh repositories": "Actualiser les dépôts",
+  "Checking repositories…": "Vérification des dépôts…",
+  "Workspace repositories ({})": "Dépôts de l’espace de travail ({})",
+  "Unavailable": "Indisponible",
+  "Working tree clean": "Copie de travail propre"
 }

@@ -33,6 +33,7 @@ use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
 use super::ssh_hosts::HostAsked;
 use super::task_folders::Companion;
+use super::task_folders::source::Overview;
 use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::emoji::has_emoji;
@@ -171,6 +172,10 @@ pub(super) struct Sidebar {
     refused: Option<(PathBuf, PathBuf, bool)>,
     /// The other checkouts of a new task folder whose setup scripts are still to be seen to.
     pub(super) companions: Vec<Companion>,
+    /// The repository whose changes were picked, by the task folder workspace.
+    pub(super) picked_members: std::collections::BTreeMap<PathBuf, PathBuf>,
+    /// The original checkouts of a folder of repositories, while they are shown.
+    pub(super) overview: Option<Overview>,
     /// Where the list is scrolled to.
     pub(super) scroll: ScrollHandle,
     /// The workspace whose row the list was last scrolled to, so that it can be scrolled away from again.
@@ -218,6 +223,13 @@ impl Sidebar {
             .iter()
             .find(|p| p.worktrees.iter().any(|w| w.path == directory))
             .map(|p| p.repository.path.clone())
+            // Another checkout of a task folder is of its own repository.
+            .or_else(|| {
+                let folders = self.projects.iter().flat_map(|p| p.task_folders.values());
+                let mut members = folders.flat_map(|folder| &folder.members);
+                let member = members.find(|member| member.checkout == directory)?;
+                Some(member.source.clone())
+            })
     }
 
     pub(super) fn worktree_paths(&self) -> Vec<PathBuf> {
@@ -1258,7 +1270,7 @@ impl Workbench {
             self.active -= 1;
         }
         // Its notes went with it.
-        self.forget_notes(path, cx);
+        self.forget_notes(&self.start_directory(path), cx);
         // The files of it that were open are gone with it. Another file that had its tab there moves here.
         self.drop_files(|file| file.path.starts_with(path), cx);
         let here = self.workspace().path.clone();

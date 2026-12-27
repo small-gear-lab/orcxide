@@ -4776,5 +4776,14 @@
   "No repositories imported": "没有导入存储库",
   "Some repositories could not be imported": "某些存储库无法导入",
   "{} failed": "{} 个失败",
-  "Not a valid git repository": "不是有效的 Git 仓库"
+  "Not a valid git repository": "不是有效的 Git 仓库",
+  "Select repository": "选择仓库",
+  "Original checkouts": "原始检出",
+  "Read-only view. Create a workspace to work on separate branches.": "只读视图。请创建工作区以在独立分支上工作。",
+  "Create workspace": "创建工作区",
+  "Refresh repositories": "刷新仓库",
+  "Checking repositories…": "正在检查仓库…",
+  "Workspace repositories ({})": "工作区仓库（{}）",
+  "Unavailable": "无法获取",
+  "Working tree clean": "没有未提交的更改"
 }

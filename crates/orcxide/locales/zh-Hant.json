@@ -4776,5 +4776,14 @@
   "No repositories imported": "沒有匯入存放庫",
   "Some repositories could not be imported": "某些存放庫無法匯入",
   "{} failed": "{} 個失敗",
-  "Not a valid git repository": "不是有效的 Git 存放庫"
+  "Not a valid git repository": "不是有效的 Git 存放庫",
+  "Select repository": "選取存放庫",
+  "Original checkouts": "原始檢出",
+  "Read-only view. Create a workspace to work on separate branches.": "唯讀檢視。請建立工作區以在獨立分支上工作。",
+  "Create workspace": "建立工作區",
+  "Refresh repositories": "重新整理存放庫",
+  "Checking repositories…": "正在檢查存放庫…",
+  "Workspace repositories ({})": "工作區存放庫（{}）",
+  "Unavailable": "無法取得",
+  "Working tree clean": "工作樹無變更"
 }

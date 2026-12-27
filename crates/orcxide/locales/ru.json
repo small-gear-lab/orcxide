@@ -4776,5 +4776,14 @@
   "No repositories imported": "Репозитории не импортированы",
   "Some repositories could not be imported": "Некоторые репозитории не удалось импортировать",
   "{} failed": "{} дал сбой",
-  "Not a valid git repository": "Недействительный Git-репозиторий"
+  "Not a valid git repository": "Недействительный Git-репозиторий",
+  "Select repository": "Выбрать репозиторий",
+  "Original checkouts": "Исходные копии",
+  "Read-only view. Create a workspace to work on separate branches.": "Просмотр только для чтения. Создайте рабочее пространство, чтобы работать в отдельных ветках.",
+  "Create workspace": "Создать рабочее пространство",
+  "Refresh repositories": "Обновить список репозиториев",
+  "Checking repositories…": "Проверка репозиториев…",
+  "Workspace repositories ({})": "Репозитории рабочего пространства ({})",
+  "Unavailable": "Недоступно",
+  "Working tree clean": "В рабочем дереве нет изменений"
 }
