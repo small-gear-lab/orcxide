@@ -3845,7 +3845,10 @@ workspaces is where it goes.
 - As in Orca, saving from the editor asks to accept a setup that was not, when the automation is new or its workspace,
   its setup choice or its base branch changed; "Do not run" keeps it with `skip`. What is shown is the `orca.yaml` of
   the chosen repository, where Orca reads that of the base branch: a base branch with other commands runs none.
-- Not built: Orca's SSH target (an automation runs on this computer) and the launch surface (chat or terminal).
+- "Open in" of the editor keeps Chat or Terminal, as Orca does: unless one is picked, as new agents open. A chat takes
+  no extra arguments. Here the agent of a run is one in a terminal either way; with Chat, "Open workspace" shows it in
+  the chat view. An automation made by the command line, which has no option for it, opens as a terminal.
+- Not built: Orca's SSH target (an automation runs on this computer).
 
 ## Automations: the editor of the page (#643, #659)
 

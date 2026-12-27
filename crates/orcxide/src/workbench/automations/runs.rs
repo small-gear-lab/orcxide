@@ -29,6 +29,7 @@ use jiff::tz::TimeZone;
 use super::{Workbench, words};
 use crate::automations::{Cause, Ended, Outcome, Run, Store};
 use crate::cli::automation::rerun as again;
+use crate::config::Surface;
 use crate::i18n::{tr, trf};
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
@@ -244,12 +245,9 @@ impl Workbench {
             Backend::Daemon(client) => run.daemon.as_ref() == Some(&client.since),
             Backend::Local(_) => false,
         };
-        let agent = self
-            .automations
-            .list
-            .iter()
-            .find(|(automation, _)| automation.name == name)
-            .map(|(automation, _)| automation.agent.clone());
+        let of = self.automations.list.iter().find(|(a, _)| a.name == name);
+        let agent = of.map(|(automation, _)| automation.agent.clone());
+        let chat = of.is_some_and(|(a, _)| a.options.surface == Some(Surface::Chat));
         let agent_terminal = match run.outcome {
             Outcome::Started(id) => Some((None, id, agent)),
             _ => None,
@@ -267,6 +265,7 @@ impl Workbench {
         }
         self.enter_workspace(Some(path.clone()));
         let mut first = None;
+        let mut as_chat = None;
         for (title, session, agent) in wanted {
             // One that was closed is not brought back.
             let Ok(opened) = self.backend.attach(session) else {
@@ -275,6 +274,9 @@ impl Workbench {
             let pane = self.add_pane(Ok(opened), Some(session), window, cx);
             let id = self.next_id();
             let status_file = agent.as_ref().and_then(|_| run.status_file.clone());
+            if chat && status_file.is_some() {
+                as_chat = Some(pane);
+            }
             let tabs = &mut self.workspace_mut().tabs;
             first.get_or_insert(tabs.len());
             tabs.push(Tab {
@@ -300,6 +302,9 @@ impl Workbench {
         } else {
             self.overlay = None;
             self.show_workspace(Some(path), window, cx);
+        }
+        if let Some(pane) = as_chat {
+            self.show_chat_of(pane, window, cx);
         }
         cx.notify();
     }

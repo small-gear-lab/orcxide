@@ -14,6 +14,7 @@ use orcxide_core::model_arguments;
 use serde::{Deserialize, Serialize};
 
 use crate::bot_tools::words;
+use crate::config::Surface;
 use crate::i18n::{tr, trf};
 
 /// How long a check before a run may take when nothing else is said, and at most, in seconds.
@@ -39,6 +40,9 @@ pub struct RunOptions {
     pub timezone: Option<String>,
     /// How long the check before a run may take, in seconds.
     pub precheck_timeout: Option<u32>,
+    /// What the workspace of a run shows its agent as; its terminal when none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Surface>,
 }
 
 impl RunOptions {

@@ -10636,7 +10636,8 @@ fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut Test
     std::fs::create_dir_all(root.join("store")).expect("store");
     let store = Store::new(root.join("store"));
     let automation = r#"{"name":"nightly","schedule":"0 3 * * *","agent":"claude","directory":"/tmp",
-                         "prompt":"sweep","since":0,"precheck":null,"grace_minutes":720,"reuse":false}"#;
+                         "prompt":"sweep","since":0,"precheck":null,"grace_minutes":720,"reuse":false,
+                         "options":{"surface":"chat"}}"#;
     let automation: serde_json::Value = serde_json::from_str(automation).expect("an automation");
     store
         .write("automations.json", &[automation])
@@ -10645,6 +10646,9 @@ fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut Test
     let setup = unwatched(&directory, &workspace);
     let mut run = Run::new(100, Outcome::Started(agent), Cause::Manual);
     run.workspace = Some(workspace.clone());
+    let status = root.join("status");
+    std::fs::write(&status, "working").expect("status");
+    run.status_file = Some(status);
     run.tabs = vec![("Setup".to_owned(), setup)];
     run.daemon = cx.read_entity(&view, |this, _| match &this.backend {
         Backend::Daemon(client) => Some(client.since.clone()),
@@ -10668,10 +10672,12 @@ fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut Test
             let tabs: Vec<_> = tabs
                 .map(|t| (this.panes[&t.active].session, t.name.clone()))
                 .collect();
-            (this.workspace().path.clone(), tabs, this.overlay.is_none())
+            let chat = this.overlay == Some(super::Overlay::Chat);
+            (this.workspace().path.clone(), tabs, chat)
         })
     };
     let want = vec![(Some(agent), None), (Some(setup), Some("Setup".to_owned()))];
+    // Its agent opens in chat.
     assert_eq!(shown(cx), (Some(workspace), want.clone(), true));
     // Opened again, the terminals that have a tab get no second one.
     cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_automations(window, cx)));

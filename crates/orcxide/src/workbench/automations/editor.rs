@@ -47,6 +47,7 @@ use super::words;
 use crate::automations::{Automation, PRECHECK_TIMEOUT, Schedule};
 use crate::backend::Change;
 use crate::cli::automation::{add, rewrite};
+use crate::config::Surface;
 use crate::i18n::{tr, trf};
 
 /// The key context of the dialog, in which Escape puts it away.
@@ -163,6 +164,8 @@ struct Chosen {
     day: usize,
     period: Period,
     reuse: bool,
+    /// Chat or terminal, once one was picked; else as new agents open.
+    surface: Option<Surface>,
     new_workspace: bool,
     setup: bool,
     grace: u32,
@@ -431,6 +434,7 @@ impl Workbench {
             day,
             period: Period::of(hour),
             reuse: was.as_ref().is_some_and(|a| a.reuse),
+            surface: options.surface,
             new_workspace: options.new_workspace,
             setup: options.setup,
             grace: was.as_ref().map_or(720, |a| a.grace_minutes),
@@ -976,6 +980,12 @@ impl Workbench {
             ("--effort", value(EFFORT)),
             ("--extra-agent-args", value(ARGUMENTS)),
         ];
+        let surface = chosen.surface.unwrap_or(self.agents.default_surface);
+        // As in Orca, a chat takes no extra arguments.
+        let typed = typed
+            .into_iter()
+            .filter(|(option, _)| surface != Surface::Chat || *option != "--extra-agent-args")
+            .collect::<Vec<_>>();
         for (option, value) in &typed {
             if !value.is_empty() && (chosen.new_workspace || *option != "--base-branch") {
                 words.extend([option, value.as_str()]);
@@ -995,7 +1005,13 @@ impl Workbench {
         was.map_or_else(
             || add(store, Path::new("/"), &name, &words),
             |was| rewrite(store, &was.name, &name, &words),
-        )
+        )?;
+        store.change(|all| {
+            if let Some(kept) = all.iter_mut().find(|a| a.name == name) {
+                kept.options.surface = Some(surface);
+            }
+            Ok(())
+        })
     }
 
     /// Change what is chosen in the editor.
@@ -1200,7 +1216,7 @@ impl Workbench {
             .border_l_1()
             .border_color(cx.theme().border)
             .overflow_y_scroll()
-            .child(Self::editor_agent(form, cx))
+            .child(self.editor_agent(form, cx))
             .children(self.editor_place(form, cx))
             .child(Self::editor_session(form, cx))
             .child(schedule)
@@ -1210,7 +1226,7 @@ impl Workbench {
     }
 
     /// The agent, and what it is told at its start.
-    fn editor_agent(form: &Form, cx: &Context<Self>) -> Div {
+    fn editor_agent(&self, form: &Form, cx: &Context<Self>) -> Div {
         let chosen = &form.chosen;
         let mut agents = vec!["claude".to_owned(), "codex".to_owned()];
         if !agents.contains(&chosen.agent) {
@@ -1226,7 +1242,9 @@ impl Workbench {
             this.choose_in_editor(|c| c.agent = agent, cx);
         });
         let typed = |at: usize| !form.fields[at].read(cx).value().trim().is_empty();
-        let told = typed(MODEL) || typed(EFFORT) || typed(ARGUMENTS);
+        let surface = chosen.surface.unwrap_or(self.agents.default_surface);
+        let terminal = surface == Surface::Terminal;
+        let told = typed(MODEL) || typed(EFFORT) || (terminal && typed(ARGUMENTS));
         let fresh = (told && chosen.reuse && !chosen.new_workspace).then(|| {
             div()
                 .flex()
@@ -1251,12 +1269,35 @@ impl Workbench {
             .child(select("form-agent", kind(&chosen.agent), options, pick, cx))
             .child(setting("Model", cx).child(field(form, MODEL)))
             .child(setting("Effort", cx).child(field(form, EFFORT)))
-            .child(setting("Extra agent arguments", cx).child(field(form, ARGUMENTS)))
+            .children(terminal.then(|| {
+                setting("Extra agent arguments", cx)
+                    .child(field(form, ARGUMENTS))
+                    .child(help(
+                        "Added to this host's default arguments for each fresh session.",
+                        cx,
+                    ))
+            }))
             .children(fresh)
-            .child(help(
-                "Added to this host's default arguments for each fresh session.",
-                cx,
-            ))
+            .child(setting("Open in", cx).child(self.editor_surface(surface, cx)))
+    }
+
+    /// Chat or terminal, the one that new agents open in last, as Orca lists them.
+    fn editor_surface(&self, surface: Surface, cx: &Context<Self>) -> Div {
+        let chat = ("form-surface-chat", "Chat", Surface::Chat);
+        let terminal = ("form-surface-terminal", "Terminal", Surface::Terminal);
+        let surfaces = if self.agents.default_surface == Surface::Chat {
+            [terminal, chat]
+        } else {
+            [chat, terminal]
+        };
+        let each = surfaces.map(|(id, label, of)| {
+            button(id, tr(label), surface == of, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.choose_in_editor(|c| c.surface = Some(of), cx);
+                }))
+        });
+        div().flex().gap_1().children(each)
     }
 
     /// The project, and the workspace of it that a run is in.
@@ -1660,10 +1701,10 @@ impl Workbench {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+    use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
     use super::super::tests::{click, on_the_page};
-    use super::{CRON, HOUR, MINUTE, MODEL, NAME, Workbench, add};
+    use super::{ARGUMENTS, CRON, HOUR, MINUTE, MODEL, NAME, Surface, Workbench, add};
     use crate::automations::Store;
 
     fn type_into(
@@ -1773,8 +1814,13 @@ mod tests {
         edit(&view, &store, "nightly", cx);
         type_into(&view, Some(MODEL), "opus", cx);
         type_into(&view, Some(NAME), "every night", cx);
+        type_into(&view, Some(ARGUMENTS), "--add-dir /x", cx);
+        // A chat takes no extra arguments.
+        click("form-surface-chat", cx);
         click("save-automation", cx);
         let changed = store.automations().expect("read").remove(0);
+        assert_eq!(changed.options.surface, Some(Surface::Chat));
+        assert_eq!(changed.options.arguments, None);
         assert_eq!(changed.name, "every night");
         assert_eq!(changed.options.model.as_deref(), Some("opus"));
         assert!(changed.paused, "it stays paused");
@@ -1794,6 +1840,8 @@ mod tests {
         let (view, cx) = on_the_page(&root, cx);
         let shown = |cx: &mut VisualTestContext| cx.debug_bounds("save-automation").is_some();
 
+        // Tall enough for the whole column of settings.
+        cx.simulate_resize(size(px(1200.), px(1100.)));
         // The time is an hour, a minute and AM or PM; the digits keep to their range and the arrows go round.
         edit(&view, &store, "nightly", cx);
         click("automation-field-1", cx);
