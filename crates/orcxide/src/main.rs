@@ -5,6 +5,7 @@ mod agent_hooks;
 mod agent_trust;
 mod artifacts;
 mod askpass;
+mod assets;
 mod automations;
 mod avatar_generation;
 mod backend;
@@ -460,7 +461,7 @@ fn main() -> ExitCode {
     let backend = Backend::daemon_or_local();
 
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
+        .with_assets(assets::Assets)
         .run(move |cx| {
             gpui_kit::init(cx);
             i18n::set_language(config.language);
