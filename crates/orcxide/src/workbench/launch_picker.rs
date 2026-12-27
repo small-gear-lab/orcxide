@@ -4,13 +4,16 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::*;
-use orcxide_core::{Permissions, effort_name, efforts, models, names_a_model, names_an_effort};
+use orcxide_core::{
+    AGENTS, Permissions, effort_name, efforts, models, names_a_model, names_an_effort,
+};
 
 use super::Workbench;
+use super::bot_settings::permission_label;
 use super::dialog::button;
 use super::quick::chip;
 use crate::i18n::tr;
-use crate::launch::launches_of;
+use crate::launch::{launches_of, permissions_of};
 
 /// What the dialog has chosen.
 pub(super) struct Picker {
@@ -44,9 +47,12 @@ impl Workbench {
         let own = self.agents.settings.get(agent);
         let model = own.and_then(|own| own.model.clone()).unwrap_or_default();
         let effort = own.and_then(|own| own.effort.clone()).unwrap_or_default();
-        let permissions = own
-            .and_then(|own| own.permissions)
-            .unwrap_or(self.agents.permissions);
+        let permissions = AGENTS
+            .iter()
+            .find(|one| one.id == agent)
+            .map_or(self.agents.permissions, |one| {
+                permissions_of(&self.agents, one, &[])
+            });
         if let Some(picker) = &mut self.quick.picker {
             picker.agent = agent;
             picker.model = model;
@@ -108,25 +114,21 @@ impl Workbench {
             chip(("pick-agent", at), name.into(), id == picker.agent, cx)
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_agent(id, cx)))
         }));
-        let permissions = [
-            (Permissions::Manual, "Ask"),
-            (Permissions::Auto, "Auto"),
-            (Permissions::Yolo, "Never ask"),
-        ];
-        let permissions = row().children(permissions.map(|(one, said)| {
+        let agent = AGENTS.iter().find(|one| one.id == picker.agent);
+        let permissions = Permissions::ALL
+            .into_iter()
+            .filter(|one| agent.is_some_and(|agent| agent.offers(*one)));
+        let permissions = row().children(permissions.map(|one| {
             let chosen = one == picker.permissions;
-            chip(
-                ("pick-permission", one as usize),
-                tr(said).into(),
-                chosen,
-                cx,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(picker) = &mut this.quick.picker {
-                    picker.permissions = one;
-                    cx.notify();
-                }
-            }))
+            let said = permission_label(one, agent.map(|agent| agent.name));
+            chip(("pick-permission", one as usize), said.into(), chosen, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    if let Some(picker) = &mut this.quick.picker {
+                        picker.permissions = one;
+                        cx.notify();
+                    }
+                },
+            ))
         }));
         let body = div()
             .flex()

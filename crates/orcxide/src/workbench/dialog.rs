@@ -8,11 +8,12 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::bot_folders::FolderAsk;
+use super::bot_settings::{permission_choices, permission_label};
 use super::sidebar::{Field, Question};
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
-use orcxide_core::{Permissions, models, names_a_model};
+use orcxide_core::{models, names_a_model};
 
 /// A button of a dialog; the one that does what was asked for is filled.
 pub(super) fn button(
@@ -466,37 +467,38 @@ impl Workbench {
         }
         let muted = cx.theme().muted_foreground;
         let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
-        let levels = [
-            (None, tr("As in Settings")),
-            (Some(Permissions::Manual), tr("Ask")),
-            (Some(Permissions::Auto), tr("Auto")),
-            (Some(Permissions::Yolo), tr("Never ask")),
-        ];
-        let choices = levels
+        let chosen = self
+            .launches()
             .into_iter()
-            .enumerate()
-            .map(|(index, (level, name))| {
-                let chosen = self.bots.permissions == level;
-                div()
-                    .id(("permissions", index))
-                    .debug_selector(move || format!("permissions-{index}"))
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .cursor_pointer()
-                    .when(chosen, |choice| {
-                        choice
-                            .bg(cx.theme().secondary)
-                            .font_weight(FontWeight::BOLD)
-                    })
-                    .child(name)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.bots.permissions = level;
-                        cx.notify();
-                    }))
-            });
+            .find(|launch| Some(&launch.name) == self.sidebar.agent.as_ref());
+        let agent = chosen.and_then(|launch| launch.key).unwrap_or_default();
+        let choices = permission_choices(&agent).map(|(index, level, _)| {
+            let chosen = self.bots.permissions == level;
+            let name = level.map_or_else(
+                || tr("Default").to_owned(),
+                |level| permission_label(level, None),
+            );
+            div()
+                .id(("permissions", index))
+                .debug_selector(move || format!("permissions-{index}"))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .cursor_pointer()
+                .when(chosen, |choice| {
+                    choice
+                        .bg(cx.theme().secondary)
+                        .font_weight(FontWeight::BOLD)
+                })
+                .child(name)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.bots.permissions = level;
+                    cx.notify();
+                }))
+        });
+        let choices: Vec<_> = choices.collect();
         let identity = self.bots.purpose.as_ref();
         Some(
             div()

@@ -4117,5 +4117,18 @@
   "No bots match these filters.": "このフィルターに一致するボットはありません。",
   "1 paused match": "一時停止中の一致が 1 件",
   "{} paused matches": "一時停止中の一致が {} 件",
-  "Show paused bots": "一時停止中のボットを表示"
+  "Show paused bots": "一時停止中のボットを表示",
+  "Each agent's own settings": "各 Agent 独自の設定",
+  "Agents' own settings": "Agent 独自の設定",
+  "Use {}'s own settings": "{} 独自の設定を使用",
+  "From Settings → Agents": "「設定 → Agent」の設定を使用",
+  "Terminals and chats follow the agent’s own permission settings.": "ターミナルとチャットは Agent 独自の権限設定に従います。",
+  "Asks before edits and commands your settings don't allow": "設定で許可されていない編集やコマンドの前に確認します",
+  "Asks before edits or commands it isn't already allowed to make": "まだ許可されていない編集やコマンドの前に確認します",
+  "Approves file edits and file commands; asks for the rest": "ファイルの編集とファイル操作コマンドを承認し、それ以外は確認します",
+  "Reviews approval requests for you": "承認リクエストを代わりに審査します",
+  "Never asks; in chats, not even for your ask rules and hooks": "確認しません。チャットでは ask ルールやフックが求めても確認しません",
+  "Never asks; can edit any file and use the network": "確認しません。任意のファイルを編集し、ネットワークを使用できます",
+  "Never asks before edits or commands": "編集やコマンドの前に確認しません",
+  "Set what agents can do without asking.": "エージェントが確認なしで行えることを設定します。"
 }

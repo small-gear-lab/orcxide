@@ -548,7 +548,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             directory: None,
-            permissions: Some(Permissions::Manual),
+            permissions: Some(Permissions::Own),
             project: None,
             paused: false,
             muted: false,

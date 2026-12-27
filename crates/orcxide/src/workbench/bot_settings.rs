@@ -23,8 +23,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions, STALE_CHOICES, Worn,
-    mascot_outfits, models,
+    AGENTS, Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions,
+    STALE_CHOICES, Worn, mascot_outfits, models,
 };
 
 use super::Workbench;
@@ -58,34 +58,60 @@ const NOTIFICATIONS: [Toggle; 4] = [
 
 const MUTE_NOTE: &str = "Stop sending system notifications. Unread indicators still appear.";
 
-const PERMISSIONS: [(Option<Permissions>, &str, &str); 4] = [
-    (
-        None,
-        "As in Settings",
-        "Follows what the settings say for its agent",
-    ),
-    (
-        Some(Permissions::Manual),
-        "Ask",
-        "Asks before commands and changes",
-    ),
-    (
-        Some(Permissions::Auto),
-        "Auto",
-        "Lets the agent decide what needs asking",
-    ),
-    (
-        Some(Permissions::Yolo),
-        "Never ask",
-        "Runs everything without asking",
-    ),
-];
+/// What Orca says of a choice, for the agent it is made for.
+fn permission_detail(permissions: Option<Permissions>, agent: &str) -> &'static str {
+    let Some(permissions) = permissions else {
+        return "From Settings → Agents";
+    };
+    match permissions {
+        Permissions::Own => "Terminals and chats follow the agent’s own permission settings.",
+        Permissions::Ask if agent == "claude" => {
+            "Asks before edits and commands your settings don't allow"
+        }
+        Permissions::Ask => "Asks before edits or commands it isn't already allowed to make",
+        Permissions::AcceptEdits => "Approves file edits and file commands; asks for the rest",
+        Permissions::Auto => "Reviews approval requests for you",
+        Permissions::FullAccess => match agent {
+            "claude" => "Never asks; in chats, not even for your ask rules and hooks",
+            "codex" => "Never asks; can edit any file and use the network",
+            _ => "Never asks before edits or commands",
+        },
+    }
+}
 
-fn permissions_name(permissions: Option<Permissions>) -> &'static str {
-    PERMISSIONS
-        .iter()
-        .find(|(level, _, _)| *level == permissions)
-        .map_or("As in Settings", |(_, name, _)| name)
+/// The name of a choice, as Orca writes it.
+pub(super) fn permission_label(permissions: Permissions, agent: Option<&str>) -> String {
+    match permissions {
+        Permissions::Own => agent.map_or_else(
+            || tr("Agents' own settings").to_owned(),
+            |agent| trf("Use {}'s own settings", &[agent]),
+        ),
+        Permissions::Ask => tr("Ask for approval").to_owned(),
+        Permissions::AcceptEdits => tr("Accept edits").to_owned(),
+        Permissions::Auto => tr("Approve for me").to_owned(),
+        Permissions::FullAccess => tr("Full access").to_owned(),
+    }
+}
+
+fn permissions_name(permissions: Option<Permissions>) -> String {
+    permissions.map_or_else(
+        || tr("Default").to_owned(),
+        |permissions| permission_label(permissions, None),
+    )
+}
+
+/// Following the settings, and the choices that the agent of a bot has: each with where it stands among all.
+pub(super) fn permission_choices(
+    agent: &str,
+) -> impl Iterator<Item = (usize, Option<Permissions>, &'static str)> + '_ {
+    let known = AGENTS.iter().find(|one| one.id == agent);
+    std::iter::once(None)
+        .chain(Permissions::ALL.map(Some))
+        .enumerate()
+        .filter(move |(_, level)| {
+            level.is_none_or(|level| known.is_none_or(|known| known.offers(level)))
+        })
+        .map(move |(at, level)| (at, level, permission_detail(level, agent)))
 }
 
 pub(super) fn group(title: Option<&'static str>, cx: &App) -> Div {
@@ -521,7 +547,7 @@ impl Workbench {
                 row(
                     "bot-permissions",
                     tr("Permissions"),
-                    Some(tr(permissions_name(bot.settings.permissions)).to_owned()),
+                    Some(permissions_name(bot.settings.permissions)),
                     cx,
                 )
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -1027,17 +1053,15 @@ impl Workbench {
     }
 
     fn permissions_page(bot: &Bot, cx: &Context<Self>) -> Div {
-        let choices = PERMISSIONS
-            .iter()
-            .enumerate()
-            .map(|(at, &(level, name, detail))| {
-                let chosen = bot.settings.permissions == level;
-                choice(("bot-permission", at), tr(name), Some(detail), chosen, cx).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.set_of_bot(|settings| settings.permissions = level, cx);
-                    }),
-                )
-            });
+        let choices = permission_choices(&bot.settings.agent).map(|(at, level, detail)| {
+            let chosen = bot.settings.permissions == level;
+            let name = permissions_name(level);
+            choice(("bot-permission", at), name, Some(detail), chosen, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.set_of_bot(|settings| settings.permissions = level, cx);
+                },
+            ))
+        });
         div()
             .flex()
             .flex_col()

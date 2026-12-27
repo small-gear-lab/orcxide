@@ -84,11 +84,15 @@ As in Orca, quick open lists first the files of the workspace that were shown, t
 is typed. 100 are kept for each of the 64 workspaces used last, per SSH host, in `quick-open-history.json` beside the
 registry. Orca also asks the host about recent files that a capped listing left out; the listing here is not capped.
 
-## D9: agents ask before they act unless told otherwise
+## D9: agents have full access unless told otherwise
 
-The catalog and the flags of the permission modes are ported from Orca. orcxide starts agents in their own manual mode
-until the settings say `auto` or `yolo`, and leaves out the flags of Orca's commands that skip a trust prompt
-(`--trust`, `--trust-workspace`): giving up a question of the agent is for the user to choose.
+The catalog, the choices of the permission and their flags are ported from Orca, and so is the default (#645): every
+agent is started with full access, unless `agents.permissions` or its own `permissions` says `auto`, `ask`,
+`accept-edits` or `own` (no flag: what the agent's own settings say; `manual` and `yolo` of older files are `own` and
+`full-access`). An agent without a flag for the choice is started without one. Where the command or the arguments that
+the user gave already set the permission, those are used and none is added. As in Orca's catalog, Command Code and Muse
+are started with the flag that skips their trust prompt (`--trust`, `--trust-workspace`), and Claude Code on an SSH
+host that signs in as root is started without `--dangerously-skip-permissions`, which it refuses there.
 
 ## D10: the files of the agents are written only for their status hooks
 
@@ -916,7 +920,7 @@ is left with "Bots: the tidy-up and the editor of the soul".
 As in Orca's New bot dialog, an identity of at most 1000 characters can be given: `SOUL.md` then starts with it in one
 line and, as Orca writes for a bot with a purpose, with a "Never" section that keeps the bot read-only until its owner
 says otherwise. The dialog and Bot settings also say what the bot may do without asking: as the settings say for its
-agent (the default), ask, auto or never ask. It is kept as `permissions` in `bot.toml` and takes the place of what the
+agent ("Default"), or one of the choices of D9 that its agent has. It is kept as `permissions` in `bot.toml` and takes the place of what the
 settings allow in every chat of the bot, its automations included.
 
 ## Bots: the history of the memory (#328)
@@ -1465,8 +1469,8 @@ that runs a command, a webhook and a precheck are not shared. A line that looks 
 from being written and a file that holds one from being taken. This is stricter than Orca's scan: what the logs would
 hide counts too. Risky commands and hidden characters are warnings.
 
-What someone else wrote is not trusted: the bot made from it asks before it acts unless the taker chooses otherwise,
-its automations are off, its paths are checked, and no variable of the environment is given to its tools (Orca has the
+As in Orca, the bot made from a copy has the permission of the settings unless the taker chooses another. Its
+automations are off, its paths are checked, and no variable of the environment is given to its tools (Orca has the
 recipient type the values; here the one who shared would choose which variable goes to their server).
 
 Who may ask a bot is the list on its GitHub page ("Bots: GitHub as a place to ask a bot").
@@ -1795,8 +1799,8 @@ before skipping, the progress bars and Ctrl+Enter are Orca's. The guide opens ag
 
 - Each choice is written to the settings file: `agents.default_surface`, `agents.default`, `agents.permissions` and
   `theme`, `notifications.sound`. How far the guide was taken is kept in the mark that was there before (`welcomed`).
-- The switch for agents that never ask shows the saved setting, which is off in orcxide, unlike Orca's default. It is
-  written only when it is flipped.
+- The switch for agents that never ask shows the saved setting, which is on as in Orca. It is written only when it is
+  flipped: on is `full-access`, off is `own`.
 - The look step has a gallery for the mode the window is in (#576): orcxide's own colors, the themes of enabled
   plugins and Orca's community palettes. A palette colors the terminals only, where Orca makes a whole look of it.
   A look is worn at once, and "Set up later" gives back what was there. Ghostty's config is offered where one is found

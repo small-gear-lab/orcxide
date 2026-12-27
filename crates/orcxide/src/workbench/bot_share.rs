@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::{Bot, BotSettings, Permissions};
+use orcxide_core::{Bot, BotSettings};
 
 use super::Workbench;
 use super::bot_page::{BotPage, PageView};
@@ -307,8 +307,7 @@ impl Workbench {
             agent,
             model: self.sidebar.model.map(str::to_owned),
             directory: None,
-            // What someone else wrote asks before it does anything, unless said otherwise.
-            permissions: self.bots.permissions.or(Some(Permissions::Manual)),
+            permissions: self.bots.permissions,
             project: None,
             paused: false,
             muted: false,

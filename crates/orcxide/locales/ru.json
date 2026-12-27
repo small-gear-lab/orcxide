@@ -4118,5 +4118,18 @@
   "No bots match these filters.": "Нет ботов, подходящих под эти фильтры.",
   "1 paused match": "1 совпадение на паузе",
   "{} paused matches": "Совпадений на паузе: {}",
-  "Show paused bots": "Показать ботов на паузе"
+  "Show paused bots": "Показать ботов на паузе",
+  "Each agent's own settings": "Собственные настройки каждого агента",
+  "Agents' own settings": "Собственные настройки агентов",
+  "Use {}'s own settings": "Использовать собственные настройки {}",
+  "From Settings → Agents": "Из раздела «Настройки → Агенты»",
+  "Terminals and chats follow the agent’s own permission settings.": "Терминалы и чаты используют собственные настройки разрешений агента.",
+  "Asks before edits and commands your settings don't allow": "Спрашивает перед правками и командами, которые не разрешены настройками",
+  "Asks before edits or commands it isn't already allowed to make": "Спрашивает перед правками и командами, на которые ещё нет разрешения",
+  "Approves file edits and file commands; asks for the rest": "Разрешает правки и команды для работы с файлами; для остального спрашивает",
+  "Reviews approval requests for you": "Проверяет запросы разрешений за вас",
+  "Never asks; in chats, not even for your ask rules and hooks": "Не спрашивает; в чатах — даже если этого требуют ваши правила ask или хуки",
+  "Never asks; can edit any file and use the network": "Не спрашивает разрешение; может менять любые файлы и использовать сеть",
+  "Never asks before edits or commands": "Не спрашивает перед правками и командами",
+  "Set what agents can do without asking.": "Укажите, что агенты могут делать без запроса."
 }

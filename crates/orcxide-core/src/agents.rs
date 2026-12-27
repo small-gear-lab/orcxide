@@ -20,17 +20,33 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// What an agent may do without asking.
+/// What an agent may do without asking: Orca's choices, with full access unless said otherwise.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Permissions {
-    /// It asks, as it does on its own.
-    #[default]
-    Manual,
+    /// No flag is added: the agent's own settings decide. `manual` in older files.
+    #[serde(alias = "manual")]
+    Own,
+    /// It asks before edits and commands, where the agent has a flag for that.
+    Ask,
+    /// It approves file edits and asks for the rest, where the agent can do that.
+    AcceptEdits,
     /// It does what it judges safe and asks for the rest, where the agent can do that.
     Auto,
-    /// It never asks.
-    Yolo,
+    /// It never asks. `yolo` in older files.
+    #[default]
+    #[serde(alias = "yolo")]
+    FullAccess,
+}
+
+impl Permissions {
+    pub const ALL: [Self; 5] = [
+        Self::Own,
+        Self::Ask,
+        Self::AcceptEdits,
+        Self::Auto,
+        Self::FullAccess,
+    ];
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -43,9 +59,13 @@ pub struct Agent {
     requires: &'static [&'static str],
     /// What follows the command to start it.
     arguments: &'static [&'static str],
+    /// Added for [`Permissions::Ask`].
+    ask: &'static [&'static str],
+    /// Added for [`Permissions::AcceptEdits`].
+    accept_edits: &'static [&'static str],
     /// Added for [`Permissions::Auto`].
     auto: &'static [&'static str],
-    /// Added for [`Permissions::Yolo`].
+    /// Added for [`Permissions::FullAccess`].
     yolo: &'static [&'static str],
     yolo_environment: &'static [(&'static str, &'static str)],
 }
@@ -56,6 +76,8 @@ const BASE: Agent = Agent {
     commands: &[],
     requires: &[],
     arguments: &[],
+    ask: &[],
+    accept_edits: &[],
     auto: &[],
     yolo: &[],
     yolo_environment: &[],
@@ -167,15 +189,15 @@ impl Agent {
 
 /// In the order they are offered.
 pub const AGENTS: &[Agent] = &[
-    agent!("claude", "Claude", ["claude"], auto: ["--permission-mode", "auto"], yolo: [SKIP]),
-    agent!("codex", "Codex", ["codex"], auto: ["--approve-for-me"], yolo: ["--dangerously-bypass-approvals-and-sandbox"]),
+    agent!("claude", "Claude", ["claude"], ask: ["--permission-mode", "default"], accept_edits: ["--permission-mode", "acceptEdits"], auto: ["--permission-mode", "auto"], yolo: [SKIP]),
+    agent!("codex", "Codex", ["codex"], ask: ["-a", "on-request", "-s", "read-only", "-c", "approvals_reviewer=user"], auto: ["--approve-for-me"], yolo: ["--dangerously-bypass-approvals-and-sandbox"]),
     agent!("copilot", "GitHub Copilot", ["copilot"], yolo: ["--yolo"]),
     agent!("opencode", "OpenCode", ["opencode"]),
     agent!("opencode2", "OpenCode 2", ["opencode2"], arguments: ["--standalone"]),
     agent!("gemini", "Gemini", ["gemini"], yolo: ["--yolo"]),
     agent!("antigravity", "Antigravity", ["agy"], auto: ["--mode", "auto"], yolo: [SKIP]),
     agent!("cursor", "Cursor", ["cursor-agent"], auto: ["--auto-review"], yolo: ["--yolo"]),
-    agent!("grok", "Grok", ["grok"], yolo: ["--permission-mode", "bypassPermissions"]),
+    agent!("grok", "Grok", ["grok"], ask: ["--permission-mode", "default"], yolo: ["--permission-mode", "bypassPermissions"]),
     agent!("droid", "Droid", ["droid"], yolo: ["--auto", "high"]),
     agent!("amp", "Amp", ["amp"], yolo: ["--dangerously-allow-all"]),
     agent!("aider", "Aider", ["aider"], yolo: ["--yes-always"]),
@@ -185,7 +207,7 @@ pub const AGENTS: &[Agent] = &[
     agent!("devin", "Devin", ["devin"], yolo: ["--permission-mode", "bypass", "--respect-workspace-trust", "false"]),
     agent!("ante", "Ante", ["ante"], yolo: ["--yolo"]),
     agent!("trae", "Trae", ["traecli"], yolo: ["--yolo"]),
-    agent!("muse", "Muse", ["muse"], yolo: ["--yolo"]),
+    agent!("muse", "Muse", ["muse"], arguments: ["--trust-workspace"], yolo: ["--yolo"]),
     agent!("dsh", "DeepSeek Harness", ["dsh-tui", "dst"], requires: ["dsh"], arguments: ["."], yolo_environment: [("DSH_PERMISSION_MODE", "danger-full-access")]),
     agent!("reasonix", "Reasonix", ["reasonix"]),
     agent!("zcode", "ZCode", ["zcode"], yolo: ["--mode", "yolo"]),
@@ -204,7 +226,7 @@ pub const AGENTS: &[Agent] = &[
     agent!("cline", "Cline", ["cline"], yolo: ["--auto-approve", "true"]),
     agent!("codebuff", "Codebuff", ["codebuff"]),
     agent!("freebuff", "Freebuff", ["freebuff"]),
-    agent!("command-code", "Command Code", ["command-code"], yolo: ["--yolo"]),
+    agent!("command-code", "Command Code", ["command-code"], arguments: ["--trust"], yolo: ["--yolo"]),
     agent!("continue", "Continue", ["cn"], yolo: ["--allow", "*"]),
     agent!("kimi", "Kimi", ["kimi", "kimi-code"], yolo: ["--auto"]),
     agent!("mistral-vibe", "Mistral Vibe", ["vibe", "mistral-vibe"], yolo: ["--agent", "auto-approve"]),
@@ -243,13 +265,44 @@ impl Agent {
             .find_map(|command| find_command(command, search))
     }
 
+    /// Whether the choice does something for this agent; its own settings are always a choice.
+    #[must_use]
+    pub fn offers(&self, permissions: Permissions) -> bool {
+        let (added, environment) = self.launch(permissions);
+        permissions == Permissions::Own
+            || added.len() > self.arguments.len()
+            || !environment.is_empty()
+    }
+
+    /// Whether the arguments of the user already say what may be done without asking: then theirs are used, as in
+    /// Orca.
+    #[must_use]
+    pub fn permission_is_set_by(&self, arguments: &[String]) -> bool {
+        let ours = [self.ask, self.accept_edits, self.auto, self.yolo].concat();
+        let more: &[&str] = match self.id {
+            "codex" => &["--ask-for-approval", "--sandbox", "--full-auto"],
+            _ => &[],
+        };
+        arguments
+            .iter()
+            .take_while(|argument| *argument != "--")
+            .any(|argument| {
+                let name = argument.split('=').next().unwrap_or(argument);
+                // `-c` of Codex sets anything.
+                let flag = |one: &&str| one.starts_with('-') && *one != "-c" && *one == name;
+                ours.iter().any(flag) || more.iter().any(flag)
+            })
+    }
+
     /// The arguments and variables to start it with.
     #[must_use]
     pub fn launch(&self, permissions: Permissions) -> (Vec<String>, Vec<(String, String)>) {
         let (added, environment): (&[&str], &[(&str, &str)]) = match permissions {
-            Permissions::Manual => (&[], &[]),
+            Permissions::Own => (&[], &[]),
+            Permissions::Ask => (self.ask, &[]),
+            Permissions::AcceptEdits => (self.accept_edits, &[]),
             Permissions::Auto => (self.auto, &[]),
-            Permissions::Yolo => (self.yolo, self.yolo_environment),
+            Permissions::FullAccess => (self.yolo, self.yolo_environment),
         };
         let arguments = self.arguments.iter().chain(added);
         (
@@ -297,9 +350,16 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_allowed_unasked_unless_chosen() {
+    fn everything_is_allowed_unasked_unless_chosen() {
         let claude = &AGENTS[0];
-        assert_eq!(claude.launch(Permissions::default()).0.len(), 0);
-        assert_eq!(claude.launch(Permissions::Yolo).0, [SKIP]);
+        assert_eq!(claude.launch(Permissions::default()).0, [SKIP]);
+        assert_eq!(claude.launch(Permissions::Own).0.len(), 0);
+        assert_eq!(
+            claude.launch(Permissions::Ask).0,
+            ["--permission-mode", "default"]
+        );
+        assert!(claude.permission_is_set_by(&["--permission-mode=plan".to_owned()]));
+        assert!(!claude.permission_is_set_by(&["--model".to_owned(), "opus".to_owned()]));
+        assert!(!claude.permission_is_set_by(&["--".to_owned(), SKIP.to_owned()]));
     }
 }

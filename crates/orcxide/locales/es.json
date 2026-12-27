@@ -4118,5 +4118,18 @@
   "No bots match these filters.": "Ningún bot coincide con estos filtros.",
   "1 paused match": "1 coincidencia en pausa",
   "{} paused matches": "{} coincidencias en pausa",
-  "Show paused bots": "Mostrar bots en pausa"
+  "Show paused bots": "Mostrar bots en pausa",
+  "Each agent's own settings": "Configuración propia de cada agente",
+  "Agents' own settings": "Configuración propia de los agentes",
+  "Use {}'s own settings": "Usar la configuración propia de {}",
+  "From Settings → Agents": "De Configuración → Agentes",
+  "Terminals and chats follow the agent’s own permission settings.": "Las terminales y los chats siguen la configuración de permisos propia del agente.",
+  "Asks before edits and commands your settings don't allow": "Pregunta antes de ediciones y comandos que tu configuración no permite",
+  "Asks before edits or commands it isn't already allowed to make": "Pregunta antes de ediciones o comandos que aún no tiene permitidos",
+  "Approves file edits and file commands; asks for the rest": "Aprueba ediciones y comandos de archivos; pregunta por lo demás",
+  "Reviews approval requests for you": "Revisa las solicitudes de aprobación por ti",
+  "Never asks; in chats, not even for your ask rules and hooks": "Nunca pregunta; en los chats, ni siquiera por tus reglas ask y hooks",
+  "Never asks; can edit any file and use the network": "Nunca pregunta; puede editar cualquier archivo y usar la red",
+  "Never asks before edits or commands": "Nunca pregunta antes de ediciones o comandos",
+  "Set what agents can do without asking.": "Define lo que los agentes pueden hacer sin preguntar."
 }

@@ -1909,7 +1909,7 @@ echo \"$4|$5\" >> '{}'
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| {
             let mut config = crate::config::AgentsConfig {
-                permissions: orcxide_core::Permissions::Yolo,
+                permissions: orcxide_core::Permissions::FullAccess,
                 ..crate::config::AgentsConfig::default()
             };
             let own = crate::config::AgentSettings {
@@ -1987,7 +1987,7 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     std::fs::create_dir_all(&program).expect("directory");
     crate::stand_in::write(
         program.join("claude"),
-        "#!/bin/sh\necho \"resumed $1 $2 in $(pwd)\"\n",
+        "#!/bin/sh\necho \"resumed $1 $2 $3 in $(pwd)\"\n",
     );
 
     let options = SpawnOptions {
@@ -2014,7 +2014,10 @@ fn a_past_session_is_found_by_what_was_said_and_resumed(cx: &mut TestAppContext)
     cx.run_until_parked();
     cx.simulate_input("zebras");
     cx.simulate_keystrokes("enter");
-    let expected = format!("resumed --resume abc-1 in {}", root.display());
+    let expected = format!(
+        "resumed --dangerously-skip-permissions --resume abc-1 in {}",
+        root.display()
+    );
     wait_for(&view, &expected, cx);
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -2055,7 +2058,7 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
     // Says that it is done, as its hook would, and stays.
     crate::stand_in::write(
         &program,
-        "#!/bin/sh\nif [ \"$1\" = --resume ]; then echo \"resumed $2\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nexec cat\n",
+        "#!/bin/sh\nif [ \"$1 $2\" = \"--dangerously-skip-permissions --resume\" ]; then echo \"resumed $3\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nexec cat\n",
     );
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -3123,7 +3126,7 @@ fn the_steps_of_the_first_start_are_written_to_the_settings(cx: &mut TestAppCont
     for line in [
         r#"default_surface = "chat""#,
         r#"default = "codex""#,
-        r#"permissions = "yolo""#,
+        r#"permissions = "own""#,
         r#"theme = "light""#,
     ] {
         assert!(written.contains(line), "{line}: {written}");
@@ -5129,7 +5132,10 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
         "other words",
         "about Yaks",
     );
-    crate::stand_in::write(program.join("claude"), "#!/bin/sh\necho \"resumed $2\"\n");
+    crate::stand_in::write(
+        program.join("claude"),
+        "#!/bin/sh\necho \"resumed $1 $3\"\n",
+    );
 
     let options = SpawnOptions {
         environment: Vec::new(),
@@ -5182,7 +5188,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     filter("zebras", cx);
     wait_for_rows(&view, cx, 1);
     press("past-0", cx);
-    wait_for(&view, "resumed here-1", cx);
+    wait_for(&view, "resumed --dangerously-skip-permissions here-1", cx);
     // One that is open in a tab is deleted too, and its tab is closed.
     let terminals = |cx: &mut VisualTestContext| {
         view.read_with(cx, |this, _| {
@@ -5584,7 +5590,7 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
     press("bot-permission-1", cx);
     assert_eq!(
         bot(cx).settings.permissions,
-        Some(orcxide_core::Permissions::Manual)
+        Some(orcxide_core::Permissions::Own)
     );
     press("bot-back", cx);
 
@@ -6346,12 +6352,16 @@ fn a_new_bot_has_the_identity_and_permissions_of_the_dialog(cx: &mut TestAppCont
     press("permissions-3", cx);
     cx.simulate_keystrokes("enter");
     let said = told(&root, "you were just created", cx);
-    assert!(said.contains("--dangerously-skip-permissions"), "{said}");
+    assert!(said.contains("--permission-mode acceptEdits"), "{said}");
+    assert!(!said.contains("--dangerously-skip-permissions"), "{said}");
     let read = |file: &str| std::fs::read_to_string(bots.join("scout").join(file)).expect(file);
     let soul = read("SOUL.md");
     assert!(soul.starts_with("# Scout\n\nWatches the build."), "{soul}");
     let record = read("bot.toml");
-    assert!(record.contains("permissions = \"yolo\""), "{record}");
+    assert!(
+        record.contains("permissions = \"accept-edits\""),
+        "{record}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 

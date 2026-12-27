@@ -13,7 +13,7 @@ fn a_model_and_a_prompt_are_given_to_one_start(cx: &mut TestAppContext) {
     let program = root.join("claude");
     crate::stand_in::write(
         &program,
-        "#!/bin/sh\necho \"got $1 $2 $3\"\nfor last; do :; done\necho \"asked:$last\"\nsleep 30\n",
+        "#!/bin/sh\necho \"got $1 $2 $3 $4\"\nfor last; do :; done\necho \"asked:$last\"\nsleep 30\n",
     );
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
@@ -34,7 +34,7 @@ fn a_model_and_a_prompt_are_given_to_one_start(cx: &mut TestAppContext) {
     cx.simulate_click(at, gpui_kit::Modifiers::default());
     cx.run_until_parked();
     let model = orcxide_core::models("claude")[0].id;
-    let said = format!("got --dangerously-skip-permissions --model {model}");
+    let said = format!("got --permission-mode acceptEdits --model {model}");
     wait_for(&view, &said, cx);
     wait_for(&view, "asked:hello", cx);
     let kept = cx.read_entity(&view, |this, _| {

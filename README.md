@@ -129,14 +129,15 @@ with `delete_ignored = false` the rules leave such a worktree. What they remove 
 ## Agents
 
 Ctrl+Shift+A lists the installed CLI agents (Claude, Codex and the others of Orca's catalog) and starts one in a new
-tab of the workspace. A shell stays when it ends. By default an agent asks before it acts, as on its own:
+tab of the workspace. A shell stays when it ends. As in Orca, an agent has full access by default: it runs commands and changes files without
+asking.
 
 ```toml
 [agents]
-permissions = "manual"   # or "auto", "yolo"
+permissions = "full-access"   # or "auto", "ask", "accept-edits", "own"
 
 [agents.settings.codex]
-permissions = "yolo"
+permissions = "full-access"
 args = []
 env = {}
 

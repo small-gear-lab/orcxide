@@ -70,6 +70,19 @@ pub fn command_of(
     Some((program?, words.collect()))
 }
 
+/// What the settings start `agent` with. Nothing is added where the words of the user, those of the command or its
+/// arguments, already say it.
+pub fn permissions_of(agents: &AgentsConfig, agent: &Agent, command: &[String]) -> Permissions {
+    let own = agents.settings.get(agent.id);
+    let said = agent.permission_is_set_by(command)
+        || own.is_some_and(|own| agent.permission_is_set_by(&own.args));
+    if said {
+        return Permissions::Own;
+    }
+    own.and_then(|own| own.permissions)
+        .unwrap_or(agents.permissions)
+}
+
 /// The installed agents and the commands of the user.
 pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
     let enabled = AGENTS.iter().filter(|agent| agents.enabled(agent.id));
@@ -77,11 +90,9 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
         let own = agents.settings.get(agent.id);
         let (program, mut head) =
             command_of(agent, own.and_then(|s| s.command.as_deref()), search)?;
-        let permissions = own
-            .and_then(|s| s.permissions)
-            .unwrap_or(agents.permissions);
+        let permissions = permissions_of(agents, agent, &head);
         let (added, mut environment) = agent.launch(permissions);
-        let words = head.len() + agent.launch(Permissions::Manual).0.len();
+        let words = head.len() + agent.launch(Permissions::Own).0.len();
         let mut arguments = std::mem::take(&mut head);
         arguments.extend(added);
         if let Some(own) = own {
@@ -336,8 +347,8 @@ fn allow(launch: &mut Launch, id: &str, permissions: Permissions) {
     let Some(agent) = AGENTS.iter().find(|agent| agent.id == id) else {
         return;
     };
-    let base = agent.launch(Permissions::Manual).0.len();
-    for level in [Permissions::Auto, Permissions::Yolo] {
+    let base = agent.launch(Permissions::Own).0.len();
+    for level in Permissions::ALL {
         let (arguments, environment) = agent.launch(level);
         let added = &arguments[base..];
         if !added.is_empty()
@@ -549,17 +560,17 @@ mod tests {
             key: Some("claude".to_owned()),
             name: "Claude".to_owned(),
             program: "claude".into(),
-            arguments: with(Permissions::Yolo),
+            arguments: with(Permissions::FullAccess),
             head: 0,
             environment: Vec::new(),
             mcp_servers: Vec::new(),
             prompt: None,
             host: None,
         };
-        super::allow(&mut launch, "claude", Permissions::Manual);
-        assert_eq!(launch.arguments, with(Permissions::Manual));
-        super::allow(&mut launch, "claude", Permissions::Yolo);
-        assert_eq!(launch.arguments, with(Permissions::Yolo));
+        super::allow(&mut launch, "claude", Permissions::Own);
+        assert_eq!(launch.arguments, with(Permissions::Own));
+        super::allow(&mut launch, "claude", Permissions::FullAccess);
+        assert_eq!(launch.arguments, with(Permissions::FullAccess));
     }
 
     #[test]
@@ -658,9 +669,9 @@ mod tests {
             ["kiro cli", "chat", "--tui", "--trust-all-tools"]
         );
         let mut launch = found[0].clone();
-        super::allow(&mut launch, "kiro", Permissions::Manual);
+        super::allow(&mut launch, "kiro", Permissions::Own);
         assert_eq!(launch.arguments, ["kiro cli", "chat", "--tui"]);
-        super::allow(&mut launch, "kiro", Permissions::Yolo);
+        super::allow(&mut launch, "kiro", Permissions::FullAccess);
         assert_eq!(launch.arguments[3], "--trust-all-tools");
         // Where it cannot be run, there is nothing to offer.
         assert_eq!(launches(config, &["kiro-cli"]), Vec::new());

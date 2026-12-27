@@ -192,7 +192,13 @@ impl Workbench {
             step: Some(step),
             surface,
             agent,
-            yolo: (config.agents.permissions != Permissions::Manual, false),
+            yolo: (
+                matches!(
+                    config.agents.permissions,
+                    Permissions::Auto | Permissions::FullAccess
+                ),
+                false,
+            ),
             theme: config.theme,
             looks: looks::Extras::found(&config),
             sound: config.notifications.sound,
@@ -302,7 +308,7 @@ impl Workbench {
             self.put_setting("agents.default", Some(agent.into()), window, cx);
             let (yolo, flipped) = self.guide.yolo;
             if flipped {
-                let permissions = if yolo { "yolo" } else { "manual" };
+                let permissions = if yolo { "full-access" } else { "own" };
                 self.put_setting("agents.permissions", Some(permissions.into()), window, cx);
             }
         }

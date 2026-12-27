@@ -4118,5 +4118,18 @@
   "No bots match these filters.": "Bu filtrelerle eşleşen bot yok.",
   "1 paused match": "1 duraklatılmış eşleşme",
   "{} paused matches": "{} duraklatılmış eşleşme",
-  "Show paused bots": "Duraklatılmış botları göster"
+  "Show paused bots": "Duraklatılmış botları göster",
+  "Each agent's own settings": "Her ajanın kendi ayarları",
+  "Agents' own settings": "Ajanların kendi ayarları",
+  "Use {}'s own settings": "{} ajanının kendi ayarlarını kullan",
+  "From Settings → Agents": "Ayarlar → Ajanlar bölümünden",
+  "Terminals and chats follow the agent’s own permission settings.": "Terminaller ve sohbetler ajanın kendi izin ayarlarını kullanır.",
+  "Asks before edits and commands your settings don't allow": "Ayarlarınızın izin vermediği düzenleme ve komutlardan önce sorar",
+  "Asks before edits or commands it isn't already allowed to make": "Önceden izin verilmemiş düzenleme veya komutlardan önce sorar",
+  "Approves file edits and file commands; asks for the rest": "Dosya düzenlemelerini ve dosya komutlarını onaylar; diğer işlemler için sorar",
+  "Reviews approval requests for you": "Onay isteklerini sizin yerinize değerlendirir",
+  "Never asks; in chats, not even for your ask rules and hooks": "Asla sormaz; sohbetlerde ask kurallarınız ve kancalarınız için bile",
+  "Never asks; can edit any file and use the network": "Asla sormaz; tüm dosyaları düzenleyebilir ve ağı kullanabilir",
+  "Never asks before edits or commands": "Düzenleme veya komutlardan önce asla sormaz",
+  "Set what agents can do without asking.": "Ajanların sormadan neler yapabileceğini belirleyin."
 }

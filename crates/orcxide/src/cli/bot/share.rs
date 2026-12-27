@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use orcxide_core::{Bot, BotSettings, Bots, Permissions};
+use orcxide_core::{Bot, BotSettings, Bots};
 
 use crate::automations::Store;
 use crate::bot_package::{self, flag_label};
@@ -47,7 +47,7 @@ pub fn share(
     writeln!(out, "{}", to.display()).map_err(failed)
 }
 
-/// Make a bot from the copy in `file`. It asks before it does anything, and its automations are off.
+/// Make a bot from the copy in `file`. It has the permission of the settings, and its automations are off.
 pub fn import(
     bots: &Bots,
     automations: &Store,
@@ -66,7 +66,7 @@ pub fn import(
         agent,
         model: None,
         directory: None,
-        permissions: Some(Permissions::Manual),
+        permissions: None,
         project: None,
         paused: false,
         muted: false,

@@ -230,15 +230,22 @@ impl Section {
 const SETTINGS: &[Setting] = &[
     Setting {
         key: "agents.permissions",
-        section: Section::Chat,
-        title: "Permissions for new chats",
-        said: "New chats follow each agent’s permission in Settings → Agents.",
+        section: Section::Agents,
+        title: "Permissions",
+        said: "Set what agents can do without asking.",
         control: Control::Named(
-            &[("manual", "Ask"), ("auto", "Auto"), ("yolo", "Never ask")],
+            &[
+                ("ask", "Ask for approval"),
+                ("auto", "Approve for me"),
+                ("full-access", "Full access"),
+                ("own", "Each agent's own settings"),
+            ],
             |c| match c.agents.permissions {
-                Permissions::Manual => "manual",
+                Permissions::Own => "own",
+                Permissions::Ask => "ask",
+                Permissions::AcceptEdits => "accept-edits",
                 Permissions::Auto => "auto",
-                Permissions::Yolo => "yolo",
+                Permissions::FullAccess => "full-access",
             },
         ),
     },
