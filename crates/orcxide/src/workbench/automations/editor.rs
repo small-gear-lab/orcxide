@@ -1701,7 +1701,9 @@ impl Workbench {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+    use gpui_kit::{
+        Entity, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    };
 
     use super::super::tests::{click, on_the_page};
     use super::{ARGUMENTS, CRON, HOUR, MINUTE, MODEL, NAME, Surface, Workbench, add};
@@ -1840,10 +1842,16 @@ mod tests {
         let (view, cx) = on_the_page(&root, cx);
         let shown = |cx: &mut VisualTestContext| cx.debug_bounds("save-automation").is_some();
 
-        // Tall enough for the whole column of settings.
-        cx.simulate_resize(size(px(1200.), px(1100.)));
         // The time is an hour, a minute and AM or PM; the digits keep to their range and the arrows go round.
         edit(&view, &store, "nightly", cx);
+        // The schedule is further down the column of settings.
+        let over = cx.debug_bounds("form-agent").expect("shown").center();
+        cx.simulate_event(ScrollEvent {
+            position: over,
+            delta: ScrollDelta::Pixels(point(px(0.), px(-2000.))),
+            ..ScrollEvent::default()
+        });
+        cx.run_until_parked();
         click("automation-field-1", cx);
         cx.simulate_input("7");
         cx.run_until_parked();
