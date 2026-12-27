@@ -419,7 +419,7 @@ impl Workbench {
     }
 
     /// Show it, with its sound; a click on it leads to the tab `tab`.
-    fn show_notification(
+    pub(super) fn show_notification(
         &self,
         tab: Option<Id>,
         title: String,

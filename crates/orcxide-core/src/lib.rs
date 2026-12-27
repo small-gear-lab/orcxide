@@ -119,12 +119,12 @@ pub use bot_items::{
     STALE_CHOICES, STALE_DAYS, link_dispatch, link_issue, link_pull, stale_reason,
 };
 pub use bot_look::{
-    LOOK_FAILURES_TO_TURN_OFF, LOOK_FOCUS_MAX, Look, LookEvery, LookRun, LookSetting, Looks,
-    NewSuggestion, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus, look_now,
-    suggestion_link_label,
+    LOOK_FAILURES_TO_TURN_OFF, LOOK_FOCUS_MAX, Look, LookEnd, LookEvery, LookLimit, LookNews,
+    LookRun, LookSetting, Looks, NewSuggestion, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus,
+    look_now, suggestion_link_label,
 };
 pub use bot_look_policy::{look_command_refusal, look_tool_refusal};
-pub use bot_look_run::{CodexLook, LookEnd, run_codex_look};
+pub use bot_look_run::{CodexLook, run_claude_look, run_codex_look};
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,

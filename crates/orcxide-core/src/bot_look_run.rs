@@ -4,10 +4,12 @@
 //   src/main/codex/structured/prompts/codex-server-request-disposition.ts
 //   src/main/codex/structured/launch/codex-structured-launch-resolution.ts
 //   src/shared/agent-launch/permissions/codex-permission-policy.ts
+//   src/main/claude/structured/journal/claude-usage-limits.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! Running a look to its end. Codex is spoken to as an app server: the thread is read-only and every approval it
-//! asks for is answered from the list of reads, as nobody watches it.
+//! Running a look to its end, and saying whether a usage limit ended it. Codex is spoken to as an app server: the
+//! thread is read-only and every approval it asks for is answered from the list of reads, as nobody watches it.
+//! Claude is asked for its events, a line each.
 
 use std::io::{BufRead as _, BufReader, Write};
 use std::os::unix::process::CommandExt as _;
@@ -19,17 +21,8 @@ use std::time::{Duration, Instant};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Map, Value, json};
 
+use crate::bot_look::LookEnd;
 use crate::bot_look_policy::look_command_refusal;
-
-/// How a look ended.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum LookEnd {
-    Done,
-    /// Its turn did not finish.
-    Failed,
-    TimedOut,
-    CouldNotStart,
-}
 
 /// What a look of Codex is given.
 #[derive(Debug, Clone)]
@@ -101,6 +94,20 @@ fn thread_config(read: &Value) -> Option<Map<String, Value>> {
     Some(out)
 }
 
+/// The latest reset of the windows of a limit that are used up.
+fn used_up(limits: &Value) -> Option<i64> {
+    ["primary", "secondary"]
+        .iter()
+        .map(|name| &limits[name])
+        .filter(|window| {
+            window["usedPercent"]
+                .as_f64()
+                .is_some_and(|used| used >= 100.0)
+        })
+        .filter_map(|window| window["resetsAt"].as_i64())
+        .max()
+}
+
 /// The answer to what the server asks of a look: a result, or an error.
 fn answer(method: &str, params: &Value) -> Result<Value, (i64, String)> {
     Ok(match method {
@@ -136,6 +143,8 @@ struct Talk<'a, W> {
     input: W,
     /// The turn was asked for.
     asked: bool,
+    /// When the used up limit resets, as the server last said.
+    resets: Option<i64>,
 }
 
 impl<W: Write> Talk<'_, W> {
@@ -217,8 +226,17 @@ impl<W: Write> Talk<'_, W> {
                     self.send(&reply)?;
                 }
                 Some("turn/completed") => {
-                    let done = message["params"]["turn"]["status"] == "completed";
-                    return Some(if done { LookEnd::Done } else { LookEnd::Failed });
+                    let turn = &message["params"]["turn"];
+                    return Some(if turn["status"] == "completed" {
+                        LookEnd::Done
+                    } else if turn["error"]["codexErrorInfo"] == "usageLimitExceeded" {
+                        LookEnd::Limited(self.resets)
+                    } else {
+                        LookEnd::Failed
+                    });
+                }
+                Some("account/rateLimits/updated") => {
+                    self.resets = used_up(&message["params"]["rateLimits"]);
                 }
                 Some(_) => {}
                 None => {
@@ -254,6 +272,7 @@ pub fn run_codex_look(mut codex: Command, look: &CodexLook, limit: Duration) -> 
         look,
         input,
         asked: false,
+        resets: None,
     };
     let end = talk.begin().and_then(|()| talk.hear(&lines, deadline));
     end.unwrap_or(if talk.asked {
@@ -263,13 +282,101 @@ pub fn run_codex_look(mut codex: Command, look: &CodexLook, limit: Duration) -> 
     })
 }
 
+/// What the events of Claude have said of a usage limit.
+#[derive(Default)]
+struct ClaudeLimit {
+    hit: bool,
+    resets: Option<i64>,
+}
+
+impl ClaudeLimit {
+    fn hear(&mut self, event: &Value) {
+        match event["type"].as_str() {
+            Some("rate_limit_event") => {
+                let limit = &event["rate_limit_info"];
+                if limit["status"] == "rejected" && limit["isUsingOverage"] != true {
+                    self.hit = true;
+                    self.resets = limit["resetsAt"].as_i64();
+                }
+            }
+            Some("assistant") if event["error"] == "rate_limit" => {
+                // A refusal for too many requests in a moment has the same error, and names no reset.
+                let said = event["message"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_lowercase();
+                self.hit |= said.contains("resets") || said.contains("usage limit");
+            }
+            Some("result") if event["is_error"] == true => {
+                // Older versions say `Claude AI usage limit reached|<seconds>`.
+                let said = event["result"].as_str().unwrap_or_default();
+                if let Some((_, at)) = said.split_once("usage limit reached|") {
+                    self.hit = true;
+                    self.resets = self.resets.or_else(|| at.trim().parse().ok());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    const fn end(&self, done: bool) -> LookEnd {
+        if done {
+            LookEnd::Done
+        } else if self.hit {
+            LookEnd::Limited(self.resets)
+        } else {
+            LookEnd::Failed
+        }
+    }
+}
+
+/// Run a look with `claude`, told to print its events as `stream-json`, with `prompt` as its input, for at most
+/// `limit`.
+#[must_use]
+pub fn run_claude_look(mut claude: Command, prompt: String, limit: Duration) -> LookEnd {
+    let deadline = Instant::now() + limit;
+    let started = claude
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn();
+    let Ok(child) = started else {
+        return LookEnd::CouldNotStart;
+    };
+    let mut claude = Group(child);
+    let (input, lines) = (claude.0.stdin.take(), lines_of(&mut claude.0));
+    let (Some(mut input), Some(lines)) = (input, lines) else {
+        return LookEnd::CouldNotStart;
+    };
+    // On its own, so that a program that does not read cannot hold back the limit.
+    thread::spawn(move || input.write_all(prompt.as_bytes()));
+    let mut limited = ClaudeLimit::default();
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match lines.recv_timeout(left) {
+            Ok(line) => {
+                let event: Value = serde_json::from_str(line.trim()).unwrap_or_default();
+                limited.hear(&event);
+                if event["type"] == "result" {
+                    return limited.end(event["is_error"] != true);
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => return LookEnd::TimedOut,
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    let done = claude.0.wait().is_ok_and(|status| status.success());
+    limited.end(done)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::process::Command;
     use std::time::Duration;
 
-    use super::{CodexLook, LookEnd, run_codex_look, thread_config};
+    use super::{CodexLook, LookEnd, run_claude_look, run_codex_look, thread_config};
 
     /// A stand-in for the app server: it keeps what it is told, asks for two commands and ends the turn.
     const SERVER: &str = r#"
@@ -329,6 +436,46 @@ sleep 30
         let short = Duration::from_millis(200);
         assert_eq!(look("slow", "sleep 30", "", short).0, LookEnd::TimedOut);
         assert_eq!(look("gone", "exit 1", "", long).0, LookEnd::CouldNotStart);
+    }
+
+    #[test]
+    fn a_usage_limit_of_either_agent_is_said() {
+        let limited = r#"
+told=$1/told
+read -r line; echo '{"id":1,"result":{}}'
+read -r line; read -r line; echo '{"id":2,"result":{"config":{},"origins":{}}}'
+read -r line; echo '{"id":3,"result":{"thread":{"id":"t1"}}}'
+read -r line; echo '{"id":4,"result":{}}'
+echo '{"method":"account/rateLimits/updated","params":{"rateLimits":{"primary":{"usedPercent":100,"resetsAt":900}}}}'
+echo '{"method":"turn/completed","params":{"turn":{"status":"failed","error":{"codexErrorInfo":"usageLimitExceeded"}}}}'
+"#;
+        let long = Duration::from_secs(20);
+        assert_eq!(
+            look("limit", limited, "", long).0,
+            LookEnd::Limited(Some(900))
+        );
+
+        let claude = |script: &str| {
+            let mut command = Command::new("sh");
+            command.args(["-c", script]);
+            run_claude_look(command, "Look around".to_owned(), long)
+        };
+        let rejected = r#"cat >/dev/null
+echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":900}}'
+echo '{"type":"result","is_error":true,"result":"You have hit your limit"}'"#;
+        assert_eq!(claude(rejected), LookEnd::Limited(Some(900)));
+        let busy = r#"echo '{"type":"assistant","error":"rate_limit","message":{"content":[{"text":"Overloaded"}]}}'
+exit 1"#;
+        assert_eq!(claude(busy), LookEnd::Failed);
+        let done = r#"cat >/dev/null; echo '{"type":"result","is_error":false}'; sleep 30"#;
+        assert_eq!(claude(done), LookEnd::Done);
+        let mut slow = Command::new("sh");
+        slow.args(["-c", "sleep 30"]);
+        let short = Duration::from_millis(200);
+        assert_eq!(
+            run_claude_look(slow, String::new(), short),
+            LookEnd::TimedOut
+        );
     }
 
     #[test]

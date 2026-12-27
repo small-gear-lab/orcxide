@@ -4,6 +4,7 @@
 //   src/main/bots/look-around/bot-look-around-state.ts
 //   src/main/bots/look-around/bot-look-around-prompt.ts
 //   src/main/bots/look-around/bot-look-around-failures.ts
+//   src/main/bots/automations/bot-background-run-history.ts (at commit 544803b9c3fb)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Look around: a bot reads what it can a few times a day and lists next steps for its owner, who starts or
@@ -40,6 +41,56 @@ const MOST_RUNS: usize = 50;
 const RECENT: i64 = 3600;
 /// Each bot starts up to this many minutes after the hour.
 const SPREAD_MINUTES: u64 = 20;
+/// A usage limit that names no reset holds the scheduled looks this long.
+const UNKNOWN_RESET_HOLD: i64 = 3600;
+/// A look cut short by sleep is tried again no sooner than this.
+const ASLEEP_RETRY_AFTER: i64 = 15 * 60;
+
+/// How a look ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookEnd {
+    Done,
+    /// Its turn did not finish.
+    Failed,
+    /// A usage limit ended it; when the limit resets, when the agent says.
+    Limited(Option<i64>),
+    TimedOut,
+    CouldNotStart,
+    /// orcxide was closed while it ran.
+    Interrupted,
+    /// The computer slept while it ran.
+    Asleep,
+}
+
+impl LookEnd {
+    /// What is kept of a look that did not finish.
+    #[must_use]
+    pub const fn error(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Done => return None,
+            Self::Failed | Self::Limited(_) => "The last look didn't finish.",
+            Self::TimedOut => "The last look was stopped after 10 min.",
+            Self::CouldNotStart => "The last look couldn't start.",
+            Self::Interrupted => "orcxide stopped during the last look.",
+            Self::Asleep => "The last look was missed because this computer was asleep.",
+        })
+    }
+}
+
+/// What the owner is told of a look that ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookNews {
+    Failed,
+    /// That was the failure after which Look around turned itself off.
+    TurnedOff,
+}
+
+/// The usage limit that ended a look.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LookLimit {
+    pub resets: Option<i64>,
+}
 
 /// How often a bot looks around; nothing runs at night.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,6 +186,17 @@ pub struct LookRun {
     pub started: i64,
     pub ended: Option<i64>,
     pub error: Option<String>,
+    pub limited: Option<LookLimit>,
+    pub asleep: bool,
+    /// The owner was told of this failure.
+    pub alerted: bool,
+}
+
+impl LookRun {
+    /// Cut short by sleep or a usage limit: it never used its hour up.
+    const fn missed(&self) -> bool {
+        self.asleep || self.limited.is_some()
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -304,12 +366,36 @@ fn slots(day: &ZonedDateTime, setting: &LookSetting) -> Vec<i64> {
 }
 
 impl Look {
+    /// When the last look that was not cut short started.
     fn last_started(&self) -> i64 {
-        self.runs.iter().map(|run| run.started).max().unwrap_or(0)
+        let runs = self.runs.iter().filter(|run| !run.missed());
+        runs.map(|run| run.started).max().unwrap_or(0)
+    }
+
+    /// The reset a usage limit is waited for. Only a later look that finished lifts it.
+    #[must_use]
+    pub fn limited_until(&self) -> i64 {
+        let held = self.runs.iter().rev().find_map(|run| {
+            let ended = run.ended?;
+            (run.limited.is_some() || run.error.is_none()).then_some((ended, run.limited))
+        });
+        match held {
+            Some((ended, Some(limit))) => limit.resets.unwrap_or(ended + UNKNOWN_RESET_HOLD),
+            _ => 0,
+        }
+    }
+
+    /// Whether the hour at `slot` has had its look; one that was cut short is tried again after a little.
+    fn taken(&self, slot: i64, now: i64) -> bool {
+        let since = || self.runs.iter().filter(|run| run.started >= slot);
+        since().any(|run| !run.missed())
+            || since()
+                .next_back()
+                .is_some_and(|run| now - run.ended.unwrap_or(run.started) < ASLEEP_RETRY_AFTER)
     }
 
     /// The hour that is due now: today's latest, one interval or more after the first conversation, unless it was
-    /// looked at or a look started shortly before it.
+    /// looked at, a look started shortly before it or a usage limit holds it.
     #[must_use]
     pub fn due(&self, now: &ZonedDateTime, folder: &str) -> Option<i64> {
         let armed = self.armed.filter(|_| self.setting.on)?;
@@ -320,8 +406,12 @@ impl Look {
             .rfind(|slot| slot + spread <= second)?;
         let first = armed + self.setting.every.interval();
         let since = self.setting.since.unwrap_or(0);
-        (slot >= first && slot + spread >= since && slot - self.last_started() >= RECENT)
-            .then_some(slot)
+        (slot >= first
+            && slot + spread >= since
+            && second >= self.limited_until()
+            && slot - self.last_started() >= RECENT
+            && !self.taken(slot, second))
+        .then_some(slot)
     }
 
     /// When the next look starts; nothing before the first conversation.
@@ -332,13 +422,32 @@ impl Look {
         let second = now.timestamp().as_second();
         let first = armed + self.setting.every.interval();
         let last = self.last_started();
-        (0..9).find_map(|days| {
+        let until = self.limited_until();
+        let after = second.max(until - 1);
+        let next = (0..9).find_map(|days| {
             let day = now.checked_add(Span::new().days(days)).ok()?;
             slots(&day, &self.setting)
                 .into_iter()
-                .find(|&slot| slot >= first && slot - last >= RECENT && slot + spread > second)
+                .find(|&slot| slot >= first && slot - last >= RECENT && slot + spread > after)
                 .map(|slot| slot + spread)
-        })
+        })?;
+        if until == 0 {
+            return Some(next);
+        }
+        // The hour still owed is caught up at the reset, or once its retry is due.
+        let ended = self.runs.iter().rev().find_map(|run| run.ended);
+        let catch_up = [until, ended.unwrap_or(0) + ASLEEP_RETRY_AFTER]
+            .into_iter()
+            .find(|&at| {
+                at > second
+                    && at >= until
+                    && at < next
+                    && Timestamp::from_second(at).is_ok_and(|at| {
+                        let at = at.to_zoned_datetime(now.time_zone().clone());
+                        self.due(&at, folder).is_some()
+                    })
+            });
+        Some(catch_up.unwrap_or(next))
     }
 
     /// Change the setting; turning it on stamps when.
@@ -389,24 +498,55 @@ impl Look {
         id
     }
 
-    /// End a look. One that finished replaces the open list with what it found; one that failed only adds.
-    pub fn end(&mut self, id: &str, now: i64, error: Option<&str>) {
-        let Some(run) = self
+    /// Whether the failures before the run at `index` were already told, and how many there are in a row.
+    fn streak(&self, index: usize) -> (u32, bool) {
+        let mut failed = 0;
+        let mut alerted = false;
+        for run in self.runs[..index].iter().rev() {
+            if run.ended.is_none() || run.missed() {
+                continue;
+            }
+            if run.error.is_none() {
+                break;
+            }
+            failed += 1;
+            alerted |= run.alerted;
+        }
+        (failed, alerted)
+    }
+
+    /// End a look. One that finished replaces the open list with what it found; one that failed only adds. Says what
+    /// the owner is to be told: the first failure of a row and the one that turns Look around off.
+    pub fn end(&mut self, id: &str, now: i64, end: LookEnd) -> Option<LookNews> {
+        let index = self
             .runs
-            .iter_mut()
-            .find(|run| run.id == id && run.ended.is_none())
-        else {
-            return;
+            .iter()
+            .position(|run| run.id == id && run.ended.is_none())?;
+        // A limit is news once: a look it ends right after another it ended stays quiet.
+        let noted = self
+            .runs
+            .iter()
+            .rev()
+            .find(|run| run.ended.is_some())
+            .is_some_and(|run| run.limited.is_some());
+        let (failed, alerted) = self.streak(index);
+        let error = end.error();
+        let asleep = end == LookEnd::Asleep;
+        let limited = match end {
+            LookEnd::Limited(resets) => Some(LookLimit { resets }),
+            _ => None,
         };
+        let quiet = alerted && failed + 1 < LOOK_FAILURES_TO_TURN_OFF;
+        let notifies = matches!(end, LookEnd::Failed | LookEnd::Limited(_));
+        let tell = notifies && !quiet && !(limited.is_some() && noted);
+        let run = &mut self.runs[index];
         run.ended = Some(now);
         run.error = error.map(str::to_owned);
-        if error.is_some() {
-            self.failures += 1;
-            if self.failures >= LOOK_FAILURES_TO_TURN_OFF {
-                self.setting.on = false;
-                self.turned_off = true;
-            }
-        } else {
+        run.limited = limited;
+        run.asleep = asleep;
+        run.alerted = tell;
+        let mut news = tell.then_some(LookNews::Failed);
+        if error.is_none() {
             self.failures = 0;
             for suggestion in &mut self.suggestions {
                 if suggestion.status == SuggestionStatus::Open && suggestion.run != id {
@@ -414,8 +554,29 @@ impl Look {
                     suggestion.resolved = Some(now);
                 }
             }
+        } else if !asleep && limited.is_none() {
+            self.failures += 1;
+            if self.failures >= LOOK_FAILURES_TO_TURN_OFF && self.setting.on {
+                self.setting.on = false;
+                self.turned_off = true;
+                news = news.map(|_| LookNews::TurnedOff);
+            }
         }
         self.expire(now);
+        news
+    }
+
+    /// End the looks that nothing runs any more: orcxide was closed while they ran.
+    pub fn close_abandoned(&mut self, now: i64) {
+        let open: Vec<String> = self
+            .runs
+            .iter()
+            .filter(|run| run.ended.is_none())
+            .map(|run| run.id.clone())
+            .collect();
+        for id in open {
+            self.end(&id, now, LookEnd::Interrupted);
+        }
     }
 
     /// Take what the look `run` suggests.
@@ -671,7 +832,9 @@ mod tests {
     use jiff::civil::date;
     use jiff::tz::TimeZone;
 
-    use super::{Look, LookEvery, NewSuggestion, SuggestionStatus, suggestion_link_label};
+    use super::{
+        Look, LookEnd, LookEvery, LookNews, NewSuggestion, SuggestionStatus, suggestion_link_label,
+    };
 
     fn new(title: &str) -> NewSuggestion {
         NewSuggestion {
@@ -751,7 +914,7 @@ mod tests {
             link: Some("https://example.com/?access_token=abc".to_owned()),
             ..new("g")
         };
-        look.end(&first, 110, None);
+        look.end(&first, 110, LookEnd::Done);
         assert!(look.suggest(&first, new("late"), 111).is_err());
         look.resolve(one, SuggestionStatus::Dismissed, 120)
             .expect("dismissed");
@@ -778,20 +941,80 @@ mod tests {
         );
         assert!(look.prompt(202).contains("- Fix it"));
         // A failed look keeps the list; a finished one replaces it.
-        look.end(&second, 210, Some("no"));
+        look.end(&second, 210, LookEnd::Failed);
         assert_eq!(look.open(211).len(), 3);
         let third = look.begin(300);
-        look.end(&third, 310, None);
+        look.end(&third, 310, LookEnd::Done);
         assert_eq!(look.open(311), Vec::<&super::Suggestion>::new());
+    }
+
+    #[test]
+    fn a_usage_limit_holds_the_looks_and_is_told_once() {
+        let at = |hour: i8, minute: i8| {
+            let civil = date(2026, 12, 21).at(hour, minute, 0, 0);
+            let at = TimeZone::UTC.to_timestamp(civil).expect("a time");
+            at.to_zoned_datetime(TimeZone::UTC)
+        };
+        let second = |z: &jiff::ZonedDateTime| z.timestamp().as_second();
+        let mut look = Look {
+            armed: Some(second(&at(0, 0))),
+            ..Look::default()
+        };
+        let run = look.begin(second(&at(12, 20)));
+        let reset = second(&at(17, 0));
+        let news = look.end(&run, second(&at(12, 21)), LookEnd::Limited(Some(reset)));
+        assert_eq!(news, Some(LookNews::Failed));
+        assert_eq!(look.failures, 0, "a limit is no failure");
+        assert_eq!(look.due(&at(16, 30), "scout"), None, "before the reset");
+        assert_eq!(look.next_at(&at(13, 0), "scout"), Some(reset), "caught up");
+        assert_eq!(look.due(&at(17, 0), "scout"), Some(second(&at(16, 0))));
+        let again = look.begin(reset);
+        assert_eq!(
+            look.end(&again, reset + 1, LookEnd::Limited(None)),
+            None,
+            "told once"
+        );
+        assert_eq!(look.limited_until(), reset + 1 + 3600);
+        let done = look.begin(reset + 10_000);
+        look.end(&done, reset + 10_001, LookEnd::Done);
+        assert_eq!(look.limited_until(), 0);
+    }
+
+    #[test]
+    fn a_look_that_sleep_cut_is_tried_again_and_an_abandoned_one_is_closed() {
+        let civil = date(2026, 12, 21).at(12, 20, 0, 0);
+        let start = TimeZone::UTC.to_timestamp(civil).expect("a time");
+        let now = start.to_zoned_datetime(TimeZone::UTC);
+        let second = start.as_second();
+        let mut look = Look {
+            armed: Some(0),
+            ..Look::default()
+        };
+        let run = look.begin(second);
+        assert_eq!(look.end(&run, second, LookEnd::Asleep), None);
+        assert_eq!(look.due(&now, "scout"), None, "a quarter of an hour first");
+        let later = now
+            .checked_add(jiff::Span::new().minutes(20))
+            .expect("later");
+        assert!(look.due(&later, "scout").is_some());
+        look.begin(second + 100);
+        look.close_abandoned(second + 200);
+        let last = look.runs.last().expect("a run");
+        assert_eq!(last.error.as_deref(), LookEnd::Interrupted.error());
     }
 
     #[test]
     fn ten_failed_looks_turn_it_off() {
         let mut look = Look::default();
-        for at in 0..10 {
-            let id = look.begin(at);
-            look.end(&id, at, Some("no"));
-        }
+        let told: Vec<_> = (0..10)
+            .map(|at| {
+                let id = look.begin(at);
+                look.end(&id, at, LookEnd::Failed)
+            })
+            .collect();
+        assert_eq!(told[0], Some(LookNews::Failed));
+        assert_eq!(told[1..9], [None; 8]);
+        assert_eq!(told[9], Some(LookNews::TurnedOff));
         assert!(!look.setting.on && look.turned_off);
         look.set(|s| s.on = true, 20);
         assert_eq!((look.failures, look.turned_off), (0, false));

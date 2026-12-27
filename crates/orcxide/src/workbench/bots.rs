@@ -123,6 +123,8 @@ pub(super) struct Roster {
     pub(super) looks: HashMap<String, orcxide_core::Look>,
     /// The bots that are looking around.
     pub(super) looking: std::collections::BTreeSet<String>,
+    /// When the looks left running by an earlier process were ended.
+    pub(super) looks_closed: Option<i64>,
     /// What each bot proposes, by folder.
     pub(super) offers: HashMap<String, Vec<orcxide_core::BotOffer>>,
     /// What waits for the message box of a Home Chat.
@@ -143,6 +145,7 @@ impl Default for Roster {
             tidying: None,
             looks: HashMap::new(),
             looking: std::collections::BTreeSet::new(),
+            looks_closed: None,
             unsent: None,
             offers: HashMap::new(),
             folded: false,

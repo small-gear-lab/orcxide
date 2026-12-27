@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::Input;
@@ -18,9 +18,9 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    AGENTS, Bot, CodexLook, HomeChat, Look, LookEnd, LookEvery, SUGGESTIONS_SHOWN, Suggestion,
-    SuggestionStatus, find_command, look_now, model_arguments, run_codex_look,
-    suggestion_link_label,
+    AGENTS, Bot, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd, LookEvery,
+    LookNews, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus, find_command, look_now,
+    model_arguments, run_claude_look, run_codex_look, suggestion_link_label,
 };
 
 use super::Workbench;
@@ -33,6 +33,8 @@ use crate::launch::command_of;
 
 /// How long a look may take.
 const LIMIT: Duration = Duration::from_mins(10);
+/// Time lost by the clock of the run past this means the computer slept in it.
+const SLEPT: Duration = Duration::from_secs(10);
 
 /// Whether the agent can be held to reads.
 pub(super) fn looks_around(agent: &str) -> bool {
@@ -59,6 +61,9 @@ fn arguments(bot: &Bot, preamble: &Path, orcxide: &Path) -> Vec<String> {
         "",
         "--strict-mcp-config",
         "--no-session-persistence",
+        "--output-format",
+        "stream-json",
+        "--verbose",
         "--permission-mode",
         "default",
     ]
@@ -88,9 +93,13 @@ fn line(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
 /// Why a look did not work, or a suggestion could not be acted on, in the user's language.
 fn said(why: &str) -> String {
     match why {
-        "The look couldn't start." => tr("The look couldn't start."),
-        "The look was stopped after 10 min." => tr("The look was stopped after 10 min."),
-        "The look failed." => tr("The look failed."),
+        "The last look didn't finish." => tr("The last look didn't finish."),
+        "The last look was stopped after 10 min." => tr("The last look was stopped after 10 min."),
+        "The last look couldn't start." => tr("The last look couldn't start."),
+        "orcxide stopped during the last look." => tr("orcxide stopped during the last look."),
+        "The last look was missed because this computer was asleep." => {
+            tr("The last look was missed because this computer was asleep.")
+        }
         "That suggestion is no longer listed." => tr("That suggestion is no longer listed."),
         other => return other.to_owned(),
     }
@@ -146,6 +155,10 @@ impl Workbench {
         if !self.bots.enabled || self.is_secondary() {
             return;
         }
+        if self.bots.looks_closed.is_none() && !self.bots.list.is_empty() {
+            self.bots.looks_closed = Some(look_now());
+            self.close_abandoned_looks(cx);
+        }
         if let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) {
             let before = self.bots.looks.get(&folder).cloned();
             self.read_look(&folder);
@@ -184,6 +197,23 @@ impl Workbench {
         }
     }
 
+    /// End the looks left running when orcxide was last closed.
+    fn close_abandoned_looks(&mut self, cx: &mut Context<Self>) {
+        for bot in self.bots.list.clone() {
+            let open = |look: &Look| look.runs.iter().any(|run| run.ended.is_none());
+            if self.bots.looking.contains(&bot.folder)
+                || !self.look_of(&bot.folder).is_some_and(|look| open(&look))
+            {
+                continue;
+            }
+            let close = |look: &mut Look| {
+                look.close_abandoned(look_now());
+                Ok(())
+            };
+            self.change_look(&bot.folder, close, cx);
+        }
+    }
+
     pub(super) fn start_look(&mut self, bot: Bot, window: &Window, cx: &mut Context<Self>) {
         let now = look_now();
         let begun = |look: &mut Look| Ok((look.begin(now), look.prompt(now)));
@@ -191,44 +221,67 @@ impl Workbench {
             return;
         };
         let Some(runner) = self.look_runner(&bot, &run, prompt) else {
-            let why = Some("The look couldn't start.".to_owned());
-            self.change_look(
-                &bot.folder,
-                |look| {
-                    look.end(&run, now, why.as_deref());
-                    Ok(())
-                },
-                cx,
-            );
+            let end = |look: &mut Look| {
+                look.end(&run, now, LookEnd::CouldNotStart);
+                Ok(())
+            };
+            self.change_look(&bot.folder, end, cx);
             return;
         };
         self.bots.looking.insert(bot.folder.clone());
         cx.notify();
         let folder = bot.folder;
         let work = cx.background_spawn(async move {
-            match runner() {
-                LookEnd::Done => None,
-                LookEnd::Failed => Some("The look failed.".to_owned()),
-                LookEnd::TimedOut => Some("The look was stopped after 10 min.".to_owned()),
-                LookEnd::CouldNotStart => Some("The look couldn't start.".to_owned()),
+            // The clock of the run stands still while the computer sleeps, that of the wall does not.
+            let (wall, awake) = (SystemTime::now(), Instant::now());
+            let end = runner();
+            let wall = wall.elapsed().unwrap_or_default();
+            let slept = wall.saturating_sub(awake.elapsed()) > SLEPT;
+            if slept && end != LookEnd::Done {
+                LookEnd::Asleep
+            } else {
+                end
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let error = work.await;
-            let _ = this.update_in(cx, |this, _, cx| {
-                this.bots.looking.remove(&folder);
-                // Deleted while it ran: nothing is written to what is left of it.
-                if this.bots.shown().is_some_and(|s| s.get(&folder).is_ok()) {
-                    let end = |look: &mut Look| {
-                        look.end(&run, look_now(), error.as_deref());
-                        Ok(())
-                    };
-                    this.change_look(&folder, end, cx);
-                }
-                cx.notify();
+            let end = work.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.looked(&folder, &run, end, window, cx);
             });
         })
         .detach();
+    }
+
+    /// Keep how the look ended and tell the owner of a failure that is news.
+    fn looked(
+        &mut self,
+        folder: &str,
+        run: &str,
+        end: LookEnd,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.bots.looking.remove(folder);
+        cx.notify();
+        // Deleted while it ran: nothing is written to what is left of it.
+        let Some(bot) = self.bots.shown().and_then(|store| store.get(folder).ok()) else {
+            return;
+        };
+        let ended = |look: &mut Look| Ok(look.end(run, look_now(), end));
+        let Some(Some(news)) = self.change_look(folder, ended, cx) else {
+            return;
+        };
+        if bot.settings.muted || !bot.settings.notifications.could_not_finish {
+            return;
+        }
+        let body = match news {
+            LookNews::Failed => end.error().map_or_default(said),
+            LookNews::TurnedOff => trf(
+                "Look around turned off: the last {} looks failed. Turn it back on in Settings.",
+                &[&LOOK_FAILURES_TO_TURN_OFF.to_string()],
+            ),
+        };
+        self.show_notification(None, bot.name, body, window, cx);
     }
 
     /// What runs the look to its end, or nothing when its agent cannot be started.
@@ -280,14 +333,7 @@ impl Workbench {
             Some(Box::new(move || run_codex_look(command, &look, LIMIT)))
         } else {
             command.args(arguments(bot, &preamble, &orcxide));
-            Some(Box::new(move || {
-                match super::bot_tidy::run_to_end(command, prompt, LIMIT) {
-                    Err(_) => LookEnd::CouldNotStart,
-                    Ok(None) => LookEnd::TimedOut,
-                    Ok(Some((status, _))) if !status.success() => LookEnd::Failed,
-                    Ok(Some(_)) => LookEnd::Done,
-                }
-            }))
+            Some(Box::new(move || run_claude_look(command, prompt, LIMIT)))
         }
     }
 

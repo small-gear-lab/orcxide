@@ -12220,7 +12220,7 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
                 };
                 look.suggest(&run, new, now).ok();
             }
-            look.end(&run, now, None);
+            look.end(&run, now, orcxide_core::LookEnd::Done);
             Ok(())
         })
         .expect("seeded");
