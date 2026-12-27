@@ -377,10 +377,31 @@ impl Workbench {
         shown: bool,
         cx: &Context<Self>,
     ) -> AnyElement {
+        // Each step of nesting moves a row in.
+        let depth = f32::from(u8::try_from(entry.depth.min(8)).unwrap_or(8));
+        let row = self
+            .workspace_card(entry, head, shown, "workspace", cx)
+            .mr_2()
+            .ml(px(14.0_f32.mul_add(depth, 8.)));
+        let project = &self.sidebar.projects[entry.project];
+        let path = &project.worktrees[entry.place].path;
+        self.draggable_workspace(row, path, cx)
+            .context_menu(Self::row_menu(path.clone(), cx))
+            .into_any_element()
+    }
+
+    /// What the card of a workspace says and does, in the list and on the board.
+    pub(super) fn workspace_card(
+        &self,
+        entry: Entry,
+        head: Head,
+        shown: bool,
+        kind: &'static str,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
         let Entry {
             project: number,
             place,
-            depth,
             children,
             ..
         } = entry;
@@ -403,9 +424,9 @@ impl Workbench {
         let removed = worktree.path.clone();
         let muted = cx.theme().muted_foreground;
         let id = number * 1000 + place;
-        let row = div()
+        div()
             .id(("worktree", id))
-            .debug_selector(move || format!("workspace-{number}-{place}"))
+            .debug_selector(move || format!("{kind}-{number}-{place}"))
             .flex()
             .items_center()
             .gap_1()
@@ -415,12 +436,6 @@ impl Workbench {
             } else {
                 38.
             }))
-            .mr_2()
-            // Each step of nesting moves a row in.
-            .ml(px(14.0_f32.mul_add(
-                f32::from(u8::try_from(depth.min(8)).unwrap_or(8)),
-                8.,
-            )))
             .px_2()
             .py_1()
             .rounded_lg()
@@ -469,10 +484,7 @@ impl Workbench {
             // The primary checkout cannot be removed.
             .when(place > 0, |row| {
                 row.child(Self::remove_button(id, repository, removed, cx))
-            });
-        self.draggable_workspace(row, &worktree.path, cx)
-            .context_menu(Self::row_menu(worktree.path.clone(), cx))
-            .into_any_element()
+            })
     }
 
     /// The mark of a row with workspaces nested under it, which folds them away.

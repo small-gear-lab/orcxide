@@ -1,6 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
 mod agent_settings;
+mod board;
 mod code;
 mod codex_server;
 mod command_line;
@@ -1803,7 +1804,10 @@ fn a_workspace_is_shown_with_the_emoji_that_were_typed(cx: &mut TestAppContext) 
 /// The second card of the board is dragged to another column, and onto the target that pins it.
 fn check_a_dragged_card(view: &Entity<Workbench>, path: &PathBuf, cx: &mut VisualTestContext) {
     let drag = |to: &'static str, cx: &mut VisualTestContext| {
-        let from = cx.debug_bounds("card-2").expect("the card").center();
+        let from = cx
+            .debug_bounds("board-card-1-0")
+            .expect("the card")
+            .center();
         let to = cx.debug_bounds(to).expect("the target").center();
         let left = gpui_kit::MouseButton::Left;
         cx.simulate_mouse_down(from, left, gpui_kit::Modifiers::default());
@@ -1876,7 +1880,8 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     cx.dispatch_action(super::ToggleBoard);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.move_card(root.join("beta"), 1, window, cx);
+            let status = orcxide_core::Status::IN_REVIEW;
+            workbench.set_statuses(vec![root.join("beta")], status, window, cx);
         });
     });
     cx.run_until_parked();

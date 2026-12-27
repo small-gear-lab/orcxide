@@ -4367,5 +4367,16 @@
   "Read {}": "读取了 {}",
   "Searching {}": "正在搜索 {}",
   "Searched {}": "搜索了 {}",
-  "Template": "模板"
+  "Template": "模板",
+  "Could not update Linear issue {}.": "无法更新 Linear 议题 {}",
+  "Linear issue {} could not be read.": "无法读取 Linear 议题 {}",
+  "Multiple Linear workflow states match {}.": "有多个 Linear 工作流状态与 {} 匹配",
+  "New workspace in {}": "在 {} 中新建工作区",
+  "No matching Linear workflow state for {}.": "没有与 {} 匹配的 Linear 工作流状态",
+  "Search workspaces": "搜索工作区",
+  "Task status sync failed": "任务状态同步失败",
+  "Task status sync skipped": "任务状态同步已跳过",
+  "Too long": "过长",
+  "Workspace board": "工作区板",
+  "{} updated, {} skipped, {} failed.": "已更新 {} 个，跳过 {} 个，失败 {} 个。"
 }

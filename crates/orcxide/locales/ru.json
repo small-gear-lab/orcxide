@@ -4367,5 +4367,16 @@
   "Read {}": "Прочитано: {}",
   "Searching {}": "Поиск: {}",
   "Searched {}": "Найдено: {}",
-  "Template": "Шаблон"
+  "Template": "Шаблон",
+  "Could not update Linear issue {}.": "Не удалось обновить задачу Linear {}.",
+  "Linear issue {} could not be read.": "Не удалось прочитать задачу Linear {}.",
+  "Multiple Linear workflow states match {}.": "Для {} подходят несколько статусов процесса Linear.",
+  "New workspace in {}": "Создать рабочее пространство со статусом «{}»",
+  "No matching Linear workflow state for {}.": "Нет подходящего статуса процесса Linear для {}.",
+  "Search workspaces": "Поиск рабочих пространств",
+  "Task status sync failed": "Не удалось синхронизировать статус задачи",
+  "Task status sync skipped": "Синхронизация статуса задачи пропущена",
+  "Too long": "Слишком длинный запрос",
+  "Workspace board": "Доска рабочих пространств",
+  "{} updated, {} skipped, {} failed.": "Обновлено: {}, пропущено: {}, с ошибкой: {}."
 }

@@ -460,6 +460,13 @@ impl Default for BoardConfig {
 }
 
 impl BoardConfig {
+    /// The narrowest and the widest a column is, and by how much a key changes it.
+    pub const WIDTHS: (u16, u16, u16) = (220, 520, 20);
+
+    pub fn width(&self) -> u16 {
+        self.column_width.clamp(Self::WIDTHS.0, Self::WIDTHS.1)
+    }
+
     /// The column that a workspace of `status` is in.
     pub fn column(&self, status: Status) -> Status {
         orcxide_core::statuses::column_of(status, &self.statuses)

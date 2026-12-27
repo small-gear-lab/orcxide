@@ -1716,7 +1716,7 @@ impl Workbench {
                 this.toggle_tasks(window, cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleBoard, window, cx| {
-                this.toggle_overlay(Overlay::Board);
+                this.toggle_board(window, cx);
                 this.cleanup = None;
                 this.focus_active(window, cx);
                 cx.notify();

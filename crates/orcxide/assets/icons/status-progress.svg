@@ -1,0 +1,5 @@
+<!-- The icon follows Orca (MIT, Copyright (c) 2026 Lovecast Inc.): workspace-status-icons.tsx, commit 544803b9c. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12" fill="none">
+  <circle cx="6" cy="6" r="4.9" stroke="black" stroke-width="1.45"/>
+  <path d="M6 3.75v2.7" stroke="black" stroke-width="1.25" stroke-linecap="round"/>
+</svg>

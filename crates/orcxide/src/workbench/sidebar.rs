@@ -139,6 +139,10 @@ pub(super) struct Sidebar {
     pub(super) parenting: Option<PathBuf>,
     /// The workspace that the one being asked for is made under.
     pub(super) child_of: Option<PathBuf>,
+    /// The status that the one being asked for starts with, when a column of the board asked.
+    /// What the board holds while it is open.
+    pub(super) board: super::board::BoardView,
+    pub(super) status_for_new: Option<orcxide_core::Status>,
     /// The preset of a sparse checkout that is being made or edited.
     pub(super) preset: Option<PresetForm>,
     /// The picker and the suggestions of emoji under a name field.
@@ -576,6 +580,7 @@ impl Workbench {
         let parent = asking.as_ref().and_then(|_| self.sidebar.child_of.clone());
         let link = asking.as_ref().and_then(|_| self.picked_link());
         let comment = asking.as_ref().and_then(|_| self.note(cx));
+        let status = asking.as_ref().and(self.sidebar.status_for_new);
         // The dialog stays for another one.
         let more = asking.is_some()
             && (self.sidebar.field.as_ref())
@@ -630,6 +635,7 @@ impl Workbench {
                 parent,
                 comment,
                 links: link.into_iter().collect(),
+                status: status.unwrap_or_default(),
                 ..Details::default()
             };
             this.describe_new(path.clone(), details, window, cx);
@@ -666,12 +672,14 @@ impl Workbench {
         );
         self.ask_work(repository, window, cx);
         self.sidebar.child_of = None;
+        self.sidebar.status_for_new = None;
         self.sidebar.agent = self.default_agent_name();
     }
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
         self.sidebar.child_of = None;
+        self.sidebar.status_for_new = None;
         self.sidebar.preset = None;
         self.sidebar.emoji = EmojiField::default();
         if !self.focus_templates(window, cx) {

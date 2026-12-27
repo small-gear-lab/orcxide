@@ -4367,5 +4367,16 @@
   "Read {}": "{} okundu",
   "Searching {}": "{} aranıyor",
   "Searched {}": "{} arandı",
-  "Template": "Şablon"
+  "Template": "Şablon",
+  "Could not update Linear issue {}.": "{} kodlu Linear sorunu güncellenemedi.",
+  "Linear issue {} could not be read.": "{} kodlu Linear sorunu okunamadı.",
+  "Multiple Linear workflow states match {}.": "{} ile birden fazla Linear iş akışı durumu eşleşiyor.",
+  "New workspace in {}": "{} durumunda yeni çalışma alanı",
+  "No matching Linear workflow state for {}.": "{} için eşleşen Linear iş akışı durumu yok.",
+  "Search workspaces": "Çalışma alanlarında ara",
+  "Task status sync failed": "Görev durumu senkronizasyonu başarısız oldu",
+  "Task status sync skipped": "Görev durumu senkronizasyonu atlandı",
+  "Too long": "Çok uzun",
+  "Workspace board": "Çalışma alanı panosu",
+  "{} updated, {} skipped, {} failed.": "{} güncellendi, {} atlandı, {} başarısız."
 }

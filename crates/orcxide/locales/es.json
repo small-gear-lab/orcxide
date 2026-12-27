@@ -4367,5 +4367,16 @@
   "Read {}": "Se leyó {}",
   "Searching {}": "Buscando {}",
   "Searched {}": "Se buscó {}",
-  "Template": "Plantilla"
+  "Template": "Plantilla",
+  "Could not update Linear issue {}.": "No se pudo actualizar el issue {} de Linear.",
+  "Linear issue {} could not be read.": "No se pudo leer el issue {} de Linear.",
+  "Multiple Linear workflow states match {}.": "Varios estados de workflow de Linear coinciden con {}.",
+  "New workspace in {}": "Nuevo espacio de trabajo en {}",
+  "No matching Linear workflow state for {}.": "No hay ningún estado de workflow de Linear que coincida con {}.",
+  "Search workspaces": "Buscar espacios de trabajo",
+  "Task status sync failed": "Falló la sincronización del estado de la tarea",
+  "Task status sync skipped": "Se omitió la sincronización del estado de la tarea",
+  "Too long": "Demasiado largo",
+  "Workspace board": "Tablero de espacios de trabajo",
+  "{} updated, {} skipped, {} failed.": "{} actualizadas, {} omitidas, {} con error."
 }

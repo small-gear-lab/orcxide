@@ -4367,5 +4367,16 @@
   "Read {}": "{} 읽음",
   "Searching {}": "{} 검색 중",
   "Searched {}": "{} 검색함",
-  "Template": "템플릿"
+  "Template": "템플릿",
+  "Could not update Linear issue {}.": "Linear 이슈 {}을(를) 업데이트할 수 없습니다.",
+  "Linear issue {} could not be read.": "Linear 이슈 {}을(를) 읽을 수 없습니다.",
+  "Multiple Linear workflow states match {}.": "{}에 일치하는 Linear 워크플로 상태가 여러 개입니다.",
+  "New workspace in {}": "{}에 새 워크스페이스",
+  "No matching Linear workflow state for {}.": "{}에 일치하는 Linear 워크플로 상태가 없습니다.",
+  "Search workspaces": "워크스페이스 검색",
+  "Task status sync failed": "작업 상태 동기화 실패",
+  "Task status sync skipped": "작업 상태 동기화 건너뜀",
+  "Too long": "너무 김",
+  "Workspace board": "워크스페이스 보드",
+  "{} updated, {} skipped, {} failed.": "{}개 업데이트, {}개 건너뜀, {}개 실패."
 }

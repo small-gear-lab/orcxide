@@ -271,6 +271,8 @@ impl Workbench {
                     let of = of.clone();
                     menu = menu.item(item.on_click(move |_, window, cx| {
                         let _ = of.update(cx, |this, cx| {
+                            let moved = std::slice::from_ref(&at);
+                            this.sync_linear(moved, status, window, cx);
                             this.change_details(
                                 at.clone(),
                                 |details| details.status = status,

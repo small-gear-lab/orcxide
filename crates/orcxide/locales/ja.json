@@ -4366,5 +4366,16 @@
   "Search Linear issues": "Linear Issue を検索",
   "Search Jira issues or paste an issue URL": "Jira Issue を検索するか、Issue URL を貼り付け",
   "Workspace name": "ワークスペース名",
-  "Linked: {}": "リンク済み: {}"
+  "Linked: {}": "リンク済み: {}",
+  "Could not update Linear issue {}.": "Linear Issue {} を更新できませんでした。",
+  "Linear issue {} could not be read.": "Linear Issue {} を読み取れませんでした。",
+  "Multiple Linear workflow states match {}.": "{} に一致する Linear ワークフロー状態が複数あります。",
+  "New workspace in {}": "「{}」に新しいワークスペースを作成",
+  "No matching Linear workflow state for {}.": "{} に一致する Linear ワークフロー状態がありません。",
+  "Search workspaces": "ワークスペースを検索",
+  "Task status sync failed": "タスクステータスの同期に失敗しました",
+  "Task status sync skipped": "タスクステータスの同期をスキップしました",
+  "Too long": "長すぎます",
+  "Workspace board": "ワークスペースボード",
+  "{} updated, {} skipped, {} failed.": "更新 {} 件、スキップ {} 件、失敗 {} 件。"
 }

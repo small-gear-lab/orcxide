@@ -3849,3 +3849,5 @@ the recent text of the terminal under the chat, as Orca's does.
   `[[board.statuses]]` of the settings, so that the window and the command line see the same ones. Orca's rules make a
   written list sound. What was kept as `Todo`, `InProgress`, `InReview` or `Done` is still read.
 - A workspace whose status is gone is shown under "In progress", or else under the first status.
+- The board is as that of Orca: the card menu of the sidebar, a search over what a card says, a workspace that is
+  asked for from a column, and columns of one width that is dragged at an edge. The cards have no arrows any more.

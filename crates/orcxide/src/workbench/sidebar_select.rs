@@ -317,6 +317,17 @@ impl Workbench {
     /// Set the status of one after another: each change reads and writes the list of projects.
     pub(super) fn set_statuses(
         &mut self,
+        paths: Vec<PathBuf>,
+        status: Status,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.sync_linear(&paths, status, window, cx);
+        self.keep_statuses(paths, status, window, cx);
+    }
+
+    fn keep_statuses(
+        &mut self,
         mut paths: Vec<PathBuf>,
         status: Status,
         window: &Window,
@@ -332,7 +343,7 @@ impl Workbench {
         let change = Change::Details { path, details };
         self.change(change, window, cx, move |this, result, window, cx| {
             if result.is_ok() {
-                this.set_statuses(paths, status, window, cx);
+                this.keep_statuses(paths, status, window, cx);
             }
         });
     }
