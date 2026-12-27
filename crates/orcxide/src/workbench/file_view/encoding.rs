@@ -85,7 +85,7 @@ pub(super) fn read_keeping(path: &Path, form: &Form) -> Option<(String, Form)> {
 }
 
 /// Put the line end that a save adds in the editor too, where the cursor and the view stay.
-pub(super) fn append_line_end(
+pub(in crate::workbench) fn append_line_end(
     editor: &Entity<EditorState>,
     ended: &str,
     window: &mut Window,
@@ -100,7 +100,7 @@ pub(super) fn append_line_end(
 }
 
 /// Why a save was not made.
-pub(super) fn cannot_hold(lost: Unmappable, form: &Form) -> String {
+pub(in crate::workbench) fn cannot_hold(lost: Unmappable, form: &Form) -> String {
     trf(
         "Not saved: {} cannot hold “{}”, in line {}",
         &[

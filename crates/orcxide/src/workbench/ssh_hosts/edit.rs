@@ -2,15 +2,20 @@
 
 use std::path::{Path, PathBuf};
 
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::EditorState;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 use orcxide_core::Git as _;
+use orcxide_core::text_encoding::{self, ENCODINGS, Form};
 
 use super::Workbench;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::remotes::{clean, quoted};
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
+use crate::workbench::file_view::{append_line_end, cannot_hold};
 
 /// Writes its input to a new file beside `$1` and puts that in its place. `$2` is the size of the input: a connection
 /// that drops ends the input early, and then nothing is changed.
@@ -28,13 +33,19 @@ pub(in crate::workbench) struct Draft {
     pub(super) editor: Entity<EditorState>,
     /// The text of the host as it was read, with `\n` at the end of the lines.
     loaded: String,
-    /// The lines of the host end in `\r\n`.
-    crlf: bool,
+    /// What the file of the host holds, and how: the lines that are not changed are written back byte for byte.
+    form: Form,
+    /// The encoding that was picked for it, when one was.
+    chosen: Option<&'static str>,
     saving: bool,
     pub(super) said: Option<SharedString>,
 }
 
 impl Draft {
+    pub(super) const fn encoding(&self) -> &'static str {
+        self.form.encoding
+    }
+
     pub(super) fn unsaved(&self, cx: &App) -> bool {
         self.editor.read(cx).value().as_ref() != self.loaded
     }
@@ -44,15 +55,15 @@ impl Draft {
 pub(super) enum Expected {
     /// What was read of it.
     Loaded,
-    /// What was told to be there when it was agreed to overwrite it; nothing for no text.
-    There(Option<String>),
+    /// What was told to be there when it was agreed to overwrite it; nothing for no file.
+    There(Option<Vec<u8>>),
 }
 
 /// What a save came to.
 enum Outcome {
-    Written,
-    /// The host has something else than what was read; nothing when it is not there as text.
-    Differs(Option<String>),
+    Written(Vec<u8>),
+    /// The host has something else than what was read; nothing when it is not there to be read.
+    Differs(Option<Vec<u8>>),
 }
 
 /// The lines of `there` that are not among those of `mine`.
@@ -72,37 +83,107 @@ fn lost(there: &str, mine: &str) -> Vec<String> {
 }
 
 impl Workbench {
-    /// Show what was read of `key` in its editor: the one with what was typed, when there is one.
+    /// Show what was read of `key` in its editor: the one with what was typed, when there is one. Nothing is shown
+    /// of what is not a text, and `false` is said.
     pub(super) fn keep_draft_of_host(
         &mut self,
         key: &Key,
-        text: &str,
+        bytes: &[u8],
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        let crlf = text.contains("\r\n");
-        let text = text.replace("\r\n", "\n");
+    ) -> bool {
+        let reading = self.editing.config.reading();
+        let held = self.hosts.drafts.get(key);
+        let chosen = held.and_then(|draft| draft.chosen);
+        let read = chosen.map_or_else(
+            || text_encoding::decode(bytes, reading),
+            |encoding| text_encoding::decode_as(bytes, encoding),
+        );
+        let unsaved = held.is_some_and(|draft| draft.unsaved(cx));
+        let Some((text, form)) = read else {
+            // What was typed stays in reach.
+            return unsaved;
+        };
         if let Some(draft) = self.hosts.drafts.get_mut(key) {
-            if draft.unsaved(cx) {
-                if draft.loaded != text {
+            if unsaved {
+                if *draft.form.bytes != *bytes {
                     draft.said = Some(tr("Changed on the host since it was read").into());
                 }
-                return;
+                return true;
             }
             if draft.loaded == text {
-                draft.crlf = crlf;
-                return;
+                draft.form = form;
+                return true;
             }
         }
         let editor = self.new_editor(&key.1, &text, window, cx);
         let draft = Draft {
             editor,
             loaded: text,
-            crlf,
+            form,
+            chosen,
             saving: false,
             said: None,
         };
         self.hosts.drafts.insert(key.clone(), draft);
+        true
+    }
+
+    /// Read what was read of the host again in another encoding. What was typed is not thrown away for that.
+    pub(super) fn reopen_host_file_in(
+        &mut self,
+        key: &Key,
+        encoding: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(draft) = self.hosts.drafts.get_mut(key) else {
+            return;
+        };
+        cx.notify();
+        if draft.unsaved(cx) {
+            draft.said = Some(tr("Save or reload the file before changing its encoding").into());
+            return;
+        }
+        let Some((text, form)) = text_encoding::decode_as(&draft.form.bytes, encoding) else {
+            draft.said = Some(trf("not a text in {}", &[text_encoding::label(encoding)]).into());
+            return;
+        };
+        draft.editor.update(cx, |editor, cx| {
+            editor.set_value(text.clone(), window, cx);
+        });
+        draft.loaded = text;
+        draft.form = form;
+        draft.chosen = Some(encoding);
+        draft.said = None;
+    }
+
+    /// The menu of encodings of a file of a host.
+    pub(super) fn host_encoding_button(
+        key: &Key,
+        now: &'static str,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let workbench = cx.weak_entity();
+        let key = key.clone();
+        Button::new("host-encoding")
+            .debug_selector(|| "host-encoding".to_owned())
+            .label(text_encoding::label(now))
+            .ghost()
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.scrollable(true).max_h(px(320.0));
+                ENCODINGS.iter().fold(menu, |menu, &(encoding, label)| {
+                    let (workbench, key) = (workbench.clone(), key.clone());
+                    let item = PopupMenuItem::new(label).checked(now == encoding);
+                    menu.item(item.on_click(move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.reopen_host_file_in(&key, encoding, window, cx);
+                        });
+                    }))
+                })
+            })
+            .into_any_element()
     }
 
     /// Write what the editor of `key` holds. Unless `over` is what the host has, something else there is asked about.
@@ -110,12 +191,13 @@ impl Workbench {
         &mut self,
         key: Key,
         over: Expected,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let git = self.git_of(&key.0);
         let ssh = self.ssh();
         let reach = self.reach(&key.0);
+        let config = self.editing.config.clone();
         let Some(draft) = self.hosts.drafts.get_mut(&key) else {
             return;
         };
@@ -126,23 +208,31 @@ impl Workbench {
             draft.said = Some(tr("ssh is not installed").into());
             return;
         };
+        let mut text = draft.editor.read(cx).value().to_string();
+        if config.insert_final_newline
+            && let Some(ended) = text_encoding::with_final_newline(&text)
+        {
+            append_line_end(&draft.editor, &ended, window, cx);
+            text = ended;
+        }
+        let written = match text_encoding::encode(&text, &draft.form, config.end_of_line.end()) {
+            Ok(written) => written,
+            Err(lost) => {
+                draft.said = Some(cannot_hold(lost, &draft.form).into());
+                cx.notify();
+                return;
+            }
+        };
         draft.saving = true;
         draft.said = Some(tr("Saving…").into());
-        let text = draft.editor.read(cx).value().to_string();
-        let written = if draft.crlf {
-            text.replace('\n', "\r\n")
-        } else {
-            text.clone()
-        };
         let expected = match over {
-            Expected::Loaded => Some(draft.loaded.clone()),
+            Expected::Loaded => Some(draft.form.bytes.to_vec()),
             Expected::There(there) => there,
         };
         let path = key.1.clone();
         cx.notify();
         let writing = cx.background_spawn(async move {
-            let now = git.text(&path).map_err(|error| error.to_string())?;
-            let now = now.map(|now| now.replace("\r\n", "\n"));
+            let now = git.content(&path).map_err(|error| error.to_string())?;
             if now != expected {
                 return Ok(Outcome::Differs(now));
             }
@@ -155,8 +245,8 @@ impl Workbench {
                 quoted(path),
                 written.len()
             );
-            reach.send(&ssh, &command, written.into_bytes())?;
-            Ok::<_, String>(Outcome::Written)
+            reach.send(&ssh, &command, written.clone())?;
+            Ok::<_, String>(Outcome::Written(written))
         });
         cx.spawn_in(window, async move |this, cx| {
             let done = writing.await;
@@ -181,7 +271,8 @@ impl Workbench {
         draft.saving = false;
         cx.notify();
         match done {
-            Ok(Outcome::Written) => {
+            Ok(Outcome::Written(written)) => {
+                draft.form.bytes = written.into();
                 draft.loaded = text;
                 draft.said = Some(tr("Saved").into());
             }
@@ -197,13 +288,20 @@ impl Workbench {
         &mut self,
         key: Key,
         mine: &str,
-        there: Option<String>,
+        there: Option<Vec<u8>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let mut lines = vec![Line::Text(clean(&key.1.display().to_string()))];
-        if let Some(there) = &there {
-            let gone = lost(there, mine);
+        if let Some(bytes) = &there {
+            let encoding = self.hosts.drafts.get(&key).map(|d| d.form.encoding);
+            let there = encoding
+                .and_then(|encoding| text_encoding::decode_as(bytes, encoding))
+                .map_or_else(
+                    || String::from_utf8_lossy(bytes).into_owned(),
+                    |(there, _)| there,
+                );
+            let gone = lost(&there, mine);
             lines.push(Line::Warning(trf(
                 "Saving overwrites what was changed on the host. Lines of the host that are lost: {}",
                 &[&gone.len().to_string()],

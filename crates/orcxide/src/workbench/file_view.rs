@@ -43,6 +43,7 @@ use crate::pages::{self, What};
 use crate::requests::{self, Asked};
 use crate::vim;
 use encoding::read_text;
+pub(in crate::workbench) use encoding::{append_line_end, cannot_hold};
 pub(in crate::workbench) use external::Outside;
 use preview::Preview;
 use reading::Reading;
@@ -962,13 +963,13 @@ impl Workbench {
             && file.notebook.is_none()
             && let Some(ended) = text_encoding::with_final_newline(&text)
         {
-            encoding::append_line_end(editor, &ended, window, cx);
+            append_line_end(editor, &ended, window, cx);
             text = ended;
         }
         let written = match text_encoding::encode(&text, form, config.end_of_line.end()) {
             Ok(written) => written,
             Err(lost) => {
-                file.said = Some(encoding::cannot_hold(lost, form).into());
+                file.said = Some(cannot_hold(lost, form).into());
                 cx.notify();
                 return false;
             }

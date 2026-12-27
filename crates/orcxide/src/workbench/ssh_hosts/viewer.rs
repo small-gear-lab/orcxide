@@ -74,7 +74,7 @@ impl HostView {
 
 /// What the host told about the chosen file.
 enum Answer {
-    Text(Option<String>),
+    Text(Option<Vec<u8>>),
     Patch(String),
 }
 
@@ -317,7 +317,7 @@ impl Workbench {
         let encoded = self.editing.config.reading();
         let reading = cx.background_spawn(async move {
             let answer = match file {
-                None => Answer::Text(git.text(&path.join(&chosen))?),
+                None => Answer::Text(git.content(&path.join(&chosen))?),
                 Some(file) => {
                     let patches = file_patches_with(&git, &path, scope, &[file], true, encoded)?;
                     Answer::Patch(patches.concat())
@@ -348,17 +348,24 @@ impl Workbench {
         if view.read_for != ticket {
             return;
         }
-        if let Ok(Answer::Text(Some(text))) = &answer {
-            let Some(chosen) = &view.chosen else {
+        if let Ok(Answer::Text(Some(bytes))) = &answer {
+            let Some(chosen) = view.chosen.clone() else {
                 return;
             };
-            let key = (view.remote.host.clone(), view.path.join(chosen));
-            if view.tab == Tab::Files {
-                self.editing.recent.visit(Some(&key.0), &view.path, chosen);
-            }
-            view.content = Content::Editor(key.clone());
+            let key = (view.remote.host.clone(), view.path.join(&chosen));
+            let (files, path) = (view.tab == Tab::Files, view.path.clone());
             let at = view.at.take();
-            self.keep_draft_of_host(&key, text, window, cx);
+            let text = self.keep_draft_of_host(&key, bytes, window, cx);
+            if text && files {
+                self.editing.recent.visit(Some(&key.0), &path, &chosen);
+            }
+            if let Some(view) = &mut self.hosts.view {
+                view.content = if text {
+                    Content::Editor(key.clone())
+                } else {
+                    Content::Unshown
+                };
+            }
             if let (Some((line, column)), Some(draft)) = (at, self.hosts.drafts.get(&key)) {
                 let at = Position::new(line.saturating_sub(1), column.saturating_sub(1));
                 draft
@@ -593,7 +600,9 @@ impl Workbench {
                     .gap_2()
                     .child(save)
                     .children(unsaved.then(|| div().child("\u{25cf}")))
-                    .children(said),
+                    .children(said)
+                    .child(div().flex_1())
+                    .child(Self::host_encoding_button(key, draft.encoding(), cx)),
             )
             .child(
                 div().flex_1().min_h_0().child(

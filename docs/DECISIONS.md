@@ -3263,8 +3263,8 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   newline" (off) adds one at the end on every save, autosave included, to every text but a notebook.
 - The sides of a diff are read each in its own encoding. git calls UTF-16 binary, so for such a file the patch is made
   here; "Show whitespace in diffs" has no effect on it.
-- A file over SSH is shown and edited only as UTF-8, so that a save there cannot change its encoding; its diffs are
-  decoded.
+- A file over SSH is read, shown and saved as one of this machine: in its encoding, with the lines that were not
+  changed byte for byte, and with "Line endings" and "Insert final newline".
 - Letters that look like ASCII ones are framed in the editor (`editor.highlight_ambiguous_characters`, on), by the
   rules and the lists of monaco-editor, with the language of the window and the locale of the system as the languages
   the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,

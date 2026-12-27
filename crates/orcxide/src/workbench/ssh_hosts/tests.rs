@@ -956,6 +956,48 @@ fn a_file_of_a_host_is_edited_and_nothing_there_is_overwritten_unasked(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn a_file_of_a_host_keeps_its_encoding_and_every_byte_that_was_not_edited(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("encoded");
+    let file = fixture.repository.join("sjis.txt");
+    // "日本語の文章です。" and "改行も残します。" in Shift_JIS with line ends of both kinds, and 0xED40, which the
+    // encoder would spell otherwise.
+    let japanese = b"\x93\xfa\x96\x7b\x8c\xea\x82\xcc\x95\xb6\x8f\xcd\x82\xc5\x82\xb7\x81\x42";
+    let held = [
+        japanese.as_slice(),
+        b"\r\n\xed\x40\n\x89\xfc\x8d\x73\x82\xe0\x8e\x63\x82\xb5\x82\xdc\x82\xb7\x81\x42\r\nend",
+    ]
+    .concat();
+    fs::write(&file, &held).expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    open_files(&view, cx, &fixture.repository, "sjis.txt");
+    wait_until(&view, cx, |this| this.unsaved_drafts().is_some());
+    assert!(
+        view.read_with(cx, shown)
+            .expect("shown")
+            .starts_with("日本語の文章です。\n")
+    );
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.type_in_draft("zero\n", window, cx));
+    });
+    click(cx, "host-save");
+    wait_until(&view, cx, |this| this.draft_said() == Some("Saved".into()));
+    let written = [b"zero\r\n".as_slice(), &held].concat();
+    assert_eq!(fs::read(&file).expect("read"), written);
+
+    // A character that the encoding cannot hold stops the save, and the file stays.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.type_in_draft("\u{1f600}\n", window, cx));
+    });
+    click(cx, "host-save");
+    wait_until(&view, cx, |this| {
+        this.draft_said()
+            .is_some_and(|said| said.contains("Shift JIS"))
+    });
+    assert_eq!(fs::read(&file).expect("read"), written);
+}
+
+#[gpui_kit::test]
 fn changes_on_a_host_are_staged_discarded_once_agreed_committed_and_pushed(
     cx: &mut TestAppContext,
 ) {
