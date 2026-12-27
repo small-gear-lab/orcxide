@@ -10,8 +10,9 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::PopupMenu;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, TakeOver};
@@ -19,10 +20,13 @@ use orcxide_core::{BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, TakeOver};
 use super::Workbench;
 use super::sidebar::{Question, avatar};
 use super::sidebar_menu::entry;
+use crate::bot_hook::purpose;
 use crate::i18n::{tr, trf};
 
 /// The longest goal, as Orca's field takes.
 const GOAL_MAX: usize = 4_000;
+/// From how many bots on their list is filtered by name.
+const FILTER_FROM: usize = 10;
 /// A branch's kind of change, which says nothing about what a bot is for.
 const BRANCH_KINDS: [&str; 12] = [
     "fix", "feat", "feature", "chore", "refactor", "docs", "test", "perf", "build", "ci", "wip",
@@ -88,6 +92,9 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.bots.picked.clear();
+        let many = self.bots.list.len() > FILTER_FROM;
+        self.bots.hand_filter = many
+            .then(|| cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter by name…"))));
         self.ask(
             Question::HandOver(path),
             tr("e.g. get it merged by Friday"),
@@ -138,7 +145,11 @@ impl Workbench {
             ),
         };
         let picked = self.bots.picked.first();
-        let rows = self.bots.list.iter().map(|bot| {
+        let filter = self.bots.hand_filter.as_ref();
+        let query = filter.map_or_default(|input| input.read(cx).value().trim().to_lowercase());
+        let shown = self.bots.list.iter();
+        let shown = shown.filter(|bot| bot.name.to_lowercase().contains(&query));
+        let rows = shown.map(|bot| {
             let has = owner.is_some_and(|owner| owner.folder == bot.folder);
             let folder = bot.folder.clone();
             let selector = format!("hand-{folder}");
@@ -155,7 +166,15 @@ impl Workbench {
                     row.bg(cx.theme().secondary)
                 })
                 .child(avatar(bot))
-                .child(div().flex_1().min_w_0().truncate().child(bot.name.clone()))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().truncate().child(bot.name.clone()))
+                        .children(purpose(bot).map(|purpose| {
+                            div().truncate().text_xs().text_color(muted).child(purpose)
+                        })),
+                )
                 .when(has, |row| {
                     row.text_color(muted)
                         .child(div().text_xs().child(tr("Has it now")))
@@ -168,30 +187,7 @@ impl Workbench {
                         }))
                 })
         });
-        let new_path = path.to_owned();
-        let new_bot = div()
-            .id("hand-new-bot")
-            .debug_selector(|| "hand-new-bot".to_owned())
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_md()
-            .cursor_pointer()
-            .hover(|row| row.bg(cx.theme().secondary))
-            .child(Icon::new(IconName::Plus).size_4())
-            .child(
-                div().child(tr("New bot…")).child(
-                    div()
-                        .text_xs()
-                        .text_color(muted)
-                        .child(tr("Set one up for this workspace")),
-                ),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.ask_bot_for(new_path.clone(), window, cx);
-            }));
+        let new_bot = Self::hand_to_new_bot(path, cx);
         let moved = owner
             .zip(picked.and_then(|folder| self.bots.list.iter().find(|b| &b.folder == folder)))
             .map(|(owner, picked)| {
@@ -204,8 +200,8 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(trf("Hand {} to a bot", &[&take_over.name]))
             .child(div().text_xs().text_color(muted).child(agents))
+            .children(filter.map(|input| Input::new(input).small()))
             .child(new_bot)
             .child(
                 div()
@@ -221,6 +217,36 @@ impl Workbench {
                     .text_color(muted)
                     .child(tr("What should it do with this? (optional)")),
             )
+    }
+
+    /// "New bot…", the first row.
+    fn hand_to_new_bot(path: &Path, cx: &Context<Self>) -> Stateful<Div> {
+        let muted = cx.theme().muted_foreground;
+        let new_path = path.to_owned();
+        div()
+            .id("hand-new-bot")
+            .debug_selector(|| "hand-new-bot".to_owned())
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .cursor_pointer()
+            .hover(|row| row.bg(cx.theme().secondary))
+            .child(Icon::new(IconName::Plus).size_4())
+            .child(
+                div().flex_1().child(tr("New bot…")).child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(tr("Set one up for this workspace")),
+                ),
+            )
+            .child(Icon::new(IconName::ChevronRight).size_4().text_color(muted))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_bot_for(new_path.clone(), window, cx);
+            }))
     }
 
     /// The dialog of a new bot for this workspace, which takes it over once it is made.
@@ -257,35 +283,46 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let refused = if goal.chars().count() > GOAL_MAX {
-            Some(trf(
-                "A goal of at most {} characters",
-                &[&GOAL_MAX.to_string()],
-            ))
-        } else if self.bots.picked.is_empty() {
-            Some(tr("Pick a bot").to_owned())
-        } else {
-            None
+        // The button does nothing until a bot is picked.
+        let Some(folder) = self.bots.picked.first().cloned() else {
+            return;
         };
-        if let Some(refused) = refused {
+        if goal.chars().count() > GOAL_MAX {
+            let most = GOAL_MAX.to_string();
             if let Some(field) = &mut self.sidebar.field {
-                field.error = Some(refused.into());
+                field.error = Some(trf("A goal of at most {} characters", &[&most]).into());
             }
             cx.notify();
             return;
         }
-        let folder = self.bots.picked[0].clone();
         let Some(bot) = self.bots.shown().and_then(|store| store.get(&folder).ok()) else {
             return;
         };
-        let words = self.take_over_of(path).words(goal);
+        let take_over = self.take_over_of(path);
         self.close_field(window, cx);
         self.enter_workspace(Some(bot.home.clone()));
-        if self.say_to_home(&bot, &words, window, cx) {
+        // A chat of its own, which leaves the Home Chat to what it is doing.
+        if self.start_bot_chat(&bot, Some(&take_over.words(goal)), window, cx) {
+            if let Some(tab) = self.tab_mut() {
+                tab.custom_title = Some(trf("Took over {}", &[&take_over.name]));
+            }
+            self.remember();
             self.keep_handed(path, &bot.folder);
+            self.follow_bot_rows(cx);
         }
         self.refresh_side(window, cx);
         cx.notify();
+    }
+
+    /// What the dialog's button says, and whether it has a bot to hand to.
+    pub(super) fn hand_over_button(&self, path: &Path) -> (SharedString, bool) {
+        let picked = self.bots.picked.first();
+        let picked = picked.and_then(|folder| self.bots.list.iter().find(|b| &b.folder == folder));
+        let label = match picked {
+            Some(bot) if self.holder_of(path).is_some() => trf("Move to {}", &[&bot.name]).into(),
+            _ => tr("Hand over").into(),
+        };
+        (label, picked.is_some())
     }
 
     /// The words that a bot just made for a workspace is told first, in place of its greeting.

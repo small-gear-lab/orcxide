@@ -4176,5 +4176,9 @@
   "Reopen PR #{}?": "重新打开 PR #{}？",
   "This will close the pull request on GitHub.": "这将关闭 GitHub 上的 PR",
   "This will reopen the pull request on GitHub.": "这将在 GitHub 上重新打开 PR",
-  "Chat actions": "聊天操作"
+  "Chat actions": "聊天操作",
+  "Took over {}": "已接手 {}",
+  "Move to {}": "移至 {}",
+  "Filter by name…": "依名稱篩選…",
+  "From {}. It takes the workspace over when you create it.": "來自 {}。建立後它會接手該工作區。"
 }

@@ -4176,5 +4176,9 @@
   "Reopen PR #{}?": "PR #{} erneut öffnen?",
   "This will close the pull request on GitHub.": "Dadurch wird der Pull Request auf GitHub geschlossen.",
   "This will reopen the pull request on GitHub.": "Dadurch wird der Pull Request auf GitHub erneut geöffnet.",
-  "Chat actions": "Chat-Aktionen"
+  "Chat actions": "Chat-Aktionen",
+  "Took over {}": "{} übernommen",
+  "Move to {}": "Zu {} verschieben",
+  "Filter by name…": "Nach Name filtern…",
+  "From {}. It takes the workspace over when you create it.": "Von {}. Der neue Bot übernimmt den Arbeitsbereich bei seiner Erstellung."
 }

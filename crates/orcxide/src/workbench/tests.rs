@@ -11207,6 +11207,13 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
         "{told_so}"
     );
     assert_eq!(store.handed().read().expect("read")[&work], scout.folder);
+    // The bot hears of it in a chat of its own, which is not its Home Chat.
+    cx.read_entity(&view, |workbench, _| {
+        let tabs = &workbench.workspace().tabs;
+        let titled = tabs.last().and_then(|tab| tab.custom_title.as_deref());
+        assert_eq!(titled, Some("Took over fix-relay"));
+    });
+    assert_eq!(orcxide_core::HomeChat::read(&scout.home), None);
     // It is under its bot, which takes it out of its project's list.
     cx.update(|_, cx| {
         view.update(cx, |this, _| {

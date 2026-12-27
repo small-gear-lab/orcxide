@@ -4176,5 +4176,9 @@
   "Reopen PR #{}?": "PR #{} yeniden açılsın mı?",
   "This will close the pull request on GitHub.": "Bu işlem pull request'i GitHub'da kapatacak.",
   "This will reopen the pull request on GitHub.": "Bu işlem pull request'i GitHub'da yeniden açacak.",
-  "Chat actions": "Sohbet işlemleri"
+  "Chat actions": "Sohbet işlemleri",
+  "Took over {}": "{} devralındı",
+  "Move to {}": "{} botuna taşı",
+  "Filter by name…": "Ada göre filtrele…",
+  "From {}. It takes the workspace over when you create it.": "{} üzerinden. Oluşturduğunuzda çalışma alanını devralır."
 }

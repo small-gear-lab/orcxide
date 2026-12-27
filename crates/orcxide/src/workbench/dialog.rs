@@ -136,7 +136,7 @@ impl Workbench {
             return Some(modal(title, content, cx));
         }
         if let Some((title, content)) = self.question(cx) {
-            return Some(modal(title, content, cx));
+            return Some(modal(&title, content, cx));
         }
         if let Some(templates) = self.templates_view(cx) {
             return Some(templates);
@@ -173,14 +173,22 @@ impl Workbench {
     }
 
     /// The path of a repository, or the name and the agent of a new workspace.
-    fn question(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
+    fn question(&self, cx: &Context<Self>) -> Option<(SharedString, AnyElement)> {
         let field = self.sidebar.field.as_ref()?;
         let (title, confirm, project) = Self::titles(field);
+        let mut title = SharedString::from(title);
+        let mut confirm = SharedString::from(confirm);
+        let mut ready = true;
+        if let Question::HandOver(path) = &field.question {
+            let name = self.labels_of(path).1;
+            title = trf("Hand {} to a bot", &[&name]).into();
+            (confirm, ready) = self.hand_over_button(path);
+        }
         let agents = (project.is_some()
             || matches!(field.question, Question::Bot | Question::Import))
         .then(|| self.agent_choice(cx));
         let confirm = if field.waiting {
-            Self::project_words(field).1
+            Self::project_words(field).1.into()
         } else {
             confirm
         };
@@ -255,7 +263,7 @@ impl Workbench {
                     .clone()
                     .map(|error| div().text_color(cx.theme().danger).child(error)),
             )
-            .child(Self::answers(field, confirm, cx));
+            .child(Self::answers(field, confirm, ready, cx));
         Some((title, content.into_any_element()))
     }
 
@@ -317,7 +325,7 @@ impl Workbench {
     }
 
     /// The buttons under a question.
-    fn answers(field: &Field, confirm: &'static str, cx: &Context<Self>) -> Div {
+    fn answers(field: &Field, confirm: SharedString, ready: bool, cx: &Context<Self>) -> Div {
         let repository = matches!(field.question, Question::Repository);
         div()
             .flex()
@@ -337,6 +345,7 @@ impl Workbench {
             )
             .child(
                 button("confirm", confirm, true, cx)
+                    .when(!ready, |confirm| confirm.opacity(0.5))
                     .on_click(cx.listener(|this, _, window, cx| this.confirm_field(window, cx))),
             )
     }
@@ -505,6 +514,14 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_1()
+                // Where a bot made from "Hand to bot" comes from.
+                .children(self.bots.hand_over.as_ref().map(|(path, _)| {
+                    let said = "From {}. It takes the workspace over when you create it.";
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(trf(said, &[&self.labels_of(path).1]))
+                }))
                 .children(self.nudge_line(cx))
                 .children(self.free_name_offer(cx))
                 .child(self.template_choice(cx))

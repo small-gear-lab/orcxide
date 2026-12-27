@@ -4176,5 +4176,9 @@
   "Reopen PR #{}?": "PR #{}을(를) 다시 여시겠습니까?",
   "This will close the pull request on GitHub.": "계속하면 GitHub의 PR이 닫힙니다.",
   "This will reopen the pull request on GitHub.": "계속하면 GitHub에서 PR이 다시 열립니다.",
-  "Chat actions": "채팅 작업"
+  "Chat actions": "채팅 작업",
+  "Took over {}": "{} 인계받음",
+  "Move to {}": "{}(으)로 이동",
+  "Filter by name…": "이름으로 필터…",
+  "From {}. It takes the workspace over when you create it.": "{}에서. 만들면 봇이 작업 공간을 인계받습니다."
 }

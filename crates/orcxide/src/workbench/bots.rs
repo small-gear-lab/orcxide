@@ -74,6 +74,8 @@ pub(super) struct Roster {
     pub(super) permissions: Option<Permissions>,
     /// The workspace that the bot being made takes over, and what it should do with it.
     pub(super) hand_over: Option<(std::path::PathBuf, String)>,
+    /// The filter of the bots in "Hand to bot", when they are many.
+    pub(super) hand_filter: Option<Entity<gpui_kit::component::input::InputState>>,
     /// The chats and workers listed under each bot, by folder.
     pub(super) trees: HashMap<String, Vec<super::bot_tree::ChatRow>>,
     /// The chats whose workers are listed, how often "Show more" was pressed for each, and the bots whose older
@@ -166,6 +168,7 @@ impl Default for Roster {
             active_lines: std::collections::HashMap::new(),
             renaming: None,
             hand_over: None,
+            hand_filter: None,
             items: Vec::new(),
             linked: HashMap::new(),
             reading_facts: false,

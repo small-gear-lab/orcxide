@@ -4175,5 +4175,9 @@
   "Reopen PR #{}?": "PR #{} を再度開きますか？",
   "This will close the pull request on GitHub.": "これにより、GitHub 上の PR が閉じられます。",
   "This will reopen the pull request on GitHub.": "これにより、GitHub 上の PR が再オープンされます。",
-  "Chat actions": "チャットの操作"
+  "Chat actions": "チャットの操作",
+  "Took over {}": "{} を引き継ぎました",
+  "Move to {}": "{} に移動",
+  "Filter by name…": "名前で絞り込む…",
+  "From {}. It takes the workspace over when you create it.": "作成すると、新規ボットがワークスペース「{}」を引き継ぎます。"
 }

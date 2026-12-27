@@ -4176,5 +4176,9 @@
   "Reopen PR #{}?": "Снова открыть PR #{}?",
   "This will close the pull request on GitHub.": "Пул-реквест на GitHub будет закрыт.",
   "This will reopen the pull request on GitHub.": "Пул-реквест на GitHub будет открыт снова.",
-  "Chat actions": "Действия с чатом"
+  "Chat actions": "Действия с чатом",
+  "Took over {}": "Принял {}",
+  "Move to {}": "Переместить к {}",
+  "Filter by name…": "Фильтр по имени…",
+  "From {}. It takes the workspace over when you create it.": "Из {}. Бот примет рабочее пространство, когда вы его создадите."
 }
