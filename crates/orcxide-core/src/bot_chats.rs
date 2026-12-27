@@ -1,10 +1,13 @@
-//! What the user did to the chats of a bot: the names given to them and those taken off its list. The chats themselves
-//! are the records of the agents, which are not touched.
+//! What the user did to the chats of a bot: the names given to them, those closed and those deleted. The chats
+//! themselves are the records of the agents, which are not touched.
+//!
+//! Deleting a chat for good follows Orca: src/main/native-chat/chat-deletion/deleted-chats.ts and
+//! orca-chat-delete.ts at 544803b9c. Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +20,8 @@ const NAME: usize = 200;
 pub struct ChatNotes {
     /// Of those that are no longer listed.
     removed: BTreeSet<String>,
+    /// Of those that were deleted: nothing lists or continues them again.
+    deleted: BTreeSet<String>,
     /// A table: it is written after the plain values.
     names: BTreeMap<String, String>,
 }
@@ -60,15 +65,16 @@ impl ChatNotes {
         })
     }
 
-    /// Take the chat `id` off the list.
+    /// Delete the chat `id` for good: the lists of the bot and the session history leave it out from then on.
     ///
     /// # Errors
     ///
     /// When the notes cannot be read or written.
-    pub fn remove(home: &Path, id: &str) -> io::Result<()> {
+    pub fn delete(home: &Path, id: &str) -> io::Result<()> {
         Self::change(home, |notes| {
             notes.names.remove(id);
-            notes.removed.insert(id.to_owned());
+            notes.removed.remove(id);
+            notes.deleted.insert(id.to_owned());
         })
     }
 
@@ -89,7 +95,8 @@ impl ChatNotes {
     ///
     /// When the notes cannot be read or written.
     pub fn reopen(home: &Path, id: &str) -> io::Result<()> {
-        if !Self::read(home)?.removed(id) {
+        let notes = Self::read(home)?;
+        if !notes.removed.contains(id) {
             return Ok(());
         }
         Self::change(home, |notes| {
@@ -102,9 +109,28 @@ impl ChatNotes {
         self.names.get(id).map(String::as_str)
     }
 
+    /// Whether the bot no longer lists the chat `id`: it was closed or deleted.
     #[must_use]
     pub fn removed(&self, id: &str) -> bool {
-        self.removed.contains(id)
+        self.removed.contains(id) || self.deleted.contains(id)
+    }
+}
+
+/// The deleted chats of the bot homes that conversations ran in, each read once.
+#[derive(Default)]
+pub struct Deleted(HashMap<PathBuf, BTreeSet<String>>);
+
+impl Deleted {
+    /// Whether the conversation `id` that ran in `directory` was deleted there.
+    pub fn has(&mut self, directory: Option<&Path>, id: &str) -> bool {
+        let Some(directory) = directory else {
+            return false;
+        };
+        if !self.0.contains_key(directory) {
+            let notes = ChatNotes::read(directory).unwrap_or_default();
+            self.0.insert(directory.to_owned(), notes.deleted);
+        }
+        self.0[directory].contains(id)
     }
 }
 
@@ -119,7 +145,7 @@ mod tests {
         assert_eq!(ChatNotes::read(&home).expect("none"), ChatNotes::default());
         ChatNotes::rename(&home, "a", "  Triage  ").expect("named");
         ChatNotes::rename(&home, "b", "Other").expect("named");
-        ChatNotes::remove(&home, "b").expect("removed");
+        ChatNotes::delete(&home, "b").expect("deleted");
         let notes = ChatNotes::read(&home).expect("read");
         assert_eq!((notes.name("a"), notes.name("b")), (Some("Triage"), None));
         assert!(notes.removed("b") && !notes.removed("a"));
@@ -131,6 +157,12 @@ mod tests {
             (notes.removed("a"), notes.name("a")),
             (false, Some("Triage"))
         );
+        // What is deleted stays deleted.
+        ChatNotes::reopen(&home, "b").expect("nothing to reopen");
+        assert!(ChatNotes::read(&home).expect("read").removed("b"));
+        let mut deleted = Deleted::default();
+        assert!(deleted.has(Some(&home), "b"));
+        assert!(!deleted.has(Some(&home), "a") && !deleted.has(None, "b"));
         ChatNotes::rename(&home, "a", " ").expect("unnamed");
         assert_eq!(ChatNotes::read(&home).expect("read").name("a"), None);
         // What cannot be read is not written over.

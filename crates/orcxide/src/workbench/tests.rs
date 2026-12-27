@@ -6930,7 +6930,7 @@ fn what_is_searched_in_a_file_is_replaced_and_not_over_what_changed_on_disk(
 }
 
 #[gpui_kit::test]
-fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppContext) {
+fn a_chat_of_a_bot_is_named_and_deleted_for_good_once_agreed(cx: &mut TestAppContext) {
     let (view, cx, root) = in_the_home_of_scout("bot-chat-names", cx);
     let project = root.join("sessions/claude/projects/p");
     std::fs::create_dir_all(&project).expect("directory");
@@ -6953,6 +6953,25 @@ fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppC
     let notes = || orcxide_core::ChatNotes::read(&home).expect("notes");
     assert_eq!(notes().name("of-scout"), Some("Triage"));
 
+    // The Home Chat in use is not offered for deletion: the menu ends with Rename.
+    let kept = orcxide_core::HomeChat {
+        agent: "claude".into(),
+        tab: None,
+        session: Some("of-scout".into()),
+    };
+    let before = orcxide_core::HomeChat::read(&home);
+    kept.write(&home).expect("written");
+    cx.update(|window, _| window.refresh());
+    menu_of("bot-chat-1", "down down down enter", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(asked(&view, cx), None);
+    match before {
+        Some(before) => before.write(&home).expect("written"),
+        None => std::fs::remove_file(home.join(".home-chat.toml")).unwrap_or_default(),
+    }
+    cx.update(|window, _| window.refresh());
+
     menu_of("bot-chat-1", "down down down enter", cx);
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -6966,12 +6985,14 @@ fn a_chat_of_a_bot_is_named_and_taken_off_the_list_once_agreed(cx: &mut TestAppC
     // The record of the agent stays.
     assert!(record.is_file());
     assert_eq!(shape(&view, cx).0, [1]);
-    // The command line asks for it again: it is continued in a tab.
+    // It is gone for good: the history does not list it, and asking for it again continues nothing.
+    let roots = orcxide_core::Roots::under(&root.join("sessions"));
+    assert_eq!(orcxide_core::sessions(&roots, 10, None), []);
     view.update_in(cx, |this, window, cx| {
         this.show_bot_chat(home.clone(), "of-scout", window, cx);
     });
     cx.run_until_parked();
-    assert_eq!(shape(&view, cx).0, [1, 1]);
+    assert_eq!(shape(&view, cx).0, [1]);
     let _ = std::fs::remove_dir_all(&root);
 }
 

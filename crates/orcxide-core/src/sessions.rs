@@ -49,6 +49,7 @@ use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
 
+use crate::bot_chats::Deleted;
 use cache::{Cache, Known, Stamp};
 
 /// How much of a conversation is kept for searching, in bytes.
@@ -846,11 +847,13 @@ pub fn sessions_where(
     let mut known = cache.map_or_default(Cache::read);
     known.forget_rows(&databases, files.iter().map(|c| c.file.as_path()));
     let mut found = Vec::new();
+    let mut deleted = Deleted::default();
     // In batches, newest first, until there are enough: some files hold nothing the user said.
     for batch in files.chunks(limit.max(1)) {
         found.extend(
             listed(batch, &mut known, workers)
                 .into_iter()
+                .filter(|s| !deleted.has(s.directory.as_deref(), &s.id))
                 .filter(&wanted),
         );
         if found.len() >= limit {

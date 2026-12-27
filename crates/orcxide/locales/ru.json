@@ -1187,7 +1187,6 @@
   "That image can’t be read. Try PNG or JPEG.": "Не удаётся прочитать изображение. Попробуйте PNG или JPEG.",
   "Delete chat": "Удалить чат",
   "Delete this chat?": "Удалить этот чат?",
-  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Он убирается из чатов {} и не может быть туда возвращён. Записи агента остаются на этом компьютере.",
   "Unread": "Непрочитанные",
   "Search bots": "Поиск ботов",
   "No matches": "Ничего не найдено",
@@ -4408,5 +4407,7 @@
   "Timer": "Таймер",
   "Violet": "Фиалковый",
   "Workspace board settings": "Настройки доски рабочих пространств",
-  "Zinc": "Цинковый"
+  "Zinc": "Цинковый",
+  "A group room’s chat can’t be deleted": "Чат групповой комнаты нельзя удалить",
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Чат удаляется: он больше не показывается в чатах бота {} и в истории сессий, и вернуть его нельзя. Записи агента остаются на этом компьютере."
 }

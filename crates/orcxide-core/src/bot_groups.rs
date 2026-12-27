@@ -185,6 +185,18 @@ impl Group {
         self.members.iter().find(|m| m.bot == bot)
     }
 
+    /// Whether a room of this group goes on in the conversation `session`.
+    #[must_use]
+    pub fn uses_session(&self, session: &str) -> bool {
+        let is = |m: &Member| {
+            let told = m.chat.as_ref().map(|chat| chat.with_extension("session"));
+            told.and_then(|file| std::fs::read_to_string(file).ok())
+                .is_some_and(|told| told.trim() == session)
+        };
+        self.rooms()
+            .any(|room| self.members_in(room).iter().any(is))
+    }
+
     /// Whether a chat is or was one of this group, in any of its rooms.
     #[must_use]
     pub fn has_chat(&self, chat: &std::path::Path) -> bool {

@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use std::thread;
 
 use super::{Candidate, Roots, candidates, read, reading_of};
+use crate::bot_chats::Deleted;
 
 /// The most hits of one page, and how many there are unless said otherwise.
 pub const CONVERSATION_HITS_MOST: usize = 100;
@@ -169,6 +170,8 @@ pub fn search_conversations(places: &[Roots], sought: &ConversationSought) -> Ve
         }
         hits
     });
+    let mut deleted = Deleted::default();
+    hits.retain(|hit| !deleted.has(hit.directory.as_deref(), &hit.id));
     hits.sort_by(|a, b| {
         let newest = (b.modified, b.agent, &b.id).cmp(&(a.modified, a.agent, &a.id));
         match sought.order {

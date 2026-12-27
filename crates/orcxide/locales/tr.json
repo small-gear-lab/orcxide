@@ -1187,7 +1187,6 @@
   "That image can’t be read. Try PNG or JPEG.": "Görüntü okunamıyor. PNG veya JPEG deneyin.",
   "Delete chat": "Sohbeti sil",
   "Delete this chat?": "Bu sohbet silinsin mi?",
-  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{} sohbetlerinden çıkarılır ve oraya geri getirilemez. Ajanın kaydı bu bilgisayarda kalır.",
   "Unread": "Okunmadı",
   "Search bots": "Bots’ta ara",
   "No matches": "Eşleşme yok",
@@ -4408,5 +4407,7 @@
   "Timer": "Zamanlayıcı",
   "Violet": "Menekşe",
   "Workspace board settings": "Çalışma alanı panosu ayarları",
-  "Zinc": "Çinko Grisi"
+  "Zinc": "Çinko Grisi",
+  "A group room’s chat can’t be deleted": "Grup odasının sohbeti silinemez",
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Silinir: {} botunun sohbetleri ve oturum geçmişi artık onu listelemez ve geri getirilemez. Ajanın kaydettikleri bu bilgisayarda kalır."
 }

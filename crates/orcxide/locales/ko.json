@@ -1187,7 +1187,6 @@
   "That image can’t be read. Try PNG or JPEG.": "이미지를 읽을 수 없습니다. PNG 또는 JPEG를 사용하세요.",
   "Delete chat": "채팅 삭제",
   "Delete this chat?": "이 채팅을 삭제할까요?",
-  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "{}의 채팅에서 빠지며 다시 되돌릴 수 없습니다. 에이전트의 기록은 이 컴퓨터에 남습니다.",
   "Unread": "읽지 않음",
   "Search bots": "봇 검색",
   "No matches": "일치하는 항목 없음",
@@ -4408,5 +4407,7 @@
   "Timer": "타이머",
   "Violet": "보라색",
   "Workspace board settings": "워크스페이스 보드 설정",
-  "Zinc": "징크"
+  "Zinc": "징크",
+  "A group room’s chat can’t be deleted": "그룹 룸의 채팅은 삭제할 수 없습니다",
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "삭제됩니다. {}의 채팅 목록과 세션 기록에 더 이상 표시되지 않으며 되돌릴 수 없습니다. 에이전트가 기록한 내용은 이 컴퓨터에 남습니다."
 }

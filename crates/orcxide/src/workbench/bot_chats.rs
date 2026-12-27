@@ -22,14 +22,16 @@ use super::sidebar_menu::entry;
 use crate::i18n::{tr, trf};
 use crate::status::session_file;
 
-pub(super) const TAKEN_OFF: &str = "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.";
+pub(super) const DELETED: &str = "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.";
 
 impl Workbench {
-    /// The row of a chat with its menu; one that has said nothing has no record to name or delete.
+    /// The row of a chat with its menu; one that has said nothing has no record to name or delete. As in Orca, the
+    /// Home Chat in use is not offered for deletion.
     pub(super) fn with_chat_menu(
         row: Stateful<Div>,
         id: Option<String>,
         tab: Option<usize>,
+        home: bool,
         cx: &Context<Self>,
     ) -> AnyElement {
         let Some(id) = id else {
@@ -49,7 +51,11 @@ impl Workbench {
             let delete = entry(&workbench, "Delete chat", move |this, window, cx| {
                 this.ask_chat_deletion(&gone, window, cx);
             });
-            menu.item(open).item(rename).separator().item(delete)
+            let menu = menu.item(open).item(rename);
+            if home {
+                return menu;
+            }
+            menu.separator().item(delete)
         })
         .into_any_element()
     }
@@ -172,8 +178,22 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Whether a group room still talks in the chat `id`, which is then not deleted; says so.
+    pub(super) fn kept_for_a_room(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        let kept = self.bots.groups.iter().any(|group| group.uses_session(id));
+        if kept {
+            self.sidebar
+                .report(tr("A group room’s chat can’t be deleted").to_owned());
+            cx.notify();
+        }
+        kept
+    }
+
     /// Ask before a chat is deleted: what goes, what stays and what would be stopped.
     fn ask_chat_deletion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.kept_for_a_room(id, cx) {
+            return;
+        }
         let Some(bot) = self.bot_here().cloned() else {
             return;
         };
@@ -183,7 +203,7 @@ impl Workbench {
         let notes = ChatNotes::read(&bot.home).unwrap_or_default();
         let mut lines = vec![
             Line::Heading(chat_title(Some(&session), &notes, &bot.home)),
-            Line::Text(trf(TAKEN_OFF, &[&bot.name])),
+            Line::Text(trf(DELETED, &[&bot.name])),
         ];
         let panes = self
             .chat_tab(id)
@@ -210,7 +230,7 @@ impl Workbench {
         let panes = self
             .chat_tab(id)
             .map_or_default(|at| self.workspace().tabs[at].layout.panes());
-        let removed = ChatNotes::remove(&home, id);
+        let removed = ChatNotes::delete(&home, id);
         match removed {
             Ok(()) => {
                 self.close_panes(&panes, window, cx);

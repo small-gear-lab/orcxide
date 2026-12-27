@@ -1187,7 +1187,6 @@
   "That image can’t be read. Try PNG or JPEG.": "無法讀取該圖片。請嘗試 PNG 或 JPEG。",
   "Delete chat": "刪除聊天",
   "Delete this chat?": "要刪除此聊天嗎？",
-  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "它將從 {} 的聊天中移除，且無法在那裡復原。代理的紀錄仍保留在本機。",
   "Unread": "未讀",
   "Search bots": "搜尋 bots",
   "No matches": "沒有符合項目",
@@ -4408,5 +4407,7 @@
   "Timer": "計時器",
   "Violet": "紫羅蘭",
   "Workspace board settings": "工作區看板設定",
-  "Zinc": "鋅灰"
+  "Zinc": "鋅灰",
+  "A group room’s chat can’t be deleted": "無法刪除群組聊天室的聊天",
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "將被刪除：{} 的聊天清單和工作階段歷史記錄中不再顯示它，且無法復原。代理程式記錄的內容仍保留在此電腦上。"
 }

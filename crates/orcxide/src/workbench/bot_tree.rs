@@ -19,7 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{AGENTS, Bot, ChatNotes, HomeChat, WorkerPart};
 
-use super::bot_chats::TAKEN_OFF;
+use super::bot_chats::DELETED;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::project_icon::project_badge;
 use super::sidebar::badge_of;
@@ -595,6 +595,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let session = gone.session.as_deref();
+        if session.is_some_and(|id| self.kept_for_a_room(id, cx)) {
+            return;
+        }
         if !self.prefs.confirmations.chats {
             self.delete_tree_chat(gone, window, cx);
             return;
@@ -604,7 +608,7 @@ impl Workbench {
         };
         let mut lines = vec![
             Line::Heading(gone.name.clone()),
-            Line::Text(trf(TAKEN_OFF, &[&bot.name])),
+            Line::Text(trf(DELETED, &[&bot.name])),
         ];
         let panes = self.panes_of_status(gone.tab.as_deref());
         lines.extend(listed(
@@ -637,7 +641,7 @@ impl Workbench {
         let kept = gone
             .session
             .as_deref()
-            .map(|id| ChatNotes::remove(&home, id));
+            .map(|id| ChatNotes::delete(&home, id));
         if let Some(Err(error)) = kept {
             self.sidebar.report(format!("chats.toml: {error}"));
             return;

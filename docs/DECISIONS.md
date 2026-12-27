@@ -900,10 +900,12 @@ preamble again. So an agent whose sessions orcxide does not read lists nothing, 
 `--cwd` are not listed once they are closed, and Orca's home chat and its workers under a chat are missing.
 
 A right click on a recorded chat offers Open, Rename and Delete chat; Orca has Open and Delete chat there and takes a
-chat's name from its tab. Orca deletes its own record of the chat. orcxide has none but the agent's, which other tools
-read too, so deleting takes the chat off the bot's list, closes its terminal after naming what runs there, and leaves
-the record; the question says so. Names and what was taken off are in `chats.toml` of the home. An open chat whose
-agent wanted the user unseen is marked; a closed one is not, as nothing says what was seen of it.
+chat's name from its tab. As in Orca, Delete chat is for good: the chat leaves the bot, the session history and the
+search of past conversations, and nothing lists or continues it again, while the agent's own record stays on disk. The
+ids are in `chats.toml` of the home, and reading the sessions leaves out those of a conversation that ran there. The
+question names what goes, closes its terminal after naming what runs there, and can be turned off. The Home Chat in use
+is not offered, and the chat of a group room is refused, both as in Orca. Names and closed chats are in the same file.
+An open chat whose agent wanted the user unseen is marked; a closed one is not, as nothing says what was seen of it.
 
 ## Bots: memory in the window (#328)
 
@@ -2796,8 +2798,8 @@ being asked for, only github.com has one, and the letters are not suggested.
 
 - A chat of a bot is a record of its agent whose directory is the home of the bot, as the window lists them. There is
   no Home Chat, so `bot new-chat` is not there.
-- `chats close` takes a chat off the list, as *Delete chat* does, and keeps its name so that `chats open` brings it
-  back. A program in its terminal goes on: the command line cannot tell which tab of the window holds which chat, so
+- `chats close` takes a chat off the list and keeps its name so that `chats open` brings it back; unlike *Delete
+  chat* it can be undone. A program in its terminal goes on: the command line cannot tell which tab of the window holds which chat, so
   only the chat it is given in is refused.
 - `chats open` asks the open window, which shows the tab of the chat or continues the conversation in one.
 - `bot set` replaces or clears a saved model only with `--force`. orcxide keeps no reasoning effort.

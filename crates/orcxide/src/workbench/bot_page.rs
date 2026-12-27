@@ -794,6 +794,8 @@ impl Workbench {
                     this.resume_session(account.as_deref(), session, window, cx);
                 }
             }));
-        Self::with_chat_menu(row, chat.found.map(|(_, s)| s.id.clone()), tab, cx)
+        let id = chat.found.map(|(_, s)| s.id.clone());
+        let in_use = id.is_some() && id == home;
+        Self::with_chat_menu(row, id, tab, in_use, cx)
     }
 }

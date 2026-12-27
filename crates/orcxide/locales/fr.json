@@ -1187,7 +1187,6 @@
   "That image can’t be read. Try PNG or JPEG.": "Impossible de lire l’image. Essayez PNG ou JPEG.",
   "Delete chat": "Supprimer le chat",
   "Delete this chat?": "Supprimer ce chat ?",
-  "It is taken off the chats of {}, and can’t be brought back there. What the agent recorded stays on this computer.": "Il est retiré des chats de {} et ne peut pas y être rétabli. L’enregistrement de l’agent reste sur cet ordinateur.",
   "Unread": "Non lu",
   "Search bots": "Rechercher des bots",
   "No matches": "Aucun résultat",
@@ -4408,5 +4407,7 @@
   "Timer": "Minuteur",
   "Violet": "Violet",
   "Workspace board settings": "Paramètres du tableau des espaces de travail",
-  "Zinc": "Zinc"
+  "Zinc": "Zinc",
+  "A group room’s chat can’t be deleted": "Le chat d'un salon de groupe ne peut pas être supprimé",
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Elle est supprimée : les discussions de {} et l’historique des sessions ne la répertorient plus, et elle ne peut pas être rétablie. Ce que l’agent a enregistré reste sur cet ordinateur."
 }
