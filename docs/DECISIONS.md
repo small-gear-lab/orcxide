@@ -709,7 +709,8 @@ out. Grouped by project, the sidebar lists the projects of a group together unde
 has "Rename group" and "Delete group"; deleting asks first, and the projects stay. A group is kept as what its projects
 say (`group` in their settings in the registry), so one without projects is gone. Missing: groups within groups, "Remove
 contained projects" when a group is deleted, "Refresh projects", dragging groups and projects into them, and groups
-for projects of hosts. An older daemon forgets the group.
+for projects of hosts. An older daemon reads a change without the group, or without the parent of a workspace, and
+says it made it: the list is read back, and the user is told to end that daemon.
 
 ## Sections of the sidebar (#634)
 

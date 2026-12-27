@@ -4618,5 +4618,6 @@
   "{} messages": "메시지 {}개",
   "Open workspace": "워크스페이스 열기",
   "Workspace is no longer available.": "워크스페이스를 더 이상 사용할 수 없습니다.",
-  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup은 실행할 때마다 새 worktree를 만드는 자동화에만 적용되는데, 이 자동화는 기존 worktree에서 실행됩니다. --workspace-mode new-per-run을 지정하거나 --setup을 빼세요."
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup은 실행할 때마다 새 worktree를 만드는 자동화에만 적용되는데, 이 자동화는 기존 worktree에서 실행됩니다. --workspace-mode new-per-run을 지정하거나 --setup을 빼세요.",
+  "The daemon that is running is older than this program and did not keep this. `orcxide daemon stop` ends it and its sessions; the next one keeps it.": "실행 중인 데몬이 이 프로그램보다 오래되어 저장하지 않았습니다. `orcxide daemon stop`은 데몬과 세션을 종료하며, 다음 데몬은 저장합니다."
 }

@@ -4618,5 +4618,6 @@
   "{} messages": "{} messages",
   "Open workspace": "Ouvrir l’espace de travail",
   "Workspace is no longer available.": "L’espace de travail n’est plus disponible.",
-  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup ne s’applique qu’aux automatisations qui créent un nouveau worktree à chaque exécution, mais celle-ci s’exécute dans un worktree existant. Passez --workspace-mode new-per-run ou omettez --setup."
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup ne s’applique qu’aux automatisations qui créent un nouveau worktree à chaque exécution, mais celle-ci s’exécute dans un worktree existant. Passez --workspace-mode new-per-run ou omettez --setup.",
+  "The daemon that is running is older than this program and did not keep this. `orcxide daemon stop` ends it and its sessions; the next one keeps it.": "Le démon en cours d’exécution est plus ancien que ce programme et ne l’a pas conservé. `orcxide daemon stop` l’arrête ainsi que ses sessions ; le suivant le conservera."
 }

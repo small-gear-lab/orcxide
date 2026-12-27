@@ -4617,5 +4617,6 @@
   "{} messages": "{} 件のメッセージ",
   "Open workspace": "ワークスペースを開く",
   "Workspace is no longer available.": "ワークスペースは利用できなくなりました。",
-  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup は実行のたびに新しい worktree を作る自動化にだけ使えるけれど、これは既存の worktree で実行されます。--workspace-mode new-per-run を指定するか、--setup を外してください。"
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup は実行のたびに新しい worktree を作る自動化にだけ使えるけれど、これは既存の worktree で実行されます。--workspace-mode new-per-run を指定するか、--setup を外してください。",
+  "The daemon that is running is older than this program and did not keep this. `orcxide daemon stop` ends it and its sessions; the next one keeps it.": "実行中のデーモンがこのプログラムより古いため、保存されませんでした。`orcxide daemon stop` でデーモンとそのセッションを終了すると、次に起動するデーモンは保存します。"
 }

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use orcxide_core::{Hooks, Project};
+use orcxide_core::{Hooks, Project, ProjectGroup};
 use orcxide_protocol::{
     ClientMessage, ConnectError, Frame, Lost, RuntimeDirectory, ScreenWipe, ServerMessage,
     SessionId, SessionInfo, TerminalSize, connect, read_frame, write_frame,
@@ -35,6 +35,48 @@ impl std::fmt::Display for LostSession {
 }
 
 impl std::error::Error for LostSession {}
+
+/// Said when the daemon did not keep what it was told.
+pub const FORGOTTEN: &str = "The daemon that is running is older than this program and did not keep this. `orcxide daemon stop` ends it and its sessions; the next one keeps it.";
+
+/// What a change asks to be kept that the first daemons did not know of.
+enum Wanted {
+    Parent(PathBuf, PathBuf),
+    Group(PathBuf, ProjectGroup),
+}
+
+impl Wanted {
+    fn of(message: &ClientMessage) -> Option<Self> {
+        match message {
+            ClientMessage::SetDetails { path, details, .. } => {
+                let parent = details.parent.clone()?;
+                Some(Self::Parent(path.clone(), parent))
+            }
+            ClientMessage::ConfigureRepository {
+                repository,
+                settings,
+                ..
+            } => {
+                let group = settings.group.clone()?;
+                Some(Self::Group(repository.clone(), group))
+            }
+            _ => None,
+        }
+    }
+
+    fn kept(&self, projects: &[Project]) -> bool {
+        match self {
+            Self::Parent(path, parent) => projects
+                .iter()
+                .filter_map(|project| project.details.get(path))
+                .any(|details| details.parent.as_ref() == Some(parent)),
+            Self::Group(repository, group) => projects.iter().any(|project| {
+                project.repository.path == *repository
+                    && project.repository.settings.group.as_ref() == Some(group)
+            }),
+        }
+    }
+}
 
 /// What waits for an answer.
 enum Pending {
@@ -280,8 +322,21 @@ impl Client {
 
     /// Ask for a change to the repositories, and say what it was about.
     pub fn change(&self, message: impl FnOnce(u64) -> ClientMessage) -> Result<PathBuf, String> {
-        self.ask(CHANGE, Pending::Change, message)
-            .map_err(|error| error.to_string())?
+        let mut wanted = None;
+        let path = self
+            .ask(CHANGE, Pending::Change, |request| {
+                let message = message(request);
+                wanted = Wanted::of(&message);
+                message
+            })
+            .map_err(|error| error.to_string())??;
+        // A daemon that is older than a field reads the message without it and says that all went well.
+        if let Some(wanted) = wanted
+            && !wanted.kept(&self.projects().map_err(|error| error.to_string())?)
+        {
+            return Err(tr(FORGOTTEN).to_owned());
+        }
+        Ok(path)
     }
 
     pub fn hooks(&self, repository: PathBuf, path: PathBuf) -> Result<Hooks, String> {
@@ -448,3 +503,6 @@ fn refused(pending: Option<Pending>, reason: String, lost: Option<Lost>) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod tests;

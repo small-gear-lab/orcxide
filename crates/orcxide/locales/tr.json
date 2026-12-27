@@ -4618,5 +4618,6 @@
   "{} messages": "{} ileti",
   "Open workspace": "Çalışma alanını aç",
   "Workspace is no longer available.": "Çalışma alanı artık kullanılamıyor.",
-  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup yalnızca her çalıştırmada yeni bir worktree oluşturan otomasyonlar için geçerlidir, bu ise var olan bir worktree’de çalışıyor. --workspace-mode new-per-run verin ya da --setup’ı çıkarın."
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup yalnızca her çalıştırmada yeni bir worktree oluşturan otomasyonlar için geçerlidir, bu ise var olan bir worktree’de çalışıyor. --workspace-mode new-per-run verin ya da --setup’ı çıkarın.",
+  "The daemon that is running is older than this program and did not keep this. `orcxide daemon stop` ends it and its sessions; the next one keeps it.": "Çalışan arka plan hizmeti bu programdan eski olduğu için bunu saklamadı. `orcxide daemon stop` onu ve oturumlarını sonlandırır; sonraki saklar."
 }
