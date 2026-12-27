@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{Project, Scope, changed_files};
+use orcxide_core::{Project, Scope, TaskFolder, changed_files};
 use serde_json::json;
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, worktree_path};
@@ -67,9 +67,21 @@ fn worktree_of(call: &Call, projects: &[Project]) -> Result<Option<PathBuf>, Fai
     Ok(projects
         .iter()
         .flat_map(|project| project.worktrees.iter())
-        .filter(|worktree| here.starts_with(&worktree.path))
-        .max_by_key(|worktree| worktree.path.as_os_str().len())
-        .map(|worktree| worktree.path.clone()))
+        .map(|worktree| (root_of(projects, &worktree.path), &worktree.path))
+        .filter(|(root, _)| here.starts_with(root))
+        .max_by_key(|(root, _)| root.as_os_str().len())
+        .map(|(_, path)| path.clone()))
+}
+
+fn task_folder<'a>(projects: &'a [Project], workspace: &Path) -> Option<&'a TaskFolder> {
+    let mut folders = projects.iter().map(|project| &project.task_folders);
+    folders.find_map(|folders| folders.get(workspace))
+}
+
+/// The directory that the paths of the workspace start at.
+fn root_of(projects: &[Project], workspace: &Path) -> PathBuf {
+    let folder = task_folder(projects, workspace);
+    folder.map_or_else(|| workspace.to_owned(), |folder| folder.root.clone())
 }
 
 /// The file that `path` names, which is inside `worktree` when there is one.
@@ -103,7 +115,8 @@ fn open(call: &Call, projects: &[Project], socket: &Path) -> Result<Reply, Failu
     }
     let number = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
     let workspace = worktree_of(call, projects)?;
-    let file = file_in(call.here, workspace.as_deref(), path)?;
+    let root = workspace.as_deref().map(|path| root_of(projects, path));
+    let file = file_in(call.here, root.as_deref(), path)?;
     let focus = call.has("focus");
     let asked = Asked::Open {
         workspace: workspace.clone(),
@@ -131,9 +144,16 @@ fn diff(call: &Call, projects: &[Project], socket: &Path) -> Result<Reply, Failu
             .map_err(Failure::runtime)?
             .join(path)
     } else {
-        workspace.join(path)
+        root_of(projects, &workspace).join(path)
     };
     let file = resolved(&file);
+    // In a task folder, the changes are those of the repository that holds the file.
+    let workspace = task_folder(projects, &workspace)
+        .and_then(|folder| {
+            let mut repositories = folder.repositories();
+            repositories.find(|member| file.starts_with(&member.checkout))
+        })
+        .map_or(workspace, |member| member.checkout.clone());
     let within = file
         .strip_prefix(&workspace)
         .ok()

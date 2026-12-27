@@ -126,6 +126,16 @@ impl MemberChoice {
 }
 
 impl Workbench {
+    /// The workspace whose task folder has `checkout` as another of its repositories.
+    pub(super) fn task_folder_of_checkout(&self, checkout: &Path) -> Option<PathBuf> {
+        let mut folders = self.sidebar.projects.iter().flat_map(|p| &p.task_folders);
+        folders.find_map(|(workspace, folder)| {
+            let other = workspace != checkout;
+            let mut repositories = folder.repositories();
+            (other && repositories.any(|m| m.checkout == checkout)).then(|| workspace.clone())
+        })
+    }
+
     /// The task folder that the workspace at `path` is.
     pub(super) fn task_folder(&self, path: &Path) -> Option<&TaskFolder> {
         let mut projects = self.sidebar.projects.iter();

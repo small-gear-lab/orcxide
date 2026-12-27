@@ -20,7 +20,13 @@ fn call(here: &Path, force: bool) -> Call<'_> {
 
 /// For `worktree remove DIRECTORY`. Gives the files that go with the worktree.
 pub fn remove_worktree(here: &Path, force: bool, path: &Path) -> Result<Vec<String>, String> {
-    worktree::keep_worktree(&call(here, force), path).map_err(super::Failure::told)
+    let folder = crate::cli::repositories().ok().and_then(|repositories| {
+        let projects = repositories.list().into_iter();
+        projects
+            .into_iter()
+            .find_map(|mut p| p.task_folders.remove(path))
+    });
+    worktree::keep_worktree(&call(here, force), path, folder.as_ref()).map_err(super::Failure::told)
 }
 
 /// For `worktree set` without `--worktree`. Gives what is written over.

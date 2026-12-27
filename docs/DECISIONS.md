@@ -769,6 +769,11 @@ that the import of a folder made remembers the folder, and "Upgrade to Multi-Rep
 groups made before that was kept cannot be told from hand-made ones and are not offered. Orca shows the banner of the
 upgrade in the settings of the group; orcxide has no such page and shows it over the projects in the settings.
 
+On the command line, `worktree create --member` takes the repositories by name, path or `id:<path>`; orcxide has no
+`--project`, so it goes with `--repo` or the workspace it is run in. A directory anywhere under a task folder is in its
+workspace, `worktree list` names its members, `file diff` opens the changes of the repository that holds the file, and
+`worktree rm` names what each repository would lose.
+
 Different from Orca: a setup script of another repository that was not accepted before is asked about after the
 workspace is made (Orca asks before). Missing: projects of SSH hosts, which Orca refuses too.
 

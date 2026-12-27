@@ -24,6 +24,7 @@ mod browser;
 mod context;
 mod jira;
 mod linear;
+mod members;
 pub mod older;
 mod reference;
 
@@ -344,7 +345,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
             (Some(Some(before)), Some(value))
-                if ["label", "url", "key", "chat", "skill"].contains(&flag) =>
+                if ["label", "url", "key", "chat", "skill", "member"].contains(&flag) =>
             {
                 Some(format!("{before}{REPEATED}{value}"))
             }
@@ -733,6 +734,10 @@ fn own_flag_help(command: &str, flag: &str) -> Option<&'static str> {
         bot_flag_help(flag)
     } else if command.starts_with("reference") {
         reference_flag_help(flag)
+    } else if flag == "member" {
+        Some(
+            "--member <id-or-name>  Git repository member to include in a Multi-Repo Project workspace; repeat for several",
+        )
     } else if command == "terminal split" && flag == "direction" {
         Some("--direction <horizontal|vertical> Stack the panes, or put them side by side")
     } else {

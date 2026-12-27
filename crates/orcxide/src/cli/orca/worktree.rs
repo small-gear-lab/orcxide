@@ -13,10 +13,13 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use orcxide_core::{Details, NewWorktree, Project, Removal, Status, Worktree, resolved_parents};
+use orcxide_core::{
+    Details, NewWorktree, Project, Removal, Status, TaskFolder, Worktree, member_losses,
+    resolved_parents,
+};
 use serde_json::{Value, json};
 
-use super::{Call, Failure, Reply, SPEC, Spec, confirmed, repo};
+use super::{Call, Failure, Reply, SPEC, Spec, confirmed, members, repo};
 use crate::backend::{Change, Repositories};
 use crate::cli::{agent, repositories};
 use crate::requests::Asked;
@@ -75,14 +78,15 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree create",
         summary: "Create a new orcxide-managed worktree",
-        usage: "worktree create --name <name> [--repo <selector>] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
-        flags: "name repo base-branch branch comment parent-worktree no-parent",
+        usage: "worktree create --name <name> [--repo <selector>] [--member <id-or-name>...] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
+        flags: "name repo member base-branch branch comment parent-worktree no-parent",
         switches: "no-parent",
         notes: &[
             "If --repo is omitted, orcxide infers the repo from the current worktree.",
             "Pass --branch to name the Git branch; --base-branch selects the starting ref instead.",
             "Run inside a worktree, the new one is nested under it. Pass --no-parent for unrelated work, or --parent-worktree <selector> to name another parent.",
             "--no-parent only affects the nesting, not the starting ref.",
+            "Repeat --member to include only specific Git repositories of a Multi-Repo Project in the new workspace without changing project defaults. Git-rooted projects require their root repository; omit --member to include all repositories.",
         ],
         run: create,
         ..SPEC
@@ -135,6 +139,8 @@ struct Found {
     worktree: Worktree,
     details: Details,
     main: bool,
+    /// What else it is made of, when it is a task folder.
+    folder: Option<TaskFolder>,
     /// The ids of the workspace it is nested under and of those nested under it.
     parent: Option<String>,
     children: Vec<String>,
@@ -167,7 +173,7 @@ impl Found {
             .output()
             .map_or_default(|done| String::from_utf8_lossy(&done.stdout).trim().to_owned());
         let branch = self.worktree.branch.as_ref();
-        json!({
+        let mut record = json!({
             "id": self.id(),
             "repoId": repo::id(&self.repository),
             "path": self.worktree.path,
@@ -183,13 +189,39 @@ impl Found {
             "parentWorktreeId": self.parent,
             "childWorktreeIds": self.children,
             "hostId": "local",
-        })
+        });
+        if let Some(folder) = &self.folder {
+            record["taskFolderRoot"] = json!(folder.root);
+            record["taskFolderMembers"] = folder
+                .members
+                .iter()
+                .map(|member| {
+                    json!({
+                        "displayName": member.name,
+                        "kind": if member.folder { "folder" } else { "git" },
+                        "sourcePath": member.source,
+                        "checkoutPath": member.checkout,
+                        "relativePath": member.relative,
+                        "branch": member.branch,
+                        "baseRef": member.base,
+                    })
+                })
+                .collect();
+        }
+        record
+    }
+
+    /// The directory that holds all of it.
+    fn root(&self) -> &Path {
+        let folder = self.folder.as_ref();
+        folder.map_or(&self.worktree.path, |folder| &folder.root)
     }
 }
 
 fn of(project: Project) -> impl Iterator<Item = Found> {
     let repository = project.repository.path;
     let details = project.details;
+    let mut folders = project.task_folders;
     project
         .worktrees
         .into_iter()
@@ -197,6 +229,7 @@ fn of(project: Project) -> impl Iterator<Item = Found> {
         .map(move |(at, worktree)| Found {
             repository: repository.clone(),
             details: details.get(&worktree.path).cloned().unwrap_or_default(),
+            folder: folders.remove(&worktree.path),
             main: at == 0,
             worktree,
             parent: None,
@@ -252,8 +285,8 @@ fn named_parent(repositories: &Repositories, call: &Call) -> Result<Option<PathB
 fn around(found: impl Iterator<Item = Found>, here: &Path) -> Option<Found> {
     let here = here.canonicalize().ok()?;
     found
-        .filter(|found| here.starts_with(&found.worktree.path))
-        .max_by_key(|found| found.worktree.path.as_os_str().len())
+        .filter(|found| here.starts_with(found.root()))
+        .max_by_key(|found| found.root().as_os_str().len())
 }
 
 fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Found, Failure> {
@@ -575,6 +608,15 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         .map_err(Failure::runtime)?
         .workspaces
         .place(&mut wanted);
+    if call.has("member") {
+        let selectors = call.all("member");
+        let named = if selectors.is_empty() {
+            vec![""]
+        } else {
+            selectors
+        };
+        wanted.members = Some(members::selected(&project.repository, &named)?);
+    }
     let repository = project.repository.path;
     let path = repositories
         .change(Change::Create { repository, wanted })
@@ -662,9 +704,19 @@ pub fn replaced(before: &Details, after: &Details) -> Vec<String> {
 }
 
 /// Refuse to remove the worktree at `path` unless `--force` is given. Gives the files that go with it.
-pub fn keep_worktree(call: &Call, path: &Path) -> Result<Vec<String>, Failure> {
-    let lost = lost(path);
+pub fn keep_worktree(
+    call: &Call,
+    path: &Path,
+    folder: Option<&TaskFolder>,
+) -> Result<Vec<String>, Failure> {
+    let mut lost = lost(path);
     let mut all = vec![format!("the worktree {}", path.display())];
+    // The other repositories of a task folder go with it.
+    for (name, loss) in folder.map_or_default(|folder| member_losses(folder, path)) {
+        let files = loss.map_or_else(|| vec!["cannot be checked".to_owned()], files);
+        all.push(format!("its checkout of {name}"));
+        lost.extend(files.into_iter().map(|file| format!("{name}: {file}")));
+    }
     all.extend(lost.iter().cloned());
     confirmed(call, &all.join(", "))?;
     Ok(lost)
@@ -692,9 +744,10 @@ fn refuse_current(repositories: &Repositories, here: &Path, selector: &str) -> R
 
 /// The files that would go, by what git says of them.
 fn lost(path: &Path) -> Vec<String> {
-    let Ok(loss) = orcxide_core::loss(path) else {
-        return Vec::new();
-    };
+    orcxide_core::loss(path).map_or_default(files)
+}
+
+fn files(loss: orcxide_core::Loss) -> Vec<String> {
     [
         ("changed", loss.changed),
         ("untracked", loss.untracked),
@@ -720,7 +773,7 @@ fn remove_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure>
         ..Removal::default()
     };
     let path = found.worktree.path.clone();
-    let lost = keep_worktree(call, &path)?;
+    let lost = keep_worktree(call, &path, found.folder.as_ref())?;
     let change = Change::Remove {
         repository: found.repository.clone(),
         path,
@@ -946,6 +999,72 @@ mod tests {
         assert_eq!(children.as_array().map(Vec::len), Some(1), "{children}");
         let apart = set(&named, &["--no-parent"]).expect("apart");
         assert!(apart.result["worktree"]["parentWorktreeId"].is_null());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_task_folder_is_listed_found_from_inside_and_named_in_full_before_it_goes() {
+        let root = std::env::temp_dir().join(format!("orcxide-cli-task-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for name in ["web", "api"] {
+            let repository = root.join(name);
+            std::fs::create_dir_all(&repository).expect("directory");
+            git(&repository, &["init", "-q", "-b", "main"]);
+            git(
+                &repository,
+                &["commit", "-q", "--allow-empty", "-m", "start"],
+            );
+        }
+        let root = root.canonicalize().expect("path");
+        let places = Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = Arc::new(Projects::open(places).expect("projects"));
+        let web = projects.add(&root.join("web")).expect("add").path;
+        let repositories = Repositories::Local(Some(projects));
+        let settings = orcxide_core::RepositorySettings {
+            members: vec![orcxide_core::ProjectMember {
+                path: root.join("api"),
+                name: "api".to_owned(),
+                ..orcxide_core::ProjectMember::default()
+            }],
+            ..orcxide_core::RepositorySettings::default()
+        };
+        repositories
+            .change(Change::Configure {
+                repository: web.clone(),
+                name: "web".to_owned(),
+                settings,
+            })
+            .expect("configured");
+        let wanted = NewWorktree {
+            name: "work".to_owned(),
+            ..NewWorktree::default()
+        };
+        let made = repositories
+            .change(Change::Create {
+                repository: web,
+                wanted,
+            })
+            .expect("made");
+
+        let task = made.parent().expect("root").to_owned();
+        let inside = task.join("api");
+        let found = select(&repositories, &inside, "current").expect("found");
+        assert_eq!(found.worktree.path, made);
+        let record = found.record();
+        assert_eq!(record["taskFolderRoot"], json!(task));
+        assert_eq!(record["taskFolderMembers"][1]["displayName"], "api");
+
+        std::fs::write(inside.join("draft"), "x").expect("write");
+        let named = format!("path:{}", made.display());
+        let words = ["--worktree", named.as_str()];
+        let call = test_call("worktree rm", &root, &words);
+        let refused = remove_in(&repositories, &call).map(|r| r.text);
+        let refused = refused.expect_err("refused").message;
+        assert!(refused.contains("api: untracked: draft"), "{refused}");
+        assert!(inside.join("draft").exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

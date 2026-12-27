@@ -394,8 +394,15 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A repository of a task folder is shown as the pick of that workspace.
+        let owner = self.task_folder_of_checkout(&workspace);
+        if let Some(owner) = &owner {
+            let picked = &mut self.sidebar.picked_members;
+            picked.insert(owner.clone(), workspace.clone());
+        }
+        let shown = owner.unwrap_or_else(|| workspace.clone());
         if focus {
-            self.show_workspace(Some(workspace), window, cx);
+            self.show_workspace(Some(shown), window, cx);
             if self.open_changes(window, cx) {
                 self.show_file(path, window, cx);
             }
@@ -403,8 +410,8 @@ impl Workbench {
             return;
         }
         // It is chosen when the changes of that workspace are read.
-        self.diff.asked.insert(workspace.clone(), path);
-        let at = self.workspace_of(Some(workspace));
+        self.diff.asked.insert(workspace, path);
+        let at = self.workspace_of(Some(shown));
         self.workspaces[at].groups.add(Item::Diff);
         if at == self.active {
             self.open_changes(window, cx);
