@@ -192,6 +192,26 @@ fn an_agent_that_asks_or_has_ended_is_sent_nothing() {
 }
 
 #[test]
+fn what_the_terminal_refuses_is_not_kept_as_sent() {
+    let place = Fixture::new("gone");
+    let sent = send(
+        &place.world(),
+        &call("agent send", &["s-1", "yes"]),
+        |session, _| Err(crate::cli::terminal::refusal(session)),
+    );
+    let Err(refused) = sent else { panic!("sent") };
+    assert_eq!(refused.code, "agent_not_open");
+    assert_eq!(
+        refused.message,
+        "Terminal term_1 is not running a recognized agent. Nothing was sent."
+    );
+    let kept = fs::read_dir(place.root.join("sends"))
+        .expect("made")
+        .count();
+    assert_eq!(kept, 0);
+}
+
+#[test]
 fn installed_agents_are_listed_with_the_default() {
     let reply = named(&[("claude".to_owned(), "Claude Code".to_owned(), true)]);
     assert_eq!(

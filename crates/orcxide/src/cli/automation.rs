@@ -540,7 +540,10 @@ fn start(
                     _ => None,
                 })
             });
-        if let Some(id) = last.filter(|&id| agent::is_done(context, id)) {
+        // One whose agent no longer reads is started anew.
+        if let Some(id) =
+            last.filter(|&id| agent::is_done(context, id) && agent::is_read(context, id))
+        {
             agent::give(context, id, &automation.prompt)?;
             return Ok(Outcome::Started(id));
         }

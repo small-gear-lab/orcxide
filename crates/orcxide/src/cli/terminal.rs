@@ -1,5 +1,6 @@
 //! `orcxide terminal ...`: the terminals that the daemon keeps, for scripts and agents.
 
+use crate::reader::Reader;
 use std::io::Write;
 use std::path::Path;
 use std::thread;
@@ -29,11 +30,43 @@ fn screen(session: &Session) -> String {
 }
 
 /// The number of a terminal, or its handle as `terminal list` shows it.
-fn number(word: &str) -> Result<u64, String> {
+pub(super) fn number(word: &str) -> Result<u64, String> {
     word.strip_prefix("term_")
         .unwrap_or(word)
         .parse()
         .map_err(|_| format!("{word:?} is not the number of a terminal"))
+}
+
+/// What the commands say of a terminal that was refused, as Orca does.
+pub(super) fn refusal(id: u64) -> String {
+    format!("Terminal term_{id} is not running a recognized agent. Nothing was sent.")
+}
+
+/// The session of the terminal `id`, when an agent is what reads it.
+pub(super) fn read_by_agent(client: &Client, reader: &Reader, id: u64) -> Result<Session, String> {
+    let (session, _events) = client.attach(id, SIZE).map_err(|error| error.to_string())?;
+    if reader.reads(&session, false) {
+        Ok(session)
+    } else {
+        Err(refusal(id))
+    }
+}
+
+/// Type `message` and Enter into the terminal of the agent `id`, when an agent is what reads it.
+pub(super) fn enter_for_agent(
+    client: &Client,
+    reader: &Reader,
+    id: u64,
+    message: &str,
+) -> Result<(), String> {
+    let session = read_by_agent(client, reader, id)?;
+    session.paste(message);
+    session.input(&b"\r"[..]);
+    // Answered after the input has arrived, so that it is not lost when this process ends.
+    client
+        .sessions()
+        .map(drop)
+        .map_err(|error| error.to_string())
 }
 
 pub fn run(

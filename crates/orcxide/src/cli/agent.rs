@@ -2,6 +2,7 @@
 
 pub mod conversations;
 
+use crate::reader::Reader;
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -108,9 +109,24 @@ pub fn run(
         ["start", ref options @ ..] => start_in(context, here, options, |_| Ok(()), out),
         ["ps"] => ps(context, as_json, out),
         ["wait", id, ref options @ ..] => wait(context, id, options, out),
+        ["send", id, ..] => {
+            // What is said to an agent is not to be run by the shell that it left.
+            terminal::read_by_agent(&context.client, &reader(context), terminal::number(id)?)?;
+            terminal::run(&context.client, here, words, as_json, out)
+        }
         ["send" | "read", ..] => terminal::run(&context.client, here, words, as_json, out),
         _ => Err(usage()),
     }
+}
+
+/// Who reads for the agents of these commands.
+pub(super) fn reader(context: &Context) -> Reader {
+    Reader::new(&context.agents, &context.program, None)
+}
+
+/// Whether an agent is what reads the terminal.
+pub(super) fn is_read(context: &Context, id: u64) -> bool {
+    terminal::read_by_agent(&context.client, &reader(context), id).is_ok()
 }
 
 /// Whether the agent of a terminal that was started from here has ended its turn.
@@ -148,14 +164,7 @@ pub(super) fn described(context: &Context, id: u64) -> Option<(String, String)> 
 
 /// Give a prompt to an agent that runs.
 pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), String> {
-    let words = ["send", &id.to_string(), prompt, "--enter"].map(str::to_owned);
-    terminal::run(
-        &context.client,
-        Path::new("/"),
-        &words,
-        false,
-        &mut Vec::new(),
-    )
+    terminal::enter_for_agent(&context.client, &reader(context), id, prompt)
 }
 
 /// `agent start NAME [--cwd DIR] [-- ARGS...]`; writes the number of the terminal.
@@ -456,7 +465,13 @@ mod tests {
         assert!(ask(&["start", "nobody"]).is_err());
         let id = ask(&["start", "echoer", "--", "this"]).expect("start");
         let id = id.trim();
-        ask(&["send", id, ""]).expect("send");
+        // Its agent has ended: what is said to it would be run by the shell.
+        assert_eq!(
+            ask(&["send", id, "rm -r ."]),
+            Err(format!(
+                "Terminal term_{id} is not running a recognized agent. Nothing was sent."
+            ))
+        );
         assert!(
             ask(&["ps"])
                 .expect("ps")

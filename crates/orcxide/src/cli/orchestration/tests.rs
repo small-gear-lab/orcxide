@@ -25,6 +25,8 @@ pub struct Stand {
     pub started: Arc<Mutex<Vec<Started>>>,
     pub closed: Arc<Mutex<Vec<u64>>>,
     pub ended: Arc<Mutex<Vec<u64>>>,
+    /// Those whose agent does not read.
+    pub refusing: Arc<Mutex<Vec<u64>>>,
 }
 
 impl Terminals for Stand {
@@ -72,6 +74,9 @@ impl Terminals for Stand {
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {
         if id == 99 {
             return Err("there is no terminal 99".to_owned());
+        }
+        if self.refusing.lock().expect("refusing").contains(&id) {
+            return Err(crate::cli::terminal::refusal(id));
         }
         self.typed
             .lock()
@@ -854,4 +859,20 @@ fn a_run_with_nothing_open_is_let_go_of_and_no_home_chat_waits_for_it() {
     assert_eq!(shown["run"]["coordinator_handle"], Value::Null);
     assert_eq!(handover::waiting_homes(&store), [""; 0]);
     assert_eq!(orcxide_core::ChatResults::new(&home).owed().len(), 0);
+}
+
+#[test]
+fn mail_for_an_agent_that_does_not_read_is_told_of_later() {
+    let o = Orchestration::new("gone");
+    o.idle(1);
+    // It has used these commands, and so is known.
+    o.ok(1, "run-create", &["--objective", "x"]);
+    o.stand.refusing.lock().expect("refusing").push(1);
+    // The mail is kept, though nothing can be typed now.
+    o.ok(2, "send", &["--to", "term_1", "--subject", "hello"]);
+    assert!(o.stand.typed.lock().expect("typed").is_empty());
+    o.stand.refusing.lock().expect("refusing").clear();
+    o.world(2).wake().expect("woken");
+    let typed = o.stand.typed.lock().expect("typed").clone();
+    assert!(typed[&1][0].contains("1 new orchestration message(s)"));
 }

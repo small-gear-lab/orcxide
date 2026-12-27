@@ -115,14 +115,7 @@ impl Terminals for Daemon {
     }
 
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {
-        let words = ["send", &id.to_string(), text, "--enter"].map(str::to_owned);
-        super::super::terminal::run(
-            &Backend::daemon()?,
-            std::path::Path::new("/"),
-            &words,
-            false,
-            &mut Vec::new(),
-        )
+        super::super::agent::give(&Context::of_user()?, id, text)
     }
 }
 
@@ -272,14 +265,28 @@ impl World {
         }
         let daemon = self.terminals.daemon();
         let due = self.change(|state| Ok(due(state, &daemon, &*self.terminals)))?;
-        for (id, count) in due {
+        let mut refused = Vec::new();
+        for (id, count, told) in due {
             let text = format!(
                 "You have {count} new orchestration message(s). Run: \"$ORCXIDE_CLI\" orchestration check \
                  --terminal term_{id}"
             );
-            self.terminals.enter(id, &text).map_err(Failure::runtime)?;
+            // One that does not take it is not told, and the others are.
+            if self.terminals.enter(id, &text).is_err() {
+                refused.extend(told);
+            }
         }
-        Ok(())
+        if refused.is_empty() {
+            return Ok(());
+        }
+        self.change(|state| {
+            for message in &mut state.messages {
+                if refused.contains(&message.id) {
+                    message.woken = false;
+                }
+            }
+            Ok(())
+        })
     }
 }
 
@@ -296,7 +303,11 @@ fn idle(state: &State, handle: &str, id: u64, daemon: &str, terminals: &dyn Term
 }
 
 /// The terminals to wake, with the number of their messages; those are marked as told.
-fn due(state: &mut State, daemon: &str, terminals: &dyn Terminals) -> Vec<(u64, usize)> {
+fn due(
+    state: &mut State,
+    daemon: &str,
+    terminals: &dyn Terminals,
+) -> Vec<(u64, usize, Vec<String>)> {
     let coordinators = state
         .runs
         .iter()
@@ -334,12 +345,12 @@ fn due(state: &mut State, daemon: &str, terminals: &dyn Terminals) -> Vec<(u64, 
         if !state.messages.iter().any(unread) || !idle(state, &handle, id, daemon, terminals) {
             continue;
         }
-        let mut count = 0;
+        let mut told = Vec::new();
         for message in state.messages.iter_mut().filter(|m| unread(m)) {
             message.woken = true;
-            count += 1;
+            told.push(message.id.clone());
         }
-        found.push((id, count));
+        found.push((id, told.len(), told));
     }
     found
 }

@@ -5,6 +5,8 @@
 //! `src/cli/agents/agent-send-wait.ts` and `src/cli/agents/installed-agents.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use crate::cli::terminal::refusal;
+use crate::reader::Reader;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
@@ -320,8 +322,10 @@ fn client() -> Result<Client, Failure> {
 }
 
 fn type_in(client: &Client, session: u64, text: &str) -> Result<(), String> {
-    let words = ["send", &session.to_string(), text, "--enter"].map(str::to_owned);
-    crate::cli::terminal::run(client, Path::new("/"), &words, false, &mut Vec::new())
+    let config = Config::load()?;
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    let reader = Reader::new(&config.agents, &program.to_string_lossy(), None);
+    crate::cli::terminal::enter_for_agent(client, &reader, session, text)
 }
 
 /// The ID alone, with or without what it starts with.
@@ -587,12 +591,18 @@ fn send(
         busy: place.state == "working",
     };
     keep(world, &receipt)?;
-    type_in(place.terminal, text).map_err(|why| {
-        Failure::runtime(format!(
-            "{why}. The message may have been accepted: rerun with --retry-request {}",
-            receipt.request
-        ))
-    })?;
+    if let Err(why) = type_in(place.terminal, text) {
+        // Nothing was typed: there is nothing for a retry to find.
+        return Err(if why == refusal(place.terminal) {
+            drop(fs::remove_file(receipt_file(world, &receipt.request)?));
+            Failure::new("agent_not_open", why)
+        } else {
+            Failure::runtime(format!(
+                "{why}. The message may have been accepted: rerun with --retry-request {}",
+                receipt.request
+            ))
+        });
+    }
     Ok(accepted(&receipt))
 }
 

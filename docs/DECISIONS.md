@@ -4070,3 +4070,31 @@ As in Orca, on by default: the first reply that came, or kept growing, while the
 or another tab) is marked "New", a reader who was at the latest message is brought to the mark, and writing in the
 field takes it away. Orca places the mark by the positions of its journal; here it is by the message that was read
 last, so it is not drawn when that message is no longer among those shown.
+
+## What is meant for an agent is typed only where the agent reads
+
+A chat is a bridge over a terminal, and the shell that is left when an agent ends, or never started, runs what is typed
+there as a command. So everything that is written for an agent is written only while the agent is what reads the
+terminal: messages, queued messages, attachments, slash commands, the switches of model, effort and permission mode,
+Stop, the answers to questions and permission requests, "Continue" after a usage limit, what bots, the browser, the
+review notes and orchestration say, and `orcxide agent send`. It is checked before every write, so that an agent that
+ends between the paste and the Enter gets no Enter.
+
+- The agent reads when the job in front of the terminal holds its program (recognised as Orca recognises agents, or the
+  command that the user set for it, or our client of the Agent Client Protocol; for a terminal of an SSH host, `ssh`)
+  and pastes are marked, which the program asks for once its prompt is up. A shell that waits for commands and leads the
+  job in front is never taken for the agent, whatever it left running beside itself. The words
+  that a shell was given to run (`sh -c …`) do not count: our wrapper names the agent in them, and is still in front
+  just after the agent has ended.
+- Where it cannot be told, nothing is written. Orca's renderer is more lenient: it holds back the Enter only when the
+  foreground is proven to be a shell, while its `terminal send` guard wants a recognised agent, as we do everywhere.
+  So an agent whose process has a name that is not known, started by a command of the user that runs another program,
+  is refused; and on a platform where the processes of a terminal cannot be listed, chats send nothing.
+- What was written stays: in the field with Orca's "Message not sent", in the queue (which is then paused) when it had
+  left the field, or on the card of the question. Commands refuse with "Terminal term_N is not running a recognized
+  agent. Nothing was sent." and keep mail and what bots are owed for later.
+- `orcxide terminal send`, the pane's own keys, pastes, drops and dictation, and the quick commands for the shell write
+  to whatever is there, as before.
+- What remains: what the agent had not yet read when it died stays in the input of the terminal, and the next program
+  reads it. Nothing tells which process of the job reads, so a program that the agent starts in its own job to ask
+  something (an editor) is typed into as the agent would be.
