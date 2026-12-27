@@ -109,7 +109,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
                                    refused without --force, which says what would be lost
   orcxide worktree suspend|resume DIRECTORY
                                    run that script of orca.yaml
-  orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|done] [--force]
+  orcxide worktree set [--comment TEXT] [--name TEXT] [--status todo|in-progress|in-review|completed] [--force]
                                    a comment or name that there is already is replaced only with --force
 
   orcxide reference list|add|remove|find

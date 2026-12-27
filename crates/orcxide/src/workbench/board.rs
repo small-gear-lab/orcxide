@@ -733,6 +733,7 @@ impl Workbench {
             div()
                 .flex()
                 .flex_none()
+                .mx_1p5()
                 .h_20()
                 .items_center()
                 .justify_center()
@@ -770,14 +771,16 @@ impl Workbench {
             .h_full()
             .min_h_0()
             .rounded_md()
+            .overflow_hidden()
             .border_1()
-            .border_t_2()
-            .border_color(color.opacity(0.7))
+            .border_color(cx.theme().border)
             .bg(color.opacity(0.04))
             .drag_over::<DraggedCard>(Self::drop_mark)
             .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
                 this.drop_in_column(card.paths.clone(), status, window, cx);
             }))
+            // Only the top of a column has its color.
+            .child(div().flex_none().h_0p5().bg(color.opacity(0.7)))
             .child(header)
             .child(
                 div()
