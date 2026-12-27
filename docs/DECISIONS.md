@@ -3828,18 +3828,21 @@ As in Orca, an automation says either to work in its directory or to make a new 
 `auto-<name>-<time>`. Its directory has to be in a project of orcxide. The worktree stays after the run; the cleanup of
 workspaces is where it goes.
 
-- `--setup run` runs the setup of the project before the agent, in the same terminal, so that its output is in what is
-  kept of the run and a long one holds up no other automation. Only commands that were accepted run; a branch that
-  changed the `orca.yaml` runs none. The agent starts also when the setup fails. Orca runs the setup beside the agent,
-  and the default tabs of `orca.yaml` are not opened.
+- `--setup run` starts the setup of the project in a terminal of its own beside the agent, and opens one for each
+  default tab of `orca.yaml`, as Orca does. Each stays a shell when its command ends. Only commands that were accepted
+  run; a branch that changed the `orca.yaml` runs none, and opens no tab.
+- "Open workspace" on the page of a run shows its worktree, with the terminals of the agent, the setup and the default
+  tabs in tabs. A run of no window opens none by itself. A terminal that was closed, or whose daemon is gone, is not
+  brought back.
 - `--model`, `--effort` and `--extra-agent-args` are for the agent. The extra arguments are those that Orca allows: the
   model, the effort and, of Claude Code, more directories. None of the three goes with a session that is used again,
   nor does a new worktree.
 - `--timezone` is the zone the schedule is read in; `--precheck-timeout` is at most 600 seconds, 60 by default.
 - A bot's automation runs in its home with its bot's agent and model: it takes the zone and the time limit only.
 - `automation edit` keeps these and cannot change them; the page of the automations can.
-- Not built: Orca's SSH target (an automation runs on this computer), waits of automations that are of no bot, the
-  approval of a setup from the editor, and the launch surface (chat or terminal).
+- A wait is of a bot only: Orca's command line refuses one of no bot too, and its editor makes none.
+- Not built: Orca's SSH target (an automation runs on this computer), the approval of a setup from the editor, and the
+  launch surface (chat or terminal).
 
 ## Automations: the editor of the page (#643, #659)
 

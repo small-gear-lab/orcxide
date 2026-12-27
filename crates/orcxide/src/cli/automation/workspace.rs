@@ -1,25 +1,38 @@
-// A worktree for each run, its name, and that only a setup that was accepted runs, follow Orca
+// A worktree for each run, its name, that only a setup that was accepted runs, beside the agent, and the default tabs
+// follow Orca
 // (https://github.com/stablyai/orca), commit 544803b9c3fb:
 //   src/main/automations/launch/automation-workspace-create.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Where the agent of a run of no bot starts, and with what: in the directory of the automation, or in a worktree made
-//! for this run, with the setup of its project before the agent in the same terminal.
+//! for this run, with the setup and the default tabs of its project in terminals of their own.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use orcxide_core::{NewWorktree, Project, secret_environment};
+use orcxide_core::{Hooks, NewWorktree, Project, secret_environment};
+use orcxide_terminal::SpawnOptions;
 
 use super::super::agent::{self, Context};
+use super::super::terminal;
 use crate::automations::{Automation, RunOptions, workspace_name};
 use crate::backend::{Change, Client, Repositories};
+use crate::i18n::tr;
 use crate::launch::Launch;
 
-/// Runs the setup script, says when it failed, and then becomes the agent.
-const SETUP_THEN_THE_AGENT: &str =
-    r#"setup=$1; shift; bash -e -c "$setup" || echo "[setup exited with $?]"; exec "$@""#;
+/// Runs a command of the repository, says how it ended, and then becomes a shell.
+const THEN_A_SHELL: &str =
+    r#"flags=$1 script=$2; shift 2; bash $flags -c "$script"; echo "[exited with $?]"; exec "$@""#;
+
+/// What was made for a run besides the terminal of its agent.
+#[derive(Debug, Default)]
+pub(super) struct Made {
+    /// The worktree.
+    pub(super) workspace: Option<PathBuf>,
+    /// The terminals of the setup and the default tabs, with their titles.
+    pub(super) tabs: Vec<(String, u64)>,
+}
 
 /// What of these a bot's automation cannot have.
 pub(super) fn not_of_a_bot(options: &RunOptions) -> Result<(), String> {
@@ -56,13 +69,60 @@ fn project_of(projects: Vec<Project>, directory: &Path) -> Option<Project> {
         .map(|(_, project)| project)
 }
 
-/// Make the worktree of one run of `automation`; the second is its setup script, when one is to run.
+/// A terminal in the worktree for each command of the repository: the setup script, then each default tab.
+fn open_tabs(
+    client: &Client,
+    path: &Path,
+    hooks: &Hooks,
+    environment: &[(String, String)],
+    shell: &[String],
+) -> Vec<(String, u64)> {
+    let setup = hooks.setup.as_ref();
+    let setup = setup.map(|script| (tr("Setup").to_owned(), "-e", Some(script)));
+    let tabs = hooks.tabs.iter().map(|tab| {
+        let title = tab.title.clone().unwrap_or_default();
+        (title, "", tab.command.as_ref())
+    });
+    let mut opened = Vec::new();
+    for (title, flags, script) in setup.into_iter().chain(tabs) {
+        let words = script.map_or_else(
+            || shell.to_vec(),
+            |script| {
+                let before = ["bash", "-c", THEN_A_SHELL, "orcxide", flags, script];
+                before
+                    .map(str::to_owned)
+                    .into_iter()
+                    .chain(shell.iter().cloned())
+                    .collect()
+            },
+        );
+        let Some((program, arguments)) = words.split_first() else {
+            continue;
+        };
+        let mut options = SpawnOptions {
+            environment: environment.to_vec(),
+            command: Some((program.clone(), arguments.to_vec())),
+            working_directory: Some(path.to_owned()),
+        };
+        orcxide_terminal::limit(&mut options, crate::config::terminal_limit());
+        match client.spawn(options, None, terminal::SIZE) {
+            Ok((_, id)) => opened.push((title, id)),
+            // The run goes on without it.
+            Err(error) => super::complain(&format!("{title}: {error}")),
+        }
+    }
+    opened
+}
+
+/// Make the worktree of one run of `automation`, and start what its project wants in it. The environment that the
+/// agent gets too is put into `environment`.
 fn make(
     repositories: &Repositories,
+    client: &Client,
     automation: &Automation,
-    launch_of: &mut Vec<(String, String)>,
-    made: &mut Option<PathBuf>,
-) -> Result<(PathBuf, Option<String>), String> {
+    environment: &mut Vec<(String, String)>,
+    made: &mut Made,
+) -> Result<PathBuf, String> {
     let project = project_of(repositories.list(), &automation.directory).ok_or_else(|| {
         format!(
             "{} is in no project of orcxide: add it to make a worktree for each run",
@@ -85,72 +145,64 @@ fn make(
         wanted,
     };
     let path = repositories.change(change)?;
-    *made = Some(path.clone());
+    made.workspace = Some(path.clone());
     if !automation.options.setup {
-        return Ok((path, None));
+        return Ok(path);
     }
     let hooks = repositories.hooks(repository.clone(), path.clone())?;
     // Only commands that were accepted run: a branch that changed them runs none.
-    let setup = hooks.setup.clone().filter(|_| hooks.trusted);
-    if setup.is_some() {
-        let secrets = secret_environment(
-            &orcxide_core::SecretTools::default(),
-            &std::sync::Arc::default(),
-            &repository,
-            &settings.secrets,
-        );
-        launch_of.extend(
-            orcxide_core::environment(&repository, &path)
-                .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned())),
-        );
-        launch_of.extend(settings.env);
-        launch_of.extend(secrets);
+    if !hooks.trusted {
+        return Ok(path);
     }
-    Ok((path, setup))
+    let secrets = secret_environment(
+        &orcxide_core::SecretTools::default(),
+        &std::sync::Arc::default(),
+        &repository,
+        &settings.secrets,
+    );
+    environment.extend(
+        orcxide_core::environment(&repository, &path)
+            .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned())),
+    );
+    environment.extend(settings.env);
+    environment.extend(secrets);
+    // In tests the shell is not that of whoever runs them.
+    let shell = std::env::var("SHELL").ok().filter(|_| !cfg!(test));
+    let shell = [shell.unwrap_or_else(|| "sh".to_owned()), "-l".to_owned()];
+    made.tabs = open_tabs(client, &path, &hooks, environment, &shell);
+    Ok(path)
 }
 
-/// Put the setup script before the agent of `launch`.
-fn after_setup(launch: &mut Launch, setup: String) {
-    let program = std::mem::replace(&mut launch.program, PathBuf::from("bash"));
-    let before = [
-        "-c".to_owned(),
-        SETUP_THEN_THE_AGENT.to_owned(),
-        "orcxide-setup".to_owned(),
-        setup,
-        program.to_string_lossy().into_owned(),
-    ];
-    // What was the command now comes after these.
-    launch.head += before.len();
-    launch.arguments.splice(0..0, before);
-}
-
-/// Start the agent of a run; `made` is set to the worktree that was made for it.
+/// Start the agent of a run; what else was made for it is put into `made`.
 pub(super) fn start_agent(
     context: &Context,
     automation: &Automation,
-    made: &mut Option<PathBuf>,
+    made: &mut Made,
     out: &mut Vec<u8>,
 ) -> Result<(), String> {
     let options = &automation.options;
     let kind = automation.agent.split(':').next().unwrap_or_default();
     let added = options.launch_arguments(kind)?;
     let mut environment = Vec::new();
-    let (directory, setup) = if options.new_workspace {
+    let directory = if options.new_workspace {
         // The listing and the change are asked for over a connection of their own.
         let client = Client::connect(&context.directory).map_err(|error| error.to_string())?;
         let repositories = Repositories::Daemon(Arc::new(client));
-        make(&repositories, automation, &mut environment, made)?
+        make(
+            &repositories,
+            &context.client,
+            automation,
+            &mut environment,
+            made,
+        )?
     } else {
-        (automation.directory.clone(), None)
+        automation.directory.clone()
     };
     let mut words = vec![automation.agent.as_str(), "--"];
     words.extend(added.iter().map(String::as_str));
     words.push(automation.prompt.as_str());
     let adjust = |launch: &mut Launch| {
         launch.environment.extend(environment);
-        if let Some(setup) = setup {
-            after_setup(launch, setup);
-        }
         Ok(())
     };
     agent::start_in(context, &directory, &words, adjust, out)
@@ -165,32 +217,34 @@ mod tests {
     use orcxide_core::{Places, RepositorySettings};
     use orcxide_protocol::{ClientMessage, ConnectError, Frame, RuntimeDirectory, write_frame};
 
-    use super::super::super::terminal;
     use super::*;
     use crate::config::AgentsConfig;
+
+    fn commit(repository: &Path, words: &[&str]) {
+        let done = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args([
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(words)
+            .current_dir(repository)
+            .status()
+            .expect("git");
+        assert!(done.success());
+    }
 
     /// A project with one commit, under `path`.
     fn repository_under(path: &Path) -> PathBuf {
         let repository = path.join("shop");
         std::fs::create_dir_all(&repository).expect("directory");
-        for words in [
-            &["init", "-q", "-b", "main"][..],
-            &["commit", "-q", "--allow-empty", "-m", "first"][..],
-        ] {
-            let done = Command::new("git")
-                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-                .args([
-                    "-c",
-                    "commit.gpgsign=false",
-                    "-c",
-                    "core.hooksPath=/dev/null",
-                ])
-                .args(words)
-                .current_dir(&repository)
-                .status()
-                .expect("git");
-            assert!(done.success());
-        }
+        commit(&repository, &["init", "-q", "-b", "main"]);
+        commit(
+            &repository,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
         repository.canonicalize().expect("path")
     }
 
@@ -222,33 +276,11 @@ mod tests {
         (directory, client, daemon)
     }
 
-    #[test]
-    fn each_run_makes_a_worktree_and_runs_its_setup_before_the_agent() {
-        let path = std::env::temp_dir().join(format!("orcxide-perrun-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        let repository = repository_under(&path);
-        let (directory, client, daemon) = daemon_under(&path);
-        let deadline = Instant::now() + Duration::from_secs(20);
-        let other = Client::connect(&directory).expect("connect");
-        let repositories = Repositories::Daemon(Arc::new(other));
-        repositories
-            .change(Change::Add(repository.clone()))
-            .expect("added");
-        let settings = RepositorySettings {
-            setup: Some("echo \"$ORCA_WORKSPACE_NAME\" > set-up".to_owned()),
-            ..RepositorySettings::default()
-        };
-        let change = Change::Configure {
-            repository: repository.clone(),
-            name: "shop".to_owned(),
-            settings,
-        };
-        repositories.change(change).expect("configured");
-        // A stand-in for the agent, which writes down what it was given and where.
-        let script = "printf '%s\\n' \"$0\" \"$@\" > given; cat set-up >> given; sleep 30";
-        let context = Context {
+    /// What runs are started with, whose agent is `sh` running `script`.
+    fn context_with(client: Client, directory: RuntimeDirectory, script: &str) -> Context {
+        Context {
             client,
-            directory: directory.clone(),
+            directory,
             trusting: None,
             agents: AgentsConfig::default(),
             launches: vec![Launch {
@@ -266,43 +298,11 @@ mod tests {
             }],
             program: "true".to_owned(),
             roots: None,
-        };
-        let mut automation: Automation = serde_json::from_str(
-            r#"{"name":"Nightly tidy","schedule":"* * * * *","agent":"claude","directory":"/","prompt":"tidy",
-                "precheck":null,"grace_minutes":60,"reuse":false,"since":0}"#,
-        )
-        .expect("an automation");
-        automation.directory.clone_from(&repository);
-        automation.options.new_workspace = true;
-        automation.options.setup = true;
-        automation.options.model = Some("opus".to_owned());
-        let mut made = None;
-        let mut out = Vec::new();
-        start_agent(&context, &automation, &mut made, &mut out).expect("started");
-        let made = made.expect("a worktree");
-        assert!(made.starts_with(path.join("worktrees")));
-        let name = made
-            .file_name()
-            .expect("name")
-            .to_string_lossy()
-            .into_owned();
-        assert!(name.starts_with("auto-nightly-tidy-"), "{name}");
-        let want = format!("--model\nopus\ntidy\n{name}\n");
-        while std::fs::read_to_string(made.join("given")).ok().as_ref() != Some(&want) {
-            assert!(
-                Instant::now() < deadline,
-                "{:?}",
-                std::fs::read_to_string(made.join("given"))
-            );
-            thread::sleep(Duration::from_millis(20));
         }
-        // The directory of the automation is left alone.
-        assert!(!repository.join("given").exists());
-        automation.directory = path.join("nowhere");
-        let mut none = None;
-        assert!(start_agent(&context, &automation, &mut none, &mut out).is_err());
-        assert_eq!(none, None);
-        // The daemon goes only when its terminals are closed.
+    }
+
+    /// Stop the daemon, which goes only when its terminals are closed.
+    fn stop(context: &Context, deadline: Instant) {
         for id in context.client.sessions().expect("sessions") {
             let (mut session, _events) =
                 context.client.attach(id, terminal::SIZE).expect("attached");
@@ -312,8 +312,95 @@ mod tests {
             assert!(Instant::now() < deadline, "not closed");
             thread::sleep(Duration::from_millis(20));
         }
-        let mut stream = orcxide_protocol::connect(&directory).expect("connect");
+        let mut stream = orcxide_protocol::connect(&context.directory).expect("connect");
         write_frame(&mut stream, &Frame::message(&ClientMessage::Stop)).expect("stop");
+    }
+
+    #[test]
+    fn each_run_makes_a_worktree_with_its_setup_and_default_tabs_beside_the_agent() {
+        let path = std::env::temp_dir().join(format!("orcxide-perrun-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        let repository = repository_under(&path);
+        std::fs::write(
+            repository.join("orca.yaml"),
+            "defaultTabs:\n  - title: Server\n    command: echo serving > served\n",
+        )
+        .expect("orca.yaml");
+        commit(&repository, &["add", "orca.yaml"]);
+        commit(&repository, &["commit", "-q", "-m", "tabs"]);
+        let (directory, client, daemon) = daemon_under(&path);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let other = Client::connect(&directory).expect("connect");
+        let repositories = Repositories::Daemon(Arc::new(other));
+        repositories
+            .change(Change::Add(repository.clone()))
+            .expect("added");
+        let settings = RepositorySettings {
+            setup: Some("echo \"$ORCA_WORKSPACE_NAME\" > set-up".to_owned()),
+            ..RepositorySettings::default()
+        };
+        let change = Change::Configure {
+            repository: repository.clone(),
+            name: "shop".to_owned(),
+            settings,
+        };
+        repositories.change(change).expect("configured");
+        let hooks = repositories
+            .hooks(repository.clone(), repository.clone())
+            .expect("hooks");
+        repositories
+            .change(Change::Accept {
+                repository: repository.clone(),
+                commands: hooks.commands(),
+            })
+            .expect("accepted");
+        // A stand-in for the agent, which writes down what it was given and where.
+        let script = "printf '%s\\n' \"$0\" \"$@\" > given; sleep 30";
+        let context = context_with(client, directory, script);
+        let mut automation: Automation = serde_json::from_str(
+            r#"{"name":"Nightly tidy","schedule":"* * * * *","agent":"claude","directory":"/","prompt":"tidy",
+                "precheck":null,"grace_minutes":60,"reuse":false,"since":0}"#,
+        )
+        .expect("an automation");
+        automation.directory.clone_from(&repository);
+        automation.options.new_workspace = true;
+        automation.options.setup = true;
+        automation.options.model = Some("opus".to_owned());
+        let mut made = Made::default();
+        let mut out = Vec::new();
+        start_agent(&context, &automation, &mut made, &mut out).expect("started");
+        let titles: Vec<&str> = made.tabs.iter().map(|(title, _)| title.as_str()).collect();
+        assert_eq!(titles, ["Setup", "Server"]);
+        let made = made.workspace.expect("a worktree");
+        assert!(made.starts_with(path.join("worktrees")));
+        let name = made
+            .file_name()
+            .expect("name")
+            .to_string_lossy()
+            .into_owned();
+        assert!(name.starts_with("auto-nightly-tidy-"), "{name}");
+        let wanted = [
+            ("given", "--model\nopus\ntidy\n".to_owned()),
+            ("set-up", format!("{name}\n")),
+            ("served", "serving\n".to_owned()),
+        ];
+        for (file, want) in wanted {
+            while std::fs::read_to_string(made.join(file)).ok().as_ref() != Some(&want) {
+                assert!(
+                    Instant::now() < deadline,
+                    "{file}: {:?}",
+                    std::fs::read_to_string(made.join(file))
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+        // The directory of the automation is left alone.
+        assert!(!repository.join("given").exists());
+        automation.directory = path.join("nowhere");
+        let mut none = Made::default();
+        assert!(start_agent(&context, &automation, &mut none, &mut out).is_err());
+        assert_eq!(none.workspace, None);
+        stop(&context, deadline);
         daemon.join().expect("daemon").expect("served");
         let _ = std::fs::remove_dir_all(&path);
     }

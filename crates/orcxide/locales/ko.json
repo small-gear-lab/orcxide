@@ -4615,5 +4615,7 @@
   "Copy Log Path": "로그 경로 복사",
   "View Log": "로그 보기",
   "Subagents ({})": "하위 에이전트({})",
-  "{} messages": "메시지 {}개"
+  "{} messages": "메시지 {}개",
+  "Open workspace": "워크스페이스 열기",
+  "Workspace is no longer available.": "워크스페이스를 더 이상 사용할 수 없습니다."
 }

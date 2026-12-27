@@ -198,11 +198,11 @@ fn run_now(
         return wake(store, &bots, automation, cause);
     }
     let context = Context::of_user();
-    let mut workspace = None;
+    let mut made = workspace::Made::default();
     let outcome = context
         .as_ref()
         .map_err(Clone::clone)
-        .and_then(|context| start(context, store, automation, &mut workspace))
+        .and_then(|context| start(context, store, automation, &mut made))
         .unwrap_or_else(Outcome::Failed);
     if let Outcome::Failed(why) = &outcome
         && let Some(bots) = bots_of_user()
@@ -218,7 +218,7 @@ fn run_now(
         outcome,
         cause,
         url,
-        workspace,
+        made,
     )
 }
 
@@ -230,18 +230,23 @@ fn record(
     outcome: Outcome,
     cause: Cause,
     url: Option<&str>,
-    workspace: Option<PathBuf>,
+    made: workspace::Made,
 ) -> Result<(), String> {
     let at = Timestamp::now().as_second();
     let mut run = Run::new(at, outcome, cause);
     run.event = url.map(str::to_owned);
-    if matches!(run.outcome, Outcome::Started(_)) {
-        run.daemon = context.map(|context| context.daemon().to_string());
+    if let Outcome::Started(id) = run.outcome {
         run.workspace = Some(automation.directory.clone());
+        run.status_file = context.and_then(|context| context.status_file(id));
     }
+    // The terminals are of one daemon; its successor numbers its own anew.
+    if matches!(run.outcome, Outcome::Started(_)) || !made.tabs.is_empty() {
+        run.daemon = context.map(|context| context.daemon().to_string());
+    }
+    run.tabs = made.tabs;
     // A worktree that was made is told of also when its agent could not be started.
-    run.made_workspace = workspace.is_some();
-    run.workspace = workspace.or(run.workspace);
+    run.made_workspace = made.workspace.is_some();
+    run.workspace = made.workspace.or(run.workspace);
     // An event is part of what was given, and a later "Rerun" needs it.
     let kept = |a: &&Automation| a.name == automation.name && a.prompt != automation.prompt;
     if store.automations()?.iter().any(|a| kept(&a)) {
@@ -500,12 +505,12 @@ pub fn rerun(store: &Store, name: &str, id: &str) -> Result<(), String> {
     run_now(store, &again, Cause::Manual, run.event.as_deref())
 }
 
-/// Run one now; `made` is set to the worktree that was made for it.
+/// Run one now; what was made for it besides its agent is put into `made`.
 fn start(
     context: &Context,
     store: &Store,
     automation: &Automation,
-    made: &mut Option<PathBuf>,
+    made: &mut workspace::Made,
 ) -> Result<Outcome, String> {
     let directory = &automation.directory;
     // One that runs in the home of a bot is the bot's.
@@ -1291,7 +1296,7 @@ fn act(
         ["run", name] => {
             let automation = find(name)?;
             let context = context()?;
-            let mut made = None;
+            let mut made = workspace::Made::default();
             let outcome = start(&context, store, &automation, &mut made)?;
             writeln!(out, "{}", json!(outcome)).map_err(|error| error.to_string())?;
             record(
@@ -1839,7 +1844,7 @@ mod tests {
             Outcome::Started(id),
             Cause::Manual,
             None,
-            None,
+            workspace::Made::default(),
         )
         .expect("recorded");
         let run = || store.history().expect("history").runs["a"][0].clone();

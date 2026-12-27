@@ -4614,5 +4614,7 @@
   "Copy Log Path": "ログのパスをコピー",
   "View Log": "ログを表示",
   "Subagents ({})": "サブエージェント（{}）",
-  "{} messages": "{} 件のメッセージ"
+  "{} messages": "{} 件のメッセージ",
+  "Open workspace": "ワークスペースを開く",
+  "Workspace is no longer available.": "ワークスペースは利用できなくなりました。"
 }

@@ -4615,5 +4615,7 @@
   "Copy Log Path": "Günlük yolunu kopyala",
   "View Log": "Günlüğü görüntüle",
   "Subagents ({})": "Alt ajanlar ({})",
-  "{} messages": "{} ileti"
+  "{} messages": "{} ileti",
+  "Open workspace": "Çalışma alanını aç",
+  "Workspace is no longer available.": "Çalışma alanı artık kullanılamıyor."
 }

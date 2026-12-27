@@ -4615,5 +4615,7 @@
   "Copy Log Path": "Protokollpfad kopieren",
   "View Log": "Protokoll ansehen",
   "Subagents ({})": "Unteragenten ({})",
-  "{} messages": "{} Nachrichten"
+  "{} messages": "{} Nachrichten",
+  "Open workspace": "Arbeitsbereich öffnen",
+  "Workspace is no longer available.": "Der Arbeitsbereich ist nicht mehr verfügbar."
 }

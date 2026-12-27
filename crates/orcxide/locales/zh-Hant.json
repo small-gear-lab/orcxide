@@ -4615,5 +4615,7 @@
   "Copy Log Path": "複製記錄路徑",
   "View Log": "檢視記錄",
   "Subagents ({})": "子代理（{}）",
-  "{} messages": "{} 則訊息"
+  "{} messages": "{} 則訊息",
+  "Open workspace": "打開工作區",
+  "Workspace is no longer available.": "工作區已無法使用。"
 }

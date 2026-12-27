@@ -59,6 +59,11 @@ impl Context {
         self.directory.path().join("agents")
     }
 
+    /// Where the agent of the terminal `id` of this daemon reports.
+    pub(super) fn status_file(&self, id: u64) -> Option<PathBuf> {
+        self.record(id)?["status"].as_str().map(PathBuf::from)
+    }
+
     /// Terminals are numbered anew by every daemon; this tells one daemon from the next.
     pub(super) fn daemon(&self) -> u128 {
         fs::metadata(self.directory.socket())

@@ -10623,6 +10623,69 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut TestAppContext) {
+    use crate::automations::{Cause, Outcome, Run, Store};
+
+    let root = std::env::temp_dir().join(format!("orcxide-run-workspace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let directory = RuntimeDirectory::new(root.clone());
+    let daemon = serve(&directory, &root);
+    let workspace = root.join("work");
+    std::fs::create_dir_all(&workspace).expect("directory");
+    let (view, cx) = connected(&directory, cx);
+    std::fs::create_dir_all(root.join("store")).expect("store");
+    let store = Store::new(root.join("store"));
+    let automation = r#"{"name":"nightly","schedule":"0 3 * * *","agent":"claude","directory":"/tmp",
+                         "prompt":"sweep","since":0,"precheck":null,"grace_minutes":720,"reuse":false}"#;
+    let automation: serde_json::Value = serde_json::from_str(automation).expect("an automation");
+    store
+        .write("automations.json", &[automation])
+        .expect("added");
+    let agent = unwatched(&directory, &workspace);
+    let setup = unwatched(&directory, &workspace);
+    let mut run = Run::new(100, Outcome::Started(agent), Cause::Manual);
+    run.workspace = Some(workspace.clone());
+    run.tabs = vec![("Setup".to_owned(), setup)];
+    run.daemon = cx.read_entity(&view, |this, _| match &this.backend {
+        Backend::Daemon(client) => Some(client.since.clone()),
+        Backend::Local(_) => None,
+    });
+    store.record("nightly", run).expect("recorded");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.set_automations(store);
+            this.toggle_automations(window, cx);
+        });
+    });
+    cx.run_until_parked();
+
+    press("automation-row-0", cx);
+    press("automation-past-run-0", cx);
+    press("run-open-workspace", cx);
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let tabs = this.workspace().tabs.iter();
+            let tabs: Vec<_> = tabs
+                .map(|t| (this.panes[&t.active].session, t.name.clone()))
+                .collect();
+            (this.workspace().path.clone(), tabs, this.overlay.is_none())
+        })
+    };
+    let want = vec![(Some(agent), None), (Some(setup), Some("Setup".to_owned()))];
+    assert_eq!(shown(cx), (Some(workspace), want.clone(), true));
+    // Opened again, the terminals that have a tab get no second one.
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_automations(window, cx)));
+    cx.run_until_parked();
+    press("automation-row-0", cx);
+    press("automation-past-run-0", cx);
+    press("run-open-workspace", cx);
+    assert_eq!(shown(cx).1, want);
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("space", cx);
     let worktree = root.join("workspaces/heavy");

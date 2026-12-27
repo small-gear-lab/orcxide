@@ -14,7 +14,7 @@
 //! The runs of one automation, the newest first, and what one of them printed.
 
 use std::cmp::Reverse;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -32,6 +32,7 @@ use crate::cli::automation::rerun as again;
 use crate::i18n::{tr, trf};
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
+use crate::workbench::{Backend, Node, Tab};
 
 /// Which of all runs are listed, by how they went.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +221,87 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Show the workspace of a run, with the terminals that were opened for it in tabs: that of its agent, of the
+    /// setup, and of the default tabs.
+    fn open_run_workspace(
+        &mut self,
+        name: &str,
+        run: &Run,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(path) = run.workspace.clone() else {
+            return;
+        };
+        if !path.is_dir() {
+            self.automations.said = Some(tr("Workspace is no longer available.").into());
+            cx.notify();
+            return;
+        }
+        let ours = match &self.backend {
+            Backend::Daemon(client) => run.daemon.as_ref() == Some(&client.since),
+            Backend::Local(_) => false,
+        };
+        let agent = self
+            .automations
+            .list
+            .iter()
+            .find(|(automation, _)| automation.name == name)
+            .map(|(automation, _)| automation.agent.clone());
+        let agent_terminal = match run.outcome {
+            Outcome::Started(id) => Some((None, id, agent)),
+            _ => None,
+        };
+        let others = run.tabs.iter();
+        let others = others.map(|(title, id)| (Some(title.clone()), *id, None));
+        let held: HashSet<u64> = self.panes.values().filter_map(|p| p.session).collect();
+        let wanted: Vec<_> = agent_terminal
+            .into_iter()
+            .chain(others)
+            .filter(|(_, id, _)| ours && !held.contains(id))
+            .collect();
+        if self.show_elsewhere(path.clone(), cx) {
+            return;
+        }
+        self.enter_workspace(Some(path.clone()));
+        let mut first = None;
+        for (title, session, agent) in wanted {
+            // One that was closed is not brought back.
+            let Ok(opened) = self.backend.attach(session) else {
+                continue;
+            };
+            let pane = self.add_pane(Ok(opened), Some(session), window, cx);
+            let id = self.next_id();
+            let status_file = agent.as_ref().and_then(|_| run.status_file.clone());
+            let tabs = &mut self.workspace_mut().tabs;
+            first.get_or_insert(tabs.len());
+            tabs.push(Tab {
+                id,
+                status_file,
+                status: None,
+                unread: false,
+                called: None,
+                agent,
+                idle_since: None,
+                name: title.filter(|title| !title.is_empty()),
+                custom_title: None,
+                host: None,
+                layout: Node::Pane(pane),
+                active: pane,
+                zoomed: false,
+                pinned: false,
+                cleared: None,
+            });
+        }
+        if let Some(index) = first {
+            self.show_tab(index, window, cx);
+        } else {
+            self.overlay = None;
+            self.show_workspace(Some(path), window, cx);
+        }
+        cx.notify();
     }
 
     pub(super) fn runs_view(&self, shown: &Shown, cx: &Context<Self>) -> Div {
@@ -583,12 +665,21 @@ impl Workbench {
                 .border_color(cx.theme().border)
                 .rounded_md()
         };
+        let opened = (name.to_owned(), run.clone());
         let workspace = run.workspace.as_ref().map(|workspace| {
+            let open = button("run-open-workspace", tr("Open workspace"), false, cx)
+                .debug_selector(|| "run-open-workspace".to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_run_workspace(&opened.0, &opened.1, window, cx);
+                }));
             div()
                 .flex()
+                .items_center()
                 .gap_2()
                 .child(heading("Workspace"))
                 .child(workspace.display().to_string())
+                .child(div().flex_1())
+                .child(open)
         });
         div()
             .flex()

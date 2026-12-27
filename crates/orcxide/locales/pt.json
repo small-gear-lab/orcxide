@@ -4615,5 +4615,7 @@
   "Copy Log Path": "Copiar caminho do registro",
   "View Log": "Ver registro",
   "Subagents ({})": "Subagentes ({})",
-  "{} messages": "{} mensagens"
+  "{} messages": "{} mensagens",
+  "Open workspace": "Abrir espaço de trabalho",
+  "Workspace is no longer available.": "O espaço de trabalho não está mais disponível."
 }

@@ -82,6 +82,12 @@ pub struct Run {
     pub answer: Option<String>,
     #[serde(default)]
     pub usage: Option<RunUsage>,
+    /// Where its agent reports, for the tab that shows its terminal.
+    #[serde(default)]
+    pub status_file: Option<PathBuf>,
+    /// The other terminals opened for it, those of the setup and the default tabs, with their titles.
+    #[serde(default)]
+    pub tabs: Vec<(String, u64)>,
 }
 
 impl Run {
@@ -109,6 +115,8 @@ impl Run {
             prompt: None,
             answer: None,
             usage: None,
+            status_file: None,
+            tabs: Vec::new(),
         }
     }
 }
