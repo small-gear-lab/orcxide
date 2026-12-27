@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use crate::details::Details;
+use crate::folder_workspaces;
 use crate::git::Error;
 use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository, RepositorySettings};
@@ -128,6 +129,21 @@ impl Projects {
         self.registry.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Its checkouts; of a folder, itself and the workspaces made of it.
+    fn worktrees_of(&self, repository: &Repository) -> Result<Vec<Worktree>, Error> {
+        let mut worktrees = worktrees_of(repository)?;
+        if repository.folder {
+            let made = self.registry().folder_workspaces(&repository.path).to_vec();
+            worktrees.extend(made.into_iter().map(folder_workspaces::listed));
+        }
+        Ok(worktrees)
+    }
+
+    fn is_folder(&self, path: &Path) -> bool {
+        let repositories = self.registry().repositories().to_vec();
+        repositories.iter().any(|r| r.folder && r.path == path)
+    }
+
     /// The variables and secrets of the project that `directory` is in a checkout of.
     #[must_use]
     pub fn environment(&self, directory: &Path) -> Vec<(String, String)> {
@@ -136,7 +152,7 @@ impl Projects {
             .iter()
             .filter(|r| !r.settings.env.is_empty() || !r.settings.secrets.is_empty())
             .flat_map(|repository| {
-                let worktrees = worktrees_of(repository).unwrap_or_default();
+                let worktrees = self.worktrees_of(repository).unwrap_or_default();
                 worktrees
                     .into_iter()
                     .filter(|worktree| directory.starts_with(&worktree.path))
@@ -196,7 +212,7 @@ impl Projects {
         repositories
             .into_iter()
             .map(|repository| {
-                let (worktrees, problem) = match worktrees_of(&repository) {
+                let (worktrees, problem) = match self.worktrees_of(&repository) {
                     Ok(worktrees) => (worktrees, None),
                     Err(error) => (Vec::new(), Some(error.to_string())),
                 };
@@ -234,7 +250,12 @@ impl Projects {
     /// As [`Registry::forget`].
     pub fn forget(&self, repository: &Path) -> Result<(), Error> {
         let secrets = self.registry().settings(repository).secrets;
+        let linked = self.registry().folder_workspaces(repository).to_vec();
         self.registry().forget(repository)?;
+        for path in linked {
+            // The project is forgotten by now; a link that stays leads to the folder and no more.
+            let _ = folder_workspaces::unlink(&path);
+        }
         for secret in secrets {
             if secret.source == Some(SecretSource::Value) {
                 // The project is forgotten by now; a keyring that cannot be asked keeps the value.
@@ -263,6 +284,16 @@ impl Projects {
     /// As [`worktree::create`].
     pub fn create(&self, repository: &Path, wanted: &NewWorktree) -> Result<Worktree, Error> {
         let settings = self.registry().settings(repository);
+        if self.is_folder(repository) {
+            let root = settings.location.map(|location| repository.join(location));
+            let root = root.or_else(|| wanted.directory.clone().filter(|d| d.is_absolute()));
+            let root = root.unwrap_or_else(|| self.root.clone());
+            let path = folder_workspaces::link(repository, &root, &wanted.name)?;
+            self.registry()
+                .add_folder_workspace(repository, path.clone())?;
+            self.registry().detach_children(&path)?;
+            return Ok(folder_workspaces::listed(path));
+        }
         let mut wanted = wanted.clone();
         wanted.start = wanted.start.or(settings.base);
         let shared = wanted.directory.clone();
@@ -312,12 +343,38 @@ impl Projects {
         self.trust.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn remove_folder_workspace(&self, folder: &Path, path: &Path) -> Result<Removed, Error> {
+        if !self
+            .registry()
+            .folder_workspaces(folder)
+            .iter()
+            .any(|p| p == path)
+        {
+            return Err(Error::Invalid(
+                "Cannot delete the project root workspace. Remove the folder project instead."
+                    .to_owned(),
+            ));
+        }
+        folder_workspaces::unlink(path)?;
+        {
+            let mut registry = self.registry();
+            registry.remove_folder_workspace(folder, path)?;
+            registry.set_details(path, Details::default())?;
+            registry.detach_children(path)?;
+        }
+        let _ = self.notes.forget(path);
+        Ok(Removed::BranchKept(None))
+    }
+
     /// Run the archive script, then remove. The primary checkout stays.
     ///
     /// # Errors
     ///
     /// When the script is not accepted or fails (unless the removal is forced), or as [`worktree::remove`].
     pub fn remove(&self, repository: &Path, path: &Path, how: Removal) -> Result<Removed, Error> {
+        if self.is_folder(repository) {
+            return self.remove_folder_workspace(repository, path);
+        }
         let worktrees = worktree::list(repository)?;
         // Only for what will be removed.
         let linked = worktrees

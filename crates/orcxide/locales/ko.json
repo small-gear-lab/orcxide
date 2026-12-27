@@ -4292,5 +4292,6 @@
   "Other locations": "기타 위치",
   "Outside listed sources": "목록에 없는 소스",
   "Hide non-orcxide worktrees": "orcxide 외부 워크트리 숨기기",
-  "Show hidden worktrees": "숨긴 워크트리 표시"
+  "Show hidden worktrees": "숨긴 워크트리 표시",
+  "Removes it from orcxide. The folder on disk is kept.": "orcxide에서 제거합니다. 디스크의 폴더는 유지됩니다."
 }

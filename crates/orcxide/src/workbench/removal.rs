@@ -37,9 +37,13 @@ impl Workbench {
         // Nothing that only the window holds goes unasked.
         let unsaved = self.unsaved_files(cx);
         let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));
-        // Chats that would be deleted are always named first.
+        // Chats that would be deleted are always named first. A workspace of a folder takes no files with it.
         if self.prefs.confirmations.workspaces || self.prefs.chat.delete_with_workspace || held {
             self.ask_removal_of(repository, path, how, window, cx);
+            return;
+        }
+        if self.of_folder(&repository) {
+            self.remove_worktree(repository, path, how, window, cx);
             return;
         }
         let looked_at = path.clone();
@@ -61,6 +65,11 @@ impl Workbench {
         .detach();
     }
 
+    fn of_folder(&self, repository: &Path) -> bool {
+        self.project_at(repository)
+            .is_some_and(|project| project.repository.folder)
+    }
+
     fn ask_removal_of(
         &mut self,
         repository: PathBuf,
@@ -72,7 +81,13 @@ impl Workbench {
         let ticket = self.next_id();
         let title = trf("Remove {}?", &[&self.workspace_name(&path)]);
         let mut lines = self.going_with(&path, cx);
-        lines.insert(0, Line::Text(tr("Checking for changes…").to_owned()));
+        let folder = self.of_folder(&repository);
+        let first = if folder {
+            tr("Removes it from orcxide. The folder on disk is kept.")
+        } else {
+            tr("Checking for changes…")
+        };
+        lines.insert(0, Line::Text(first.to_owned()));
         // Those that the question names, once it names them.
         let found: Rc<RefCell<Vec<ChatWithin>>> = Rc::default();
         let remove = Choice::new("remove", "Remove", true, {
@@ -87,9 +102,13 @@ impl Workbench {
         });
         let mut confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx)
             .skippable("confirmations.workspaces");
-        confirmation.waiting = true;
+        confirmation.waiting = !folder;
         self.discards = Changes::Keep;
         self.ask_confirmation(confirmation, window, cx);
+        // There is nothing of git to look at; the chats of a folder are those of the folder itself, which stays.
+        if folder {
+            return;
+        }
         let looked_at = path.clone();
         let looking = cx.background_spawn(async move { loss(&looked_at) });
         let chats = self.chats_going_with(&path, cx);

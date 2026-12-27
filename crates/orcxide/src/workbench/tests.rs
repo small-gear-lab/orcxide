@@ -1411,6 +1411,76 @@ fn worktrees_made_outside_are_spoken_of_and_shown_on_demand(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_folder_project_has_more_workspaces_of_the_same_files(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-folder-ws-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("notes")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let folder = root.join("notes");
+    std::fs::write(folder.join("kept"), "words").expect("file");
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&folder).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            backend,
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.refresh(window, cx));
+    });
+    cx.run_until_parked();
+    click_selector("new-worktree-0", cx);
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.sidebar.agent = None);
+    });
+    cx.simulate_input("draft");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let made = root.join("workspaces/notes/draft");
+    assert_eq!(
+        std::fs::read_to_string(made.join("kept")).expect("read"),
+        "words"
+    );
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            assert_eq!(workbench.workspace().path.as_ref(), Some(&made));
+            workbench.set_confirmations(crate::config::ConfirmationsConfig::default());
+            workbench.ask_removal(
+                folder.clone(),
+                made.clone(),
+                orcxide_core::Removal::default(),
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    // Nothing of git is looked at, and it says that the folder stays.
+    click_selector("remove", cx);
+    cx.run_until_parked();
+    assert!(std::fs::symlink_metadata(&made).is_err());
+    assert!(folder.join("kept").is_file());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

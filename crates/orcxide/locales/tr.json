@@ -4292,5 +4292,6 @@
   "Other locations": "Diğer konumlar",
   "Outside listed sources": "Listelenen kaynakların dışında",
   "Hide non-orcxide worktrees": "orcxide dışında oluşturulan worktree'leri gizle",
-  "Show hidden worktrees": "Gizli worktree'leri göster"
+  "Show hidden worktrees": "Gizli worktree'leri göster",
+  "Removes it from orcxide. The folder on disk is kept.": "orcxide'dan kaldırır. Diskteki klasör korunur."
 }

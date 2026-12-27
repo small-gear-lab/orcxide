@@ -28,6 +28,8 @@ const LOOKS: u32 = 150;
 
 /// The fields of a new workspace besides its name and its agent.
 pub(super) struct Work {
+    /// The project is a folder, which has no branches.
+    pub(super) folder: bool,
     /// An existing branch is checked out, rather than a new one made.
     pub(super) existing: bool,
     /// The branch to start from, or to check out.
@@ -155,6 +157,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let folder = self
+            .project_at(&repository)
+            .is_some_and(|project| project.repository.folder);
         let branch = cx.new(|cx| InputState::new(window, cx));
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -197,6 +202,7 @@ impl Workbench {
         };
         let name = field.input.clone();
         field.work = Some(Work {
+            folder,
             existing: false,
             branch,
             prompt,

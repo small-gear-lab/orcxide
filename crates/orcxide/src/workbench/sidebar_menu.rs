@@ -68,7 +68,7 @@ impl Workbench {
             Some(Shown {
                 repository: project.repository.path.clone(),
                 removes: match (at, project.repository.folder) {
-                    (_, true) => Removes::Folder,
+                    (0, true) => Removes::Folder,
                     (0, false) => Removes::Primary,
                     _ => Removes::Worktree,
                 },
@@ -108,7 +108,12 @@ impl Workbench {
         let menu = Self::details_entries(workbench, path, &shown, menu, window, cx);
         // Only a git checkout can be handed over, as in Orca.
         let menu = match workbench.upgrade() {
-            Some(this) if shown.removes != Removes::Folder => {
+            Some(this)
+                if this
+                    .read(cx)
+                    .project_at(&shown.repository)
+                    .is_some_and(|project| !project.repository.folder) =>
+            {
                 this.read(cx).hand_entry(workbench, path, menu)
             }
             _ => menu,
@@ -348,17 +353,14 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
-        let mut menu = menu;
-        if !folder {
-            let at = repository.to_owned();
-            menu = menu.item(entry(
-                workbench,
-                "New Workspace",
-                move |this, window, cx| {
-                    this.ask_worktree(at.clone(), window, cx);
-                },
-            ));
-        }
+        let at = repository.to_owned();
+        let menu = menu.item(entry(
+            workbench,
+            "New Workspace",
+            move |this, window, cx| {
+                this.ask_worktree(at.clone(), window, cx);
+            },
+        ));
         let at = repository.to_owned();
         let manager = entry(workbench, "Open in File Manager", move |_, _, cx| {
             cx.open_with_system(&at);

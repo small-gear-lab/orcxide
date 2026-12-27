@@ -258,6 +258,7 @@ impl Workbench {
                 field
                     .work
                     .as_ref()
+                    .filter(|work| !work.folder)
                     .map(|work| Self::branch_choice(work, cx)),
             )
             .children(completion_list(field, cx))

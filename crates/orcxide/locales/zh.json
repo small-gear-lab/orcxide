@@ -4292,5 +4292,6 @@
   "Other locations": "其他位置",
   "Outside listed sources": "所列来源之外",
   "Hide non-orcxide worktrees": "隐藏非 orcxide 工作树",
-  "Show hidden worktrees": "显示隐藏的工作树"
+  "Show hidden worktrees": "显示隐藏的工作树",
+  "Removes it from orcxide. The folder on disk is kept.": "将其从 orcxide 中移除。磁盘上的文件夹会保留"
 }

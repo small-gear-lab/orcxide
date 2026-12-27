@@ -293,7 +293,7 @@ impl Workbench {
 
     /// The choice of the dialog of a new workspace, and the preset that is edited there.
     pub(super) fn preset_choice(&self, field: &Field, cx: &Context<Self>) -> Option<Div> {
-        let work = field.work.as_ref()?;
+        let work = field.work.as_ref().filter(|work| !work.folder)?;
         let repository = field.repository()?.to_owned();
         let chosen = self.chosen_preset(work).cloned();
         let choice = |at: usize, label: String, name: Option<String>| {

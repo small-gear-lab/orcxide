@@ -156,6 +156,9 @@ struct Data {
     /// What the user said about workspaces, by their path.
     #[serde(default)]
     details: BTreeMap<PathBuf, Details>,
+    /// The workspaces of each folder besides the folder itself.
+    #[serde(default)]
+    folder_workspaces: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 
 #[derive(Debug)]
@@ -228,6 +231,38 @@ impl Registry {
         self.data.repositories.push(repository.clone());
         self.save()?;
         Ok(repository)
+    }
+
+    /// The workspaces of the folder at `path` besides itself, oldest first.
+    #[must_use]
+    pub fn folder_workspaces(&self, path: &Path) -> &[PathBuf] {
+        self.data
+            .folder_workspaces
+            .get(path)
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn add_folder_workspace(&mut self, folder: &Path, path: PathBuf) -> Result<(), Error> {
+        let of = self
+            .data
+            .folder_workspaces
+            .entry(folder.to_owned())
+            .or_default();
+        of.push(path);
+        self.save()
+    }
+
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn remove_folder_workspace(&mut self, folder: &Path, path: &Path) -> Result<(), Error> {
+        if let Some(of) = self.data.folder_workspaces.get_mut(folder) {
+            of.retain(|kept| kept != path);
+        }
+        self.save()
     }
 
     #[must_use]
@@ -338,6 +373,7 @@ impl Registry {
     /// When the file cannot be written.
     pub fn forget(&mut self, path: &Path) -> Result<(), Error> {
         self.data.repositories.retain(|r| r.path != path);
+        self.data.folder_workspaces.remove(path);
         self.save()
     }
 

@@ -275,6 +275,10 @@ impl Workbench {
                 .chain(&own)
                 .map(|place| repository.join(place))
                 .collect();
+            // The workspaces of a folder are all of its own, wherever they were made.
+            if project.repository.folder {
+                continue;
+            }
             let said = &project.repository.settings.outside;
             if said.show.unwrap_or(!hide) {
                 continue;
@@ -1529,7 +1533,7 @@ impl Workbench {
         let key = Head::Project(number).key(&self.sidebar.projects);
         let repository = project.repository.path.clone();
         let forgotten = project.repository.path.clone();
-        let new_worktree = (!project.repository.folder).then(|| {
+        let new_worktree = Some({
             small(("new-worktree", number), IconName::Plus)
                 .debug_selector(move || format!("new-worktree-{number}"))
                 .relative()
@@ -1540,6 +1544,7 @@ impl Workbench {
                     this.ask_worktree(repository.clone(), window, cx);
                 }))
         });
+
         let forget = small(("forget", number), IconName::Minus).on_click(cx.listener(
             move |this, _, window, cx| {
                 cx.stop_propagation();

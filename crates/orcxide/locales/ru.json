@@ -4292,5 +4292,6 @@
   "Other locations": "Другие расположения",
   "Outside listed sources": "Вне указанных источников",
   "Hide non-orcxide worktrees": "Скрыть рабочие деревья, созданные вне orcxide",
-  "Show hidden worktrees": "Показать скрытые рабочие деревья"
+  "Show hidden worktrees": "Показать скрытые рабочие деревья",
+  "Removes it from orcxide. The folder on disk is kept.": "Удаляет его из orcxide. Папка на диске сохраняется."
 }

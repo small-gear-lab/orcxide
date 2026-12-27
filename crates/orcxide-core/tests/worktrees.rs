@@ -320,7 +320,26 @@ fn a_folder_without_git_is_a_workspace_of_its_own() {
     assert_eq!(listed[0].problem, None);
     assert_eq!(listed[0].worktrees.len(), 1);
     assert_eq!(listed[0].worktrees[0].path, folder);
-    assert!(projects.create(&folder, &named("x")).is_err());
+    fs::write(folder.join("kept"), "words").expect("file");
+    let first = projects.create(&folder, &named("x")).expect("first").path;
+    let second = projects.create(&folder, &named("x")).expect("second").path;
+    assert_ne!(first, second);
+    // Each has a path of its own and the same files.
+    assert_eq!(
+        fs::read_to_string(second.join("kept")).expect("read"),
+        "words"
+    );
+    let paths: Vec<_> = projects.list()[0]
+        .worktrees
+        .iter()
+        .map(|w| w.path.clone())
+        .collect();
+    assert_eq!(paths, [folder.clone(), first.clone(), second.clone()]);
+    projects
+        .remove(&folder, &first, Removal::default())
+        .expect("remove");
+    assert!(!first.exists() && folder.join("kept").is_file());
+    // The folder itself stays.
     assert!(
         projects
             .remove(&folder, &folder, Removal::default())
@@ -329,6 +348,8 @@ fn a_folder_without_git_is_a_workspace_of_its_own() {
     assert!(folder.is_dir());
     projects.forget(&folder).expect("forget");
     assert_eq!(projects.list().len(), 0);
+    assert!(fs::symlink_metadata(&second).is_err());
+    assert!(folder.join("kept").is_file());
 }
 
 #[test]

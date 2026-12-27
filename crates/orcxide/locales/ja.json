@@ -4291,5 +4291,6 @@
   "Other locations": "その他の場所",
   "Outside listed sources": "一覧にないソース",
   "Hide non-orcxide worktrees": "orcxide 以外のワークツリーを非表示",
-  "Show hidden worktrees": "非表示のワークツリーを表示"
+  "Show hidden worktrees": "非表示のワークツリーを表示",
+  "Removes it from orcxide. The folder on disk is kept.": "orcxide から削除します。ディスク上のフォルダーは保持されます。"
 }

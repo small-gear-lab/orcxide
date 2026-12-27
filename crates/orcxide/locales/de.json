@@ -4292,5 +4292,6 @@
   "Other locations": "Andere Speicherorte",
   "Outside listed sources": "Außerhalb der aufgeführten Quellen",
   "Hide non-orcxide worktrees": "Nicht von orcxide erstellte Worktrees ausblenden",
-  "Show hidden worktrees": "Ausgeblendete Worktrees anzeigen"
+  "Show hidden worktrees": "Ausgeblendete Worktrees anzeigen",
+  "Removes it from orcxide. The folder on disk is kept.": "Entfernt ihn aus orcxide. Der Ordner auf der Festplatte bleibt erhalten."
 }

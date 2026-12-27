@@ -39,6 +39,7 @@ pub mod doc_links;
 mod env_vars;
 mod files;
 mod first_work;
+mod folder_workspaces;
 mod git;
 mod graph;
 mod handoff;
