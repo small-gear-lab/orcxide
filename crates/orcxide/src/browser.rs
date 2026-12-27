@@ -26,6 +26,7 @@ pub mod dialogs;
 pub mod display;
 pub mod downloads;
 pub mod history;
+pub mod import;
 pub mod kagi;
 pub mod links;
 pub mod owner;

@@ -38,8 +38,18 @@ impl Workbench {
         }
     }
 
+    /// "Import browser data…": into the profile of the page.
+    fn import_into_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let page = self.browser.place.url.clone();
+        if let Some(profile) = self.used_profile() {
+            self.open_browser_import(profile, Some(&page), window, cx);
+        }
+    }
+
     pub(super) fn browser_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
+        // Nothing is imported into the browser of an SSH host.
+        let routed = self.browser.at.is_some();
         let screen = self.browser.viewport();
         let shown = self.browser.display;
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
@@ -56,8 +66,18 @@ impl Workbench {
                 let appearance = workbench.clone();
                 let fitted = shown.is_some_and(|shown| shown.fit_width);
                 // Orca marks what is on at the right, and leaves the icons where they are.
+                // Orca has it at the top: without logins the browser is of little use.
                 let menu = menu
                     .check_side(Side::Right)
+                    .item(
+                        entry(
+                            &workbench,
+                            tr("Import browser data…"),
+                            Self::import_into_page,
+                        )
+                        .icon(IconName::Import)
+                        .disabled(routed),
+                    )
                     .item(
                         entry(&workbench, tr("Find on page"), Self::open_find)
                             .icon(IconName::Search)

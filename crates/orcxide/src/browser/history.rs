@@ -8,6 +8,7 @@
 //! `src/renderer/src/components/browser-pane/history/browser-history-view-rows.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use super::address::address;
 
 /// How many pages are kept.
-const KEPT: usize = 1000;
+pub const KEPT: usize = 1000;
 /// How many rows the address bar suggests.
 pub const SUGGESTED: usize = 8;
 
@@ -56,7 +57,7 @@ pub struct History {
 }
 
 /// Two addresses of one page are the same text here.
-fn normalized(url: &str) -> String {
+pub fn normalized(url: &str) -> String {
     let lowered = match url.split_once("://") {
         Some((scheme, rest)) => {
             let at = rest.find(['/', '?', '#']).unwrap_or(rest.len());
@@ -143,6 +144,49 @@ impl History {
             }
             _ => Ok(()),
         }
+    }
+
+    /// Take in the pages of another browser, and say how many of them are kept now.
+    pub fn merge(&mut self, imported: Vec<Visit>) -> Result<usize, String> {
+        let mut known: HashMap<String, usize> = self
+            .visits
+            .iter()
+            .enumerate()
+            .map(|(at, visit)| (normalized(&visit.url), at))
+            .collect();
+        let mut touched = HashSet::new();
+        for new in imported.into_iter().filter(|new| remembered(&new.url)) {
+            let same = normalized(&new.url);
+            if let Some(&at) = known.get(&same) {
+                let old = &mut self.visits[at];
+                let before = old.clone();
+                old.last_visited_at = old.last_visited_at.max(new.last_visited_at);
+                old.count = old.count.max(new.count);
+                if old.title.trim().is_empty() {
+                    old.title = new.title;
+                }
+                if *old != before {
+                    touched.insert(same);
+                }
+            } else {
+                known.insert(same.clone(), self.visits.len());
+                touched.insert(same);
+                self.visits.push(new);
+            }
+        }
+        if touched.is_empty() {
+            return Ok(0);
+        }
+        self.visits
+            .sort_by_key(|visit| std::cmp::Reverse(visit.last_visited_at));
+        self.visits.truncate(KEPT);
+        let kept = self
+            .visits
+            .iter()
+            .filter(|visit| touched.contains(&normalized(&visit.url)))
+            .count();
+        self.write()?;
+        Ok(kept)
     }
 
     pub fn remove(&mut self, url: &str) -> Result<(), String> {

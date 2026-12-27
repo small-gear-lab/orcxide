@@ -3,6 +3,7 @@
 mod agent_settings;
 mod board;
 mod bot_runs;
+mod browser_import;
 mod code;
 mod codex_server;
 mod command_line;

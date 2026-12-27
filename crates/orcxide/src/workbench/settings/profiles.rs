@@ -23,9 +23,9 @@ use crate::workbench::confirm::{Choice, Confirmation, Line};
 use crate::workbench::dialog::button;
 
 #[derive(Default)]
-pub(super) struct Page {
+pub(in crate::workbench) struct Page {
     /// Where the profiles are, when it is not where they are for the person: for tests.
-    roots: Option<(PathBuf, Vec<PathBuf>)>,
+    pub(in crate::workbench) roots: Option<(PathBuf, Vec<PathBuf>)>,
     /// The field for the name of a new profile, while one is asked for.
     adding: Option<(Entity<InputState>, Subscription)>,
     /// What came of what was last asked.
@@ -33,21 +33,14 @@ pub(super) struct Page {
 }
 
 /// The browser the configuration names, which says where its profiles are.
-fn browser_program() -> Option<String> {
+pub(in crate::workbench) fn browser_program() -> Option<String> {
     Config::load()
         .ok()
         .and_then(|config| config.browser.program)
 }
 
-/// Where cookies are brought from.
-#[derive(Debug, Clone)]
-enum Source {
-    File(PathBuf),
-    Firefox,
-}
-
 impl Workbench {
-    fn profile_roots_shown(&self) -> Option<(PathBuf, Vec<PathBuf>)> {
+    pub(in crate::workbench) fn profile_roots_shown(&self) -> Option<(PathBuf, Vec<PathBuf>)> {
         let roots = self.settings.profiles.roots.clone();
         roots.or_else(|| profile_roots(browser_program().as_deref()).ok())
     }
@@ -92,10 +85,10 @@ impl Workbench {
                 .debug_selector(|| "profile-name".to_owned())
                 .child(Input::new(input))
         });
-        let rows = listed
-            .iter()
-            .enumerate()
-            .map(|(at, profile)| Self::profile_row(at, profile, profile.id == used, fixed, cx));
+        let rows = listed.iter().enumerate().map(|(at, profile)| {
+            let source = profiles::source(&root, &profile.id);
+            Self::profile_row(at, profile, source, profile.id == used, fixed, cx)
+        });
         let clear = listed
             .iter()
             .find(|profile| profile.id == used)
@@ -118,6 +111,7 @@ impl Workbench {
     fn profile_row(
         at: usize,
         profile: &Profile,
+        source: Option<String>,
         active: bool,
         fixed: bool,
         cx: &Context<Self>,
@@ -127,8 +121,7 @@ impl Workbench {
         let small = |name: &'static str, label: &'static str, cx: &Context<Self>| {
             button((name, at), tr(label), false, cx).debug_selector(move || format!("{name}-{at}"))
         };
-        let file = profile.clone();
-        let firefox = profile.clone();
+        let import = profile.clone();
         div()
             .id(("profile", at))
             .debug_selector(move || format!("profile-{at}"))
@@ -152,29 +145,30 @@ impl Workbench {
                 div()
                     .flex_1()
                     .min_w_40()
-                    .flex()
-                    .gap_2()
-                    .child(profile.label.clone())
-                    .when(active, |name| {
-                        name.child(div().text_color(theme.muted_foreground).child(tr("Active")))
-                    }),
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(profile.label.clone())
+                            .when(active, |name| {
+                                name.child(
+                                    div().text_color(theme.muted_foreground).child(tr("Active")),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.muted_foreground)
+                            .child(source.unwrap_or_else(|| tr("No cookies imported").to_owned())),
+                    ),
             )
-            .child(
-                small("profile-file", "Cookie file…", cx).on_click(cx.listener(
-                    move |_, _, window, cx| {
-                        cx.stop_propagation();
-                        Self::pick_cookie_file(file.clone(), window, cx);
-                    },
-                )),
-            )
-            .child(
-                small("profile-firefox", "Firefox", cx).on_click(cx.listener(
-                    move |this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.import_cookies(&firefox, Source::Firefox, window, cx);
-                    },
-                )),
-            )
+            .child(small("profile-import", "Import", cx).on_click(cx.listener(
+                move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.open_browser_import(import.clone(), None, window, cx);
+                },
+            )))
             .when(profile.id != DEFAULT, |row| {
                 row.child(
                     small("profile-remove", "Remove profile", cx).on_click(cx.listener(
@@ -336,7 +330,11 @@ impl Workbench {
         self.after_profile_work(done, window, cx);
     }
 
-    fn pick_cookie_file(profile: Profile, window: &Window, cx: &Context<Self>) {
+    pub(in crate::workbench) fn pick_cookie_file(
+        profile: Profile,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -351,16 +349,16 @@ impl Workbench {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
-                this.import_cookies(&profile, Source::File(file), window, cx);
+                this.import_cookie_file_into(&profile, file, window, cx);
             });
         })
         .detach();
     }
 
-    fn import_cookies(
+    fn import_cookie_file_into(
         &mut self,
         profile: &Profile,
-        from: Source,
+        file: PathBuf,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -368,25 +366,12 @@ impl Workbench {
         let done = cx.background_spawn(async move {
             let program = browser_program();
             let directory = profile_directory(Some(&id), program.as_deref())?;
-            let (read, source): (Read, _) = match from {
-                Source::File(file) => (cookies::read_file(&file)?, None),
-                Source::Firefox => {
-                    let home = std::env::var_os("HOME").map(PathBuf::from);
-                    let database = home
-                        .and_then(|home| cookies::firefox_database(&home))
-                        .ok_or_else(|| trf("{} cookies database not found.", &["Firefox"]))?;
-                    let scratch = directory.parent().unwrap_or(&directory);
-                    (cookies::read_firefox(&database, scratch)?, Some("Firefox"))
-                }
-            };
+            let read: Read = cookies::read_file(&file)?;
             owner::held_by_this_process(&directory)?;
             let mut session = session(&directory, program.as_deref())?;
             let refused = session.set_cookies(&read.cookies);
             let count = (read.cookies.len() - refused).to_string();
-            let mut said = source.map_or_else(
-                || trf("Imported {} cookies from file.", &[&count]),
-                |source| trf("Imported {} cookies from {}.", &[&count, source]),
-            );
+            let mut said = trf("Imported {} cookies from file.", &[&count]);
             let left = read.skipped + refused;
             if left > 0 {
                 let left = trf("{} cookies skipped.", &[&left.to_string()]);

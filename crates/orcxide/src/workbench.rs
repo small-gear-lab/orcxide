@@ -89,6 +89,7 @@ mod bot_tool_edit;
 mod bot_tool_sign_in;
 mod bots;
 mod browser;
+mod browser_import;
 mod cache_timer;
 mod card;
 mod chat;

@@ -22,6 +22,9 @@ pub const DEFAULT: &str = "default";
 /// The file of a profile that holds what it was called.
 const LABEL: &str = "orcxide-label";
 
+/// The file of a profile that says where its cookies were last imported from.
+const SOURCE: &str = "orcxide-source";
+
 /// As long as a name may be.
 const LONGEST: usize = 50;
 
@@ -62,6 +65,25 @@ pub fn list(root: &Path, old: &[PathBuf]) -> Vec<Profile> {
     std::iter::once(default)
         .chain(ids.into_iter().map(labelled))
         .collect()
+}
+
+/// Note that the cookies of the profile `id` under `root` were imported from `source`, such as "Chromium (Work)".
+pub fn keep_source(root: &Path, id: &str, source: Option<&str>) {
+    if !plain(id) {
+        return;
+    }
+    let file = root.join(id).join(SOURCE);
+    // It is only shown: failing to note it is no failure of the import.
+    let _ = match source {
+        Some(source) => fs::create_dir_all(root.join(id)).and_then(|()| fs::write(file, source)),
+        None => fs::remove_file(file),
+    };
+}
+
+/// Where the cookies of the profile `id` were last imported from.
+pub fn source(root: &Path, id: &str) -> Option<String> {
+    let said = fs::read_to_string(root.join(id).join(SOURCE)).ok()?;
+    Some(said.chars().take(200).collect()).filter(|said: &String| !said.is_empty())
 }
 
 /// A new profile under `root` that is called `label`.

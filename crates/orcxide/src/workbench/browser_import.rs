@@ -1,0 +1,1252 @@
+//! "Import from your browser": the dialog that brings cookies and history of the other browsers of this computer into
+//! a profile of the browser.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit 7873f6ff7468:
+//! `src/renderer/src/components/browser-pane/import/`, `src/renderer/src/lib/browser/cookies/browser-data-import-model.ts`,
+//! `src/main/browser/import/` and what `src/shared/browser/cookies/browser-cookie-import-failure-copy.ts` says.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde::{Deserialize, Serialize};
+
+use super::dialog::button;
+use super::{Overlay, Workbench};
+use crate::browser::cookies::{self, Read};
+use crate::browser::import::chromium::{self, Refused};
+use crate::browser::import::decrypt::Keys;
+use crate::browser::import::secrets::Bus;
+use crate::browser::import::sources::{self, Browser, Places};
+use crate::browser::import::{history, sites};
+use crate::browser::profiles::{self, DEFAULT, Profile};
+use crate::browser::{owner, profile_directory, session};
+use crate::i18n::{tr, trf};
+
+/// How many sites are listed; the rest need a search.
+const LISTED: usize = 100;
+
+/// What is kept of the import from one run to the next.
+#[derive(Default, Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Kept {
+    /// "Only this site" was chosen last.
+    only_page_site: bool,
+}
+
+/// Where the data of the other browsers is, and what the window keeps of the import.
+pub(in crate::workbench) struct Imports {
+    /// The browsers of this person; none where there is no home directory, and in tests.
+    places: Option<Places>,
+    bus: Bus,
+    /// Where `Kept` is written; nowhere without it.
+    file: Option<PathBuf>,
+    pub(super) dialog: Option<Box<Dialog>>,
+}
+
+impl Default for Imports {
+    fn default() -> Self {
+        // Tests must not read the browsers, the keyring or the files of whoever runs them.
+        let user = !cfg!(test);
+        Self {
+            places: Places::of_environment().filter(|_| user),
+            bus: if user { Bus::Session } else { Bus::None },
+            file: orcxide_core::Places::of_user()
+                .filter(|_| user)
+                .map(|places| places.registry.with_file_name("browser-import.json")),
+            dialog: None,
+        }
+    }
+}
+
+impl Imports {
+    fn kept(&self) -> Kept {
+        let read = self.file.as_ref().and_then(|file| std::fs::read(file).ok());
+        read.and_then(|read| serde_json::from_slice(&read).ok())
+            .unwrap_or_default()
+    }
+
+    fn keep(&self, kept: Kept) {
+        if let (Some(file), Ok(written)) = (&self.file, serde_json::to_vec(&kept)) {
+            // A choice that is not remembered is made again.
+            let _ = std::fs::write(file, written);
+        }
+    }
+}
+
+/// Which sites' cookies are read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Scope {
+    All,
+    /// The site of the page the dialog was opened from.
+    Page,
+    Chosen(BTreeSet<String>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Categories {
+    pub(super) cookies: bool,
+    pub(super) history: bool,
+}
+
+impl Categories {
+    const fn any(self) -> bool {
+        self.cookies || self.history
+    }
+}
+
+/// What came of the cookies.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Cookies {
+    pub(super) imported: usize,
+    undecryptable: usize,
+    unreadable_partitions: usize,
+    refused: usize,
+}
+
+impl Cookies {
+    /// What there is to say beside the count.
+    fn warning(&self) -> Option<String> {
+        let parts: Vec<String> = [
+            (
+                self.undecryptable,
+                "{} cookie couldn't be decrypted. Try closing the browser or importing a cookie file.",
+                "{} cookies couldn't be decrypted. Try closing the browser or importing a cookie file.",
+            ),
+            (
+                self.unreadable_partitions,
+                "{} cookie had an unreadable site partition.",
+                "{} cookies had unreadable site partitions.",
+            ),
+            (
+                self.refused,
+                "{} cookie couldn't be written to the session.",
+                "{} cookies couldn't be written to the session.",
+            ),
+        ]
+        .into_iter()
+        .filter(|(count, ..)| *count > 0)
+        .map(|(count, one, more)| counted(count, one, more))
+        .collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+}
+
+/// `one` for one, `more` for another count.
+fn counted(count: usize, one: &'static str, more: &'static str) -> String {
+    trf(if count == 1 { one } else { more }, &[&count.to_string()])
+}
+
+/// What came of a run, by category; none of a category that was not asked for.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Results {
+    pub(super) cookies: Option<Result<Cookies, String>>,
+    pub(super) history: Option<Result<usize, String>>,
+}
+
+impl Results {
+    fn failed(&self) -> Categories {
+        let cookies = match &self.cookies {
+            Some(Ok(cookies)) => cookies.imported == 0 && cookies.warning().is_some(),
+            Some(Err(_)) => true,
+            None => false,
+        };
+        Categories {
+            cookies,
+            history: matches!(self.history, Some(Err(_))),
+        }
+    }
+}
+
+enum Phase {
+    Configure,
+    Importing,
+    Complete,
+}
+
+/// What the row of one category says once it is imported.
+#[derive(Default)]
+struct Outcome {
+    error: Option<String>,
+    warning: Option<String>,
+    summary: Option<String>,
+}
+
+impl Outcome {
+    fn row(self, selector: &'static str, icon: IconName, label: &'static str, cx: &App) -> Div {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let (status, color) = match (&self.error, &self.warning) {
+            (Some(_), _) => (IconName::CircleX, theme.danger),
+            (None, Some(_)) => (IconName::CircleAlert, theme.warning),
+            (None, None) => (IconName::CircleCheck, theme.success),
+        };
+        div()
+            .debug_selector(move || selector.to_owned())
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_3()
+            .py_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(Icon::new(icon).size_4().text_color(muted))
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr(label)),
+                    )
+                    .child(Icon::new(status).size_4().text_color(color)),
+            )
+            .children(self.error.map(|e| div().text_color(theme.danger).child(e)))
+            .children(
+                self.warning
+                    .map(|w| div().text_color(theme.warning).child(w)),
+            )
+            .children(self.summary.map(|s| div().text_color(muted).child(s)))
+    }
+}
+
+pub(super) struct Dialog {
+    /// The profile that is imported into.
+    profile: Profile,
+    /// The browsers that were found; none while they are looked for.
+    browsers: Option<Vec<Browser>>,
+    /// The family and the profile directory of the source.
+    source: Option<(&'static str, String)>,
+    choosing: bool,
+    /// What the switches say.
+    wanted: Categories,
+    /// The site of the page the dialog was opened from.
+    page_site: Option<String>,
+    scope: Scope,
+    sites_open: bool,
+    /// The sites of the source, once they are read.
+    listed: Option<Result<Vec<(String, usize)>, String>>,
+    search: Entity<InputState>,
+    _searching: Subscription,
+    focus: FocusHandle,
+    phase: Phase,
+    /// What the run that is or was last under way asked for.
+    run: (Categories, Option<Vec<String>>),
+    pub(super) results: Results,
+    /// Tells it apart from one that was opened before it.
+    ticket: u64,
+}
+
+impl Dialog {
+    /// The browser and profile that are imported from: what was chosen, else the one used last of the first browser.
+    fn source(&self) -> Option<(&Browser, &sources::Profile)> {
+        let browsers = self.browsers.as_ref()?;
+        let of = |family: &str, directory: &str| {
+            let browser = browsers.iter().find(|b| b.family == family)?;
+            Some((browser, browser.profile(directory)?))
+        };
+        self.source
+            .as_ref()
+            .and_then(|(family, directory)| of(family, directory))
+            .or_else(|| {
+                let first = browsers.first()?;
+                of(first.family, &first.selected)
+            })
+    }
+
+    /// The sites a run reads: none for every site, an empty list while there is nothing to import.
+    fn sites(&self) -> Option<Vec<String>> {
+        match &self.scope {
+            _ if !self.wanted.cookies => None,
+            Scope::All => None,
+            Scope::Page => Some(self.page_site.iter().cloned().collect()),
+            // Ticks count once the list they are of is read.
+            Scope::Chosen(chosen) => Some(match &self.listed {
+                Some(Ok(_)) => chosen.iter().cloned().collect(),
+                _ => Vec::new(),
+            }),
+        }
+    }
+
+    fn can_import(&self) -> bool {
+        self.source().is_some()
+            && self.wanted.any()
+            && self.sites().is_none_or(|sites| !sites.is_empty())
+    }
+}
+
+/// Why cookies could not be read, in Orca's words.
+fn refusal(refused: &Refused, browser: &str, sites: Option<&[String]>) -> String {
+    match refused {
+        Refused::NoDatabase => trf("{} cookies database not found.", &[browser]),
+        Refused::CopyFailed => trf(
+            "Could not copy {} cookies database. Try closing {} first.",
+            &[browser, browser],
+        ),
+        Refused::NoCookies => trf("No cookies found in {}.", &[browser]),
+        Refused::NoCookiesForSites => trf(
+            "No cookies found for {}.",
+            &[&sites.unwrap_or_default().join(", ")],
+        ),
+        Refused::NoValidCookies => trf("No valid cookies found in {}.", &[browser]),
+        Refused::Unreadable => trf("Could not import cookies from {}.", &[browser]),
+    }
+}
+
+/// Everything a run needs off the window.
+struct Run {
+    bus: Bus,
+    family: &'static str,
+    label: &'static str,
+    folder: PathBuf,
+    /// The directory of the profile that is imported into.
+    target: Result<PathBuf, String>,
+    program: Option<String>,
+    sites: Option<Vec<String>>,
+}
+
+impl Run {
+    fn read(&self, scratch: &Path) -> Result<Read, Refused> {
+        let only = self.sites.as_deref();
+        sources::chromium(self.family).map_or_else(
+            || cookies::read_firefox(&self.folder.join("cookies.sqlite"), scratch, only),
+            |browser| {
+                chromium::cookies(&self.folder, scratch, only, || {
+                    Keys::new(&self.bus.read(browser))
+                })
+            },
+        )
+    }
+
+    fn cookies(&self) -> Result<Cookies, String> {
+        let target = self.target.clone()?;
+        let scratch = target.parent().unwrap_or(&target);
+        let read = self
+            .read(scratch)
+            .map_err(|why| refusal(&why, self.label, self.sites.as_deref()))?;
+        let mut done = Cookies {
+            undecryptable: read.undecryptable,
+            unreadable_partitions: read.unreadable_partitions,
+            ..Cookies::default()
+        };
+        // With nothing to write no browser is started.
+        if !read.cookies.is_empty() {
+            owner::held_by_this_process(&target)?;
+            let mut session = session(&target, self.program.as_deref())?;
+            done.refused = session.set_cookies(&read.cookies);
+            done.imported = read.cookies.len() - done.refused;
+        }
+        Ok(done)
+    }
+
+    fn history(&self) -> Result<Vec<crate::browser::history::Visit>, String> {
+        let target = self.target.clone()?;
+        let scratch = target.parent().unwrap_or(&target);
+        let (file, format) = match sources::chromium(self.family) {
+            Some(_) => (self.folder.join("History"), history::Format::Chromium),
+            None => (self.folder.join("places.sqlite"), history::Format::Firefox),
+        };
+        history::read(&file, format, scratch).map_err(|why| match why {
+            history::Refused::NotFound => trf("No browsing history found in {}.", &[self.label]),
+            history::Refused::Locked => trf("Make sure {} is fully closed", &[self.label]),
+            history::Refused::Unreadable => {
+                trf("Could not read {} browsing history.", &[self.label])
+            }
+        })
+    }
+}
+
+impl Workbench {
+    /// Open the dialog for the profile `id`; `page` is the address of the page it is opened from.
+    pub(super) fn open_browser_import(
+        &mut self,
+        profile: Profile,
+        page: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let page_site = page.and_then(|url| {
+            let rest = url
+                .strip_prefix("https://")
+                .or_else(|| url.strip_prefix("http://"))?;
+            let host = rest.split(['/', '?', '#']).next()?;
+            let host = host.rsplit('@').next()?;
+            let port = host.rfind(':').filter(|&at| !host[at..].contains(']'));
+            sites::site(&host[..port.unwrap_or(host.len())])
+        });
+        let scope = if page_site.is_some() && self.browser.imports.kept().only_page_site {
+            Scope::Page
+        } else {
+            Scope::All
+        };
+        let search = cx.new(|cx| InputState::new(window, cx));
+        let searching = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                cx.notify();
+            }
+        });
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        let ticket = self.next_id();
+        self.browser.imports.dialog = Some(Box::new(Dialog {
+            profile,
+            browsers: None,
+            source: None,
+            choosing: false,
+            wanted: Categories {
+                cookies: true,
+                history: true,
+            },
+            page_site,
+            scope,
+            sites_open: false,
+            listed: None,
+            search,
+            _searching: searching,
+            focus,
+            phase: Phase::Configure,
+            run: (
+                Categories {
+                    cookies: false,
+                    history: false,
+                },
+                None,
+            ),
+            results: Results::default(),
+            ticket,
+        }));
+        let places = self.browser.imports.places.clone();
+        let found = cx.background_spawn(async move {
+            places.map_or_else(Vec::new, |places| sources::detect(&places))
+        });
+        cx.spawn(async move |this, cx| {
+            let found = found.await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(dialog) = this
+                    .browser
+                    .imports
+                    .dialog
+                    .as_mut()
+                    .filter(|d| d.ticket == ticket)
+                {
+                    dialog.browsers = Some(found);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Close the dialog, unless it is importing.
+    fn close_browser_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let idle = self
+            .browser
+            .imports
+            .dialog
+            .as_ref()
+            .is_some_and(|d| !matches!(d.phase, Phase::Importing));
+        if idle {
+            self.browser.imports.dialog = None;
+            if self.overlay != Some(Overlay::Settings) {
+                self.focus_active(window, cx);
+            }
+            cx.notify();
+        }
+    }
+
+    fn change_import(&mut self, change: impl FnOnce(&mut Dialog), cx: &mut Context<Self>) {
+        if let Some(dialog) = &mut self.browser.imports.dialog
+            && !matches!(dialog.phase, Phase::Importing)
+        {
+            change(dialog);
+            cx.notify();
+        }
+    }
+
+    fn choose_source(&mut self, family: &'static str, directory: String, cx: &mut Context<Self>) {
+        self.change_import(
+            |dialog| {
+                dialog.source = Some((family, directory));
+                dialog.choosing = false;
+                dialog.listed = None;
+                // Ticks are of one source's list.
+                if matches!(dialog.scope, Scope::Chosen(_)) {
+                    dialog.scope = Scope::Chosen(dialog.page_site.iter().cloned().collect());
+                }
+            },
+            cx,
+        );
+        self.list_import_sites(cx);
+    }
+
+    fn scope_import(&mut self, scope: Scope, cx: &mut Context<Self>) {
+        if self
+            .browser
+            .imports
+            .dialog
+            .as_ref()
+            .is_some_and(|d| d.page_site.is_some())
+            && !matches!(scope, Scope::Chosen(_))
+        {
+            self.browser.imports.keep(Kept {
+                only_page_site: scope == Scope::Page,
+            });
+        }
+        self.change_import(|dialog| dialog.scope = scope, cx);
+        self.list_import_sites(cx);
+    }
+
+    /// Read the sites of the source, once someone asks to choose.
+    fn list_import_sites(&self, cx: &Context<Self>) {
+        let Some(dialog) = &self.browser.imports.dialog else {
+            return;
+        };
+        if !matches!(dialog.scope, Scope::Chosen(_)) || dialog.listed.is_some() {
+            return;
+        }
+        let Some((browser, profile)) = dialog.source() else {
+            return;
+        };
+        let (family, label, folder, directory) = (
+            browser.family,
+            browser.label,
+            profile.folder.clone(),
+            profile.directory.clone(),
+        );
+        let ticket = dialog.ticket;
+        let target = self.import_target(&dialog.profile.id);
+        let listed = cx.background_spawn(async move {
+            let target = target?;
+            let scratch = target.parent().unwrap_or(&target);
+            let found = if sources::chromium(family).is_some() {
+                chromium::cookie_sites(&folder, scratch)
+            } else {
+                chromium::Snapshot::take(&folder.join("cookies.sqlite"), scratch)
+                    .ok_or(Refused::CopyFailed)
+                    .and_then(|snapshot| {
+                        snapshot
+                            .open()
+                            .and_then(|database| chromium::hosts(&database, "moz_cookies", "host"))
+                            .map_err(|_| Refused::Unreadable)
+                    })
+            };
+            found.map_err(|why| refusal(&why, label, None))
+        });
+        cx.spawn(async move |this, cx| {
+            let listed = listed.await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(dialog) = this
+                    .browser
+                    .imports
+                    .dialog
+                    .as_mut()
+                    .filter(|d| d.ticket == ticket)
+                else {
+                    return;
+                };
+                if dialog
+                    .source()
+                    .is_none_or(|(_, p)| p.directory != directory)
+                {
+                    return;
+                }
+                // Ticks of sites that have no cookies here are dropped, so that the count is of what can be read.
+                if let (Scope::Chosen(chosen), Ok(listed)) = (&mut dialog.scope, &listed) {
+                    chosen.retain(|site| listed.iter().any(|(found, _)| found == site));
+                }
+                dialog.listed = Some(listed);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The directory of the profile `id` of the browser.
+    fn import_target(&self, id: &str) -> Result<PathBuf, String> {
+        match &self.settings.profiles.roots {
+            Some((root, _)) => Ok(root.join(id)),
+            None => profile_directory(Some(id), super::settings::browser_program().as_deref()),
+        }
+    }
+
+    fn run_import(
+        &mut self,
+        wanted: Categories,
+        chosen: Option<Vec<String>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = &mut self.browser.imports.dialog else {
+            return;
+        };
+        let Some((browser, profile)) = dialog.source() else {
+            return;
+        };
+        let (family, label, folder) = (browser.family, browser.label, profile.folder.clone());
+        let named = format!("{label} ({})", profile.name);
+        let (id, ticket) = (dialog.profile.id.clone(), dialog.ticket);
+        dialog.phase = Phase::Importing;
+        dialog.run = (wanted, chosen.clone());
+        dialog.choosing = false;
+        let run = Run {
+            bus: self.browser.imports.bus.clone(),
+            family,
+            label,
+            folder,
+            target: self.import_target(&id),
+            program: super::settings::browser_program(),
+            sites: chosen,
+        };
+        let done = cx.background_spawn(async move {
+            (
+                wanted.cookies.then(|| run.cookies()),
+                wanted.history.then(|| run.history()),
+            )
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (cookies, visits) = done.await;
+            let _ = this.update(cx, |this, cx| {
+                let history = visits.map(|visits| {
+                    let visits = visits?;
+                    this.read_history();
+                    this.merge_history(visits)
+                });
+                if matches!(&cookies, Some(Ok(done)) if done.imported > 0) {
+                    this.note_import_source(&id, &named);
+                }
+                if let Some(dialog) = this
+                    .browser
+                    .imports
+                    .dialog
+                    .as_mut()
+                    .filter(|d| d.ticket == ticket)
+                {
+                    if let Some(cookies) = cookies {
+                        dialog.results.cookies = Some(cookies);
+                    }
+                    if let Some(history) = history {
+                        dialog.results.history = Some(history);
+                    }
+                    dialog.phase = Phase::Complete;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn note_import_source(&self, id: &str, named: &str) {
+        if let Some((root, _)) = self.profile_roots_shown() {
+            profiles::keep_source(&root, id, Some(named));
+        }
+    }
+
+    /// The profile that new tabs of the browser are of.
+    pub(super) fn used_profile(&self) -> Option<Profile> {
+        let (root, old) = self.profile_roots_shown()?;
+        let used = self
+            .settings
+            .files
+            .as_ref()
+            .and_then(|files| {
+                crate::config::Config::load_from(Some(&files.user), &files.managed).ok()
+            })
+            .or_else(|| crate::config::Config::load().ok())
+            .and_then(|config| config.browser.profile)
+            .unwrap_or_else(|| DEFAULT.to_owned());
+        profiles::list(&root, &old)
+            .into_iter()
+            .find(|profile| profile.id == used)
+    }
+
+    fn import_cookie_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(profile) = self
+            .browser
+            .imports
+            .dialog
+            .as_ref()
+            .map(|d| d.profile.clone())
+        else {
+            return;
+        };
+        self.close_browser_import(window, cx);
+        Self::pick_cookie_file(profile, window, cx);
+    }
+
+    pub(super) fn browser_import_view(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let dialog = self.browser.imports.dialog.as_deref()?;
+        let body = if matches!(dialog.phase, Phase::Complete) {
+            Self::import_results(dialog, cx)
+        } else {
+            Self::import_choices(dialog, cx)
+        };
+        Some(
+            div()
+                .debug_selector(|| "browser-import".to_owned())
+                .track_focus(&dialog.focus)
+                .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close_browser_import(window, cx);
+                    }
+                }))
+                .child(body)
+                .into_any_element(),
+        )
+    }
+
+    /// The title of the dialog that is open.
+    pub(super) fn browser_import_title(&self) -> &'static str {
+        match self.browser.imports.dialog.as_deref().map(|d| &d.phase) {
+            Some(Phase::Complete) => tr("Import complete"),
+            _ => tr("Import from your browser"),
+        }
+    }
+
+    fn import_choices(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let importing = matches!(dialog.phase, Phase::Importing);
+        let ready = dialog.can_import() && !importing;
+        let footer = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pt_2()
+            .child(
+                div()
+                    .id("import-file")
+                    .debug_selector(|| "import-file".to_owned())
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .cursor_pointer()
+                    .text_color(muted)
+                    .child(Icon::new(IconName::FileUp).size_3p5())
+                    .child(tr("Cookie file…"))
+                    .when(!importing, |file| {
+                        file.on_click(cx.listener(|this, _, window, cx| {
+                            this.import_cookie_file(window, cx);
+                        }))
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(
+                        button("import-cancel", tr("Cancel"), false, cx)
+                            .debug_selector(|| "import-cancel".to_owned())
+                            .when(importing, |cancel| cancel.opacity(0.5))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.close_browser_import(window, cx);
+                            })),
+                    )
+                    .child(
+                        button(
+                            "import-submit",
+                            if importing {
+                                tr("Importing…")
+                            } else {
+                                tr("Import")
+                            },
+                            true,
+                            cx,
+                        )
+                        .debug_selector(|| "import-submit".to_owned())
+                        .when(!ready, |submit| submit.opacity(0.5))
+                        .when(ready, |submit| {
+                            submit.on_click(cx.listener(|this, _, window, cx| {
+                                let Some(dialog) = &this.browser.imports.dialog else {
+                                    return;
+                                };
+                                let (wanted, chosen) = (dialog.wanted, dialog.sites());
+                                this.run_import(wanted, chosen, window, cx);
+                            }))
+                        }),
+                    ),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                div()
+                    .text_color(muted)
+                    .child(tr("Choose data to bring over to the built-in browser")),
+            )
+            .child(Self::import_from_row(dialog, cx))
+            .child(Self::import_categories(dialog, cx))
+            .child(footer)
+    }
+
+    fn import_from_row(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let Some((browser, profile)) = dialog.source() else {
+            let said = if dialog.browsers.is_some() {
+                tr("No supported browsers found on this device.")
+            } else {
+                tr("Looking for installed browsers…")
+            };
+            return div()
+                .p_4()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .text_color(muted)
+                .child(said);
+        };
+        let chosen = div()
+            .id("import-source")
+            .debug_selector(|| "import-source".to_owned())
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py_1()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .cursor_pointer()
+            .child(div().font_weight(FontWeight::MEDIUM).child(browser.label))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(muted)
+                    .child(profile.name.clone()),
+            )
+            .child(Icon::new(IconName::ChevronDown).size_3p5())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.change_import(|dialog| dialog.choosing = !dialog.choosing, cx);
+            }));
+        let options = dialog.choosing.then(|| {
+            let browsers = dialog.browsers.as_deref().unwrap_or_default();
+            let rows =
+                browsers
+                    .iter()
+                    .flat_map(|browser| browser.profiles.iter().map(move |p| (browser, p)))
+                    .enumerate()
+                    .map(|(at, (browser, profile))| {
+                        let (family, directory) = (browser.family, profile.directory.clone());
+                        div()
+                            .id(("import-option", at))
+                            .debug_selector(move || format!("import-option-{at}"))
+                            .flex()
+                            .gap_2()
+                            .px_3()
+                            .py_1()
+                            .cursor_pointer()
+                            .hover(|row| row.bg(theme.secondary))
+                            .child(browser.label)
+                            .child(div().text_color(muted).child(profile.name.clone()))
+                            .children(profile.account.as_ref().map(|account| {
+                                div().text_color(muted).child(format!("· {account}"))
+                            }))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.choose_source(family, directory.clone(), cx);
+                            }))
+                    });
+            div()
+                .id("import-options")
+                .max_h_40()
+                .overflow_y_scroll()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .children(rows)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_none().text_color(muted).child(tr("From")))
+                    .child(chosen),
+            )
+            .children(options)
+    }
+
+    fn import_categories(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let has_source = dialog.source().is_some();
+        let importing = matches!(dialog.phase, Phase::Importing);
+        let row = |selector: &'static str, icon: IconName, label: &'static str| {
+            div()
+                .debug_selector(move || selector.to_owned())
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .py_2()
+                .child(Icon::new(icon).size_4().text_color(muted))
+                .child(div().font_weight(FontWeight::MEDIUM).child(tr(label)))
+        };
+        let switch = |id: &'static str,
+                      on: bool,
+                      running: bool,
+                      toggle: fn(&mut Categories, bool)| {
+            if importing && running {
+                return Icon::new(IconName::LoaderCircle)
+                    .size_4()
+                    .text_color(muted)
+                    .into_any_element();
+            }
+            div()
+                .debug_selector(move || id.to_owned())
+                .child(
+                    Switch::new(id)
+                        .checked(on)
+                        .disabled(importing || !has_source)
+                        .small()
+                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                            let checked = *checked;
+                            this.change_import(|dialog| toggle(&mut dialog.wanted, checked), cx);
+                        })),
+                )
+                .into_any_element()
+        };
+        let summary = (dialog.wanted.cookies && has_source).then(|| {
+            let summary = match &dialog.scope {
+                Scope::Chosen(chosen) => counted(chosen.len(), "{} site", "{} sites"),
+                Scope::Page => dialog.page_site.clone().unwrap_or_default(),
+                Scope::All => tr("All sites").to_owned(),
+            };
+            div()
+                .id("import-sites")
+                .debug_selector(|| "import-sites".to_owned())
+                .flex()
+                .items_center()
+                .gap_0p5()
+                .cursor_pointer()
+                .text_color(muted)
+                .child(summary)
+                .child(
+                    Icon::new(if dialog.sites_open {
+                        IconName::ChevronDown
+                    } else {
+                        IconName::ChevronRight
+                    })
+                    .size_3(),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.change_import(|dialog| dialog.sites_open = !dialog.sites_open, cx);
+                }))
+        });
+        let cookies = row("import-cookies", IconName::Cookie, "Cookies")
+            .children(summary)
+            .child(div().flex_1())
+            .child(switch(
+                "import-cookies-switch",
+                dialog.wanted.cookies,
+                dialog.run.0.cookies,
+                |wanted, on| wanted.cookies = on,
+            ));
+        let history = row(
+            "import-history",
+            IconName::RotateCcwClock,
+            "Browsing history",
+        )
+        .child(div().flex_1())
+        .child(switch(
+            "import-history-switch",
+            dialog.wanted.history,
+            dialog.run.0.history,
+            |wanted, on| wanted.history = on,
+        ));
+        let sites = (dialog.sites_open && dialog.wanted.cookies && has_source)
+            .then(|| Self::import_site_picker(dialog, cx));
+        div()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .child(cookies)
+            .children(sites)
+            .child(history.border_t_1().border_color(theme.border))
+    }
+
+    fn import_site_picker(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let mode = |id: &'static str, label: String, on: bool, to: Scope| {
+            button(id, label, on, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.scope_import(to.clone(), cx);
+                }))
+        };
+        let chosen = match &dialog.scope {
+            Scope::Chosen(chosen) => Some(chosen),
+            _ => None,
+        };
+        let modes = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(div().flex_1().text_color(muted).child(tr("Sites")))
+            .child(mode(
+                "import-all-sites",
+                tr("All sites").to_owned(),
+                dialog.scope == Scope::All,
+                Scope::All,
+            ))
+            .children(dialog.page_site.clone().map(|site| {
+                mode(
+                    "import-page-site",
+                    site,
+                    dialog.scope == Scope::Page,
+                    Scope::Page,
+                )
+            }))
+            .child(mode(
+                "import-choose-sites",
+                tr("Choose…").to_owned(),
+                chosen.is_some(),
+                Scope::Chosen(
+                    chosen
+                        .cloned()
+                        .unwrap_or_else(|| dialog.page_site.iter().cloned().collect()),
+                ),
+            ));
+        let picker = div().flex().flex_col().gap_1().px_3().pb_2().child(modes);
+        let Some(chosen) = chosen else {
+            return picker;
+        };
+        let rows = Self::import_site_rows(dialog, chosen, cx);
+        let mut count = counted(chosen.len(), "{} site chosen.", "{} sites chosen.");
+        if chosen.len() >= sites::MOST_SITES {
+            let most = sites::MOST_SITES.to_string();
+            count = format!(
+                "{} {count}",
+                trf("You can choose up to {} sites.", &[&most])
+            );
+        }
+        picker
+            .child(
+                Input::new(&dialog.search)
+                    .small()
+                    .prefix(Icon::new(IconName::Search).size_3p5()),
+            )
+            .child(
+                div()
+                    .id("import-site-list")
+                    .max_h_40()
+                    .overflow_y_scroll()
+                    .children(rows),
+            )
+            .child(div().text_color(muted).child(count))
+            .child(div().text_color(muted).child(tr(
+                "Sites that sign in through another site, like Google, need that site too.",
+            )))
+    }
+
+    /// The sites that can be ticked, or what there is to say instead of them.
+    fn import_site_rows(
+        dialog: &Dialog,
+        chosen: &BTreeSet<String>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let label = dialog.source().map_or("", |(browser, _)| browser.label);
+        let needle = dialog.search.read(cx).value().trim().to_lowercase();
+        let said = |text: String| div().text_color(muted).child(text).into_any_element();
+        match &dialog.listed {
+            None => vec![said(tr("Reading sites…").to_owned())],
+            Some(Err(problem)) => vec![
+                div()
+                    .text_color(theme.danger)
+                    .child(problem.clone())
+                    .into_any_element(),
+            ],
+            Some(Ok(listed)) => {
+                let matching: Vec<&(String, usize)> = listed
+                    .iter()
+                    .filter(|(site, _)| site.contains(&needle))
+                    .collect();
+                // A tick past the limit stays listed, so that every chosen site can be seen.
+                let visible: Vec<&&(String, usize)> = matching
+                    .iter()
+                    .enumerate()
+                    .filter(|(at, (site, _))| *at < LISTED || chosen.contains(site))
+                    .map(|(_, entry)| entry)
+                    .collect();
+                let full = chosen.len() >= sites::MOST_SITES;
+                let mut rows: Vec<AnyElement> = visible
+                    .iter()
+                    .enumerate()
+                    .map(|(at, entry)| {
+                        let (site, count) = (entry.0.clone(), entry.1);
+                        let ticked = chosen.contains(&site);
+                        let name = site.clone();
+                        div()
+                            .debug_selector(move || format!("import-site-{at}"))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                Checkbox::new(("import-site", at))
+                                    .label(name)
+                                    .checked(ticked)
+                                    .disabled(full && !ticked)
+                                    .on_click(cx.listener(move |this, ticked: &bool, _, cx| {
+                                        let (site, ticked) = (site.clone(), *ticked);
+                                        this.change_import(
+                                            |dialog| {
+                                                if let Scope::Chosen(chosen) = &mut dialog.scope {
+                                                    if ticked {
+                                                        chosen.insert(site);
+                                                    } else {
+                                                        chosen.remove(&site);
+                                                    }
+                                                }
+                                            },
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .child(div().flex_1())
+                            .child(div().text_color(muted).child(count.to_string()))
+                            .into_any_element()
+                    })
+                    .collect();
+                if visible.is_empty() {
+                    rows.push(said(if listed.is_empty() {
+                        trf("No sites with cookies in {}", &[label])
+                    } else {
+                        tr("No matching sites").to_owned()
+                    }));
+                }
+                if matching.len() > visible.len() {
+                    rows.push(said(trf(
+                        "Showing {} of {} sites. Search to find more.",
+                        &[&visible.len().to_string(), &matching.len().to_string()],
+                    )));
+                }
+                rows
+            }
+        }
+    }
+
+    /// What came of the cookies and of the history, one row for each that was asked for.
+    fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> (Option<Div>, Option<Div>) {
+        let cookies = dialog.results.cookies.as_ref().map(|result| match result {
+            Ok(done) => {
+                let warning = done.warning();
+                // Nothing imported and something to say is a failure.
+                let failed = done.imported == 0 && warning.is_some();
+                let summary = (!failed)
+                    .then(|| counted(done.imported, "{} cookie imported", "{} cookies imported"));
+                let error = warning.clone().filter(|_| failed);
+                Outcome {
+                    error,
+                    warning: warning.filter(|_| !failed),
+                    summary,
+                }
+            }
+            Err(problem) => Outcome {
+                error: Some(problem.clone()),
+                ..Outcome::default()
+            },
+        });
+        let history = dialog.results.history.as_ref().map(|result| match result {
+            Ok(count) => Outcome {
+                summary: Some(counted(*count, "{} page imported", "{} pages imported")),
+                ..Outcome::default()
+            },
+            Err(problem) => Outcome {
+                error: Some(problem.clone()),
+                ..Outcome::default()
+            },
+        });
+        (
+            cookies.map(|said| said.row("import-cookies-result", IconName::Cookie, "Cookies", cx)),
+            history.map(|said| {
+                said.row(
+                    "import-history-result",
+                    IconName::RotateCcwClock,
+                    "Browsing history",
+                    cx,
+                )
+            }),
+        )
+    }
+
+    fn import_results(dialog: &Dialog, cx: &Context<Self>) -> Div {
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let (cookies, history) = Self::import_result_rows(dialog, cx);
+        let subtitle = dialog.source().map_or_else(
+            || tr("Review the import results below").to_owned(),
+            |(browser, _)| trf("Summary for {}", &[browser.label]),
+        );
+        let failed = dialog.results.failed();
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(div().text_color(muted).child(subtitle))
+            .child(
+                div()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(theme.border)
+                    .children(cookies)
+                    .children(history),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .when(failed.any(), |foot| {
+                        foot.child(
+                            button("import-retry", tr("Retry"), false, cx)
+                                .debug_selector(|| "import-retry".to_owned())
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    let Some(dialog) = &this.browser.imports.dialog else {
+                                        return;
+                                    };
+                                    let chosen = dialog.run.1.clone();
+                                    this.run_import(failed, chosen, window, cx);
+                                })),
+                        )
+                    })
+                    .child(
+                        button("import-done", tr("Done"), true, cx)
+                            .debug_selector(|| "import-done".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.close_browser_import(window, cx);
+                            })),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+impl Workbench {
+    /// Import from the browsers under `places`, with the keyring of `bus`.
+    pub(in crate::workbench) fn import_from(&mut self, places: Places, bus: Bus) {
+        self.browser.imports.places = Some(places);
+        self.browser.imports.bus = bus;
+    }
+}

@@ -173,6 +173,8 @@ impl Browser {
 
 #[derive(Default)]
 pub(super) struct Browser {
+    /// What is brought over from the other browsers.
+    pub(in crate::workbench) imports: super::browser_import::Imports,
     fields: Option<Fields>,
     /// The picture of the page, and the size it was taken at.
     picture: Option<(PathBuf, (u32, u32))>,

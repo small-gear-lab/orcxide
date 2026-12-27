@@ -1,4 +1,4 @@
-//! Cookies brought into a profile of the browser from a file, and from Firefox.
+//! Cookies brought into a profile of the browser from a file, and the reading of those of Firefox.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/main/browser/cookies/imports/import-cookie-file.ts`, `sources/browser-cookie-validation.ts`,
@@ -7,14 +7,15 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::fs;
-use std::os::unix::fs::DirBuilderExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use super::Session;
+use super::import::chromium::{Refused, Snapshot};
+use super::import::sites;
 use crate::i18n::{tr, trf};
 
 /// Google's cookies that are bound to the device they were made on: elsewhere they end the sign-in.
@@ -31,21 +32,26 @@ const BOUND_TO_ITS_DEVICE: [&str; 5] = [
 pub struct Read {
     pub cookies: Vec<Value>,
     pub skipped: usize,
+    /// Of those left out: the ones whose value could not be decrypted.
+    pub undecryptable: usize,
+    /// Of those left out: the ones whose site partition could not be read.
+    pub unreadable_partitions: usize,
 }
 
 /// A cookie as a file or a database says it.
 #[derive(Debug, Default)]
-struct Cookie<'a> {
-    name: &'a str,
-    value: &'a str,
-    domain: &'a str,
-    path: &'a str,
-    secure: bool,
-    http_only: bool,
-    same_site: Option<&'static str>,
+pub struct Cookie<'a> {
+    pub name: &'a str,
+    pub value: &'a str,
+    pub domain: &'a str,
+    pub path: &'a str,
+    pub secure: bool,
+    pub http_only: bool,
+    pub same_site: Option<&'static str>,
     /// In seconds; none for a cookie of a session.
-    expires: Option<f64>,
-    partition: Option<Value>,
+    pub expires: Option<f64>,
+    pub partition: Option<Value>,
+    pub priority: Option<&'static str>,
 }
 
 fn now() -> f64 {
@@ -55,7 +61,7 @@ fn now() -> f64 {
 
 impl Cookie<'_> {
     /// As Chromium is told of it; none for one it would not take, or that has expired.
-    fn param(self, now: f64) -> Option<Value> {
+    pub fn param(self, now: f64) -> Option<Value> {
         let host = self.domain.trim_start_matches('.').to_ascii_lowercase();
         let odd = |c: char| c.is_whitespace() || "/\\?#@".contains(c);
         let pair = self.name.len() + self.value.len();
@@ -96,12 +102,15 @@ impl Cookie<'_> {
         if let Some(partition) = self.partition {
             param["partitionKey"] = partition;
         }
+        if let Some(priority) = self.priority {
+            param["priority"] = json!(priority);
+        }
         Some(param)
     }
 }
 
 /// 0 is none, 1 lax and 2 strict, as Chromium and Firefox keep it.
-const fn same_site_of(number: i64) -> Option<&'static str> {
+pub const fn same_site_of(number: i64) -> Option<&'static str> {
     match number {
         0 => Some("None"),
         1 => Some("Lax"),
@@ -179,6 +188,7 @@ fn of_entry(entry: &Value, now: f64) -> Option<Value> {
         same_site: entry.get("sameSite").and_then(same_site),
         expires,
         partition: partition(entry).ok()?,
+        priority: None,
     }
     .param(now)
 }
@@ -210,71 +220,57 @@ pub fn read_file(file: &Path) -> Result<Read, String> {
         ));
     }
     let skipped = entries.len() - cookies.len();
-    Ok(Read { cookies, skipped })
+    Ok(Read {
+        cookies,
+        skipped,
+        ..Read::default()
+    })
 }
 
-/// Where Firefox keeps its profiles under `home`, however it was installed.
-const FIREFOX: [&str; 4] = [
-    ".mozilla/firefox",
-    ".config/mozilla/firefox",
-    "snap/firefox/common/.mozilla/firefox",
-    ".var/app/org.mozilla.firefox/.mozilla/firefox",
-];
-
-/// The cookie database of the Firefox profile that was used last.
-pub fn firefox_database(home: &Path) -> Option<PathBuf> {
-    FIREFOX
-        .iter()
-        .flat_map(|at| fs::read_dir(home.join(at)).into_iter().flatten().flatten())
-        .map(|profile| profile.path().join("cookies.sqlite"))
-        .filter_map(|database| {
-            let used = fs::metadata(&database).and_then(|found| found.modified());
-            used.ok().map(|used| (used, database))
-        })
-        .max()
-        .map(|(_, database)| database)
+/// Google's cookies that say on which device they were set: brought to another, they sign it out. Orca skips them.
+pub fn bound_to_its_device(name: &str, host: &str) -> bool {
+    const BOUND: [&str; 5] = [
+        "SIDCC",
+        "__Secure-1PSIDCC",
+        "__Secure-3PSIDCC",
+        "__Secure-STRP",
+        "AEC",
+    ];
+    BOUND.contains(&name) && of_google(host)
 }
 
-/// The cookies of the Firefox database `database`. It is read from a copy made in `scratch`, which is removed, since
-/// Firefox holds the database while it runs.
-pub fn read_firefox(database: &Path, scratch: &Path) -> Result<Read, String> {
-    let copy = scratch.join(format!("orcxide-cookie-import-{}", std::process::id()));
-    let failed = || {
-        trf(
-            "Could not copy {} cookies database. Try closing {} first.",
-            &["Firefox", "Firefox"],
-        )
-    };
-    let _ = fs::remove_dir_all(&copy);
-    fs::DirBuilder::new()
-        .mode(0o700)
-        .create(&copy)
-        .map_err(|_| failed())?;
-    let read = copied(database, &copy)
-        .and_then(|file| rows(&file).ok())
-        .ok_or_else(failed);
-    let _ = fs::remove_dir_all(&copy);
-    let read = read?;
+/// Whether `host` is `google.com` or under it.
+pub fn of_google(host: &str) -> bool {
+    let host = host
+        .trim()
+        .trim_start_matches('.')
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    host == "google.com" || host.ends_with(".google.com")
+}
+
+/// The cookies of the Firefox database `database`, of `only` these sites when some are named. It is read from a copy
+/// made in `scratch`, which is removed, since Firefox holds the database while it runs.
+pub fn read_firefox(
+    database: &Path,
+    scratch: &Path,
+    only: Option<&[String]>,
+) -> Result<Read, Refused> {
+    let snapshot = Snapshot::take(database, scratch).ok_or(Refused::CopyFailed)?;
+    let read = snapshot
+        .open()
+        .and_then(|database| rows(&database, only))
+        .map_err(|_| Refused::Unreadable)?;
     if read.cookies.is_empty() {
-        return Err(trf("No valid cookies found in {}.", &["Firefox"]));
+        return Err(match only {
+            Some(_) if read.skipped == 0 => Refused::NoCookiesForSites,
+            _ => Refused::NoValidCookies,
+        });
     }
     Ok(read)
 }
 
-/// The database with what was not yet written into it, copied into `to`.
-fn copied(database: &Path, to: &Path) -> Option<PathBuf> {
-    let file = to.join("cookies.sqlite");
-    fs::copy(database, &file).ok()?;
-    for suffix in ["-wal", "-shm"] {
-        let with = |path: &Path| PathBuf::from(format!("{}{suffix}", path.display()));
-        // There may be none, or none any more.
-        let _ = fs::copy(with(database), with(&file));
-    }
-    Some(file)
-}
-
-fn rows(file: &Path) -> rusqlite::Result<Read> {
-    let database = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+fn rows(database: &Connection, only: Option<&[String]>) -> rusqlite::Result<Read> {
     let version: i64 = database.pragma_query_value(None, "user_version", |row| row.get(0))?;
     let has_origin = database.column_exists(None, "moz_cookies", "originAttributes")?;
     let origin = if has_origin { "originAttributes" } else { "''" };
@@ -289,6 +285,14 @@ fn rows(file: &Path) -> rusqlite::Result<Read> {
                 .map(Option::unwrap_or_default)
         };
         let (name, value, host, path) = (text(0)?, text(1)?, text(2)?, text(3)?);
+        if let Some(only) = only
+            && !sites::site(&host).is_some_and(|site| only.contains(&site))
+        {
+            continue;
+        }
+        if bound_to_its_device(&name, &host) {
+            continue;
+        }
         let expiry: f64 = row.get(4)?;
         // Since its schema 16 Firefox counts in milliseconds.
         let expiry = if version >= 16 {
@@ -306,6 +310,7 @@ fn rows(file: &Path) -> rusqlite::Result<Read> {
             same_site: same_site_of(row.get(7)?),
             expires: (expiry > 0.).then_some(expiry),
             partition: None,
+            priority: None,
         };
         // A container or a partition would write over what the person is signed in to outside of it.
         match text(8)?.is_empty().then(|| cookie.param(now)).flatten() {
@@ -332,6 +337,8 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
@@ -393,7 +400,15 @@ mod tests {
     }
 
     #[test]
-    fn the_cookies_of_the_firefox_profile_used_last_are_read_from_a_copy() {
+    fn only_the_cookies_that_google_binds_to_a_device_are_left_behind() {
+        assert!(bound_to_its_device("SIDCC", ".google.com"));
+        assert!(!bound_to_its_device("SID", ".google.com"));
+        assert!(!bound_to_its_device("SIDCC", ".example.com"));
+        assert!(!of_google("notgoogle.com"));
+    }
+
+    #[test]
+    fn the_cookies_of_a_firefox_profile_are_read_from_a_copy() {
         let root = scratch("firefox");
         let profile = root.join(".mozilla/firefox/abc.default");
         fs::create_dir_all(&profile).expect("directory");
@@ -410,8 +425,8 @@ mod tests {
             )
             .expect("written");
         drop(database);
-        let found = firefox_database(&root).expect("found");
-        let read = read_firefox(&found, &root).expect("read");
+        let found = profile.join("cookies.sqlite");
+        let read = read_firefox(&found, &root, None).expect("read");
         assert_eq!(read.skipped, 2);
         assert_eq!(
             read.cookies,
@@ -422,5 +437,7 @@ mod tests {
         );
         let left = fs::read_dir(&root).expect("there").flatten().count();
         assert_eq!(left, 1, "the copy is gone");
+        let none = read_firefox(&found, &root, Some(&["other.test".to_owned()]));
+        assert_eq!(none.err(), Some(Refused::NoCookiesForSites));
     }
 }

@@ -316,9 +316,25 @@ A profile of the browser is a directory with its own cookies, logins, history an
 under "Session & cookies": one is used by the whole window and `orcxide browser` (`browser.profile`), new ones are
 called what was typed, and the default one cannot be removed. Orca chooses a profile for each tab; here a tab would need
 a browser of its own, so that is not built. Removing a profile and clearing its cookies ask first and say what is lost.
-Cookies are brought in from a JSON file, or from the Firefox profile that was used last, with `Storage.setCookies`;
-containers and partitions of Firefox and its cookies of the running session are left out. Import from a Chromium browser
-is not built: its cookies are encrypted with a key of the keyring.
+"Import from your browser" (the ⋯ menu of a page, and "Import" on a profile) is Orca's dialog: the browsers and their
+profiles that are found, the cookies of every site, of the site of the page or of chosen ones, and the browsing
+history. "Cookie file…" in it takes a JSON file.
+
+- Chrome, Edge, Brave, Chromium and Vivaldi are found where their packages, Flatpaks and snaps keep their data;
+  Firefox profiles by `profiles.ini`. A browser and its profile are those Orca finds, without its macOS and Windows
+  ones.
+- A Chromium cookie is decrypted with the password that its browser keeps in the keyring (Secret Service, or KWallet),
+  or with the secret of the desktop's portal. The keyring is asked over D-Bus, only once there is something to decrypt,
+  and may ask the person to unlock it. What is read from it is held in memory, and neither written nor logged.
+- A database is read from a copy, made in the directory of the profiles (which only the user can read) and removed.
+- Cookies are written with `Storage.setCookies`, so the browser of the profile is started for it. Firefox's containers,
+  partitions and the cookies of its running session are left out.
+- The history of the other browser is merged into the one history of the address bar, without user names in addresses
+  and without the Kagi token.
+- Nothing is imported into the browser of an SSH host.
+- Where a translation of Orca names the shown and the total count the other way around, it is worded anew: a text
+  here has its parts in one order.
+- Tried only with made-up browser data and a stand-in keyring. No real browser's data was read.
 
 Orca's other settings of the browser are not built (#566):
 - Passwords: the vault, the offer to save and the filling are not built.

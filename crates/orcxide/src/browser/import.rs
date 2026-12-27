@@ -1,0 +1,8 @@
+//! What is brought over from the other browsers of this computer.
+
+pub mod chromium;
+pub mod decrypt;
+pub mod history;
+pub mod secrets;
+pub mod sites;
+pub mod sources;

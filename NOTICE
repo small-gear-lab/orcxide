@@ -38,4 +38,5 @@ Apache-2.0). Each has its own license; the list is
 https://github.com/CosmicHorrorDev/two-face/blob/main/generated/acknowledgements_full.md
 
 vendor/gpui_platform_linux is gpui_platform_linux 0.3.0 (https://github.com/zed-industries/gpui), by the Zed
-authors, under the Apache License 2.0: see the LICENSE-APACHE in it. It is modified: see docs/DECISIONS.md.
+authors, under the Apache License 2.0: see the LICENSE-APACHE in it. It is modified: see docs/DECISIONS.md. So are, at commit
+7873f6ff7468, those of the texts of the import from another browser.

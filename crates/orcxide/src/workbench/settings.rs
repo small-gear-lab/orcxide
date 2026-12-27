@@ -4,6 +4,7 @@ mod agents;
 mod profiles;
 #[cfg(test)]
 pub(super) use agents::Field as AgentField;
+pub(super) use profiles::browser_program;
 mod shortcuts;
 mod source_ai;
 
@@ -2063,7 +2064,7 @@ pub(super) struct Settings {
     pub(super) section: Section,
     agents: agents::Page,
     shortcuts: shortcuts::Editing,
-    profiles: profiles::Page,
+    pub(super) profiles: profiles::Page,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,

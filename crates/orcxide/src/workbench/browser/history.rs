@@ -17,7 +17,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 
 use super::{Ask, Fields};
-use crate::browser::history::{History, Since, Suggestion};
+use crate::browser::history::{History, Since, Suggestion, Visit};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -123,6 +123,20 @@ impl Workbench {
             self.browser.said = Some(problem.into());
             cx.notify();
         }
+    }
+
+    /// Take in the pages of another browser, and say how many are kept.
+    pub(in crate::workbench) fn merge_history(
+        &mut self,
+        visits: Vec<Visit>,
+    ) -> Result<usize, String> {
+        self.browser.visits.history.merge(visits)
+    }
+
+    /// How many pages of the history have `sought` in them.
+    #[cfg(test)]
+    pub(in crate::workbench) fn pages_of_history(&self, sought: &str) -> usize {
+        self.browser.visits.history.rows(sought).len()
     }
 
     /// Read the history of the user, when the browser has not done so yet.
