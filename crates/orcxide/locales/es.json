@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "Se aplica a editores y diffs. Déjalo en blanco para usar la fuente del terminal.",
   "Of the text of editors.": "Del texto de los editores.",
   "Line height": "Altura de línea",
-  "As a multiple of the font size.": "Como múltiplo del tamaño de fuente.",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "Usa un multiplicador del tamaño de fuente o valores de 8 o más para píxeles. Déjalo vacío o introduce 0 para un espaciado automático.",
   "Ligatures": "Ligaduras",
   "Auto joins letters in the fonts that are known to have ligatures.": "Auto une letras en las fuentes que se sabe que tienen ligaduras.",
   "On": "Activado",

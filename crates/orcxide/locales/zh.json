@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "应用于编辑器和差异视图。留空则使用终端字体。",
   "Of the text of editors.": "用于编辑器文字。",
   "Line height": "行高",
-  "As a multiple of the font size.": "字体大小的倍数。",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "使用字号倍数；8 及以上的值以像素计算。留空或输入 0 以自动调整间距。",
   "Ligatures": "连字",
   "Auto joins letters in the fonts that are known to have ligatures.": "自动模式在已知带连字的字体中启用连字。",
   "On": "开",

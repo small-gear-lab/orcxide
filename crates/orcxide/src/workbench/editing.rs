@@ -227,7 +227,10 @@ impl Workbench {
                 editor.font_weight(FontWeight(config.font_weight))
             })
             .when(config.line_height > 0.0, |editor| {
-                editor.line_height(relative(config.line_height))
+                // As in Orca, 8 and above is a height in pixels.
+                let height = config.line_height;
+                let times = if height >= 8.0 { height / size } else { height };
+                editor.line_height(relative(times.clamp(1.0, 3.0)))
             });
         if !joined {
             editor.style().text.font_features =

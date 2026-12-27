@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "Для редакторов и диффов. Оставьте пустым, чтобы использовать шрифт терминала.",
   "Of the text of editors.": "Для текста редакторов.",
   "Line height": "Высота строки",
-  "As a multiple of the font size.": "В размерах шрифта.",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "Используйте множитель размера шрифта или значение от 8 для пикселей. Оставьте пустым или введите 0 для автоматического интервала.",
   "Ligatures": "Лигатуры",
   "Auto joins letters in the fonts that are known to have ligatures.": "«Авто» соединяет буквы в шрифтах, известных лигатурами.",
   "On": "Вкл.",

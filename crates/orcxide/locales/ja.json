@@ -2772,7 +2772,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "エディターと差分に適用されます。空白の場合はターミナルのフォントを使います。",
   "Of the text of editors.": "エディターの文字の設定です。",
   "Line height": "行の高さ",
-  "As a multiple of the font size.": "フォントサイズに対する倍率です。",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "フォントサイズの倍率を指定します。8 以上はピクセルとして扱います。空欄または 0 で自動調整します。",
   "Ligatures": "合字",
   "Auto joins letters in the fonts that are known to have ligatures.": "自動では、合字を持つことが分かっているフォントで文字を結合します。",
   "On": "オン",

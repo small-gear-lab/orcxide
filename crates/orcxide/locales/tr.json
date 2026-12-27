@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "Düzenleyiciler ve farklar için geçerlidir. Terminal yazı tipini kullanmak için boş bırakın.",
   "Of the text of editors.": "Düzenleyici metni için.",
   "Line height": "Satır yüksekliği",
-  "As a multiple of the font size.": "Yazı tipi boyutunun katı olarak.",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "Yazı tipi boyutu çarpanı veya piksel için 8 ve üzeri bir değer kullanın. Otomatik aralık için boş bırakın veya 0 girin.",
   "Ligatures": "Bitişik harfler",
   "Auto joins letters in the fonts that are known to have ligatures.": "Otomatik, bitişik harfleri olduğu bilinen yazı tiplerinde harfleri birleştirir.",
   "On": "Açık",

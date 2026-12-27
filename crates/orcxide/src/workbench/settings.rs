@@ -1482,7 +1482,7 @@ const SETTINGS: &[Setting] = &[
         key: "editor.line_height",
         section: Section::Editor,
         title: "Editor line height",
-        said: "As a multiple of the font size.",
+        said: "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.",
         control: Control::Number(terminal::Number::EDITOR_LINE_HEIGHT),
     },
     Setting {

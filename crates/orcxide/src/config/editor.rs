@@ -83,7 +83,7 @@ pub struct EditorConfig {
     pub font_size: f32,
     /// From 100 to 900; the usual one when 0.
     pub font_weight: f32,
-    /// The height of a line as a multiple of the size; the usual one when 0.
+    /// The height of a line: a multiple of the size, or pixels from 8 on; automatic when 0.
     pub line_height: f32,
     pub ligatures: Ligatures,
     pub autosave_delay_ms: f32,

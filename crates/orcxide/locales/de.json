@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "Gilt für Editoren und Diffs. Leer lassen für die Terminalschrift.",
   "Of the text of editors.": "Des Texts der Editoren.",
   "Line height": "Zeilenhöhe",
-  "As a multiple of the font size.": "Als Vielfaches der Schriftgröße.",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "Einen Schriftgrößenfaktor verwenden oder ab 8 einen Pixelwert. Leer lassen oder 0 eingeben für automatischen Abstand.",
   "Ligatures": "Ligaturen",
   "Auto joins letters in the fonts that are known to have ligatures.": "Auto verbindet Zeichen bei Schriften mit bekannten Ligaturen.",
   "On": "Ein",

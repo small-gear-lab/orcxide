@@ -2773,7 +2773,7 @@
   "Applies to editors and diffs. Leave blank to use the terminal font.": "편집기와 diff에 적용됩니다. 비워 두면 터미널 글꼴을 사용합니다.",
   "Of the text of editors.": "편집기 글자에 적용됩니다.",
   "Line height": "줄 높이",
-  "As a multiple of the font size.": "글꼴 크기의 배수입니다.",
+  "Use a font size multiplier or 8 and above for pixels. Leave blank or enter 0 for automatic spacing.": "글꼴 크기의 배수를 사용하거나 8 이상의 픽셀 값을 입력하세요. 비워 두거나 0을 입력하면 자동 간격을 사용합니다.",
   "Ligatures": "합자",
   "Auto joins letters in the fonts that are known to have ligatures.": "자동은 합자가 있는 것으로 알려진 글꼴에서 글자를 잇습니다.",
   "On": "켜기",

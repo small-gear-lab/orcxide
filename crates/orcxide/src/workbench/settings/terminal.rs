@@ -39,6 +39,9 @@ pub(super) struct Number {
     pub(super) suffix: &'static str,
 }
 
+/// 0 for automatic, a multiple of the font size, or pixels.
+const AUTO_OR_HEIGHT: (f64, f64) = (0.0, 200.0);
+
 impl Number {
     pub(super) const FONT_SIZE: Self = Self {
         get: |c| f64::from(c.font.size),
@@ -98,12 +101,25 @@ impl Number {
 
     /// The number as the field shows it.
     pub(super) fn said(self, config: &Config) -> String {
-        format!("{}", ((self.get)(config) * 100.0).round() / 100.0)
+        let number = (self.get)(config);
+        if self.automatic() && number <= 0.0 {
+            return String::new();
+        }
+        format!("{}", (number * 100.0).round() / 100.0)
+    }
+
+    /// Whether nothing, or 0, leaves it to orcxide.
+    fn automatic(self) -> bool {
+        self.range == AUTO_OR_HEIGHT
     }
 
     /// What is written for `typed`, which is brought into the range; nothing for what is no number.
     fn taken(self, typed: &str) -> Option<toml_edit::Value> {
-        let number = typed.trim().parse::<f64>().ok().filter(|n| n.is_finite())?;
+        let typed = typed.trim();
+        if self.automatic() && typed.is_empty() {
+            return Some(0.into());
+        }
+        let number = typed.parse::<f64>().ok().filter(|n| n.is_finite())?;
         let number = number.clamp(self.range.0, self.range.1);
         #[allow(clippy::cast_possible_truncation)]
         let whole = number as i64;
@@ -138,7 +154,7 @@ impl Number {
         "",
     );
     pub(super) const EDITOR_LINE_HEIGHT: Self =
-        Self::of(|c| f64::from(c.editor.line_height), (1.0, 3.0), "x");
+        Self::of(|c| f64::from(c.editor.line_height), AUTO_OR_HEIGHT, "");
     pub(super) const AUTOSAVE_DELAY: Self = Self::of(
         |c| f64::from(c.editor.autosave_delay_ms),
         crate::config::AUTOSAVE_DELAYS,
@@ -263,6 +279,9 @@ impl Workbench {
             .map(|(key, typed)| {
                 let input = cx.new(|cx| {
                     let mut input = InputState::new(window, cx);
+                    if matches!(typed, Typed::Number(number) if number.automatic()) {
+                        input = input.placeholder(tr("Auto"));
+                    }
                     input.set_value(typed.said(&config), window, cx);
                     input
                 });
