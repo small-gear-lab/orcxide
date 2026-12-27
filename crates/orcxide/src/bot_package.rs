@@ -129,7 +129,8 @@ impl Package {
             .collect()
     }
 
-    /// The first place that looks like it holds a secret.
+    /// The first place that looks like it holds a secret. It keeps a copy from being written; one that is received
+    /// is made after its review shows it, as in Orca.
     pub fn secret(&self) -> Option<(String, usize)> {
         self.flags()
             .into_iter()
@@ -444,7 +445,6 @@ pub fn read(path: &Path) -> Result<Package, String> {
     }
     let package: Package = serde_json::from_value(value).map_err(|_| wrong())?;
     check(&package)?;
-    package.refuse_secrets()?;
     Ok(package)
 }
 

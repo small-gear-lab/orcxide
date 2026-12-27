@@ -74,8 +74,11 @@ pub fn import(
         secret_grants: Vec::new(),
         items_stale: None,
     };
-    let bot = bot_package::unpack(bots, Some(automations), &package, settings)?;
     let failed = |error: std::io::Error| error.to_string();
+    for (flag, at, line) in package.flags() {
+        writeln!(out, "warning\t{}\t{at}:{line}", flag_label(flag)).map_err(failed)?;
+    }
+    let bot = bot_package::unpack(bots, Some(automations), &package, settings)?;
     for tool in &package.tools {
         for variable in &tool.variables {
             writeln!(out, "not set\t{}\t{variable}", tool.name).map_err(failed)?;

@@ -1468,8 +1468,8 @@ is one JSON file (`orcxide bot share`, "Send a copy…" in the settings), and a 
 As in Orca, the copy has the soul, the bot's own skills (documents only, a `SKILL.md` with its name and description
 alone), tools reached at a URL (without query or sign-in part), and its automations; memory only when chosen. A tool
 that runs a command, a webhook and a precheck are not shared. A line that looks like it holds a secret keeps the copy
-from being written and a file that holds one from being taken. This is stricter than Orca's scan: what the logs would
-hide counts too. Risky commands and hidden characters are warnings.
+from being written; a file that is received is flagged in its review, as in Orca. The scan is stricter than Orca's: what
+the logs would hide counts too. Risky commands and hidden characters are warnings.
 
 As in Orca, the bot made from a copy has the permission of the settings unless the taker chooses another. Its
 automations are off, its paths are checked, and no variable of the environment is given to its tools (Orca has the
