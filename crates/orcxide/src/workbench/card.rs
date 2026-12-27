@@ -409,7 +409,9 @@ impl Workbench {
         let worktree = &project.worktrees[place];
         let details = project.details.get(&worktree.path);
         let mut name = name_of(project, worktree);
+        // A column of the board says it itself.
         if let Some(details) = details
+            && kind == "workspace"
             && self.prefs.board.column(details.status) != Status::default()
         {
             name = format!("{name} [{}]", self.prefs.board.name_of(details.status));
