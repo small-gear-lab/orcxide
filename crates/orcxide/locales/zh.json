@@ -197,7 +197,6 @@
   "Open Tabs": "打开标签页",
   "Open on {}": "在 {} 中打开",
   "Open settings in Terminal": "在终端中打开设置",
-  "Open {}": "打开 {}",
   "Overwrite file": "覆盖文件",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "分组",
   "Project folders on disk are not deleted.": "不会删除磁盘上的项目文件夹",
   "Project order": "项目排序",
-  "Proposed by {}": "由 {} 提议",
   "Purpose": "用途",
   "Pushed": "已推送",
   "Question": "提问",
@@ -237,7 +235,6 @@
   "Review proposed plan": "审阅拟定的计划",
   "Review the current changes": "审查当前更改",
   "Right": "右",
-  "Runs on {}": "运行于 {}",
   "SSH Key Passphrase": "SSH 密钥口令",
   "SSH Password": "SSH 密码",
   "SSH Verification": "SSH 验证",
@@ -4340,5 +4337,6 @@
   "Reading {}": "正在读取 {}",
   "Read {}": "读取了 {}",
   "Searching {}": "正在搜索 {}",
-  "Searched {}": "搜索了 {}"
+  "Searched {}": "搜索了 {}",
+  "Template": "模板"
 }

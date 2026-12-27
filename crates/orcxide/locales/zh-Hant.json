@@ -197,7 +197,6 @@
   "Open Tabs": "已開啟的分頁",
   "Open on {}": "在 {} 中開啟",
   "Open settings in Terminal": "在終端機中開啟設定",
-  "Open {}": "開啟 {}",
   "Overwrite file": "覆寫檔案",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "專案群組",
   "Project folders on disk are not deleted.": "不會刪除磁碟上的專案資料夾。",
   "Project order": "專案排序",
-  "Proposed by {}": "由 {} 提議",
   "Purpose": "用途",
   "Pushed": "已推送",
   "Question": "提問",
@@ -237,7 +235,6 @@
   "Review proposed plan": "審閱擬定的計畫",
   "Review the current changes": "審查目前的變更",
   "Right": "右",
-  "Runs on {}": "執行於 {}",
   "SSH Key Passphrase": "SSH 金鑰通關密語",
   "SSH Password": "SSH 密碼",
   "SSH Verification": "SSH 驗證",
@@ -4340,5 +4337,6 @@
   "Reading {}": "正在讀取 {}",
   "Read {}": "讀取了 {}",
   "Searching {}": "正在搜尋 {}",
-  "Searched {}": "搜尋了 {}"
+  "Searched {}": "搜尋了 {}",
+  "Template": "範本"
 }

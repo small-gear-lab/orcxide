@@ -1,5 +1,6 @@
 // The cards of bots in a chat follow Orca (https://github.com/stablyai/orca), commit 51bdb5677:
-//   src/renderer/src/components/native-chat/NativeChatBotCreateOfferCard.tsx
+//   src/renderer/src/components/native-chat/NativeChatBotCreateOfferCard.tsx (at commit 544803b9c3fb)
+//   src/renderer/src/components/native-chat/NativeChatCardFrame.tsx (at commit 544803b9c3fb)
 //   src/renderer/src/components/native-chat/NativeChatBotNeedsYouCard.tsx
 //   src/renderer/src/components/native-chat/NativeChatBotItemStatusRow.tsx
 //   src/shared/bots/create/bot-create-offer-view.ts (the wording)
@@ -11,13 +12,15 @@
 use std::path::Path;
 
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, BotOffer, BotOffers, Item, ItemStatus, Template};
+use orcxide_core::{AGENTS, Bot, BotOffer, BotOffers, Item, ItemStatus, Template};
 
 use super::Workbench;
 use super::bot_items::status_name;
 use super::dialog::button;
 use super::side::Side;
+use super::sidebar::avatar_of;
 use crate::i18n::{tr, trf};
 
 /// A card and when what it shows happened.
@@ -26,19 +29,6 @@ pub(super) struct Card {
     /// The owner has something to do about it.
     pub(super) waits: bool,
     pub(super) element: AnyElement,
-}
-
-fn frame(id: String, cx: &App) -> Div {
-    div()
-        .debug_selector(move || id)
-        .flex_none()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .p_2()
-        .rounded_md()
-        .border_1()
-        .border_color(cx.theme().border)
 }
 
 impl Workbench {
@@ -64,80 +54,204 @@ impl Workbench {
     fn offer_card(&self, bot: &Bot, offer: &BotOffer, cx: &Context<Self>) -> Card {
         let muted = cx.theme().muted_foreground;
         let id = offer.id;
-        let line = |label: &'static str, text: &str| {
-            (!text.is_empty()).then(|| {
+        let made = offer.created.as_ref();
+        let made = made.map(|folder| self.bots.list.iter().find(|bot| &bot.folder == folder));
+        let created = made.flatten();
+        let taken = self.bots.list.iter().any(|bot| bot.name == offer.name);
+        // The state beside the kind of the card, the note under the purpose, and the button.
+        let (state, note, action) = match made {
+            Some(Some(created)) => {
+                let action = Self::open_offered(id, created, cx);
+                (Some((tr("Created"), true)), None, Some(action))
+            }
+            Some(None) => (Some((tr("Created, then deleted"), false)), None, None),
+            None if taken => {
+                let note = trf("You already have a bot named {}.", &[&offer.name]);
+                (None, Some(note), None)
+            }
+            None => (None, None, Some(Self::create_offered(&bot.folder, id, cx))),
+        };
+        let avatar = created.map_or_else(
+            || {
+                let initial = offer.name.chars().next().unwrap_or('?');
+                div()
+                    .flex_none()
+                    .size_8()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_lg()
+                    .bg(cx.theme().muted)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(initial.to_uppercase().to_string())
+            },
+            |created| div().flex_none().child(avatar_of(created, px(32.))),
+        );
+        let heading = div()
+            .flex()
+            .items_baseline()
+            .justify_between()
+            .gap_2()
+            .text_xs()
+            .text_color(muted)
+            .child(tr("New bot"))
+            .children(state.map(|(state, good)| {
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .when(good, |state| state.text_color(cx.theme().success))
+                    .child(state)
+            }));
+        let agent = AGENTS.iter().find(|agent| agent.id == offer.agent);
+        let agent = agent.map_or(offer.agent.as_str(), |agent| agent.name);
+        let agent = offer.model.as_deref().unwrap_or(agent);
+        let open = self.bots.open_offer.as_ref();
+        let open = open.is_some_and(|(of, offer)| *of == bot.folder && *offer == id);
+        let body = div()
+            .flex_1()
+            .min_w_0()
+            .child(heading)
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(created.map_or_else(|| offer.name.clone(), |bot| bot.name.clone())),
+            )
+            .child(div().text_xs().text_color(muted).child(agent.to_owned()))
+            .child(
                 div()
                     .text_xs()
                     .text_color(muted)
-                    .child(format!("{label}: {text}"))
-            })
-        };
-        let made = offer.created.as_ref();
-        let made = made.map(|folder| self.bots.list.iter().find(|bot| &bot.folder == folder));
-        let taken = self.bots.list.iter().any(|bot| bot.name == offer.name);
-        let folder = bot.folder.clone();
-        let (state, action) = match made {
-            Some(Some(created)) => {
-                let home = created.folder.clone();
-                let open = button(
-                    SharedString::from(format!("offer-open-{id}")),
-                    trf("Open {}", &[&created.name]),
-                    false,
-                    cx,
-                )
-                .debug_selector(move || format!("offer-open-{id}"))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let found = this.bots.list.iter().find(|bot| bot.folder == home);
-                    if let Some(found) = found.cloned() {
-                        this.open_home_chat(&found, window, cx);
-                    }
-                }));
-                (Some(tr("Created").to_owned()), Some(open))
-            }
-            Some(None) => (Some(tr("Created, then deleted").to_owned()), None),
-            None if taken => (
-                Some(trf("You already have a bot named {}.", &[&offer.name])),
-                None,
-            ),
-            None => {
-                let create = button(
-                    SharedString::from(format!("offer-create-{id}")),
-                    tr("Create bot"),
-                    true,
-                    cx,
-                )
-                .debug_selector(move || format!("offer-create-{id}"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.accept_bot_offer(&folder, id, cx);
-                }));
-                (None, Some(create))
-            }
-        };
-        let waits = offer.created.is_none() && !taken;
-        let element = frame(format!("offer-{id}"), cx)
-            .child(div().text_xs().text_color(muted).child(tr("New bot")))
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(offer.name.clone()),
+                    .when(!open, |purpose| purpose.line_clamp(2))
+                    .child(offer.purpose.clone()),
             )
-            .child(offer.purpose.clone())
-            .children(line(tr("Watches"), &offer.watches))
-            .children(line(tr("Does"), &offer.does))
-            .children(line(tr("Reports"), &offer.reports))
-            .child(div().text_xs().text_color(muted).child(format!(
-                "{} · {}",
-                trf("Proposed by {}", &[&bot.name]),
-                trf("Runs on {}", &[&offer.agent])
-            )))
-            .children(state.map(|state| div().text_xs().child(state)))
-            .children(action.map(|action| div().flex().child(action)))
+            .children(note.map(|note| div().text_xs().text_color(muted).child(note)))
+            .children(Self::offer_details(&bot.folder, offer, open, cx));
+        let element = div()
+            .debug_selector(move || format!("offer-{id}"))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .rounded_xl()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(div().flex().gap_3().p_3().child(avatar).child(body))
+            .children(action.map(|action| {
+                div()
+                    .flex()
+                    .justify_end()
+                    .px_3()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .child(action)
+            }))
             .into_any_element();
         Card {
             at: offer.at,
-            waits,
+            waits: offer.created.is_none() && !taken,
             element,
         }
+    }
+
+    fn open_offered(id: u64, created: &Bot, cx: &Context<Self>) -> Stateful<Div> {
+        let home = created.folder.clone();
+        button(
+            SharedString::from(format!("offer-open-{id}")),
+            tr("Open"),
+            false,
+            cx,
+        )
+        .debug_selector(move || format!("offer-open-{id}"))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            let found = this.bots.list.iter().find(|bot| bot.folder == home);
+            if let Some(found) = found.cloned() {
+                this.open_home_chat(&found, window, cx);
+            }
+        }))
+    }
+
+    fn create_offered(proposer: &str, id: u64, cx: &Context<Self>) -> Stateful<Div> {
+        let proposer = proposer.to_owned();
+        button(
+            SharedString::from(format!("offer-create-{id}")),
+            tr("Create bot"),
+            true,
+            cx,
+        )
+        .debug_selector(move || format!("offer-create-{id}"))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.accept_bot_offer(&proposer, id, cx);
+        }))
+    }
+
+    /// "Details" and what it unfolds; opening one card's closes the others.
+    fn offer_details(
+        proposer: &str,
+        offer: &BotOffer,
+        open: bool,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let muted = cx.theme().muted_foreground;
+        let template = offer.template.as_deref().and_then(Template::with_id);
+        let facts = [
+            ("Watches", offer.watches.clone()),
+            ("Does", offer.does.clone()),
+            ("Reports", offer.reports.clone()),
+            (
+                "Template",
+                template.map_or_default(|t| tr(t.name).to_owned()),
+            ),
+        ];
+        let facts: Vec<(&'static str, String)> = facts
+            .into_iter()
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
+        if facts.is_empty() {
+            return None;
+        }
+        let id = offer.id;
+        let folder = proposer.to_owned();
+        let chevron = if open {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        };
+        let toggle = div()
+            .id(SharedString::from(format!("offer-details-{id}")))
+            .debug_selector(move || format!("offer-details-{id}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .mt_1()
+            .text_xs()
+            .text_color(muted)
+            .cursor_pointer()
+            .child(tr("Details"))
+            .child(Icon::new(chevron).size_3())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.bots.open_offer = (!open).then(|| (folder.clone(), id));
+                cx.notify();
+            }));
+        let rows = facts.into_iter().map(|(label, text)| {
+            div()
+                .flex()
+                .gap_3()
+                .child(div().flex_none().w_20().text_color(muted).child(tr(label)))
+                .child(div().flex_1().min_w_0().child(text))
+        });
+        Some(div().flex().flex_col().child(toggle).when(open, |details| {
+            details.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .mt_2()
+                    .pt_2()
+                    .border_t_1()
+                    .border_color(cx.theme().border)
+                    .text_xs()
+                    .children(rows),
+            )
+        }))
     }
 
     /// "Create bot": nothing was made before this.

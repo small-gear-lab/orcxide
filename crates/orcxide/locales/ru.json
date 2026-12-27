@@ -197,7 +197,6 @@
   "Open Tabs": "Открытые вкладки",
   "Open on {}": "Открыть в {}",
   "Open settings in Terminal": "Открыть настройки в терминале",
-  "Open {}": "Открыть {}",
   "Overwrite file": "Перезаписать файл",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "Группа проектов",
   "Project folders on disk are not deleted.": "Папки проектов на диске не удаляются.",
   "Project order": "Порядок проектов",
-  "Proposed by {}": "Предложено ботом {}",
   "Purpose": "Назначение",
   "Pushed": "Отправлено",
   "Question": "Вопрос",
@@ -237,7 +235,6 @@
   "Review proposed plan": "Проверьте предложенный план",
   "Review the current changes": "Проверить текущие изменения",
   "Right": "Справа",
-  "Runs on {}": "Работает на {}",
   "SSH Key Passphrase": "Кодовая фраза ключа SSH",
   "SSH Password": "Пароль SSH",
   "SSH Verification": "Проверка SSH",
@@ -4340,5 +4337,6 @@
   "Reading {}": "Чтение: {}",
   "Read {}": "Прочитано: {}",
   "Searching {}": "Поиск: {}",
-  "Searched {}": "Найдено: {}"
+  "Searched {}": "Найдено: {}",
+  "Template": "Шаблон"
 }

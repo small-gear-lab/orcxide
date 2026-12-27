@@ -197,7 +197,6 @@
   "Open Tabs": "Açık Sekmeler",
   "Open on {}": "{} üzerinde aç",
   "Open settings in Terminal": "Ayarları terminalde aç",
-  "Open {}": "{} aç",
   "Overwrite file": "Dosyanın üzerine yaz",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "Proje Grubu",
   "Project folders on disk are not deleted.": "Diskteki proje klasörleri silinmez.",
   "Project order": "Proje sırası",
-  "Proposed by {}": "{} önerdi",
   "Purpose": "Amaç",
   "Pushed": "Gönderildi",
   "Question": "Soru",
@@ -237,7 +235,6 @@
   "Review proposed plan": "Önerilen planı inceleyin",
   "Review the current changes": "Mevcut değişiklikleri incele",
   "Right": "Sağ",
-  "Runs on {}": "{} ile çalışır",
   "SSH Key Passphrase": "SSH anahtarı parolası",
   "SSH Password": "SSH parolası",
   "SSH Verification": "SSH doğrulaması",
@@ -4340,5 +4337,6 @@
   "Reading {}": "{} okunuyor",
   "Read {}": "{} okundu",
   "Searching {}": "{} aranıyor",
-  "Searched {}": "{} arandı"
+  "Searched {}": "{} arandı",
+  "Template": "Şablon"
 }

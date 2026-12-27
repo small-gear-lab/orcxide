@@ -197,7 +197,6 @@
   "Open Tabs": "열린 탭",
   "Open on {}": "{}에서 열기",
   "Open settings in Terminal": "터미널에서 설정 열기",
-  "Open {}": "{} 열기",
   "Overwrite file": "파일 덮어쓰기",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "프로젝트 그룹",
   "Project folders on disk are not deleted.": "디스크의 프로젝트 폴더는 삭제되지 않습니다.",
   "Project order": "프로젝트 순서",
-  "Proposed by {}": "{}의 제안",
   "Purpose": "목적",
   "Pushed": "푸시했습니다",
   "Question": "질문",
@@ -237,7 +235,6 @@
   "Review proposed plan": "제안된 계획 검토",
   "Review the current changes": "현재 변경 사항 검토",
   "Right": "오른쪽",
-  "Runs on {}": "{}(으)로 실행",
   "SSH Key Passphrase": "SSH 키 암호 문구",
   "SSH Password": "SSH 비밀번호",
   "SSH Verification": "SSH 확인",
@@ -4340,5 +4337,6 @@
   "Reading {}": "{} 읽는 중",
   "Read {}": "{} 읽음",
   "Searching {}": "{} 검색 중",
-  "Searched {}": "{} 검색함"
+  "Searched {}": "{} 검색함",
+  "Template": "템플릿"
 }

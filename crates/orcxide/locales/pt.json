@@ -197,7 +197,6 @@
   "Open Tabs": "Abas Abertas",
   "Open on {}": "Abrir no {}",
   "Open settings in Terminal": "Abrir as configurações no terminal",
-  "Open {}": "Abrir {}",
   "Overwrite file": "Sobrescrever arquivo",
   "PR": "PR",
   "PR #{}": "PR #{}",
@@ -214,7 +213,6 @@
   "Project Group": "Grupo de Projeto",
   "Project folders on disk are not deleted.": "As pastas de projeto no disco não são excluídas.",
   "Project order": "Ordem do projeto",
-  "Proposed by {}": "Proposto por {}",
   "Purpose": "Finalidade",
   "Pushed": "Enviado",
   "Question": "Pergunta",
@@ -237,7 +235,6 @@
   "Review proposed plan": "Revisar o plano proposto",
   "Review the current changes": "Revisar as alterações atuais",
   "Right": "Direita",
-  "Runs on {}": "Roda com {}",
   "SSH Key Passphrase": "Frase secreta da chave SSH",
   "SSH Password": "Senha SSH",
   "SSH Verification": "Verificação SSH",
@@ -4340,5 +4337,6 @@
   "Reading {}": "Lendo {}",
   "Read {}": "Leu {}",
   "Searching {}": "Procurando {}",
-  "Searched {}": "Procurou {}"
+  "Searched {}": "Procurou {}",
+  "Template": "Modelo"
 }

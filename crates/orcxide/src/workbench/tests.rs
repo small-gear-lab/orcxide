@@ -12322,6 +12322,7 @@ fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAp
     });
     let store = orcxide_core::Bots::new(root.join("bots"));
     let offer = BotOffer {
+        watches: "The open pull requests.".to_owned(),
         at: 1,
         chat: status.clone(),
         name: "nit".to_owned(),
@@ -12370,6 +12371,10 @@ fn a_chat_shows_the_cards_of_its_bot_and_they_are_acted_on_there(cx: &mut TestAp
             .any(|event| event.text.contains("Monday"))
     );
     assert_eq!(store.list().len(), 1, "nothing is made before it is said");
+    let closed = cx.debug_bounds("offer-1").expect("the card").size.height;
+    press("offer-details-1", cx);
+    let open = cx.debug_bounds("offer-1").expect("the card").size.height;
+    assert!(open > closed, "the details unfold");
     press("offer-create-1", cx);
     let made = store.get("nit").expect("made");
     let soul = std::fs::read_to_string(made.home.join("SOUL.md")).expect("soul");
