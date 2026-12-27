@@ -31,8 +31,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
-    changed_files, commit, fetch, force_push, proceed, pull, pull_merging, push, rebase, resolve,
-    source, stage, stage_all, stage_paths, switch, sync, unstage,
+    changed_files, commit, fetch, force_push, proceed, pull, push, rebase, resolve, source, stage,
+    stage_all, stage_paths, switch, sync, unstage,
 };
 
 use super::draft::Draft;
@@ -109,10 +109,7 @@ pub(super) enum Act {
     Fetch,
     Push,
     Pull,
-    PullMerging,
-    Sync {
-        merging: bool,
-    },
+    Sync,
     ForcePush(Overwrite),
     Rebase(Rebase),
     Switch {
@@ -352,8 +349,7 @@ impl Workbench {
                 }
                 Act::Commit { amend } => commit(&directory, &message, amend),
                 Act::CommitThen(_) => commit(&directory, &message, false),
-                Act::PullMerging => pull_merging(&directory),
-                Act::Sync { merging } => sync(&directory, merging),
+                Act::Sync => sync(&directory),
                 Act::ForcePush(plan) => force_push(&directory, &plan),
                 Act::Rebase(plan) => rebase(&directory, &plan),
                 Act::Fetch => fetch(&directory),

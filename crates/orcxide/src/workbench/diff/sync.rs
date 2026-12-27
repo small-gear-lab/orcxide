@@ -78,16 +78,11 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    /// Pull, and with `sync` push after it; first asked about when it takes a rebase, or a merge that the settings
-    /// do not do by themselves.
+    /// Pull, and with `sync` push after it; first asked about when it takes a rebase.
     pub(super) fn ask_pull(&self, sync: bool, window: &Window, cx: &Context<Self>) {
         let then =
             move |this: &mut Self, found: Pulling, window: &mut Window, cx: &mut Context<Self>| {
-                let plain = if sync {
-                    Act::Sync { merging: false }
-                } else {
-                    Act::Pull
-                };
+                let plain = if sync { Act::Sync } else { Act::Pull };
                 match found {
                     Pulling::Freely => this.act(plain, window, cx),
                     Pulling::Rewriting(commits) => this.ask_act(
@@ -98,19 +93,6 @@ impl Workbench {
                         window,
                         cx,
                     ),
-                    Pulling::Parted(commits) => {
-                        let why =
-                            "The branches have parted, and pull.ff allows only a fast-forward.";
-                        let mut lines = vec![Line::Text(tr(why).to_owned())];
-                        lines.extend(listed("Commits that will be merged in: {}", &commits));
-                        let merging = if sync {
-                            Act::Sync { merging: true }
-                        } else {
-                            Act::PullMerging
-                        };
-                        let title = tr("Merge the remote branch?").to_owned();
-                        this.ask_act(title, lines, ("pull-merge", "Merge"), merging, window, cx);
-                    }
                 }
             };
         self.planned(pull_plan, then, window, cx);

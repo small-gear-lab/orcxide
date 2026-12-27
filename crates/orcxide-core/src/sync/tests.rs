@@ -58,7 +58,7 @@ fn a_branch_that_has_parted_is_synced_with_a_merge() {
     push(&theirs).expect("push");
     written(&mine, "mine", "mine");
     assert_eq!(pull_plan(&mine).expect("plan"), Pulling::Freely);
-    sync(&mine, false).expect("sync");
+    sync(&mine).expect("sync");
     assert_eq!(apart(&mine), Some((0, 0)));
     assert!(mine.join("theirs").exists());
     let _ = fs::remove_dir_all(&root);
@@ -80,19 +80,18 @@ fn a_pull_that_rebases_says_what_it_rewrites() {
 }
 
 #[test]
-fn where_only_a_fast_forward_is_allowed_a_merge_is_asked_about() {
+fn where_only_a_fast_forward_is_allowed_a_parted_branch_is_not_merged() {
     let (root, mine, theirs) = two_clones("ffonly");
     written(&theirs, "theirs", "theirs");
     push(&theirs).expect("push");
     written(&mine, "mine", "mine");
     run(&mine, &["config", "pull.ff", "only"]);
-    let Pulling::Parted(incoming) = pull_plan(&mine).expect("plan") else {
-        panic!("not parted");
-    };
-    assert!(incoming[0].ends_with("theirs (t)"), "{incoming:?}");
-    assert!(sync(&mine, false).is_err());
-    sync(&mine, true).expect("sync");
-    assert_eq!(apart(&mine), Some((0, 0)));
+    assert_eq!(pull_plan(&mine).expect("plan"), Pulling::Freely);
+    let head = apart(&mine);
+    // Git says why, and nothing is merged or pushed.
+    let failed = sync(&mine).expect_err("parted").to_string();
+    assert!(failed.contains("fast-forward"), "{failed}");
+    assert_eq!(apart(&mine), head);
     let _ = fs::remove_dir_all(&root);
 }
 

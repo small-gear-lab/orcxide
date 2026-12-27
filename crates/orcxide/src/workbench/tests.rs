@@ -4044,12 +4044,13 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
     let said = ask(Some("a"), cx);
     assert!(said.starts_with("Discard changes to “a”?"), "{said:?}");
     assert!(!said.contains("untracked"), "{said:?}");
-    // Return keeps the changes.
-    cx.simulate_keystrokes("enter");
+    // Escape keeps the changes.
+    cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(read("a").as_deref(), Some("new\n"));
+    // As in Orca, the button that discards has the focus, so that Return presses it.
     ask(Some("a"), cx);
-    cx.simulate_keystrokes("tab enter");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(
         (read("a").as_deref(), read("b").as_deref()),
@@ -4067,7 +4068,7 @@ fn changes_are_discarded_only_after_they_were_named(cx: &mut TestAppContext) {
     ] {
         assert!(said.contains(wanted), "{wanted:?} not in {said:?}");
     }
-    cx.simulate_keystrokes("tab enter");
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(
         (read("b").as_deref(), read("untracked")),
@@ -4436,7 +4437,7 @@ fn said(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
 }
 
 #[gpui_kit::test]
-fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestAppContext) {
+fn a_comment_is_sent_at_once_and_kept_when_it_is_refused(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
@@ -4450,17 +4451,17 @@ fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestApp
     });
     cx.run_until_parked();
     let key = Field::Comment(target.clone());
-    // Nothing is asked about an empty comment.
+    // An empty comment is not sent.
     view.update_in(cx, Workbench::ask_comment);
-    assert_eq!(asked(&view, cx), None);
+    cx.run_until_parked();
+    assert!(!calls(&root).contains("pr comment"));
     type_into(&view, key.clone(), "--first\nsecond", cx);
+    // As in Orca, nothing is asked.
     let send = |cx: &mut VisualTestContext| {
         view.update_in(cx, Workbench::ask_comment);
-        let said = asked(&view, cx).expect("a question");
-        assert!(said.contains("--first\nsecond"), "{said}");
-        assert!(said.contains("gh pr comment 7 --repo github.com/o/n --body-file -"));
-        cx.simulate_keystrokes("tab enter");
+        assert_eq!(asked(&view, cx), None);
         cx.run_until_parked();
+        assert!(calls(&root).contains("pr comment 7 --repo github.com/o/n --body-file -"));
     };
     send(cx);
     assert!(said(&view, cx).contains("refused"), "{}", said(&view, cx));
@@ -4474,7 +4475,7 @@ fn a_comment_is_shown_before_it_is_sent_and_kept_when_it_is_not(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
+fn an_issue_is_created_from_the_form_at_once(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.dispatch_action(super::ShowTasks);
     cx.run_until_parked();
@@ -4491,9 +4492,10 @@ fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let form = view.read_with(cx, |this, _| this.review.form.clone().expect("a form"));
     assert_eq!(form.repository, "github.com/o/n");
-    // Without a title nothing is asked.
+    // Without a title nothing is made.
     view.update_in(cx, Workbench::ask_create);
-    assert_eq!(asked(&view, cx), None);
+    cx.run_until_parked();
+    assert!(!calls(&root).contains("issue create"));
     cx.update(|window, cx| {
         let title = view.update(cx, |this, cx| {
             this.line_field(form.title_field(), window, cx)
@@ -4502,13 +4504,7 @@ fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
     });
     type_into(&view, form.body_field(), "Words", cx);
     view.update_in(cx, Workbench::ask_create);
-    let question = asked(&view, cx).expect("a question");
-    assert!(
-        question.contains("A title") && question.contains("Words"),
-        "{question}"
-    );
-    assert!(!calls(&root).contains("issue create"));
-    cx.simulate_keystrokes("tab enter");
+    assert_eq!(asked(&view, cx), None);
     cx.run_until_parked();
     assert!(
         calls(&root).contains("issue create --repo=github.com/o/n --title=A title --body-file -")
@@ -4518,6 +4514,8 @@ fn an_issue_is_created_from_the_form_once_agreed(cx: &mut TestAppContext) {
         assert_eq!(this.review.open.as_ref().expect("shown").target.number, 8);
     });
     assert_eq!(typed(&view, &form.body_field(), cx), "");
+    let given = std::fs::read_to_string(root.join("given")).expect("given");
+    assert_eq!(given, "Words");
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -9658,10 +9656,9 @@ fn until(
 }
 
 #[gpui_kit::test]
-fn what_listens_on_a_port_of_a_workspace_is_stopped_only_once_agreed(cx: &mut TestAppContext) {
+fn what_listens_on_a_port_of_a_workspace_is_stopped_at_once(cx: &mut TestAppContext) {
     let (view, cx, root, repository) = with_project("ports", cx);
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen");
-    let port = listener.local_addr().expect("address").port();
     let mut server = std::process::Command::new("sleep")
         .arg("60")
         .current_dir(&repository)
@@ -9671,24 +9668,9 @@ fn what_listens_on_a_port_of_a_workspace_is_stopped_only_once_agreed(cx: &mut Te
 
     press("status-ports", cx);
     until(cx, "listed", |cx| cx.debug_bounds("port-stop-0").is_some());
+    // As in Orca, nothing is asked.
     press("port-stop-0", cx);
-    let said = asked(&view, cx).expect("asked");
-    for wanted in [
-        format!("Stop the process on port {port}?"),
-        format!("sleep (PID {})", server.id()),
-        format!("127.0.0.1:{port}"),
-        repository.display().to_string(),
-    ] {
-        assert!(said.contains(&wanted), "no {wanted:?} in {said:?}");
-    }
-    // Return presses Cancel.
-    cx.simulate_keystrokes("enter");
-    cx.run_until_parked();
-    assert!(server.try_wait().expect("status").is_none());
-
-    press("status-ports", cx);
-    press("port-stop-0", cx);
-    press("stop-port", cx);
+    assert_eq!(asked(&view, cx), None);
     until(cx, "stopped", |_| {
         server.try_wait().expect("status").is_some()
     });
@@ -9798,10 +9780,11 @@ fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestApp
     let (view, cx) = connected(&directory, cx);
 
     // One that a command started and left, and one that it still shows.
-    let spawn = |client: &Client| {
+    let spawn = |client: &Client, program: &str, arguments: &[&str]| {
+        let arguments = arguments.iter().map(|&a| a.to_owned()).collect();
         let options = SpawnOptions {
             environment: Vec::new(),
-            command: Some(("sh".to_owned(), Vec::new())),
+            command: Some((program.to_owned(), arguments)),
             working_directory: Some("/".into()),
         };
         let size = orcxide_terminal::Size {
@@ -9813,10 +9796,10 @@ fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestApp
         client.spawn(options, None, size).expect("spawn")
     };
     let leaving = Client::connect(&directory).expect("connect");
-    let (_, left) = spawn(&leaving);
+    let (_, left) = spawn(&leaving, "sleep", &["60"]);
     drop(leaving);
     let keeping = Client::connect(&directory).expect("connect");
-    let (_shown, kept) = spawn(&keeping);
+    let (_shown, kept) = spawn(&keeping, "sh", &[]);
 
     until(cx, "seen", |cx| {
         cx.update(|window, cx| view.update(cx, |this, cx| this.read_terminals(window, cx)));
@@ -9835,6 +9818,31 @@ fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestApp
         !keeping.sessions().expect("sessions").contains(&left)
     });
     assert!(keeping.sessions().expect("sessions").contains(&kept));
+
+    // As in Orca, one in which nothing runs is ended without a question.
+    let leaving = Client::connect(&directory).expect("connect");
+    let (_, idle) = spawn(&leaving, "sh", &[]);
+    drop(leaving);
+    until(cx, "idle", |cx| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.read_terminals(window, cx)));
+        cx.run_until_parked();
+        let waits = keeping
+            .terminals()
+            .expect("terminals")
+            .iter()
+            .any(|session| {
+                session.session == idle
+                    && session.process.map(orcxide_terminal::running)
+                        == Some(orcxide_terminal::Running::Nothing)
+            });
+        waits && cx.read_entity(&view, |this, _| this.terminal_counts().1 == 1)
+    });
+    press("status-resources", cx);
+    press("orphans-end", cx);
+    assert_eq!(asked(&view, cx), None);
+    until(cx, "ended", |_| {
+        !keeping.sessions().expect("sessions").contains(&idle)
+    });
 
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);
@@ -11974,6 +11982,20 @@ fn refuse_then_agree(
     said
 }
 
+/// Do what `act` does, which is sent without a question, as in Orca.
+fn sent_at_once(
+    view: &Entity<Workbench>,
+    root: &Path,
+    written: &str,
+    cx: &mut VisualTestContext,
+    act: impl Fn(&mut VisualTestContext),
+) {
+    act(cx);
+    assert_eq!(asked(view, cx), None);
+    cx.run_until_parked();
+    assert!(calls(root).contains(written), "{}", calls(root));
+}
+
 #[gpui_kit::test]
 fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
@@ -11995,20 +12017,24 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
     assert_eq!(read.merge_methods, ["SQUASH", "MERGE"]);
 
     // The reaction of the user is taken back.
-    let said = refuse_then_agree(&view, &root, "removeReaction", cx, |cx| {
+    sent_at_once(&view, &root, "removeReaction", cx, |cx| {
         click_on(cx, "reaction-1-0");
     });
-    assert!(said.contains("Remove your reaction?"), "{said}");
     assert!(calls(&root).contains("subjectId=IC_1"));
 
     // The first label that is offered is not on it, so choosing it puts it on.
-    let said = refuse_then_agree(&view, &root, "pr edit 7", cx, |cx| {
+    sent_at_once(&view, &root, "--add-label=bug", cx, |cx| {
         click_on(cx, "item-labels");
         cx.simulate_keystrokes("down enter");
         cx.run_until_parked();
     });
-    assert!(said.contains("Labels added: bug"), "{said}");
-    assert!(calls(&root).contains("--add-label=bug"));
+    // The second is on it: what takes it away is asked about.
+    let said = refuse_then_agree(&view, &root, "--remove-label=old", cx, |cx| {
+        click_on(cx, "item-labels");
+        cx.simulate_keystrokes("down down enter");
+        cx.run_until_parked();
+    });
+    assert!(said.contains("Labels removed: old"), "{said}");
 
     click_on(cx, "item-edit");
     let key = Field::EditBody(target.clone());
@@ -12035,11 +12061,7 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
     click_on(cx, added);
     type_into(&view, Field::LineComment(target), "rename this", cx);
     let posted = "--method POST repos/o/n/pulls/7/comments";
-    let said = refuse_then_agree(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
-    assert!(
-        said.contains("a:1") && said.contains("rename this"),
-        "{said}"
-    );
+    sent_at_once(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
     let given = std::fs::read_to_string(root.join("given")).expect("given");
     assert!(
         given.contains(r#""path":"a","line":1,"side":"RIGHT""#),

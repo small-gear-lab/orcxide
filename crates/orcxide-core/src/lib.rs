@@ -230,8 +230,8 @@ pub use ssh::ssh_hosts;
 pub use state::{State, landed, state};
 pub use symbols::{Symbol, symbols};
 pub use sync::{
-    Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_merging,
-    pull_plan, rebase, rebase_plan, sync,
+    Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,
+    rebase_plan, sync,
 };
 pub use usage::{
     Entry as DiskEntry, Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_breakdown,

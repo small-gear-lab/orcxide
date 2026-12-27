@@ -4170,5 +4170,9 @@
   "Install CLI & Skills": "CLI とスキルをインストール",
   "Choose what a click does. Ctrl-click always opens the link directly.": "クリック時の動作を選択します。Ctrl+クリックでは常にリンクを直接開きます。",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "デスクトップ通知が配信されたときに Orcxide が再生するアラートを選択します。",
-  "How long orcxide waits after your last edit before saving automatically.": "最後の編集後、orcxide が自動的に保存するまで待機する時間。"
+  "How long orcxide waits after your last edit before saving automatically.": "最後の編集後、orcxide が自動的に保存するまで待機する時間。",
+  "Close PR #{}?": "PR #{} を閉じますか？",
+  "Reopen PR #{}?": "PR #{} を再度開きますか？",
+  "This will close the pull request on GitHub.": "これにより、GitHub 上の PR が閉じられます。",
+  "This will reopen the pull request on GitHub.": "これにより、GitHub 上の PR が再オープンされます。"
 }

@@ -4171,5 +4171,9 @@
   "Install CLI & Skills": "CLI ve Becerileri Yükle",
   "Choose what a click does. Ctrl-click always opens the link directly.": "Tıklamanın ne yapacağını seçin. Ctrl+tıklama bağlantıyı her zaman doğrudan açar.",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "Orcxide'nın masaüstü bildirimi teslim edildiğinde çalacağı uyarı sesini seçin.",
-  "How long orcxide waits after your last edit before saving automatically.": "orcxide'nın otomatik kaydetmeden önce son düzenlemenizden sonra ne kadar bekleyeceği."
+  "How long orcxide waits after your last edit before saving automatically.": "orcxide'nın otomatik kaydetmeden önce son düzenlemenizden sonra ne kadar bekleyeceği.",
+  "Close PR #{}?": "PR #{} kapatılsın mı?",
+  "Reopen PR #{}?": "PR #{} yeniden açılsın mı?",
+  "This will close the pull request on GitHub.": "Bu işlem pull request'i GitHub'da kapatacak.",
+  "This will reopen the pull request on GitHub.": "Bu işlem pull request'i GitHub'da yeniden açacak."
 }

@@ -311,14 +311,27 @@ const MERGE_TITLE: &str = "Merge PR #{} with a merge commit?";
 const SQUASH_TITLE: &str = "Squash and merge PR #{}?";
 const REBASE_TITLE: &str = "Rebase and merge PR #{}?";
 
+const CLOSE_TITLE: &str = "Close PR #{}?";
+const REOPEN_TITLE: &str = "Reopen PR #{}?";
+
+/// Whether `write` is asked about before it is sent: what Orca asks about, and what replaces or removes something.
+const fn asks(write: &Write) -> bool {
+    match write {
+        Write::Merge { .. } | Write::Edit { .. } => true,
+        Write::Close { target, .. } | Write::Reopen { target } => target.pull,
+        Write::Assign { remove, .. } => !remove.is_empty(),
+        _ => false,
+    }
+}
+
 /// What the question for `write` is called, what its button says and whether something is lost.
 fn headline(write: &Write) -> (String, &'static str, bool) {
     let (title, confirm, destructive) = match write {
         Write::Comment { .. } | Write::Reply { .. } | Write::LineComment { .. } => {
             (tr("Send this comment?"), "Send", false)
         }
-        Write::Close { .. } => (tr("Close it on GitHub?"), "Close it", true),
-        Write::Reopen { .. } => (tr("Reopen it on GitHub?"), "Reopen", false),
+        Write::Close { .. } => (CLOSE_TITLE, "Close", true),
+        Write::Reopen { .. } => (REOPEN_TITLE, "Reopen", false),
         Write::Ready { draft: false, .. } => {
             (tr("Mark as ready for review?"), "Ready for review", false)
         }
@@ -368,7 +381,9 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
             auto: false,
             target,
             ..
-        } => trf(title, &[&target.number.to_string()]),
+        }
+        | Write::Close { target, .. }
+        | Write::Reopen { target } => trf(title, &[&target.number.to_string()]),
         _ => title.to_owned(),
     };
     (title, confirm, destructive)
@@ -390,6 +405,19 @@ fn assigned(what: Given, add: &[String], remove: &[String]) -> Vec<Line> {
         lines.push(Line::Warning(filled(removed, remove)));
     }
     lines
+}
+
+/// What Orca says of closing or reopening a pull request.
+fn said_of_state(write: &Write) -> Option<&'static str> {
+    match write {
+        Write::Close { target, .. } if target.pull => {
+            Some(tr("This will close the pull request on GitHub."))
+        }
+        Write::Reopen { target } if target.pull => {
+            Some(tr("This will reopen the pull request on GitHub."))
+        }
+        _ => None,
+    }
 }
 
 /// What the question for `write` says: where it goes, what runs, and the text that goes with it.
@@ -487,6 +515,7 @@ fn explanation(write: &Write) -> Vec<Line> {
             .lines()
             .map(|line| Line::Text(line.to_owned())),
     );
+    lines.extend(said_of_state(write).map(|said| Line::Text(said.to_owned())));
     lines
 }
 
@@ -536,7 +565,7 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Show what `write` would send, and send it when that is agreed to.
+    /// Send `write`, or first show what it would send where Orca asks, or where it takes something away.
     pub(super) fn ask_write(
         &mut self,
         write: Write,
@@ -549,6 +578,10 @@ impl Workbench {
             return;
         }
         self.review.said = None;
+        if !asks(&write) {
+            self.send_write(write, directory, window, cx);
+            return;
+        }
         let (title, confirm, destructive) = headline(&write);
         let lines = explanation(&write);
         let send = Choice::new("send", confirm, destructive, move |this, window, cx| {

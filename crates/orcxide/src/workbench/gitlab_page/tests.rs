@@ -90,6 +90,12 @@ fn confirm(root: &Path, unsent: &str, view: &Entity<Workbench>, cx: &mut VisualT
     wait(cx, unsent, |_| asked(root).contains(unsent));
 }
 
+/// As [`confirm`], of what is sent without a question, as in Orca.
+fn sent(root: &Path, written: &str, view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    wait(cx, written, |_| asked(root).contains(written));
+    assert!(view.read_with(cx, |workbench, _| workbench.confirmation.is_none()));
+}
+
 fn scratch(name: &str) -> PathBuf {
     let id = std::process::id();
     let root = std::env::temp_dir().join(format!("orcxide-gitlab-{name}-{id}"));
@@ -162,11 +168,11 @@ fn a_merge_request_is_read_and_acted_on_only_once_agreed(cx: &mut TestAppContext
         cx.debug_bounds("gitlab-job-log").is_some()
     });
     click("gitlab-retry-0", cx);
-    confirm(&root, "jobs/21/retry", &view, cx);
+    sent(&root, "jobs/21/retry", &view, cx);
 
     click("gitlab-conversation", cx);
     click("gitlab-resolve-0", cx);
-    confirm(&root, r#"{"resolved":true}"#, &view, cx);
+    sent(&root, r#"{"resolved":true}"#, &view, cx);
 
     click("gitlab-description", cx);
     click("gitlab-edit", cx);
@@ -184,7 +190,7 @@ fn a_merge_request_is_read_and_acted_on_only_once_agreed(cx: &mut TestAppContext
     confirm(&root, r#"{"title":"Greet all"}"#, &view, cx);
 
     click("gitlab-approve", cx);
-    confirm(
+    sent(
         &root,
         "mr approve 5 --repo=https://gitlab.test/g/n",
         &view,
@@ -209,7 +215,7 @@ fn a_merge_request_is_given_reacted_to_commented_and_squashed_once_agreed(cx: &m
     wait(cx, "read", |cx| cx.debug_bounds("gitlab-title").is_some());
 
     click("gitlab-award-5", cx);
-    confirm(
+    sent(
         &root,
         "--method DELETE projects/g%2Fn/merge_requests/5/award_emoji/41",
         &view,
@@ -219,7 +225,7 @@ fn a_merge_request_is_given_reacted_to_commented_and_squashed_once_agreed(cx: &m
     // The first member is not assigned, so choosing them adds them to who is.
     click("gitlab-assignees", cx);
     cx.simulate_keystrokes("down enter");
-    confirm(&root, r#"{"assignee_ids":[8,7]}"#, &view, cx);
+    sent(&root, r#"{"assignee_ids":[8,7]}"#, &view, cx);
 
     click("gitlab-files", cx);
     let added = view.read_with(cx, |workbench, _| {
@@ -245,7 +251,7 @@ fn a_merge_request_is_given_reacted_to_commented_and_squashed_once_agreed(cx: &m
         });
     });
     click("gitlab-line-send", cx);
-    confirm(&root, r#""new_line":2"#, &view, cx);
+    sent(&root, r#""new_line":2"#, &view, cx);
     let told = asked(&root);
     assert!(told.contains(r#""head_sha":"abc123""#), "{told}");
     assert!(!told.contains(r#""old_line""#), "{told}");

@@ -62,16 +62,6 @@ pub fn pull(directory: &Path) -> Result<(), Error> {
     git::run(directory, &arguments).map(drop)
 }
 
-/// Pull with a merge commit, also where the settings allow only a fast-forward: for when that was agreed to.
-///
-/// # Errors
-///
-/// As [`pull`].
-pub fn pull_merging(directory: &Path) -> Result<(), Error> {
-    let arguments = ["pull", "-q", "--no-edit", "--no-rebase", "--no-ff"];
-    git::run(directory, &arguments).map(drop)
-}
-
 /// What a pull would do now to a branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pulling {
@@ -79,8 +69,6 @@ pub enum Pulling {
     Freely,
     /// The branches have parted and it is pulled with a rebase, which rewrites these commits.
     Rewriting(Vec<String>),
-    /// The branches have parted and the settings allow only a fast-forward: these commits of the remote need a merge.
-    Parted(Vec<String>),
 }
 
 /// The remote is asked first.
@@ -99,26 +87,21 @@ pub fn pull_plan(directory: &Path) -> Result<Pulling, Error> {
     if pull_rebases(directory) {
         return commits(directory, &["@{upstream}..HEAD"]).map(Pulling::Rewriting);
     }
-    if setting(directory, "pull.ff").is_some_and(|value| value == "only") {
-        return commits(directory, &["HEAD..@{upstream}"]).map(Pulling::Parted);
-    }
     Ok(Pulling::Freely)
 }
 
-/// Pull what is on the remote, and push what is only here; with `merging`, as [`pull_merging`] does.
+/// Pull what is on the remote, and push what is only here.
 ///
 /// # Errors
 ///
 /// When `git` fails; nothing is pushed when the pull does not go through.
-pub fn sync(directory: &Path, merging: bool) -> Result<(), Error> {
+pub fn sync(directory: &Path) -> Result<(), Error> {
     git::run(directory, &["fetch", "-q"])?;
     let apart = source(directory)?.apart;
     let Some((_, behind)) = apart else {
         return Err(Error::Invalid("publish the branch first".to_owned()));
     };
-    if behind > 0 && merging {
-        pull_merging(directory)?;
-    } else if behind > 0 {
+    if behind > 0 {
         pull(directory)?;
     }
     if source(directory)?.apart.is_some_and(|(ahead, _)| ahead > 0) {

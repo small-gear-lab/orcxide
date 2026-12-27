@@ -350,6 +350,13 @@ impl Workbench {
             .filter(|s| only.is_none_or(|one| one == s.session))
             .cloned()
             .collect();
+        // As in Orca, one in which nothing runs is ended at once; what cannot be told is asked about.
+        let idle = |session: &SessionInfo| session.process.map(running) == Some(Running::Nothing);
+        if orphans.iter().all(idle) {
+            let ended = orphans.iter().map(|s| s.session).collect();
+            self.end_terminals(&[], ended, window, cx);
+            return;
+        }
         let title = tr("End the terminals with no tab?").to_owned();
         self.ask_end((title, "End all"), Vec::new(), &orphans, window, cx);
     }

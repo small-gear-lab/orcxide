@@ -4171,5 +4171,9 @@
   "Install CLI & Skills": "安装 CLI 与技能",
   "Choose what a click does. Ctrl-click always opens the link directly.": "选择点击时的操作。Ctrl+点击始终直接打开链接。",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "选择发送桌面通知时 Orcxide 播放的警报",
-  "How long orcxide waits after your last edit before saving automatically.": "上次编辑后等待多久再自动保存。"
+  "How long orcxide waits after your last edit before saving automatically.": "上次编辑后等待多久再自动保存。",
+  "Close PR #{}?": "关闭 PR #{}？",
+  "Reopen PR #{}?": "重新打开 PR #{}？",
+  "This will close the pull request on GitHub.": "这将关闭 GitHub 上的 PR",
+  "This will reopen the pull request on GitHub.": "这将在 GitHub 上重新打开 PR"
 }

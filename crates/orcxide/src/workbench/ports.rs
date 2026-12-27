@@ -21,7 +21,7 @@ use gpui_kit::*;
 use orcxide_core::{Listener, Refused, stop_listener};
 
 use super::Workbench;
-use super::confirm::{Choice, Confirmation, Line};
+
 use super::sidebar::small;
 use crate::i18n::{tr, trf};
 
@@ -125,42 +125,6 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Ask before what listens on a port is stopped.
-    pub(super) fn ask_stop_port(
-        &mut self,
-        workspace: PathBuf,
-        listener: &Listener,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(pid) = listener.pid else {
-            return;
-        };
-        let port = listener.port;
-        self.usage.ports.card = false;
-        let lines = vec![
-            Line::Text(format!("{} (PID {pid})", listener.process)),
-            Line::Text(listener.address()),
-            Line::Text(workspace.display().to_string()),
-            Line::Warning(tr(
-                "The process is ended: what it has not saved is lost, and the port stops answering.",
-            )
-            .to_owned()),
-        ];
-        let title = trf("Stop the process on port {}?", &[&port.to_string()]);
-        let stop = Choice::new(
-            "stop-port",
-            "Stop Process",
-            true,
-            move |this, window, cx| {
-                this.stop_port(&workspace, pid, port, window, cx);
-            },
-        );
-        let ticket = self.next_id();
-        let asked = Confirmation::new(title, lines, vec![stop], ticket, cx);
-        self.ask_confirmation(asked, window, cx);
-    }
-
     fn stop_port(
         &mut self,
         workspace: &Path,
@@ -225,7 +189,9 @@ impl Workbench {
                     tr("Stop Process").to_owned(),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.ask_stop_port(workspace.clone(), &listener, window, cx);
+                    if let Some(pid) = listener.pid {
+                        this.stop_port(&workspace, pid, listener.port, window, cx);
+                    }
                 }))
             });
         div()

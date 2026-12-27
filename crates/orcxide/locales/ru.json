@@ -4171,5 +4171,9 @@
   "Install CLI & Skills": "Установить CLI и навыки",
   "Choose what a click does. Ctrl-click always opens the link directly.": "Выберите действие по щелчку. Ctrl + щелчок всегда открывает ссылку напрямую.",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "Выберите звук, который Orcxide воспроизводит при доставке системного уведомления.",
-  "How long orcxide waits after your last edit before saving automatically.": "Через какое время после последней правки orcxide автоматически сохраняет файл."
+  "How long orcxide waits after your last edit before saving automatically.": "Через какое время после последней правки orcxide автоматически сохраняет файл.",
+  "Close PR #{}?": "Закрыть PR #{}?",
+  "Reopen PR #{}?": "Снова открыть PR #{}?",
+  "This will close the pull request on GitHub.": "Пул-реквест на GitHub будет закрыт.",
+  "This will reopen the pull request on GitHub.": "Пул-реквест на GitHub будет открыт снова."
 }

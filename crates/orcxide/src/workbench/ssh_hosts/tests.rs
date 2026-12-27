@@ -1005,7 +1005,7 @@ fn changes_on_a_host_are_staged_discarded_once_agreed_committed_and_pushed(
     wait_until(&view, cx, |this| this.asked().is_some());
     let asked = view.read_with(cx, |this, _| this.asked()).expect("asked");
     assert!(asked.contains("The file is deleted"), "{asked}");
-    cx.simulate_keystrokes("enter");
+    cx.simulate_keystrokes("escape");
     assert!(repository.join("new file").exists());
 
     choose(cx, "read.me");
@@ -1033,7 +1033,7 @@ fn changes_on_a_host_are_staged_discarded_once_agreed_committed_and_pushed(
     choose(cx, "new file");
     click(cx, "host-discard");
     wait_until(&view, cx, |this| this.asked().is_some());
-    cx.simulate_keystrokes("tab");
+    // As in Orca, the button that discards has the focus.
     cx.simulate_keystrokes("enter");
     wait_until(&view, cx, |_| !repository.join("new file").exists());
     wait_for_view(&view, cx, |this, app| {

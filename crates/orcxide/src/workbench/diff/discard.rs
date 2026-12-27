@@ -124,7 +124,8 @@ impl Workbench {
             Self::discard_changes(plan.clone(), window, cx);
         });
         let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![choice], ticket, cx);
+        // Orca gives the button that discards the focus.
+        let confirmation = Confirmation::new(title, lines, vec![choice], ticket, cx).answer_first();
         self.ask_confirmation(confirmation, window, cx);
     }
 

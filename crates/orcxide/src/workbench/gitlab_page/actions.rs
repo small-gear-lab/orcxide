@@ -41,6 +41,17 @@ fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool
     }
 }
 
+/// Whether `change` is asked about before it is sent, as for GitHub: merging, closing and opening a merge request
+/// again, and what replaces or removes something.
+const fn asks(at: Reference, change: &Change) -> bool {
+    match change {
+        Change::Merge(_) | Change::Squash(_) | Change::Edit { .. } => true,
+        Change::Close | Change::Reopen => at.merge_request,
+        Change::Members { removed, .. } => !removed.is_empty(),
+        _ => false,
+    }
+}
+
 /// The text of the user that goes with it.
 fn text_of(change: &Change) -> Vec<String> {
     match change {
@@ -224,6 +235,10 @@ impl Workbench {
             Ok(place) => place,
             Err(problem) => return self.tell(problem, cx),
         };
+        if !asks(at, &change) {
+            self.send_gitlab(at, change, place, window, cx);
+            return;
+        }
         let (title, confirm, destructive) = question(at, &change);
         let of = match change {
             Change::NewIssue { .. } => place.repository(),

@@ -4171,5 +4171,9 @@
   "Install CLI & Skills": "Instalar CLI y skills",
   "Choose what a click does. Ctrl-click always opens the link directly.": "Elige qué hace un clic. Ctrl+clic siempre abre el enlace directamente.",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "Elige la alerta que Orcxide reproduce cuando se entrega una notificación de escritorio.",
-  "How long orcxide waits after your last edit before saving automatically.": "Cuánto espera orcxide después de tu última edición antes de guardar automáticamente."
+  "How long orcxide waits after your last edit before saving automatically.": "Cuánto espera orcxide después de tu última edición antes de guardar automáticamente.",
+  "Close PR #{}?": "¿Cerrar PR #{}?",
+  "Reopen PR #{}?": "¿Reabrir PR #{}?",
+  "This will close the pull request on GitHub.": "Esto cerrará el pull request en GitHub.",
+  "This will reopen the pull request on GitHub.": "Esto reabrirá el pull request en GitHub."
 }

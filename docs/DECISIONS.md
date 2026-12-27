@@ -356,7 +356,8 @@ plugins of Orca are not run: they are web pages, which need a web view.
 ## Asking before a workspace is removed (#263)
 
 One dialog asks before something is thrown away. It names what goes, Escape and a button cancel it, and Cancel is the
-button that Return presses until another one is chosen. While it is open, the shortcuts of the window do nothing.
+button that Return presses until another one is chosen, but in the questions about discarding changes and closing a
+pinned tab, whose button has the focus as in Orca. While it is open, the shortcuts of the window do nothing.
 
 Removing a workspace lists, from `git status` and the window: uncommitted, untracked and ignored files, commits that
 no branch holds (a detached `HEAD`), the terminals and agents that are closed, and an unsaved file of the editor. The
@@ -500,9 +501,10 @@ only addresses of the web are opened. Not built: the timeline of events, avatars
 beside the change (they are in the conversation), more than 100 of them, and marking a file as viewed.
 
 Writing: comments, replies to a thread on a line, closing and reopening (an issue as completed or not planned),
-ready and draft, approving, requesting changes, merging, and new issues and pull requests. Each is made first and asked
-about with the repository, the number, the whole text and the `gh` command that would run; Cancel is chosen at the
-start. This replaces the two presses of Approve and Merge in the list. A merge is held to the commit that was shown
+ready and draft, approving, requesting changes, merging, and new issues and pull requests. As in Orca, merging and
+closing or reopening a pull request are asked about first, and so is what replaces or removes something (a new title or
+description, a label, assignee or reviewer taken away); the question shows the repository, the number, the whole text
+and the `gh` command that would run, and Cancel is chosen at the start. Everything else is sent at once. A merge is held to the commit that was shown
 (`--match-head-commit`), with the method the repository has as its default unless another is chosen. One thing is sent
 at a time, and the field a text was typed in keeps it until it was sent, also over another item or another page, but not
 over closing the window. A new pull request is of the branch of the workspace, which is pushed first, without force,
@@ -512,7 +514,7 @@ fork.
 
 The page of an item also changes it (#642): the title and the description, its labels, assignees and reviewers, the
 reactions to the description, comments and reviews, a comment on a line of the change, and the way it is merged (one
-the repository allows). Each is asked about like the rest; what is replaced is shown whole in the question. Labels,
+the repository allows). What is replaced is shown whole in its question. Labels,
 assignees and reviewers are chosen from menus and given one at a time with `gh pr edit` or `gh issue edit`; reactions
 and comments on lines go through `gh api`. A menu offers only what GitHub told: the labels (at most 200) and those who
 can be assigned (the first 100), who are also offered as reviewers; teams cannot be asked. A comment is on one line,
@@ -1661,7 +1663,7 @@ be read, so nothing was made up.
 ## Sync, force push, rebase from the base (#437)
 
 - Pull takes what Orca takes: what the settings of git say, and a merge where they say nothing. Where `pull.ff` is
-  `only` and the branches have parted, Orca fails; here a merge is offered and asked about.
+  `only` and the branches have parted, it fails as git says, as in Orca.
 - Force Push is `--force-with-lease` against the commit that was named in the question, after a fetch: what arrives
   meanwhile is not overwritten.
 - Rebase is offered where the base is a branch of a remote. It does not start with changes that are not committed,
@@ -2130,8 +2132,7 @@ the run history goes, and can be told not to ask, as on the page of a bot; cance
 
 The right sidebar has Orca's "Checks" panel: the pull request of the branch of the workspace, its checks, the
 conversations on it, and, when there is none, a form that makes one. It asks `gh`, and everything that writes (the new
-pull request, a comment, an answer, resolving a conversation and opening it again) is shown and asked about first, as
-everywhere else.
+pull request, a comment, an answer, resolving a conversation and opening it again) is asked about as everywhere else.
 
 - `gh` is asked when the panel is opened, on "Refresh", after something was written from it, and every 30 seconds
   while it is shown in the active window.
@@ -2224,8 +2225,8 @@ command.
 
 The status bar card and the Ports panel follow Orca, except:
 
-- **Stop Process asks first**, and names the process, the address and the workspace. The process is looked at again
-  behind a `pidfd`, so one that took over its number is not signalled, and it gets `SIGTERM` as in Orca.
+- "Stop Process" acts at once, as in Orca. The process is looked at again behind a `pidfd`, so one that took over its
+  number is not signalled, and it gets `SIGTERM` as in Orca.
 - A port is opened in the built-in browser. Orca's address as a terminal advertised it, the titles and icons of pages,
   the labels on `localhost` and "Copy Details" are not taken.
 - **SSH hosts.** What listens on a host is read from its `/proc/net/tcp`, so a port has no program name there and only
@@ -2241,8 +2242,8 @@ The status bar card and the Ports panel follow Orca, except:
 - A terminal has no tab when the daemon runs it, no tab of this window shows it, and no window or command receives
   its output. So one that a command of the CLI started and left is listed, and one that another window shows is not.
   The daemon is asked again before they are ended. A daemon from before this says neither, so it lists none.
-- Every ending asks first, also that of an idle shell, and names what runs. "Kill all sessions" leaves the window
-  with one new shell.
+- Ending asks first and names what runs, but for terminals with no tab in which nothing runs, which are ended at once,
+  as Orca ends what it knows to hold no agent. "Kill all sessions" leaves the window with one new shell.
 - Not taken from Orca: the processor time of each terminal, history graphs, the groups of its own processes,
   remote machines, and choosing several terminals.
 
@@ -2443,7 +2444,7 @@ terminals.
   in the panel; a check of the others opens its own page.
 - A card shows the review of its branch and, when the review is open, the mark of the worst of its checks. Cards of
   GitHub show no checks, as before.
-- Creating asks first, showing the repository, title, branches and description. No draft is offered for Bitbucket, as
+- Creating is done at once. No draft is offered for Bitbucket, as
   Orca asks none of it. Gitea marks a draft with `WIP:` before the title.
 - The review of a branch is looked for in the repository of `origin` only; one from a fork is not taken for it.
 - Not taken from Orca: conversations of these reviews in the panel, a second branch name (the one followed) for the
@@ -2454,8 +2455,8 @@ terminals.
 The page has the tabs, actions and words of Orca's GitLab dialog. It is read with `glab api`, so that a project other
 than that of the repository (that of a to-do) can be read too.
 
-- Everything that writes is shown with its command and asked first, as for GitHub. Orca sends a retry, a comment or
-  an approval without asking.
+- As for GitHub: merging, closing and reopening a merge request, and what replaces or removes something are shown with
+  their command and asked first; a retry, a comment, an approval and the rest are sent at once.
 - Texts go to `glab api --input -` as JSON on its standard input: none is read as an option or a file, and none is
   seen in the list of processes. Closing, approving and merging use `glab mr` and `glab issue`.
 - Merging is `glab mr merge --sha=<the commit that was read>`, so what was pushed in the meantime is not merged.

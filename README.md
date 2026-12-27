@@ -283,9 +283,9 @@ starts from its commits. "Send feedback" writes the failed checks and review com
 it into the input of the agent in the tab, for you to send. Comments of people without write access are left out.
 "Show" reads an issue or pull request in the window: its text, the conversation and, of a pull request, the checks
 and the changes. There you can comment, reply to a comment on a line, close and reopen, mark ready or draft, approve,
-request changes and merge; "New issue" and "New pull request" make one. Everything that writes to GitHub is shown as
-it will be sent, with the `gh` command, and asked about first; a text stays in its field until it is sent. Runs of
-Actions are listed too. The list is filtered by kind, state, whose
+request changes and merge; "New issue" and "New pull request" make one. As in Orca, merging, closing or reopening a
+pull request, and replacing or removing something are shown as they will be sent, with the `gh` command, and asked
+about first; the rest is sent at once. A text stays in its field until it is sent. Runs of Actions are listed too. The list is filtered by kind, state, whose
 they are and a search of GitHub, and paged.
 `orcxide github list|feedback|approve|merge` does the same from the command line.
 

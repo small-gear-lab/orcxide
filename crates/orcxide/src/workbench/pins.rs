@@ -128,7 +128,8 @@ impl Workbench {
         )];
         let ticket = self.next_id();
         let title = tr("Close pinned tab?").to_owned();
-        let asked = Confirmation::new(title, lines, choices, ticket, cx);
+        // Orca gives "Close" the focus.
+        let asked = Confirmation::new(title, lines, choices, ticket, cx).answer_first();
         self.ask_confirmation(asked, window, cx);
     }
 

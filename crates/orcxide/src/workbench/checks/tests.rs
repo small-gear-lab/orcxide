@@ -88,13 +88,6 @@ fn asked(root: &Path) -> String {
     std::fs::read_to_string(root.join("asked")).unwrap_or_default()
 }
 
-fn confirm(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
-    wait(cx, "a question", |cx| {
-        view.read_with(cx, |workbench, _| workbench.confirmation.is_some())
-    });
-    click("send", cx);
-}
-
 fn scratch(name: &str) -> PathBuf {
     let id = std::process::id();
     let root = std::env::temp_dir().join(format!("orcxide-checks-{name}-{id}"));
@@ -155,14 +148,11 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
             workbench.toggle_side(Side::Checks, window, cx);
         });
     });
-    // Without a pull request, one is offered; nothing is sent before that is agreed to.
+    // Without a pull request, one is offered; as in Orca, it is made at once, the branch pushed first.
     click("checks-new", cx);
     click("checks-draft", cx);
-    click("checks-create", cx);
-    assert!(!asked(&root).contains("pr create"));
-    // Nothing is pushed before that is agreed to either.
     assert!(!root.join("pushed.git/refs/heads/topic").exists());
-    confirm(&view, cx);
+    click("checks-create", cx);
     wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
     assert!(root.join("pushed.git/refs/heads/topic").exists());
     let said = asked(&root);
@@ -173,8 +163,6 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     wait(cx, "the log", |cx| cx.debug_bounds("check-log").is_some());
 
     click("resolve-0", cx);
-    assert!(!asked(&root).contains("resolveReviewThread"));
-    confirm(&view, cx);
     wait(cx, "resolved", |_| {
         asked(&root).contains("resolveReviewThread(input: { threadId: $threadId })")
     });
@@ -191,9 +179,7 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn a_pull_request_is_run_again_renamed_and_merged_from_the_panel_once_agreed(
-    cx: &mut TestAppContext,
-) {
+fn a_pull_request_is_run_again_at_once_and_renamed_and_merged_once_agreed(cx: &mut TestAppContext) {
     let root = scratch("actions");
     std::fs::write(root.join("made"), "").expect("write");
     let (view, cx) = shown_at(cx, &root.join("repository"));
@@ -211,15 +197,12 @@ fn a_pull_request_is_run_again_renamed_and_merged_from_the_panel_once_agreed(
         });
         view.read_with(cx, |this, _| this.asked().unwrap_or_default())
     };
+    // As in Orca, checks are run again without a question.
     view.update_in(cx, |this, window, cx| this.ask_rerun(true, window, cx));
-    let said = question(cx);
-    let command = "--method POST repos/o/n/actions/runs/1/rerun-failed-jobs";
-    assert!(said.contains(command), "{said}");
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
-    assert!(!asked(&root).contains("--method POST"));
+    wait(cx, "failed ones run again", |_| {
+        asked(&root).contains("--method POST repos/o/n/actions/runs/1/rerun-failed-jobs")
+    });
     view.update_in(cx, |this, window, cx| this.ask_rerun(false, window, cx));
-    confirm(&view, cx);
     wait(cx, "run again", |_| {
         asked(&root).contains("--method POST repos/o/n/actions/runs/1/rerun\n")
     });
@@ -306,8 +289,6 @@ fn a_merge_request_is_made_from_the_panel_and_its_pipeline_read(cx: &mut TestApp
     });
     click("checks-new", cx);
     click("checks-create", cx);
-    assert!(!asked(&root).contains("mr create"));
-    confirm(&view, cx);
     wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
     let said = asked(&root);
     assert!(said.contains("mr create --repo=https://gitlab.test/g/n --target-branch=main"));
@@ -362,7 +343,6 @@ fn the_settings_say_what_a_new_pull_request_starts_with(cx: &mut TestAppContext)
         })
     });
     click("checks-create", cx);
-    confirm(&view, cx);
     wait(cx, "made", |cx| cx.debug_bounds("checks-title").is_some());
     let said = asked(&root);
     assert!(said.contains("--base=main --head=topic --draft"), "{said}");

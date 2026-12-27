@@ -253,7 +253,7 @@ impl Workbench {
         });
         let ticket = self.next_id();
         let title = tr("Discard changes").to_owned();
-        let asked = Confirmation::new(title, lines, vec![discard], ticket, cx);
+        let asked = Confirmation::new(title, lines, vec![discard], ticket, cx).answer_first();
         self.ask_confirmation(asked, window, cx);
     }
 

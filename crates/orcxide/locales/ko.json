@@ -4171,5 +4171,9 @@
   "Install CLI & Skills": "CLI 및 스킬 설치",
   "Choose what a click does. Ctrl-click always opens the link directly.": "클릭 동작을 선택하세요. Ctrl+클릭은 항상 링크를 바로 엽니다.",
   "Choose the alert Orcxide plays when a desktop notification is delivered.": "데스크톱 알림이 전달될 때 Orcxide가 재생하는 알림음을 선택합니다.",
-  "How long orcxide waits after your last edit before saving automatically.": "orcxide가 마지막 편집 후 자동으로 저장되기까지 기다리는 시간입니다."
+  "How long orcxide waits after your last edit before saving automatically.": "orcxide가 마지막 편집 후 자동으로 저장되기까지 기다리는 시간입니다.",
+  "Close PR #{}?": "PR #{}을(를) 닫으시겠습니까?",
+  "Reopen PR #{}?": "PR #{}을(를) 다시 여시겠습니까?",
+  "This will close the pull request on GitHub.": "계속하면 GitHub의 PR이 닫힙니다.",
+  "This will reopen the pull request on GitHub.": "계속하면 GitHub에서 PR이 다시 열립니다."
 }

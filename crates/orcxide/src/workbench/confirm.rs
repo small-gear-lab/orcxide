@@ -140,6 +140,12 @@ impl Confirmation {
         self
     }
 
+    /// Have the first answer chosen at the start in place of Cancel: where Orca gives its button the focus.
+    pub(super) const fn answer_first(mut self) -> Self {
+        self.chosen = 1;
+        self
+    }
+
     /// Offer not to be asked this again: an answer given with the box ticked turns `setting` off.
     pub(super) const fn skippable(mut self, setting: &'static str) -> Self {
         self.skip = Some((setting, false));
