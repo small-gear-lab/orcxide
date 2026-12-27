@@ -418,6 +418,11 @@ impl Workbench {
         }
         self.trust_hooks(&launch);
         let (options, status) = self.launch_options(&launch, directory);
+        // That the tab is such a chat is known before the chat is. Written before the client runs: it names its
+        // record in this file, which must not be emptied after that.
+        if over_protocol && let Some(file) = &status {
+            let _ = std::fs::write(crate::acp::marker(file), "");
+        }
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
@@ -434,10 +439,6 @@ impl Workbench {
             tab.name = Some(launch.name);
             tab.status_file = status;
             tab.agent = launch.key;
-        }
-        // That the tab is such a chat is known before the chat is.
-        if over_protocol && let Some(file) = self.tab().and_then(|t| t.status_file.as_deref()) {
-            let _ = std::fs::write(crate::acp::marker(file), "");
         }
         if !resumed || over_protocol {
             self.open_as_chat(window, cx);
