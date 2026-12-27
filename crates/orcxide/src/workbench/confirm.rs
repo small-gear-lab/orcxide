@@ -21,12 +21,14 @@ const NAMED: usize = 5;
 mod keys {
     gpui_kit::actions!(confirm, [Dismiss, Press, Following, Preceding]);
 }
-use keys::{Dismiss, Following, Preceding, Press};
+pub(super) use keys::Dismiss;
+use keys::{Following, Preceding, Press};
 
 /// Escape cancels, Tab and the arrows move between the buttons, Return and Space press the chosen one.
 pub(super) fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", Dismiss, Some(CONTEXT)),
+        KeyBinding::new("escape", Dismiss, Some(super::automations::EDITOR_CONTEXT)),
         KeyBinding::new("enter", Press, Some(CONTEXT)),
         KeyBinding::new("space", Press, Some(CONTEXT)),
         KeyBinding::new("tab", Following, Some(CONTEXT)),

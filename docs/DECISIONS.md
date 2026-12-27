@@ -3843,14 +3843,17 @@ workspaces is where it goes.
 
 ## Automations: the editor of the page (#643, #659)
 
-An automation is made with "New Automation" on the page, or changed with "Edit" in the menu of its row, in place of the
-list, with the defaults, words and choices of Orca: weekdays at 9:00, the agent of new workspaces, 12 hours of grace, a
-fresh session, the chosen worktree, and the setup of the project only where the project runs it without asking. A new
-schedule is read by the clock of this computer; a changed one keeps its zone, which only the command line sets. Closing
-it asks before what was changed is lost, and a template asks before it replaces what was written. The agents offered are
-Claude Code and Codex, which are all that automations can run. An automation that an event starts keeps its event, and
-who may start it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the
-worktrees of the listed projects.
+An automation is made with "New Automation" on the page, or changed with "Edit" in the menu of its row, in a dialog
+as Orca's: the name and the prompt beside the settings, with the defaults, words and choices of Orca (weekdays at 9:00,
+the agent of new workspaces, 12 hours of grace, a fresh session, the chosen worktree, and the setup of the project only
+where the project runs it without asking). The time is picked as hour, minute and AM or PM, and a custom cron is shown
+field by field. One that is given no name is "Untitled automation", with a number when that is taken, as names tell the
+automations apart here. A new schedule is read by the clock of this computer; a changed one keeps its zone, which only
+the command line sets. Closing it asks before what was changed is lost, and a template asks before it replaces what was
+written. The agents offered are Claude Code and Codex, which are all that automations can run; model, effort and the
+base branch are typed, where Orca offers lists. An automation that an event starts keeps its event, and who may start
+it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the worktrees of the
+listed projects.
 
 ## The actions of the activity list (#643)
 

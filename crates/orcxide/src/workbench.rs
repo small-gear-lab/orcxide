@@ -1775,6 +1775,19 @@ impl Workbench {
             None => panes,
         }
     }
+
+    /// What the shortcut that closes a pane closes: over a file, the diffs or the browser, it is that tab.
+    fn close_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(view) = self.front_item().filter(|item| item.is_view()) {
+            self.close_view(view, window, cx);
+        } else if self.overlay == Some(Overlay::File)
+            && let Some(id) = self.file().map(|file| file.id)
+        {
+            self.request_close_file(id, window, cx);
+        } else if let Some(tab) = self.tab() {
+            self.request_close(vec![tab.active], window, cx);
+        }
+    }
 }
 
 impl Render for Workbench {
@@ -1794,18 +1807,7 @@ impl Render for Workbench {
             .when(self.confirmation.is_none(), |root| {
                 root.key_context(self.key_context())
             })
-            .on_action(cx.listener(|this, _: &ClosePane, window, cx| {
-                // Over a file, the diffs or the browser, it is that tab that is closed.
-                if let Some(view) = this.front_item().filter(|item| item.is_view()) {
-                    this.close_view(view, window, cx);
-                } else if this.overlay == Some(Overlay::File)
-                    && let Some(id) = this.file().map(|file| file.id)
-                {
-                    this.request_close_file(id, window, cx);
-                } else if let Some(tab) = this.tab() {
-                    this.request_close(vec![tab.active], window, cx);
-                }
-            }))
+            .on_action(cx.listener(|this, _: &ClosePane, window, cx| this.close_front(window, cx)))
             .on_action(cx.listener(|this, _: &SplitRight, window, cx| {
                 this.split(Direction::Right, window, cx);
             }))
@@ -1873,6 +1875,7 @@ impl Render for Workbench {
             .children(self.foot(cx))
             .children(self.pet_overlay(window, cx))
             .children(self.floating_layer(window, cx))
+            .children(self.automation_dialog(cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
             .children(self.quick_menu())

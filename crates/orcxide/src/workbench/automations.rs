@@ -17,6 +17,8 @@ mod table;
 mod tests;
 mod words;
 
+pub(super) use editor::CONTEXT as EDITOR_CONTEXT;
+
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
@@ -364,8 +366,7 @@ impl Workbench {
         let none = (some && rows.is_empty() && (filter.narrows() || !query.is_empty()))
             .then(|| nothing(tr(listing::none_listed(&query)), cx));
         let shown = self.automations.shown.as_ref();
-        let form = self.automations.form.as_ref();
-        let list = shown.is_none() && form.is_none();
+        let list = shown.is_none();
         let header = (!rows.is_empty()).then(|| self.automations_header(cx));
         let content = div()
             .id("automations")
@@ -377,7 +378,7 @@ impl Workbench {
             .gap_1()
             .text_sm()
             .overflow_y_scroll()
-            .children(form.is_none().then(|| self.automations_heading(cx)))
+            .child(self.automations_heading(cx))
             .children(
                 (list && some)
                     .then(|| self.automations_toolbar(cx))
@@ -386,18 +387,7 @@ impl Workbench {
                     .flatten(),
             )
             .children((list && !some).then(|| Self::template_offer(cx)))
-            .children(
-                self.automations
-                    .said
-                    .clone()
-                    .filter(|_| form.is_none())
-                    .map(|said| nothing(said, cx)),
-            );
-        if let Some(form) = form {
-            return content
-                .child(self.automation_editor(form, cx))
-                .into_any_element();
-        }
+            .children(self.automations.said.clone().map(|said| nothing(said, cx)));
         match shown {
             Some(shown) => content.child(self.runs_view(shown, cx)),
             None => content.children(header).children(rows).children(none),

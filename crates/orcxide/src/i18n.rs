@@ -356,6 +356,8 @@ mod tests {
         "exec bash -e -c",
         // What an agent is told over the Agent Client Protocol.
         "Method not found",
+        // The command that the precheck of an automation shows as an example, as Orca does.
+        "gh pr list --json",
         // The shell that says why an agent is started otherwise, and starts it.
         "printf '%s",
         // What a page is told of a phone.
