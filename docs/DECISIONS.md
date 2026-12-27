@@ -3270,6 +3270,13 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
   the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,
   no invisible characters, and the two-column diff is not framed (the file that is edited beside a diff is).
 
+## An editor theme apart from the app theme (#648)
+
+- "Light editor theme" and "Dark editor theme" follow the app theme unless another is chosen, as in Orca: the light
+  or the dark one of the editor (Monaco's `vs` and `vs-dark` colors), or one of a plugin.
+- Editors, diffs and notebook cells are laid out and painted inside an element that sets the theme of GPUI Component
+  for them alone. The pop-ups of an editor keep the app theme.
+
 ## JSON schemas (#648)
 
 - A JSON file is checked against the schema of its `$schema`, or the one that the catalog of SchemaStore has for its

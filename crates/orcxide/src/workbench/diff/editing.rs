@@ -1,6 +1,7 @@
 //! Editing the new side of the diff of the working tree: the old side on the left, and on the right the editor of
 //! the file itself, so that saving, autosave and what is written by others work as in its tab.
 
+use crate::look::code_colored;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -250,7 +251,10 @@ impl Workbench {
             .gap_2()
             .children(unsaved)
             .children(file.said.clone());
-        let side = |editor: Editor| div().flex_1().min_w_0().h_full().child(editor);
+        let side = |editor: Editor, cx: &App| {
+            let shown = code_colored(editor, cx);
+            div().flex_1().min_w_0().h_full().child(shown)
+        };
         let old = Editor::new(&editing.old).readonly(true).h(relative(1.0));
         let new = Editor::new(&editing.new).h(relative(1.0));
         Some(
@@ -274,8 +278,8 @@ impl Workbench {
                         .min_h_0()
                         .flex()
                         .gap_1()
-                        .child(side(old))
-                        .child(side(new)),
+                        .child(side(old, cx))
+                        .child(side(new, cx)),
                 )
                 .into_any_element(),
         )

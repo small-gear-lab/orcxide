@@ -15,14 +15,32 @@ use crate::plugins::{self, Mode};
 pub(super) enum Looks {
     Theme(Mode),
     Icons,
+    /// The colors of the code in one mode.
+    EditorTheme(Mode),
 }
 
 /// The values that can be written, each with what it is called; the first is what is built in.
 fn choices(looks: Looks) -> Vec<(Option<String>, String)> {
+    if let Looks::EditorTheme(_) = looks {
+        let mut choices = vec![
+            (None, tr("Same as app theme").to_owned()),
+            (Some("light".to_owned()), tr("Light").to_owned()),
+            (Some("dark".to_owned()), tr("Dark").to_owned()),
+        ];
+        // One of either mode can be chosen, as in Orca.
+        for plugin in plugins::enabled() {
+            let themes = plugin.manifest.themes.into_iter();
+            choices.extend(themes.map(|theme| {
+                let value = format!("{}/{}", plugin.name, theme.name);
+                (Some(value), theme.name)
+            }));
+        }
+        return choices;
+    }
     let built_in = match looks {
         // An empty name stands against the theme that is chosen for both modes.
         Looks::Theme(_) => Some(String::new()),
-        Looks::Icons => None,
+        Looks::Icons | Looks::EditorTheme(_) => None,
     };
     let mut choices = vec![(built_in, tr("Built-in").to_owned())];
     for plugin in plugins::enabled() {
@@ -31,6 +49,7 @@ fn choices(looks: Looks) -> Vec<(Option<String>, String)> {
                 let themes = plugin.manifest.themes.into_iter();
                 themes.filter(|t| t.mode == mode).map(|t| t.name).collect()
             }
+            Looks::EditorTheme(_) => Vec::new(),
             Looks::Icons => {
                 let themes = plugin.manifest.icon_themes.into_iter();
                 themes.map(|t| t.title).collect()
@@ -47,6 +66,8 @@ fn choices(looks: Looks) -> Vec<(Option<String>, String)> {
 fn chosen(looks: Looks, config: &Config) -> String {
     match looks {
         Looks::Icons => config.icon_theme.clone(),
+        Looks::EditorTheme(Mode::Light) => config.editor_theme_light.clone(),
+        Looks::EditorTheme(Mode::Dark) => config.editor_theme_dark.clone(),
         Looks::Theme(mode) => {
             let own = match mode {
                 Mode::Light => &config.plugin_theme_light,

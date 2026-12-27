@@ -1,5 +1,6 @@
 //! The diffs in the middle of the window: of one file or of all, in one column or side by side.
 
+use crate::look::code_colored;
 use crate::workbench::keybound::{AddReviewNote, ToggleChangesView};
 use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
@@ -289,7 +290,7 @@ impl Workbench {
                             .flex_1()
                             .min_w_0()
                             .h_full()
-                            .children(diff)
+                            .children(diff.map(|diff| code_colored(diff, cx)))
                             .children(pictures)
                             .children(edited),
                     ),

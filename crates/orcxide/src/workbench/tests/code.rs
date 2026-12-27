@@ -239,3 +239,32 @@ fn the_problems_of_a_json_file_are_counted_listed_and_gone_to(cx: &mut TestAppCo
     assert_eq!(at(&view, cx), ("a.json".to_owned(), 3, 11));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_editor_in_a_theme_of_its_own_is_drawn_and_typed_in(cx: &mut TestAppContext) {
+    use crate::plugins::{EditorTheme, Mode};
+    use gpui_kit::component::ActiveTheme as _;
+
+    let root = std::env::temp_dir().join(format!("orcxide-code-theme-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("created");
+    let file = root.join("a.txt");
+    std::fs::write(&file, "one\n").expect("written");
+    let (view, cx) = workbench(cx);
+    let app = cx.update(|_, cx| {
+        let app = cx.theme().colors.background;
+        let both = [Mode::Light, Mode::Dark];
+        let other = [Mode::Dark, Mode::Light];
+        let chosen = both.into_iter().zip(other);
+        let chosen: Vec<_> = chosen
+            .map(|(mode, of)| (mode, EditorTheme::BuiltIn(of)))
+            .collect();
+        crate::look::set_code_colors(cx, &chosen).expect("colors");
+        app
+    });
+    open(&view, &file, 2, 1, cx);
+    cx.simulate_input("two");
+    cx.run_until_parked();
+    assert_eq!(text(&view, cx), "one\ntwo");
+    assert_eq!(cx.update(|_, cx| cx.theme().colors.background), app);
+    let _ = std::fs::remove_dir_all(&root);
+}

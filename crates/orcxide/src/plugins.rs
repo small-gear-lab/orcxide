@@ -205,6 +205,40 @@ pub fn themes_of(config: &Config) -> Vec<PluginTheme> {
         .collect()
 }
 
+/// Colors of the code that are not those of the app.
+pub enum EditorTheme {
+    /// The light or the dark one that the editor brings.
+    BuiltIn(Mode),
+    Plugin(PluginTheme),
+}
+
+/// What `config` shows the code in, in each mode where that is not what the app is shown in.
+pub fn editor_themes_of(config: &Config) -> Vec<(Mode, EditorTheme)> {
+    let app = themes_of(config);
+    let slots = [
+        (Mode::Light, &config.editor_theme_light),
+        (Mode::Dark, &config.editor_theme_dark),
+    ];
+    slots
+        .into_iter()
+        .filter_map(|(mode, chosen)| {
+            let painted = app.iter().find(|theme| theme.mode == mode);
+            let chosen = chosen.as_deref()?;
+            let own = match chosen {
+                "light" => EditorTheme::BuiltIn(Mode::Light),
+                "dark" => EditorTheme::BuiltIn(Mode::Dark),
+                // One of a plugin that is gone or off follows the app.
+                wanted => EditorTheme::Plugin(theme(wanted)?),
+            };
+            let same = match &own {
+                EditorTheme::BuiltIn(of) => *of == mode && painted.is_none(),
+                EditorTheme::Plugin(of) => painted.is_some_and(|app| app.name == of.name),
+            };
+            (!same).then_some((mode, own))
+        })
+        .collect()
+}
+
 /// The icon theme `plugin/title` of an enabled plugin.
 pub fn icons(wanted: &str) -> Option<IconTheme> {
     let (plugin, title) = wanted.split_once('/')?;
@@ -261,5 +295,31 @@ mod tests {
         let (plugins, problems) = list(&root);
         assert!(plugins.is_empty() && problems[0].starts_with("hello: "));
         fs::remove_dir_all(&root).expect("remove");
+    }
+
+    #[test]
+    fn the_code_has_colors_of_its_own_only_where_they_differ_from_the_apps() {
+        let chosen = |light: Option<&str>, dark: Option<&str>| {
+            let config = Config {
+                editor_theme_light: light.map(str::to_owned),
+                editor_theme_dark: dark.map(str::to_owned),
+                ..Config::default()
+            };
+            editor_themes_of(&config)
+                .into_iter()
+                .map(|(mode, theme)| match theme {
+                    EditorTheme::BuiltIn(of) => (mode, of),
+                    EditorTheme::Plugin(_) => panic!("no plugin is enabled"),
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(chosen(None, None), []);
+        assert_eq!(chosen(Some("light"), Some("dark")), []);
+        assert_eq!(
+            chosen(Some("dark"), Some("light")),
+            [(Mode::Light, Mode::Dark), (Mode::Dark, Mode::Light)]
+        );
+        // The theme of a plugin that is gone follows the app.
+        assert_eq!(chosen(Some("gone/theme"), None), []);
     }
 }

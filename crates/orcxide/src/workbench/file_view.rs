@@ -40,6 +40,7 @@ use super::{AddSelectionToChat, ToggleMarkdownPreview};
 use crate::config::MarkdownView;
 use crate::groups::Item;
 use crate::i18n::{tr, trf};
+use crate::look::code_colored;
 use crate::pages::{self, What};
 use crate::requests::{self, Asked};
 use crate::vim;
@@ -1236,7 +1237,7 @@ impl Workbench {
                         .flex_1()
                         .min_w_0()
                         .h_full()
-                        .child(self.source_editor(editor, cx)),
+                        .child(code_colored(self.source_editor(editor, cx), cx)),
                 )
                 .children(
                     self.editing
@@ -1641,7 +1642,7 @@ impl Workbench {
                 .flex_1()
                 .min_h_0()
                 .child(
-                    external::compared(file)
+                    external::compared(file, cx)
                         .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
                 )
                 .children(Self::json_problems(file, cx)),

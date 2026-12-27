@@ -80,6 +80,10 @@ pub struct Config {
     /// As `plugin_theme`, for one mode, where it stands in place of it.
     pub plugin_theme_light: Option<String>,
     pub plugin_theme_dark: Option<String>,
+    /// The colors of the code in the light mode, apart from those of the app: `light`, `dark` or `plugin/theme`.
+    pub editor_theme_light: Option<String>,
+    /// As `editor_theme_light`, for the dark mode.
+    pub editor_theme_dark: Option<String>,
     /// The pictures of files of an enabled plugin, as `plugin/title`.
     pub icon_theme: Option<String>,
     pub files: FilesConfig,

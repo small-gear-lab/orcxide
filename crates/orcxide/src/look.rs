@@ -6,14 +6,19 @@
 
 use std::borrow::Cow;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
-use gpui_kit::{App, Font, FontFallbacks, Hsla, Rgba, SharedString, Styled as _, px, rgb};
+use gpui_kit::{
+    AnyElement, App, Bounds, Element, ElementId, Font, FontFallbacks, Global, GlobalElementId,
+    Hsla, InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, Rgba,
+    SharedString, Styled as _, Window, div, px, rgb,
+};
 
 use crate::config::AppearanceConfig;
-use crate::plugins::{Mode, PluginTheme};
+use crate::plugins::{EditorTheme, Mode, PluginTheme};
 use crate::status::Status;
 use serde_json::{Value, json};
 
@@ -168,6 +173,168 @@ pub fn set_colors(cx: &mut App, chosen: &[PluginTheme]) -> Result<(), String> {
     Ok(())
 }
 
+// The colors of the editor that brings its own, and when the code follows the app, follow Orca
+// (https://github.com/stablyai/orca), commit 544803b9c:
+//   src/renderer/src/lib/editor/appearance/code-editor-theme.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+/// The theme of the code in each mode where it is not that of the app.
+#[derive(Default)]
+struct CodeThemes(Vec<(Mode, Theme)>);
+
+impl Global for CodeThemes {}
+
+/// Show the code in `chosen` in place of the colors of the app.
+///
+/// # Errors
+///
+/// When a theme is not understood.
+pub fn set_code_colors(cx: &mut App, chosen: &[(Mode, EditorTheme)]) -> Result<(), String> {
+    let mut themes = Vec::new();
+    for (mode, chosen) in chosen {
+        let base = match chosen {
+            EditorTheme::BuiltIn(base) => *base,
+            EditorTheme::Plugin(theme) => theme.mode,
+        };
+        let (mut said, code) = match base {
+            Mode::Light => (light(), HighlightTheme::default_light()),
+            Mode::Dark => (dark(), HighlightTheme::default_dark()),
+        };
+        match chosen {
+            EditorTheme::BuiltIn(_) => {
+                // Those of Monaco's own `vs` and `vs-dark`, as in Orca.
+                let [background, text, muted, border] = match base {
+                    Mode::Light => ["#fffffe", "#000000", "#237893", "#c8c8c8"],
+                    Mode::Dark => ["#1e1e1e", "#d4d4d4", "#858585", "#454545"],
+                };
+                said["colors"]["background"] = json!(background);
+                said["colors"]["foreground"] = json!(text);
+                said["colors"]["muted.foreground"] = json!(muted);
+                said["colors"]["border"] = json!(border);
+            }
+            EditorTheme::Plugin(theme) => said = recolored(said, theme),
+        }
+        let mut config: ThemeConfig =
+            serde_json::from_value(said).map_err(|error| error.to_string())?;
+        let mut style = code.style.clone();
+        let mut theme = Theme::global(cx).clone();
+        config.highlight = Some(style.clone());
+        theme.apply_config(&Rc::new(config));
+        // The page under the code and the numbers of its lines are of the same theme.
+        style.editor_background = Some(theme.colors.background);
+        style.editor_foreground = Some(theme.colors.foreground);
+        style.editor_line_number = Some(theme.colors.muted_foreground);
+        let mut highlight = (*code).clone();
+        highlight.style = style;
+        theme.highlight_theme = Arc::new(highlight);
+        themes.push((*mode, theme));
+    }
+    cx.set_global(CodeThemes(themes));
+    cx.refresh_windows();
+    Ok(())
+}
+
+/// `child`, which shows code, in the theme of the code.
+pub fn code_colored(child: impl IntoElement, cx: &App) -> AnyElement {
+    let mode = if cx.theme().mode.is_dark() {
+        Mode::Dark
+    } else {
+        Mode::Light
+    };
+    let own = cx.try_global::<CodeThemes>();
+    let Some((_, own)) = own.and_then(|themes| themes.0.iter().find(|(of, _)| *of == mode)) else {
+        return child.into_any_element();
+    };
+    // The typeface and the sizes stay those of the app.
+    let mut theme = Theme::global(cx).clone();
+    theme.colors = own.colors;
+    theme.tokens = own.tokens;
+    theme.highlight_theme = own.highlight_theme.clone();
+    let page = div()
+        .size_full()
+        .bg(theme.colors.background)
+        .text_color(theme.colors.foreground)
+        .child(child);
+    Themed {
+        theme,
+        child: page.into_any_element(),
+    }
+    .into_any_element()
+}
+
+/// An element that is laid out and painted in a theme of its own.
+struct Themed {
+    theme: Theme,
+    child: AnyElement,
+}
+
+impl Themed {
+    fn in_it<R>(
+        &mut self,
+        window: &mut Window,
+        cx: &mut App,
+        draw: impl FnOnce(&mut AnyElement, &mut Window, &mut App) -> R,
+    ) -> R {
+        let app = std::mem::replace(Theme::global_mut(cx), self.theme.clone());
+        let drawn = draw(&mut self.child, window, cx);
+        *Theme::global_mut(cx) = app;
+        drawn
+    }
+}
+
+impl Element for Themed {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let layout = self.in_it(window, cx, |child, window, cx| {
+            child.request_layout(window, cx)
+        });
+        (layout, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.in_it(window, cx, |child, window, cx| {
+            child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.in_it(window, cx, AnyElement::paint);
+    }
+}
+
 /// Give the window the typeface and the zoom of the settings, in both themes.
 pub fn set_interface(cx: &mut App, appearance: &AppearanceConfig) {
     let family = match appearance.font_family.trim() {
@@ -262,6 +429,29 @@ pub fn status_icon(status: Status, cx: &App) -> Icon {
 
 #[cfg(test)]
 mod tests {
+    #[gpui_kit::test]
+    fn the_code_is_drawn_in_its_own_theme_and_the_app_keeps_its_own(cx: &gpui_kit::TestAppContext) {
+        use gpui_kit::component::{ActiveTheme as _, Theme};
+        cx.update(|cx| {
+            gpui_kit::component::init(cx);
+            super::set_colors(cx, &[]).expect("colors");
+            let app = cx.theme().colors.background;
+            let chosen = [(
+                super::Mode::Light,
+                super::EditorTheme::BuiltIn(super::Mode::Dark),
+            )];
+            super::set_code_colors(cx, &chosen).expect("colors of code");
+            assert_eq!(cx.theme().colors.background, app);
+            let own = &cx.global::<super::CodeThemes>().0[0].1;
+            assert_eq!(own.colors.background, gpui_kit::rgb(0x001e_1e1e).into());
+            assert_eq!(
+                own.highlight_theme.style.editor_background,
+                Some(own.colors.background)
+            );
+            assert_ne!(Theme::global(cx).colors.background, own.colors.background);
+        });
+    }
+
     #[test]
     fn contrast_moves_the_text_between_the_background_and_its_own_color() {
         let of = |contrast, light| super::contrast_mix(contrast, light).to_bits();

@@ -10,6 +10,7 @@
 
 //! How the cells of a notebook look.
 
+use crate::look::code_colored;
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -701,11 +702,11 @@ impl Workbench {
         let key = editor.key.clone();
         let editing = view.editing.as_ref() == Some(&key);
         if cell.kind != CellKind::Markdown {
-            return Self::cell_source(editor, cx).into_any_element();
+            return code_colored(Self::cell_source(editor, cx), cx);
         }
         if editing {
             return div()
-                .child(Self::cell_source(editor, cx))
+                .child(code_colored(Self::cell_source(editor, cx), cx))
                 .on_mouse_down_out(cx.listener(move |this, _, window, cx| {
                     this.show_cell_source(id, None, window, cx);
                 }))

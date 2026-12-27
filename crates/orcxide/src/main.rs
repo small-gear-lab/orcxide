@@ -278,7 +278,9 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
 
 /// The typeface and the colors, with those of the theme of a plugin when one is chosen.
 fn look_as(config: &Config, cx: &mut gpui_kit::App) {
-    if let Err(error) = look::install(cx, &plugins::themes_of(config)) {
+    let themed = look::install(cx, &plugins::themes_of(config));
+    let code = plugins::editor_themes_of(config);
+    if let Err(error) = themed.and_then(|()| look::set_code_colors(cx, &code)) {
         eprintln!("orcxide: the look of the window: {error}");
     }
 }

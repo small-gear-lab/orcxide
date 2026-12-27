@@ -735,6 +735,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Looks(looks::Looks::Theme(crate::plugins::Mode::Dark)),
     },
     Setting {
+        key: "editor_theme_light",
+        section: Section::Appearance,
+        title: "Light editor theme",
+        said: "Editor, diff and notebook colors in light mode.",
+        control: Control::Looks(looks::Looks::EditorTheme(crate::plugins::Mode::Light)),
+    },
+    Setting {
+        key: "editor_theme_dark",
+        section: Section::Appearance,
+        title: "Dark editor theme",
+        said: "Editor, diff and notebook colors in dark mode.",
+        control: Control::Looks(looks::Looks::EditorTheme(crate::plugins::Mode::Dark)),
+    },
+    Setting {
         key: "icon_theme",
         section: Section::Appearance,
         title: "Icon theme",
@@ -2416,7 +2430,9 @@ impl Workbench {
         self.set_general(config);
         self.refresh(window, cx);
         let themes = crate::plugins::themes_of(config);
-        if let Err(error) = crate::look::set_colors(cx, &themes) {
+        let code = crate::plugins::editor_themes_of(config);
+        let colored = crate::look::set_colors(cx, &themes);
+        if let Err(error) = colored.and_then(|()| crate::look::set_code_colors(cx, &code)) {
             self.sidebar.report(error);
         }
         set_theme(config.theme, Some(window), cx);

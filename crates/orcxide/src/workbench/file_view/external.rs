@@ -8,6 +8,7 @@
 
 //! Following the files of the tabs on disk. What was typed and not saved is never replaced without being asked for.
 
+use crate::look::code_colored;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
@@ -343,7 +344,7 @@ pub(in crate::workbench) fn bar(file: &FileView, cx: &Context<Workbench>) -> Opt
 }
 
 /// What is shown in place of the editor while the two are compared.
-pub(super) fn compared(file: &FileView) -> Option<Div> {
+pub(super) fn compared(file: &FileView, cx: &App) -> Option<Div> {
     let view = file.compare.as_ref()?;
     Some(
         div()
@@ -354,7 +355,12 @@ pub(super) fn compared(file: &FileView) -> Option<Div> {
             .child(div().flex_none().child(tr(
                 "Disk version on the left, your unsaved edits on the right.",
             )))
-            .child(div().flex_1().min_h_0().child(Diff::new(view).size_full())),
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(code_colored(Diff::new(view).size_full(), cx)),
+            ),
     )
 }
 

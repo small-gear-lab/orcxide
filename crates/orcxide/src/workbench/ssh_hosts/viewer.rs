@@ -1,5 +1,6 @@
 //! The files and the changes of a workspace on a host.
 
+use crate::look::code_colored;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -559,12 +560,10 @@ impl Workbench {
             Content::Editor(key) => self.host_editor(key, cx),
             Content::Diff(diff) => {
                 let font = self.font.family.clone();
-                Diff::new(diff)
-                    .size_full()
-                    .when_some(font, |diff, font| {
-                        diff.font_family(SharedString::from(font))
-                    })
-                    .into_any_element()
+                let diff = Diff::new(diff).size_full().when_some(font, |diff, font| {
+                    diff.font_family(SharedString::from(font))
+                });
+                code_colored(diff, cx)
             }
         }
     }
@@ -605,13 +604,14 @@ impl Workbench {
                     .child(Self::host_encoding_button(key, draft.encoding(), cx)),
             )
             .child(
-                div().flex_1().min_h_0().child(
+                div().flex_1().min_h_0().child(code_colored(
                     Editor::new(&draft.editor)
                         .h(relative(1.0))
                         .when_some(font, |editor, font| {
                             editor.font_family(SharedString::from(font))
                         }),
-                ),
+                    cx,
+                )),
             )
             .into_any_element()
     }
