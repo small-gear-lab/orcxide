@@ -401,6 +401,8 @@ struct ChatCare {
     limits: BTreeMap<Id, usage_resume::Watched>,
     /// Since when each tab of an idle Claude has been so.
     idle: BTreeMap<Id, std::time::SystemTime>,
+    /// The chats of the other tabs that are in chat view.
+    beside: Vec<chat::Chat>,
     /// The chats that go with the workspaces whose removal was agreed to.
     doomed: Vec<(std::path::PathBuf, Vec<orcxide_core::ChatWithin>)>,
 }
@@ -1210,6 +1212,7 @@ impl Workbench {
     }
 
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.prune_chats(cx);
         self.sync_groups();
         self.mark_host_panes(cx);
         self.ready_unread(window, cx);
@@ -1227,11 +1230,9 @@ impl Workbench {
         {
         } else if let Some(board) = self.dashboard_drawer() {
             board.focus_handle(cx).focus(window, cx);
-        } else if let Some(chat) = self
-            .chat
-            .as_ref()
-            .filter(|_| self.overlay == Some(Overlay::Chat))
-        {
+        } else if let Some(chat) = self.chat.as_ref().filter(|chat| {
+            self.overlay == Some(Overlay::Chat) && self.active_pane() == Some(chat.pane)
+        }) {
             let input = chat.composer.input.clone();
             input.update(cx, |input, cx| input.focus(window, cx));
         } else if self.overlay == Some(Overlay::File) {
@@ -1240,7 +1241,7 @@ impl Workbench {
             self.focus_search(window, cx);
         } else if self.overlay == Some(Overlay::Settings) {
             self.focus_settings(window, cx);
-        } else if self.overlay.is_some() || self.cleanup.is_some() {
+        } else if self.overlay.is_some_and(|o| o != Overlay::Chat) || self.cleanup.is_some() {
             self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
@@ -1568,7 +1569,13 @@ impl Workbench {
                     div()
                         .flex_1()
                         .min_h_0()
-                        .children(self.panes.get(id).map(|pane| pane.view.clone())),
+                        .children(self.chat_in(*id).map_or_else(
+                            || {
+                                let pane = self.panes.get(id)?;
+                                Some(pane.view.clone().into_any_element())
+                            },
+                            |chat| Some(self.chat_view(chat, cx)),
+                        )),
                 )
                 .into_any_element(),
             Node::Split {
@@ -1656,7 +1663,6 @@ impl Workbench {
         match self.overlay {
             Some(Overlay::Board) => self.board(cx).into_any_element(),
             Some(Overlay::Activity) => self.activity(cx).into_any_element(),
-            Some(Overlay::Chat) => self.chat_view(cx),
             Some(Overlay::Diff) => self.diff_view(true, cx).into_any_element(),
             Some(Overlay::Graph) => self.graph_view(cx),
             Some(Overlay::Search) => self.search_view(cx),
@@ -1672,7 +1678,7 @@ impl Workbench {
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),
             // The guide is a dialog over the terminals.
-            Some(Overlay::Guide | Overlay::SetupGuide | Overlay::File) | None => {
+            Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide | Overlay::File) | None => {
                 div().size_full().children(terminals).into_any_element()
             }
         }

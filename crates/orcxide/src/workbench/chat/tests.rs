@@ -8,6 +8,7 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, s
 
 use super::{click_selector, wait_for, workbench};
 use crate::config::{ChatConfig, ChatWidth, SendShortcut};
+use crate::groups::{Item, Side};
 use crate::workbench::Workbench;
 
 pub(super) struct Place {
@@ -940,4 +941,82 @@ fn a_reader_who_went_up_keeps_their_place_on_send_where_that_is_chosen(cx: &mut 
         assert!(workbench.prefs.chat.match_terminal);
     });
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_tab_keeps_its_chat_view_and_another_group_shows_a_chat_of_its_own(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-several", TOOLS, "exec cat", cx);
+    let first = cx.read_entity(&view, |w, _| w.chat.as_ref().expect("a chat").pane);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    // The new tab is a terminal; the first one is still in chat view.
+    assert!(cx.debug_bounds("chat").is_none());
+    cx.simulate_keystrokes("ctrl-shift-j");
+    let second = cx.read_entity(&view, |w, _| w.chat.as_ref().expect("a chat").pane);
+    assert_ne!(first, second);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let item = Item::Terminal(workbench.tab().expect("a tab").id);
+            let group = workbench.workspace().groups.focused_id();
+            workbench.move_to_split(item, group, Side::Right, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    cx.read_entity(&view, |workbench, _| {
+        let mut shown = workbench.shown_chats();
+        shown.sort_unstable();
+        let mut both = vec![first, second];
+        both.sort_unstable();
+        assert_eq!(shown, both);
+        // The one that was moved has the keys.
+        assert_eq!(workbench.chat.as_ref().map(|chat| chat.pane), Some(second));
+    });
+    cx.simulate_input("for the second");
+    assert_eq!(super::chat_typed(&view, cx), "for the second");
+    // Back to the terminals of one tab leaves the other chat as it is.
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.shown_chats(), [first]);
+    });
+}
+
+#[gpui_kit::test]
+fn a_chat_covers_its_pane_and_leaves_the_terminal_beside_it(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-pane-cover", TOOLS, "exec cat", cx);
+    let whole = cx.debug_bounds("chat").expect("the chat").size.width;
+    cx.dispatch_action(crate::workbench::SplitRight);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let half = cx.debug_bounds("chat").expect("the chat").size.width;
+    assert!(half < whole * 0.6, "{half:?} of {whole:?}");
+    // The shortcut takes the tab out of chat view, whichever pane has the keys, and gives them to the agent.
+    let agent = cx.read_entity(&view, |w, _| w.chat.as_ref().expect("a chat").pane);
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("chat").is_none());
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.tab().map(|tab| tab.active), Some(agent));
+    });
+    // Closing the pane of a chat ends the chat view.
+    cx.simulate_keystrokes("ctrl-shift-j");
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.close_panes(&[agent], window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    // It does not move to the pane beside it.
+    assert!(cx.debug_bounds("chat").is_none());
+    assert!(cx.read_entity(&view, |workbench, _| workbench.chat.is_none()));
 }

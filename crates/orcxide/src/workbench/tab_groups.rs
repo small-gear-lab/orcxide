@@ -110,20 +110,15 @@ impl Workbench {
             self.workspaces[self.active].groups.add(item);
         }
         if let Some(front) = self.front_item() {
-            let chat = self.overlay == Some(Overlay::Chat);
-            self.workspaces[self.active].groups.show(front, chat);
+            self.workspaces[self.active].groups.show(front);
         }
+        self.settle_chat();
         self.pins_first();
     }
 
     /// Make a tab the one that is in front, as far as no page covers it.
     fn bring_forward(&mut self, item: Item) {
         let paged = self.covers();
-        let groups = &self.workspace().groups;
-        let chat = groups
-            .of(item)
-            .and_then(|id| groups.get(id))
-            .is_some_and(|group| group.chat && group.shown == Some(item));
         let front = match item {
             Item::Terminal(id) => {
                 let workspace = self.workspace_mut();
@@ -131,8 +126,8 @@ impl Workbench {
                     return;
                 };
                 workspace.current = at;
-                let chatting = chat && self.chat_is_of(&self.workspace().tabs[at]);
-                chatting.then_some(Overlay::Chat)
+                // A tab in chat view is shown as one again.
+                None
             }
             Item::File(id) => {
                 self.shown_file = Some(id);
@@ -515,9 +510,6 @@ impl Workbench {
                 let Some(tab) = tabs.iter().find(|tab| tab.id == id) else {
                     return div().into_any_element();
                 };
-                if group.chat && self.chat_is_of(tab) {
-                    return self.chat_view(cx);
-                }
                 div()
                     .size_full()
                     .child(self.terminals(tab, cx))

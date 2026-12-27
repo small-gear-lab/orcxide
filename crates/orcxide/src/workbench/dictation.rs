@@ -167,9 +167,12 @@ impl Workbench {
             self.tell_dictation(said.to_owned(), true, cx);
             return;
         }
-        let target = match (self.overlay, self.chat.as_ref()) {
-            (Some(Overlay::Chat), Some(chat)) => Target::Message(chat.pane),
-            (None, _) => self.active_pane().map_or(Target::Clipboard, Target::Pane),
+        let target = match (self.overlay, self.active_pane()) {
+            // A terminal beside the chat takes the words itself.
+            (Some(Overlay::Chat), Some(pane)) if self.chat_in(pane).is_some() => {
+                Target::Message(pane)
+            }
+            (None | Some(Overlay::Chat), Some(pane)) => Target::Pane(pane),
             _ => Target::Clipboard,
         };
         match Recording::start(&self.dictation.recorders) {
@@ -242,7 +245,7 @@ impl Workbench {
         self.dictation.phase = Phase::Idle;
         match target {
             Target::Message(pane) => {
-                if let Some(chat) = self.chat.as_ref().filter(|chat| chat.pane == pane) {
+                if let Some(chat) = self.chat_in(pane) {
                     let input = chat.composer.input.clone();
                     input.update(cx, |input, cx| input.insert(text.clone(), window, cx));
                     cx.notify();

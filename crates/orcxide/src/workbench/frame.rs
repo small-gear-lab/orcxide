@@ -475,8 +475,7 @@ impl Workbench {
                     .tabs
                     .iter()
                     .find(|tab| tab.layout.panes().contains(&pane))
-                    .filter(|tab| Self::can_chat(tab))
-                    .filter(|tab| self.agent_pane(tab) == Some(pane))
+                    .filter(|tab| self.pane_chat_agent(tab, pane).is_some())
                     .map(|_| {
                         small(("chat-pane", pane), IconName::MessageSquare)
                             .debug_selector(|| "chat-pane".to_owned())
@@ -486,10 +485,7 @@ impl Workbench {
                             })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 cx.stop_propagation();
-                                if let Some(tab) = this.tab_mut() {
-                                    tab.active = pane;
-                                }
-                                this.toggle_chat(window, cx);
+                                this.toggle_chat_of(pane, window, cx);
                             }))
                     }),
             )

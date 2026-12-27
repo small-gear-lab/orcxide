@@ -13,7 +13,7 @@ use orcxide_core::{Message, Until, branch_conversation};
 use super::Chat;
 use crate::i18n::{tr, trf};
 use crate::workbench::confirm::{Choice, Confirmation, Line};
-use crate::workbench::{Id, Overlay, Workbench};
+use crate::workbench::{Id, Workbench};
 
 /// Whether this is the last words of the agent in a turn that is over.
 fn ends_answer(messages: &[Message], index: usize, working: bool) -> bool {
@@ -138,7 +138,7 @@ impl Workbench {
             .panes
             .get(&pane)
             .and_then(|pane| pane.view.read(cx).working_directory());
-        self.toggle_chat_off(window, cx);
+        self.leave_chat(window, cx);
         if !self.resume(&agent, &session, directory, window, cx) {
             return;
         }
@@ -151,12 +151,6 @@ impl Workbench {
         {
             let input = chat.composer.input.clone();
             input.update(cx, |input, cx| input.set_value(words, window, cx));
-        }
-    }
-
-    fn toggle_chat_off(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay == Some(Overlay::Chat) {
-            self.toggle_chat(window, cx);
         }
     }
 }

@@ -72,7 +72,10 @@ impl Workbench {
 
     /// The message that the search is at, with its place among the matches and their number.
     pub(in crate::workbench) fn found_in_chat(&self, cx: &App) -> Option<(usize, usize, usize)> {
-        let chat = self.chat.as_ref()?;
+        Self::found_in(self.chat.as_ref()?, cx)
+    }
+
+    pub(super) fn found_in(chat: &super::Chat, cx: &App) -> Option<(usize, usize, usize)> {
         let find = chat.find.as_ref()?;
         let found = matches(&chat.messages, &find.input.read(cx).value());
         let place = found
@@ -110,8 +113,8 @@ impl Workbench {
         self.show_found(cx);
     }
 
-    pub(super) fn chat_find_bar(&self, find: &Find, cx: &Context<Self>) -> Div {
-        let count = match self.found_in_chat(cx) {
+    pub(super) fn chat_find_bar(chat: &super::Chat, find: &Find, cx: &Context<Self>) -> Div {
+        let count = match Self::found_in(chat, cx) {
             Some((_, place, count)) => format!("{}/{count}", place + 1),
             None if find.input.read(cx).value().trim().is_empty() => String::new(),
             None => tr("No results").to_owned(),

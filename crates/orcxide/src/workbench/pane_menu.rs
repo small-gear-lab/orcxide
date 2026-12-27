@@ -13,7 +13,7 @@ use gpui_kit::*;
 use orcxide_protocol::SessionId;
 
 use super::tabs::Named;
-use super::{ClearPaneTitle, CopySessionId, EqualizePanes, Overlay, SetPaneTitle, Workbench};
+use super::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle, Workbench};
 use crate::i18n::tr;
 use crate::layout::{Id, Node};
 use crate::saved::SavedTab;
@@ -41,9 +41,9 @@ impl Workbench {
                     agent: tabs
                         .clone()
                         .any(|tab| tab.agent.is_some() && this.agent_pane(tab) == Some(id)),
-                    chat: tabs
-                        .clone()
-                        .any(|tab| this.agent_pane(tab) == Some(id) && Self::can_chat(tab)),
+                    chat: tabs.clone().any(|tab| {
+                        tab.layout.panes().contains(&id) && this.pane_chat_agent(tab, id).is_some()
+                    }),
                 },
             }
         })
@@ -70,9 +70,7 @@ impl Workbench {
             Asked::CopyPaneId => self.copy_pane_id(id, cx),
             Asked::Chat => {
                 self.make_active(id, window, cx);
-                if self.overlay != Some(Overlay::Chat) {
-                    self.toggle_chat(window, cx);
-                }
+                self.show_chat_of(id, window, cx);
             }
         }
     }

@@ -77,7 +77,7 @@ impl Workbench {
     pub(super) fn chat_wheeled(
         &mut self,
         event: &ScrollEvent,
-        window: &mut Window,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
         let delta = event.delta.pixel_delta(window.line_height()).y;
@@ -95,8 +95,9 @@ impl Workbench {
             }
         } else if delta < px(0.) && !chat.following {
             // Where the wheel took the view is known once every listener has had it.
-            cx.defer_in(window, |this, _, cx| {
-                if let Some(chat) = &mut this.chat
+            let pane = chat.pane;
+            cx.defer_in(window, move |this, _, cx| {
+                if let Some(chat) = this.chat_mut(pane)
                     && below(&chat.scroll) <= ARRIVED
                 {
                     chat.following = true;

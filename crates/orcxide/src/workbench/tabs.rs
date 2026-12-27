@@ -21,8 +21,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_terminal::SpawnOptions;
 
+use super::Workbench;
 use super::windows::Moved;
-use super::{Overlay, Workbench};
 use crate::groups::Item;
 use crate::i18n::tr;
 use crate::layout::{Direction, Id};
@@ -99,8 +99,7 @@ impl Workbench {
         let none_closed = this.closed_to_reopen().is_none();
         let tab = this.workspace().tabs.iter().find(|tab| tab.id == id);
         let chats = tab.is_some_and(Self::can_chat);
-        let chatting =
-            this.overlay == Some(Overlay::Chat) && this.tab().is_some_and(|shown| shown.id == id);
+        let chatting = tab.is_some_and(|tab| this.chat_pane_of(tab).is_some());
         let item = |label: &'static str,
                     run: fn(&mut Self, Id, &mut Window, &mut Context<Self>)| {
             let workbench = workbench.clone();
@@ -111,12 +110,7 @@ impl Workbench {
         };
         let pinned = tab.is_some_and(|tab| tab.pinned);
         let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
-        // A chat takes the place of the panes, so there is nothing to split.
-        let menu = if chatting {
-            menu
-        } else {
-            Self::split_terminal_entries(workbench, id, menu, window, cx).separator()
-        };
+        let menu = Self::split_terminal_entries(workbench, id, menu, window, cx).separator();
         let menu = menu
             .item(item(pin, Self::toggle_tab_pin))
             .item(item("Copy Tab ID", Self::copy_tab_id))
@@ -203,11 +197,13 @@ impl Workbench {
         let Some(index) = tabs.iter().position(|tab| tab.id == id) else {
             return;
         };
-        let chatting = self.overlay == Some(Overlay::Chat) && self.workspace().current == index;
+        let chatting = self.chat_pane_of(&self.workspace().tabs[index]).is_some();
+        let agent = self.agent_pane(&self.workspace().tabs[index]);
         self.show_tab(index, window, cx);
-        // Showing the tab already brought back its terminals.
-        if !chatting {
-            self.toggle_chat(window, cx);
+        if chatting {
+            self.leave_chat(window, cx);
+        } else if let Some(pane) = agent {
+            self.show_chat_of(pane, window, cx);
         }
     }
 

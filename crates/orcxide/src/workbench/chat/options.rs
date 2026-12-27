@@ -20,7 +20,7 @@ use super::Chat;
 use crate::i18n::tr;
 use crate::status::Status;
 use crate::workbench::composer::{AFTER_PASTE, BETWEEN_KEYS, Written};
-use crate::workbench::{Id, Overlay, Workbench};
+use crate::workbench::{Id, Workbench};
 
 /// The levels of effort Claude Code takes.
 const EFFORTS: [(&str, &str); 5] = [
@@ -151,9 +151,7 @@ impl Workbench {
         );
         writes.push((BETWEEN_KEYS, Written::Keys(b"\r".to_vec())));
         self.write_to(pane, writes, cx);
-        if self.overlay == Some(Overlay::Chat) {
-            self.toggle_chat(window, cx);
-        }
+        self.leave_chat(window, cx);
     }
 
     /// Have Claude Code go to its next permission mode, with the key it takes for that.

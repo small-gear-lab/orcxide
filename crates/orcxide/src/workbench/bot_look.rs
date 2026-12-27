@@ -565,11 +565,9 @@ impl Workbench {
             return;
         };
         let words = unsent.words.clone();
-        if let Some(chat) = self.chat.as_ref().filter(|chat| {
-            self.panes
-                .get(&chat.pane)
-                .is_some_and(|pane| pane.view == view)
-        }) {
+        let holds = |(_, pane): &(&super::Id, &super::Pane)| pane.view == view;
+        let held = self.panes.iter().find(holds).map(|(&id, _)| id);
+        if let Some(chat) = held.and_then(|id| self.chat_in(id)) {
             chat.composer.draft(&words, window, cx);
         } else if !view.read(cx).paste_unsent(&words) {
             return;

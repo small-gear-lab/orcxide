@@ -153,7 +153,7 @@ impl Workbench {
         }
         let answer: Answer = std::rc::Rc::new(|this, choice, window, cx| match choice {
             Some(choice) => this.answer_permission(choice, cx),
-            None => this.toggle_chat(window, cx),
+            None => this.leave_chat(window, cx),
         });
         Some(Self::approval_card(approval, "", &answer, cx))
     }

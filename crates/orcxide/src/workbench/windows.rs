@@ -526,9 +526,7 @@ impl Workbench {
                     .panes()
                     .into_iter()
                     .filter_map(|id| {
-                        if self.chat.as_ref().is_some_and(|chat| chat.pane == id) {
-                            self.close_chat(cx);
-                        }
+                        self.close_chat_of(id, cx);
                         Some((id, self.panes.remove(&id)?))
                     })
                     .collect();

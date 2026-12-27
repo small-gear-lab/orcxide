@@ -12,6 +12,7 @@ mod find;
 mod host;
 pub(super) mod meters;
 mod options;
+mod panes;
 mod paths;
 mod place;
 pub(super) mod queue;
@@ -27,7 +28,6 @@ mod tasks;
 mod tools;
 
 use crate::config::ChatWidth;
-use crate::groups::Item;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
 use orcxide_core::custom_commands;
@@ -50,7 +50,7 @@ use host::{OnHostChat, fetch};
 
 use super::composer::Composer;
 use super::question::Asked;
-use super::{Id, Overlay, Tab, Workbench};
+use super::{Id, Tab, Workbench};
 use crate::status::{Status, session_file};
 
 /// The chat that is shown.
@@ -59,6 +59,10 @@ pub(super) struct Chat {
     /// `claude` or `codex`, and the account.
     agent: String,
     pub(super) status_file: PathBuf,
+    /// The agent was typed into the shell of the pane, and the chat goes when it leaves.
+    typed: bool,
+    /// Takes the keys of the chat when no field has them.
+    focus: FocusHandle,
     /// Set when the agent runs on a host.
     pub(super) host: Option<OnHostChat>,
     pub(super) messages: Vec<Message>,
@@ -133,24 +137,14 @@ const fn chat_width(width: ChatWidth) -> Option<Rems> {
 }
 
 impl Workbench {
-    /// Show the agent of the tab as a chat, or its terminal again.
-    pub(super) fn toggle_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overlay == Some(Overlay::Chat) {
-            self.overlay = None;
-            self.close_chat(cx);
-            self.focus_active(window, cx);
-            return;
-        }
-        // The other panes of the tab were split off the one of the agent.
-        let Some((pane, agent, status_file)) = self.tab().and_then(|tab| {
-            let pane = self.agent_pane(tab)?;
-            Some((pane, Self::chat_agent(tab)?, tab.status_file.clone()?))
-        }) else {
-            self.sidebar
-                .report(tr("there is no agent in this tab").to_owned());
-            cx.notify();
-            return;
-        };
+    /// A chat of the agent in `pane`, which takes the place of the one in front.
+    fn open_chat(
+        &mut self,
+        pane: Id,
+        of: panes::OfPane,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let view = self.panes.get(&pane).map(|pane| pane.view.read(cx));
         let host = view.and_then(|view| view.host.clone());
         // The directory of the terminal of a host is not where its agent works.
@@ -158,7 +152,6 @@ impl Workbench {
             .filter(|_| host.is_none())
             .and_then(crate::terminal_view::TerminalView::working_directory);
         let composer = Composer::new(directory, window, cx);
-        self.close_chat(cx);
         if let Some(draft) = self.sidebar.unsent.remove(&pane) {
             composer
                 .input
@@ -166,8 +159,10 @@ impl Workbench {
         }
         self.chat = Some(Chat {
             pane,
-            agent,
-            status_file,
+            agent: of.agent,
+            status_file: of.status_file,
+            typed: of.typed,
+            focus: cx.focus_handle(),
             host: host.map(OnHostChat::new),
             messages: Vec::new(),
             read: None,
@@ -194,43 +189,6 @@ impl Workbench {
             more: false,
             earlier: None,
         });
-        self.overlay = Some(Overlay::Chat);
-        self.cleanup = None;
-        self.focus_active(window, cx);
-        self.read_chat(window, cx);
-        self.read_question(window, cx);
-    }
-
-    /// Whether the chat is of a pane of this tab.
-    pub(super) fn chat_is_of(&self, tab: &Tab) -> bool {
-        let panes = tab.layout.panes();
-        self.chat
-            .as_ref()
-            .is_some_and(|chat| panes.contains(&chat.pane))
-    }
-
-    /// Whether the chat is on the screen: in front, or in another group.
-    fn chat_shown(&self) -> bool {
-        let tabs = &self.workspace().tabs;
-        self.overlay == Some(Overlay::Chat)
-            || self.split_shown()
-                && self.workspace().groups.iter().any(|group| {
-                    group.chat
-                        && tabs.iter().any(|tab| {
-                            group.shown == Some(Item::Terminal(tab.id)) && self.chat_is_of(tab)
-                        })
-                })
-    }
-
-    /// Forget the chat, but not what was not sent from its field.
-    pub(super) fn close_chat(&mut self, cx: &App) {
-        let Some(chat) = self.chat.take() else {
-            return;
-        };
-        let draft = chat.composer.input.read(cx).value();
-        if !draft.trim().is_empty() {
-            self.sidebar.unsent.insert(chat.pane, draft.to_string());
-        }
     }
 
     /// Whether the agent of the tab keeps a conversation that can be shown as a chat.
@@ -274,7 +232,13 @@ impl Workbench {
 
     /// Read the session again when it changed.
     pub(super) fn read_chat(&self, window: &Window, cx: &Context<Self>) {
-        let Some(chat) = self.chat.as_ref().filter(|_| self.chat_shown()) else {
+        for pane in self.shown_chats() {
+            self.read_chat_of(pane, window, cx);
+        }
+    }
+
+    fn read_chat_of(&self, pane: Id, window: &Window, cx: &Context<Self>) {
+        let Some(chat) = self.chat_in(pane) else {
             return;
         };
         let remote = chat.host.as_ref().map(OnHostChat::mirror);
@@ -283,7 +247,7 @@ impl Workbench {
             return;
         }
         let agent = chat.agent.split(':').next().unwrap_or_default().to_owned();
-        let (status_file, last, pane) = (chat.status_file.clone(), chat.read.clone(), chat.pane);
+        let (status_file, last) = (chat.status_file.clone(), chat.read.clone());
         let limit = chat.limit;
         // The files that a host names are not those of this machine.
         let directory = chat
@@ -322,7 +286,7 @@ impl Workbench {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
-                if let Some(chat) = this.chat.as_mut().filter(|c| c.pane == pane) {
+                if let Some(chat) = this.chat_mut(pane) {
                     // What was read before earlier messages were asked for does not answer that.
                     if chat.limit == limit {
                         chat.show(shown, pictures);
@@ -330,7 +294,7 @@ impl Workbench {
                         chat.read = Some(read);
                     }
                     chat.codex_asks = asks.unwrap_or_default();
-                    this.read_question(window, cx);
+                    this.with_chat(pane, |this| this.read_question(window, cx));
                     cx.notify();
                 }
             });
@@ -406,10 +370,8 @@ impl Workbench {
             .collect()
     }
 
-    pub(super) fn chat_view(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(chat) = &self.chat else {
-            return div().into_any_element();
-        };
+    pub(super) fn chat_view(&self, chat: &Chat, cx: &Context<Self>) -> AnyElement {
+        let pane = chat.pane;
         let question = chat
             .asked
             .as_ref()
@@ -422,7 +384,8 @@ impl Workbench {
         div()
             .id("chat")
             .debug_selector(|| "chat".to_owned())
-            .track_focus(&self.overlay_focus)
+            .track_focus(&chat.focus)
+            .capture_any_mouse_down(cx.listener(move |this, _, _, cx| this.chat_pressed(pane, cx)))
             .size_full()
             .flex()
             .flex_col()
@@ -446,13 +409,15 @@ impl Workbench {
                     this.find_in_chat(window, cx);
                 }
             }))
-            .on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
-                this.attach(dropped.paths(), cx);
+            .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
+                this.with_chat(pane, |this| this.attach(dropped.paths(), cx));
             }))
             // A file of the explorer.
             .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
-            .on_drop(cx.listener(|this, dragged: &DraggedFile, _, cx| {
-                this.attach(std::slice::from_ref(&dragged.0), cx);
+            .on_drop(cx.listener(move |this, dragged: &DraggedFile, _, cx| {
+                this.with_chat(pane, |this| {
+                    this.attach(std::slice::from_ref(&dragged.0), cx);
+                });
             }))
             // What is shown is as wide as the setting says, in the middle.
             .child(
@@ -468,7 +433,11 @@ impl Workbench {
                     .flex_col()
                     .gap_2()
                     .child(self.show_terminal_row(chat, cx))
-                    .children(chat.find.as_ref().map(|find| self.chat_find_bar(find, cx)))
+                    .children(
+                        chat.find
+                            .as_ref()
+                            .map(|find| Self::chat_find_bar(chat, find, cx)),
+                    )
                     .children(
                         chat.more
                             .then(|| Self::older_row(chat.earlier.is_some(), cx)),
@@ -551,7 +520,7 @@ impl Workbench {
                     .xsmall()
                     .icon(IconName::SquareTerminal)
                     .label(tr("Show terminal"))
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_chat(window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.leave_chat(window, cx))),
             )
     }
 
@@ -564,7 +533,7 @@ impl Workbench {
 
     /// What was said, as far as it is shown.
     fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
-        let found = self.found_in_chat(cx).map(|(message, ..)| message);
+        let found = Self::found_in(chat, cx).map(|(message, ..)| message);
         let mut rows = Self::chat_rows(chat, found, cx);
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
         let notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
@@ -576,7 +545,12 @@ impl Workbench {
         }
         div()
             .id("messages")
-            .on_scroll(cx.listener(Self::chat_wheeled))
+            .on_scroll({
+                let pane = chat.pane;
+                cx.listener(move |this, event, window, cx| {
+                    this.with_chat(pane, |this| this.chat_wheeled(event, window, cx));
+                })
+            })
             .flex_1()
             .min_h_0()
             .flex()

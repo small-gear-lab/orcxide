@@ -25,7 +25,7 @@ use super::guide::CHAT_AGENTS;
 use super::hosts::{hooks, on_host};
 use super::presence::speaking;
 use super::side::Side;
-use super::{Id, Overlay, Tab, Workbench, bots, presence};
+use super::{Id, Tab, Workbench, bots, presence};
 use crate::config::{AgentsConfig, Surface};
 use crate::config::{disabled_agent, history_places};
 use crate::launch::{
@@ -101,10 +101,9 @@ impl Workbench {
         {
             return;
         }
-        if self.overlay == Some(Overlay::Chat) {
-            self.overlay = None;
+        if let Some(pane) = self.active_pane() {
+            self.show_chat_of(pane, window, cx);
         }
-        self.toggle_chat(window, cx);
     }
 
     pub fn set_agents(&mut self, agents: AgentsConfig) {
@@ -539,7 +538,9 @@ impl Workbench {
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
                     this.read_children(cx);
-                    this.read_chat_workers(cx);
+                    for pane in this.shown_chats() {
+                        this.with_chat(pane, |this| this.read_chat_workers(cx));
+                    }
                     this.read_dashboard(cx);
                     this.open_asked(window, cx);
                     this.follow_disk(window, cx);
@@ -585,6 +586,15 @@ impl Workbench {
             }
         })
         .detach();
+    }
+
+    /// Keep the chats in step with their panes and with what their agents wrote and ask.
+    fn follow_chats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.prune_chats(cx);
+        for pane in self.shown_chats() {
+            self.with_chat(pane, |this| this.read_question(window, cx));
+        }
+        self.read_chat(window, cx);
     }
 
     pub(super) fn read_statuses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -682,8 +692,7 @@ impl Workbench {
         }
         self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
-        self.read_question(window, cx);
-        self.read_chat(window, cx);
+        self.follow_chats(window, cx);
         self.keep_awake();
         self.count_unread();
         changed |= self.follow_bot_rows(cx);

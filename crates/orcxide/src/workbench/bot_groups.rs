@@ -375,7 +375,7 @@ impl Workbench {
         }
         self.active = back;
         self.overlay = overlay;
-        self.close_chat(cx);
+        self.park_chat();
         self.chat = chat;
         match (overlay, &self.bots.room.input) {
             (Some(Overlay::Group), Some(input)) => {

@@ -131,8 +131,6 @@ pub struct Group {
     /// The tabs in the order of the strip.
     pub items: Vec<Item>,
     pub shown: Option<Item>,
-    /// The terminal that is shown is shown as a chat.
-    pub chat: bool,
     /// How far the strip is scrolled, and the tab that was last brought into view.
     pub scroll: ScrollHandle,
     pub revealed: Cell<Option<Item>>,
@@ -154,7 +152,6 @@ impl Group {
         self.items.remove(at);
         if self.shown == Some(item) {
             self.shown = self.items.get(at).or_else(|| self.items.last()).copied();
-            self.chat = false;
         }
         true
     }
@@ -317,22 +314,13 @@ impl Groups {
     }
 
     /// Show the tab, in the group that has it, which gets the focus; a new one goes to the focused group.
-    pub fn show(&mut self, item: Item, chat: bool) {
+    pub fn show(&mut self, item: Item) {
         self.add(item);
         if let Some(id) = self.of(item) {
             self.focused = id;
             if let Some(group) = self.get_mut(id) {
                 group.shown = Some(item);
-                group.chat = chat;
             }
-        }
-    }
-
-    /// Show the tab again in a group that has it, without giving that group the focus.
-    pub fn keep(&mut self, id: Id, item: Item, chat: bool) {
-        if let Some(group) = self.get_mut(id).filter(|group| group.items.contains(&item)) {
-            group.shown = Some(item);
-            group.chat = chat;
         }
     }
 
@@ -417,7 +405,6 @@ impl Groups {
             group.items.insert(at.min(group.items.len()), item);
             if from != Some(to) {
                 group.shown = Some(item);
-                group.chat = false;
                 self.focused = to;
             }
         }
@@ -472,7 +459,7 @@ mod tests {
     fn with(items: &[u64]) -> Groups {
         let mut groups = Groups::default();
         for &item in items {
-            groups.show(t(item), false);
+            groups.show(t(item));
         }
         groups
     }
@@ -500,7 +487,7 @@ mod tests {
     fn a_move_that_changes_nothing_is_not_made() {
         let mut groups = with(&[1]);
         assert!(!groups.split(t(1), 0, Side::Right));
-        groups.show(t(2), false);
+        groups.show(t(2));
         assert!(groups.split(t(2), 0, Side::Right));
         // It is there already, and on the other side it is not.
         assert!(!groups.can_split(t(2), 0, Side::Right));
@@ -536,7 +523,7 @@ mod tests {
     fn groups_are_remembered_and_one_without_terminals_is_gone() {
         let mut groups = with(&[1, 2, 3]);
         assert!(groups.saved(|_| Some(SavedItem::Terminal(0))).is_none());
-        groups.show(Item::Browser, false);
+        groups.show(Item::Browser);
         groups.split(t(3), 0, Side::Right);
         groups.split(Item::Browser, 0, Side::Down);
         let place = |item| match item {

@@ -16,7 +16,7 @@ use orcxide_core::{
     skills, slash_commands, trigger, with_reply,
 };
 
-use super::{Overlay, Workbench};
+use super::Workbench;
 use crate::config::SendShortcut;
 use crate::i18n::{tr, trf};
 use crate::pictures;
@@ -293,9 +293,10 @@ impl Workbench {
 
     /// Read the files of the directory of the agent, to complete one.
     fn list_files(&mut self, window: &Window, cx: &Context<Self>) {
-        let Some(composer) = self.composer_mut() else {
+        let Some(chat) = self.chat.as_mut() else {
             return;
         };
+        let (pane, composer) = (chat.pane, &mut chat.composer);
         composer.listing = true;
         let Some(directory) = composer.directory.clone() else {
             return;
@@ -311,10 +312,12 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let found = listing.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                if let Some(composer) = this.composer_mut() {
-                    composer.files = found;
-                }
-                this.suggest(window, cx);
+                this.with_chat(pane, |this| {
+                    if let Some(composer) = this.composer_mut() {
+                        composer.files = found;
+                    }
+                    this.suggest(window, cx);
+                });
             });
         })
         .detach();
@@ -402,7 +405,10 @@ impl Workbench {
     }
 
     /// Ask the desktop for files to attach.
-    fn browse_attachments(window: &Window, cx: &Context<Self>) {
+    fn browse_attachments(&self, window: &Window, cx: &Context<Self>) {
+        let Some(pane) = self.chat.as_ref().map(|chat| chat.pane) else {
+            return;
+        };
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -412,7 +418,9 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let picked = picked.await;
             let _ = this.update(cx, |this, cx| match picked {
-                Ok(Ok(Some(paths))) => this.attach(&paths, cx),
+                Ok(Ok(Some(paths))) => {
+                    this.with_chat(pane, |this| this.attach(&paths, cx));
+                }
                 Ok(Ok(None)) | Err(_) => {}
                 Ok(Err(error)) => {
                     this.sidebar.report(error.to_string());
@@ -581,8 +589,8 @@ impl Workbench {
             self.follow_chat();
         }
         // What the command shows is in the terminal.
-        if shows_terminal && self.overlay == Some(Overlay::Chat) {
-            self.toggle_chat(window, cx);
+        if shows_terminal {
+            self.leave_chat(window, cx);
         }
         cx.notify();
     }
@@ -791,8 +799,8 @@ impl Workbench {
                             .small()
                             .icon(IconName::Paperclip)
                             .tooltip(tr("Attach files"))
-                            .on_click(cx.listener(|_, _, window, cx| {
-                                Self::browse_attachments(window, cx);
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.browse_attachments(window, cx);
                             })),
                     )
                     .children(stops.then(|| Self::stop_button(cx))),

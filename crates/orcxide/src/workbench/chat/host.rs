@@ -185,7 +185,8 @@ impl Workbench {
         cx.spawn(async move |this, cx| {
             let sent = sending.await;
             let _ = this.update(cx, |this, cx| {
-                let Some(chat) = this.chat.as_mut().filter(|chat| chat.pane == pane) else {
+                let mut chats = this.chat.iter_mut().chain(&mut this.care.beside);
+                let Some(chat) = chats.find(|chat| chat.pane == pane) else {
                     return;
                 };
                 chat.composer.copying = chat.composer.copying.saturating_sub(1);

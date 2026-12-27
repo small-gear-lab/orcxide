@@ -423,6 +423,7 @@ impl Workbench {
         if prompts.is_empty() {
             return None;
         }
+        let pane = chat.pane;
         let working = Self::works(chat);
         let active = Self::active_prompt(chat, &prompts, working);
         let kept: Vec<usize> = [active, chat.rail.hovered]
@@ -452,7 +453,7 @@ impl Workbench {
                         .when(!lit, |mark| mark.w_2().opacity(0.3)),
                 )
                 .on_hover(cx.listener(move |this, over: &bool, _, cx| {
-                    this.hover_tick(message, *over, cx);
+                    this.with_chat(pane, |this| this.hover_tick(message, *over, cx));
                 }))
                 .on_click(cx.listener(move |this, _, _, cx| this.go_to_message(message, cx)))
         });

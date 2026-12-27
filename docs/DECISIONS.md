@@ -1259,8 +1259,7 @@ sections of their own below.
   whose `origin` is that repository and in no other, so that a number is never fetched from the wrong one.
 - Orca's simulator results are not there.
 - The actions are offered only where they can be done, as in Orca. "Split Right" and "Split Down" are there while a
-  chat is in front: a new terminal opens in a group beside it, so that both are seen, where Orca splits the pane of
-  the terminal under the chat. "Reload File from Disk" never drops what was typed: with unsaved text, a change on disk
+  chat is in front, and split its pane, as in Orca. "Reload File from Disk" never drops what was typed: with unsaved text, a change on disk
   is said above the text, as Orca shows its conflict.
 - "Go to …" is offered for what Orca takes for a website. Which endings names can be registered at comes from the
   Public Suffix List (the `psl` crate; Orca uses `tldts`).
@@ -1994,7 +1993,7 @@ closes the tabs of its group.
 - The diffs of the changes and the browser are tabs too, one of each in a workspace, so they stand beside terminals
   and files. They are opened as before and closed with their tab or Ctrl+W; the tab of the diffs is named after the
   file it shows. There is one browser in the window, whose own pages are chosen inside its tab, and one view of the
-  changes; Orca has a tab for each page and each diff. The chat view stays a view of its terminal tab.
+  changes; Orca has a tab for each page and each diff. The chat view stays a view of its terminal tab (see below).
 - A group goes with its last tab, and the one before it gets the focus.
 - Closing a group first asks about what runs in its terminals, then about each file that is not saved. Cancelling
   stops there, and the terminals stay.
@@ -3811,3 +3810,12 @@ client are in the keyring. Only the owner can sign in; deleting the bot signs it
   only, and Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 
+## Chat: one pane of a tab, and several at once (#638)
+
+As in Orca, a tab in chat view has one chat, which covers one pane; the other panes of a split tab stay terminals
+beside it, and each tab group shows its own tab, so several chats can be seen at once. The shortcut takes the whole tab
+out of chat view; the button and the menu of another pane move the chat there; closing the pane of the chat ends the
+chat view rather than moving it. Any pane can be a chat when Claude Code or Codex is in it, typed into its shell or
+started from the list. A tab switched away from keeps its chat view, with what was typed.
+
+- **Not as Orca:** the chat view of a tab is not kept over a restart.

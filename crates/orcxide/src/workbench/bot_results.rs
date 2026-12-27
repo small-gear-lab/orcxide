@@ -161,7 +161,7 @@ impl Workbench {
     /// What the agent of the Home Chat in `tab` has not read, and the cards of the chat that wait for the owner, to
     /// stand above its terminal.
     pub(super) fn unread_results(&self, tab: &Tab, cx: &Context<Self>) -> Option<AnyElement> {
-        if self.overlay == Some(Overlay::Chat) {
+        if self.chat_pane_of(tab).is_some() {
             return None;
         }
         let status = tab.status_file.as_deref();

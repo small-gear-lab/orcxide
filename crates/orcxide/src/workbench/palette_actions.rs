@@ -21,6 +21,7 @@ use super::side::Side as Panel;
 use super::{Overlay, Workbench};
 use crate::groups::{Item, Side};
 use crate::i18n::{tr, trf};
+use crate::layout::Direction;
 use crate::layout::Id;
 use crate::plugins;
 
@@ -30,7 +31,7 @@ pub(super) enum Do {
     PullRequest,
     BrowserSplit,
     NewMarkdown,
-    SplitChat(Side),
+    SplitChat(Direction),
     Reload(Id),
     QuickCommand,
     /// A file of a plugin, by the names of the plugin and of its kind of file.
@@ -80,12 +81,12 @@ impl Workbench {
             entries.push(entry(
                 tr("Split Right").to_owned(),
                 "split chat right chat pane right",
-                Do::SplitChat(Side::Right),
+                Do::SplitChat(Direction::Right),
             ));
             entries.push(entry(
                 tr("Split Down").to_owned(),
                 "split chat down chat pane below",
-                Do::SplitChat(Side::Down),
+                Do::SplitChat(Direction::Down),
             ));
         }
         if let Some(file) = self
@@ -132,7 +133,7 @@ impl Workbench {
             }
             Do::BrowserSplit => self.browser_to_the_right(window, cx),
             Do::NewMarkdown => self.add_markdown(None, window, cx),
-            Do::SplitChat(side) => self.split_chat(side, window, cx),
+            Do::SplitChat(direction) => self.split(direction, window, cx),
             Do::Reload(id) => self.reload_asked(id, window, cx),
             Do::QuickCommand => self.open_quick_form(None, window, cx),
             Do::NewFile { plugin, title } => {
@@ -154,21 +155,6 @@ impl Workbench {
         if self.workspace().groups.of(Item::Browser) == Some(from) {
             self.move_to_split(Item::Browser, from, Side::Right, window, cx);
         }
-    }
-
-    /// A new terminal beside the chat, which stays where it is.
-    fn split_chat(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(chat) = self.tab().map(|tab| Item::Terminal(tab.id)) else {
-            return;
-        };
-        self.sync_groups();
-        let group = self.workspace().groups.focused_id();
-        self.open_shell_tab(window, cx);
-        let Some(new) = self.tab().map(|tab| Item::Terminal(tab.id)) else {
-            return;
-        };
-        self.move_to_split(new, group, side, window, cx);
-        self.workspace_mut().groups.keep(group, chat, true);
     }
 
     /// Read the file of a tab again. What was typed and not saved stays: a change on disk is then said above the
@@ -371,7 +357,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn splitting_a_chat_puts_a_terminal_beside_it(cx: &mut TestAppContext) {
+    fn splitting_a_chat_splits_its_pane(cx: &mut TestAppContext) {
         let root = scratch("split-chat");
         let claude = root.join("claude");
         crate::stand_in::write(&claude, "#!/bin/sh\necho started\nexec cat\n");
@@ -386,19 +372,27 @@ mod tests {
             });
         });
         cx.run_until_parked();
-        choose(&view, "Split Right", cx);
-        let groups = cx.read_entity(&view, |workbench, _| {
-            let groups = &workbench.workspace().groups;
-            let shown = |group: &crate::groups::Group| {
-                let tab = workbench.workspace().tabs.iter();
-                let at = { tab }.position(|tab| group.shown == Some(Item::Terminal(tab.id)));
-                (at, group.chat)
-            };
-            groups.iter().map(shown).collect::<Vec<_>>()
+        let agent = cx.read_entity(&view, |workbench, _| {
+            workbench.chat.as_ref().expect("a chat").pane
         });
-        // The first shell, then the chat of the agent, and the new terminal beside them.
-        assert_eq!(groups, [(Some(1), true), (Some(2), false)]);
-        assert!(cx.read_entity(&view, |w, _| w.chat.is_some()));
+        cx.refresh().expect("drawn");
+        let whole = cx.debug_bounds("chat").expect("the chat").size.width;
+        choose(&view, "Split Right", cx);
+        cx.read_entity(&view, |workbench, _| {
+            let tab = workbench.tab().expect("a tab");
+            let panes = tab.layout.panes();
+            // The pane is split: the chat stays over its own, and the new terminal has the keys beside it.
+            assert_eq!(panes.len(), 2);
+            assert_eq!(panes[0], agent);
+            assert_eq!(tab.active, panes[1]);
+            assert_eq!(workbench.chat.as_ref().map(|chat| chat.pane), Some(agent));
+        });
+        cx.refresh().expect("drawn");
+        let chat = cx.debug_bounds("chat").expect("the chat");
+        assert!(
+            chat.size.width < whole * 0.6,
+            "the chat covers one pane only"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

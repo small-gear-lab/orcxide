@@ -92,17 +92,13 @@ impl Workbench {
         let (chats, pane) = (Self::can_chat(tab), self.agent_pane(tab));
         // Control characters of what was selected are not for a field or a terminal.
         let quote = quote(&orcxide_core::clean_prompt(text));
-        let shown = self.chat.as_ref().filter(|chat| Some(chat.pane) == pane);
-        if shown.is_none() || self.overlay != Some(Overlay::Chat) {
-            if self.overlay == Some(Overlay::Chat) {
-                self.toggle_chat(window, cx);
-            }
+        let tab = tab.id;
+        let front = self.tab().is_some_and(|front| front.id == tab);
+        if !front || !matches!(self.overlay, None | Some(Overlay::Chat)) {
             self.show_tab(at, window, cx);
-            if chats {
-                self.toggle_chat(window, cx);
-            }
         }
-        if chats {
+        if chats && let Some(pane) = pane {
+            self.show_chat_of(pane, window, cx);
             let Some(chat) = &self.chat else {
                 return;
             };

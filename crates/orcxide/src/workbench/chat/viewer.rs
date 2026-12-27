@@ -60,7 +60,7 @@ impl Workbench {
         if let Some(chat) = &mut self.chat {
             chat.enlarged = Some(place);
             // The keys that go through the pictures are not for the field.
-            self.overlay_focus.focus(window, cx);
+            chat.focus.focus(window, cx);
             cx.notify();
         }
     }
