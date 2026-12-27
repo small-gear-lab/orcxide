@@ -720,15 +720,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_tools_of_a_bot_reach_the_other_agents_each_in_its_way() {
-        use std::os::unix::fs::PermissionsExt as _;
-
         let root = std::env::temp_dir().join(format!("orcxide-given-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("directory");
         let stand_in = |name: &str, help: &str| {
             let path = root.join(name);
-            std::fs::write(&path, format!("#!/bin/sh\necho '{help}'\n")).expect("written");
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).expect("mode");
+            crate::stand_in::write(&path, &format!("#!/bin/sh\necho '{help}'\n"));
             path
         };
         let new = stand_in("new", "--additional-mcp-config --mcp-config 1.19.0");
