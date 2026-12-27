@@ -9,7 +9,8 @@ use super::super::Workbench;
 use super::super::project_groups::Naming;
 use super::super::sections::Section;
 use super::sidebar::Scratch;
-use super::{active_path, click_selector};
+use super::sidebar::show;
+use super::{active_path, click_selector, menu_of};
 
 /// Put the worktree `child` under `parent`, and read the list again.
 fn nest(
@@ -179,6 +180,59 @@ fn a_new_child_workspace_is_made_under_its_parent(cx: &mut TestAppContext) {
         .expect("made");
     let parent = listed[0].details[&made.path].parent.clone();
     assert_eq!(parent, Some(scratch.worktree("top")));
+}
+
+#[gpui_kit::test]
+fn a_parent_is_put_to_sleep_with_its_descendants_from_its_menu(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("nest-sleep", &["top", "mid", "low", "other"]);
+    let (view, cx) = scratch.window(cx);
+    nest(&scratch, &view, cx, ("mid", "top"));
+    nest(&scratch, &view, cx, ("low", "mid"));
+    for name in ["top", "mid", "low", "other"] {
+        show(&view, &scratch.worktree(name), cx);
+        // What continues the conversation of an agent is kept.
+        let status = scratch.root().join(format!("status-{name}"));
+        std::fs::write(crate::status::session_file(&status), name).expect("written");
+        view.update(cx, |this, _| {
+            let tab = &mut this.workspace_mut().tabs[0];
+            tab.agent = Some("claude".to_owned());
+            tab.status_file = Some(status.clone());
+        });
+    }
+    cx.refresh().expect("drawn");
+    let top = cx.read_entity(&view, |this, _| {
+        let worktrees = &this.sidebar.projects[0].worktrees;
+        let at = worktrees.iter().position(|w| w.path.ends_with("top"));
+        at.expect("listed")
+    });
+    let row: &'static str = format!("workspace-0-{top}").leak();
+    // "Sleep" is the first entry; "With Descendants (2)" the second of its submenu.
+    menu_of(row, "down", cx);
+    for key in ["right", "down", "enter"] {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    }
+    if cx.read_entity(&view, |this, _| this.asked()).is_some() {
+        cx.simulate_keystrokes("tab");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+    let kept = |name: &str, cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            let path = scratch.worktree(name);
+            let found = this
+                .workspaces
+                .iter()
+                .find(|w| w.path.as_ref() == Some(&path));
+            let workspace = found.expect("kept");
+            let asleep = workspace.asleep.iter().map(|a| a.session.clone());
+            (workspace.tabs.len(), asleep.collect::<Vec<_>>())
+        })
+    };
+    for name in ["top", "mid", "low"] {
+        assert_eq!(kept(name, cx), (0, vec![name.to_owned()]), "{name}");
+    }
+    assert_eq!(kept("other", cx), (1, Vec::new()));
 }
 
 #[gpui_kit::test]
