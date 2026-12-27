@@ -18,7 +18,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    BotFolder, BotSort, FOLDER_ICON, FolderLayout, FolderPlace, FolderRow, HiddenBots,
+    BotFolder, BotSort, FOLDER_ICON, FolderLayout, FolderPlace, FolderRow, HiddenBots, WorkerPart,
 };
 
 use super::Workbench;
@@ -81,6 +81,33 @@ const SORTS: [(BotSort, &str); 4] = [
     (BotSort::Smart, "Agent Activity"),
     (BotSort::Recent, "Recent"),
     (BotSort::Name, "Name"),
+];
+
+/// What a choice of "Sort by" says of itself.
+const fn sort_said(sort: BotSort) -> Option<&'static str> {
+    match sort {
+        BotSort::Manual => Some("Drag bots to arrange them. New bots go on top."),
+        BotSort::Smart => Some("Bots that need you, then most recent activity."),
+        BotSort::Recent | BotSort::Name => None,
+    }
+}
+
+/// An entry of a menu with a line that explains it.
+fn described(label: &'static str, said: Option<&'static str>) -> PopupMenuItem {
+    PopupMenuItem::element(move |_, cx| {
+        let muted = cx.theme().muted_foreground;
+        let said = said.map(|said| div().text_xs().text_color(muted).child(tr(said)));
+        div().flex().flex_col().child(tr(label)).children(said)
+    })
+}
+
+/// The choices of "Worker display".
+const SHOWN_OF_WORKERS: [(&str, WorkerPart); 5] = [
+    ("Project badge", WorkerPart::ProjectBadge),
+    ("Project name", WorkerPart::ProjectName),
+    ("Agent icon", WorkerPart::AgentIcon),
+    ("Last activity time", WorkerPart::Timestamp),
+    ("Status indicator", WorkerPart::Status),
 ];
 
 /// A folder that something can be moved into: its id, its name, and whether it holds all and any of what moves.
@@ -236,9 +263,8 @@ impl Workbench {
     pub(super) fn bot_rows(&self, query: &[String], cx: &Context<Self>) -> Vec<AnyElement> {
         let mut layout = self.bots.layout.clone();
         let mut keys = self.bot_keys();
-        if query.is_empty() {
-            keys.retain(|key| !self.filtered_out(key, cx));
-        } else {
+        keys.retain(|key| !self.filtered_out(key, cx));
+        if !query.is_empty() {
             keys.retain(|key| self.row_matches(key, query));
             layout.folders.iter_mut().for_each(|f| f.folded = false);
         }
@@ -521,12 +547,14 @@ impl Workbench {
             })
     }
 
-    /// The menu of the section: how it is sorted.
+    /// "Bot options": how the list is sorted, what the lines of workers show and what is left out.
     pub(super) fn bot_options_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
         let sort = self.bots.layout.sort;
         let hidden = self.bots.layout.hidden;
+        let parts = self.bots.layout.clone();
         let hide_workers = self.bots.layout.hide_sleeping_workers;
+        let popped_out = !self.is_secondary();
         let filters = hidden.count() + usize::from(hide_workers);
         let tip = SharedString::from(match filters {
             0 => tr("Bot options").to_owned(),
@@ -541,63 +569,180 @@ impl Workbench {
             .tooltip(tip)
             .when(filters > 0, ButtonVariants::primary)
             .dropdown_menu(move |menu, window, cx| {
-                let menu = menu.label(tr("Sort by"));
-                let menu = SORTS.iter().fold(menu, |menu, &(value, label)| {
-                    let item = entry(&workbench, label, move |this, _, cx| {
-                        this.change_folders(|layout| layout.sort = value, cx);
-                    });
-                    menu.item(item.checked(sort == value))
+                let of = workbench.clone();
+                let menu = menu.submenu(tr("Sort by"), window, cx, move |menu, _, _| {
+                    SORTS.iter().fold(menu, |menu, &(value, label)| {
+                        let workbench = of.clone();
+                        let item = described(label, sort_said(value))
+                            .checked(sort == value)
+                            .on_click(move |_, _, cx| {
+                                let _ = workbench.update(cx, |this, cx| {
+                                    this.change_folders(|layout| layout.sort = value, cx);
+                                });
+                            });
+                        menu.item(item)
+                    })
                 });
-                let filter = |label, on: bool, set: fn(&mut HiddenBots, bool)| {
+                let of = workbench.clone();
+                let parts = parts.clone();
+                let menu = menu.submenu(tr("Worker display"), window, cx, move |menu, _, _| {
+                    SHOWN_OF_WORKERS.iter().fold(menu, |menu, &(label, part)| {
+                        let item = entry(&of, label, move |this, _, cx| {
+                            this.change_folders(|layout| layout.toggle_part(part), cx);
+                        });
+                        menu.item(item.checked(parts.shows(part)))
+                    })
+                });
+                let filter = |label, on: bool, set: fn(&mut FolderLayout, bool)| {
                     entry(&workbench, label, move |this, _, cx| {
-                        this.change_folders(|layout| set(&mut layout.hidden, !on), cx);
+                        this.change_folders(|layout| set(layout, !on), cx);
                     })
                     .checked(on)
                 };
-                let menu = menu
+                let mut menu = menu
                     .separator()
-                    .item(filter("Hide sleeping bots", hidden.sleeping, |h, on| {
-                        h.sleeping = on;
+                    .label(tr("Filters"))
+                    .item(filter("Hide sleeping bots", hidden.sleeping, |l, on| {
+                        l.hidden.sleeping = on;
                     }))
-                    .item(filter("Hide paused bots", hidden.paused, |h, on| {
-                        h.paused = on;
+                    .item(filter("Hide paused bots", hidden.paused, |l, on| {
+                        l.hidden.paused = on;
                     }))
-                    .item(filter(
+                    .item(filter("Hide sleeping workers", hide_workers, |l, on| {
+                        l.hide_sleeping_workers = on;
+                    }));
+                if popped_out {
+                    menu = menu.item(filter(
                         "Hide popped-out bots",
                         hidden.popped_out,
-                        |h, on| {
-                            h.popped_out = on;
-                        },
-                    ))
-                    .item({
-                        let on = hide_workers;
-                        entry(&workbench, "Hide sleeping workers", move |this, _, cx| {
-                            this.change_folders(|layout| layout.hide_sleeping_workers = !on, cx);
-                        })
-                        .checked(on)
-                    })
-                    .separator()
-                    .item(entry(&workbench, "Collapse all bots", |this, _, cx| {
-                        this.fold_all_bots(true, cx);
-                    }))
-                    .item(entry(&workbench, "Expand all bots", |this, _, cx| {
-                        this.fold_all_bots(false, cx);
-                    }));
-                let menu = if filters == 0 {
-                    menu
-                } else {
-                    menu.item(entry(&workbench, "Clear filters", |this, _, cx| {
-                        this.change_folders(
-                            |layout| {
-                                layout.hidden = HiddenBots::default();
-                                layout.hide_sleeping_workers = false;
-                            },
-                            cx,
-                        );
-                    }))
-                };
+                        |l, on| l.hidden.popped_out = on,
+                    ));
+                }
+                if filters > 0 {
+                    menu =
+                        menu.separator()
+                            .item(entry(&workbench, "Clear filters", |this, _, cx| {
+                                this.change_folders(
+                                    |layout| {
+                                        layout.hidden = HiddenBots::default();
+                                        layout.hide_sleeping_workers = false;
+                                    },
+                                    cx,
+                                );
+                            }));
+                }
                 Self::section_entries(&workbench, menu, window, cx)
             })
+    }
+
+    /// The button beside "Bots" that folds what is under every bot, or unfolds all of it.
+    pub(super) fn collapse_all_button(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let layout = &self.bots.layout;
+        let foldable = self.bots.list.iter().filter(|bot| {
+            let tree = self.bots.trees.get(&bot.folder);
+            tree.is_some_and(|chats| !chats.is_empty())
+        });
+        let mut foldable = foldable.peekable();
+        if foldable.peek().is_none() && layout.folded_bots.is_empty() {
+            return None;
+        }
+        let all = foldable.all(|bot| layout.folded_bots.contains(&bot.folder));
+        let said = if all {
+            tr("Expand all bots")
+        } else {
+            tr("Collapse all bots")
+        };
+        Some(
+            div()
+                .id("collapse-all-bots")
+                .debug_selector(|| "collapse-all-bots".to_owned())
+                .flex_none()
+                .cursor_pointer()
+                .child(
+                    Icon::new(if all {
+                        IconName::ChevronsUpDown
+                    } else {
+                        IconName::ChevronsDownUp
+                    })
+                    .size_3p5(),
+                )
+                .tooltip(move |window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(said).build(window, cx)
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.fold_all_bots(!all, cx);
+                })),
+        )
+    }
+
+    /// The bots that the search or the filters leave out, said under the list with what brings them back.
+    pub(super) fn filter_hint(
+        &self,
+        query: &[String],
+        shown: bool,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let hidden = self.bots.layout.hidden;
+        let searching = !query.is_empty();
+        let paused = if searching && hidden.paused {
+            let bots = self.bots.list.iter();
+            bots.filter(|bot| bot.settings.paused && self.bot_matches(bot, query))
+                .count()
+        } else {
+            0
+        };
+        if paused == 0 && shown {
+            return None;
+        }
+        let others = hidden.sleeping || hidden.popped_out;
+        let said = match (searching, paused) {
+            (false, _) if hidden.count() == 0 => tr("No matches").to_owned(),
+            (false, _) => tr("No bots match these filters.").to_owned(),
+            (true, 0) => tr("No matches").to_owned(),
+            (true, 1) => tr("1 paused match").to_owned(),
+            (true, n) => trf("{} paused matches", &[&n.to_string()]),
+        };
+        let clears = others || (!searching && hidden.count() > 0);
+        let button = if clears {
+            Some(tr("Clear filters"))
+        } else if paused > 0 {
+            Some(tr("Show paused bots"))
+        } else if searching {
+            Some(tr("Clear search"))
+        } else {
+            None
+        };
+        let act = button.map(|label| {
+            div()
+                .id("bots-hint-act")
+                .debug_selector(|| "bots-hint-act".to_owned())
+                .cursor_pointer()
+                .text_color(cx.theme().link)
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if clears {
+                        this.change_folders(|l| l.hidden = HiddenBots::default(), cx);
+                    } else if paused > 0 {
+                        this.change_folders(|l| l.hidden.paused = false, cx);
+                    } else {
+                        this.clear_bot_search(window, cx);
+                    }
+                }))
+        });
+        Some(
+            div()
+                .debug_selector(|| "bots-no-match".to_owned())
+                .flex()
+                .flex_wrap()
+                .gap_x_2()
+                .px_4()
+                .py_1()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(said)
+                .children(act),
+        )
     }
 
     /// The folders, each with whether it holds all and any of `keys`.

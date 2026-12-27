@@ -4106,5 +4106,17 @@
   "Resumes {}": "Wird fortgesetzt: {}",
   "Resets {}": "Zurückgesetzt {}",
   "Usage limit reached": "Nutzungslimit erreicht",
-  "Hide bot workspaces": "Bot-Arbeitsbereiche ausblenden"
+  "Hide bot workspaces": "Bot-Arbeitsbereiche ausblenden",
+  "Worker display": "Worker-Anzeige",
+  "Project badge": "Projektabzeichen",
+  "Project name": "Projektname",
+  "Agent icon": "Agentensymbol",
+  "Last activity time": "Zeit der letzten Aktivität",
+  "Status indicator": "Statusanzeige",
+  "Drag bots to arrange them. New bots go on top.": "Ziehe Bots, um sie anzuordnen. Neue Bots kommen nach oben.",
+  "Bots that need you, then most recent activity.": "Bots, die dich brauchen, dann die letzte Aktivität.",
+  "No bots match these filters.": "Keine Bots passen zu diesen Filtern.",
+  "1 paused match": "1 pausierter Treffer",
+  "{} paused matches": "{} pausierte Treffer",
+  "Show paused bots": "Pausierte Bots anzeigen"
 }

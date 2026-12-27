@@ -74,6 +74,36 @@ pub struct FolderLayout {
     /// Leave out the workspaces of workers that have nothing running.
     #[serde(default)]
     pub hide_sleeping_workers: bool,
+    /// The parts of a worker's line that are not as they are by default.
+    #[serde(default)]
+    pub worker_parts: BTreeSet<WorkerPart>,
+}
+
+/// A part of the line of a worker under its bot, which may be shown or not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum WorkerPart {
+    ProjectBadge,
+    ProjectName,
+    AgentIcon,
+    /// When something last happened there.
+    Timestamp,
+    Status,
+}
+
+impl FolderLayout {
+    /// Whether the lines of workers have `part`.
+    #[must_use]
+    pub fn shows(&self, part: WorkerPart) -> bool {
+        let by_default = !matches!(part, WorkerPart::ProjectBadge | WorkerPart::ProjectName);
+        by_default != self.worker_parts.contains(&part)
+    }
+
+    /// Show `part` if it is not shown, and the other way round.
+    pub fn toggle_part(&mut self, part: WorkerPart) {
+        if !self.worker_parts.remove(&part) {
+            self.worker_parts.insert(part);
+        }
+    }
 }
 
 /// The filters of the list of bots.
@@ -538,6 +568,18 @@ fn allowed(name: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_workers_line_shows_its_agent_time_and_state_until_told_otherwise() {
+        let mut layout = FolderLayout::default();
+        assert!(!layout.shows(WorkerPart::ProjectBadge) && !layout.shows(WorkerPart::ProjectName));
+        assert!(layout.shows(WorkerPart::AgentIcon) && layout.shows(WorkerPart::Status));
+        layout.toggle_part(WorkerPart::ProjectName);
+        layout.toggle_part(WorkerPart::Status);
+        assert!(layout.shows(WorkerPart::ProjectName) && !layout.shows(WorkerPart::Status));
+        layout.toggle_part(WorkerPart::Status);
+        assert!(layout.shows(WorkerPart::Status));
+    }
 
     fn keys(all: &[&str]) -> Vec<String> {
         all.iter().map(|&k| k.to_owned()).collect()

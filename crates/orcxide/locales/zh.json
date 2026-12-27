@@ -4106,5 +4106,17 @@
   "Resumes {}": "{} 恢复",
   "Resets {}": "{} 重置",
   "Usage limit reached": "已达用量上限",
-  "Hide bot workspaces": "隐藏机器人工作区"
+  "Hide bot workspaces": "隐藏机器人工作区",
+  "Worker display": "Worker 显示",
+  "Project badge": "项目徽章",
+  "Project name": "项目名称",
+  "Agent icon": "代理图标",
+  "Last activity time": "最后活动时间",
+  "Status indicator": "状态指示器",
+  "Drag bots to arrange them. New bots go on top.": "拖动机器人即可排列。新机器人会放在最上面。",
+  "Bots that need you, then most recent activity.": "需要你处理的机器人优先，其次按最近活动。",
+  "No bots match these filters.": "没有符合这些筛选条件的机器人。",
+  "1 paused match": "1 个已暂停的匹配项",
+  "{} paused matches": "{} 个已暂停的匹配项",
+  "Show paused bots": "显示已暂停的机器人"
 }

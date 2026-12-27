@@ -858,6 +858,7 @@ impl Workbench {
                     .cursor_pointer()
                     .font_weight(FontWeight::MEDIUM)
                     .child(tr("Bots"))
+                    .children((!folded).then(|| self.collapse_all_button(cx)).flatten())
                     .child(
                         Icon::new(if folded {
                             IconName::ChevronRight
@@ -899,17 +900,10 @@ impl Workbench {
         }
         let query = self.bot_query(cx);
         let rows = self.bot_rows(&query, cx);
-        let none = rows.is_empty().then(|| {
-            div()
-                .debug_selector(|| "bots-no-match".to_owned())
-                .px_4()
-                .text_color(muted)
-                .child(tr("No matches"))
-        });
+        let none = self.filter_hint(&query, !rows.is_empty(), cx);
         Some(
             section
                 .children(self.bot_search_field(cx))
-                .children(none)
                 .child(
                     div()
                         .id("bots-list")
@@ -920,6 +914,7 @@ impl Workbench {
                         .overflow_y_scroll()
                         .children(rows),
                 )
+                .children(none)
                 .child(Self::bots_resize_handle(cx)),
         )
     }

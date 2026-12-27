@@ -4105,5 +4105,17 @@
   "Resumes {}": "{} に再開",
   "Resets {}": "{} にリセット",
   "Usage limit reached": "使用量の上限に到達",
-  "Hide bot workspaces": "ボットのワークスペースを隠す"
+  "Hide bot workspaces": "ボットのワークスペースを隠す",
+  "Worker display": "ワーカーの表示",
+  "Project badge": "プロジェクトバッジ",
+  "Project name": "プロジェクト名",
+  "Agent icon": "エージェントのアイコン",
+  "Last activity time": "最終アクティビティ時刻",
+  "Status indicator": "ステータス表示",
+  "Drag bots to arrange them. New bots go on top.": "ボットをドラッグして並べ替え。新しいボットは一番上に入ります。",
+  "Bots that need you, then most recent activity.": "対応が必要なボットを先に、次に最近のアクティビティ順。",
+  "No bots match these filters.": "このフィルターに一致するボットはありません。",
+  "1 paused match": "一時停止中の一致が 1 件",
+  "{} paused matches": "一時停止中の一致が {} 件",
+  "Show paused bots": "一時停止中のボットを表示"
 }

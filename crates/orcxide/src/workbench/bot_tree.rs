@@ -15,8 +15,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, ChatNotes, HomeChat};
+use orcxide_core::{Bot, ChatNotes, HomeChat, WorkerPart};
 
+use super::project_icon::project_badge;
 use super::{Backend, Workbench, now};
 use crate::automations::Outcome;
 use crate::i18n::{tr, trf};
@@ -430,23 +431,7 @@ impl Workbench {
         let steps = self.bots.steps.get(key).copied().unwrap_or_default();
         let shown = shown_workers(workers, steps);
         for (index, worker) in workers.iter().take(shown).enumerate() {
-            let directory = worker.directory.clone();
-            rows.push(
-                tree_row(format!("worker-{of}-{index}"), px(36.), cx)
-                    .child(Icon::new(IconName::GitBranch).xsmall())
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(worker.name.clone()),
-                    )
-                    .children(status_dot(worker.status, cx))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.show_workspace(Some(directory.clone()), window, cx);
-                    }))
-                    .into_any_element(),
-            );
+            rows.push(self.worker_line(format!("worker-{of}-{index}"), worker, cx));
         }
         let rest = (workers.len() - shown).min(STEP);
         let key = key.to_owned();
@@ -456,6 +441,7 @@ impl Workbench {
             } else {
                 trf("Show {} more workers", &[&rest.to_string()])
             };
+            let key = key.clone();
             rows.push(
                 more_row(format!("more-{of}"), said, cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -464,7 +450,8 @@ impl Workbench {
                     }))
                     .into_any_element(),
             );
-        } else if steps > 0 {
+        }
+        if steps > 0 {
             rows.push(
                 more_row(format!("fewer-{of}"), tr("Show fewer").to_owned(), cx)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -474,6 +461,60 @@ impl Workbench {
                     .into_any_element(),
             );
         }
+    }
+
+    /// The line of one workspace, with what "Worker display" asks of it.
+    fn worker_line(&self, selector: String, worker: &WorkerRow, cx: &Context<Self>) -> AnyElement {
+        let layout = &self.bots.layout;
+        let muted = cx.theme().muted_foreground;
+        let directory = worker.directory.clone();
+        let project = self
+            .sidebar
+            .projects
+            .iter()
+            .enumerate()
+            .find(|(_, project)| project.worktrees.iter().any(|w| w.path == directory));
+        let workspace = self
+            .workspaces
+            .iter()
+            .find(|w| w.path.as_ref() == Some(&directory));
+        let agent = workspace
+            .and_then(|w| w.tabs.iter().find_map(|tab| tab.agent.clone()))
+            .filter(|_| layout.shows(WorkerPart::AgentIcon));
+        let age = self
+            .age_of(&directory)
+            .filter(|_| layout.shows(WorkerPart::Timestamp));
+        let badge = project
+            .filter(|_| layout.shows(WorkerPart::ProjectBadge))
+            .map(|(number, project)| project_badge(number, &project.repository));
+        let name = project
+            .filter(|_| layout.shows(WorkerPart::ProjectName))
+            .map(|(_, project)| project.repository.name.clone());
+        tree_row(selector, px(36.), cx)
+            .children(badge)
+            .children(agent.map(|agent| {
+                let said = SharedString::from(agent);
+                div()
+                    .id("agent")
+                    .child(Icon::new(IconName::Bot).xsmall())
+                    .tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(said.clone()).build(window, cx)
+                    })
+            }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(worker.name.clone()),
+            )
+            .children(name.map(|name| div().text_color(muted).child(name)))
+            .children(status_dot(worker.status, cx).filter(|_| layout.shows(WorkerPart::Status)))
+            .children(age.map(|age| div().text_color(muted).child(age)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_workspace(Some(directory.clone()), window, cx);
+            }))
+            .into_any_element()
     }
 
     /// The count and the arrow that fold the workers of a chat.

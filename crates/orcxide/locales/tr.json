@@ -4106,5 +4106,17 @@
   "Resumes {}": "{} devam eder",
   "Resets {}": "{} sıfırlanır",
   "Usage limit reached": "Kullanım sınırına ulaşıldı",
-  "Hide bot workspaces": "Bot çalışma alanlarını gizle"
+  "Hide bot workspaces": "Bot çalışma alanlarını gizle",
+  "Worker display": "Worker görünümü",
+  "Project badge": "Proje rozeti",
+  "Project name": "Proje adı",
+  "Agent icon": "Ajan simgesi",
+  "Last activity time": "Son etkinlik zamanı",
+  "Status indicator": "Durum göstergesi",
+  "Drag bots to arrange them. New bots go on top.": "Botları sürükleyerek sıralayın. Yeni botlar en üste gelir.",
+  "Bots that need you, then most recent activity.": "Önce sizi bekleyen botlar, sonra en son etkinlik.",
+  "No bots match these filters.": "Bu filtrelerle eşleşen bot yok.",
+  "1 paused match": "1 duraklatılmış eşleşme",
+  "{} paused matches": "{} duraklatılmış eşleşme",
+  "Show paused bots": "Duraklatılmış botları göster"
 }

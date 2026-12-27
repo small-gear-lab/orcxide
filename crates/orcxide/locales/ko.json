@@ -4106,5 +4106,17 @@
   "Resumes {}": "{}에 재개",
   "Resets {}": "{}에 초기화",
   "Usage limit reached": "사용량 한도에 도달함",
-  "Hide bot workspaces": "봇 워크스페이스 숨기기"
+  "Hide bot workspaces": "봇 워크스페이스 숨기기",
+  "Worker display": "워커 표시",
+  "Project badge": "프로젝트 배지",
+  "Project name": "프로젝트 이름",
+  "Agent icon": "에이전트 아이콘",
+  "Last activity time": "마지막 활동 시간",
+  "Status indicator": "상태 표시기",
+  "Drag bots to arrange them. New bots go on top.": "봇을 끌어 정렬하세요. 새 봇은 맨 위에 추가됩니다.",
+  "Bots that need you, then most recent activity.": "내가 필요한 봇 먼저, 그다음 최근 활동 순.",
+  "No bots match these filters.": "이 필터와 일치하는 봇이 없습니다.",
+  "1 paused match": "일시 중지된 일치 항목 1개",
+  "{} paused matches": "일시 중지된 일치 항목 {}개",
+  "Show paused bots": "일시 중지된 봇 표시"
 }

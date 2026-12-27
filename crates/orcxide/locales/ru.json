@@ -4106,5 +4106,17 @@
   "Resumes {}": "Возобновится {}",
   "Resets {}": "Сбросится {}",
   "Usage limit reached": "Достигнут лимит использования",
-  "Hide bot workspaces": "Скрывать рабочие пространства ботов"
+  "Hide bot workspaces": "Скрывать рабочие пространства ботов",
+  "Worker display": "Отображение воркеров",
+  "Project badge": "Значок проекта",
+  "Project name": "Название проекта",
+  "Agent icon": "Значок агента",
+  "Last activity time": "Время последней активности",
+  "Status indicator": "Индикатор состояния",
+  "Drag bots to arrange them. New bots go on top.": "Перетаскивайте ботов, чтобы расставить их. Новые добавляются наверх.",
+  "Bots that need you, then most recent activity.": "Сначала боты, которым вы нужны, затем по недавней активности.",
+  "No bots match these filters.": "Нет ботов, подходящих под эти фильтры.",
+  "1 paused match": "1 совпадение на паузе",
+  "{} paused matches": "Совпадений на паузе: {}",
+  "Show paused bots": "Показать ботов на паузе"
 }

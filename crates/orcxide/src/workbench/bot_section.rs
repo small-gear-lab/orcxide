@@ -60,6 +60,14 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Empty the search, which stays open.
+    pub(super) fn clear_bot_search(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(input) = self.bots.search.clone() {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+            cx.notify();
+        }
+    }
+
     /// What each bot is for, read once for a search.
     pub(super) fn read_purposes(&mut self) {
         self.bots.purposes = self
