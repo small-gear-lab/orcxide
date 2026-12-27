@@ -360,9 +360,11 @@ fn delegation(agent: &str) -> String {
          --spec '...'`, or `--worktree <selector>` omitting `--repo` for an existing workspace or pull request with no \
          worker to continue or named by your owner or `SOUL.md`; never touch unrelated active workspaces; \
          `\"$ORCXIDE_CLI\" skills get orchestration`). Unrelated work, blind reviews or fresh starts get a new worker. \
-         Ask one short question only if the project is unclear. Reply in one line with what you started or sent, then \
+         Ask one short question only if the project is unclear \
+         (`\"$ORCXIDE_CLI\" bot list` first). Reply in one line with what you started or sent, then \
          end your turn. Do yourself: questions, quick service lookups and edits (`\"$ORCXIDE_CLI\"`, `gh`), your \
-         notes and skills, and small, clear local file edits or renames in a folder your owner names."
+         notes and skills, and small, clear local file edits or renames in a folder your owner names \
+         (no repo lookup or worker message needed unless a live worker edits those files)."
     )
 }
 
