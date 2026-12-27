@@ -27,6 +27,10 @@ impl Workbench {
             return;
         };
         let name = bot.name.clone();
+        // From a face on the folded heading: the row that holds the field shows first.
+        if self.bots_folded() {
+            self.fold_bots(false);
+        }
         let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::PressEnter { .. } => {

@@ -1,11 +1,10 @@
-// What a bot's row says, its hover card, the usage limit mark and the faces of a folded section follow Orca
+// What a bot's row says, its hover card and the usage limit mark follow Orca
 // (https://github.com/stablyai/orca), commit 482c3f7633df:
 //   src/shared/bots/bot-row-line.ts (selectBotRowLine, botRowLimit, the words and the order of the lines)
 //   src/shared/bots/bot-usage-limit-stop.ts
 //   src/renderer/src/components/bots/BotRow.tsx
 //   src/renderer/src/components/bots/BotUsageLimitMark.tsx
 //   src/renderer/src/components/bots/BotHoverDetails.tsx
-//   src/renderer/src/components/bots/BotCollapsedPreview.tsx
 // and, at commit 544803b9c, the card of a row:
 //   src/renderer/src/components/bots/sidebar/rows/BotHoverDetails.tsx
 //   src/renderer/src/components/bots/needs-you/BotHoverNeedsYou.tsx
@@ -28,7 +27,7 @@ use orcxide_core::{Bot, HomeChat, soul_description};
 use super::past::time_ago;
 use super::rest_card::RestCard;
 use super::side::Side;
-use super::sidebar::{avatar, avatar_of};
+use super::sidebar::avatar_of;
 use super::{Workbench, age, now};
 use crate::i18n::{tr, trf};
 use crate::said::Said;
@@ -106,19 +105,6 @@ impl Facts {
             return 0;
         }
         self.need_you + self.more_asks + usize::from(self.asks.is_some())
-    }
-
-    /// Where it stands among the faces of a folded section: the lower, the sooner.
-    const fn rank(&self, unread: bool) -> u8 {
-        if !self.paused && (self.asks.is_some() || self.need_you > 0) {
-            0
-        } else if unread {
-            1
-        } else if !self.paused && (self.replying.is_some() || self.working_workers > 0) {
-            2
-        } else {
-            3
-        }
     }
 }
 
@@ -229,7 +215,7 @@ impl Workbench {
         facts
     }
 
-    fn facts_for(&self, folder: &str) -> Facts {
+    pub(super) fn facts_for(&self, folder: &str) -> Facts {
         self.bots.facts.get(folder).cloned().unwrap_or_default()
     }
 
@@ -413,7 +399,7 @@ impl Workbench {
     }
 
     /// What builds the card of the bot in `folder` while it shows.
-    fn bot_hover_of(
+    pub(super) fn bot_hover_of(
         folder: &str,
         cx: &Context<Self>,
     ) -> impl Fn(&mut Window, &mut App) -> AnyElement + 'static {
@@ -703,62 +689,6 @@ impl Workbench {
             .children(rows)
             .children(more)
             .children(flagged)
-    }
-
-    /// The faces of the bots on the heading of a folded section: what needs the owner first, each opening its bot.
-    pub(super) fn bot_faces(&self, cx: &Context<Self>) -> Div {
-        const SHOWN: usize = 6;
-        let mut bots: Vec<(u8, &Bot)> = self
-            .bots
-            .list
-            .iter()
-            .map(|bot| {
-                let unread = self.is_unread(&bot.home);
-                (self.facts_for(&bot.folder).rank(unread), bot)
-            })
-            .collect();
-        bots.sort_by_key(|(rank, _)| *rank);
-        let hidden = bots.len().saturating_sub(SHOWN);
-        let theme = cx.theme();
-        let faces = bots.into_iter().take(SHOWN).map(|(rank, bot)| {
-            let state = match rank {
-                0 => tr("Needs you"),
-                2 => tr("Working"),
-                _ if bot.settings.paused => tr("Paused"),
-                _ => tr("Idle"),
-            };
-            let mut tip = format!("{} · {state}", bot.name);
-            if self.is_unread(&bot.home) {
-                tip = format!("{tip} · {}", tr("Unread"));
-            }
-            let tip = SharedString::from(tip);
-            let folder = bot.folder.clone();
-            let selector = format!("face-{}", bot.folder);
-            div()
-                .id(SharedString::from(selector.clone()))
-                .debug_selector(move || selector)
-                .flex_none()
-                .rounded_md()
-                .border_1()
-                .border_color(match rank {
-                    0 => theme.warning,
-                    2 => theme.primary,
-                    _ => theme.transparent,
-                })
-                .cursor_pointer()
-                .child(avatar(bot))
-                .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.open_bot(&folder, window, cx);
-                }))
-        });
-        div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .children(faces)
-            .children((hidden > 0).then(|| div().text_xs().child(format!("+{hidden}"))))
     }
 }
 

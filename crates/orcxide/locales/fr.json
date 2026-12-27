@@ -265,6 +265,8 @@
   "Same as app theme": "Identique au thème de l’application",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "L’enregistrement écrase ce qui a changé sur l’hôte. Lignes de l’hôte perdues : {}",
   "Saving…": "Enregistrement…",
+  "Scroll left · {} hidden": "Défiler vers la gauche · {} masqués",
+  "Scroll right · {} hidden": "Défiler vers la droite · {} masqués",
   "Search items…": "Rechercher des éléments…",
   "Select folder": "Sélectionner le dossier",
   "Select {}": "Sélectionner {}",

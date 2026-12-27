@@ -265,6 +265,8 @@
   "Same as app theme": "Wie das App-Design",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "Speichern überschreibt, was auf dem Host geändert wurde. Zeilen des Hosts, die verloren gehen: {}",
   "Saving…": "Wird gespeichert…",
+  "Scroll left · {} hidden": "Nach links scrollen · {} ausgeblendet",
+  "Scroll right · {} hidden": "Nach rechts scrollen · {} ausgeblendet",
   "Search items…": "Einträge suchen…",
   "Select folder": "Ordner auswählen",
   "Select {}": "{} auswählen",

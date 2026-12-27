@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::ThemeStyled as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 /// The pointer must rest this long before a card opens.
@@ -23,10 +24,26 @@ const CLOSE: Duration = Duration::from_millis(120);
 /// Between the card and what it is of.
 const GAP: Pixels = px(8.);
 
-/// When a card was put away last.
-struct LastShown(Instant);
+/// What the cards of the window share.
+#[derive(Default)]
+struct Shown {
+    /// When a card was put away last.
+    closed: Option<Instant>,
+    /// The card above its trigger that is open: the pointer goes on to the next without resting.
+    above: Option<WeakEntity<State>>,
+}
 
-impl Global for LastShown {}
+impl Global for Shown {}
+
+/// Where the card lies.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum CardSide {
+    /// To the right, their tops level.
+    #[default]
+    Right,
+    /// Above, centered.
+    Top,
+}
 
 /// Where the pointer is.
 #[derive(Default)]
@@ -45,22 +62,28 @@ struct State {
     closing: Option<Task<()>>,
     at: Point<Pixels>,
     bounds: Bounds<Pixels>,
+    side: CardSide,
 }
 
 impl State {
     fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         if self.open != open {
             self.open = open;
+            let now = cx.background_executor().now();
+            let this = cx.weak_entity();
+            let side = self.side;
+            let shown = cx.default_global::<Shown>();
             if !open {
-                let now = cx.background_executor().now();
-                cx.set_global(LastShown(now));
+                shown.closed = Some(now);
+            } else if side == CardSide::Top {
+                shown.above = Some(this);
             }
             cx.notify();
         }
     }
 
     /// The pointer moved over the trigger: the card opens once it rests.
-    fn rest(&mut self, at: Point<Pixels>, window: &Window, cx: &Context<Self>) {
+    fn rest(&mut self, at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         self.over.trigger = true;
         self.closing = None;
         // A row that slides under a still pointer is not looked at.
@@ -69,10 +92,27 @@ impl State {
         }
         self.at = at;
         let now = cx.background_executor().now();
-        let warm = cx
-            .try_global::<LastShown>()
-            .is_some_and(|last| now.saturating_duration_since(last.0) < WARM_FOR);
-        let rest = if warm { WARM_REST } else { REST };
+        let shown = cx.try_global::<Shown>();
+        let warm = shown
+            .and_then(|shown| shown.closed)
+            .is_some_and(|closed| now.saturating_duration_since(closed) < WARM_FOR);
+        let above = shown.filter(|_| self.side == CardSide::Top);
+        let other = above
+            .and_then(|shown| shown.above.as_ref()?.upgrade())
+            .filter(|other| *other != cx.entity() && other.read(cx).open);
+        let rest = if other.is_some() {
+            Duration::ZERO
+        } else if warm {
+            WARM_REST
+        } else {
+            REST
+        };
+        if let Some(other) = other {
+            other.update(cx, |other, cx| {
+                other.opening = None;
+                other.set_open(false, cx);
+            });
+        }
         self.opening = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(rest).await;
             let _ = this.update(cx, |this, cx| {
@@ -110,10 +150,11 @@ impl State {
 
 type Content = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 
-/// `trigger`, with a card to its right, their tops level, while the pointer rests on it.
+/// `trigger`, with a card beside it while the pointer rests on it.
 #[derive(IntoElement)]
 pub(super) struct RestCard {
     id: ElementId,
+    side: CardSide,
     trigger: AnyElement,
     content: Content,
 }
@@ -126,9 +167,16 @@ impl RestCard {
     ) -> Self {
         Self {
             id: id.into(),
+            side: CardSide::Right,
             trigger: trigger.into_any_element(),
             content: Rc::new(content),
         }
+    }
+
+    /// Lay the card above a trigger that is only as wide as it is, rather than to the right of a row.
+    pub(super) const fn above(mut self) -> Self {
+        self.side = CardSide::Top;
+        self
     }
 }
 
@@ -177,7 +225,7 @@ fn card(
 }
 
 /// `trigger` in an element that follows the pointer on it.
-fn watched(id: ElementId, state: &Entity<State>, trigger: AnyElement) -> Stateful<Div> {
+fn watched(id: ElementId, state: &Entity<State>, trigger: AnyElement, full: bool) -> Stateful<Div> {
     let measured = state.clone();
     let (moved, hovered, pressed) = (state.clone(), state.clone(), state.clone());
     let (right_pressed, scrolled) = (state.clone(), state.clone());
@@ -185,7 +233,7 @@ fn watched(id: ElementId, state: &Entity<State>, trigger: AnyElement) -> Statefu
         .id(id)
         .relative()
         .flex_none()
-        .w_full()
+        .when(full, Styled::w_full)
         .child(trigger)
         .child(
             canvas(
@@ -242,12 +290,21 @@ impl RenderOnce for RestCard {
             let state = state.read(cx);
             (state.open, state.bounds)
         };
-        let trigger = watched(self.id, &state, self.trigger);
+        let side = self.side;
+        state.update(cx, |state, _| state.side = side);
+        let full = side == CardSide::Right;
+        let trigger = watched(self.id, &state, self.trigger, full);
         if !open {
             return trigger;
         }
-        let at = point(bounds.right() + GAP, bounds.top());
+        let (at, anchor) = match side {
+            CardSide::Right => (point(bounds.right() + GAP, bounds.top()), Anchor::TopLeft),
+            CardSide::Top => (
+                point(bounds.center().x, bounds.top() - GAP),
+                Anchor::BottomCenter,
+            ),
+        };
         let content = (self.content)(window, cx);
-        trigger.child(card(state, at, Anchor::TopLeft, content, cx))
+        trigger.child(card(state, at, anchor, content, cx))
     }
 }

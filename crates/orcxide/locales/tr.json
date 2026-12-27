@@ -265,6 +265,8 @@
   "Same as app theme": "Uygulama temasıyla aynı",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "Kaydetmek ana makinedeki değişikliklerin üzerine yazar. Kaybolacak satırlar: {}",
   "Saving…": "Kaydediliyor…",
+  "Scroll left · {} hidden": "Sola kaydır · {} gizli",
+  "Scroll right · {} hidden": "Sağa kaydır · {} gizli",
   "Search items…": "Öğelerde ara…",
   "Select folder": "Klasörü seç",
   "Select {}": "{} seç",

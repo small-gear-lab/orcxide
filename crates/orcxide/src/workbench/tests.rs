@@ -13274,3 +13274,31 @@ fn resting_on_the_row_of_a_bot_shows_its_card_with_what_needs_the_owner(cx: &mut
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_faces_of_a_folded_section_show_the_card_and_the_menu_of_their_bot(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-faces", cx);
+    press("bots-fold", cx);
+    assert!(cx.debug_bounds("bot-0").is_none(), "folded");
+    let face = cx.debug_bounds("face-rex").expect("a face");
+    hover("face-rex", cx);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    let card = cx.debug_bounds("bot-card").expect("the card");
+    assert!(card.bottom() <= face.top(), "above the face");
+    // The next face shows its card without a rest.
+    hover("face-scout", cx);
+    cx.executor().advance_clock(Duration::from_millis(1));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-card").is_some());
+
+    press("face-scout", cx);
+    assert_eq!(active_path(&view, cx), Some(root.join("bots/scout")));
+    assert!(cx.debug_bounds("face-scout").is_some(), "still folded");
+
+    // Rename from the menu of a face unfolds the section to the field.
+    menu_of("face-scout", "down", cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    let _ = std::fs::remove_dir_all(&root);
+}

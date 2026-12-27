@@ -265,6 +265,8 @@
   "Same as app theme": "与应用主题相同",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "保存将覆盖主机上的更改。将丢失的主机行数：{}",
   "Saving…": "正在保存…",
+  "Scroll left · {} hidden": "向左滚动 · 隐藏 {} 个",
+  "Scroll right · {} hidden": "向右滚动 · 隐藏 {} 个",
   "Search items…": "搜索事项…",
   "Select folder": "选择文件夹",
   "Select {}": "选择{}",

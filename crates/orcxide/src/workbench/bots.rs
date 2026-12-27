@@ -48,6 +48,8 @@ pub(super) struct Roster {
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
     folded: bool,
+    /// The faces on the heading of the folded section.
+    pub(super) strip: super::bot_faces::Strip,
     /// The tallest the section was dragged to, in pixels.
     pub(super) height: Option<u16>,
     /// The field that searches the bots, while it is open.
@@ -161,6 +163,7 @@ impl Default for Roster {
             unsent: None,
             offers: HashMap::new(),
             folded: false,
+            strip: super::bot_faces::Strip::default(),
             height: None,
             search: None,
             purposes: HashMap::new(),
@@ -241,6 +244,11 @@ impl Workbench {
     }
 
     /// Fold or open the section, for the next start too.
+    /// Whether the section is folded.
+    pub(super) const fn bots_folded(&self) -> bool {
+        self.bots.folded
+    }
+
     pub(super) fn fold_bots(&mut self, folded: bool) {
         self.bots.folded = folded;
         if let Some(Err(error)) = self.bots.shown().map(|store| store.set_folded(folded)) {
@@ -507,7 +515,7 @@ impl Workbench {
     }
 
     /// What a right click on the row of a bot offers.
-    fn bot_menu(
+    pub(super) fn bot_menu(
         workbench: &WeakEntity<Self>,
         folder: &str,
         menu: PopupMenu,

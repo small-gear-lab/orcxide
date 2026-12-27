@@ -265,6 +265,8 @@
   "Same as app theme": "앱 테마와 동일",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "저장하면 호스트에서 변경된 내용을 덮어씁니다. 사라지는 호스트의 줄: {}",
   "Saving…": "저장 중…",
+  "Scroll left · {} hidden": "왼쪽으로 스크롤 · 숨겨진 봇 {}개",
+  "Scroll right · {} hidden": "오른쪽으로 스크롤 · 숨겨진 봇 {}개",
   "Search items…": "항목 검색…",
   "Select folder": "폴더 선택",
   "Select {}": "{} 선택",

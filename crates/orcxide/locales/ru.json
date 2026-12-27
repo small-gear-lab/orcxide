@@ -265,6 +265,8 @@
   "Same as app theme": "Как тема приложения",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "Сохранение перезапишет изменения на хосте. Строк хоста будет потеряно: {}",
   "Saving…": "Сохранение…",
+  "Scroll left · {} hidden": "Прокрутить влево · скрыто: {}",
+  "Scroll right · {} hidden": "Прокрутить вправо · скрыто: {}",
   "Search items…": "Поиск пунктов…",
   "Select folder": "Выбрать папку",
   "Select {}": "Выберите: {}",

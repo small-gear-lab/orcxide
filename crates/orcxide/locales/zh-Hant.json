@@ -265,6 +265,8 @@
   "Same as app theme": "與應用程式主題相同",
   "Saving overwrites what was changed on the host. Lines of the host that are lost: {}": "儲存會覆寫主機上的變更。將遺失的主機行數：{}",
   "Saving…": "儲存中…",
+  "Scroll left · {} hidden": "向左捲動 · 隱藏 {} 個",
+  "Scroll right · {} hidden": "向右捲動 · 隱藏 {} 個",
   "Search items…": "搜尋事項…",
   "Select folder": "選擇資料夾",
   "Select {}": "選取{}",

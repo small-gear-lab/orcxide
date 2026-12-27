@@ -3120,7 +3120,10 @@ has unsaved changes.
   items it flagged, and "Review". The host is always this computer. A usage limit is left to the mark on the row, as in
   Orca.
 - A row counts each chat of the bot that waits, not only one.
-- The faces on a folded section are at most six and a count; Orca pages through all of them.
+- The folded section shows every bot as a face, those that need the owner first, then unread, working and the rest, as
+  Orca ranks them. The strip scrolls by the wheel and by a button at each end that says how many are hidden there. A
+  face has Orca's ring for needing the owner and a spinning one while working, rests to the card above it (the next
+  face at once), opens its bot as the row does, and has the row's menu; Rename unfolds the section.
 
 ## Bots: several at once and the filters of the list (#653)
 
