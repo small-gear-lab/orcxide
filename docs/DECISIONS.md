@@ -3426,8 +3426,17 @@ new bot's first turn takes them over, and the card says how many it took. Closin
 
 - A workspace is held by the bot from the moment its Home Chat starts, not once that turn has run; one that is gone
   by then is left out.
-- **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a memory update, an
-  automation, a webhook, a connector or an import plan, which the bot says in words.
+The chat also keeps a card for what its agent saved, in `.cards.json` in the bot's home, written by the command
+that saved it: an automation that was created or edited (a row that opens to when, where it runs, where its results go,
+its agent, its last three runs and its prompt, with "Run now", "Edit in chat", its switch and "Open page"; one with a
+webhook is Orca's "Set up a webhook" card) and a tool that `bot tools add` added (with "Remove", which asks first).
+The cards show what is there now.
+
+- A wait (`watch-pr`, `--once`) has no card. "Open page" goes to the bot's home, as orcxide has no page for one
+  automation; the key and the signing secret of a webhook are unfolded there too. The tool card has no sign-in button.
+- **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a
+  memory update, a
+  connector or an import plan, which the bot says in words.
 
 ## Keeping the place in the chat (ported from Orca)
 

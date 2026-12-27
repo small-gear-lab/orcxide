@@ -13,9 +13,9 @@ mod share;
 mod tools;
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use orcxide_core::{Bot, BotError, BotSettings, Bots, prompt_is_argument};
+use orcxide_core::{Bot, BotError, BotSettings, Bots, CardKind, ChatCards, prompt_is_argument};
 use serde_json::json;
 
 use super::agent::{self, Context};
@@ -229,8 +229,7 @@ fn act(
         }
         ["tools", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here);
-            let caller = caller.bot.map(|bot| bot.folder);
-            tools::run(bots, caller.as_deref(), rest, as_json, out)
+            tools::run(bots, &caller, rest, as_json, out)
         }
         ["share", name, ref options @ ..] => {
             let bot = find(name)?;
@@ -293,6 +292,23 @@ fn act(
             writeln!(out, "its folder stays at {}", kept.display()).map_err(failed)
         }
         _ => Err(usage()),
+    }
+}
+
+/// Keep a card for the chat that a command was run from, when that is a chat of a bot. A card that cannot be kept
+/// is told of, and what the command did stands.
+pub fn card_for_chat(bots: &Bots, here: &Path, card: CardKind) {
+    let caller = item::Caller::here(bots, here);
+    keep_card(caller.bot.as_ref(), caller.chat, card);
+}
+
+fn keep_card(bot: Option<&Bot>, chat: Option<PathBuf>, card: CardKind) {
+    let Some((bot, chat)) = bot.zip(chat) else {
+        return;
+    };
+    let now = jiff::Timestamp::now().as_second();
+    if let Err(error) = ChatCards::new(&bot.home).add(now, chat, card) {
+        eprintln!("orcxide: {error}");
     }
 }
 

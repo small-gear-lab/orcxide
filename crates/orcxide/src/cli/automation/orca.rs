@@ -15,7 +15,9 @@ use jiff::tz::TimeZone;
 use orcxide_core::{Bot, Bots};
 use serde_json::{Value, json};
 
-use super::{Automation, Context, Ended, Outcome, Run, Store, add_for_bot, edit, store, watch_pr};
+use super::{
+    Automation, Context, Ended, Outcome, Run, Store, add_for_bot, edit, saved_card, store, watch_pr,
+};
 use crate::automations::{Cause, ResultsTo, RunsIn, Schedule};
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree_path};
 use crate::github::Trigger;
@@ -93,7 +95,7 @@ pub const SPECS: &[Spec] = &[
             "What is written over is lost only with --force.",
             "--precheck \"\" removes the precheck.",
         ],
-        run: |call| change(&of_user()?, call),
+        run: |call| change(&of_user()?, bots_of_user().as_ref(), call),
         ..SPEC
     },
     Spec {
@@ -553,7 +555,12 @@ fn create(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Fail
             options.push(option.to_owned());
         }
     }
-    added(store, bots, call.here, name, &options)
+    let reply = added(store, bots, call.here, name, &options)?;
+    // A wait is no automation of its own to look after.
+    if let Some(bots) = bots.filter(|_| !call.has("once")) {
+        saved_card(bots, call.here, name, false);
+    }
+    Ok(reply)
 }
 
 fn watch(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failure> {
@@ -576,7 +583,7 @@ fn watch(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failu
     added(store, bots, call.here, &name, &options)
 }
 
-fn change(store: &Store, call: &Call) -> Result<Reply, Failure> {
+fn change(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failure> {
     let id = call.required("id")?;
     found(store, id)?;
     if !EDITED.split_whitespace().any(|flag| call.has(flag)) {
@@ -606,7 +613,12 @@ fn change(store: &Store, call: &Call) -> Result<Reply, Failure> {
             Failure::argument(why)
         }
     })?;
-    Ok(shown(&found(store, call.optional("name").unwrap_or(id))?))
+    let name = call.optional("name").unwrap_or(id);
+    let changed = found(store, name)?;
+    if let Some(bots) = bots.filter(|_| changed.once.is_none()) {
+        saved_card(bots, call.here, name, true);
+    }
+    Ok(shown(&changed))
 }
 
 fn trigger_options(call: &Call) -> Result<Reply, Failure> {
@@ -941,7 +953,8 @@ mod tests {
         assert_eq!(automation.from, ["ann"]);
         assert_eq!(automation.except_from, ["bob"]);
 
-        let edit = |words: &[&str]| ran("automations edit", words, |call| change(&store, call));
+        let edit =
+            |words: &[&str]| ran("automations edit", words, |call| change(&store, None, call));
         let refused = edit(&["review", "--prompt", "Sweep"]).err().expect("kept");
         assert_eq!(refused.code, "confirmation_required");
         edit(&["review", "--prompt", "Sweep", "--force"]).expect("changed");

@@ -10,7 +10,7 @@
 
 //! The bots beside the projects: each has a home, shown as a workspace whose terminals are its chats.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use gpui_kit::component::input::{InputState, TextareaState};
@@ -138,6 +138,10 @@ pub(super) struct Roster {
     pub(super) looks_closed: Option<i64>,
     /// What each bot proposes, by folder.
     pub(super) offers: HashMap<String, Vec<orcxide_core::BotOffer>>,
+    /// The card of a chat that is opened, by the folder of its bot and its number.
+    pub(super) open_card: Option<(String, u64)>,
+    /// The webhooks whose URL a card of a chat copied.
+    pub(super) copied_hooks: HashSet<String>,
     /// What else the chats of the bots show, by the folder of the bot.
     pub(super) cards: HashMap<String, Vec<orcxide_core::ChatCard>>,
     /// The offer that the dialog of a new bot was opened from.
@@ -180,6 +184,8 @@ impl Default for Roster {
             unsent: None,
             offers: HashMap::new(),
             cards: HashMap::new(),
+            open_card: None,
+            copied_hooks: HashSet::new(),
             offer_edit: None,
             folded: false,
             strip: super::bot_faces::Strip::default(),

@@ -54,6 +54,16 @@ struct Signing {
     made: Option<String>,
 }
 
+impl super::Workbench {
+    /// Show the key and the signature of the webhook of this name on the page of its bot.
+    pub(in crate::workbench) fn unfold_hook(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(page) = self.page_mut() {
+            page.hooks.open = Some(name.to_owned());
+        }
+        cx.notify();
+    }
+}
+
 fn time_ago(at: i64, now: i64) -> String {
     let (at, now) = (u64::try_from(at), u64::try_from(now));
     let past = at.ok().zip(now.ok());

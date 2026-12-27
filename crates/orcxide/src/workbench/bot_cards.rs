@@ -58,7 +58,7 @@ impl Workbench {
             }
             let kept = self.bots.cards.get(&bot.folder).into_iter().flatten();
             for card in kept.filter(|card| card.chat == status) {
-                cards.extend(Self::kept_card(card, cx));
+                cards.extend(self.kept_card(bot, card, cx));
             }
         }
         let items = self.bots.items.iter();
@@ -571,8 +571,12 @@ impl Workbench {
     }
 
     /// The line of a routine that failed looks or tidy-ups turned off.
-    fn kept_card(card: &ChatCard, cx: &Context<Self>) -> Option<Card> {
+    fn kept_card(&self, bot: &Bot, card: &ChatCard, cx: &Context<Self>) -> Option<Card> {
         let text = match &card.card {
+            CardKind::Automation { name, updated } => {
+                return Some(self.automation_card(bot, card, name, *updated, cx));
+            }
+            CardKind::Tool { bot: of, name } => return self.tool_card(card, of, name, cx),
             CardKind::LookOff { count: 1 } => {
                 tr("Look around turned off: the last 1 look failed. Turn it back on in Settings.")
                     .to_owned()
@@ -791,7 +795,7 @@ pub(super) fn offered_settings(proposer: &Bot, offer: &BotOffer) -> BotSettings 
     settings
 }
 
-fn agent_name(id: &str) -> &str {
+pub(super) fn agent_name(id: &str) -> &str {
     let agent = AGENTS.iter().find(|agent| agent.id == id);
     agent.map_or(id, |agent| agent.name)
 }

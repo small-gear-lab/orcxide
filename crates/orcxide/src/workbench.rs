@@ -49,6 +49,7 @@ mod board;
 mod board_settings;
 mod bot_automations;
 mod bot_cards;
+mod bot_chat_cards;
 mod bot_chats;
 mod bot_extras;
 mod bot_faces;

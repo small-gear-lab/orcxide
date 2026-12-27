@@ -6,16 +6,18 @@
 use std::io::Write;
 use std::sync::atomic::AtomicBool;
 
-use orcxide_core::Bots;
+use orcxide_core::{Bots, CardKind};
 use serde_json::json;
 
+use super::item::Caller;
+use super::keep_card;
 use crate::bot_tool_oauth::{Status, Store};
 use crate::{bot_tool_paste, bot_tools};
 
 /// `words` follow `bot tools`; the bot is `--bot`, else the one `caller` that runs this.
 pub fn run(
     bots: &Bots,
-    caller: Option<&str>,
+    from: &Caller,
     words: &[&str],
     as_json: bool,
     out: &mut impl Write,
@@ -28,6 +30,7 @@ pub fn run(
         [verb, rest @ ..] if !verb.starts_with("--") => (*verb, rest.iter()),
         rest => ("list", rest.iter()),
     };
+    let caller = from.bot.as_ref().map(|bot| bot.folder.as_str());
     let (mut bot, mut name, mut source) = (caller, None, None);
     while let Some(&option) = options.next() {
         let value = options.next().copied();
@@ -66,6 +69,13 @@ pub fn run(
             )?;
             let added = bot_tool_paste::add(&bot.home, source, name, &[], false)?;
             writeln!(out, "Added {}.", added.names.join(", ")).map_err(failed)?;
+            for name in &added.names {
+                let card = CardKind::Tool {
+                    bot: bot.folder.clone(),
+                    name: name.clone(),
+                };
+                keep_card(from.bot.as_ref(), from.chat.clone(), card);
+            }
             let tools = bot_tools::read(&bot.home)?;
             for tool in tools.iter().filter(|t| t.url.is_some()) {
                 if added.names.contains(&tool.name) {
@@ -147,7 +157,13 @@ mod tests {
         }
         let ask = |words: &[&str]| {
             let mut out = Vec::new();
-            run(&bots, Some("one"), words, false, &mut out)
+            let from = Caller {
+                bot: bots.get("one").ok(),
+                chat: None,
+                store: None,
+                gh: Vec::new(),
+            };
+            run(&bots, &from, words, false, &mut out)
                 .map(|()| String::from_utf8_lossy(&out).into_owned())
         };
         let added = ask(&["add", "--source", "uvx mcp-server-fetch"]).expect("added");

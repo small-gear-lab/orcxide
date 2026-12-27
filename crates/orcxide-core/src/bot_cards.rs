@@ -1,6 +1,7 @@
-// The line left in the Home Chat when failed looks or tidy-ups turn themselves off follows Orca
-// (https://github.com/stablyai/orca), commit 7873f6ff7:
+// The cards follow Orca (https://github.com/stablyai/orca), commit 7873f6ff7:
 //   src/shared/bots/look-around/bot-look-around-off-note.ts
+//   src/shared/bots/tools/bot-tool-added-card-view.ts
+//   src/renderer/src/components/native-chat/automation-run/NativeChatAutomationSavedRow.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What stands among the messages of a bot's chats and is no part of the conversation.
@@ -32,6 +33,10 @@ pub enum CardKind {
     LookOff { count: u32 },
     /// Failed tidy-ups turned the tidy-up off.
     TidyOff { count: u32, error: String },
+    /// The chat's agent created or edited the automation of this name.
+    Automation { name: String, updated: bool },
+    /// The chat's bot gave the bot in `bot` this tool.
+    Tool { bot: String, name: String },
     /// A kind that a newer orcxide left.
     #[serde(other)]
     Unknown,

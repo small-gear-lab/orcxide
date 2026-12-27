@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bots, ChatResults, Places};
+use orcxide_core::{Bots, CardKind, ChatResults, Places};
 use serde_json::json;
 
 use super::agent::{self, Context};
@@ -1240,6 +1240,10 @@ fn act(
         }
         ["add", name, ref options @ ..] => {
             add_for_bot(store, bots_of_user().as_ref(), here, name, options)?;
+            // A wait is no automation of its own to look after.
+            if let Some(bots) = bots_of_user().filter(|_| !options.contains(&"--once")) {
+                saved_card(&bots, here, name, false);
+            }
             let Some(token) = find(name)?.token else {
                 return Ok(());
             };
@@ -1315,7 +1319,32 @@ fn act(
                 })
                 .map_err(|error| error.to_string())
         }
-        _ => edit::run(store, here, &words, as_json, out),
+        _ => {
+            edit::run(store, here, &words, as_json, out)?;
+            edited_card(store, here, &words);
+            Ok(())
+        }
+    }
+}
+
+/// Say in the chat of a bot that asked for it that an automation was created or edited.
+fn saved_card(bots: &Bots, here: &Path, name: &str, updated: bool) {
+    let name = name.to_owned();
+    bot::card_for_chat(bots, here, CardKind::Automation { name, updated });
+}
+
+/// The same after `edit`, under the name the automation has now.
+fn edited_card(store: &Store, here: &Path, words: &[&str]) {
+    let ["edit", name, ref options @ ..] = *words else {
+        return;
+    };
+    let renamed = options.windows(2).find(|pair| pair[0] == "--name");
+    let name = renamed.map_or(name, |pair| pair[1]);
+    let all = store.automations().unwrap_or_default();
+    if let Some(bots) = bots_of_user()
+        && all.iter().any(|a| a.name == name && a.once.is_none())
+    {
+        saved_card(&bots, here, name, true);
     }
 }
 

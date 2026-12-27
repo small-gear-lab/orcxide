@@ -13552,3 +13552,103 @@ fn a_proposed_bot_is_edited_before_it_is_made_and_takes_its_workspaces_over(
     assert_eq!((offer.created, offer.took), (Some(made.folder), 1));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_chat_shows_what_its_agent_saved_as_it_is_now(cx: &mut TestAppContext) {
+    use orcxide_core::{CardKind, ChatCards};
+    let (view, cx, root) = in_the_home_of_scout("bot-saved-cards", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let automations = crate::automations::Store::new(root.join("config"));
+    view.update(cx, |workbench, _| {
+        workbench.set_automations(crate::automations::Store::new(root.join("config")));
+    });
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let status = status.expect("a chat");
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let home = store.get("scout").expect("bot").home;
+    press("bot-banner", cx);
+    press("new-automation", cx);
+    cx.simulate_input("hook");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.type_automation_prompt("Look", window, cx);
+        });
+    });
+    press("start-4", cx);
+    press("create-automation", cx);
+    let hook = automations.automations().expect("read").remove(0);
+    assert_eq!(hook.on, Some(crate::github::Trigger::Webhook));
+    let mut scheduled = hook;
+    scheduled.name = "morning".to_owned();
+    scheduled.on = None;
+    scheduled.token = None;
+    scheduled.schedule = "0 9 * * 1-5".to_owned();
+    automations
+        .change(|all| {
+            all.push(scheduled);
+            Ok(())
+        })
+        .expect("added");
+    crate::bot_tool_paste::add(&home, "uvx mcp-server-fetch", None, &[], false).expect("added");
+
+    let cards = ChatCards::new(&home);
+    let saved = |name: &str| CardKind::Automation {
+        name: name.to_owned(),
+        updated: false,
+    };
+    cards.add(1, status.clone(), saved("hook")).expect("kept");
+    cards
+        .add(2, status.clone(), saved("morning"))
+        .expect("kept");
+    let tool = CardKind::Tool {
+        bot: "scout".to_owned(),
+        name: "fetch".to_owned(),
+    };
+    cards.add(3, status, tool).expect("kept");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.follow_results(window, cx);
+            let bot = this.bots.list[0].clone();
+            this.open_home_chat(&bot, window, cx);
+            this.toggle_chat(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-webhook-1").is_some(), "its URL");
+    press("card-copy-1", cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert!(copied.is_some_and(|url| url.contains("/hooks/hook?key=")));
+
+    press("card-2", cx);
+    press("card-edit-2", cx);
+    let written = cx.read_entity(&view, |this, cx| {
+        let chat = this.chat.as_ref().expect("a chat");
+        chat.composer.input.read(cx).value().to_string()
+    });
+    assert_eq!(written, "Change “morning” so that ");
+    press("card-switch-2", cx);
+    let paused = |name: &str| {
+        let all = automations.automations().expect("read");
+        all.iter().any(|a| a.name == name && a.paused)
+    };
+    assert!(paused("morning"));
+    automations
+        .change(|all| {
+            all.retain(|a| a.name != "morning");
+            Ok(())
+        })
+        .expect("removed");
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-switch-2").is_none(), "deleted");
+
+    press("card-remove-3", cx);
+    assert_eq!(crate::bot_tools::read(&home).expect("read").len(), 1);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(crate::bot_tools::read(&home).expect("read"), []);
+    assert!(cx.debug_bounds("card-remove-3").is_none(), "removed");
+    let _ = std::fs::remove_dir_all(&root);
+}
