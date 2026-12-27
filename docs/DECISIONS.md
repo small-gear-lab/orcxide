@@ -92,7 +92,7 @@ agent is started with full access, unless `agents.permissions` or its own `permi
 `full-access`). An agent without a flag for the choice is started without one. Where the command or the arguments that
 the user gave already set the permission, those are used and none is added. As in Orca's catalog, Command Code and Muse
 are started with the flag that skips their trust prompt (`--trust`, `--trust-workspace`), and Claude Code on an SSH
-host that signs in as root is started without `--dangerously-skip-permissions`, which it refuses there.
+host that signs in as root is started without `--dangerously-skip-permissions`, which it refuses there. The same is done on this computer when orcxide runs as root, as in Orca.
 
 ## D10: the files of the agents are written only for their status hooks
 

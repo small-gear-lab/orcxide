@@ -469,11 +469,70 @@ pub fn terminal_command(
     if let Some(prompt) = &launch.prompt {
         add_prompt(launch.id, &mut arguments, prompt);
     }
+    let root = rustix::process::geteuid().is_root();
+    let sandbox = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    let (command, arguments) = without_root_bypass(launch, arguments, root, sandbox);
     SpawnOptions {
         environment: Vec::new(),
-        command: Some(("env".to_owned(), arguments)),
+        command: Some((command, arguments)),
         working_directory: directory,
     }
+}
+
+/// What Claude Code is started with: the words of `env`, and the program that runs them.
+///
+/// Claude Code refuses its bypass as root, so that, as in Orca, it is started without it there and the terminal says
+/// why. Not where a sandbox is declared, nor where the bypass is asked for in another way too.
+fn without_root_bypass(
+    launch: &Launch,
+    mut arguments: Vec<String>,
+    root: bool,
+    sandbox: impl Fn(&str) -> bool,
+) -> (String, Vec<String>) {
+    const BYPASS: &str = "--dangerously-skip-permissions";
+    let declared = ["IS_SANDBOX", "CLAUDE_CODE_BUBBLEWRAP"]
+        .into_iter()
+        .any(|name| {
+            let given = launch
+                .environment
+                .iter()
+                .any(|(n, v)| n == name && !v.is_empty());
+            given || sandbox(name)
+        });
+    // What is after `--` is what the agent is asked.
+    let end = arguments
+        .iter()
+        .position(|a| a == "--")
+        .unwrap_or(arguments.len());
+    let options = &arguments[..end];
+    let otherwise = options.iter().enumerate().any(|(i, a)| {
+        a == "--allow-dangerously-skip-permissions"
+            || a == "--permission-mode=bypassPermissions"
+            || (a == "--permission-mode"
+                && options
+                    .get(i + 1)
+                    .is_some_and(|next| next == "bypassPermissions"))
+    });
+    let asked = options.iter().any(|a| a == BYPASS);
+    if launch.id != Some("claude") || !root || declared || otherwise || !asked {
+        return ("env".to_owned(), arguments);
+    }
+    let mut at = 0;
+    arguments.retain(|argument| {
+        at += 1;
+        at > end || argument != BYPASS
+    });
+    let notice = "[orcxide] Claude won't use Full access while it runs as root, so orcxide started it without \
+                  --dangerously-skip-permissions, under Claude's own permission default. To stop this notice, choose \
+                  another permission for Claude in Settings > Agents.";
+    let said = [
+        "-c",
+        "printf '%s\\n' \"$1\"; shift; exec env \"$@\"",
+        "sh",
+        notice,
+    ];
+    let words = said.into_iter().map(str::to_owned).chain(arguments);
+    ("sh".to_owned(), words.collect())
 }
 
 /// The servers of `launch` that `agent`, started in `directory`, gets.
@@ -773,5 +832,50 @@ mod tests {
         assert!(pi.contains("--extension\n"), "{pi}");
         assert!(!started("aider", &new).contains("example.com"));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn claude_is_not_given_its_bypass_as_root() {
+        let claude = AGENTS.iter().find(|a| a.id == "claude").expect("claude");
+        let mut launch = super::Launch {
+            directory: None,
+            id: Some("claude"),
+            key: Some("claude".to_owned()),
+            name: claude.name.to_owned(),
+            program: "claude".into(),
+            arguments: Vec::new(),
+            head: 0,
+            environment: Vec::new(),
+            mcp_servers: Vec::new(),
+            prompt: None,
+            host: None,
+        };
+        let words = || {
+            [
+                "A=1",
+                "claude",
+                "--dangerously-skip-permissions",
+                "--",
+                "--dangerously-skip-permissions",
+            ]
+            .map(str::to_owned)
+            .to_vec()
+        };
+        let started = |launch: &super::Launch, root, sandbox: bool| {
+            super::without_root_bypass(launch, words(), root, |_| sandbox)
+        };
+        let (program, arguments) = started(&launch, true, false);
+        assert_eq!(program, "sh");
+        assert_eq!(
+            arguments[arguments.len() - 4..],
+            ["A=1", "claude", "--", "--dangerously-skip-permissions"]
+        );
+        assert!(arguments[3].contains("runs as root"), "{arguments:?}");
+        assert_eq!(started(&launch, false, false), ("env".to_owned(), words()));
+        assert_eq!(started(&launch, true, true), ("env".to_owned(), words()));
+        launch
+            .environment
+            .push(("IS_SANDBOX".to_owned(), "1".to_owned()));
+        assert_eq!(started(&launch, true, false), ("env".to_owned(), words()));
     }
 }

@@ -347,6 +347,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // The shell that says why an agent is started otherwise, and starts it.
+        "printf '%s",
         // What a page is told of a phone.
         "Google Chrome",
         "Mozilla/5.0",
