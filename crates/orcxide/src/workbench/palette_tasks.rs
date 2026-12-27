@@ -526,6 +526,7 @@ mod tests {
                     worktrees: Vec::new(),
                     details: std::collections::BTreeMap::new(),
                     problem: None,
+                    task_folders: std::collections::BTreeMap::default(),
                 }];
             });
         });

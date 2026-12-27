@@ -3,7 +3,7 @@ use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::thread;
 
-use orcxide_core::{Details, Project, ProjectGroup, Repository, RepositorySettings};
+use orcxide_core::{Details, Project, ProjectGroup, ProjectMember, Repository, RepositorySettings};
 use orcxide_protocol::{
     ClientMessage, Frame, RuntimeDirectory, ServerMessage, VERSION, read_frame, write_frame,
 };
@@ -57,6 +57,7 @@ fn project(details: Details, settings: RepositorySettings) -> Project {
         worktrees: Vec::new(),
         details: BTreeMap::from([(PathBuf::from("/child"), details)]),
         problem: None,
+        task_folders: BTreeMap::new(),
     }
 }
 
@@ -100,6 +101,36 @@ fn an_older_daemon_that_drops_the_parent_and_the_group_is_told_of() {
     let (client, root) = daemon("older", vec![forgetting]);
     assert_eq!(set_parent(&client), Err(tr(FORGOTTEN).to_owned()));
     assert_eq!(set_group(&client), Err(tr(FORGOTTEN).to_owned()));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn set_members(client: &Client) -> Result<PathBuf, String> {
+    client.change(|request| ClientMessage::ConfigureRepository {
+        request,
+        repository: PathBuf::from("/repo"),
+        name: "repo".to_owned(),
+        settings: with_members(),
+    })
+}
+
+fn with_members() -> RepositorySettings {
+    RepositorySettings {
+        members: vec![ProjectMember {
+            path: PathBuf::from("/other"),
+            ..ProjectMember::default()
+        }],
+        ..RepositorySettings::default()
+    }
+}
+
+#[test]
+fn an_older_daemon_that_drops_the_members_is_told_of() {
+    let forgetting = project(Details::default(), RepositorySettings::default());
+    let (client, root) = daemon("members-older", vec![forgetting]);
+    assert_eq!(set_members(&client), Err(tr(FORGOTTEN).to_owned()));
+    let _ = std::fs::remove_dir_all(root);
+    let (client, root) = daemon("members", vec![project(Details::default(), with_members())]);
+    assert_eq!(set_members(&client), Ok(PathBuf::from("/repo")));
     let _ = std::fs::remove_dir_all(root);
 }
 

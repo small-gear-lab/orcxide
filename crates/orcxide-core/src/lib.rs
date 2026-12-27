@@ -83,6 +83,7 @@ mod state;
 pub mod statuses;
 mod symbols;
 mod sync;
+mod task_folder;
 pub mod templates;
 pub mod text_encoding;
 mod threads;
@@ -250,6 +251,10 @@ pub use symbols::{Symbol, symbols};
 pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,
     rebase_plan, sync,
+};
+pub use task_folder::{
+    MANIFEST, MemberCheckout, ProjectMember, TaskFolder, TaskFolders,
+    remove::losses as member_losses,
 };
 pub use threads::{SavedThread, SeenThread, THREAD_DONE_AFTER, ThreadPlace, Threads};
 pub use usage::{

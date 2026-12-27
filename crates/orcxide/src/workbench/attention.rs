@@ -602,6 +602,7 @@ mod tests {
             worktrees: vec![worktree("/nowhere/main"), worktree("/nowhere/other")],
             details: std::collections::BTreeMap::new(),
             problem: None,
+            task_folders: std::collections::BTreeMap::default(),
         };
         cx.update(|_, cx| {
             view.update(cx, |this, cx| {

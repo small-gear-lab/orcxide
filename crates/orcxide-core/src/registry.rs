@@ -15,6 +15,7 @@ use crate::git::Error;
 use crate::project_icon::ProjectIcon;
 use crate::secrets::{ProjectSecret, secret_name_is_allowed};
 use crate::sparse::SparsePreset;
+use crate::task_folder::{ProjectMember, TaskFolder, TaskFolders};
 use crate::worktree;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -73,6 +74,8 @@ pub struct RepositorySettings {
     pub group: Option<ProjectGroup>,
     /// What was said about the worktrees that were made outside orcxide.
     pub outside: Box<OutsideWorktrees>,
+    /// The other repositories and folders of a project that has several.
+    pub members: Vec<ProjectMember>,
 }
 
 /// What the user said about the worktrees of a project that were made outside orcxide.
@@ -138,8 +141,35 @@ impl RepositorySettings {
             hidden_at: if self.hidden { self.hidden_at } else { 0 },
             group: self.group,
             outside: self.outside,
+            members: tidied_members(self.members),
         }
     }
+}
+
+/// One of each path, with a name, and nothing that git could take for an option.
+fn tidied_members(members: Vec<ProjectMember>) -> Vec<ProjectMember> {
+    let mut paths = BTreeSet::new();
+    let text = |value: Option<String>| {
+        value
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty() && !v.starts_with('-') && !v.contains('\0'))
+    };
+    members
+        .into_iter()
+        .filter(|m| m.path.is_absolute() && paths.insert(m.path.clone()))
+        .map(|mut member| {
+            member.name = member.name.trim().to_owned();
+            if member.name.is_empty() {
+                member.name = member.path.file_name().map_or_else(
+                    || member.path.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                );
+            }
+            member.remote = text(member.remote);
+            member.base = text(member.base);
+            member
+        })
+        .collect()
 }
 
 /// One of each allowed name.
@@ -159,6 +189,9 @@ struct Data {
     /// The workspaces of each folder besides the folder itself.
     #[serde(default)]
     folder_workspaces: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// The workspaces that are task folders, by their paths.
+    #[serde(default)]
+    task_folders: TaskFolders,
 }
 
 #[derive(Debug)]
@@ -261,6 +294,32 @@ impl Registry {
     pub fn remove_folder_workspace(&mut self, folder: &Path, path: &Path) -> Result<(), Error> {
         if let Some(of) = self.data.folder_workspaces.get_mut(folder) {
             of.retain(|kept| kept != path);
+        }
+        self.save()
+    }
+
+    #[must_use]
+    pub const fn task_folders(&self) -> &TaskFolders {
+        &self.data.task_folders
+    }
+
+    /// Keep what a task folder is made of, under the workspace it is; `None` forgets it.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn set_task_folder(
+        &mut self,
+        workspace: &Path,
+        folder: Option<TaskFolder>,
+    ) -> Result<(), Error> {
+        match folder {
+            Some(folder) => {
+                self.data.task_folders.insert(workspace.to_owned(), folder);
+            }
+            None => {
+                self.data.task_folders.remove(workspace);
+            }
         }
         self.save()
     }
@@ -374,6 +433,10 @@ impl Registry {
     pub fn forget(&mut self, path: &Path) -> Result<(), Error> {
         self.data.repositories.retain(|r| r.path != path);
         self.data.folder_workspaces.remove(path);
+        // What is on disk stays; without the project it is not one workspace any more.
+        self.data
+            .task_folders
+            .retain(|_, folder| folder.project != path);
         self.save()
     }
 

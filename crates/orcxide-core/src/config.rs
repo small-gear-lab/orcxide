@@ -30,6 +30,8 @@ pub struct RepositoryConfig {
     pub resume: Option<String>,
     pub tabs: Vec<DefaultTab>,
     pub shared_directories: Vec<String>,
+    /// Files that are copied into the new worktrees of a task folder.
+    pub include: Vec<String>,
 }
 
 fn read(path: &Path) -> Result<Option<String>, Error> {
@@ -94,7 +96,13 @@ impl RepositoryConfig {
         .iter()
         .filter_map(|entry| text(Some(entry)))
         .collect();
+        let include = list(root.get("worktree").and_then(|w| w.get("include")))
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|entry| text(Some(entry)))
+            .collect();
         Ok(Self {
+            include,
             setup: text(scripts.and_then(|s| s.get("setup"))),
             archive: text(scripts.and_then(|s| s.get("archive"))),
             suspend: text(scripts.and_then(|s| s.get("suspend"))),

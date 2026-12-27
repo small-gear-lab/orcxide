@@ -2798,6 +2798,7 @@ fn a_workspace_of_a_project_is_trusted_before_claude_starts_there(cx: &mut TestA
                 worktrees: Vec::new(),
                 details: std::collections::BTreeMap::new(),
                 problem: None,
+                task_folders: std::collections::BTreeMap::default(),
             }];
             let mut launch = workbench.launches().remove(0);
             launch.directory = Some(work.clone());
@@ -12593,6 +12594,7 @@ fn a_bot_is_granted_the_secrets_of_its_project_one_by_one(cx: &mut TestAppContex
                 worktrees: Vec::new(),
                 details: std::collections::BTreeMap::new(),
                 problem: None,
+                task_folders: std::collections::BTreeMap::default(),
             });
             workbench.open_bot_settings("scout", window, cx);
             workbench.set_of_bot(|bot| bot.project = Some(repository.path.clone()), cx);

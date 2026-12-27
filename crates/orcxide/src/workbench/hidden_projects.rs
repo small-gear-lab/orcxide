@@ -300,6 +300,7 @@ mod tests {
             worktrees: Vec::new(),
             details: BTreeMap::new(),
             problem: None,
+            task_folders: std::collections::BTreeMap::default(),
         };
         let all = [
             project("app", "/a/one/app"),

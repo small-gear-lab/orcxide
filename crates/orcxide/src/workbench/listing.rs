@@ -735,6 +735,7 @@ mod tests {
                 .map(|(branch, details)| (path(branch), details.clone()))
                 .collect::<BTreeMap<_, _>>(),
             problem: None,
+            task_folders: std::collections::BTreeMap::default(),
         }
     }
 

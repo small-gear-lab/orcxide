@@ -1,5 +1,6 @@
 //! The worktrees of a repository.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -221,6 +222,12 @@ pub struct NewWorktree {
     /// The workspace directory of the user; the one of orcxide when absent.
     #[serde(default)]
     pub directory: Option<PathBuf>,
+    /// Of a project with several repositories: those that are to be in the workspace, all when absent.
+    #[serde(default)]
+    pub members: Option<Vec<PathBuf>>,
+    /// The bases that were chosen for some of them.
+    #[serde(default)]
+    pub member_bases: BTreeMap<PathBuf, String>,
 }
 
 /// The name of the work as it can be part of a branch and a directory.
@@ -271,6 +278,22 @@ pub fn create_in(
     let branch = add(&Local, repository, wanted, &path)?;
     // The worktree is made; what could not be carried into it does not undo that.
     for problem in crate::config::carry_over(repository, &path) {
+        eprintln!("orcxide: {problem}");
+    }
+    of_branch(&Local, repository, &branch)
+}
+
+/// As [`create_in`], at `path` itself.
+///
+/// # Errors
+///
+/// As [`create`].
+pub fn create_at(repository: &Path, wanted: &NewWorktree, path: &Path) -> Result<Worktree, Error> {
+    if path.exists() {
+        return Err(Error::Invalid(format!("{} exists already", path.display())));
+    }
+    let branch = add(&Local, repository, wanted, path)?;
+    for problem in crate::config::carry_over(repository, path) {
         eprintln!("orcxide: {problem}");
     }
     of_branch(&Local, repository, &branch)

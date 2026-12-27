@@ -43,24 +43,31 @@ pub const FORGOTTEN: &str = "The daemon that is running is older than this progr
 enum Wanted {
     Parent(PathBuf, PathBuf),
     Group(PathBuf, ProjectGroup),
+    Members(PathBuf),
 }
 
 impl Wanted {
-    fn of(message: &ClientMessage) -> Option<Self> {
+    fn of(message: &ClientMessage) -> Vec<Self> {
         match message {
             ClientMessage::SetDetails { path, details, .. } => {
-                let parent = details.parent.clone()?;
-                Some(Self::Parent(path.clone(), parent))
+                let parent = details.parent.clone();
+                parent
+                    .map(|parent| Self::Parent(path.clone(), parent))
+                    .into_iter()
+                    .collect()
             }
             ClientMessage::ConfigureRepository {
                 repository,
                 settings,
                 ..
             } => {
-                let group = settings.group.clone()?;
-                Some(Self::Group(repository.clone(), group))
+                let group = settings.group.clone();
+                let group = group.map(|group| Self::Group(repository.clone(), group));
+                let members =
+                    (!settings.members.is_empty()).then(|| Self::Members(repository.clone()));
+                group.into_iter().chain(members).collect()
             }
-            _ => None,
+            _ => Vec::new(),
         }
     }
 
@@ -73,6 +80,10 @@ impl Wanted {
             Self::Group(repository, group) => projects.iter().any(|project| {
                 project.repository.path == *repository
                     && project.repository.settings.group.as_ref() == Some(group)
+            }),
+            Self::Members(repository) => projects.iter().any(|project| {
+                project.repository.path == *repository
+                    && !project.repository.settings.members.is_empty()
             }),
         }
     }
@@ -322,7 +333,7 @@ impl Client {
 
     /// Ask for a change to the repositories, and say what it was about.
     pub fn change(&self, message: impl FnOnce(u64) -> ClientMessage) -> Result<PathBuf, String> {
-        let mut wanted = None;
+        let mut wanted = Vec::new();
         let path = self
             .ask(CHANGE, Pending::Change, |request| {
                 let message = message(request);
@@ -331,10 +342,11 @@ impl Client {
             })
             .map_err(|error| error.to_string())??;
         // A daemon that is older than a field reads the message without it and says that all went well.
-        if let Some(wanted) = wanted
-            && !wanted.kept(&self.projects().map_err(|error| error.to_string())?)
-        {
-            return Err(tr(FORGOTTEN).to_owned());
+        if !wanted.is_empty() {
+            let projects = self.projects().map_err(|error| error.to_string())?;
+            if !wanted.iter().all(|wanted| wanted.kept(&projects)) {
+                return Err(tr(FORGOTTEN).to_owned());
+            }
         }
         Ok(path)
     }

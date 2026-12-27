@@ -13,6 +13,7 @@ use crate::hooks::{self, Hooks, Trust};
 use crate::registry::{Registry, Repository, RepositorySettings};
 use crate::review_notes::ReviewNotes;
 use crate::secrets::{ProjectSecret, SecretCache, SecretSource, SecretTools, secret_environment};
+use crate::task_folder::{self, TaskFolders, create, remove};
 use crate::worktree::{self, NewWorktree, Removal, Removed, Worktree};
 
 /// Asks a new terminal for the variables of the project at its value, as the chat of a bot bound to it does.
@@ -72,6 +73,9 @@ pub struct Project {
     pub details: BTreeMap<PathBuf, Details>,
     /// Why the worktrees could not be listed.
     pub problem: Option<String>,
+    /// Of those worktrees that are task folders: what else they are made of.
+    #[serde(default)]
+    pub task_folders: TaskFolders,
 }
 
 /// A folder is its own one checkout.
@@ -148,15 +152,22 @@ impl Projects {
     #[must_use]
     pub fn environment(&self, directory: &Path) -> Vec<(String, String)> {
         let repositories = self.registry().repositories().to_vec();
+        let folders = self.registry().task_folders().clone();
         let held = repositories
             .iter()
             .filter(|r| !r.settings.env.is_empty() || !r.settings.secrets.is_empty())
             .flat_map(|repository| {
                 let worktrees = self.worktrees_of(repository).unwrap_or_default();
+                // What runs at the root of a task folder works in its project.
+                let folders = &folders;
                 worktrees
                     .into_iter()
-                    .filter(|worktree| directory.starts_with(&worktree.path))
-                    .map(move |worktree| (worktree.path, repository))
+                    .flat_map(move |worktree| {
+                        let root = folders.get(&worktree.path).map(|f| f.root.clone());
+                        [Some(worktree.path), root].into_iter().flatten()
+                    })
+                    .filter(|path| directory.starts_with(path))
+                    .map(move |path| (path, repository))
             })
             // A worktree can be inside another checkout.
             .max_by_key(|(path, _)| path.components().count());
@@ -209,13 +220,21 @@ impl Projects {
     #[must_use]
     pub fn list(&self) -> Vec<Project> {
         let repositories = self.registry().repositories().to_vec();
+        let folders = self.registry().task_folders().clone();
+        let companions = task_folder::companions(&folders);
         repositories
             .into_iter()
             .map(|repository| {
-                let (worktrees, problem) = match self.worktrees_of(&repository) {
+                let (mut worktrees, problem) = match self.worktrees_of(&repository) {
                     Ok(worktrees) => (worktrees, None),
                     Err(error) => (Vec::new(), Some(error.to_string())),
                 };
+                // A checkout in a task folder is part of that workspace, not one of its own.
+                worktrees.retain(|w| !companions.contains(w.path.as_path()));
+                let task_folders = worktrees
+                    .iter()
+                    .filter_map(|w| Some((w.path.clone(), folders.get(&w.path)?.clone())))
+                    .collect();
                 let registry = self.registry();
                 let details = worktrees
                     .iter()
@@ -226,6 +245,7 @@ impl Projects {
                     worktrees,
                     details,
                     problem,
+                    task_folders,
                 }
             })
             .collect()
@@ -284,6 +304,14 @@ impl Projects {
     /// As [`worktree::create`].
     pub fn create(&self, repository: &Path, wanted: &NewWorktree) -> Result<Worktree, Error> {
         let settings = self.registry().settings(repository);
+        let listed = self.registry().repositories().to_vec();
+        let plan = match listed.iter().find(|r| r.path == repository) {
+            Some(project) => task_folder::plan(project, &listed, wanted.members.as_deref())?,
+            None => None,
+        };
+        if let Some(plan) = plan {
+            return self.create_task_folder(repository, &settings, &plan, wanted);
+        }
         if self.is_folder(repository) {
             let root = settings.location.map(|location| repository.join(location));
             let root = root.or_else(|| wanted.directory.clone().filter(|d| d.is_absolute()));
@@ -313,6 +341,42 @@ impl Projects {
         // A workspace that was there before may have had children, which are not this one's.
         self.registry().detach_children(&made.path)?;
         Ok(made)
+    }
+
+    fn create_task_folder(
+        &self,
+        repository: &Path,
+        settings: &RepositorySettings,
+        plan: &task_folder::Plan,
+        wanted: &NewWorktree,
+    ) -> Result<Worktree, Error> {
+        let location = settings.location.as_ref().map(|l| repository.join(l));
+        let shared = wanted.directory.clone();
+        // Where an ordinary workspace of it would be.
+        let directory = location.unwrap_or_else(|| {
+            let name = repository.file_name().unwrap_or_default();
+            match shared {
+                Some(shared) if shared.is_relative() && !plan.anchor.folder => {
+                    repository.join(shared)
+                }
+                Some(shared) if shared.is_absolute() => shared.join(name),
+                _ => self.root.join(name),
+            }
+        });
+        let (worktree, folder) = if plan.anchor.folder {
+            let (path, folder) = create::of_folder(repository, plan, wanted, &directory)?;
+            self.registry()
+                .add_folder_workspace(repository, path.clone())?;
+            (folder_workspaces::listed(path), folder)
+        } else {
+            let root = directory.join(crate::worktree::slug(&wanted.name));
+            create::beside_project(repository, plan, wanted, &root)?
+        };
+        let mut registry = self.registry();
+        registry.detach_children(&worktree.path)?;
+        registry.set_task_folder(&worktree.path, Some(folder))?;
+        drop(registry);
+        Ok(worktree)
     }
 
     /// The commands for a worktree, and whether the user accepted them.
@@ -366,14 +430,48 @@ impl Projects {
         Ok(Removed::BranchKept(None))
     }
 
+    /// Remove what is beside the workspace of a task folder, and keep what is left for another try.
+    fn remove_beside(
+        &self,
+        folder: &task_folder::TaskFolder,
+        path: &Path,
+        how: Removal,
+    ) -> Result<(), Error> {
+        let result = remove::beside(folder, path, how);
+        let mut left = folder.clone();
+        match &result {
+            Ok(()) => left.members.retain(|member| member.checkout == path),
+            Err((remaining, _)) => left.members.clone_from(remaining),
+        }
+        self.registry().set_task_folder(path, Some(left))?;
+        result.map_err(|(_, error)| error)
+    }
+
     /// Run the archive script, then remove. The primary checkout stays.
     ///
     /// # Errors
     ///
     /// When the script is not accepted or fails (unless the removal is forced), or as [`worktree::remove`].
     pub fn remove(&self, repository: &Path, path: &Path, how: Removal) -> Result<Removed, Error> {
+        let folders = self.registry().task_folders().clone();
+        if task_folder::companions(&folders).contains(path) {
+            return Err(Error::Invalid(
+                "this checkout is part of a task folder; remove that workspace".to_owned(),
+            ));
+        }
+        let folder = folders.get(path).filter(|f| f.project == repository);
         if self.is_folder(repository) {
+            if let Some(folder) = folder {
+                remove::check(folder, path, how)?;
+                self.remove_beside(folder, path, how)?;
+                remove::finish(folder);
+                self.registry().set_task_folder(path, None)?;
+            }
             return self.remove_folder_workspace(repository, path);
+        }
+        if let Some(folder) = folder {
+            // Before the archive script, which may take apart what a refused removal should leave.
+            remove::check(folder, path, how)?;
         }
         let worktrees = worktree::list(repository)?;
         // Only for what will be removed.
@@ -404,7 +502,14 @@ impl Projects {
                 }
             }
         }
+        if let Some(folder) = folder {
+            self.remove_beside(folder, path, how)?;
+        }
         let removed = worktree::remove(repository, path, how)?;
+        if let Some(folder) = folder {
+            remove::finish(folder);
+            self.registry().set_task_folder(path, None)?;
+        }
         // A new worktree at the same place is other work.
         {
             let mut registry = self.registry();
