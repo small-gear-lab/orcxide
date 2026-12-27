@@ -6,6 +6,9 @@
 //! `src/renderer/src/components/sidebar/SidebarSectionMenus.tsx`.
 //! Copyright (c) 2026 Lovecast Inc. MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeSet;
+
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
@@ -18,6 +21,7 @@ use crate::i18n::tr;
 pub(super) enum Section {
     Projects,
     Bots,
+    Threads,
 }
 
 impl Section {
@@ -25,6 +29,7 @@ impl Section {
         match self {
             Self::Projects => "Projects",
             Self::Bots => "Bots",
+            Self::Threads => "Threads",
         }
     }
 }
@@ -34,14 +39,17 @@ impl Section {
 pub(super) struct Listed {
     pub(super) projects: bool,
     pub(super) bots: bool,
+    pub(super) threads: bool,
 }
 
-/// Projects stays when there is nothing else to show, as when the bots are turned off.
-const fn listed(hide_projects: bool, hide_bots: bool, bots_enabled: bool) -> Listed {
-    let bots = bots_enabled && !hide_bots;
+/// Projects stays when there is nothing else to show, as when the bots are turned off. Threads are listed only once
+/// asked for.
+fn listed(hidden: &BTreeSet<Section>, bots_enabled: bool, threads: bool) -> Listed {
+    let bots = bots_enabled && !hidden.contains(&Section::Bots);
     Listed {
-        projects: !hide_projects || !bots,
+        projects: !hidden.contains(&Section::Projects) || (!bots && !threads),
         bots,
+        threads,
     }
 }
 
@@ -50,14 +58,10 @@ impl Workbench {
     pub(super) fn sections(&self) -> Listed {
         let enabled = self.bots.shown().is_some();
         if self.is_secondary() {
-            return listed(false, false, enabled);
+            return listed(&BTreeSet::new(), enabled, false);
         }
-        let hidden = &self.kept.view.hidden_sections;
-        listed(
-            hidden.contains(&Section::Projects),
-            hidden.contains(&Section::Bots),
-            enabled,
-        )
+        let view = &self.kept.view;
+        listed(&view.hidden_sections, enabled, view.show_threads)
     }
 
     /// Show or hide a section. The only one that is listed stays.
@@ -67,7 +71,9 @@ impl Workbench {
         }
         self.arrange_window(
             |view| {
-                if shown {
+                if section == Section::Threads {
+                    view.show_threads = shown;
+                } else if shown {
                     view.hidden_sections.remove(&section);
                 } else {
                     view.hidden_sections.insert(section);
@@ -75,13 +81,15 @@ impl Workbench {
             },
             cx,
         );
+        self.note_threads(cx);
     }
 
     fn hideable(&self, section: Section) -> bool {
         let listed = self.sections();
         match section {
-            Section::Projects => listed.bots,
-            Section::Bots => listed.projects,
+            Section::Projects => listed.bots || listed.threads,
+            Section::Bots => listed.projects || listed.threads,
+            Section::Threads => listed.projects || listed.bots,
         }
     }
 
@@ -89,11 +97,12 @@ impl Workbench {
     fn section_item(&self, workbench: &WeakEntity<Self>, section: Section) -> PopupMenuItem {
         let listed = self.sections();
         let (shown, disabled) = match section {
-            Section::Projects => (listed.projects, listed.projects && !listed.bots),
+            Section::Projects => (listed.projects, listed.projects && !self.hideable(section)),
             Section::Bots => (
                 listed.bots,
-                self.bots.shown().is_none() || (listed.bots && !listed.projects),
+                self.bots.shown().is_none() || (listed.bots && !self.hideable(section)),
             ),
+            Section::Threads => (listed.threads, listed.threads && !self.hideable(section)),
         };
         let label = if section == Section::Bots && self.bots.shown().is_none() {
             tr("Bots are turned off.")
@@ -101,8 +110,19 @@ impl Workbench {
             tr(section.name())
         };
         let workbench = workbench.clone();
-        PopupMenuItem::new(label)
-            .checked(shown)
+        let item = if section == Section::Threads {
+            PopupMenuItem::element(move |_, cx| {
+                div().flex().items_center().gap_2().child(label).child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("Experimental")),
+                )
+            })
+        } else {
+            PopupMenuItem::new(label)
+        };
+        item.checked(shown)
             .disabled(disabled)
             .on_click(move |_, _, cx| {
                 let _ = workbench.update(cx, |this, cx| this.show_section(section, !shown, cx));
@@ -132,6 +152,7 @@ impl Workbench {
                 menu.label(tr("Sidebar sections"))
                     .item(this.section_item(&of, Section::Projects))
                     .item(this.section_item(&of, Section::Bots))
+                    .item(this.section_item(&of, Section::Threads))
             })
     }
 
@@ -164,15 +185,27 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     // Not all of `super`, which has the `test` macro of GPUI.
-    use super::{Listed, listed};
+    use super::{Listed, Section, listed};
 
     #[test]
     fn projects_stays_when_nothing_else_is_listed() {
-        let both = |projects, bots| Listed { projects, bots };
-        assert_eq!(listed(false, false, true), both(true, true));
-        assert_eq!(listed(true, false, true), both(false, true));
-        assert_eq!(listed(false, true, true), both(true, false));
-        assert_eq!(listed(true, true, true), both(true, false));
-        assert_eq!(listed(true, false, false), both(true, false));
+        let shown = |projects, bots, threads| Listed {
+            projects,
+            bots,
+            threads,
+        };
+        let (projects, bots) = (Section::Projects, Section::Bots);
+        let of = |hidden: &[Section], enabled, threads| {
+            listed(&hidden.iter().copied().collect(), enabled, threads)
+        };
+        assert_eq!(of(&[], true, false), shown(true, true, false));
+        assert_eq!(of(&[projects], true, false), shown(false, true, false));
+        assert_eq!(of(&[bots], true, false), shown(true, false, false));
+        assert_eq!(
+            of(&[projects, bots], true, false),
+            shown(true, false, false)
+        );
+        assert_eq!(of(&[projects], false, false), shown(true, false, false));
+        assert_eq!(of(&[projects, bots], true, true), shown(false, false, true));
     }
 }

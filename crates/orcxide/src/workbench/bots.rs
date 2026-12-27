@@ -48,7 +48,7 @@ pub(super) struct Roster {
     pub(super) list: Vec<Bot>,
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
-    folded: bool,
+    pub(super) folded: bool,
     /// The faces on the heading of the folded section.
     pub(super) strip: super::bot_faces::Strip,
     /// The tallest the section was dragged to, in pixels.

@@ -1386,6 +1386,9 @@ impl Workbench {
         };
         self.sidebar
             .follow(self.workspace().path.as_ref(), shown_at);
+        // Without the projects, the threads take what is left of the sidebar.
+        let bots_open = self.sections().bots && !self.bots.folded;
+        let threads_fill = !(projects || bots_open);
         Some(
             div()
                 .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
@@ -1400,6 +1403,7 @@ impl Workbench {
                 // A press anywhere else lets go of the picked rows.
                 .on_mouse_down_out(cx.listener(Self::pressed_outside_sidebar))
                 .on_drag_move(cx.listener(Self::drag_sidebar_width))
+                .on_drag_move(cx.listener(Self::drag_threads_height))
                 .flex_none()
                 .flex()
                 .flex_col()
@@ -1420,7 +1424,13 @@ impl Workbench {
                             .id("sidebar-list")
                             .flex()
                             .flex_col()
-                            .flex_1()
+                            .map(|list| {
+                                if threads_fill && self.sections().threads {
+                                    list.flex_none()
+                                } else {
+                                    list.flex_1()
+                                }
+                            })
                             .min_h_0()
                             .gap_1()
                             .overflow_y_scroll()
@@ -1439,44 +1449,43 @@ impl Workbench {
                 )
                 .children(projects.then(|| self.hidden_notice(cx)).flatten())
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
-                .children(
-                    self.sidebar
-                        .busy
-                        .then(|| div().px_2().child(tr("Working…"))),
-                )
-                .children(
-                    self.sidebar
-                        .problem
-                        .clone()
-                        .map(|problem| div().px_2().child(problem)),
-                )
-                .children(
-                    self.sidebar
-                        .refused
-                        .clone()
-                        .map(|(repository, path, skip)| {
-                            div()
-                                .id("force")
-                                .px_2()
-                                .child(tr("Remove anyway, losing what is not committed"))
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    let how = Removal {
-                                        force: true,
-                                        skip_archive: skip,
-                                        ..Removal::default()
-                                    };
-                                    this.ask_removal(
-                                        repository.clone(),
-                                        path.clone(),
-                                        how,
-                                        window,
-                                        cx,
-                                    );
-                                }))
-                        }),
-                )
+                .children(self.threads_section(threads_fill, cx))
+                .children(self.sidebar_notes(cx).into_iter().flatten())
                 .child(super::view::left_handle(cx)),
         )
+    }
+
+    /// What is under way, what went wrong, and what can be done about a removal that was refused.
+    fn sidebar_notes(&self, cx: &Context<Self>) -> [Option<AnyElement>; 3] {
+        let busy = self
+            .sidebar
+            .busy
+            .then(|| div().px_2().child(tr("Working…")).into_any_element());
+        let problem = self
+            .sidebar
+            .problem
+            .clone()
+            .map(|problem| div().px_2().child(problem).into_any_element());
+        let refused = self
+            .sidebar
+            .refused
+            .clone()
+            .map(|(repository, path, skip)| {
+                div()
+                    .id("force")
+                    .px_2()
+                    .child(tr("Remove anyway, losing what is not committed"))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let how = Removal {
+                            force: true,
+                            skip_archive: skip,
+                            ..Removal::default()
+                        };
+                        this.ask_removal(repository.clone(), path.clone(), how, window, cx);
+                    }))
+                    .into_any_element()
+            });
+        [busy, problem, refused]
     }
 
     /// A folder that is let go over the sidebar becomes a project, one at a time, as in Orca.

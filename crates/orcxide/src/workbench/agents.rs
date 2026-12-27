@@ -739,6 +739,7 @@ impl Workbench {
             self.read_dashboard(cx);
             cx.notify();
         }
+        self.note_threads(cx);
     }
 
     /// Whether an agent of a workspace wanted the user, who has not looked since.

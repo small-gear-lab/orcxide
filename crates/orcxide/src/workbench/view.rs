@@ -50,6 +50,14 @@ pub(super) struct View {
     pub(super) side_closed: bool,
     /// Sections of the sidebar that were hidden.
     pub(super) hidden_sections: BTreeSet<Section>,
+    /// The threads of the agents are listed in the sidebar; off until asked for, as in Orca.
+    pub(super) show_threads: bool,
+    /// The section of the threads is folded to its heading.
+    pub(super) threads_folded: bool,
+    /// How tall that section was dragged to; 0 for the usual.
+    pub(super) threads_height: u16,
+    /// What a row of a thread shows.
+    pub(super) thread_display: super::threads::Display,
     /// The workspaces whose explorer leaves dotfiles out. Every other one lists them.
     pub(super) dotfiles_hidden: BTreeSet<PathBuf>,
     /// The pet was hidden from its menu, while its setting stays on.
@@ -75,6 +83,10 @@ impl Default for View {
             diff_wrap: false,
             side_closed: false,
             hidden_sections: BTreeSet::new(),
+            show_threads: false,
+            threads_folded: false,
+            threads_height: 0,
+            thread_display: super::threads::Display::default(),
             dotfiles_hidden: BTreeSet::new(),
             pet_hidden: false,
             pet_size: 0,
@@ -90,6 +102,8 @@ pub(super) struct Kept {
     pub(super) view: View,
     /// Where it is written; nowhere without this.
     file: Option<PathBuf>,
+    /// The threads of the agents, which the sidebar lists.
+    pub(super) threads: super::threads::ThreadList,
     /// What is typed in files and not saved.
     pub(super) drafts: Drafts,
 }
@@ -157,7 +171,9 @@ impl Workbench {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         self.kept.view = view;
+        self.keep_threads_beside(&file);
         self.kept.file = Some(file);
+        self.note_threads(cx);
         cx.notify();
     }
 

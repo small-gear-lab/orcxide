@@ -1,0 +1,158 @@
+//! The Threads section, in a window with a stand-in for the agent.
+
+use std::path::Path;
+
+use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+
+use super::super::Workbench;
+use super::super::sections::Section;
+use super::super::tests::{click_selector, menu_of, until, workbench};
+
+/// A stand-in for Claude Code that says it has finished its turn.
+const AGENT: &str = "#!/bin/sh\nprintf c-1 > \"$ORCXIDE_STATUS.session\"\nprintf claude > \"$ORCXIDE_STATUS.agent\"\n\
+     printf done > \"$ORCXIDE_STATUS\"\ncat\n:\n";
+
+fn set_up<'a>(
+    root: &Path,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    crate::stand_in::write(bin.join("claude"), AGENT);
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.agent_path = Some(bin.into_os_string());
+            this.status_directory = Some(root.join("status"));
+            this.set_view_file(root.join("view.json"), cx);
+        });
+    });
+    cx.run_until_parked();
+    (view, cx)
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    root
+}
+
+/// Read what the agents say until `done` is so.
+fn heard(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    what: &str,
+    done: impl Fn(&Workbench) -> bool,
+) {
+    until(cx, what, |cx| {
+        cx.update(|window, cx| view.update(cx, |this, cx| this.read_statuses(window, cx)));
+        cx.read_entity(view, |this, _| done(this))
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+}
+
+fn counts(this: &Workbench) -> (usize, usize) {
+    (this.kept.threads.open.len(), this.kept.threads.done.len())
+}
+
+/// Start a thread in Home and wait until its agent has told of itself.
+fn start(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    click_selector("new-thread", cx);
+    heard(view, cx, "listed", |this| {
+        this.kept
+            .threads
+            .open
+            .iter()
+            .any(|row| row.kept && row.pane.is_some())
+    });
+}
+
+#[gpui_kit::test]
+fn a_thread_is_started_moved_to_done_reopened_and_deleted(cx: &mut TestAppContext) {
+    let root = scratch("threads");
+    let (view, cx) = set_up(&root, cx);
+    assert!(cx.debug_bounds("threads-heading").is_none(), "off at first");
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| this.show_section(Section::Threads, true, cx));
+    });
+    start(&view, cx);
+    assert!(root.join("threads/home").is_dir());
+    assert!(cx.debug_bounds("thread-0").is_some());
+
+    menu_of("thread-0", "down enter", cx);
+    heard(&view, cx, "done", |this| counts(this) == (0, 1));
+    assert!(cx.debug_bounds("thread-done-row-0").is_none(), "folded");
+    click_selector("threads-done", cx);
+    cx.run_until_parked();
+    menu_of("thread-done-row-0", "down enter", cx);
+    heard(&view, cx, "reopened", |this| counts(this) == (1, 0));
+    let kept = std::fs::read_to_string(root.join("threads.json")).expect("written");
+    assert!(kept.contains("\"c-1\""), "{kept}");
+
+    menu_of("thread-0", "down", cx);
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let said = cx
+        .read_entity(&view, |this, _| this.asked())
+        .expect("asked");
+    assert!(
+        said.contains("This closes the pane, stops any running agent"),
+        "{said}"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(cx.read_entity(&view, |this, _| counts(this)), (1, 0));
+
+    menu_of("thread-0", "down", cx);
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("delete-thread", cx);
+    heard(&view, cx, "deleted", |this| counts(this) == (0, 0));
+    // A shell takes the place of the last terminal, so that the window stays.
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.workspace().tabs.len(), 1);
+        assert_eq!(this.workspace().tabs[0].agent, None);
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_thread_whose_terminal_is_closed_stays_until_it_is_deleted(cx: &mut TestAppContext) {
+    let root = scratch("threads-closed");
+    let (view, cx) = set_up(&root, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| this.show_section(Section::Threads, true, cx));
+    });
+    start(&view, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.open_shell_tab(window, cx);
+            let pane = this.kept.threads.open[0].pane.expect("open");
+            this.close_panes(&[pane], window, cx);
+        });
+    });
+    heard(&view, cx, "closed", |this| {
+        this.kept.threads.open.iter().any(|row| row.pane.is_none())
+    });
+    menu_of("thread-0", "down", cx);
+    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let said = cx
+        .read_entity(&view, |this, _| this.asked())
+        .expect("asked");
+    assert!(
+        said.contains("This removes the thread from the sidebar."),
+        "{said}"
+    );
+    cx.refresh().expect("drawn");
+    click_selector("delete-thread", cx);
+    heard(&view, cx, "deleted", |this| counts(this) == (0, 0));
+    let _ = std::fs::remove_dir_all(&root);
+}

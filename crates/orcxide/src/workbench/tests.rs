@@ -4344,7 +4344,7 @@ fn the_repositories_under_a_folder_are_added_at_once(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-fn click_selector(selector: &'static str, cx: &mut VisualTestContext) {
+pub(super) fn click_selector(selector: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(selector).expect("shown").center();
     cx.simulate_click(at, gpui_kit::Modifiers::default());
 }
@@ -5728,7 +5728,7 @@ fn wait_for_rows(view: &Entity<Workbench>, cx: &mut VisualTestContext, rows: usi
 }
 
 /// Right-click the element marked `selector`, and press `keys` in its menu.
-fn menu_of(selector: &'static str, keys: &str, cx: &mut VisualTestContext) {
+pub(super) fn menu_of(selector: &'static str, keys: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     let at = cx.debug_bounds(selector);
     let at = at
@@ -10162,7 +10162,7 @@ pub(super) fn with_project<'a>(
 }
 
 /// Wait, with what happens on other threads, until `done`.
-fn until(
+pub(super) fn until(
     cx: &mut VisualTestContext,
     what: &str,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,

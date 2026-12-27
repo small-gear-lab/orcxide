@@ -715,10 +715,23 @@ says it made it: the list is read back, and the user is told to end that daemon.
 ## Sections of the sidebar (#634)
 
 As in Orca, "Hide this section" on a right click of a heading and "Customize sidebar" in the menus of the sections hide
-or show Projects and Bots; the only one listed cannot be hidden, and Projects is listed when bots are turned off. The
-choice is kept with the arrangement of the window, and a window beside the main one ignores it. Other than Orca, the
-workspaces of bots are not listed under Projects while Bots is hidden (orcxide keeps their homes apart from projects),
-and there are no "Sidebar settings", no order of the sections and no dragging of them.
+or show Projects, Bots and Threads; the only one listed cannot be hidden, and Projects is listed when neither of the
+others can be. The choice is kept with the arrangement of the window, and a window beside the main one ignores it.
+Other than Orca, the workspaces of bots are not listed under Projects while Bots is hidden (orcxide keeps their homes
+apart from projects), and there are no "Sidebar settings", no order of the sections and no dragging of them (Threads is
+last, which is Orca's default order).
+
+## Threads in the sidebar (#634)
+
+The section is Orca's: off until it is turned on ("Experimental"), at most 35% of the height until it is dragged, with
+"New thread" (in Home, a folder of its own beside the arrangement of the window), "New thread in…", "Thread display",
+"Done" at the bottom, and a thread that was quiet for a week moved there. The history is in `threads.json` beside
+`view.json` and is written only while the section is shown, as Orca's lives in the mounted section; a file that cannot be
+read is not written over. A thread is a conversation in a terminal that is no bot's and no worker's. Deleting asks
+first and keeps the saved session and the files.
+
+Other than Orca, the agent icon of a row is the letters of the agent (Orca's icons are not ours to ship), there is no
+moving through the list with the arrow keys, and a closed thread of a workspace on an SSH host is not listed.
 
 ## Adding a folder (#310)
 

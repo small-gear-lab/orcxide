@@ -125,6 +125,8 @@ pub(super) enum Target {
     AskWorktree(PathBuf),
     /// The workspace that the one asked about is nested under.
     Parent(PathBuf),
+    /// Where a new thread is started; Home without a path.
+    ThreadPlace(Option<PathBuf>),
     Remove {
         repository: PathBuf,
         path: PathBuf,
@@ -141,6 +143,8 @@ pub(super) enum Kind {
     Create,
     /// The parent of a workspace.
     Parent,
+    /// The workspaces a new thread can be started in.
+    ThreadPlace,
 }
 
 pub(super) struct Palette {
@@ -198,6 +202,7 @@ impl Workbench {
                 let name = child.map_or_default(|path| self.workspace_name(path));
                 trf("Set parent for {}", &[&name]).into()
             }
+            Kind::ThreadPlace => tr("Search workspaces…").into(),
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -219,6 +224,11 @@ impl Workbench {
                 let child = self.sidebar.parenting.clone();
                 child.map_or_default(|child| self.parent_choices(&child))
             }
+            Kind::ThreadPlace => self
+                .thread_places()
+                .into_iter()
+                .map(|(title, path)| (title, Target::ThreadPlace(path)))
+                .collect(),
         };
         let (labels, targets) = listed.into_iter().unzip();
         let entries = if kind == Kind::Jump {
@@ -258,7 +268,7 @@ impl Workbench {
         match kind {
             Kind::Files | Kind::Create => self.read_files(window, cx),
             Kind::Sessions => self.read_sessions(window, cx),
-            Kind::Jump | Kind::Agents | Kind::Parent => {}
+            Kind::Jump | Kind::Agents | Kind::Parent | Kind::ThreadPlace => {}
         }
     }
 
@@ -467,6 +477,9 @@ impl Workbench {
             palette.shown.insert(0, found);
         }
         palette.selected = 0;
+        if palette.kind == Kind::ThreadPlace && palette.shown.is_empty() {
+            palette.note = Some(tr("No matching workspaces").into());
+        }
         cx.notify();
         if let Some(query) = searched {
             self.search_tasks(&query, cx);
@@ -654,6 +667,7 @@ impl Workbench {
             Target::PluginPanel(action) => self.open_panel(action, window, cx),
             Target::Page(url) => self.open_in_browser(url, window, cx),
             Target::Parent(parent) => self.take_parent(parent, window, cx),
+            Target::ThreadPlace(path) => self.new_thread(path, window, cx),
             Target::NewWorktree { repository, name } => {
                 self.create_worktree(repository, name, window, cx);
             }
