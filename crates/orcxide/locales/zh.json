@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "请在设置中选择可用的默认智能体，然后创建对话。",
   "Thread display": "对话显示选项",
   "Resize threads": "调整对话区域的高度",
-  "Waiting for input": "等待输入"
+  "Waiting for input": "等待输入",
+  "Link #123 to GitHub in chat": "在聊天中将 #123 链接到 GitHub",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "打开项目的议题和拉取请求。owner/repo#123 和完整 URL 始终会保留链接"
 }

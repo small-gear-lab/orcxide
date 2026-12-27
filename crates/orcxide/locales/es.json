@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "Para iniciar un hilo, elige un agente predeterminado disponible en Configuración.",
   "Thread display": "Visualización de hilos",
   "Resize threads": "Ajustar la altura de la sección de hilos",
-  "Waiting for input": "Esperando entrada"
+  "Waiting for input": "Esperando entrada",
+  "Link #123 to GitHub in chat": "Enlazar #123 con GitHub en el chat",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Abre los issues y pull requests del proyecto. owner/repo#123 y las URL completas siempre siguen enlazados."
 }

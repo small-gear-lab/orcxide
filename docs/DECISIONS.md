@@ -3553,6 +3553,10 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   the editor at the line and column written after it. Plain words and whole spans of inline code; not blocks of code,
   and not for an agent on an SSH host.
 - An address of the web opens as one in a terminal does, and a link shows where it leads.
+- As in Orca, `#123` and `owner/repo#123` are links to GitHub in a project whose `origin` is on github.com. A number
+  alone means the repository of `upstream` where there is one, as Orca's "auto" issue source does, else of `origin`;
+  "Link #123 to GitHub in chat" (on by default) turns the number alone off. Not for GitHub Enterprise hosts or for
+  agents on SSH hosts, and orcxide has no setting of the issue source of a project.
 - Not built: the card of a GitHub pull request or issue and the preview of a web page under the pointer.
 
 ## Pictures in the chat (ported from Orca)

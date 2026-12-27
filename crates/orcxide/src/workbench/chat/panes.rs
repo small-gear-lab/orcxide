@@ -301,6 +301,12 @@ impl Workbench {
         }
     }
 
+    /// Read the conversations anew, after a setting that changes how they are shown.
+    pub(in crate::workbench) fn read_chats_again(&mut self) {
+        let chats = self.chat.iter_mut().chain(&mut self.care.beside);
+        chats.for_each(|chat| chat.read = None);
+    }
+
     /// A press in the chat of `pane` gives that pane the keys.
     pub(super) fn chat_pressed(&mut self, pane: Id, cx: &mut Context<Self>) {
         self.bring_chat(pane);

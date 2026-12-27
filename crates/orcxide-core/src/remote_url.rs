@@ -106,6 +106,12 @@ pub fn parts(remote: &str) -> Option<(&str, &str)> {
     Some((host, path))
 }
 
+/// Where the remote `name` of the work tree at `directory` is; none without it.
+#[must_use]
+pub fn address_of(directory: &Path, name: &str) -> Option<String> {
+    git::run(directory, &["remote", "get-url", name]).ok()
+}
+
 /// The page of the commit `id` of the repository at `remote`; none for a host that is not known.
 fn page_of_commit(remote: &str, id: &str) -> Option<String> {
     let (host, path) = parts(remote)?;

@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "Wähle in den Einstellungen einen verfügbaren Standard-Agenten aus, um einen Thread zu starten.",
   "Thread display": "Thread-Anzeige",
   "Resize threads": "Höhe des Thread-Bereichs ändern",
-  "Waiting for input": "Wartet auf Eingabe"
+  "Waiting for input": "Wartet auf Eingabe",
+  "Link #123 to GitHub in chat": "#123 im Chat mit GitHub verlinken",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Issues und Pull Requests des Projekts öffnen. owner/repo#123 und vollständige URLs bleiben immer verlinkt."
 }

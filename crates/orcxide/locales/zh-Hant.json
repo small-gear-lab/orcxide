@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "請在設定中選擇可用的預設代理程式，再建立討論串。",
   "Thread display": "討論串顯示選項",
   "Resize threads": "調整討論串區域的高度",
-  "Waiting for input": "等待輸入"
+  "Waiting for input": "等待輸入",
+  "Link #123 to GitHub in chat": "在聊天中將 #123 連結到 GitHub",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "可開啟專案的議題和 PR。owner/repo#123 和完整網址一律保留連結。"
 }

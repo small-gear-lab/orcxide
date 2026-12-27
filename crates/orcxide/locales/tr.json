@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "İleti dizisi başlatmak için Ayarlar’dan kullanılabilir bir varsayılan ajan seçin.",
   "Thread display": "İleti dizisi görünümü",
   "Resize threads": "İleti dizileri bölümünün yüksekliğini ayarla",
-  "Waiting for input": "Girdi bekleniyor"
+  "Waiting for input": "Girdi bekleniyor",
+  "Link #123 to GitHub in chat": "Sohbette #123 öğesini GitHub'a bağla",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Projenin issue ve pull request'lerini açar. owner/repo#123 ve tam URL'ler her zaman bağlantı olarak kalır."
 }

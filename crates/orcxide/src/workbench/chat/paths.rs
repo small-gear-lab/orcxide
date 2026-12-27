@@ -16,10 +16,14 @@ use std::path::{Path, PathBuf};
 use orcxide_core::{Message, quoted_reply};
 use orcxide_terminal::{Target, mentions};
 
+use super::issue_links::{self, Repository};
+
 /// Where the paths that are written are looked from.
 pub(super) struct Base<'a> {
     pub directory: &'a Path,
     pub home: Option<PathBuf>,
+    /// The repository on GitHub whose issues are named by their numbers.
+    pub issues: Option<Repository>,
 }
 
 impl<'a> Base<'a> {
@@ -27,6 +31,7 @@ impl<'a> Base<'a> {
         Self {
             directory,
             home: env::var_os("HOME").map(PathBuf::from),
+            issues: None,
         }
     }
 
@@ -155,10 +160,7 @@ fn linked_line(line: &str, from: &Base<'_>, out: &mut String) -> bool {
             Part::Words(range) => {
                 let words = &line[range];
                 let mut written = 0;
-                for (range, targets) in mentions(words) {
-                    let Some(address) = from.address(&targets) else {
-                        continue;
-                    };
+                for (range, address) in links_in(words, from) {
                     out.push_str(&words[written..range.start]);
                     let _ = write!(out, "[{}]({address})", escaped(&words[range.clone()]));
                     written = range.end;
@@ -169,6 +171,25 @@ fn linked_line(line: &str, from: &Base<'_>, out: &mut String) -> bool {
         }
     }
     changed
+}
+
+/// The files and the issues that plain words name, in the order they stand.
+fn links_in(words: &str, from: &Base<'_>) -> Vec<(Range<usize>, String)> {
+    let mut links: Vec<(Range<usize>, String)> = mentions(words)
+        .into_iter()
+        .filter_map(|(range, targets)| Some((range, from.address(&targets)?)))
+        .collect();
+    let issues = from.issues.as_ref();
+    for (range, address) in issues.map_or_else(Vec::new, |of| issue_links::mentioned(words, of)) {
+        let taken = links
+            .iter()
+            .any(|(file, _)| file.start < range.end && range.start < file.end);
+        if !taken {
+            links.push((range, address));
+        }
+    }
+    links.sort_by_key(|(range, _)| range.start);
+    links
 }
 
 /// Where the address of a link leads: the file, and the line and column after `#L`. None for an address of the web.
@@ -284,6 +305,19 @@ mod tests {
         assert_eq!(of("```\nsrc/a_b.rs\n```\n    src/a_b.rs"), None);
         assert_eq!(of("[src/a_b.rs](https://e.example/src/a_b.rs)"), None);
         assert_eq!(of("``` src/a_b.rs"), None);
+        // Issues are linked beside files, and not in code or in links.
+        let issues = Base {
+            issues: Some(super::Repository {
+                owner: "o".to_owned(),
+                name: "r".to_owned(),
+                bare: true,
+            }),
+            ..Base::here(&root)
+        };
+        assert_eq!(
+            linked("fixes #3, `#4`, [#5](x)", &issues),
+            Some("fixes [#3](https://github.com/o/r/issues/3), `#4`, [#5](x)".to_owned())
+        );
         let place = followed(&format!("{at}#L12C3"), None).expect("a file");
         assert_eq!((place.line, place.column), (Some(12), Some(3)));
         let relative = followed("src/a_b.rs#L2", Some(&root)).expect("a file");

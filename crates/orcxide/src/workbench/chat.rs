@@ -11,6 +11,7 @@ mod branching;
 mod context_menu;
 mod find;
 mod host;
+mod issue_links;
 pub(super) mod meters;
 pub(super) mod new_rows;
 mod options;
@@ -264,6 +265,7 @@ impl Workbench {
         let agent = chat.agent.split(':').next().unwrap_or_default().to_owned();
         let (status_file, last) = (chat.status_file.clone(), chat.read.clone());
         let limit = chat.limit;
+        let bare = self.prefs.chat.link_issue_numbers;
         // The files that a host names are not those of this machine.
         let directory = chat
             .composer
@@ -299,7 +301,10 @@ impl Workbench {
                 rows::drawn(&shown.messages)
             };
             let linked = directory.map_or_else(Vec::new, |directory| {
-                paths::linked_messages(&shown.messages, &paths::Base::here(&directory))
+                let mut from = paths::Base::here(&directory);
+                from.issues = issue_links::Repository::at(&directory)
+                    .map(|of| issue_links::Repository { bare, ..of });
+                paths::linked_messages(&shown.messages, &from)
             });
             Some(((shown, pictures, linked), (file, modified), asks))
         });

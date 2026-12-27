@@ -4645,5 +4645,7 @@
   "Choose an available default agent in Settings to start a thread.": "スレッドを開始するには、設定で利用可能なデフォルトの Agent を選択してください。",
   "Thread display": "スレッドの表示設定",
   "Resize threads": "スレッド欄の高さを調整",
-  "Waiting for input": "入力待ち"
+  "Waiting for input": "入力待ち",
+  "Link #123 to GitHub in chat": "チャットの #123 を GitHub にリンク",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "プロジェクトの Issue と PR を開きます。owner/repo#123 と完全な URL は常にリンクされたままです。"
 }

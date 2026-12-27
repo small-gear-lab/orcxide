@@ -287,6 +287,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.mark_new_messages),
     },
     Setting {
+        key: "chat.link_issue_numbers",
+        section: Section::Chat,
+        title: "Link #123 to GitHub in chat",
+        said: "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.",
+        control: Control::Switch(|c| c.chat.link_issue_numbers),
+    },
+    Setting {
         key: "chat.resume_after_limit",
         section: Section::Chat,
         title: "Resume chats when usage limits reset",
@@ -2495,6 +2502,7 @@ impl Workbench {
         self.set_app_icon(&config.appearance, cx);
         self.sync_claude_theme(cx);
         self.note_chat_code_size(cx);
+        self.read_chats_again();
         self.set_bots_enabled(config.bots.enabled);
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());

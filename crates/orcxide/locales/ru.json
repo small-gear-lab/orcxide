@@ -4646,5 +4646,7 @@
   "Choose an available default agent in Settings to start a thread.": "Чтобы начать обсуждение, выберите в настройках доступного агента по умолчанию.",
   "Thread display": "Отображение обсуждений",
   "Resize threads": "Изменить высоту раздела обсуждений",
-  "Waiting for input": "Ожидает ввода"
+  "Waiting for input": "Ожидает ввода",
+  "Link #123 to GitHub in chat": "Делать #123 ссылками на GitHub в чате",
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Открывать задачи и пул-реквесты проекта. owner/repo#123 и полные URL всегда остаются ссылками."
 }
