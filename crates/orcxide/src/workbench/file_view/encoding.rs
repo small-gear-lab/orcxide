@@ -162,7 +162,7 @@ impl Workbench {
                 .ghost()
                 .xsmall()
                 .dropdown_menu(move |menu, _, _| {
-                    let menu = menu.scrollable(true).max_h(px(320.0));
+                    let menu = menu.scrollable(true).max_h(px(320.0)).min_w(px(220.0));
                     ENCODINGS.iter().fold(menu, |menu, &(encoding, label)| {
                         let workbench = workbench.clone();
                         let item = PopupMenuItem::new(label).checked(now == Some(encoding));
@@ -194,7 +194,7 @@ impl Workbench {
         }
         let workbench = cx.weak_entity();
         div().child(button.dropdown_menu(move |menu, _, _| {
-            let menu = menu.scrollable(true).max_h(px(320.0));
+            let menu = menu.scrollable(true).max_h(px(320.0)).min_w(px(220.0));
             ENCODINGS.iter().fold(menu, |menu, &(encoding, label)| {
                 let workbench = workbench.clone();
                 let item = PopupMenuItem::new(label).checked(encoding == chosen);
