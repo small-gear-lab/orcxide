@@ -26,8 +26,6 @@ pub const SUGGESTION_WHY_MAX: usize = 400;
 pub const SUGGESTION_ASK_MAX: usize = 2000;
 /// Suggestions of one look.
 pub const SUGGESTIONS_PER_LOOK: usize = 5;
-/// Suggestions shown before "Show N more".
-pub const SUGGESTIONS_SHOWN: usize = 3;
 /// Failed looks in a row after which Look around turns itself off.
 pub const LOOK_FAILURES_TO_TURN_OFF: u32 = 10;
 
@@ -249,6 +247,10 @@ pub struct Look {
     pub failures: u32,
     /// It turned itself off after that many failed looks.
     pub turned_off: bool,
+    /// When the owner last saw Suggestions; those made after it are new.
+    pub seen_at: Option<i64>,
+    /// The section Suggestions is folded.
+    pub folded: bool,
 }
 
 /// The thing a link names: without query or fragment, and no tail past a number of a pull request or an issue.
@@ -318,7 +320,33 @@ fn carries_credential(link: &str) -> bool {
     })
 }
 
-/// A short name for the link of a suggestion: `repo#12` or `repo` for GitHub, else the host.
+/// Where the link of a suggestion leads, for its mark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuggestionSource {
+    Slack,
+    Linear,
+    GitHub,
+}
+
+#[must_use]
+pub fn suggestion_source(link: &str) -> Option<SuggestionSource> {
+    let rest = link.split_once("://")?.1;
+    let host = rest.split(['/', '?', '#']).next()?.to_lowercase();
+    let of = |domain: &str| {
+        host.strip_suffix(domain)
+            .is_some_and(|before| before.is_empty() || before.ends_with('.'))
+    };
+    if of("slack.com") {
+        Some(SuggestionSource::Slack)
+    } else if of("linear.app") {
+        Some(SuggestionSource::Linear)
+    } else {
+        of("github.com").then_some(SuggestionSource::GitHub)
+    }
+}
+
+/// A short name for the link of a suggestion: `repo#12` or `repo` for GitHub, the key of an issue of Linear, else
+/// the host.
 #[must_use]
 pub fn suggestion_link_label(link: &str) -> String {
     let Some((_, rest)) = link.split_once("://") else {
@@ -335,6 +363,12 @@ pub fn suggestion_link_label(link: &str) -> String {
             [_, repo, ..] => return repo.to_owned(),
             _ => {}
         }
+    }
+    if suggestion_source(link) == Some(SuggestionSource::Linear)
+        && let Some(at) = parts.iter().position(|part| *part == "issue")
+        && let Some(issue) = parts.get(at + 1)
+    {
+        return (*issue).to_owned();
     }
     host.to_owned()
 }
@@ -692,6 +726,16 @@ impl Look {
         self.suggestions.iter().filter(open).collect()
     }
 
+    /// How many of the listed suggestions were made since the owner last saw them.
+    #[must_use]
+    pub fn unseen(&self, now: i64) -> usize {
+        let seen = self.seen_at.unwrap_or(0);
+        let open = self.open(now);
+        open.iter()
+            .filter(|suggestion| suggestion.at > seen)
+            .count()
+    }
+
     /// What a look is asked.
     #[must_use]
     pub fn prompt(&self, now: i64) -> String {
@@ -1026,5 +1070,10 @@ mod tests {
             suggestion_link_label("https://www.example.com/a?b"),
             "example.com"
         );
+        assert_eq!(
+            suggestion_link_label("https://linear.app/acme/issue/ENG-12/fix-it"),
+            "ENG-12"
+        );
+        assert_eq!(super::suggestion_source("https://evilgithub.com/a"), None);
     }
 }

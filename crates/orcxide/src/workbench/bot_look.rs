@@ -1,8 +1,11 @@
 // Look around in the window follows Orca (https://github.com/stablyai/orca), commit 51bdb5677:
 //   src/main/bots/look-around/bot-look-around-runner.ts
 //   src/shared/bots/look-around/bot-look-around.ts (which agents can be held to reads)
-//   src/renderer/src/components/bots/BotUpNextSection.tsx
-//   src/renderer/src/components/bots/BotLookAroundSection.tsx
+//   src/renderer/src/components/bots/automations/BotUpNextSection.tsx (at commit 544803b9c3fb, as those below)
+//   src/renderer/src/components/bots/automations/BotUpNextCount.tsx
+//   src/renderer/src/components/bots/automations/bot-upcoming-copy.ts
+//   src/renderer/src/components/bots/look-around/BotLookAroundRow.tsx
+//   src/renderer/src/components/settings/bots/BotLookAroundSection.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Look around: a background run of the agent of a bot that only reads, the Suggestions it leaves, and its settings.
@@ -11,23 +14,30 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, SystemTime};
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::hover_card::HoverCard;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
     AGENTS, Bot, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd, LookEvery,
-    LookNews, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus, find_command, look_now,
-    model_arguments, run_claude_look, run_codex_look, suggestion_link_label,
+    LookNews, Suggestion, SuggestionSource, SuggestionStatus, find_command, look_now,
+    model_arguments, run_claude_look, run_codex_look, suggestion_link_label, suggestion_source,
 };
 
 use super::Workbench;
 use super::bot_items::To;
-use super::bot_page::BotPage;
+use super::bot_page::{BotPage, PageView};
 use super::dialog::button;
 use super::settings::switch;
+use super::side::Side;
 use crate::i18n::{tr, trf};
 use crate::launch::command_of;
 
@@ -106,6 +116,94 @@ fn said(why: &str) -> String {
     .to_owned()
 }
 
+/// A time of the clock of this computer in `format`.
+fn at_clock(at: i64, format: &str) -> String {
+    let Ok(at) = Timestamp::from_second(at) else {
+        return String::new();
+    };
+    let at = TimeZone::system().to_datetime(at);
+    at.strftime(format).to_string()
+}
+
+/// The days from the day of `now` to that of `at`.
+fn days_ahead(at: i64, now: i64) -> i32 {
+    let day = |at| {
+        let at = Timestamp::from_second(at).unwrap_or_default();
+        TimeZone::system().to_datetime(at).date()
+    };
+    let span = day(now).until(day(at)).unwrap_or_default();
+    span.get_days()
+}
+
+/// "4:12" today, "yesterday", then the date: when something was.
+fn when_was(
+    at: i64,
+    now: i64,
+    today: &'static str,
+    yesterday: &'static str,
+    earlier: &'static str,
+) -> String {
+    match days_ahead(at, now) {
+        0 => trf(today, &[&at_clock(at, "%R")]),
+        -1 => trf(yesterday, &[&at_clock(at, "%R")]),
+        _ => trf(earlier, &[&at_clock(at, "%b %-d")]),
+    }
+}
+
+/// The next run, short enough for the end of a row.
+fn upcoming_short(at: i64, now: i64) -> String {
+    let ahead = at - now;
+    if ahead < 3600 {
+        let minutes = ((ahead + 59) / 60).clamp(1, 59);
+        return trf("in {}m", &[&minutes.to_string()]);
+    }
+    match days_ahead(at, now) {
+        0 => at_clock(at, "%R"),
+        1 => at_clock(at, "%a %R"),
+        2..=6 => at_clock(at, "%a"),
+        _ => at_clock(at, "%b %-d"),
+    }
+}
+
+/// "Today at 16:00", "Tomorrow at 9:00", then the day.
+fn upcoming_at(at: i64, now: i64) -> String {
+    match days_ahead(at, now) {
+        0 => trf("Today at {}", &[&at_clock(at, "%R")]),
+        1 => trf("Tomorrow at {}", &[&at_clock(at, "%R")]),
+        2..=6 => at_clock(at, "%a %R"),
+        _ => at_clock(at, "%b %-d %R"),
+    }
+}
+
+/// The schedule in words: "weekdays, 8:00 to 20:00, every 4 hours".
+fn every_text(every: LookEvery, weekdays_only: bool) -> String {
+    let hours = every.hours();
+    let hour = |at: Option<&i8>| format!("{}:00", at.copied().unwrap_or_default());
+    let (first, last) = (hour(hours.first()), hour(hours.last()));
+    let said = match every {
+        LookEvery::FourHours => trf("{} to {}, every 4 hours", &[&first, &last]),
+        LookEvery::TwoHours => trf("{} to {}, every 2 hours", &[&first, &last]),
+        LookEvery::TwiceDaily => trf("twice a day, {} and {}", &[&first, &last]),
+        LookEvery::Mornings => trf("each morning at {}", &[&first]),
+    };
+    if weekdays_only {
+        trf("weekdays, {}", &[&said])
+    } else {
+        said
+    }
+}
+
+/// The name of the agent as it is shown.
+fn agent_name(id: &str) -> &str {
+    let agent = AGENTS.iter().find(|agent| agent.id == id);
+    agent.map_or(id, |agent| agent.name)
+}
+
+fn next_look(look: &Look, folder: &str) -> Option<i64> {
+    let now = Timestamp::now().to_zoned_datetime(TimeZone::system());
+    look.next_at(&now, folder)
+}
+
 /// What a suggestion's Start puts in the message box once the chat takes it.
 pub(super) struct Unsent {
     home: PathBuf,
@@ -151,6 +249,7 @@ impl Workbench {
 
     /// Give the message box what Start left, and start the look of the first bot that is owed one.
     pub(super) fn follow_looks(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.see_suggestions(cx);
         // What the bots do on their own is done once, by the main window.
         if !self.bots.enabled || self.is_secondary() {
             return;
@@ -159,25 +258,22 @@ impl Workbench {
             self.bots.looks_closed = Some(look_now());
             self.close_abandoned_looks(cx);
         }
-        if let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) {
-            let before = self.bots.looks.get(&folder).cloned();
-            self.read_look(&folder);
-            if before.as_ref() != self.bots.looks.get(&folder) {
-                cx.notify();
-            }
-        }
         let now = Timestamp::now();
         let zoned = now.to_zoned_datetime(TimeZone::system());
         for bot in self.bots.list.clone() {
-            // Each bot has its own look, so one that runs does not hold back the others.
-            let busy = self.bots.looking.contains(&bot.folder);
-            if busy || bot.settings.paused || !looks_around(&bot.settings.agent) {
+            if !looks_around(&bot.settings.agent) {
                 continue;
             }
             let Some(mut look) = self.look_of(&bot.folder) else {
                 continue;
             };
-            if !look.setting.on {
+            if self.bots.looks.get(&bot.folder) != Some(&look) {
+                self.bots.looks.insert(bot.folder.clone(), look.clone());
+                cx.notify();
+            }
+            // Each bot has its own look, so one that runs does not hold back the others.
+            let busy = self.bots.looking.contains(&bot.folder);
+            if busy || bot.settings.paused || !look.setting.on {
                 continue;
             }
             // Looks start one interval after its first conversation.
@@ -211,6 +307,29 @@ impl Workbench {
                 Ok(())
             };
             self.change_look(&bot.folder, close, cx);
+        }
+    }
+
+    /// Mark the suggestions seen while they are shown; those new since the page was opened keep their dot.
+    fn see_suggestions(&mut self, cx: &mut Context<Self>) {
+        let shown = self.page_here().map(|(bot, _)| bot.folder.clone());
+        let Some(folder) = shown.filter(|_| self.side == Some(Side::BotHome)) else {
+            self.bots.seen = None;
+            return;
+        };
+        self.read_look(&folder);
+        let Some(look) = self.bots.looks.get(&folder) else {
+            return;
+        };
+        if self.bots.seen.as_ref().is_none_or(|(of, _)| *of != folder) {
+            self.bots.seen = Some((folder.clone(), look.seen_at.unwrap_or(0)));
+        }
+        if !look.folded && look.unseen(look_now()) > 0 {
+            let seen = |look: &mut Look| {
+                look.seen_at = Some(look_now());
+                Ok(())
+            };
+            self.change_look(&folder, seen, cx);
         }
     }
 
@@ -353,7 +472,13 @@ impl Workbench {
             page.problem = refusal.map(|why| tr(why).to_owned());
         }
         if refusal.is_none() {
+            let folder = bot.folder.clone();
             self.start_look(bot, window, cx);
+            if !self.bots.looking.contains(&folder)
+                && let Some(page) = self.page_mut()
+            {
+                page.problem = Some(tr("Could not start a look. Try again.").to_owned());
+            }
         }
         cx.notify();
     }
@@ -409,151 +534,501 @@ impl Workbench {
         self.change_look(&folder, resolve, cx);
     }
 
-    fn look_now_button(&self, cx: &Context<Self>) -> Stateful<Div> {
-        let here = self.bot_here();
-        let running = here.is_some_and(|bot| self.bots.looking.contains(&bot.folder));
-        let label = if running {
-            tr("Looking around")
+    /// The number of new suggestions, on the row of the bot; a folded section counts none.
+    pub(super) fn new_suggestions(
+        &self,
+        folder: &str,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let look = self.bots.looks.get(folder).filter(|look| !look.folded)?;
+        let count = look.unseen(look_now());
+        let said = if count == 1 {
+            "{} new suggestion"
         } else {
-            tr("Look now")
+            "{} new suggestions"
         };
-        button("look-now", label, false, cx)
-            .debug_selector(|| "look-now".to_owned())
-            .on_click(cx.listener(|this, _, window, cx| this.look_at_once(window, cx)))
+        let said = SharedString::from(trf(said, &[&count.to_string()]));
+        let selector = format!("new-suggestions-{folder}");
+        (count > 0).then(|| {
+            div()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_0p5()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(Icon::new(IconName::Lightbulb).size_3())
+                .child(count.to_string())
+                .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+        })
     }
 
-    /// "Suggestions" on the page of the bot.
-    pub(super) fn suggestion_rows(
-        &self,
-        bot: &Bot,
-        page: &BotPage,
-        cx: &Context<Self>,
-    ) -> Option<Div> {
+    /// The header's Look now: a spinner while looking, else a refresh that shows on hover.
+    fn header_look_button(look: &Look, looking: bool, cx: &Context<Self>) -> AnyElement {
+        if looking {
+            return div()
+                .debug_selector(|| "looking".to_owned())
+                .child(Spinner::new().xsmall())
+                .into_any_element();
+        }
+        let ended = look.runs.iter().rev().find_map(|run| run.ended);
+        let said = ended.map(|at| {
+            let (today, yesterday) = ("Looked {}", "Looked yesterday {}");
+            when_was(at, look_now(), today, yesterday, today)
+        });
+        let tip = SharedString::from(said.map_or_else(
+            || tr("Look now").to_owned(),
+            |said| format!("{}\n{said}", tr("Look now")),
+        ));
+        Button::new("look-now")
+            .debug_selector(|| "look-now".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(IconName::RefreshCw)
+            .tooltip(tip)
+            .on_click(cx.listener(|this, _, window, cx| {
+                cx.stop_propagation();
+                this.look_at_once(window, cx);
+            }))
+            .into_any_element()
+    }
+
+    /// "Suggestions" on the page of the bot, while it has some or is looking.
+    pub(super) fn suggestions_section(&self, bot: &Bot, cx: &Context<Self>) -> Option<Div> {
         let look = self.bots.looks.get(&bot.folder)?;
         let found = look.open(look_now());
-        let on = look.setting.on && looks_around(&bot.settings.agent);
-        if !on && found.is_empty() && !look.turned_off {
+        let looking = self.bots.looking.contains(&bot.folder);
+        if found.is_empty() && !looking {
             return None;
         }
+        let open = !look.folded;
+        let seen = self.bots.seen.as_ref();
+        let seen = seen.filter(|(of, _)| *of == bot.folder);
+        let seen = seen.map_or_else(|| look.seen_at.unwrap_or(0), |(_, at)| *at);
+        let fresh = found.iter().filter(|s| s.at > seen).count();
         let muted = cx.theme().muted_foreground;
+        let chevron = if open {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        };
+        let summary = (!open).then(|| {
+            div()
+                .flex()
+                .gap_1()
+                .text_xs()
+                .text_color(muted)
+                .child(found.len().to_string())
+                .children((fresh > 0).then(|| {
+                    let said = trf("{} new", &[&fresh.to_string()]);
+                    div()
+                        .text_color(cx.theme().foreground)
+                        .child(format!("· {said}"))
+                }))
+        });
+        let button = div()
+            .when(!looking, |button| {
+                button
+                    .invisible()
+                    .group_hover("suggestions-head", Styled::visible)
+            })
+            .child(Self::header_look_button(look, looking, cx));
+        let folder = bot.folder.clone();
         let head = div()
+            .id("suggestions-head")
+            .debug_selector(|| "suggestions-head".to_owned())
+            .group("suggestions-head")
+            .h_7()
             .flex()
             .items_center()
-            .justify_between()
+            .gap_1()
+            .px_2()
+            .cursor_pointer()
             .child(
                 div()
                     .text_xs()
-                    .font_weight(FontWeight::MEDIUM)
+                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(muted)
                     .child(tr("Suggestions")),
             )
-            .when(on, |head| head.child(self.look_now_button(cx)));
-        let shown = if page.all_suggestions {
-            found.len()
-        } else {
-            SUGGESTIONS_SHOWN.min(found.len())
-        };
-        let hidden = found.len() - shown;
-        let off = look.turned_off.then(|| {
-            let count = orcxide_core::LOOK_FAILURES_TO_TURN_OFF.to_string();
-            let said =
-                "Look around turned off: the last {} looks failed. Turn it back on in Settings.";
-            div()
-                .text_xs()
-                .text_color(cx.theme().danger)
-                .child(trf(said, &[&count]))
-        });
-        let failed = look.runs.iter().rev().find(|run| run.ended.is_some());
-        let failed = failed.and_then(|run| run.error.as_deref()).map(|why| {
-            div()
-                .text_xs()
-                .text_color(cx.theme().danger)
-                .child(said(why))
+            .children(summary)
+            .child(Icon::new(chevron).size_3().text_color(muted))
+            .child(div().flex_1())
+            .child(button)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let fold = |look: &mut Look| {
+                    look.folded = open;
+                    Ok(())
+                };
+                this.change_look(&folder, fold, cx);
+            }));
+        let rows = open.then(|| {
+            found
+                .into_iter()
+                .map(|s| Self::suggestion_row(s, s.at > seen, cx))
+                .collect::<Vec<_>>()
         });
         Some(
             div()
                 .flex()
                 .flex_col()
-                .gap_1()
+                .gap_0p5()
                 .child(head)
-                .children(off)
-                .children(failed)
-                .children(
-                    found
-                        .into_iter()
-                        .take(shown)
-                        .map(|s| Self::suggestion_row(s, cx)),
-                )
-                .when(hidden > 0, |list| {
-                    list.child(
-                        line("more-suggestions", cx)
-                            .child(trf("Show {} more", &[&hidden.to_string()]))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(page) = this.page_mut() {
-                                    page.all_suggestions = true;
-                                }
-                                cx.notify();
-                            })),
-                    )
-                }),
+                .children(rows.into_iter().flatten()),
         )
     }
 
-    fn suggestion_row(suggestion: &Suggestion, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
+    fn suggestion_row(suggestion: &Suggestion, fresh: bool, cx: &Context<Self>) -> AnyElement {
         let id = suggestion.id;
-        let action = |name: &'static str, label: &'static str, primary: bool| {
-            button(
-                SharedString::from(format!("{name}-{id}")),
-                label,
-                primary,
-                cx,
-            )
-            .debug_selector(move || format!("{name}-{id}"))
-        };
-        let link = suggestion.link.clone().map(|link| {
-            div()
-                .id(SharedString::from(format!("suggestion-link-{id}")))
-                .text_xs()
-                .text_color(cx.theme().link)
-                .cursor_pointer()
-                .child(suggestion_link_label(&link))
-                .on_click(move |_, _, cx| cx.open_url(&link))
-        });
-        div()
-            .debug_selector(move || format!("suggestion-{id}"))
+        let muted = cx.theme().muted_foreground;
+        let over = cx.theme().sidebar_accent;
+        let group = SharedString::from(format!("suggestion-{id}"));
+        let link = suggestion.link.clone();
+        let label = link.as_deref().map(suggestion_link_label);
+        // The mark of a source there is no picture of stays empty, so that every title starts at one edge.
+        let github = link.as_deref().and_then(suggestion_source) == Some(SuggestionSource::GitHub);
+        let source = div()
+            .flex_none()
+            .w_4()
+            .h_5()
             .flex()
-            .flex_col()
-            .gap_1()
-            .p_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
+            .items_center()
+            .justify_center()
+            .text_color(muted)
+            .children(github.then(|| Icon::new(IconName::Github).size_3p5()));
+        let said = div()
+            .flex_1()
+            .min_w_0()
             .child(
                 div()
-                    .font_weight(FontWeight::MEDIUM)
+                    .truncate()
+                    .text_size(px(13.))
                     .child(suggestion.title.clone()),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(suggestion.why.clone()),
-            )
-            .children(link)
-            .child(
+            .children(label.clone().map(|label| {
                 div()
                     .flex()
-                    .gap_2()
-                    .child(
-                        action("look-start", tr("Start"), true).on_click(cx.listener(
-                            move |this, _, window, cx| this.start_suggestion(id, window, cx),
-                        )),
+                    .items_center()
+                    .gap_1()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(div().truncate().child(label))
+                    .child(Icon::new(IconName::ArrowUpRight).size_3())
+            }));
+        let actions = Self::suggestion_actions(id, group.clone(), cx);
+        let row = div()
+            .id(("suggestion", id))
+            .debug_selector(move || format!("suggestion-{id}"))
+            .group(group)
+            .relative()
+            .flex()
+            .items_start()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_sm()
+            .hover(move |row| row.bg(over))
+            .child(source)
+            .child(said)
+            .children(fresh.then(|| {
+                div()
+                    .flex_none()
+                    .mt_2()
+                    .size_1p5()
+                    .rounded_full()
+                    .bg(cx.theme().foreground)
+            }))
+            .child(actions)
+            .when_some(link, |row, link| {
+                row.cursor_pointer()
+                    .on_click(move |_, _, cx| cx.open_url(&link))
+            });
+        Self::suggestion_card(suggestion, label, row)
+    }
+
+    /// Start and Dismiss, over the end of the row while it is pointed at.
+    fn suggestion_actions(id: u64, group: SharedString, cx: &Context<Self>) -> Div {
+        let start = button(
+            SharedString::from(format!("look-start-{id}")),
+            tr("Start"),
+            false,
+            cx,
+        )
+        .debug_selector(move || format!("look-start-{id}"))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.start_suggestion(id, window, cx);
+        }));
+        let dismiss = Button::new(SharedString::from(format!("look-dismiss-{id}")))
+            .debug_selector(move || format!("look-dismiss-{id}"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Close)
+            .tooltip(tr("Dismiss"))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.dismiss_suggestion(id, cx);
+            }));
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right_0()
+            .flex()
+            .items_center()
+            .gap_1()
+            .pl_1()
+            .pr_1p5()
+            .rounded_r_sm()
+            .bg(cx.theme().sidebar_accent)
+            .invisible()
+            .group_hover(group, Styled::visible)
+            .child(start)
+            .child(dismiss)
+    }
+
+    /// `row`, with the card that shows over it: the title, why, and where the link leads.
+    fn suggestion_card(
+        suggestion: &Suggestion,
+        label: Option<String>,
+        row: impl IntoElement + 'static,
+    ) -> AnyElement {
+        let (title, why) = (suggestion.title.clone(), suggestion.why.clone());
+        HoverCard::new(("suggestion-card", suggestion.id))
+            .trigger_style(StyleRefinement::default().w_full().flex_none())
+            .trigger(row)
+            .content(move |_, _, cx| {
+                let muted = cx.theme().muted_foreground;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .w(px(280.))
+                    .child(div().font_weight(FontWeight::MEDIUM).child(title.clone()))
+                    .child(div().text_color(muted).child(why.clone()))
+                    .children(
+                        label
+                            .clone()
+                            .map(|label| div().text_color(muted).child(label)),
                     )
-                    .child(action("look-dismiss", tr("Dismiss"), false).on_click(
-                        cx.listener(move |this, _, _, cx| this.dismiss_suggestion(id, cx)),
-                    )),
+            })
+            .into_any_element()
+    }
+
+    /// "Look around" among the automations of the bot.
+    pub(super) fn look_row(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
+        if !looks_around(&bot.settings.agent) {
+            return None;
+        }
+        let look = self
+            .bots
+            .looks
+            .get(&bot.folder)
+            .cloned()
+            .unwrap_or_default();
+        let on = look.setting.on;
+        let looking = self.bots.looking.contains(&bot.folder);
+        let now = look_now();
+        let (muted, over) = (cx.theme().muted_foreground, cx.theme().sidebar_accent);
+        let last = look.runs.iter().rev().find(|run| run.ended.is_some());
+        let (word, why, mark) = Self::look_state(bot, &look, looking, cx);
+        let word = word.map(|word| tr(word).to_owned());
+        let next = next_look(&look, &bot.folder).filter(|_| on && !looking);
+        let every = every_text(look.setting.every, look.setting.weekdays_only);
+        let mut facts = vec![match next {
+            Some(at) => trf("Next {} · {}", &[&upcoming_at(at, now), &every]),
+            None if last.is_some() || !on => trf("Runs {}", &[&every]),
+            None => trf("After your first chat · then {}", &[&every]),
+        }];
+        if let Some(at) = last.and_then(|run| run.ended) {
+            facts.push(when_was(at, now, "Ran {}", "Ran yesterday", "Ran {}"));
+        }
+        let state_line = word.map(|word| match why {
+            Some(why) => format!("{word} · {why}"),
+            None => word,
+        });
+        let actions = Self::look_row_actions(on, looking, cx);
+        let row = div()
+            .id("look-row")
+            .debug_selector(|| "look-row".to_owned())
+            .group("look-row")
+            .relative()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_sm()
+            .cursor_pointer()
+            .hover(move |row| row.bg(over))
+            .child(div().flex_none().w_4().flex().justify_center().child(mark))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .when(!on, |name| name.text_color(muted))
+                    .child(tr("Look around")),
             )
+            .children(next.map(|at| {
+                div()
+                    .flex_none()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(upcoming_short(at, now))
+            }))
+            .child(actions)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.show_page(PageView::Settings, window, cx);
+            }));
+        let card = HoverCard::new("look-row-card")
+            .trigger_style(StyleRefinement::default().w_full().flex_none())
+            .trigger(row)
+            .content(move |_, _, cx| {
+                let muted = cx.theme().muted_foreground;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .w(px(280.))
+                    .children(state_line.clone().map(|line| div().child(line)))
+                    .children(
+                        facts
+                            .iter()
+                            .map(|fact| div().text_color(muted).child(fact.clone())),
+                    )
+            });
+        Some(card.into_any_element())
+    }
+
+    /// What the row of Look around is in: the word for it, why, and its mark.
+    fn look_state(
+        bot: &Bot,
+        look: &Look,
+        looking: bool,
+        cx: &Context<Self>,
+    ) -> (Option<&'static str>, Option<String>, AnyElement) {
+        let theme = cx.theme();
+        let icon = |name: IconName, color: Hsla| {
+            let icon = Icon::new(name).size_3p5().text_color(color);
+            icon.into_any_element()
+        };
+        let last = look.runs.iter().rev().find(|run| run.ended.is_some());
+        if !look.setting.on {
+            let mark = icon(IconName::Pause, theme.muted_foreground);
+            return (Some("Paused"), None, mark);
+        }
+        if looking {
+            let mark = Spinner::new().xsmall().into_any_element();
+            return (Some("Looking around"), None, mark);
+        }
+        if let Some(limit) = last.and_then(|run| run.limited) {
+            let agent = agent_name(&bot.settings.agent);
+            let now = look_now();
+            let why = limit.resets.filter(|&at| at > now).map_or_else(
+                || trf("{} hit its usage limit.", &[agent]),
+                |at| {
+                    let at = upcoming_at(at, now);
+                    trf("{} hit its usage limit · resets {}", &[agent, &at])
+                },
+            );
+            let mark = icon(IconName::CircleAlert, theme.warning);
+            return (Some("Stopped"), Some(why), mark);
+        }
+        if let Some(why) = last.and_then(|run| run.error.as_deref()) {
+            let mark = icon(IconName::CircleX, theme.danger);
+            return (Some("Failed"), Some(said(why)), mark);
+        }
+        (None, None, icon(IconName::Eye, theme.muted_foreground))
+    }
+
+    /// Look now or Resume, and the menu of the row of Look around.
+    fn look_row_actions(on: bool, looking: bool, cx: &Context<Self>) -> Div {
+        let action = if on {
+            Button::new("row-look-now")
+                .debug_selector(|| "row-look-now".to_owned())
+                .ghost()
+                .xsmall()
+                .icon(IconName::RefreshCw)
+                .tooltip(tr("Look now"))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.look_at_once(window, cx);
+                }))
+        } else {
+            Button::new("row-look-resume")
+                .debug_selector(|| "row-look-resume".to_owned())
+                .ghost()
+                .xsmall()
+                .icon(IconName::CirclePlay)
+                .tooltip(tr("Resume"))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.set_look(|s| s.on = true, cx);
+                }))
+        };
+        let workbench = cx.weak_entity();
+        let menu = Button::new("row-look-menu")
+            .debug_selector(|| "row-look-menu".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu(move |menu, _, _| {
+                let item =
+                    |label: &'static str, run: fn(&mut Self, &mut Window, &mut Context<Self>)| {
+                        let workbench = workbench.clone();
+                        PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                            let _ = workbench.update(cx, |this, cx| run(this, window, cx));
+                        })
+                    };
+                let menu = if on {
+                    let now = item("Look now", |this, window, cx| {
+                        this.look_at_once(window, cx);
+                    });
+                    menu.item(now.disabled(looking))
+                        .item(item("Pause", |this, _, cx| {
+                            this.set_look(|s| s.on = false, cx);
+                        }))
+                } else {
+                    menu.item(item("Resume", |this, _, cx| {
+                        this.set_look(|s| s.on = true, cx);
+                    }))
+                };
+                menu.separator()
+                    .item(item("Look around settings", |this, window, cx| {
+                        this.show_page(PageView::Settings, window, cx);
+                    }))
+            });
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right_0()
+            .flex()
+            .items_center()
+            .gap_1()
+            .pl_1()
+            .pr_1p5()
+            .rounded_r_sm()
+            .bg(cx.theme().sidebar_accent)
+            .invisible()
+            .group_hover("look-row", Styled::visible)
+            .child(action)
+            .child(menu)
+    }
+
+    /// Keep what Look for says.
+    pub(super) fn save_look_focus(&mut self, cx: &mut Context<Self>) {
+        let Some((bot, page)) = self.page_here() else {
+            return;
+        };
+        let focus = page.look_focus.read(cx).value().trim().to_owned();
+        let kept = self.bots.looks.get(&bot.folder);
+        if kept.is_none_or(|look| look.setting.focus != focus) {
+            self.set_look(|s| s.focus = focus, cx);
+        }
     }
 
     fn set_look(
@@ -571,6 +1046,72 @@ impl Workbench {
         self.change_look(&folder, set, cx);
     }
 
+    /// "Today 12:04 · took 3 min · 4 suggestions", or when the first look comes.
+    fn last_looked(look: &Look, folder: &str) -> String {
+        let last = look.runs.iter().rev().find(|run| run.ended.is_some());
+        let Some(run) = last else {
+            let none = "The first look comes a few hours after your first conversation.";
+            return next_look(look, folder).map_or_else(
+                || tr(none).to_owned(),
+                |at| trf("First look: {}", &[&upcoming_at(at, look_now())]),
+            );
+        };
+        let ended = run.ended.unwrap_or(run.started);
+        let minutes = ((ended - run.started + 30) / 60).max(1);
+        let count = look.open(look_now()).len();
+        let suggestions = if count == 1 {
+            "{} suggestion"
+        } else {
+            "{} suggestions"
+        };
+        [
+            at_clock(ended, "%b %-d %R"),
+            trf("took {} min", &[&minutes.to_string()]),
+            trf(suggestions, &[&count.to_string()]),
+        ]
+        .join(" · ")
+    }
+
+    /// What the settings say of the last look, with Look now.
+    fn last_look(&self, bot: &Bot, look: &Look, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let note = |text: String| div().px_2().text_xs().text_color(muted).child(text);
+        let failed = look.runs.iter().rev().find(|run| run.ended.is_some());
+        let failed = failed.and_then(|run| run.error.as_deref()).map(|why| {
+            div()
+                .px_2()
+                .text_xs()
+                .text_color(cx.theme().danger)
+                .child(said(why))
+        });
+        let off = look.turned_off.then(|| {
+            let count = LOOK_FAILURES_TO_TURN_OFF.to_string();
+            let off =
+                "Look around turned off: the last {} looks failed. Turn it back on in Settings.";
+            note(trf(off, &[&count]))
+        });
+        let label = if self.bots.looking.contains(&bot.folder) {
+            tr("Looking…")
+        } else {
+            tr("Look now")
+        };
+        let look_now_button = button("look-now-settings", label, false, cx)
+            .debug_selector(|| "look-now-settings".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.look_at_once(window, cx)));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(off)
+            .child(note(tr("Last looked").to_owned()))
+            .child(note(Self::last_looked(look, &bot.folder)))
+            .children(failed)
+            .child(note(
+                tr("orcxide must be running on this computer.").to_owned(),
+            ))
+            .child(div().flex().px_2().child(look_now_button))
+    }
+
     /// The group "Look around" of the settings.
     pub(super) fn look_group(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -581,11 +1122,13 @@ impl Workbench {
                 tr("Look around works with Claude and Codex.").to_owned(),
             ));
         }
-        let setting = self
+        let look = self
             .bots
             .looks
             .get(&bot.folder)
-            .map_or_default(|look| look.setting.clone());
+            .cloned()
+            .unwrap_or_default();
+        let setting = look.setting.clone();
         let toggle = |id: &'static str, label: &'static str, on: bool| {
             div()
                 .id(id)
@@ -601,13 +1144,20 @@ impl Workbench {
         };
         let on = setting.on;
         let weekdays = setting.weekdays_only;
-        let group =
-            group
-                .child(toggle("look-on", tr("Look around"), on).on_click(
-                    cx.listener(move |this, _, _, cx| this.set_look(|s| s.on = !on, cx)),
-                ));
+        let mut said = tr(setting.every.label()).to_owned();
+        if let Some(at) = look.runs.iter().rev().find_map(|run| run.ended) {
+            said = trf("{} · last looked {}", &[&said, &at_clock(at, "%b %-d %R")]);
+        }
+        let group = group
+            .child(
+                toggle("look-on", tr("Look around"), on)
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_look(|s| s.on = !on, cx))),
+            )
+            .child(note(said));
         if !on {
-            return group;
+            let does =
+                "Read connected apps and projects to suggest next steps. No posts or file changes.";
+            return group.child(note(tr(does).to_owned()));
         }
         let every = LookEvery::ALL.into_iter().enumerate().map(|(at, every)| {
             let chosen = setting.every == every;
@@ -617,16 +1167,13 @@ impl Workbench {
                 .child(tr(every.label()))
                 .on_click(cx.listener(move |this, _, _, cx| this.set_look(|s| s.every = every, cx)))
         });
-        let last = self.bots.looks.get(&bot.folder).and_then(|look| {
-            let run = look.runs.iter().rev().find(|run| run.ended.is_some())?;
-            Timestamp::from_second(run.started).ok()
-        });
-        let last = last.map(|at| {
-            let at = TimeZone::system().to_datetime(at);
-            format!("{}: {}", tr("Last looked"), at.strftime("%F %R"))
-        });
+        let agent = agent_name(&bot.settings.agent);
         group
             .child(note(tr("How often").to_owned()))
+            .child(note(trf(
+                "Each look uses your {} plan, like a short chat.",
+                &[agent],
+            )))
             .children(every)
             .child(
                 toggle("look-weekdays", tr("Weekdays only"), weekdays).on_click(cx.listener(
@@ -634,25 +1181,10 @@ impl Workbench {
                 )),
             )
             .child(note(tr("Look for").to_owned()))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .px_2()
-                    .child(div().flex_1().child(Input::new(&page.look_focus)))
-                    .child(
-                        button("look-focus-save", tr("Save"), false, cx)
-                            .debug_selector(|| "look-focus-save".to_owned())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                let Some((_, page)) = this.page_here() else {
-                                    return;
-                                };
-                                let focus = page.look_focus.read(cx).value().trim().to_owned();
-                                this.set_look(|s| s.focus = focus, cx);
-                            })),
-                    ),
-            )
-            .children(last.map(note))
-            .child(div().flex().px_2().child(self.look_now_button(cx)))
+            .child(div().px_2().child(Input::new(&page.look_focus)))
+            .child(note(
+                tr("Optional. Leave empty to look for anything waiting on you.").to_owned(),
+            ))
+            .child(self.last_look(bot, &look, cx))
     }
 }

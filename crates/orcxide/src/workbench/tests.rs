@@ -5041,6 +5041,14 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
 }
 
 /// Press the middle of the element that is marked `selector`.
+pub(super) fn hover(selector: &'static str, cx: &mut VisualTestContext) {
+    cx.run_until_parked();
+    let at = cx.debug_bounds(selector);
+    let at = at.unwrap_or_else(|| panic!("{selector} is not shown"));
+    cx.simulate_mouse_move(at.center(), None, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+}
+
 pub(super) fn press(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
     let at = cx.debug_bounds(selector);
@@ -12227,7 +12235,16 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     let read = || looks.get("scout").expect("read");
     press("bot-banner", cx);
     assert!(cx.debug_bounds("suggestion-2").is_some());
+    assert!(cx.debug_bounds("look-row").is_some());
+    press("suggestions-head", cx);
+    assert!(cx.debug_bounds("suggestion-2").is_none(), "folded");
+    assert!(read().folded);
+    press("suggestions-head", cx);
     let first = read().open(now)[0].id;
+    hover(
+        Box::leak(format!("suggestion-{first}").into_boxed_str()),
+        cx,
+    );
     press(
         Box::leak(format!("look-dismiss-{first}").into_boxed_str()),
         cx,
@@ -12235,6 +12252,10 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     assert_eq!(read().open(now).len(), read().suggestions.len() - 1);
     let started = read().open(now)[0].id;
     let start: &'static str = Box::leak(format!("look-start-{started}").into_boxed_str());
+    hover(
+        Box::leak(format!("suggestion-{started}").into_boxed_str()),
+        cx,
+    );
     press(start, cx);
     assert!(read().open(now).iter().all(|s| s.id != started));
     // The request is not sent: it waits until the chat takes a paste that stays unsent.
@@ -12242,6 +12263,7 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     assert!(!typed.contains("Do Two."), "{typed}");
 
     let runs = read().runs.len();
+    hover("suggestions-head", cx);
     press("look-now", cx);
     let asked = told(&root, "bot look-guard", cx);
     assert!(asked.contains("--setting-sources"), "{asked}");

@@ -120,8 +120,8 @@ pub use bot_items::{
 };
 pub use bot_look::{
     LOOK_FAILURES_TO_TURN_OFF, LOOK_FOCUS_MAX, Look, LookEnd, LookEvery, LookLimit, LookNews,
-    LookRun, LookSetting, Looks, NewSuggestion, SUGGESTIONS_SHOWN, Suggestion, SuggestionStatus,
-    look_now, suggestion_link_label,
+    LookRun, LookSetting, Looks, NewSuggestion, Suggestion, SuggestionSource, SuggestionStatus,
+    look_now, suggestion_link_label, suggestion_source,
 };
 pub use bot_look_policy::{look_command_refusal, look_tool_refusal};
 pub use bot_look_run::{CodexLook, run_claude_look, run_codex_look};

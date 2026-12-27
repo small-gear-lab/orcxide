@@ -123,6 +123,8 @@ pub(super) struct Roster {
     pub(super) looks: HashMap<String, orcxide_core::Look>,
     /// The bots that are looking around.
     pub(super) looking: std::collections::BTreeSet<String>,
+    /// The bot whose page is shown and what had been seen of its suggestions when it was opened.
+    pub(super) seen: Option<(String, i64)>,
     /// When the looks left running by an earlier process were ended.
     pub(super) looks_closed: Option<i64>,
     /// What each bot proposes, by folder.
@@ -146,6 +148,7 @@ impl Default for Roster {
             looks: HashMap::new(),
             looking: std::collections::BTreeSet::new(),
             looks_closed: None,
+            seen: None,
             unsent: None,
             offers: HashMap::new(),
             folded: false,
@@ -995,7 +998,8 @@ impl Workbench {
                                         .text_color(muted)
                                         .child(Icon::new(IconName::BellOff).size_3()),
                                 )
-                            }),
+                            })
+                            .children(self.new_suggestions(&bot.folder, cx)),
                     )
                     .children(self.bot_line(bot, cx)),
             )

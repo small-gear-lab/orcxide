@@ -114,8 +114,6 @@ pub(super) struct BotPage {
     /// The item that is unfolded, what is typed to it and which options are picked, each with its question.
     pub(super) item_open: Option<u64>,
     pub(super) item_input: Entity<InputState>,
-    /// All suggestions are shown, not only the first ones.
-    pub(super) all_suggestions: bool,
     /// What Look around is to look for.
     pub(super) look_focus: Entity<InputState>,
     pub(super) picked: Vec<(usize, String)>,
@@ -213,6 +211,22 @@ impl Workbench {
         input
     }
 
+    /// What Look around is to look for: kept on Return and when the field is left.
+    fn look_focus_field(window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr(
+                "PRs waiting on me, questions in #eng, issues due this week",
+            ))
+        });
+        cx.subscribe_in(&input, window, |this, _, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                this.save_look_focus(cx);
+            }
+        })
+        .detach();
+        input
+    }
+
     fn new_page(window: &mut Window, cx: &mut Context<Self>) -> BotPage {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search chats")));
         let events = cx.subscribe(&filter, |_, _, event, cx| {
@@ -242,8 +256,7 @@ impl Workbench {
                 .new(|cx| InputState::new(window, cx).placeholder(tr("Describe a look…"))),
             item_open: None,
             item_input,
-            all_suggestions: false,
-            look_focus: cx.new(|cx| InputState::new(window, cx)),
+            look_focus: Self::look_focus_field(window, cx),
             picked: Vec::new(),
             list: Self::new_item_list(window, cx),
             workers: Vec::new(),
@@ -468,9 +481,14 @@ impl Workbench {
                     .clone()
                     .map(|said| div().text_xs().text_color(cx.theme().danger).child(said)),
             )
-            .children(self.suggestion_rows(bot, page, cx))
             .child(self.item_rows(bot, page, cx))
-            .child(Self::bot_automations_section(bot, page, cx))
+            .child(Self::bot_automations_section(
+                bot,
+                page,
+                self.look_row(bot, cx),
+                cx,
+            ))
+            .children(self.suggestions_section(bot, cx))
             .children(page.webhook.as_deref().map(|c| Self::webhook_note(c, cx)))
             .children(Self::webhooks_card(bot, page, cx))
             .child(

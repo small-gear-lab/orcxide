@@ -759,7 +759,12 @@ impl Workbench {
     }
 
     /// The section of the home of a bot that lists its automations.
-    pub(super) fn bot_automations_section(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+    pub(super) fn bot_automations_section(
+        bot: &Bot,
+        page: &BotPage,
+        look: Option<AnyElement>,
+        cx: &Context<Self>,
+    ) -> Div {
         let muted = cx.theme().muted_foreground;
         let heading = div()
             .flex()
@@ -774,7 +779,12 @@ impl Workbench {
                         this.write_automation(None, window, cx);
                     })),
             );
-        let section = div().flex().flex_col().gap_1().child(heading);
+        let section = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(heading)
+            .children(look);
         let rows = match &page.automations {
             Ok(rows) => rows,
             Err(error) => {
