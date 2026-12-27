@@ -4602,5 +4602,18 @@
   "Automation": "자동화",
   "Result": "결과",
   "Spend": "비용",
-  "Not launched": "실행 안 됨"
+  "Not launched": "실행 안 됨",
+  "View options": "보기 옵션",
+  "View options ({} changed)": "보기 옵션({}개 변경됨)",
+  "Group": "그룹",
+  "Hide empty sessions": "빈 세션 숨기기",
+  "Reset view": "보기 초기화",
+  "Copy Resume Command": "재개 명령 복사",
+  "Open Log": "로그 열기",
+  "Reveal Log": "로그 위치 보기",
+  "Open Working Directory": "작업 디렉터리 열기",
+  "Copy Log Path": "로그 경로 복사",
+  "View Log": "로그 보기",
+  "Subagents ({})": "하위 에이전트({})",
+  "{} messages": "메시지 {}개"
 }

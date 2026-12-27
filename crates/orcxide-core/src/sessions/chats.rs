@@ -133,6 +133,11 @@ pub(super) fn grok(file: &Path, reading: &mut Reading) -> Option<()> {
         .iter()
         .find_map(|name| summary.get(name)?.as_str().filter(|t| !t.trim().is_empty()))
         .map(str::to_owned);
+    reading.note_model(summary.get("current_model_id"));
+    let branch = summary
+        .get("head_branch")
+        .and_then(serde_json::Value::as_str);
+    reading.branch = branch.map(str::to_owned);
     // A session may be only its summary.
     let _ = each_line(&file.with_file_name("chat_history.jsonl"), |line| {
         let content = line.get("content").unwrap_or(&Value::Null);

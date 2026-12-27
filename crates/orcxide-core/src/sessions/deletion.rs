@@ -272,6 +272,9 @@ mod tests {
             file: file.to_owned(),
             text: String::new(),
             preview: String::new(),
+            branch: None,
+            model: None,
+            empty: false,
         }
     }
 

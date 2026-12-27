@@ -4602,5 +4602,18 @@
   "Automation": "Автоматизация",
   "Result": "Результат",
   "Spend": "Расход",
-  "Not launched": "Не запускался"
+  "Not launched": "Не запускался",
+  "View options": "Параметры вида",
+  "View options ({} changed)": "Параметры вида (изменено: {})",
+  "Group": "Группировка",
+  "Hide empty sessions": "Скрыть пустые сеансы",
+  "Reset view": "Сбросить вид",
+  "Copy Resume Command": "Копировать команду возобновления",
+  "Open Log": "Открыть журнал",
+  "Reveal Log": "Показать журнал",
+  "Open Working Directory": "Открыть рабочий каталог",
+  "Copy Log Path": "Копировать путь к журналу",
+  "View Log": "Посмотреть журнал",
+  "Subagents ({})": "Субагенты ({})",
+  "{} messages": "Сообщений: {}"
 }

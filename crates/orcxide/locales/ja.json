@@ -4601,5 +4601,18 @@
   "Automation": "オートメーション",
   "Result": "結果",
   "Spend": "コスト",
-  "Not launched": "未起動"
+  "Not launched": "未起動",
+  "View options": "表示オプション",
+  "View options ({} changed)": "表示オプション（{} 件変更）",
+  "Group": "グループ",
+  "Hide empty sessions": "空のセッションを隠す",
+  "Reset view": "表示をリセット",
+  "Copy Resume Command": "再開コマンドをコピー",
+  "Open Log": "ログを開く",
+  "Reveal Log": "ログを表示",
+  "Open Working Directory": "作業ディレクトリを開く",
+  "Copy Log Path": "ログのパスをコピー",
+  "View Log": "ログを表示",
+  "Subagents ({})": "サブエージェント（{}）",
+  "{} messages": "{} 件のメッセージ"
 }

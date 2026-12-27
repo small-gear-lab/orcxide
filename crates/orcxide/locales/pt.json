@@ -4602,5 +4602,18 @@
   "Automation": "Automação",
   "Result": "Resultado",
   "Spend": "Custo",
-  "Not launched": "Não iniciada"
+  "Not launched": "Não iniciada",
+  "View options": "Opções de exibição",
+  "View options ({} changed)": "Opções de exibição ({} alteradas)",
+  "Group": "Agrupar",
+  "Hide empty sessions": "Ocultar sessões vazias",
+  "Reset view": "Redefinir exibição",
+  "Copy Resume Command": "Copiar comando de retomada",
+  "Open Log": "Abrir registro",
+  "Reveal Log": "Mostrar registro",
+  "Open Working Directory": "Abrir diretório de trabalho",
+  "Copy Log Path": "Copiar caminho do registro",
+  "View Log": "Ver registro",
+  "Subagents ({})": "Subagentes ({})",
+  "{} messages": "{} mensagens"
 }

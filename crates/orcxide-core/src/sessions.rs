@@ -24,7 +24,7 @@ mod others;
 mod pictures;
 pub use branching::{Until, branch_conversation};
 mod subagents;
-pub use subagents::{Subagent, SubagentState, chat_modified};
+pub use subagents::{ListedSubagent, Subagent, SubagentState, chat_modified, listed_subagents};
 mod tasks;
 mod transcripts;
 pub use pictures::Picture;
@@ -234,6 +234,12 @@ pub struct Session {
     pub text: String,
     /// The last thing that was said, on one line.
     pub preview: String,
+    /// The branch it ran on last, where the agent records one.
+    pub branch: Option<String>,
+    /// The model that answered last, where the agent records one.
+    pub model: Option<String>,
+    /// Nothing was said by the user or the agent and no sub-agent wrote: Orca's "empty" session.
+    pub empty: bool,
 }
 
 /// One thing said in a conversation.
@@ -472,6 +478,8 @@ struct Reading {
     /// The tasks of the agent, for a chat.
     kept: tasks::Kept,
     model: Option<String>,
+    /// The branch the agent ran on, as its records say.
+    branch: Option<String>,
     context: Option<Context>,
     spent: Option<UsageLimit>,
     /// How many calls were given an id for want of one.
@@ -641,6 +649,15 @@ impl Reading {
             return;
         }
         self.keep_notes(line);
+        if let Some(branch) = field("gitBranch").filter(|branch| !branch.is_empty()) {
+            self.branch = Some(branch.to_owned());
+        }
+        let model = line.pointer("/message/model").and_then(Value::as_str);
+        if field("type") == Some("assistant")
+            && let Some(model) = model.filter(|model| *model != "<synthetic>")
+        {
+            self.model = Some(model.to_owned());
+        }
         if self.chat {
             self.claude_meters(line);
         }
@@ -691,6 +708,8 @@ impl Reading {
             Some("session_meta") => {
                 self.id = field("id").map(str::to_owned);
                 self.directory = field("cwd").map(PathBuf::from);
+                let branch = payload.pointer("/git/branch").and_then(Value::as_str);
+                self.branch = branch.map(str::to_owned);
             }
             Some("response_item") if field("type") == Some("reasoning") => {
                 let thought = asides::codex_reasoning(payload);
@@ -698,7 +717,7 @@ impl Reading {
                     self.aside(Aside::Reasoning, &thought);
                 }
             }
-            Some("turn_context") if self.chat => {
+            Some("turn_context") => {
                 if let Some(model) = field("model") {
                     self.model = Some(model.to_owned());
                 }
@@ -771,6 +790,8 @@ impl Reading {
             let words: Vec<&str> = message.text.split_whitespace().collect();
             words.join(" ").chars().take(PREVIEW).collect()
         });
+        // Claude Code keeps what its sub-agents did beside the conversation, which can be got back from them.
+        let empty = last.is_none() && !subagents::wrote(file);
         Some(Session {
             agent,
             id,
@@ -781,6 +802,9 @@ impl Reading {
             file: PathBuf::new(),
             text: self.text,
             preview,
+            branch: self.branch,
+            model: self.model,
+            empty,
         })
     }
 }
@@ -1010,7 +1034,7 @@ fn listed(files: &[Candidate], known: &mut Cache, workers: usize) -> Vec<Session
             unread.push((at, candidate.clone()));
         }
         found.push(match kept {
-            Some(Known::Listed(session)) => Some(session),
+            Some(Known::Listed(session)) => Some(*session),
             Some(Known::Nothing) | None => None,
         });
     }

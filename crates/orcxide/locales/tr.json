@@ -4602,5 +4602,18 @@
   "Automation": "Otomasyon",
   "Result": "Sonuç",
   "Spend": "Harcama",
-  "Not launched": "Başlatılmadı"
+  "Not launched": "Başlatılmadı",
+  "View options": "Görünüm seçenekleri",
+  "View options ({} changed)": "Görünüm seçenekleri ({} değişti)",
+  "Group": "Grupla",
+  "Hide empty sessions": "Boş oturumları gizle",
+  "Reset view": "Görünümü sıfırla",
+  "Copy Resume Command": "Sürdürme komutunu kopyala",
+  "Open Log": "Günlüğü aç",
+  "Reveal Log": "Günlüğü göster",
+  "Open Working Directory": "Çalışma dizinini aç",
+  "Copy Log Path": "Günlük yolunu kopyala",
+  "View Log": "Günlüğü görüntüle",
+  "Subagents ({})": "Alt ajanlar ({})",
+  "{} messages": "{} ileti"
 }

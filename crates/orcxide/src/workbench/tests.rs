@@ -5598,6 +5598,9 @@ fn a_question_of_the_agent_is_answered_in_the_chat(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Walk to "Delete", which is last in the menu of a session.
+const DELETE: &str = "up enter";
+
 #[gpui_kit::test]
 fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -5654,7 +5657,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     });
     // The workspace is where the shell is, so the other directory is left out until all are asked for.
     wait_for_rows(&view, cx, 1);
-    press("scope-true", cx);
+    press("scope-all", cx);
     wait_for_rows(&view, cx, 2);
     let filter = |words: &'static str, cx: &mut VisualTestContext| {
         view.update_in(cx, |workbench, window, cx| {
@@ -5672,10 +5675,10 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
     cx.run_until_parked();
     assert!(cx.debug_bounds("past-latest").is_some());
     let deleted = project.join("there-1.jsonl");
-    menu_of("past-0", "down down enter", cx);
+    menu_of("past-0", DELETE, cx);
     press("cancel", cx);
     assert!(deleted.exists());
-    menu_of("past-0", "down down enter", cx);
+    menu_of("past-0", DELETE, cx);
     press("delete-session", cx);
     wait_for_rows(&view, cx, 0);
     assert!(!deleted.exists() && project.join("here-1.jsonl").exists());
@@ -5697,7 +5700,7 @@ fn past_sessions_are_listed_with_a_preview_filtered_and_resumed(cx: &mut TestApp
         tab.status_file = Some(told.clone());
     });
     let resumed = *terminals(cx).last().expect("pane");
-    menu_of("past-0", "down down enter", cx);
+    menu_of("past-0", DELETE, cx);
     press("delete-session", cx);
     wait_for_rows(&view, cx, 0);
     assert!(!project.join("here-1.jsonl").exists());
@@ -13795,5 +13798,87 @@ fn a_card_that_connects_github_opens_its_page_and_turns_connected(cx: &mut TestA
     cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
     cx.run_until_parked();
     assert!(cx.debug_bounds("card-not-now-1").is_none(), "connected");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_view_of_the_past_sessions_hides_the_empty_and_the_sub_agents_are_listed(
+    cx: &mut TestAppContext,
+) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-past-view-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(project.join("told/subagents")).expect("directory");
+    let cwd = serde_json::to_string(&root).expect("path");
+    let write = |name: &str, lines: String| {
+        std::fs::write(project.join(name), lines).expect("write");
+    };
+    write(
+        "told.jsonl",
+        format!("{{\"type\":\"user\",\"cwd\":{cwd},\"message\":{{\"content\":\"look\"}}}}\n"),
+    );
+    write(
+        "told/subagents/agent-a.meta.json",
+        "{\"toolUseId\":\"t1\",\"agentType\":\"Explore\",\"description\":\"Survey\"}".to_owned(),
+    );
+    write(
+        "told/subagents/agent-a.jsonl",
+        "{\"type\":\"user\",\"isSidechain\":true,\"message\":{\"content\":\"Look around\"}}\n"
+            .to_owned(),
+    );
+    // Named and nothing said in it.
+    write(
+        "bare.jsonl",
+        format!(
+            "{{\"type\":\"user\",\"cwd\":{cwd},\"message\":{{\"content\":\"\"}}}}\n{{\"type\":\"custom-title\",\"customTitle\":\"Bare\"}}\n"
+        ),
+    );
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some(root.clone()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.toggle_side(super::side::Side::Sessions, window, cx);
+        });
+    });
+    wait_for_rows(&view, cx, 2);
+    let choose = |choice: &'static str, cx: &mut VisualTestContext| {
+        press("view-options", cx);
+        press(choice, cx);
+        press("view-options", cx);
+    };
+    choose("hide-empty", cx);
+    wait_for_rows(&view, cx, 1);
+    choose("reset-view", cx);
+    wait_for_rows(&view, cx, 2);
+    choose("agent-claude", cx);
+    wait_for_rows(&view, cx, 0);
+    choose("agents-all", cx);
+    wait_for_rows(&view, cx, 2);
+    choose("hide-empty", cx);
+    wait_for_rows(&view, cx, 1);
+    press("past-turns-0", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("subagent-0").is_some());
+    assert!(cx.debug_bounds("view-log-0").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }

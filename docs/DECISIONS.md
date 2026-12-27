@@ -3868,6 +3868,18 @@ has the bell that the row uses, not Orca's own icon. Not built: the marks of bot
 
 ## The session history: groups, order, latest turns and deletion (#643)
 
+The sessions of the workspace, of its project or of all directories are listed. "View options" holds, as in Orca, the
+agents, the grouping, "Hide empty sessions" and "Reset view". The menu of a session copies the command that resumes it
+in a shell, its id and the path of its log, and opens the log or the working directory. "Open Log" and "View Log" open
+the file in the editor of the user, as other files are opened here. The filter also finds a session by its branch and
+model, which are read for Claude Code, Codex, Gemini CLI, Copilot, Grok and Pi. Under an opened session of Claude Code
+its sub-agents are listed.
+
+A session in which nothing was typed and that was given no title is never listed, so "Hide empty sessions" only takes
+away titled ones. What is chosen in the view is not kept over a restart, unlike in Orca. Not built: jumping to the pane
+or worktree of a session, the number of sessions listed, sessions of sub-agents as their own kind, sub-agents of OMP,
+and dragging a session onto a pane.
+
 As in Orca, the sessions are under their project (else their folder), folder or agent, each group with its count, ordered
 by when they were changed last or made. In the filter `repo:` looks at the project, `path:` at the directory and the
 file, quotes keep words together, and a query of more than 2 KB finds nothing. "Latest turns" shows the last three

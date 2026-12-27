@@ -4602,5 +4602,18 @@
   "Automation": "自动化",
   "Result": "结果",
   "Spend": "花费",
-  "Not launched": "未启动"
+  "Not launched": "未启动",
+  "View options": "视图选项",
+  "View options ({} changed)": "视图选项（已更改 {} 项）",
+  "Group": "分组",
+  "Hide empty sessions": "隐藏空会话",
+  "Reset view": "重置视图",
+  "Copy Resume Command": "复制恢复命令",
+  "Open Log": "打开日志",
+  "Reveal Log": "显示日志位置",
+  "Open Working Directory": "打开工作目录",
+  "Copy Log Path": "复制日志路径",
+  "View Log": "查看日志",
+  "Subagents ({})": "子代理（{}）",
+  "{} messages": "{} 条消息"
 }

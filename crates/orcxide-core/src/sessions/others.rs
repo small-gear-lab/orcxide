@@ -86,6 +86,13 @@ pub(super) fn gemini_chats(root: &Path, found: &mut Vec<(u64, PathBuf)>) {
 }
 
 impl Reading {
+    /// Keep the model a record names.
+    pub(super) fn note_model(&mut self, named: Option<&Value>) {
+        if let Some(model) = named.and_then(Value::as_str).filter(|m| !m.is_empty()) {
+            self.model = Some(model.to_owned());
+        }
+    }
+
     /// One line of a `.jsonl` chat, or one message of a `.json` one.
     pub(super) fn gemini(&mut self, line: &Value) {
         if let Some(id) = line.get("sessionId").and_then(Value::as_str) {
@@ -121,7 +128,10 @@ impl Reading {
                 self.directory = self.directory.take().or_else(|| workspace(&text));
             }
             "user" => self.hear("user", &text),
-            "gemini" => self.hear("assistant", &text),
+            "gemini" => {
+                self.note_model(line.get("model"));
+                self.hear("assistant", &text);
+            }
             _ => {}
         }
     }
@@ -160,6 +170,8 @@ impl Reading {
                     self.hear("user", text);
                 }
             }
+            Some("session.model_change") => self.note_model(data.get("newModel")),
+            Some("session.shutdown") => self.note_model(data.get("currentModel")),
             Some("assistant.message") => {
                 if let Some(text) = field("content") {
                     self.hear("assistant", text);
@@ -219,6 +231,7 @@ impl Reading {
                 if let (Some(role @ ("user" | "assistant")), Some(content)) =
                     (role, message.and_then(|m| m.get("content")))
                 {
+                    self.note_model(message.and_then(|m| m.get("model")));
                     self.hear(role, &said(content));
                 }
             }

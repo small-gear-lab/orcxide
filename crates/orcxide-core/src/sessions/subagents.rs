@@ -1,6 +1,8 @@
 // The sub-agents of a chat follow Orca (https://github.com/stablyai/orca), commit f1b336028:
 //   src/shared/native-chat/transcript/subagents/native-chat-subagent-items.ts
 //   src/shared/native-chat/transcript/subagents/native-chat-subagent-summary.ts
+// The list of them in the session history follows commit 7873f6ff7:
+//   src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionSubagents.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What the sub-agents of a conversation do, read from the transcripts Claude Code keeps beside it.
@@ -8,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{Message, Reading, document, entries, reading_of_side};
+use super::{Message, Reading, chat_window, document, entries, reading_of_side};
 
 /// How many of the last messages of a sub-agent are kept.
 const STEPS: usize = 100;
@@ -62,6 +64,66 @@ pub fn chat_modified(file: &Path) -> Option<SystemTime> {
     let side = entries(&beside(file));
     let side = side.iter().chain(&history).filter_map(|f| of(f)).max();
     Some(side.map_or(main, |side| side.max(main)))
+}
+
+/// Whether a sub-agent of the conversation in `file` wrote a transcript.
+pub(super) fn wrote(file: &Path) -> bool {
+    entries(&beside(file))
+        .iter()
+        .any(|f| f.extension().is_some_and(|e| e == "jsonl"))
+}
+
+/// A sub-agent as the session history lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedSubagent {
+    pub kind: String,
+    pub title: String,
+    /// Absent where the call that started it is no longer among the last messages.
+    pub state: Option<SubagentState>,
+    /// How many messages it and whoever told it said.
+    pub messages: usize,
+    /// Its transcript.
+    pub file: PathBuf,
+}
+
+/// The sub-agents of the Claude Code conversation in `file`.
+#[must_use]
+pub fn listed_subagents(file: &Path) -> Vec<ListedSubagent> {
+    let metas: Vec<PathBuf> = entries(&beside(file))
+        .into_iter()
+        .filter(|f| f.to_string_lossy().ends_with(".meta.json"))
+        .collect();
+    if metas.is_empty() {
+        return Vec::new();
+    }
+    let shown = chat_window("claude", file, usize::MAX / 4);
+    let states: Vec<(&str, SubagentState)> = shown
+        .messages
+        .iter()
+        .filter_map(|m| m.call.as_ref())
+        .filter_map(|call| Some((call.id.as_str(), call.subagent.as_ref()?.state)))
+        .collect();
+    metas
+        .into_iter()
+        .filter_map(|meta| {
+            let agent = meta.file_name()?.to_str()?.strip_suffix(".meta.json")?;
+            let about = document(&meta)?;
+            let text = |key| about.get(key).and_then(serde_json::Value::as_str);
+            let used = text("toolUseId");
+            let transcript = meta.with_file_name(format!("{agent}.jsonl"));
+            let steps = reading_of_side(&transcript, STEPS)?.messages;
+            Some(ListedSubagent {
+                kind: text("agentType").unwrap_or_default().to_owned(),
+                title: text("description").unwrap_or(agent).to_owned(),
+                state: states
+                    .iter()
+                    .find(|(id, _)| used == Some(*id))
+                    .map(|(_, state)| *state),
+                messages: steps.iter().filter(|step| step.said()).count(),
+                file: transcript,
+            })
+        })
+        .collect()
 }
 
 impl Reading {

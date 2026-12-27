@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use super::{Session, databases};
 
 /// Raised when what is read of a transcript changes.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// What tells that a file is as it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +65,9 @@ struct Kept {
     title: String,
     text: String,
     preview: String,
+    branch: Option<String>,
+    model: Option<String>,
+    empty: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -78,7 +81,7 @@ struct Entry {
 pub enum Known {
     /// Nothing to list.
     Nothing,
-    Listed(Session),
+    Listed(Box<Session>),
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -112,7 +115,7 @@ impl Cache {
     ) -> Option<Known> {
         let entry = self.files.get(transcript).filter(|e| e.stamp == stamp)?;
         let listed = |kept: &Kept| {
-            Known::Listed(Session {
+            Known::Listed(Box::new(Session {
                 agent,
                 id: kept.id.clone(),
                 directory: kept.directory.clone(),
@@ -122,7 +125,10 @@ impl Cache {
                 file: PathBuf::new(),
                 text: kept.text.clone(),
                 preview: kept.preview.clone(),
-            })
+                branch: kept.branch.clone(),
+                model: kept.model.clone(),
+                empty: kept.empty,
+            }))
         };
         Some(entry.session.as_ref().map_or(Known::Nothing, listed))
     }
@@ -134,6 +140,9 @@ impl Cache {
             title: s.title.clone(),
             text: s.text.clone(),
             preview: s.preview.clone(),
+            branch: s.branch.clone(),
+            model: s.model.clone(),
+            empty: s.empty,
         });
         self.files.insert(transcript, Entry { stamp, session });
         self.changed = true;

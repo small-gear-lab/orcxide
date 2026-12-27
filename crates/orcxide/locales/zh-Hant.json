@@ -4602,5 +4602,18 @@
   "Automation": "自動化",
   "Result": "結果",
   "Spend": "花費",
-  "Not launched": "未啟動"
+  "Not launched": "未啟動",
+  "View options": "檢視選項",
+  "View options ({} changed)": "檢視選項（已變更 {} 項）",
+  "Group": "分組",
+  "Hide empty sessions": "隱藏空白工作階段",
+  "Reset view": "重設檢視",
+  "Copy Resume Command": "複製繼續指令",
+  "Open Log": "開啟記錄",
+  "Reveal Log": "顯示記錄位置",
+  "Open Working Directory": "開啟工作目錄",
+  "Copy Log Path": "複製記錄路徑",
+  "View Log": "檢視記錄",
+  "Subagents ({})": "子代理（{}）",
+  "{} messages": "{} 則訊息"
 }

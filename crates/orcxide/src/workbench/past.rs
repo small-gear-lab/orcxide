@@ -1,4 +1,5 @@
-// Grouping, order, the `repo:` and `path:` filters, the latest turns and deletion follow Orca
+// Grouping, order, scopes, view options, the `repo:` and `path:` filters, the latest turns, sub-agents, the menu of
+// a session and deletion follow Orca
 // (https://github.com/stablyai/orca), commit 544803b9c3fb:
 //   src/shared/ai-vault/session-display/ai-vault-session-filters.ts
 //   src/shared/ai-vault/session-display/ai-vault-session-display.ts
@@ -8,10 +9,16 @@
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-deletability.ts
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-tabs.ts
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-action.ts
+// The scopes, the view options, the sub-agents, the menu and the resume command follow commit 7873f6ff7:
+//   src/renderer/src/components/right-sidebar/ai-vault/panel/AiVaultPanelControls.tsx
+//   src/renderer/src/components/right-sidebar/ai-vault/scope/ai-vault-view-defaults.ts
+//   src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionActionMenuItems.tsx
+//   src/renderer/src/components/right-sidebar/ai-vault/session-list/AiVaultSessionSubagents.tsx
+//   src/shared/ai-vault/resume/ai-vault-resume-command.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The past sessions of the agents in the right sidebar: when each was, what was said last, filters, grouped and
-//! ordered, with the latest turns of one, and its deletion.
+//! ordered, with the latest turns and sub-agents of one, its log, and its deletion.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -19,8 +26,11 @@ use std::time::Duration;
 
 use std::collections::HashSet;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -28,9 +38,9 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    AGENTS, ChatNotes, ConversationSought, Deleters, HomeChat, Message, Roots, Session,
-    Undeletable, conversation, delete_session, find_command, search_conversations, session_cache,
-    sessions, undeletable,
+    AGENTS, ChatNotes, ConversationSought, Deleters, HomeChat, ListedSubagent, Message, Roots,
+    Session, SubagentState, Undeletable, conversation, delete_session, find_command,
+    listed_subagents, resume_arguments, search_conversations, session_cache, sessions, undeletable,
 };
 
 use super::Workbench;
@@ -40,6 +50,7 @@ use super::sidebar_menu::entry;
 use crate::cli::handover::Why;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
+use crate::remotes::quoted;
 use crate::status::session_file;
 
 /// How long the filter rests before the conversations are read for it.
@@ -100,6 +111,12 @@ fn deletion(
 /// The last things said: by the user or not, and what.
 type Turns = Vec<(bool, String)>;
 
+/// What is shown under a session that is opened.
+struct Details {
+    turns: Turns,
+    subagents: Vec<ListedSubagent>,
+}
+
 /// What the sessions are put under.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Group {
@@ -107,6 +124,59 @@ enum Group {
     Project,
     Folder,
     Agent,
+}
+
+/// Which directories the listed sessions ran in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Scope {
+    #[default]
+    Workspace,
+    Project,
+    All,
+}
+
+/// What "View options" changes, and "Reset view" puts back.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct Shaped {
+    /// The agents whose sessions are left out.
+    hidden: HashSet<&'static str>,
+    group: Group,
+    hide_empty: bool,
+}
+
+impl Shaped {
+    /// How many of its parts differ from the usual.
+    fn changes(&self) -> usize {
+        usize::from(!self.hidden.is_empty())
+            + usize::from(self.group != Group::default())
+            + usize::from(self.hide_empty)
+    }
+}
+
+/// A choice of "View options".
+#[derive(Clone)]
+enum Change {
+    Agents(HashSet<&'static str>),
+    Agent(&'static str),
+    Group(Group),
+    HideEmpty,
+    Reset,
+}
+
+impl Change {
+    fn apply(self, view: &mut Shaped) {
+        match self {
+            Self::Agents(hidden) => view.hidden = hidden,
+            Self::Agent(agent) => {
+                if !view.hidden.remove(agent) {
+                    view.hidden.insert(agent);
+                }
+            }
+            Self::Group(group) => view.group = group,
+            Self::HideEmpty => view.hide_empty = !view.hide_empty,
+            Self::Reset => *view = Shaped::default(),
+        }
+    }
 }
 
 /// What they are ordered by, the latest first.
@@ -125,16 +195,13 @@ pub(super) struct Past {
     /// Absent while they are read.
     found: Option<Vec<Found>>,
     pub(super) filter: Entity<InputState>,
-    /// Only those of the agent with this id.
-    agent: Option<&'static str>,
-    /// Those of every directory, not only of the workspace.
-    everywhere: bool,
+    scope: Scope,
+    view: Shaped,
     /// What the filter was last searched for in the whole of the conversations, and which of them say it.
     pub(super) full: (String, HashSet<String>),
-    group: Group,
     order: Order,
-    /// The one whose latest turns are shown, and these once they are read: by whom, and what.
-    opened: Option<(PathBuf, Option<Turns>)>,
+    /// The one whose details are shown, and these once they are read.
+    opened: Option<(PathBuf, Option<Details>)>,
     /// What became of the last deletion.
     said: Option<&'static str>,
     _events: Subscription,
@@ -253,6 +320,8 @@ fn holds(
                 session.title.as_str(),
                 &session.id,
                 session.agent,
+                session.branch.as_deref().unwrap_or_default(),
+                session.model.as_deref().unwrap_or_default(),
                 agent_label(session.agent),
                 &session.preview,
                 &session.text,
@@ -347,21 +416,93 @@ fn grouped<'a>(
         .collect()
 }
 
-/// The menu of a session; `refused` is why it cannot be deleted.
-fn row_menu(
-    menu: PopupMenu,
-    handed: &(Option<String>, Session, WeakEntity<Workbench>),
+/// What the menu of a session needs.
+#[derive(Clone)]
+struct Handed {
+    account: Option<String>,
+    session: Session,
+    workbench: WeakEntity<Workbench>,
+    /// The command that takes it up again in a shell; absent when its agent is not installed.
+    command: Option<String>,
+    /// Why it cannot be deleted.
     refused: Option<String>,
-) -> PopupMenu {
-    let (account, session, workbench) = handed.clone();
-    let gone = (account.clone(), session.clone());
-    let menu = menu.item(entry(
+}
+
+/// The command that takes up `session` in a POSIX shell, from the directory it ran in.
+fn resume_command(program: &str, environment: &[(String, String)], session: &Session) -> String {
+    let words = resume_arguments(session.agent, &session.id)
+        .into_iter()
+        .map(|word| {
+            if word.contains(session.id.as_str()) {
+                quoted(&word)
+            } else {
+                word
+            }
+        });
+    // Where an account keeps its sessions.
+    let home = environment
+        .iter()
+        .filter(|(name, _)| matches!(name.as_str(), "CODEX_HOME" | "CLAUDE_CONFIG_DIR"))
+        .map(|(name, value)| format!("{name}={}", quoted(value)));
+    let command = home
+        .chain([program.to_owned()])
+        .chain(words)
+        .collect::<Vec<_>>()
+        .join(" ");
+    match &session.directory {
+        Some(directory) => format!("cd {} && {command}", quoted(&directory.to_string_lossy())),
+        None => command,
+    }
+}
+
+/// The menu of a session.
+fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
+    let Handed {
+        account,
+        session,
+        workbench,
+        command,
+        refused,
+    } = handed.clone();
+    let copy = |label: &'static str, text: String| {
+        PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        })
+    };
+    if let Some(command) = command {
+        menu = menu.item(copy("Copy Resume Command", command));
+    }
+    let (of, one) = (account.clone(), session.clone());
+    menu = menu.item(entry(
         &workbench,
         "Hand off to agent",
-        move |this, window, cx| {
-            this.hand_off_session(account.as_deref(), &session, window, cx);
-        },
+        move |this, window, cx| this.hand_off_session(of.as_deref(), &one, window, cx),
     ));
+    // A session that is a row of a database has no log of its own.
+    let log = session.file.is_file().then(|| session.file.clone());
+    if let Some(log) = log.clone() {
+        let opened = log.clone();
+        menu = menu
+            .item(entry(&workbench, "Open Log", move |this, window, cx| {
+                this.open_file(&opened, None, window, cx);
+            }))
+            .item(
+                PopupMenuItem::new(tr("Reveal Log")).on_click(move |_, _, cx| cx.reveal_path(&log)),
+            );
+    }
+    if let Some(directory) = session.directory.clone().filter(|d| d.is_dir()) {
+        menu = menu.item(
+            PopupMenuItem::new(tr("Open Working Directory"))
+                .on_click(move |_, _, cx| cx.open_with_system(&directory)),
+        );
+    }
+    menu = menu
+        .separator()
+        .item(copy("Copy Session ID", session.id.clone()));
+    if let Some(log) = log {
+        menu = menu.item(copy("Copy Log Path", log.to_string_lossy().into_owned()));
+    }
+    menu = menu.separator();
     if let Some(why) = refused {
         let why = SharedString::from(why);
         let item = PopupMenuItem::element(move |_, _| {
@@ -374,7 +515,7 @@ fn row_menu(
         return menu.item(item.disabled(true));
     }
     menu.item(entry(&workbench, "Delete", move |this, window, cx| {
-        this.ask_session_deletion(gone.0.clone(), gone.1.clone(), window, cx);
+        this.ask_session_deletion(account.clone(), session.clone(), window, cx);
     }))
 }
 
@@ -393,10 +534,9 @@ impl Workbench {
             self.past = Some(Past {
                 found: None,
                 filter,
-                agent: None,
-                everywhere: false,
+                scope: Scope::default(),
+                view: Shaped::default(),
                 full: <(String, HashSet<String>)>::default(),
-                group: Group::default(),
                 order: Order::default(),
                 opened: None,
                 said: None,
@@ -501,30 +641,19 @@ impl Workbench {
             return panel;
         };
         let here = self.here(cx);
-        let everywhere = past.everywhere || here.is_none();
+        let project = here.as_deref().and_then(|here| self.project_of(here));
+        // A scope that means nothing here lists all.
+        let scope = match past.scope {
+            Scope::Project if project.is_none() => Scope::All,
+            Scope::Workspace if here.is_none() => Scope::All,
+            scope => scope,
+        };
         let query = past.filter.read(cx).value().to_string();
-        let in_scope = past.found.iter().flatten().filter(|(_, session)| {
-            everywhere
-                || session
-                    .directory
-                    .as_ref()
-                    .zip(here.as_ref())
-                    .is_some_and(|(directory, here)| directory.starts_with(here))
-        });
         let mut agents: Vec<&'static str> =
             past.found.iter().flatten().map(|(_, s)| s.agent).collect();
         agents.sort_unstable();
         agents.dedup();
-        let mut wanted: Vec<(Option<&str>, &Found)> = in_scope
-            .filter(|(_, session)| past.agent.is_none_or(|agent| agent == session.agent))
-            .map(|found| (self.project_name(&found.1), found))
-            .filter(|(project, (_, session))| {
-                fits(session, *project, &query)
-                    || (past.full.0 == query
-                        && past.full.1.contains(&session.id)
-                        && within(session, *project, &query))
-            })
-            .collect();
+        let mut wanted = self.past_wanted(past, scope, here.as_deref(), &query);
         wanted.sort_by_key(|(_, (_, session))| {
             std::cmp::Reverse(match past.order {
                 Order::Updated => session.modified,
@@ -532,7 +661,7 @@ impl Workbench {
             })
         });
         wanted.truncate(LISTED);
-        let groups = grouped(wanted, past.group);
+        let groups = grouped(wanted, past.view.group);
         let mut shown: Vec<AnyElement> = Vec::new();
         let mut at = 0;
         for (number, (label, sessions)) in groups.into_iter().enumerate() {
@@ -572,8 +701,13 @@ impl Workbench {
                     .pt_1()
                     .child(Input::new(&past.filter).small().cleanable(true)),
             )
-            .child(Self::past_filters(past, here.is_some(), &agents, cx))
-            .child(Self::past_orders(past, cx))
+            .child(Self::past_scopes(
+                scope,
+                here.is_some(),
+                project.is_some(),
+                cx,
+            ))
+            .child(Self::past_orders(past, &agents, cx))
             .children(past.said.map(|said| div().px_3().child(tr(said))))
             .children(note.map(|note| div().px_3().opacity(0.6).child(note)))
             .child(
@@ -586,62 +720,91 @@ impl Workbench {
             )
     }
 
-    /// The choice of the directory and of the agent.
-    fn past_filters(past: &Past, here: bool, agents: &[&'static str], cx: &Context<Self>) -> Div {
-        let chip = |id: ElementId, label: SharedString, on: bool| {
-            div()
-                .id(id)
-                .px_2()
-                .rounded_md()
-                .cursor_pointer()
-                .when(on, |chip| chip.bg(cx.theme().sidebar_accent))
-                .when(!on, |chip| chip.text_color(cx.theme().muted_foreground))
-                .child(label)
-        };
-        let scopes = here.then(|| {
-            [(false, "This workspace"), (true, "All")].map(|(everywhere, label)| {
-                chip(
-                    ("scope", usize::from(everywhere)).into(),
-                    tr(label).into(),
-                    past.everywhere == everywhere,
-                )
-                .debug_selector(move || format!("scope-{everywhere}"))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(past) = &mut this.past {
-                        past.everywhere = everywhere;
-                        cx.notify();
-                    }
-                }))
+    /// The sessions of the scope that the view and the filter let through, with their projects.
+    fn past_wanted<'a>(
+        &'a self,
+        past: &'a Past,
+        scope: Scope,
+        here: Option<&Path>,
+        query: &str,
+    ) -> Vec<(Option<&'a str>, &'a Found)> {
+        let project = here.and_then(|here| self.project_of(here));
+        past.found
+            .iter()
+            .flatten()
+            .filter(|(_, session)| !past.view.hidden.contains(session.agent))
+            .filter(|(_, session)| !(past.view.hide_empty && session.empty))
+            .filter_map(|found| {
+                let session = &found.1;
+                let of = self.project_name(session);
+                let within = match scope {
+                    Scope::All => true,
+                    Scope::Project => of == project,
+                    Scope::Workspace => session
+                        .directory
+                        .as_ref()
+                        .zip(here)
+                        .is_some_and(|(directory, here)| directory.starts_with(here)),
+                };
+                within.then_some((of, found))
             })
-        });
-        // One agent alone is nothing to choose between.
-        let agents = agents.iter().filter(|_| agents.len() > 1).map(|&agent| {
-            chip(
-                ElementId::Name(format!("agent-{agent}").into()),
-                agent_label(agent).to_owned().into(),
-                past.agent == Some(agent),
-            )
-            .debug_selector(move || format!("agent-{agent}"))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(past) = &mut this.past {
-                    past.agent = (past.agent != Some(agent)).then_some(agent);
-                    cx.notify();
-                }
-            }))
-        });
+            .filter(|(project, (_, session))| {
+                fits(session, *project, query)
+                    || (past.full.0 == query
+                        && past.full.1.contains(&session.id)
+                        && within(session, *project, query))
+            })
+            .collect()
+    }
+
+    /// The choice of the directories that are looked at.
+    fn past_scopes(scope: Scope, here: bool, project: bool, cx: &Context<Self>) -> Div {
+        let choices = [
+            (Scope::Workspace, "scope-workspace", "Workspace", here),
+            (Scope::Project, "scope-project", "Project", project),
+            (Scope::All, "scope-all", "All", here),
+        ];
+        let chips =
+            choices
+                .into_iter()
+                .filter(|(.., offered)| *offered)
+                .map(|(value, id, label, _)| {
+                    Self::past_chip(id, label, scope == value, cx).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if let Some(past) = &mut this.past {
+                                past.scope = value;
+                                cx.notify();
+                            }
+                        },
+                    ))
+                });
+        div().flex().flex_wrap().gap_1().px_2().children(chips)
+    }
+
+    fn past_chip(
+        id: &'static str,
+        label: &'static str,
+        on: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
         div()
-            .flex()
-            .flex_wrap()
-            .gap_1()
+            .id(id)
+            .debug_selector(move || id.to_owned())
             .px_2()
-            .children(scopes.into_iter().flatten())
-            .child(div().flex_1())
-            .children(agents)
+            .rounded_md()
+            .cursor_pointer()
+            .when(on, |chip| chip.bg(cx.theme().sidebar_accent))
+            .when(!on, |chip| chip.text_color(cx.theme().muted_foreground))
+            .child(tr(label))
     }
 
     /// The name of the listed project that the session ran in.
     fn project_name(&self, session: &Session) -> Option<&str> {
-        let directory = session.directory.as_ref()?;
+        self.project_of(session.directory.as_deref()?)
+    }
+
+    /// The name of the listed project that holds `directory`.
+    fn project_of(&self, directory: &Path) -> Option<&str> {
         let projects = self.sidebar.projects.iter();
         projects
             .filter_map(|project| {
@@ -656,53 +819,155 @@ impl Workbench {
             .map(|(_, name)| name)
     }
 
-    /// The choice of what they are put under and ordered by.
-    fn past_orders(past: &Past, cx: &Context<Self>) -> Div {
-        let chip = |id: &'static str, label: &'static str, on: bool| {
-            div()
-                .id(id)
-                .debug_selector(move || id.to_owned())
-                .px_2()
-                .rounded_md()
-                .cursor_pointer()
-                .when(on, |chip| chip.bg(cx.theme().sidebar_accent))
-                .when(!on, |chip| chip.text_color(cx.theme().muted_foreground))
-                .child(tr(label))
-        };
-        let groups = [
-            ("group-project", "Project", Group::Project),
-            ("group-folder", "Folder", Group::Folder),
-            ("group-agent", "Agent", Group::Agent),
-        ]
-        .map(|(id, label, group)| {
-            chip(id, label, past.group == group).on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(past) = &mut this.past {
-                    past.group = group;
-                    cx.notify();
-                }
-            }))
-        });
+    /// What they are ordered by, and the menu of the view.
+    fn past_orders(past: &Past, agents: &[&'static str], cx: &Context<Self>) -> Div {
         let orders = [
             ("order-updated", "Last updated", Order::Updated),
             ("order-created", "Created", Order::Created),
         ]
         .map(|(id, label, order)| {
-            chip(id, label, past.order == order).on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(past) = &mut this.past {
-                    past.order = order;
-                    cx.notify();
-                }
-            }))
+            Self::past_chip(id, label, past.order == order, cx).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    if let Some(past) = &mut this.past {
+                        past.order = order;
+                        cx.notify();
+                    }
+                },
+            ))
         });
         div()
             .flex()
             .flex_wrap()
+            .items_center()
             .gap_1()
             .px_2()
             .text_xs()
-            .children(groups)
-            .child(div().flex_1())
             .children(orders)
+            .child(div().flex_1())
+            .child(Self::view_options(past.view.clone(), agents.to_vec(), cx))
+    }
+
+    /// Orca's "View options": the agents, the grouping, the empty sessions, and the way back to the usual.
+    fn view_options(
+        view: Shaped,
+        agents: Vec<&'static str>,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let changes = view.changes();
+        let said = if changes == 0 {
+            tr("View options").to_owned()
+        } else {
+            trf("View options ({} changed)", &[&changes.to_string()])
+        };
+        let trigger = Button::new("view-options")
+            .debug_selector(|| "view-options".to_owned())
+            .icon(IconName::ListFilter)
+            .ghost()
+            .xsmall()
+            .when(changes > 0, |button| button.label(changes.to_string()))
+            .tooltip(said);
+        let workbench = cx.weak_entity();
+        Popover::new("view-options-menu")
+            .trigger(trigger)
+            .content(move |_, _, cx| Self::view_list(&view, &agents, &workbench, cx))
+    }
+
+    /// What "View options" holds.
+    fn view_list(
+        view: &Shaped,
+        agents: &[&'static str],
+        workbench: &WeakEntity<Self>,
+        cx: &App,
+    ) -> Stateful<Div> {
+        let (hover, muted) = (cx.theme().accent, cx.theme().muted_foreground);
+        let row = |id: SharedString, checked: bool, label: String, change: Change| {
+            let workbench = workbench.clone();
+            let selector = id.clone();
+            div()
+                .id(id)
+                .debug_selector(move || selector.to_string())
+                .flex()
+                .gap_2()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(move |row| row.bg(hover))
+                .child(
+                    div()
+                        .w_3()
+                        .flex_none()
+                        .child(if checked { "\u{2713}" } else { "" }),
+                )
+                .child(label)
+                .on_click(move |_, _, cx| {
+                    let change = change.clone();
+                    let _ = workbench.update(cx, |this, cx| {
+                        if let Some(past) = &mut this.past {
+                            change.apply(&mut past.view);
+                            cx.notify();
+                        }
+                    });
+                })
+        };
+        let heading = |label: &'static str| div().px_2().pt_1().text_color(muted).child(tr(label));
+        let mut list = div()
+            .id("view-options-list")
+            .flex()
+            .flex_col()
+            .w(px(220.))
+            .max_h(px(420.))
+            .overflow_y_scroll()
+            .text_sm()
+            .child(heading("Agents"))
+            .child(row(
+                "agents-all".into(),
+                false,
+                tr("Select all").to_owned(),
+                Change::Agents(HashSet::new()),
+            ))
+            .child(row(
+                "agents-none".into(),
+                false,
+                tr("Clear").to_owned(),
+                Change::Agents(agents.iter().copied().collect()),
+            ));
+        for &agent in agents {
+            list = list.child(row(
+                SharedString::from(format!("agent-{agent}")),
+                !view.hidden.contains(agent),
+                agent_label(agent).to_owned(),
+                Change::Agent(agent),
+            ));
+        }
+        list = list.child(heading("Group"));
+        for (id, label, group) in [
+            ("group-project", "Project", Group::Project),
+            ("group-folder", "Folder", Group::Folder),
+            ("group-agent", "Agent", Group::Agent),
+        ] {
+            list = list.child(row(
+                id.into(),
+                view.group == group,
+                tr(label).to_owned(),
+                Change::Group(group),
+            ));
+        }
+        list.child(row(
+            "hide-empty".into(),
+            view.hide_empty,
+            tr("Hide empty sessions").to_owned(),
+            Change::HideEmpty,
+        ))
+        .child(
+            row(
+                "reset-view".into(),
+                false,
+                tr("Reset view").to_owned(),
+                Change::Reset,
+            )
+            .when(view.changes() == 0, |row| row.opacity(0.4)),
+        )
     }
 
     /// Show the latest turns of a session, or hide them.
@@ -718,16 +983,24 @@ impl Workbench {
         }
         past.opened = Some((file.clone(), None));
         let (agent, read_from, title) = (session.agent, file.clone(), session.title.clone());
-        let reading =
-            cx.background_spawn(async move { latest(conversation(agent, &read_from), &title) });
+        let reading = cx.background_spawn(async move {
+            Details {
+                turns: latest(conversation(agent, &read_from), &title),
+                subagents: if agent == "claude" {
+                    listed_subagents(&read_from)
+                } else {
+                    Vec::new()
+                },
+            }
+        });
         cx.spawn(async move |this, cx| {
-            let turns = reading.await;
+            let details = reading.await;
             let _ = this.update(cx, |this, cx| {
                 let opened = this.past.as_mut().and_then(|past| past.opened.as_mut());
                 if let Some((one, shown)) = opened
                     && *one == file
                 {
-                    *shown = Some(turns);
+                    *shown = Some(details);
                     cx.notify();
                 }
             });
@@ -897,7 +1170,7 @@ impl Workbench {
         let muted = cx.theme().muted_foreground;
         let when = date(session.modified);
         let resumed = session.clone();
-        let handed = (account.clone(), session.clone(), cx.weak_entity());
+        let command = self.resume_command_of(account.as_deref(), session);
         let places = self.session_places();
         let of_account = places.iter().find(|(of, _)| *of == account);
         // Why it cannot be deleted, said at the item that is greyed out.
@@ -913,7 +1186,14 @@ impl Workbench {
                 }
             });
         let opened = past.opened.as_ref().filter(|(one, _)| *one == session.file);
-        let turns = opened.map(|(_, turns)| Self::turns(turns.as_deref(), cx));
+        let details = opened.map(|(_, details)| Self::details(details.as_ref(), cx));
+        let handed = Handed {
+            account: account.clone(),
+            session: session.clone(),
+            workbench: cx.weak_entity(),
+            command,
+            refused,
+        };
         let shown = session.clone();
         let more = div()
             .id(("turns", at))
@@ -972,16 +1252,27 @@ impl Workbench {
                     .child(session.preview.clone()),
             )
             .child(more)
-            .children(turns)
+            .children(details)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.resume_session(account.as_deref(), &resumed, window, cx);
             }))
-            .context_menu(move |menu, _, _| row_menu(menu, &handed, refused.clone()))
+            .context_menu(move |menu, _, _| row_menu(menu, &handed))
             .into_any_element()
     }
 
-    /// The latest turns of a session, under its row.
-    fn turns(turns: Option<&[(bool, String)]>, cx: &Context<Self>) -> Div {
+    fn resume_command_of(&self, account: Option<&str>, session: &Session) -> Option<String> {
+        let key = account.map_or_else(
+            || session.agent.to_owned(),
+            |account| format!("{}:{account}", session.agent),
+        );
+        let launches = self.launches();
+        let launch = launches.iter().find(|l| l.key.as_deref() == Some(&key))?;
+        let program = launch.program.file_name()?.to_string_lossy();
+        Some(resume_command(&program, &launch.environment, session))
+    }
+
+    /// The latest turns of a session and its sub-agents, under its row.
+    fn details(details: Option<&Details>, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let list = div()
             .debug_selector(|| "past-latest".to_owned())
@@ -990,14 +1281,26 @@ impl Workbench {
             .gap_1()
             .pt_1()
             .text_xs();
-        let Some(turns) = turns else {
+        let Some(details) = details else {
             return list.child(div().text_color(muted).child(tr("Reading sessions…")));
         };
-        if turns.is_empty() {
+        let subagents = (!details.subagents.is_empty()).then(|| {
+            let heading = trf("Subagents ({})", &[&details.subagents.len().to_string()]);
+            let rows = details.subagents.iter().enumerate();
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().font_weight(FontWeight::BOLD).child(heading))
+                .children(rows.map(|(at, one)| Self::past_subagent(at, one, cx)))
+        });
+        if details.turns.is_empty() {
             let none = tr("No conversation preview available");
-            return list.child(div().text_color(muted).child(none));
+            return list
+                .child(div().text_color(muted).child(none))
+                .children(subagents);
         }
-        list.children(turns.iter().map(|(from_user, text)| {
+        list.children(details.turns.iter().map(|(from_user, text)| {
             let who = if *from_user { "You" } else { "Agent" };
             div()
                 .flex()
@@ -1005,6 +1308,54 @@ impl Workbench {
                 .child(div().text_color(muted).child(tr(who)))
                 .child(div().line_clamp(4).child(text.clone()))
         }))
+        .children(subagents)
+    }
+
+    fn past_subagent(at: usize, one: &ListedSubagent, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let dot = one.state.map(|state| {
+            let color = match state {
+                SubagentState::Working => cx.theme().primary,
+                SubagentState::Completed => cx.theme().success,
+                SubagentState::Failed => cx.theme().danger,
+            };
+            div().size(px(6.)).flex_none().rounded_full().bg(color)
+        });
+        let file = one.file.clone();
+        let view = Button::new(("view-log", at))
+            .icon(IconName::FileText)
+            .ghost()
+            .xsmall()
+            .tooltip(tr("View Log"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                this.open_file(&file, None, window, cx);
+            }));
+        let messages = trf("{} messages", &[&one.messages.to_string()]);
+        let kind = (!one.kind.is_empty()).then(|| format!("{} · ", one.kind));
+        div()
+            .debug_selector(move || format!("subagent-{at}"))
+            .flex()
+            .items_center()
+            .gap_2()
+            .children(dot)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(one.title.clone()))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_color(muted)
+                            .child(format!("{}{messages}", kind.unwrap_or_default())),
+                    ),
+            )
+            .child(
+                div()
+                    .debug_selector(move || format!("view-log-{at}"))
+                    .child(view),
+            )
     }
 }
 
@@ -1028,6 +1379,9 @@ mod tests {
             file: PathBuf::from("/home/u/.claude/projects/p/s.jsonl"),
             text: String::new(),
             preview: String::new(),
+            branch: Some("cart-fix".to_owned()),
+            model: Some("opus".to_owned()),
+            empty: false,
         };
         assert_eq!(
             folder_label(Some(Path::new("/home/u/work/shop"))),
@@ -1043,6 +1397,8 @@ mod tests {
             "\"the cart\" path:'projects/p' claude"
         ));
         assert!(!fits(&session, None, "\"cart the\""));
+        assert!(fits(&session, None, "cart-fix"));
+        assert!(fits(&session, None, "opus"));
         assert!(!fits(&session, None, &"a".repeat(3000)));
         // What the full text finds is held to the operators, and is searched for without them.
         assert!(within(&session, Some("Store"), "repo:sto nowhere"));
@@ -1050,6 +1406,29 @@ mod tests {
         assert_eq!(
             super::said("repo:sto \"the cart\" path:p now"),
             "the cart now"
+        );
+    }
+
+    #[test]
+    fn the_resume_command_goes_to_the_directory_and_quotes_what_is_typed() {
+        let session = Session {
+            agent: "codex",
+            id: "a b".to_owned(),
+            directory: Some(PathBuf::from("/tmp/it's")),
+            title: String::new(),
+            modified: 0,
+            created: 0,
+            file: PathBuf::new(),
+            text: String::new(),
+            preview: String::new(),
+            branch: None,
+            model: None,
+            empty: false,
+        };
+        let home = [("CODEX_HOME".to_owned(), "/h".to_owned())];
+        assert_eq!(
+            super::resume_command("codex", &home, &session),
+            "cd '/tmp/it'\\''s' && CODEX_HOME='/h' codex resume 'a b'"
         );
     }
 

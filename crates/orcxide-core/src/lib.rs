@@ -227,12 +227,12 @@ pub use secrets::{
 pub use sessions::{
     Aside, Background, CONVERSATION_HITS_MOST, CONVERSATION_HITS_PAGE, Call as ToolCall,
     Change as EditKind, ChatWithin, Context, ConversationHit, ConversationOrder,
-    ConversationSought, Deleters, FileEdit, LimitCut, Line as EditLine, Message, Picture, Plan,
-    Roots, Session, Shown, Subagent, SubagentState, Task, TaskStatus, Undeletable, Until,
-    UsageLimit, add_resume_arguments, branch_conversation, chat_modified, chat_transcript,
+    ConversationSought, Deleters, FileEdit, LimitCut, Line as EditLine, ListedSubagent, Message,
+    Picture, Plan, Roots, Session, Shown, Subagent, SubagentState, Task, TaskStatus, Undeletable,
+    Until, UsageLimit, add_resume_arguments, branch_conversation, chat_modified, chat_transcript,
     chat_window, chats_within, conversation, conversations, delete_chat, delete_session, limit_cut,
-    resume_arguments, search_conversations, session_cache, session_file_of, sessions,
-    sessions_where, undeletable,
+    listed_subagents, resume_arguments, search_conversations, session_cache, session_file_of,
+    sessions, sessions_where, undeletable,
 };
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,
