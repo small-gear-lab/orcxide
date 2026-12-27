@@ -2603,8 +2603,8 @@ than that of the repository (that of a to-do) can be read too.
 ## Completion, hover, diagnostics and places in the editor (#558, ported from Orca)
 
 - Orca's Monaco suggests the words of a file, has the language services of JSON, CSS and HTML in its own workers, and
-  completes TypeScript and JavaScript; it turns the diagnostics and hovers of TypeScript off, as its sandbox cannot
-  see the project. orcxide has no such workers: it speaks the Language Server Protocol to the servers that are already
+  completes TypeScript and JavaScript; it turns their diagnostics and hovers off, as its sandbox cannot
+  see the project, and so does orcxide. orcxide has no such workers: it speaks the Language Server Protocol to the servers that are already
   installed, found in `PATH`: `typescript-language-server`, `vscode-json-language-server`,
   `vscode-css-language-server` and `vscode-html-language-server` (the last three are in `vscode-langservers-extracted`).
   Nothing is downloaded. A server starts for the workspace when the user opens a file of its language, and ends with

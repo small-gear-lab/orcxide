@@ -73,6 +73,14 @@ struct Own {
     path: PathBuf,
 }
 
+impl Own {
+    /// Whether it is TypeScript or JavaScript, for which Orca shows no problems and nothing on hovering.
+    fn script(&self) -> bool {
+        lsp::server_for(&self.path)
+            .is_some_and(|(server, _)| server.program == "typescript-language-server")
+    }
+}
+
 /// What the editor of one file asks.
 struct Help {
     client: Option<Arc<Client>>,
@@ -107,6 +115,9 @@ impl Document {
         };
         let text = editor.read(cx).value().to_string();
         client.change(&self.help.own.uri, &text);
+        if self.help.own.script() {
+            return;
+        }
         let Some((seen, wrong)) = client.wrong(&self.help.own.uri, self.seen.get()) else {
             return;
         };
@@ -343,6 +354,9 @@ impl HoverProvider for Help {
         _: &mut Window,
         cx: &mut App,
     ) -> Task<Result<Option<Hover>>> {
+        if self.own.script() {
+            return Task::ready(Ok(None));
+        }
         let text = text.to_string();
         let asked = self.ask("textDocument/hover", &text, offset);
         cx.background_spawn(async move {

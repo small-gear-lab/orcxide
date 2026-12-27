@@ -75,7 +75,7 @@ fn a_server_completes_marks_problems_and_leads_to_definitions_that_are_come_back
 ) {
     let root = std::env::temp_dir().join(format!("orcxide-lsp-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("created");
-    let file = root.join("a.ts");
+    let file = root.join("a.css");
     let other = root.join("b.ts");
     std::fs::write(&file, "one\n").expect("written");
     std::fs::write(&other, "// 😀\nexport const two = 2\n").expect("written");
@@ -87,14 +87,14 @@ fn a_server_completes_marks_problems_and_leads_to_definitions_that_are_come_back
             .path
             .clone()
             .unwrap_or_else(|| root.clone());
-        workbench.code.serve("a.ts", &at, &client);
+        workbench.code.serve("a.css", &at, &client);
     });
     server.answer_initialize();
     until(cx, "ready", |_| client.ready());
     open(&view, &file, 2, 1, cx);
     let opened = server.until("textDocument/didOpen");
     let uri = opened["params"]["textDocument"]["uri"].clone();
-    assert_eq!(opened["params"]["textDocument"]["languageId"], "typescript");
+    assert_eq!(opened["params"]["textDocument"]["languageId"], "css");
 
     cx.simulate_input("x");
     cx.run_until_parked();
@@ -138,7 +138,7 @@ fn a_server_completes_marks_problems_and_leads_to_definitions_that_are_come_back
 
     cx.simulate_keystrokes("alt-left");
     cx.run_until_parked();
-    assert_eq!(at(&view, cx), ("a.ts".to_owned(), 2, 10));
+    assert_eq!(at(&view, cx), ("a.css".to_owned(), 2, 10));
     cx.simulate_keystrokes("alt-right");
     cx.run_until_parked();
     assert_eq!(at(&view, cx), ("b.ts".to_owned(), 2, 14));
