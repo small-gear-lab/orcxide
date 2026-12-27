@@ -4221,5 +4221,19 @@
   "push": "プッシュ",
   "Lint": "Lint",
   "Hook": "フック",
-  "Unclosed quote in command template.": "コマンドテンプレートの引用符が閉じられていません。"
+  "Unclosed quote in command template.": "コマンドテンプレートの引用符が閉じられていません。",
+  "{} failing check": "失敗したチェック {} 件",
+  "{} failing checks": "失敗したチェック {} 件",
+  "Cancelled": "キャンセル済み",
+  "Inspect details or start an AI fix pass.": "詳細を確認するか、AI による修正を開始します。",
+  "No broken checks to fix.": "修正が必要なチェックはありません。",
+  "Could not build the agent prompt.": "Agent プロンプトを構築できませんでした。",
+  "Saved checks agent is not available on this workspace host.": "保存されたチェック Agent は、このワークスペースホストでは使用できません。",
+  "Send {} comment": "{} 件のコメントを送信",
+  "Send {} comments": "{} 件のコメントを送信",
+  "Send unresolved {} comments": "未解決の {} コメントを送信",
+  "Clear queued comments": "キュー内のコメントをクリア",
+  "Queue for agent": "Agent のキューに追加",
+  "Resolve {} Comments With AI": "{} のコメントを AI で解決",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Agent を開始する前にプロンプトを確認してください。プロンプトの送信後、Orcxide はホスト上の選択したスレッドを解決します。"
 }

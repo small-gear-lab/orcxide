@@ -595,6 +595,34 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
+    /// Resolve the conversations an agent was given, one after the other; the dialog that sent them said so.
+    pub(super) fn resolve_sent(
+        &self,
+        writes: Vec<Write>,
+        directory: PathBuf,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        if writes.is_empty() {
+            return;
+        }
+        let gh = self.gh_at(directory);
+        let sending = cx.background_spawn(async move {
+            let refused = writes.iter().filter_map(|write| write.send(&gh).err());
+            refused.collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let refused = sending.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if let Some(error) = refused.first() {
+                    this.tell(trf("Not done: {}", &[&clean(error)]), cx);
+                }
+                this.read_checks(window, cx);
+            });
+        })
+        .detach();
+    }
+
     fn send_write(
         &mut self,
         write: Write,

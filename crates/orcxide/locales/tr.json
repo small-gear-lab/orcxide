@@ -4222,5 +4222,19 @@
   "push": "push",
   "Lint": "Lint",
   "Hook": "Hook",
-  "Unclosed quote in command template.": "Komut şablonunda kapatılmamış tırnak."
+  "Unclosed quote in command template.": "Komut şablonunda kapatılmamış tırnak.",
+  "{} failing check": "{} başarısız kontrol",
+  "{} failing checks": "{} başarısız kontrol",
+  "Cancelled": "İptal Edildi",
+  "Inspect details or start an AI fix pass.": "Ayrıntıları inceleyin veya bir AI düzeltme geçişi başlatın.",
+  "No broken checks to fix.": "Düzeltilecek bozuk kontrol yok.",
+  "Could not build the agent prompt.": "Ajan istemi oluşturulamadı.",
+  "Saved checks agent is not available on this workspace host.": "Kayıtlı kontroller ajanı bu çalışma alanı sunucusunda kullanılamıyor.",
+  "Send {} comment": "{} yorumu gönder",
+  "Send {} comments": "{} yorumu gönder",
+  "Send unresolved {} comments": "Çözülmemiş {} yorumu gönder",
+  "Clear queued comments": "Kuyruktaki yorumları temizle",
+  "Queue for agent": "Ajan için kuyruğa al",
+  "Resolve {} Comments With AI": "{} Yorumu AI ile Çöz",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Bir ajan başlatmadan önce istemi gözden geçirin. İstem iletildikten sonra Orcxide, sunucudaki seçili yorum dizilerini çözüldü olarak işaretler."
 }

@@ -4222,5 +4222,19 @@
   "push": "Push",
   "Lint": "Lint",
   "Hook": "Hook",
-  "Unclosed quote in command template.": "Nicht geschlossenes Anführungszeichen in der Befehlsvorlage."
+  "Unclosed quote in command template.": "Nicht geschlossenes Anführungszeichen in der Befehlsvorlage.",
+  "{} failing check": "{} fehlgeschlagener Check",
+  "{} failing checks": "{} fehlgeschlagene Checks",
+  "Cancelled": "Abgebrochen",
+  "Inspect details or start an AI fix pass.": "Details prüfen oder einen KI-Korrekturdurchlauf starten.",
+  "No broken checks to fix.": "Keine fehlgeschlagenen Checks zu beheben.",
+  "Could not build the agent prompt.": "Der Agenten-Prompt konnte nicht erstellt werden.",
+  "Saved checks agent is not available on this workspace host.": "Der gespeicherte Agent für Checks ist auf dem Host dieses Arbeitsbereichs nicht verfügbar.",
+  "Send {} comment": "{} Kommentar senden",
+  "Send {} comments": "{} Kommentare senden",
+  "Send unresolved {} comments": "Ungelöste {}-Kommentare senden",
+  "Clear queued comments": "Kommentarwarteschlange leeren",
+  "Queue for agent": "Für den Agenten einreihen",
+  "Resolve {} Comments With AI": "{} Kommentare mit KI erledigen",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Vor dem Start eines Agenten den Prompt prüfen. Nach der Übermittlung des Prompts markiert Orcxide die ausgewählten Threads auf der Plattform als erledigt."
 }

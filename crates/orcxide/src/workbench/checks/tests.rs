@@ -352,3 +352,42 @@ fn the_settings_say_what_a_new_pull_request_starts_with(cx: &mut TestAppContext)
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn broken_checks_and_comments_are_handed_to_an_agent(cx: &mut TestAppContext) {
+    let root = scratch("agents");
+    std::fs::write(root.join("made"), "").expect("made");
+    crate::stand_in::write(
+        root.join("claude"),
+        "#!/bin/sh\nfor last; do :; done\nprintf '%s\\n' \"$last\" >> \"$(dirname \"$0\")/told\"\nsleep 30\n",
+    );
+    let repository = root.join("repository");
+    let (view, cx) = shown_at(cx, &repository);
+    let program = vec!["sh".to_owned(), root.join("gh").display().to_string()];
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.gh_program = program;
+            this.agent_path = Some(root.clone().into_os_string());
+            this.session_roots = Some(orcxide_core::Roots::under(&root));
+            this.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    let told = |root: &Path| std::fs::read_to_string(root.join("told")).unwrap_or_default();
+
+    // With nothing saved, the checks go to the preferred agent at once.
+    click("checks-fix", cx);
+    wait(cx, "the agent", |_| {
+        told(&root).contains("Broken check data:")
+    });
+    assert!(told(&root).contains("error: it broke"), "{}", told(&root));
+
+    // The comments are shown in the dialog first, and their threads resolved once they are sent.
+    click("comments-send-all", cx);
+    assert!(!asked(&root).contains("resolveReviewThread"));
+    click("pick-start", cx);
+    wait(cx, "the thread resolved", |_| {
+        asked(&root).contains("resolveReviewThread")
+    });
+    wait(cx, "the comments", |_| told(&root).contains("Say more."));
+    let _ = std::fs::remove_dir_all(&root);
+}

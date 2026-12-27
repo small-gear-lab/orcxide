@@ -4222,5 +4222,19 @@
   "push": "push",
   "Lint": "Lint",
   "Hook": "Hook",
-  "Unclosed quote in command template.": "Comilla sin cerrar en la plantilla del comando."
+  "Unclosed quote in command template.": "Comilla sin cerrar en la plantilla del comando.",
+  "{} failing check": "{} comprobación fallida",
+  "{} failing checks": "{} comprobaciones fallidas",
+  "Cancelled": "Cancelado",
+  "Inspect details or start an AI fix pass.": "Inspecciona los detalles o inicia una pasada de corrección con IA.",
+  "No broken checks to fix.": "No hay checks fallidos que arreglar.",
+  "Could not build the agent prompt.": "No se pudo construir el prompt del agente.",
+  "Saved checks agent is not available on this workspace host.": "El agente guardado para checks no está disponible en este host de espacio de trabajo.",
+  "Send {} comment": "Enviar {} comentario",
+  "Send {} comments": "Enviar {} comentarios",
+  "Send unresolved {} comments": "Enviar {} comentarios sin resolver",
+  "Clear queued comments": "Limpiar comentarios en cola",
+  "Queue for agent": "Poner en cola para el agente",
+  "Resolve {} Comments With AI": "Resolver comentarios de {} con IA",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Revisa el prompt antes de iniciar un agente. Una vez entregado el prompt, Orcxide resuelve los hilos seleccionados en el host."
 }

@@ -4222,5 +4222,19 @@
   "push": "push",
   "Lint": "Линтер",
   "Hook": "Хук",
-  "Unclosed quote in command template.": "Незакрытая кавычка в шаблоне команды."
+  "Unclosed quote in command template.": "Незакрытая кавычка в шаблоне команды.",
+  "{} failing check": "{} проверка с ошибками",
+  "{} failing checks": "{} проверки с ошибками",
+  "Cancelled": "Отменено",
+  "Inspect details or start an AI fix pass.": "Изучите сведения или запустите исправление с ИИ.",
+  "No broken checks to fix.": "Нет неуспешных проверок для исправления.",
+  "Could not build the agent prompt.": "Не удалось сформировать запрос агента.",
+  "Saved checks agent is not available on this workspace host.": "Сохранённый агент для проверок недоступен на компьютере этого рабочего пространства.",
+  "Send {} comment": "Отправить {} комментарий",
+  "Send {} comments": "Отправить {} комментария",
+  "Send unresolved {} comments": "Отправить неразрешённые комментарии {}",
+  "Clear queued comments": "Очистить очередь комментариев",
+  "Queue for agent": "Добавить в очередь агента",
+  "Resolve {} Comments With AI": "Разобрать комментарии с ИИ: {}",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Проверьте запрос перед запуском агента. После его отправки Orcxide закроет выбранные обсуждения на хостинге."
 }

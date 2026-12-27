@@ -13,6 +13,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
 
+use super::ai::Queued;
 use crate::github::branch::{Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
 use crate::github::items::Act;
@@ -411,6 +412,7 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .child(header)
+            .children(self.fix_checks_strip(pull, cx))
             .children(
                 pull.problems
                     .iter()
@@ -442,13 +444,21 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_2()
-            .child(heading("Comments"))
+            .child(self.comments_heading(pull, cx))
             .children(threads)
             .children(pull.comments.iter().enumerate().map(|(index, said)| {
                 div()
                     .flex()
                     .flex_col()
-                    .child(div().text_color(muted).child(said.author.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .text_color(muted)
+                            .child(said.author.clone())
+                            .children(self.queue_button(index, Queued::Comment(index), cx)),
+                    )
                     .child(untrusted(("checks-comment", index), &said.body))
             }))
             .child(self.comment_field(pull, cx))
@@ -527,6 +537,16 @@ impl Workbench {
                 }
                 cx.notify();
             }));
+        let queue = (!thread.resolved)
+            .then(|| self.queue_button(index, Queued::Thread(thread.id.clone()), cx))
+            .flatten();
+        let head = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_1()
+            .child(head)
+            .children(queue);
         let block = div()
             .flex()
             .flex_col()

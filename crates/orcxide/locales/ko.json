@@ -4222,5 +4222,19 @@
   "push": "푸시",
   "Lint": "Lint",
   "Hook": "훅",
-  "Unclosed quote in command template.": "명령 템플릿에 닫히지 않은 따옴표가 있습니다."
+  "Unclosed quote in command template.": "명령 템플릿에 닫히지 않은 따옴표가 있습니다.",
+  "{} failing check": "실패한 체크 {}개",
+  "{} failing checks": "실패한 체크 {}개",
+  "Cancelled": "취소됨",
+  "Inspect details or start an AI fix pass.": "세부 정보를 검사하거나 AI 수정 패스를 시작하세요.",
+  "No broken checks to fix.": "수정할 실패한 체크가 없습니다.",
+  "Could not build the agent prompt.": "에이전트 프롬프트를 구성할 수 없습니다.",
+  "Saved checks agent is not available on this workspace host.": "이 워크스페이스 호스트에서는 저장된 체크 에이전트를 사용할 수 없습니다.",
+  "Send {} comment": "댓글 {}개 보내기",
+  "Send {} comments": "댓글 {}개 보내기",
+  "Send unresolved {} comments": "해결되지 않은 {} 댓글 보내기",
+  "Clear queued comments": "대기 중인 댓글 지우기",
+  "Queue for agent": "에이전트 대기열에 추가",
+  "Resolve {} Comments With AI": "AI로 {} 댓글 해결",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "에이전트를 시작하기 전에 프롬프트를 확인하세요. 프롬프트가 전달된 후 Orcxide가 선택한 호스트 스레드를 해결합니다."
 }

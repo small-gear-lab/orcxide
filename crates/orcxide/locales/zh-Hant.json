@@ -4222,5 +4222,19 @@
   "Resolve Comments With AI": "使用 AI 處理留言",
   "push": "推送",
   "Lint": "Lint",
-  "Unclosed quote in command template.": "指令範本中的引號未閉合。"
+  "Unclosed quote in command template.": "指令範本中的引號未閉合。",
+  "{} failing check": "{} 項檢查失敗",
+  "{} failing checks": "{} 項檢查失敗",
+  "Cancelled": "已取消",
+  "Inspect details or start an AI fix pass.": "檢查詳細資訊或啟動 AI 修復過程。",
+  "No broken checks to fix.": "沒有需要修復的失敗檢查。",
+  "Could not build the agent prompt.": "無法建置代理程式提示詞。",
+  "Saved checks agent is not available on this workspace host.": "儲存的檢查代理程式在此工作區主機上不可用。",
+  "Send {} comment": "傳送 {} 則留言",
+  "Send {} comments": "傳送 {} 則留言",
+  "Send unresolved {} comments": "傳送未解決的 {} 留言",
+  "Clear queued comments": "清除佇列中的留言",
+  "Queue for agent": "加入代理程式佇列",
+  "Resolve {} Comments With AI": "使用 AI 解決 {} 留言",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "啟動代理程式前請檢查提示詞。提示詞送達後，Orcxide 會將代管平台上選取的討論串標記為已解決。"
 }

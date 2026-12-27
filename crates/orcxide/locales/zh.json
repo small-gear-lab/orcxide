@@ -4222,5 +4222,19 @@
   "Resolve Comments With AI": "使用 AI 处理评论",
   "push": "推送",
   "Lint": "Lint",
-  "Unclosed quote in command template.": "命令模板中的引号未闭合。"
+  "Unclosed quote in command template.": "命令模板中的引号未闭合。",
+  "{} failing check": "{} 项检查失败",
+  "{} failing checks": "{} 项检查失败",
+  "Cancelled": "已取消",
+  "Inspect details or start an AI fix pass.": "检查详细信息或启动 AI 修复过程",
+  "No broken checks to fix.": "没有需要修复的失败检查",
+  "Could not build the agent prompt.": "无法构建智能体提示词",
+  "Saved checks agent is not available on this workspace host.": "保存的检查智能体在此工作区主机上不可用",
+  "Send {} comment": "发送 {} 条评论",
+  "Send {} comments": "发送 {} 条评论",
+  "Send unresolved {} comments": "发送未解决的 {} 评论",
+  "Clear queued comments": "清除已排队评论",
+  "Queue for agent": "加入智能体队列",
+  "Resolve {} Comments With AI": "使用 AI 解决 {} 评论",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "启动智能体前请检查提示词，提示词送达后，Orcxide 会解决选中的主机话题"
 }

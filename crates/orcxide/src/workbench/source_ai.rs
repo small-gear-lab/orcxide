@@ -31,6 +31,8 @@ use super::diff::Act;
 use super::launch_picker::Picker;
 use super::quick::chip;
 use crate::config::{DraftsConfig, SourceAiConfig};
+use crate::github::item::Target;
+use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::launch::launches_of;
 
@@ -111,10 +113,22 @@ impl State {
     }
 }
 
+/// What is done once an agent was started with what it was to be told.
+#[derive(Clone, Default)]
+pub(super) enum After {
+    #[default]
+    Nothing,
+    /// The conversations of a pull request that the agent was given are resolved.
+    Resolve {
+        target: Target,
+        threads: Vec<String>,
+    },
+}
+
 /// What the launch dialog has beside the choice of the agent.
 pub(super) struct Chosen {
     action: ActionId,
-    title: &'static str,
+    title: String,
     description: &'static str,
     /// What `{basePrompt}` stands for.
     base: String,
@@ -126,6 +140,7 @@ pub(super) struct Chosen {
     first_template: String,
     save: bool,
     for_repository: bool,
+    after: After,
     _typing: [Subscription; 2],
 }
 
@@ -485,6 +500,80 @@ impl Workbench {
         self.start_with(agent, &recipe, directory, base, window, cx)
     }
 
+    /// Start the agent of `action` without asking, and say why when it cannot be started.
+    pub(super) fn start_saved_or_default(
+        &mut self,
+        action: ActionId,
+        directory: &Path,
+        base: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let repository = self.sidebar.repository_holding(directory);
+        let recipe = self.ai.config.recipe(action, repository.as_deref());
+        let installed = self.action_agents();
+        if action == ActionId::FixChecks
+            && let Some(saved) = recipe.named_agent()
+            && !installed.iter().any(|(id, _)| *id == saved)
+        {
+            self.sidebar.report(
+                tr("Saved checks agent is not available on this workspace host.").to_owned(),
+            );
+            return;
+        }
+        match self.start_recipe(action, directory, base, window, cx) {
+            Ok(()) => {}
+            Err(Refused::Empty) => self
+                .sidebar
+                .report(tr("Could not build the agent prompt.").to_owned()),
+            Err(Refused::Said(problem)) => self.sidebar.report(problem),
+        }
+    }
+
+    /// As [`Self::start_saved_or_ask`], for the comments of a review, with what follows the start.
+    pub(super) fn start_comments(
+        &mut self,
+        directory: PathBuf,
+        base: String,
+        title: String,
+        after: After,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let action = ActionId::ResolveComments;
+        let repository = self.sidebar.repository_holding(&directory);
+        let recipe = self.ai.config.recipe(action, repository.as_deref());
+        if recipe.named_agent().is_some()
+            && self
+                .start_recipe(action, &directory, &base, window, cx)
+                .is_ok()
+        {
+            self.follow_start(after, directory, window, cx);
+            return;
+        }
+        self.ask_agent(action, directory, base, window, cx);
+        let resolves = matches!(&after, After::Resolve { threads, .. } if !threads.is_empty());
+        if let Some(chosen) = self.quick.picker.as_mut().and_then(|p| p.action.as_mut()) {
+            chosen.title = title;
+            if resolves {
+                chosen.description = "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.";
+            }
+            chosen.after = after;
+        }
+    }
+
+    fn follow_start(&self, after: After, directory: PathBuf, window: &Window, cx: &Context<Self>) {
+        let After::Resolve { target, threads } = after else {
+            return;
+        };
+        let writes = threads.into_iter().map(|thread| Write::ResolveThread {
+            target: target.clone(),
+            thread,
+            resolve: true,
+        });
+        self.resolve_sent(writes.collect(), directory, window, cx);
+    }
+
     /// Start the saved agent of `action` when one is saved, else show the dialog.
     pub(super) fn start_saved_or_ask(
         &mut self,
@@ -600,6 +689,7 @@ impl Workbench {
             cx.subscribe(&arguments, |_, _, _: &InputEvent, cx| cx.notify()),
         ];
         let (title, description) = titles(action);
+        let title = tr(title).to_owned();
         self.quick.picker = Some(Picker {
             agent,
             model: String::new(),
@@ -617,6 +707,7 @@ impl Workbench {
                 first_template,
                 save: true,
                 for_repository,
+                after: After::Nothing,
                 _typing: typing,
             }),
         });
@@ -718,6 +809,7 @@ impl Workbench {
         let directory = chosen.directory.clone();
         let repository = chosen.repository.clone().filter(|_| chosen.for_repository);
         let save = chosen.save && !self.is_saved(chosen, &recipe);
+        let after = chosen.after.clone();
         // A template that is left empty sends nothing, so the dialog stays.
         if render(recipe.template(), &[("basePrompt", &base)])
             .trim()
@@ -730,9 +822,12 @@ impl Workbench {
             self.start_with(agent, &recipe, &directory, &base, window, cx)
         {
             self.sidebar.report(problem);
-        } else if save {
-            self.save_recipe(action, repository.as_deref(), &recipe, window, cx);
-            self.focus_active(window, cx);
+        } else {
+            self.follow_start(after, directory, window, cx);
+            if save {
+                self.save_recipe(action, repository.as_deref(), &recipe, window, cx);
+                self.focus_active(window, cx);
+            }
         }
         cx.notify();
     }
@@ -744,7 +839,7 @@ impl Workbench {
         }
     }
 
-    pub(super) fn chosen_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
+    pub(super) fn chosen_view(&self, cx: &Context<Self>) -> Option<(String, AnyElement)> {
         let picker = self.quick.picker.as_ref()?;
         let chosen = picker.action.as_ref()?;
         let theme = cx.theme();
@@ -816,7 +911,7 @@ impl Workbench {
                             })),
                     ),
             );
-        Some((tr(chosen.title), body.into_any_element()))
+        Some((chosen.title.clone(), body.into_any_element()))
     }
 
     /// The template of the dialog, with the variables it can hold.

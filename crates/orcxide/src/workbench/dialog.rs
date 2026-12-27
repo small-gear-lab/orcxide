@@ -154,7 +154,7 @@ impl Workbench {
             return Some(modal(title, content, cx));
         }
         if let Some((title, content)) = self.chosen_view(cx) {
-            return Some(modal(title, content, cx));
+            return Some(modal(&title, content, cx));
         }
         if let Some(content) = self.launch_picker_view(cx) {
             return Some(modal(tr("New agent"), content, cx));

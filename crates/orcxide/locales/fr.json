@@ -4222,5 +4222,19 @@
   "push": "push",
   "Lint": "Lint",
   "Hook": "Hook",
-  "Unclosed quote in command template.": "Guillemet non fermé dans le modèle de commande."
+  "Unclosed quote in command template.": "Guillemet non fermé dans le modèle de commande.",
+  "{} failing check": "{} vérification en échec",
+  "{} failing checks": "{} vérifications en échec",
+  "Cancelled": "Annulé",
+  "Inspect details or start an AI fix pass.": "Inspectez les détails ou lancez une passe de correction IA.",
+  "No broken checks to fix.": "Aucune vérification cassée à corriger.",
+  "Could not build the agent prompt.": "Impossible de construire le prompt de l'agent.",
+  "Saved checks agent is not available on this workspace host.": "L'agent de vérifications enregistré n'est pas disponible sur l'hôte de cet espace de travail.",
+  "Send {} comment": "Envoyer {} commentaire",
+  "Send {} comments": "Envoyer {} commentaires",
+  "Send unresolved {} comments": "Envoyer les {} commentaires non résolus",
+  "Clear queued comments": "Vider les commentaires en file",
+  "Queue for agent": "Mettre en file pour l'agent",
+  "Resolve {} Comments With AI": "Résoudre {} commentaires avec l'IA",
+  "Review the prompt before starting an agent. After the prompt is delivered, Orcxide resolves the selected host threads.": "Vérifiez le prompt avant de lancer un agent. Une fois le prompt livré, Orcxide résout les fils sélectionnés côté hôte."
 }

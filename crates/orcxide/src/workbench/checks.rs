@@ -6,6 +6,7 @@
 //! The pull request of the branch of the workspace: its checks, the conversations on it, and making one.
 
 mod actions;
+mod ai;
 mod form;
 #[cfg(test)]
 mod tests;
@@ -59,6 +60,10 @@ pub(super) struct Checks {
     asked: u64,
     /// Asks again for as long as this is of the same directory.
     again: Option<Task<()>>,
+    /// The conversations and comments that are to be sent to an agent together.
+    queued: std::collections::BTreeSet<ai::Queued>,
+    /// The logs of the broken checks are being read for an agent.
+    fixing: bool,
 }
 
 impl Workbench {
