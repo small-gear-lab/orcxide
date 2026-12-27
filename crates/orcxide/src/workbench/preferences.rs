@@ -133,17 +133,15 @@ impl Workbench {
         self.prefs.confirmations = confirmations;
     }
 
-    /// Where orcxide makes worktrees, when those made elsewhere are to be left out; a relative place is from the
-    /// primary checkout of each project.
-    pub(super) fn external_places(&self) -> Option<Vec<PathBuf>> {
+    /// Whether the worktrees made elsewhere are to be left out, and where orcxide makes them; a relative place is
+    /// from the primary checkout of each project.
+    pub(super) fn external_places(&self) -> Option<(bool, Vec<PathBuf>)> {
         let workspaces = self.prefs.workspaces.as_ref()?;
-        if !workspaces.hide_external {
-            return None;
-        }
         let shared = Some(workspaces.directory.trim()).filter(|d| !d.is_empty());
         let shared = shared.map(PathBuf::from);
         let usual = self.prefs.worktrees_root.clone()?;
-        Some(shared.into_iter().chain([usual]).collect())
+        let places = shared.into_iter().chain([usual]).collect();
+        Some((workspaces.hide_external, places))
     }
 
     /// What the settings say of the window as a whole.

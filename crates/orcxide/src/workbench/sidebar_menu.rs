@@ -383,7 +383,15 @@ impl Workbench {
         let remove = entry(workbench, "Remove Project", move |this, window, cx| {
             this.ask_to_remove_project(at.clone(), window, cx);
         });
-        let menu = menu.item(settings).item(icon).item(manager).item(copy);
+        let mut menu = menu.item(settings).item(icon);
+        if !folder && let Some(this) = workbench.upgrade() {
+            let label = this.read(cx).outside_menu_label(repository);
+            let at = repository.to_owned();
+            menu = menu.item(entry(workbench, label, move |this, window, cx| {
+                this.open_outside_list(at.clone(), window, cx);
+            }));
+        }
+        let menu = menu.item(manager).item(copy);
         let menu = Self::project_window_entries(workbench, repository, menu, window, cx);
         let menu = Self::project_group_entries(workbench, repository, menu, window, cx);
         menu.separator().item(hide).item(remove)

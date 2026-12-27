@@ -105,6 +105,8 @@ struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The worktrees made outside that are left out.
+    pub(super) outside: super::outside::Outside,
     /// The branches that outlived their worktrees, while that is said.
     pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
@@ -253,7 +255,8 @@ impl Workbench {
     /// Leave out the worktrees that were made outside orcxide, when they are not wanted. The primary checkout and
     /// a workspace with terminals or files stay.
     fn hide_external_worktrees(&mut self) {
-        let Some(places) = self.external_places() else {
+        self.sidebar.outside.hidden.clear();
+        let Some((hide, places)) = self.external_places() else {
             return;
         };
         let used: Vec<&PathBuf> = self
@@ -272,11 +275,20 @@ impl Workbench {
                 .chain(&own)
                 .map(|place| repository.join(place))
                 .collect();
-            project.worktrees.retain(|w| {
-                w.path == repository
-                    || used.contains(&&w.path)
-                    || made.iter().any(|made| w.path.starts_with(made))
-            });
+            let said = &project.repository.settings.outside;
+            if said.show.unwrap_or(!hide) {
+                continue;
+            }
+            let (listed, left_out) = std::mem::take(&mut project.worktrees)
+                .into_iter()
+                .partition(|w| {
+                    w.path == repository
+                        || used.contains(&&w.path)
+                        || said.shown.contains(&w.path)
+                        || made.iter().any(|made| w.path.starts_with(made))
+                });
+            project.worktrees = listed;
+            self.sidebar.outside.hidden.insert(repository, left_out);
         }
     }
 
@@ -1188,6 +1200,9 @@ impl Workbench {
             }
             if closed {
                 continue;
+            }
+            if let Head::Project(number) = group.head {
+                rows.extend(self.outside_notice(number, cx));
             }
             let nested_closed = |e: Entry| {
                 let path = &projects[e.project].worktrees[e.place].path;

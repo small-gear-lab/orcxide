@@ -122,6 +122,12 @@ impl Workbench {
         if let Some((title, content)) = self.kept_review_view(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some(content) = self.suppress_view(cx) {
+            return Some(modal(tr("Hide external worktrees?"), content, cx));
+        }
+        if let Some(content) = self.outside_list_view(cx) {
+            return Some(modal(tr("Non-orcxide worktrees"), content, cx));
+        }
         if let Some(content) = self.hand_off_view(cx) {
             return Some(modal(tr("Hand off to another agent"), content, cx));
         }

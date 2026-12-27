@@ -237,6 +237,7 @@ impl Workbench {
         let form_presets = listed.map_or_default(|p| p.repository.settings.sparse_presets.clone());
         let secrets = listed.map_or_default(|p| p.repository.settings.secrets.clone());
         let group = listed.and_then(|p| p.repository.settings.group.clone());
+        let outside = listed.map_or_default(|p| p.repository.settings.outside.clone());
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let script = |input: &Entity<TextareaState>| {
             let value = input.read(cx).value().trim().to_owned();
@@ -266,6 +267,7 @@ impl Workbench {
             hidden: form.hidden,
             hidden_at: if form.hidden { hidden_at } else { 0 },
             group,
+            outside,
         };
         let change = Change::Configure {
             repository: form.repository,

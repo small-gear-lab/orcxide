@@ -71,6 +71,30 @@ pub struct RepositorySettings {
     pub hidden_at: u64,
     /// The group of projects it is listed in. The projects of a group have the same one.
     pub group: Option<ProjectGroup>,
+    /// What was said about the worktrees that were made outside orcxide.
+    pub outside: Box<OutsideWorktrees>,
+}
+
+/// What the user said about the worktrees of a project that were made outside orcxide.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OutsideWorktrees {
+    /// Whether they are listed; the general setting where it is not said.
+    pub show: Option<bool>,
+    /// The first notice of them was answered.
+    pub dismissed: bool,
+    /// Those that were seen then, or since: a later notice leaves them out.
+    pub seen: BTreeSet<PathBuf>,
+    /// Those listed though the others are not.
+    pub shown: BTreeSet<PathBuf>,
+    /// No more notices of them.
+    pub suppressed: bool,
+}
+
+impl OutsideWorktrees {
+    pub fn see(&mut self, paths: impl IntoIterator<Item = PathBuf>) {
+        self.seen.extend(paths);
+    }
 }
 
 /// A name under which several projects are listed together.
@@ -113,6 +137,7 @@ impl RepositorySettings {
             hidden: self.hidden,
             hidden_at: if self.hidden { self.hidden_at } else { 0 },
             group: self.group,
+            outside: self.outside,
         }
     }
 }

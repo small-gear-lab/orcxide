@@ -1289,6 +1289,128 @@ fn a_dialog_that_creates_more_stays_and_keeps_the_note(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+// One story, told in order.
+#[expect(clippy::too_many_lines)]
+fn worktrees_made_outside_are_spoken_of_and_shown_on_demand(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-outside-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let add = |name: &str| {
+        let path = root.join("elsewhere").join(name);
+        let path = path.to_str().expect("path");
+        git(&repository, &["worktree", "add", "-q", "-b", name, path]);
+        root.join("elsewhere").join(name)
+    };
+    let first = add("first");
+    let places = Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    };
+    let projects = Projects::open(places.clone()).expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            backend,
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    let refresh = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.refresh(window, cx));
+        });
+        cx.run_until_parked();
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_worktrees_root(places.worktrees.clone());
+            workbench.set_workspaces(crate::config::WorkspacesConfig::default());
+        });
+    });
+    refresh(cx);
+    let listed = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let worktrees = &workbench.sidebar.projects[0].worktrees;
+            worktrees.iter().map(|w| w.path.clone()).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(listed(cx), std::slice::from_ref(&repository));
+    // The first time it is a notice of all of them, which is kept hidden.
+    click_selector("outside-open-0", cx);
+    click_selector("outside-show-0", cx);
+    cx.run_until_parked();
+    assert_eq!(listed(cx), [repository.clone(), first.clone()]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_outside_list(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    click_selector("outside-others", cx);
+    cx.run_until_parked();
+    assert_eq!(listed(cx), std::slice::from_ref(&repository));
+    // One of them alone.
+    click_selector("outside-import-0", cx);
+    cx.run_until_parked();
+    assert_eq!(listed(cx), [repository.clone(), first]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // What is made after the answer has its own line, which can be turned off.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            let outside = &mut workbench.sidebar.projects[0].repository.settings.outside;
+            assert_eq!(outside.show, Some(false));
+        });
+    });
+    add("second");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let settings = &mut workbench.sidebar.projects[0].repository.settings;
+            let mut settings = settings.clone();
+            settings.outside.dismissed = true;
+            let change = crate::backend::Change::Configure {
+                repository: repository.clone(),
+                name: "repo".to_owned(),
+                settings,
+            };
+            workbench.change(change, window, cx, |_, _, _, _| {});
+        });
+    });
+    cx.run_until_parked();
+    click_selector("outside-suppress-0", cx);
+    click_selector("outside-suppress-yes", cx);
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert!(
+            workbench.sidebar.projects[0]
+                .repository
+                .settings
+                .outside
+                .suppressed
+        );
+    });
+    assert!(cx.debug_bounds("outside-new-0").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
@@ -5482,9 +5604,9 @@ fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(made.exists());
 
-    // Forgetting the project is asked about, and only then done. New Workspace, Project Settings, Icon, File Manager, Copy Path,
-    // New Window, Hide, Remove.
-    menu_of("project-0", "down down down down down enter", cx);
+    // Forgetting the project is asked about, and only then done. New Workspace, Project Settings, Icon, Hidden worktrees,
+    // File Manager, Copy Path, New Window, Hide, Remove.
+    menu_of("project-0", "down down down down down down enter", cx);
     assert_eq!(copied(cx), Some(repository.display().to_string()));
     menu_of("project-0", "up enter", cx);
     assert!(asked(&view, cx).is_some_and(|said| said.starts_with("Remove repo?")));
