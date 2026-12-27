@@ -4422,5 +4422,8 @@
   "Violet": "バイオレット",
   "Workspace board settings": "ワークスペースボードの設定",
   "Zinc": "ジンク",
-  "Zoom": "ズーム"
+  "Zoom": "ズーム",
+  "Kagi private session link": "Kagi プライベートセッションリンク",
+  "Optional private session link for Kagi auth.": "Kagi 認証用の任意のプライベートセッションリンク。",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "https://kagi.com/search?token=... の形式で Kagi プライベートセッションリンクを入力してください。"
 }

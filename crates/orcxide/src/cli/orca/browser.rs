@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::browser::address::address;
+use crate::browser::kagi;
 use crate::browser::owner;
 use crate::browser::tabs;
 use crate::browser::view;
@@ -728,7 +729,8 @@ fn title_and_url(session: &mut Session) -> Result<(String, String), Failure> {
         .evaluate("[document.title, location.href]")
         .map_err(failed)?;
     let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
-    Ok((text(&said[0]), text(&said[1])))
+    let url = kagi::redacted(&text(&said[1])).into_owned();
+    Ok((text(&said[0]), url))
 }
 
 fn arrived(session: &mut Session, said: &str) -> Result<Reply, Failure> {
@@ -848,7 +850,7 @@ fn wait(call: &Call) -> Result<Reply, Failure> {
 fn snapshot(call: &Call) -> Result<Reply, Failure> {
     let mut session = browser(call)?;
     let listed = session.evaluate(SNAPSHOT).map_err(failed)?;
-    let listed = listed.as_str().unwrap_or_default();
+    let listed = kagi::redacted_snapshot(listed.as_str().unwrap_or_default());
     let (title, url) = title_and_url(&mut session)?;
     let page = session.shown();
     Ok(reply(

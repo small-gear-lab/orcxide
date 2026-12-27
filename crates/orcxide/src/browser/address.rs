@@ -8,7 +8,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 //!
 //! What is typed into the address bar and is no address is searched for, as `browser-url.ts` and
-//! `unknown-scheme-search.ts` do; the links of Kagi with a token of their own are not ported.
+//! `unknown-scheme-search.ts` do; a search of Kagi goes through its private session link when there is one.
 
 use std::fmt::Write as _;
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -56,6 +56,21 @@ impl SearchEngine {
         let mut url = before.to_owned();
         encode(&mut url, query, b"-_.!~*'()");
         url
+    }
+
+    /// The search, through the private session link when the engine is Kagi and `link` is one.
+    pub fn search_with(self, query: &str, link: &str) -> String {
+        let link = (self == Self::Kagi)
+            .then(|| super::kagi::session_link(link))
+            .flatten();
+        link.map_or_else(
+            || self.search(query),
+            |mut url| {
+                url.push_str("&q=");
+                encode(&mut url, query, b"-_.!~*'()");
+                url
+            },
+        )
     }
 }
 
@@ -132,7 +147,7 @@ fn sentence(typed: &str) -> bool {
 }
 
 /// The address that `typed` in the address bar means: an address as [`address`] reads it, or a search.
-pub fn typed_address(typed: &str, engine: SearchEngine) -> String {
+pub fn typed_address(typed: &str, engine: SearchEngine, kagi_link: &str) -> String {
     let typed = typed.trim();
     if typed.is_empty() || typed.starts_with('/') {
         return address(typed);
@@ -144,7 +159,11 @@ pub fn typed_address(typed: &str, engine: SearchEngine) -> String {
     } else {
         !typed.contains("://") && asked(typed)
     };
-    if search { engine.search(typed) } else { meant }
+    if search {
+        engine.search_with(typed, kagi_link)
+    } else {
+        meant
+    }
 }
 
 /// Schemes whose `scheme:digits` form is an address of its own, never a host and its port.
@@ -389,7 +408,7 @@ mod tests {
             "TypeError: x is undefined",
             "site:github.com orca",
         ] {
-            let found = typed_address(typed, SearchEngine::Google);
+            let found = typed_address(typed, SearchEngine::Google, "");
             assert!(
                 found.starts_with("https://www.google.com/search?q="),
                 "{typed}: {found}"
@@ -408,13 +427,13 @@ mod tests {
             "127.1",
         ] {
             assert_eq!(
-                typed_address(typed, SearchEngine::Google),
+                typed_address(typed, SearchEngine::Google, ""),
                 address(typed),
                 "{typed}"
             );
         }
         assert_eq!(
-            typed_address("a&b c", SearchEngine::DuckDuckGo),
+            typed_address("a&b c", SearchEngine::DuckDuckGo, ""),
             "https://duckduckgo.com/?q=a%26b%20c"
         );
     }
@@ -444,5 +463,23 @@ mod tests {
         ] {
             assert_eq!(address(typed), meant, "{typed}");
         }
+    }
+
+    #[test]
+    fn a_search_of_kagi_goes_through_the_session_link() {
+        let link = "https://kagi.com/search?token=t";
+        assert_eq!(
+            typed_address("a b", SearchEngine::Kagi, link),
+            "https://kagi.com/search?token=t&q=a%20b"
+        );
+        // It is of Kagi only.
+        assert_eq!(
+            typed_address("a b", SearchEngine::Google, link),
+            "https://www.google.com/search?q=a%20b"
+        );
+        assert_eq!(
+            typed_address("a b", SearchEngine::Kagi, "https://example.com/?token=t"),
+            "https://kagi.com/search?q=a%20b"
+        );
     }
 }

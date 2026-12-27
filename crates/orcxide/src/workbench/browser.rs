@@ -1036,8 +1036,9 @@ impl Workbench {
             };
         let (address, opened) = field(tr("Address"), |this, url, window, cx| {
             this.drop_suggestions(cx);
-            let engine = Config::load().map_or_default(|config| config.browser.search_engine);
-            this.browse(Ask::Open(typed_address(&url, engine)), window, cx);
+            let config = Config::load().unwrap_or_default().browser;
+            let url = typed_address(&url, config.search_engine, &config.kagi_session_link);
+            this.browse(Ask::Open(url), window, cx);
         });
         let (typed, entered) = field(
             tr("Type into the page, then Enter"),

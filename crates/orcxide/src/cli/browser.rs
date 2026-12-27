@@ -9,6 +9,7 @@ use serde_json::json;
 
 use super::{orca, usage};
 use crate::browser::address::address;
+use crate::browser::kagi;
 use crate::browser::owner;
 use crate::browser::view;
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
@@ -56,7 +57,8 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
     match *words {
         ["snapshot"] => {
             let listed = session.evaluate(SNAPSHOT)?;
-            writeln!(out, "{}", listed.as_str().unwrap_or_default()).map_err(said)
+            let listed = kagi::redacted_snapshot(listed.as_str().unwrap_or_default());
+            writeln!(out, "{listed}").map_err(said)
         }
         ["click", reference] => {
             session.on_element(reference, "e.click()")?;

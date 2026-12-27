@@ -4423,5 +4423,8 @@
   "Delete Bots…": "봇 삭제…",
   "Open {} in New Window": "{}개를 새 창에서 열기",
   "Pause Bots": "봇 일시 중지",
-  "Zoom": "확대/축소"
+  "Zoom": "확대/축소",
+  "Kagi private session link": "Kagi 비공개 세션 링크",
+  "Optional private session link for Kagi auth.": "Kagi 인증을 위한 선택적 비공개 세션 링크입니다.",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "https://kagi.com/search?token=...에서 Kagi 비공개 세션 링크를 입력하세요."
 }

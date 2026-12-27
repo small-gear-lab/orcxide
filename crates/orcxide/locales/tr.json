@@ -4423,5 +4423,8 @@
   "Delete Bots…": "Botları Sil…",
   "Open {} in New Window": "{} Öğeyi Yeni Pencerede Aç",
   "Pause Bots": "Botları Duraklat",
-  "Zoom": "Pencereyi büyüt"
+  "Zoom": "Pencereyi büyüt",
+  "Kagi private session link": "Kagi özel oturum bağlantısı",
+  "Optional private session link for Kagi auth.": "Kagi kimlik doğrulaması için isteğe bağlı özel oturum bağlantısı.",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "https://kagi.com/search?token=... adresinden bir Kagi özel oturum bağlantısı girin"
 }

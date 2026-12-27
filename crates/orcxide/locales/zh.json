@@ -4423,5 +4423,8 @@
   "Delete Bots…": "删除 bots…",
   "Open {} in New Window": "在新窗口中打开 {} 项",
   "Pause Bots": "暂停 bots",
-  "Zoom": "缩放"
+  "Zoom": "缩放",
+  "Kagi private session link": "Kagi 私密会话链接",
+  "Optional private session link for Kagi auth.": "Kagi 身份验证的可选私人会话链接",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "输入来自 https://kagi.com/search?token=... 的 Kagi 私人会话链接"
 }

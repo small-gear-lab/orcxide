@@ -308,7 +308,11 @@ once its browser has ended; it is removed there only when all of it has been cop
 `ORCXIDE_RUNTIME_DIR` not, it is only copied, as the other instances of that runtime directory use it too.
 
 Orca's other settings of the browser are not built (#566): the list of profiles, cookie import, passwords, extensions,
-site permissions, the browser identity (user agent), memory saving and the session link of Kagi.
+site permissions, the browser identity (user agent) and memory saving.
+
+A search of Kagi goes through its private session link when one is set ("Kagi private session link", shown while Kagi is
+the search engine, typed masked). It is kept in the settings file as it is. Its token is taken out of every address of
+Kagi that is shown or kept: the address bar, the history, the pages of a restart and what `orcxide browser` lists.
 
 The page is given the size of the room of the view, so that nothing of the picture has to be scrolled by the window:
 the wheel is the page's. What is asked while the browser works waits in order, and turns of the wheel that wait are

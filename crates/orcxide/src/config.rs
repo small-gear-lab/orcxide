@@ -850,6 +850,8 @@ pub struct BrowserConfig {
     pub home_page: String,
     /// Where the address bar searches.
     pub search_engine: SearchEngine,
+    /// The private session link of Kagi, which signs its searches in: a secret.
+    pub kagi_session_link: String,
     /// The zoom in percent of the sites that have none of their own; 0 for 100.
     #[serde(deserialize_with = "whole")]
     pub default_zoom: u16,

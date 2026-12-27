@@ -282,7 +282,8 @@ impl Workbench {
             target: Target::Page(url),
         };
         let engine = self.prefs.search_engine;
-        let url = typed_address(typed, engine);
+        let link = &self.prefs.kagi_session_link;
+        let url = typed_address(typed, engine, link);
         let is_address = url == address(typed)
             && (typed.contains("://") || typed.contains('.') || typed.starts_with("localhost"));
         let mut rows = Vec::new();
@@ -299,7 +300,8 @@ impl Workbench {
         }
         if !is_address {
             let title = trf("Search {}", &[engine.title()]);
-            rows.push(page(title, typed.to_owned(), engine.search(typed)));
+            let search = engine.search_with(typed, link);
+            rows.push(page(title, typed.to_owned(), search));
         }
         rows
     }

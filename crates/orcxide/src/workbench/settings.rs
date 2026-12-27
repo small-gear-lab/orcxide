@@ -27,6 +27,7 @@ mod notifications;
 mod terminal;
 
 use super::{Overlay, Workbench};
+use crate::browser::address::SearchEngine;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures,
@@ -1465,6 +1466,13 @@ const SETTINGS: &[Setting] = &[
         ),
     },
     Setting {
+        key: "browser.kagi_session_link",
+        section: Section::Browser,
+        title: "Kagi private session link",
+        said: "Optional private session link for Kagi auth.",
+        control: Control::Text(|c| c.browser.kagi_session_link.clone()),
+    },
+    Setting {
         key: "browser.default_zoom",
         section: Section::Browser,
         title: "Default zoom",
@@ -1834,6 +1842,11 @@ impl Setting {
         }
     }
 
+    /// Whether there is anything to set: the link of Kagi belongs to its searches.
+    fn applies(&self, config: &Config) -> bool {
+        self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi
+    }
+
     /// Whether a press anywhere on its row changes it.
     const fn pressed_by_its_row(&self) -> bool {
         !matches!(
@@ -1883,7 +1896,11 @@ const DRAWN: &[&str] = &[
     "source_control_ai.actions",
 ];
 
+/// The key of the one value that is a secret.
+const KAGI_LINK: &str = "browser.kagi_session_link";
+
 const VALUES: &[&str] = &[
+    KAGI_LINK,
     "appearance.app_icon_file",
     "notifications.sources.muted_hosts",
     "font.fallbacks",
@@ -2178,7 +2195,15 @@ impl Workbench {
             .iter()
             .map(|&key| {
                 let input = cx.new(|cx| {
-                    let mut input = InputState::new(window, cx).placeholder(tr("not set"));
+                    let secret = key == KAGI_LINK;
+                    let placeholder = if secret {
+                        "https://kagi.com/search?token=..."
+                    } else {
+                        tr("not set")
+                    };
+                    let mut input = InputState::new(window, cx)
+                        .placeholder(placeholder)
+                        .masked(secret);
                     input.set_value(shown(&config, key), window, cx);
                     input
                 });
@@ -2202,7 +2227,18 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = text.trim();
+        let mut text = text.trim();
+        let link;
+        if key == KAGI_LINK && !text.is_empty() {
+            let Some(read) = crate::browser::kagi::session_link(text) else {
+                let wrong =
+                    "Enter a Kagi private session link from https://kagi.com/search?token=...";
+                self.settings.said = Some(tr(wrong).into());
+                return cx.notify();
+            };
+            link = read;
+            text = &link;
+        }
         // A text needs no quotes.
         let new = (!text.is_empty()).then(|| {
             text.parse::<toml_edit::Value>()
@@ -2840,7 +2876,7 @@ impl Workbench {
             let under = self.under_settings(section, &sought, cx);
             let rows: Vec<_> = SETTINGS
                 .iter()
-                .filter(|s| s.section == section && s.matches(&sought))
+                .filter(|s| s.section == section && s.matches(&sought) && s.applies(&config))
                 .map(|setting| {
                     let fixed = managed(&files.managed, setting.key);
                     self.setting_row(setting, &config, fixed, cx).into_any_element()

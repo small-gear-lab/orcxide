@@ -51,6 +51,7 @@ pub(super) struct Prefs {
     pub(super) hide_ignored: bool,
     /// Where what is typed in the search of the menu of a new tab is searched for.
     pub(super) search_engine: SearchEngine,
+    pub(super) kagi_session_link: String,
     /// How the menu of the button for a new tab is arranged.
     pub(super) new_tab_menu: NewTabMenuConfig,
     /// The buttons of the rail that are left out.
@@ -149,6 +150,9 @@ impl Workbench {
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
         self.prefs.search_engine = config.browser.search_engine;
+        self.prefs
+            .kagi_session_link
+            .clone_from(&config.browser.kagi_session_link);
         self.prefs.new_tab_menu = config.new_tab_menu.clone();
         self.prefs.follow_symlinks = config.files.follow_symlinks;
         self.prefs.hide_ignored = !config.files.show_ignored;

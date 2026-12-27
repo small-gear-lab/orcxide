@@ -4423,5 +4423,8 @@
   "Delete Bots…": "Удалить ботов…",
   "Open {} in New Window": "Открыть {} в новом окне",
   "Pause Bots": "Приостановить ботов",
-  "Zoom": "Изменить размер окна"
+  "Zoom": "Изменить размер окна",
+  "Kagi private session link": "Приватная ссылка на сессию Kagi",
+  "Optional private session link for Kagi auth.": "Необязательная приватная ссылка для авторизации Kagi.",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "Введите приватную ссылку на сессию Kagi из https://kagi.com/search?token=…"
 }

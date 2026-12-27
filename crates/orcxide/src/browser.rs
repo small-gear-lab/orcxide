@@ -25,6 +25,7 @@ pub mod dialogs;
 pub mod display;
 pub mod downloads;
 pub mod history;
+pub mod kagi;
 pub mod links;
 pub mod owner;
 pub mod profile;
@@ -244,7 +245,7 @@ impl Session {
             .map(|target| BrowserTab {
                 id: said(&target["targetId"]),
                 title: said(&target["title"]),
-                url: said(&target["url"]),
+                url: kagi::redacted(&said(&target["url"])).into_owned(),
                 opener: target["openerId"].as_str().map(str::to_owned),
             })
             .collect())
@@ -408,7 +409,7 @@ impl Session {
         let (entries, at) = self.history()?;
         let url = entries.get(at).and_then(|entry| entry["url"].as_str());
         Ok(Place {
-            url: url.unwrap_or_default().to_owned(),
+            url: kagi::redacted(url.unwrap_or_default()).into_owned(),
             back: at > 0,
             forward: at + 1 < entries.len(),
         })

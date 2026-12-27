@@ -4423,5 +4423,8 @@
   "Delete Bots…": "Eliminar bots…",
   "Open {} in New Window": "Abrir {} en una ventana nueva",
   "Pause Bots": "Pausar bots",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Kagi private session link": "Enlace de sesión privada de Kagi",
+  "Optional private session link for Kagi auth.": "Enlace de sesión privada opcional para la autenticación Kagi.",
+  "Enter a Kagi private session link from https://kagi.com/search?token=...": "Introduce un enlace de sesión privada de Kagi desde https://kagi.com/search?token=..."
 }
