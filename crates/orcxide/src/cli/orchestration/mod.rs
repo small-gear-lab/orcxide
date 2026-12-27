@@ -242,6 +242,13 @@ pub struct Started {
     pub status: crate::status::Status,
 }
 
+/// The terminal that the task `task` was dispatched to last, when that was one of the daemon `daemon`.
+pub fn assignee_of(store: &Store, daemon: &str, task: &str) -> Option<String> {
+    let state = store.read::<state::State>(world::FILE).ok()?;
+    let dispatch = state.latest_dispatch(task)?;
+    (dispatch.daemon == daemon).then(|| dispatch.assignee_handle.clone())
+}
+
 /// The workers of the daemon `daemon` that run, or whose terminal is still kept.
 pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
     use crate::status::Status;

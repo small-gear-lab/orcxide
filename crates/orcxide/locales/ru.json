@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "База данных файлов cookie браузера {} не найдена.",
   "Imported {} cookies from file.": "Из файла импортировано {} файла cookie.",
   "Imported {} cookies from {}.": "Импортировано {} файла cookie из {}.",
-  "{} cookies skipped.": "Пропущено файлов cookie: {}."
+  "{} cookies skipped.": "Пропущено файлов cookie: {}.",
+  "Switch terminal": "Переключить терминал",
+  "Open task terminal": "Открыть терминал задачи"
 }

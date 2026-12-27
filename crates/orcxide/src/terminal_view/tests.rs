@@ -2,7 +2,9 @@
 
 use std::time::{Duration, Instant};
 
+use std::cell::RefCell;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::{
     AppContext as _, ClipboardItem, Entity, ExternalPaths, FileDropEvent, Image, ImageFormat,
@@ -11,7 +13,7 @@ use gpui_kit::{
 };
 use orcxide_terminal::{Cursor, Session, SpawnOptions};
 
-use super::{FIRST_SIZE, TerminalView, bind_keys};
+use super::{FIRST_SIZE, PaneEvent, TerminalView, bind_keys};
 use crate::config::{CursorStyle, FontConfig, LinkClick, TerminalConfig};
 use gpui_kit::EntityInputHandler as _;
 
@@ -564,6 +566,39 @@ fn a_plain_click_on_a_link_offers_to_open_or_copy_it(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
     cx.run_until_parked();
     assert!(cx.debug_bounds("link-card").is_none());
+}
+
+#[gpui_kit::test]
+fn a_task_id_and_a_handle_are_links_with_nothing_to_copy(cx: &mut TestAppContext) {
+    let (view, cx) = pane("echo 'ran task_a1 on term_7'; sleep 30", cx);
+    wait_for(&view, "ran task_a1 on term_7", cx);
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let told = asked.clone();
+    cx.update(|_, cx| {
+        cx.subscribe(&view, move |_, event: &PaneEvent, _| {
+            if matches!(event, PaneEvent::OpenTask(_) | PaneEvent::OpenTerminal(_)) {
+                told.borrow_mut().push(event.clone());
+            }
+        })
+        .detach();
+    });
+    for column in [5.5, 16.5] {
+        let link = cell(&view, 0, column, cx);
+        cx.simulate_click(link, Modifiers::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("link-card").is_some());
+        assert!(cx.debug_bounds("link-copy").is_none());
+        let row = cx.debug_bounds("link-row-0").expect("a row").center();
+        cx.simulate_click(row, Modifiers::default());
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        *asked.borrow(),
+        [
+            PaneEvent::OpenTask("task_a1".to_owned()),
+            PaneEvent::OpenTerminal("term_7".to_owned())
+        ]
+    );
 }
 
 #[gpui_kit::test]

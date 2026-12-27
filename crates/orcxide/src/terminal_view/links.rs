@@ -18,6 +18,10 @@ pub(super) enum Destination {
         line: Option<u32>,
         column: Option<u32>,
     },
+    /// The handle of a terminal, which leads to it.
+    Terminal(String),
+    /// The ID of an orchestration task, which leads to the terminal it was dispatched to.
+    Task(String),
 }
 
 /// A link that leads somewhere, and the cells that show it.
@@ -27,7 +31,7 @@ pub(super) struct Found {
     pub destination: Destination,
 }
 
-/// The link at a place of the screen: a web address, or a file that is there.
+/// The link at a place of the screen: a web address, a file that is there, a terminal or a task.
 pub(super) fn found_at(session: &Session, position: Position) -> Option<Found> {
     let readings = session.links_at(position);
     // Asked of the system only when there is something to look for.
@@ -50,6 +54,8 @@ pub(super) fn found_at(session: &Session, position: Position) -> Option<Found> {
                 line,
                 column,
             },
+            Target::Terminal(handle) => Destination::Terminal(handle),
+            Target::Task(id) => Destination::Task(id),
         };
         Some(Found {
             cells: link.cells,
@@ -113,6 +119,8 @@ impl TerminalView {
             Some(Destination::File { path, line, column }) => {
                 cx.emit(PaneEvent::OpenFile { path, line, column });
             }
+            Some(Destination::Terminal(handle)) => cx.emit(PaneEvent::OpenTerminal(handle)),
+            Some(Destination::Task(id)) => cx.emit(PaneEvent::OpenTask(id)),
             None => return false,
         }
         true

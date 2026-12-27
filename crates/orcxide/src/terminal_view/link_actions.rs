@@ -3,6 +3,8 @@
 //   src/renderer/src/components/link-actions/LinkActionPopover.tsx
 //   src/renderer/src/components/terminal-pane/links/files/terminal-file-link-actions.ts
 //   src/renderer/src/lib/browser/navigation/http-link-destinations.ts
+// the card of a terminal handle and of a task ID, commit 7873f6ff7468:
+//   src/renderer/src/components/terminal-pane/links/handles/terminal-handle-links.ts
 // and what a plain and a middle click do, commit 544803b9c:
 //   src/renderer/src/components/terminal-pane/links/gestures/terminal-link-click-behavior.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -53,6 +55,8 @@ enum Does {
         column: Option<u32>,
     },
     System(PathBuf),
+    Terminal(String),
+    Task(String),
 }
 
 const CLICK: &str = "Ctrl+Click";
@@ -115,6 +119,16 @@ fn rows(destination: &Destination, web_links: WebLinks) -> Vec<Row> {
             };
             vec![open, system]
         }
+        Destination::Terminal(handle) => vec![Row {
+            label: "Switch terminal",
+            keys: Some(CLICK),
+            does: Does::Terminal(handle.clone()),
+        }],
+        Destination::Task(id) => vec![Row {
+            label: "Open task terminal",
+            keys: Some(CLICK),
+            does: Does::Task(id.clone()),
+        }],
     }
 }
 
@@ -184,6 +198,8 @@ impl TerminalView {
                 cx.emit(PaneEvent::OpenFile { path, line, column });
             }
             Does::System(path) => cx.open_with_system(&path),
+            Does::Terminal(handle) => cx.emit(PaneEvent::OpenTerminal(handle)),
+            Does::Task(id) => cx.emit(PaneEvent::OpenTask(id)),
         }
         cx.notify();
     }
@@ -195,6 +211,7 @@ impl TerminalView {
         let text = match &card.destination {
             Destination::Address(address) => address.clone(),
             Destination::File { path, .. } => path.to_string_lossy().into_owned(),
+            Destination::Terminal(id) | Destination::Task(id) => id.clone(),
         };
         card.copied = true;
         cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -203,23 +220,27 @@ impl TerminalView {
 
     pub(super) fn link_card(&self, cx: &Context<Self>) -> Option<Deferred> {
         let card = self.actions.as_ref()?;
+        // As in Orca, a terminal and a task have nothing to copy.
         let (destination, copy) = match &card.destination {
-            Destination::Address(address) => (address.clone(), "Copy link"),
+            Destination::Address(address) => (address.clone(), Some("Copy link")),
             Destination::File { path, .. } => {
-                (path.to_string_lossy().into_owned(), "Copy file path")
+                (path.to_string_lossy().into_owned(), Some("Copy file path"))
             }
+            Destination::Terminal(id) | Destination::Task(id) => (id.clone(), None),
         };
-        let copy_button = Button::new("link-copy")
-            .debug_selector(|| "link-copy".to_owned())
-            .ghost()
-            .xsmall()
-            .icon(if card.copied {
-                IconName::Check
-            } else {
-                IconName::Copy
-            })
-            .tooltip(tr(if card.copied { "Copied" } else { copy }))
-            .on_click(cx.listener(|this, _, _, cx| this.copy_link(cx)));
+        let copy_button = copy.map(|copy| {
+            Button::new("link-copy")
+                .debug_selector(|| "link-copy".to_owned())
+                .ghost()
+                .xsmall()
+                .icon(if card.copied {
+                    IconName::Check
+                } else {
+                    IconName::Copy
+                })
+                .tooltip(tr(if card.copied { "Copied" } else { copy }))
+                .on_click(cx.listener(|this, _, _, cx| this.copy_link(cx)))
+        });
         let settings = Button::new("link-settings")
             .debug_selector(|| "link-settings".to_owned())
             .ghost()
@@ -242,7 +263,7 @@ impl TerminalView {
             .text_xs()
             .text_color(cx.theme().muted_foreground)
             .child(div().flex_1().min_w_0().line_clamp(2).child(destination))
-            .child(copy_button)
+            .children(copy_button)
             .child(settings);
         let rows = card.rows.iter().enumerate().map(|(at, row)| {
             div()

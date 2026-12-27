@@ -3,6 +3,7 @@
 use gpui_kit::*;
 
 use super::Workbench;
+use crate::backend::Backend;
 use crate::layout::Direction;
 
 impl Workbench {
@@ -89,6 +90,38 @@ impl Workbench {
         }
         self.focus_active(window, cx);
         cx.notify();
+    }
+
+    /// Show the terminal that `handle`, `term_…`, names. Nothing happens when no tab has it, as in Orca.
+    pub(super) fn open_terminal_of(
+        &mut self,
+        handle: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let number = handle.strip_prefix("term_").and_then(|n| n.parse().ok());
+        if let Some(session) = number {
+            self.show_session(session, window, cx);
+        }
+    }
+
+    /// Show the terminal that the orchestration task `id` was dispatched to last. A task keeps its ID when it is
+    /// dispatched again.
+    pub(super) fn open_task_terminal(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Terminals are numbered anew by every daemon.
+        let Backend::Daemon(client) = &self.backend else {
+            return;
+        };
+        let store = self.bots.automations.as_ref();
+        let handle = store.and_then(|store| crate::cli::assignee_of(store, &client.since, id));
+        if let Some(handle) = handle {
+            self.open_terminal_of(&handle, window, cx);
+        }
     }
 
     /// Give the tab of a session a title; an empty one gives back the title it has of itself.

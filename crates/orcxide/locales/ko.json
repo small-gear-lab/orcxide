@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "{}의 쿠키 데이터베이스를 찾을 수 없습니다.",
   "Imported {} cookies from file.": "파일에서 쿠키 {}개를 가져왔습니다.",
   "Imported {} cookies from {}.": "{}에서 {}개의 쿠키를 가져왔습니다.",
-  "{} cookies skipped.": "쿠키 {}개를 건너뛰었습니다."
+  "{} cookies skipped.": "쿠키 {}개를 건너뛰었습니다.",
+  "Switch terminal": "터미널 전환",
+  "Open task terminal": "작업 터미널 열기"
 }

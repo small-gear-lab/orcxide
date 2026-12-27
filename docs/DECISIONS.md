@@ -3913,3 +3913,12 @@ the recent text of the terminal under the chat, as Orca's does.
   asked for from a column, and columns of one width that is dragged at an edge. The cards have no arrows any more.
 - The gear of the board adds, renames, recolors, reorders and removes statuses, and has Orca's switch that moves the
   Linear issue along. As in Orca, removing a status asks nothing: its workspaces go to the column beside it.
+
+## Terminal handles and task IDs are links (#660)
+
+As in Orca, `term_…` and `task_…` in the output are links: Ctrl+click, or "Switch terminal" and "Open task terminal" on
+the card, leads to the terminal, and to the one a task was dispatched to last. A handle or ID that names no terminal of
+this daemon does nothing.
+
+- **Not as Orca:** pointing at one shows the underline and no tooltip, as for the other links. Orca says so when no
+  terminal was dispatched for a task; here nothing happens, as for a handle whose terminal has closed.

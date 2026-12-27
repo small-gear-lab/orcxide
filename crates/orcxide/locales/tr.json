@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "{} çerez veritabanı bulunamadı.",
   "Imported {} cookies from file.": "Dosyadan {} çerez içe aktarıldı.",
   "Imported {} cookies from {}.": "{} konumundan {} çerez içe aktarıldı.",
-  "{} cookies skipped.": "{} çerez atlandı."
+  "{} cookies skipped.": "{} çerez atlandı.",
+  "Switch terminal": "Terminali değiştir",
+  "Open task terminal": "Görev terminalini aç"
 }

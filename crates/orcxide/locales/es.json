@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "No se encontró la base de datos de cookies de {}.",
   "Imported {} cookies from file.": "Se importaron {} cookies del archivo.",
   "Imported {} cookies from {}.": "Se importaron {} cookies de {}.",
-  "{} cookies skipped.": "Se omitieron {} cookies."
+  "{} cookies skipped.": "Se omitieron {} cookies.",
+  "Switch terminal": "terminal de interruptor",
+  "Open task terminal": "Abrir terminal de tareas"
 }

@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "Cookie-Datenbank von {} nicht gefunden.",
   "Imported {} cookies from file.": "{} Cookies aus der Datei importiert.",
   "Imported {} cookies from {}.": "{} Cookies aus {} importiert.",
-  "{} cookies skipped.": "{} Cookies übersprungen."
+  "{} cookies skipped.": "{} Cookies übersprungen.",
+  "Switch terminal": "Terminal wechseln",
+  "Open task terminal": "Aufgaben-Terminal öffnen"
 }

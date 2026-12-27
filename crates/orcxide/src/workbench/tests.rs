@@ -10473,6 +10473,40 @@ fn unwatched(directory: &RuntimeDirectory, there: &Path) -> u64 {
     client.spawn(options, None, size).expect("spawn").1
 }
 
+/// The ID of the task and the handle that are printed in a terminal lead to the worker's terminal; one that names no
+/// terminal of this daemon leads nowhere.
+fn links_lead_to_terminals(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    worker: u64,
+    parent: u64,
+) {
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(view, |this, _| {
+            this.panes[&this.tab().expect("a tab").active].session
+        })
+    };
+    for (link, leads) in [
+        ("task_1".to_owned(), worker),
+        ("task_2".to_owned(), parent),
+        (format!("term_{worker}"), worker),
+        (format!("term_{worker}x"), parent),
+    ] {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.show_session(parent, window, cx);
+                if link.starts_with("term_") {
+                    this.open_terminal_of(&link, window, cx);
+                } else {
+                    this.open_task_terminal(&link, window, cx);
+                }
+            });
+        });
+        cx.run_until_parked();
+        assert_eq!(shown(cx), Some(leads), "{link}");
+    }
+}
+
 #[gpui_kit::test]
 fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-children-{}", std::process::id()));
@@ -10566,6 +10600,7 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
     cx.read_entity(&view, |this, _| {
         assert_eq!(this.workspace().current, 0);
     });
+    links_lead_to_terminals(&view, cx, session, parent);
 
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);

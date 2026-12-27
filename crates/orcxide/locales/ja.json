@@ -4455,5 +4455,7 @@
   "{} cookies database not found.": "{} の Cookie データベースが見つかりません。",
   "Imported {} cookies from file.": "ファイルから {} 件の Cookie をインポートしました。",
   "Imported {} cookies from {}.": "{} から {} 件の Cookie をインポートしました。",
-  "{} cookies skipped.": "{} 件の Cookie をスキップしました。"
+  "{} cookies skipped.": "{} 件の Cookie をスキップしました。",
+  "Switch terminal": "ターミナルを切り替え",
+  "Open task terminal": "タスクターミナルを開く"
 }

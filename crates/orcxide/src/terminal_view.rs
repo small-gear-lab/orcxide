@@ -103,6 +103,10 @@ pub enum PaneEvent {
         line: Option<u32>,
         column: Option<u32>,
     },
+    /// The handle of a terminal was pressed in the output.
+    OpenTerminal(String),
+    /// The ID of an orchestration task was pressed in the output.
+    OpenTask(String),
     /// A web link of the output was pressed, with Shift or without.
     OpenLink {
         url: String,

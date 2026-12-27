@@ -949,7 +949,7 @@ impl Session {
             .into_iter()
             .find_map(|link| match link.target {
                 Target::Address(address) => Some(address),
-                Target::File { .. } => None,
+                Target::File { .. } | Target::Terminal(_) | Target::Task(_) => None,
             })
     }
 

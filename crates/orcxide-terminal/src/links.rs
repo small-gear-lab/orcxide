@@ -3,9 +3,12 @@
 //   src/shared/terminal/links/terminal-links.ts
 //   src/shared/terminal/links/terminal-file-link-line-suffix.ts
 //   src/shared/terminal/links/terminal-bare-file-link-detection.ts
+// Which words are handles of terminals and IDs of orchestration tasks is ported from commit 7873f6ff7468:
+//   src/renderer/src/components/terminal-pane/links/handles/terminal-handle-extraction.ts
+//   src/renderer/src/components/terminal-pane/links/handles/terminal-orchestration-task-links.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! What a word on the screen may name: a web address or a file. Whether the file is there is for the caller to
+//! What a word on the screen may name: a web address, a file, a terminal or an orchestration task. Whether the file is there is for the caller to
 //! find out, which is why several readings are given.
 
 use std::ops::Range;
@@ -31,6 +34,10 @@ pub enum Target {
         /// Relative to the root of the repository, as a diff of git names files.
         from_root: bool,
     },
+    /// `term_…`, the handle of a terminal.
+    Terminal(String),
+    /// `task_…`, the ID of an orchestration task.
+    Task(String),
 }
 
 /// Names without a dot that are taken for files; any other such word needs a `/` or a line.
@@ -75,7 +82,37 @@ pub fn readings(line: &[char], index: usize) -> Vec<(Range<usize>, Target)> {
         files(line, quoted, &mut found);
     }
     found.retain(|(range, _)| range.contains(&index));
+    // After the files: a file of such a name that is there is what is meant.
+    found.extend(handle_around(line, index));
     found
+}
+
+/// The handle of a terminal or the ID of a task that covers the character at `index`: its prefix and what follows of
+/// letters, digits, `_` and `-`, with none of them before it.
+fn handle_around(line: &[char], index: usize) -> Option<(Range<usize>, Target)> {
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    if !line.get(index).copied().is_some_and(part) {
+        return None;
+    }
+    let start = line[..index]
+        .iter()
+        .rposition(|&c| !part(c))
+        .map_or(0, |at| at + 1);
+    let end = line[index..]
+        .iter()
+        .position(|&c| !part(c))
+        .map_or(line.len(), |at| index + at);
+    if end - start > LONGEST {
+        return None;
+    }
+    let token: String = line[start..end].iter().collect();
+    // As long as Orca takes them: the whole of an ID, what follows the prefix of a handle.
+    let target = match token.split_once('_')? {
+        ("term", body) if !body.is_empty() && body.len() <= 128 => Target::Terminal(token),
+        ("task", body) if !body.is_empty() && token.len() <= 128 => Target::Task(token),
+        _ => return None,
+    };
+    Some((start..end, target))
 }
 
 fn ends_word(c: char) -> bool {
@@ -329,8 +366,38 @@ mod tests {
             Target::File {
                 path, line, column, ..
             } => Some((covered, path, line, column)),
-            Target::Address(_) => None,
+            Target::Address(_) | Target::Terminal(_) | Target::Task(_) => None,
         }
+    }
+
+    #[test]
+    fn a_handle_and_a_task_id_are_read_as_orca_reads_them() {
+        let read = |line: &str, at: &str| {
+            let characters: Vec<char> = line.chars().collect();
+            let index = line[..line.find(at).expect("present")].chars().count();
+            readings(&characters, index)
+                .into_iter()
+                .find_map(|(range, target)| match target {
+                    Target::Terminal(id) | Target::Task(id) => {
+                        assert_eq!(characters[range].iter().collect::<String>(), id);
+                        Some(id)
+                    }
+                    _ => None,
+                })
+        };
+        let task = Some("task_ab-1".to_owned());
+        assert_eq!(read("dispatch task_ab-1.", "ab"), task);
+        assert_eq!(read("(task_ab-1) 完了", "task"), task);
+        assert_eq!(read("term_12: done", "12"), Some("term_12".to_owned()));
+        for line in ["task_", "mytask_1", "a-task_1", "x_term_1", "tasks_1"] {
+            assert_eq!(read(line, "_"), None, "{line}");
+        }
+        let longest = format!("task_{}", "a".repeat(123));
+        assert_eq!(read(&longest, "task"), Some(longest.clone()));
+        assert_eq!(read(&format!("{longest}a"), "task"), None);
+        let handle = format!("term_{}", "1".repeat(128));
+        assert_eq!(read(&handle, "term"), Some(handle.clone()));
+        assert_eq!(read(&format!("{handle}1"), "term"), None);
     }
 
     // To be compared with what `read` gives.
@@ -415,7 +482,7 @@ mod tests {
                 Target::File {
                     path, from_root, ..
                 } => Some((path, from_root)),
-                Target::Address(_) => None,
+                Target::Address(_) | Target::Terminal(_) | Target::Task(_) => None,
             })
             .collect();
         assert_eq!(

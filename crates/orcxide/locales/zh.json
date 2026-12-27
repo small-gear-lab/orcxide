@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "未找到 {} 的 Cookie 数据库",
   "Imported {} cookies from file.": "已从文件导入 {} 个 Cookie",
   "Imported {} cookies from {}.": "已从 {} 导入 {} 个 Cookie",
-  "{} cookies skipped.": "已跳过 {} 个 Cookie"
+  "{} cookies skipped.": "已跳过 {} 个 Cookie",
+  "Switch terminal": "切换终端",
+  "Open task terminal": "打开任务终端"
 }

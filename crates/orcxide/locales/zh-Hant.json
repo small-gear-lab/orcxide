@@ -4456,5 +4456,7 @@
   "{} cookies database not found.": "找不到 {} 的 Cookie 資料庫。",
   "Imported {} cookies from file.": "已從檔案匯入 {} 個 Cookie。",
   "Imported {} cookies from {}.": "已從 {} 匯入 {} 個 Cookie。",
-  "{} cookies skipped.": "已略過 {} 個 Cookie。"
+  "{} cookies skipped.": "已略過 {} 個 Cookie。",
+  "Switch terminal": "切換終端機",
+  "Open task terminal": "開啟任務終端機"
 }
