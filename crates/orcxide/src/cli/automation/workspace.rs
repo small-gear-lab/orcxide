@@ -69,20 +69,27 @@ fn project_of(projects: Vec<Project>, directory: &Path) -> Option<Project> {
         .map(|(_, project)| project)
 }
 
-/// A terminal in the worktree for each command of the repository: the setup script, then each default tab.
+/// A terminal in the worktree for the setup script, when it is to run, and one for each default tab. A tab's command
+/// runs only with the setup; where that was not accepted, a tab that has one is not opened.
 fn open_tabs(
     client: &Client,
     path: &Path,
     hooks: &Hooks,
     environment: &[(String, String)],
+    wanted: bool,
     shell: &[String],
 ) -> Vec<(String, u64)> {
-    let setup = hooks.setup.as_ref();
+    let run = wanted && hooks.trusted;
+    let refused = wanted && !hooks.trusted;
+    let setup = hooks.setup.as_ref().filter(|_| run);
     let setup = setup.map(|script| (tr("Setup").to_owned(), "-e", Some(script)));
-    let tabs = hooks.tabs.iter().map(|tab| {
-        let title = tab.title.clone().unwrap_or_default();
-        (title, "", tab.command.as_ref())
-    });
+    let tabs = hooks.tabs.iter();
+    let tabs = tabs
+        .filter(|tab| !(refused && tab.command.is_some()))
+        .map(|tab| {
+            let title = tab.title.clone().unwrap_or_default();
+            (title, "", tab.command.as_ref().filter(|_| run))
+        });
     let mut opened = Vec::new();
     for (title, flags, script) in setup.into_iter().chain(tabs) {
         let words = script.map_or_else(
@@ -146,30 +153,35 @@ fn make(
     };
     let path = repositories.change(change)?;
     made.workspace = Some(path.clone());
-    if !automation.options.setup {
-        return Ok(path);
-    }
-    let hooks = repositories.hooks(repository.clone(), path.clone())?;
+    let setup = automation.options.setup;
+    let hooks = match repositories.hooks(repository.clone(), path.clone()) {
+        Ok(hooks) => hooks,
+        // Without a setup to run, the run goes on without the tabs.
+        Err(error) if !setup => {
+            super::complain(&error);
+            return Ok(path);
+        }
+        Err(error) => return Err(error),
+    };
     // Only commands that were accepted run: a branch that changed them runs none.
-    if !hooks.trusted {
-        return Ok(path);
+    if setup && hooks.trusted {
+        let secrets = secret_environment(
+            &orcxide_core::SecretTools::default(),
+            &std::sync::Arc::default(),
+            &repository,
+            &settings.secrets,
+        );
+        environment.extend(
+            orcxide_core::environment(&repository, &path)
+                .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned())),
+        );
+        environment.extend(settings.env);
+        environment.extend(secrets);
     }
-    let secrets = secret_environment(
-        &orcxide_core::SecretTools::default(),
-        &std::sync::Arc::default(),
-        &repository,
-        &settings.secrets,
-    );
-    environment.extend(
-        orcxide_core::environment(&repository, &path)
-            .map(|(name, value)| (name.to_owned(), value.to_string_lossy().into_owned())),
-    );
-    environment.extend(settings.env);
-    environment.extend(secrets);
     // In tests the shell is not that of whoever runs them.
     let shell = std::env::var("SHELL").ok().filter(|_| !cfg!(test));
     let shell = [shell.unwrap_or_else(|| "sh".to_owned()), "-l".to_owned()];
-    made.tabs = open_tabs(client, &path, &hooks, environment, &shell);
+    made.tabs = open_tabs(client, &path, &hooks, environment, setup, &shell);
     Ok(path)
 }
 
@@ -394,6 +406,14 @@ mod tests {
                 thread::sleep(Duration::from_millis(20));
             }
         }
+        // Without the setup the default tabs open all the same, and run nothing.
+        automation.options.setup = false;
+        automation.name = "Plain".to_owned();
+        let mut plain = Made::default();
+        start_agent(&context, &automation, &mut plain, &mut out).expect("started");
+        let titles: Vec<&str> = plain.tabs.iter().map(|(title, _)| title.as_str()).collect();
+        assert_eq!(titles, ["Server"]);
+
         // The directory of the automation is left alone.
         assert!(!repository.join("given").exists());
         automation.directory = path.join("nowhere");
