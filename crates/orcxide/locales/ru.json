@@ -4519,5 +4519,22 @@
   "Note changed": "Заметка изменена",
   "MEMORY.md changed": "MEMORY.md изменён",
   "Open memory": "Открыть память",
-  "value hidden": "значение скрыто"
+  "value hidden": "значение скрыто",
+  "Comes over": "Будет перенесено",
+  "Comes over with changes": "Будет перенесено с изменениями",
+  "Already here": "Уже есть",
+  "Stays in {}": "Останется в {}",
+  "From {}, again": "Из {}, повторно",
+  "{} of {} selected · keys and logins are never copied": "Выбрано {} из {} · ключи и данные для входа никогда не копируются",
+  "Asked to import 1 item": "Запрошен импорт 1 элемента",
+  "Asked to import {} items": "Запрошен импорт элементов: {}",
+  "Import 1 item": "Импортировать (1)",
+  "Import {} items": "Импортировать ({})",
+  "Not now": "Не сейчас",
+  "Couldn't send that to the bot. Try again.": "Не удалось отправить. Повторите попытку.",
+  "Nothing in {} was changed.": "В {} ничего не изменено.",
+  "Stayed in {}: {}. Nothing in {} was changed.": "Осталось в {}: {}. В {} ничего не изменено.",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "Автоматизации приостановлены, чтобы ничего не запускалось дважды. Включите их, когда старый бот будет отключён в {}.",
+  "{} came over from {}": "Перенесено из {}: {}",
+  "Import finished": "Импорт завершён"
 }

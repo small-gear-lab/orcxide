@@ -4519,5 +4519,22 @@
   "Note changed": "笔记已更改",
   "MEMORY.md changed": "MEMORY.md 已更改",
   "Open memory": "打开记忆",
-  "value hidden": "值已隐藏"
+  "value hidden": "值已隐藏",
+  "Comes over": "将迁移过来",
+  "Comes over with changes": "将调整后迁移过来",
+  "Already here": "已存在",
+  "Stays in {}": "留在 {} 中",
+  "From {}, again": "再次从 {} 导入",
+  "{} of {} selected · keys and logins are never copied": "已选择 {}/{} 项 · 密钥和登录信息绝不会被复制",
+  "Asked to import 1 item": "已请求导入 1 项",
+  "Asked to import {} items": "已请求导入 {} 项",
+  "Import 1 item": "导入 1 项",
+  "Import {} items": "导入 {} 项",
+  "Not now": "暂不",
+  "Couldn't send that to the bot. Try again.": "无法发送给 bot。请重试",
+  "Nothing in {} was changed.": "未对 {} 做任何更改",
+  "Stayed in {}: {}. Nothing in {} was changed.": "留在 {} 中的内容：{}。未对 {} 做任何更改",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "自动化已暂停，以免重复运行。请在 {} 中关闭旧 bot 后再开启它们",
+  "{} came over from {}": "{} 已从 {} 迁移过来",
+  "Import finished": "导入完成"
 }

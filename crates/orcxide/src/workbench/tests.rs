@@ -13700,3 +13700,49 @@ fn a_turn_that_changed_the_memory_says_so_in_its_chat(cx: &mut TestAppContext) {
     }));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_plan_of_an_import_is_answered_from_its_card(cx: &mut TestAppContext) {
+    use orcxide_core::{CardKind, ChatCards, ImportPlan, PlanItem};
+    let (view, cx, root) = in_the_home_of_scout("bot-import-card", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let status = status.expect("a chat");
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let home = store.get("scout").expect("bot").home;
+    let item = |group: &str, what: &str| PlanItem {
+        group: group.to_owned(),
+        what: what.to_owned(),
+        to: None,
+        why: "so".to_owned(),
+    };
+    let plan = ImportPlan {
+        app: "OpenClaw".to_owned(),
+        name: "Molty".to_owned(),
+        again: false,
+        items: vec![item("comes", "Soul"), item("comes", "Notes")],
+    };
+    let cards = ChatCards::new(&home);
+    cards
+        .add(1, status.clone(), CardKind::ImportPlan(plan))
+        .expect("kept");
+    std::fs::write(&status, "done").expect("told");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.follow_results(window, cx);
+            this.toggle_chat(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    press("card-not-now-1", cx);
+    let kept = || cards.list().expect("read").remove(0);
+    assert!(kept().dismissed);
+    assert!(cx.debug_bounds("card-not-now-1").is_none());
+    press("card-tick-1-1", cx);
+    press("card-import-1", cx);
+    assert_eq!(kept().sent, Some(vec![0]));
+    assert!(cx.debug_bounds("card-import-1").is_none(), "asked");
+    let _ = std::fs::remove_dir_all(&root);
+}

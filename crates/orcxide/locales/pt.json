@@ -4519,5 +4519,22 @@
   "Note changed": "Nota alterada",
   "MEMORY.md changed": "MEMORY.md alterado",
   "Open memory": "Abrir memória",
-  "value hidden": "valor oculto"
+  "value hidden": "valor oculto",
+  "Comes over": "Será importado",
+  "Comes over with changes": "Será importado com alterações",
+  "Already here": "Já está aqui",
+  "Stays in {}": "Permanece em {}",
+  "From {}, again": "De {}, novamente",
+  "{} of {} selected · keys and logins are never copied": "{} de {} selecionados · chaves e logins nunca são copiados",
+  "Asked to import 1 item": "Pedido para importar 1 item",
+  "Asked to import {} items": "Pedido para importar {} itens",
+  "Import 1 item": "Importar 1 item",
+  "Import {} items": "Importar {} itens",
+  "Not now": "Agora não",
+  "Couldn't send that to the bot. Try again.": "Não foi possível enviar isso ao bot. Tente novamente.",
+  "Nothing in {} was changed.": "Nada em {} foi alterado.",
+  "Stayed in {}: {}. Nothing in {} was changed.": "Permaneceu em {}: {}. Nada em {} foi alterado.",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "As automações estão pausadas para que nada seja executado duas vezes. Ative-as depois que o bot antigo for desligado em {}.",
+  "{} came over from {}": "{} foi importado de {}",
+  "Import finished": "Importação concluída"
 }

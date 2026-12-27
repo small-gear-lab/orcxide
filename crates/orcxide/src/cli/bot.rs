@@ -240,9 +240,9 @@ fn act(
             verb @ ("sources" | "read" | "plan" | "done"),
             ref rest @ ..,
         ] => {
-            let caller = item::Caller::here(bots, here).bot;
+            let caller = item::Caller::here(bots, here);
             let words: Vec<&str> = std::iter::once(verb).chain(rest.iter().copied()).collect();
-            import::run(bots, caller.as_ref(), here, &words, as_json, out)
+            import::run(bots, &caller, here, &words, as_json, out)
         }
         ["import", file, ref options @ ..] => {
             let automations = super::automation::store()?;

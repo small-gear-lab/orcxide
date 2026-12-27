@@ -3437,13 +3437,17 @@ and again when it rests, and lists the facts that are new and gone, the notes th
 `MEMORY.md` did. A value that looks secret is not written down ("value hidden"). No card is made when another chat of
 that bot worked during the turn, when the bot was being tidied, or when the owner saved the memory meanwhile.
 
+`bot import plan` and `bot import done` run from a chat keep Orca's cards: the plan with a tick on each item that comes,
+"Not now" and "Import N items" (the answer is typed into the chat, in Orca's words), and the summary with "Open" on the
+soul, the memory and the automations. Unsent ticks are kept by the window only, and are gone when it closes.
+
 - **Not as Orca:** Orca also asks that the turn itself edited the memory, which it sees in the calls of its agent; a
   terminal says nothing of them, so a change by another program during the turn is told as the chat's.
 
 - A wait (`watch-pr`, `--once`) has no card. "Open page" goes to the bot's home, as orcxide has no page for one
   automation; the key and the signing secret of a webhook are unfolded there too. The tool card has no sign-in button.
 - **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a
-  connector or an import plan, which the bot says in words.
+  connector, which the bot says in words.
 
 ## Keeping the place in the chat (ported from Orca)
 

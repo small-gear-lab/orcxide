@@ -4,6 +4,7 @@
 //   src/shared/bot-memory-lines.ts
 //   src/shared/bots/soul-memory/bot-memory-updated-note.ts
 //   src/main/bots/soul-memory/bot-turn-memory-receipt.ts
+//   src/shared/bots/create/bot-import-cards.ts
 //   src/renderer/src/components/native-chat/automation-run/NativeChatAutomationSavedRow.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -33,6 +34,12 @@ pub struct ChatCard {
     /// The status file of the chat that shows it.
     pub chat: PathBuf,
     pub card: CardKind,
+    /// "Not now" was pressed.
+    #[serde(default)]
+    pub dismissed: bool,
+    /// What the card's action was taken on, once it was: items of a plan, by where they stand in it.
+    #[serde(default)]
+    pub sent: Option<Vec<usize>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +61,10 @@ pub enum CardKind {
         topics: Vec<String>,
         other: bool,
     },
+    /// What the chat's bot would bring over from another app, for its owner to choose from.
+    ImportPlan(ImportPlan),
+    /// What an import brought over.
+    ImportDone(ImportDone),
     /// A kind that a newer orcxide left.
     #[serde(other)]
     Unknown,
@@ -96,12 +107,97 @@ impl ChatCards {
         crate::kept::change(&self.file, |content: &mut Content| {
             content.next += 1;
             let id = content.next;
-            content.cards.push(ChatCard { id, at, chat, card });
+            content.cards.push(ChatCard {
+                id,
+                at,
+                chat,
+                card,
+                dismissed: false,
+                sent: None,
+            });
             let extra = content.cards.len().saturating_sub(MOST);
             content.cards.drain(..extra);
             Ok(id)
         })
     }
+
+    /// Change the card `id`, where it is still kept.
+    ///
+    /// # Errors
+    ///
+    /// When nothing can be written.
+    pub fn change(&self, id: u64, change: impl FnOnce(&mut ChatCard)) -> Result<(), String> {
+        crate::kept::change(&self.file, |content: &mut Content| {
+            if let Some(card) = content.cards.iter_mut().find(|card| card.id == id) {
+                change(card);
+            }
+            Ok(())
+        })
+    }
+}
+
+/// What a bot would bring over from another app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportPlan {
+    pub app: String,
+    pub name: String,
+    /// The old bot was imported before.
+    #[serde(default)]
+    pub again: bool,
+    pub items: Vec<PlanItem>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanItem {
+    /// `comes`, `changed`, `already` or `stays`.
+    pub group: String,
+    pub what: String,
+    pub to: Option<String>,
+    pub why: String,
+}
+
+impl PlanItem {
+    /// Whether the owner chooses if it is brought over.
+    #[must_use]
+    pub fn comes(&self) -> bool {
+        matches!(self.group.as_str(), "comes" | "changed")
+    }
+}
+
+impl ImportPlan {
+    /// What the owner answers who leaves out the items at `left_out`.
+    #[must_use]
+    pub fn answer(&self, left_out: &[usize]) -> String {
+        let items = self.items.iter().enumerate();
+        let (dropped, kept): (Vec<_>, Vec<_>) = items
+            .filter(|(_, item)| item.comes())
+            .partition(|(at, _)| left_out.contains(at));
+        if dropped.is_empty() {
+            return "Import all of it.".to_owned();
+        }
+        let these = if kept.len() == 1 { "it" } else { "these" };
+        let dropped: Vec<&str> = dropped.iter().map(|(_, i)| i.what.as_str()).collect();
+        format!("Import {these}, but leave out: {}.", dropped.join("; "))
+    }
+}
+
+/// What an import brought over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportDone {
+    pub app: String,
+    pub name: String,
+    pub created: Vec<Created>,
+    pub stayed: Vec<String>,
+    /// How many automations were made paused.
+    pub paused: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Created {
+    /// `soul`, `memory`, `abilities`, `automations`, `tools` or `other`.
+    pub kind: String,
+    pub what: String,
+    pub detail: Option<String>,
 }
 
 /// The memory of a bot as a turn of one of its chats found it.
@@ -255,5 +351,32 @@ mod tests {
             })
         );
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn the_answer_to_a_plan_names_what_is_left_out() {
+        let item = |group: &str, what: &str| PlanItem {
+            group: group.to_owned(),
+            what: what.to_owned(),
+            to: None,
+            why: "so".to_owned(),
+        };
+        let plan = ImportPlan {
+            app: "OpenClaw".to_owned(),
+            name: "Molty".to_owned(),
+            again: false,
+            items: vec![
+                item("comes", "Soul"),
+                item("changed", "Brief"),
+                item("stays", "Discord"),
+                item("comes", "Notes"),
+            ],
+        };
+        assert_eq!(plan.answer(&[]), "Import all of it.");
+        assert_eq!(plan.answer(&[1]), "Import these, but leave out: Brief.");
+        assert_eq!(
+            plan.answer(&[1, 3]),
+            "Import it, but leave out: Brief; Notes."
+        );
     }
 }

@@ -140,6 +140,8 @@ pub(super) struct Roster {
     pub(super) offers: HashMap<String, Vec<orcxide_core::BotOffer>>,
     /// The turns that run in chats of bots, by the status file of the chat.
     pub(super) turns: HashMap<std::path::PathBuf, super::bot_chat_cards::Turn>,
+    /// The items of a plan that are not ticked, by the folder of the bot and the number of the card.
+    pub(super) unticked: HashMap<(String, u64), std::collections::BTreeSet<usize>>,
     /// The card of a chat that is opened, by the folder of its bot and its number.
     pub(super) open_card: Option<(String, u64)>,
     /// The webhooks whose URL a card of a chat copied.
@@ -187,6 +189,7 @@ impl Default for Roster {
             offers: HashMap::new(),
             cards: HashMap::new(),
             turns: HashMap::new(),
+            unticked: HashMap::new(),
             open_card: None,
             copied_hooks: HashSet::new(),
             offer_edit: None,

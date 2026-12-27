@@ -65,7 +65,7 @@ Read every file named here that exists, each with `"$ORCXIDE_CLI" bot import rea
 
 ## 3. Sort everything into the plan
 
-Write the plan to `import/plan.json` in your home, then `"$ORCXIDE_CLI" bot import plan --file import/plan.json`, which prints the plan as lines. Your owner does not see what a command prints: put those lines in your reply, and end your turn. Write nothing else until your owner answers.
+Write the plan to `import/plan.json` in your home, then `"$ORCXIDE_CLI" bot import plan --file import/plan.json`, which shows your owner the plan as a card in this chat. Should it print the plan as lines instead, there is no card: put those lines in your reply. End your turn. Write nothing else until your owner answers.
 
 ```json
 {
@@ -105,6 +105,6 @@ Their answer arrives as an ordinary message ("Import all of it", or what to leav
 3. Abilities. Write each kept ability's files, as `"$ORCXIDE_CLI" bot import read` showed them (left-out lines stay out), into your abilities folder: `skills/<name>/` in your home (orcxide links it for every agent you can run on). Never copy a file the folder listing marks as never read, and never copy with `cp`, which would bring those along. An ability with a name you already have is a second import: keep yours.
 4. Automations. For each kept schedule, `"$ORCXIDE_CLI" automation add "<its name>" --schedule "<minute hour day month weekday>" --prompt "<its instruction>" --cwd "<your home>" --agent <claude or codex, the one you run on> --disabled`. Times are the local time of this computer: convert one that had a zone of its own, and say so. Don't create event routines unasked: GitHub ones are `--on github:issue|github:pr|github:checks-failed` in place of `--schedule`, and others have no connector here yet. Never create one whose name you already have.
 5. Tools. For each kept MCP server, `"$ORCXIDE_CLI" bot tools add --source "<its URL or start command>" --name <its name>`, without any key, header or env value.
-6. Summary. Write `import/done.json` and run `"$ORCXIDE_CLI" bot import done --file import/done.json`, then give your owner the lines it prints:
+6. Summary. Write `import/done.json` and run `"$ORCXIDE_CLI" bot import done --file import/done.json`, which shows your owner the summary as a card (give them the lines yourself if it prints lines):
    `{"app":"OpenClaw","name":"Molty","created":[{"kind":"soul","what":"Soul","detail":"who Molty is, in its own words"},{"kind":"automations","what":"3 automations","detail":"paused"}],"stayed":["WhatsApp","Discord","chat history","model settings"],"paused":3}`
 7. End with one line: turn the automations on once the old bot is switched off in its app. When your owner asks you to turn them on, check first whether the old app is still running (step 1); if it is, say which automation would run twice next and when, and turn them on only if they say to go ahead.

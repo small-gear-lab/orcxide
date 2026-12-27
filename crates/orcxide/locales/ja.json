@@ -4518,5 +4518,22 @@
   "Note changed": "メモ変更",
   "MEMORY.md changed": "MEMORY.md が変更されました",
   "Open memory": "メモリーを開く",
-  "value hidden": "値は非表示"
+  "value hidden": "値は非表示",
+  "Comes over": "インポートする項目",
+  "Comes over with changes": "変更してインポートする項目",
+  "Already here": "すでにある項目",
+  "Stays in {}": "{} に残る項目",
+  "From {}, again": "{} から（再度）",
+  "{} of {} selected · keys and logins are never copied": "{} 件中 {} 件を選択 · キーとログイン情報はコピーされません",
+  "Asked to import 1 item": "1 件のインポートを依頼しました",
+  "Asked to import {} items": "{} 件のインポートを依頼しました",
+  "Import 1 item": "1 件をインポート",
+  "Import {} items": "{} 件をインポート",
+  "Not now": "今はしない",
+  "Couldn't send that to the bot. Try again.": "ボットに送信できませんでした。もう一度お試しください。",
+  "Nothing in {} was changed.": "{} では何も変更されていません。",
+  "Stayed in {}: {}. Nothing in {} was changed.": "{} に残したもの: {}。{} では何も変更されていません。",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "二重に実行されないよう、オートメーションは一時停止しています。{} で古い bot をオフにしてから、オートメーションをオンにしてください。",
+  "{} came over from {}": "{} を {} からインポートしました",
+  "Import finished": "インポート完了"
 }

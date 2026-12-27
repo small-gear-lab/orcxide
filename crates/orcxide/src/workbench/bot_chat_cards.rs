@@ -238,7 +238,12 @@ impl Workbench {
     }
 
     /// Go to the home of a bot, with its page beside it.
-    fn go_to_bot_page(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go_to_bot_page(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.open_bot(folder, window, cx);
         if self.side != Some(Side::BotHome) {
             self.toggle_side(Side::BotHome, window, cx);

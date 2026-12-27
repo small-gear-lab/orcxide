@@ -6,11 +6,21 @@
 use std::io::{Read as _, Write};
 use std::path::Path;
 
-use orcxide_core::{Bot, Bots, ImportedFrom, filtered_for_import, import_sources, read_for_import};
-use serde::Deserialize;
+use orcxide_core::{
+    Bots, CardKind, ImportDone, ImportPlan, ImportedFrom, PlanItem, filtered_for_import,
+    import_sources, read_for_import,
+};
 use serde_json::json;
 
+use super::item::Caller;
+use super::keep_card;
 use crate::cli::usage;
+
+/// What a command that put a card in the chat says.
+const PLAN_SHOWN: &str = "Your owner now sees the plan as a card in this chat, with a checkbox on each item that \
+    comes over. End your turn and wait for their answer; write nothing until then.";
+const DONE_SHOWN: &str = "Your owner now sees the summary card. Next, offer what needs connecting, one card each, \
+    and say in one line to turn the schedules on once the old bot is off.";
 
 const PLAN_GROUPS: [(&str, &str); 4] = [
     ("comes", "Comes over:"),
@@ -27,38 +37,6 @@ const DONE_KINDS: [&str; 6] = [
     "other",
 ];
 
-#[derive(Deserialize)]
-struct Plan {
-    app: String,
-    name: String,
-    items: Vec<PlanItem>,
-}
-
-#[derive(Deserialize)]
-struct PlanItem {
-    group: String,
-    what: String,
-    to: Option<String>,
-    why: String,
-}
-
-#[derive(Deserialize)]
-struct Done {
-    app: String,
-    name: String,
-    created: Vec<Created>,
-    stayed: Vec<String>,
-    paused: u16,
-}
-
-#[derive(Deserialize)]
-struct Created {
-    kind: String,
-    what: String,
-    detail: Option<String>,
-}
-
-/// A text of a card: there, and no longer than `longest` characters.
 fn line(field: &str, text: &str, longest: usize) -> Result<(), String> {
     let long = text.trim().chars().count();
     if long == 0 || long > longest {
@@ -68,7 +46,7 @@ fn line(field: &str, text: &str, longest: usize) -> Result<(), String> {
 }
 
 /// The plan as the lines that the bot shows its owner.
-fn plan_text(plan: &Plan) -> Result<String, String> {
+fn plan_text(plan: &ImportPlan) -> Result<String, String> {
     line("app", &plan.app, 60)?;
     line("name", &plan.name, 120)?;
     if plan.items.is_empty() || plan.items.len() > 40 {
@@ -107,7 +85,7 @@ fn plan_text(plan: &Plan) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-fn done_text(done: &Done) -> Result<String, String> {
+fn done_text(done: &ImportDone) -> Result<String, String> {
     line("app", &done.app, 60)?;
     line("name", &done.name, 120)?;
     if done.created.len() > 12 || done.stayed.len() > 12 || done.paused > 500 {
@@ -144,14 +122,26 @@ fn card<T: serde::de::DeserializeOwned>(here: &Path, path: &str) -> Result<T, St
 /// `words` follow `bot import`. `caller` is the bot that runs this; `home` and `variable` tell where other apps are.
 pub fn run(
     bots: &Bots,
-    caller: Option<&Bot>,
+    from: &Caller,
     here: &Path,
     words: &[&str],
     as_json: bool,
     out: &mut impl Write,
 ) -> Result<(), String> {
     let failed = |error: std::io::Error| error.to_string();
-    let caller = || caller.ok_or_else(|| "Run this from a bot's chat.".to_owned());
+    let caller = || {
+        from.bot
+            .as_ref()
+            .ok_or_else(|| "Run this from a bot's chat.".to_owned())
+    };
+    // Where a chat shows cards, the card is the answer's place; elsewhere the lines are printed.
+    let shown = |card: CardKind, said: &str, lines: String| {
+        if from.chat.is_none() {
+            return lines;
+        }
+        keep_card(from.bot.as_ref(), from.chat.clone(), card);
+        said.to_owned()
+    };
     let text = match *words {
         ["sources"] => {
             let home = std::env::home_dir().ok_or("there is no home directory")?;
@@ -167,11 +157,15 @@ pub fn run(
         ["read", "--path" | "--file", path] | ["read", path] => read_for_import(&here.join(path))?,
         ["plan", "--file", path] => {
             caller()?;
-            plan_text(&card(here, path)?)?
+            let plan: ImportPlan = card(here, path)?;
+            let lines = plan_text(&plan)?;
+            shown(CardKind::ImportPlan(plan), PLAN_SHOWN, lines)
         }
         ["done", "--file", path] => {
             caller()?;
-            done_text(&card(here, path)?)?
+            let done: ImportDone = card(here, path)?;
+            let lines = done_text(&done)?;
+            shown(CardKind::ImportDone(done), DONE_SHOWN, lines)
         }
         _ => return Err(usage()),
     };
@@ -219,7 +213,7 @@ fn sources_text(bots: &Bots, found: &[orcxide_core::ImportCandidate], as_json: b
 
 #[cfg(test)]
 mod tests {
-    use orcxide_core::ImportApp;
+    use orcxide_core::{Bot, ImportApp};
 
     use super::*;
 
@@ -238,8 +232,14 @@ mod tests {
         )
         .expect("written");
         let ask = |caller: Option<&Bot>, words: &[&str]| {
+            let from = Caller {
+                bot: caller.cloned(),
+                chat: None,
+                store: None,
+                gh: Vec::new(),
+            };
             let mut out = Vec::new();
-            run(&bots, caller, &root, words, false, &mut out)
+            run(&bots, &from, &root, words, false, &mut out)
                 .map(|()| String::from_utf8_lossy(&out).into_owned())
         };
         let plan = ["plan", "--file", "plan.json"];

@@ -4519,5 +4519,22 @@
   "Note changed": "메모 변경됨",
   "MEMORY.md changed": "MEMORY.md 변경됨",
   "Open memory": "메모리 열기",
-  "value hidden": "값 숨김"
+  "value hidden": "값 숨김",
+  "Comes over": "가져옴",
+  "Comes over with changes": "변경하여 가져옴",
+  "Already here": "이미 있음",
+  "Stays in {}": "{}에 남음",
+  "From {}, again": "{}에서 다시",
+  "{} of {} selected · keys and logins are never copied": "{}개 중 {}개 선택됨 · 키와 로그인 정보는 복사하지 않습니다",
+  "Asked to import 1 item": "항목 1개 가져오기를 요청함",
+  "Asked to import {} items": "항목 {}개 가져오기를 요청함",
+  "Import 1 item": "항목 1개 가져오기",
+  "Import {} items": "항목 {}개 가져오기",
+  "Not now": "나중에",
+  "Couldn't send that to the bot. Try again.": "봇에 보내지 못했습니다. 다시 시도하세요.",
+  "Nothing in {} was changed.": "{}에서는 아무것도 변경되지 않았습니다.",
+  "Stayed in {}: {}. Nothing in {} was changed.": "{}에 남은 항목: {}. {}에서는 아무것도 변경되지 않았습니다.",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "중복 실행을 막기 위해 자동화를 일시 중지했습니다. {}에서 이전 봇을 끈 뒤에 켜세요.",
+  "{} came over from {}": "{}에서 {}을(를) 가져왔습니다",
+  "Import finished": "가져오기 완료"
 }

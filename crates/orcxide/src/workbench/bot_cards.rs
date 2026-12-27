@@ -578,6 +578,8 @@ impl Workbench {
             }
             CardKind::Tool { bot: of, name } => return self.tool_card(card, of, name, cx),
             CardKind::Memory { .. } => return self.memory_card(bot, card, cx),
+            CardKind::ImportPlan(plan) => return Some(self.import_plan_card(bot, card, plan, cx)),
+            CardKind::ImportDone(done) => return Some(Self::import_done_card(bot, card, done, cx)),
             CardKind::LookOff { count: 1 } => {
                 tr("Look around turned off: the last 1 look failed. Turn it back on in Settings.")
                     .to_owned()

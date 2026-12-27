@@ -4519,5 +4519,22 @@
   "Note changed": "筆記已變更",
   "MEMORY.md changed": "MEMORY.md 已變更",
   "Open memory": "開啟記憶",
-  "value hidden": "值已隱藏"
+  "value hidden": "值已隱藏",
+  "Comes over": "將匯入",
+  "Comes over with changes": "將匯入並調整",
+  "Already here": "已存在",
+  "Stays in {}": "保留在 {}",
+  "From {}, again": "來自 {}（再次匯入）",
+  "{} of {} selected · keys and logins are never copied": "已選取 {} / {} 項 · 金鑰與登入資訊絕不會被複製",
+  "Asked to import 1 item": "已要求匯入 1 個項目",
+  "Asked to import {} items": "已要求匯入 {} 個項目",
+  "Import 1 item": "匯入 1 個項目",
+  "Import {} items": "匯入 {} 個項目",
+  "Not now": "暫時不要",
+  "Couldn't send that to the bot. Try again.": "無法將此內容傳送給 bot。請再試一次。",
+  "Nothing in {} was changed.": "{} 中的內容皆未變更。",
+  "Stayed in {}: {}. Nothing in {} was changed.": "保留在 {}：{}。{} 中的內容皆未變更。",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "自動化已暫停，以免重複執行。請先在 {} 關閉舊 bot，再開啟這些自動化。",
+  "{} came over from {}": "已從 {} 匯入 {}",
+  "Import finished": "匯入完成"
 }

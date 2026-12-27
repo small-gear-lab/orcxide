@@ -4519,5 +4519,22 @@
   "Note changed": "Not değişti",
   "MEMORY.md changed": "MEMORY.md değişti",
   "Open memory": "Belleği aç",
-  "value hidden": "değer gizlendi"
+  "value hidden": "değer gizlendi",
+  "Comes over": "İçe aktarılacak",
+  "Comes over with changes": "Değişikliklerle içe aktarılacak",
+  "Already here": "Zaten burada",
+  "Stays in {}": "{} içinde kalacak",
+  "From {}, again": "{} kaynağından, yeniden",
+  "{} of {} selected · keys and logins are never copied": "{} öğeden {} tanesi seçili · anahtarlar ve oturum bilgileri asla kopyalanmaz",
+  "Asked to import 1 item": "1 öğenin içe aktarılması istendi",
+  "Asked to import {} items": "{} öğenin içe aktarılması istendi",
+  "Import 1 item": "1 öğeyi içe aktar",
+  "Import {} items": "{} öğeyi içe aktar",
+  "Not now": "Şimdi değil",
+  "Couldn't send that to the bot. Try again.": "Bota gönderilemedi. Yeniden deneyin.",
+  "Nothing in {} was changed.": "{} içinde hiçbir şey değiştirilmedi.",
+  "Stayed in {}: {}. Nothing in {} was changed.": "{} içinde kalanlar: {}. {} içinde hiçbir şey değiştirilmedi.",
+  "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "Hiçbir şey iki kez çalışmasın diye otomasyonlar duraklatıldı. Eski bot {} içinde kapatıldıktan sonra otomasyonları açın.",
+  "{} came over from {}": "{}, {} kaynağından aktarıldı",
+  "Import finished": "İçe aktarma tamamlandı"
 }
