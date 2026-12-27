@@ -28,6 +28,7 @@ use super::project_env::EnvRows;
 use super::project_icon::IconPicker;
 use super::project_secrets::Secrets;
 use super::settings::Section;
+use super::task_folders::members::{MemberCards, listed_members};
 use crate::backend::Change;
 use crate::i18n::tr;
 
@@ -47,6 +48,7 @@ pub(super) struct Form {
     pub(super) hidden: bool,
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
+    pub(super) members: MemberCards,
     pub(super) agents_ask: bool,
     /// The days of the project's own cleanup rules: unchanged and inactive.
     pub(super) days: [Entity<InputState>; 2],
@@ -96,6 +98,9 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
     let secrets = settings.secrets.iter().map(|s| s.name.as_str());
     let secrets: Vec<&str> = secrets.collect();
     let secrets = (!secrets.is_empty()).then(|| secrets.join(", "));
+    let members = settings.members.iter().map(|m| m.name.as_str());
+    let members: Vec<&str> = members.collect();
+    let members = (!members.is_empty()).then(|| members.join(", "));
     let run = SETUP_RUNS.iter().find(|r| r.0 == settings.setup_run);
     let run = run.filter(|_| settings.setup_run != SetupRun::default());
     [
@@ -108,6 +113,7 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
         ("Environment variables", env),
         ("Sparse checkout presets", presets),
         ("Secrets", secrets),
+        ("Repositories & folders", members),
         (
             "Agent folder trust",
             settings.agents_ask.then(|| tr("Let agents ask").to_owned()),
@@ -180,6 +186,7 @@ impl Workbench {
             })
         });
         let picker = IconPicker::new(settings.icon.as_ref(), window, cx);
+        let edited = repository.clone();
         self.project_form = Some(Form {
             repository,
             name,
@@ -195,10 +202,13 @@ impl Workbench {
             hidden: settings.hidden,
             env,
             secrets: Secrets::default(),
+            members: MemberCards::default(),
             agents_ask: settings.agents_ask,
             days,
             _days: entered,
         });
+        let members = self.listed(&edited).map_or_default(listed_members);
+        self.member_cards(&members, window, cx);
         cx.notify();
     }
 
@@ -238,7 +248,10 @@ impl Workbench {
         let secrets = listed.map_or_default(|p| p.repository.settings.secrets.clone());
         let group = listed.and_then(|p| p.repository.settings.group.clone());
         let outside = listed.map_or_default(|p| p.repository.settings.outside.clone());
-        let members = listed.map_or_default(|p| p.repository.settings.members.clone());
+        let members = listed.map_or_default(|p| {
+            let members = listed_members(p);
+            Self::typed_members(&form.members, &p.repository.path, members, cx)
+        });
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
         let script = |input: &Entity<TextareaState>| {
             let value = input.read(cx).value().trim().to_owned();
@@ -311,6 +324,8 @@ impl Workbench {
                         .child(tr("Projects")),
                 )
                 .children(self.sidebar.problem_said())
+                .children(self.upgrade_banners(cx))
+                .children(self.upgrade_notice(cx))
                 .children(cards)
                 .children(empty),
         )
@@ -527,6 +542,7 @@ impl Workbench {
             ))
             .child(Input::new(&form.name))
             .child(self.appearance_choices(form, &project.repository.name, cx))
+            .child(self.members_section(&form.members, project, cx))
             .children(worktrees)
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))

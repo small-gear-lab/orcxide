@@ -95,7 +95,7 @@ impl Workbench {
     }
 
     /// The groups there are, each once, in the order of their first project.
-    fn project_groups(&self) -> Vec<ProjectGroup> {
+    pub(super) fn project_groups(&self) -> Vec<ProjectGroup> {
         let mut groups: Vec<ProjectGroup> = Vec::new();
         for project in &self.sidebar.projects {
             if let Some(group) = &project.repository.settings.group
@@ -167,14 +167,22 @@ impl Workbench {
         let name = group_name(typed);
         match naming {
             Naming::New(repository) => {
-                let group = ProjectGroup { id: new_id(), name };
+                let group = ProjectGroup {
+                    id: new_id(),
+                    name,
+                    folder: None,
+                };
                 self.set_project_group(repository, Some(group), window, cx);
             }
             Naming::Rename(id) => {
+                let groups = self.project_groups();
+                let folder = groups.into_iter().find(|g| g.id == *id);
+                let folder = folder.and_then(|group| group.folder);
                 for (repository, _) in self.members(id) {
                     let group = ProjectGroup {
                         id: id.clone(),
                         name: name.clone(),
+                        folder: folder.clone(),
                     };
                     self.set_project_group(&repository, Some(group), window, cx);
                 }
@@ -259,6 +267,21 @@ impl Workbench {
         let secondary = workbench
             .upgrade()
             .is_none_or(|this| this.read(cx).is_secondary());
+        let upgradable = workbench.upgrade().is_some_and(|this| {
+            let groups = this.read(cx).project_groups();
+            groups.iter().any(|g| g.id == id && g.folder.is_some())
+        });
+        let menu = if upgradable {
+            let (of, upgraded) = (workbench.clone(), id.to_owned());
+            let item = PopupMenuItem::new(tr("Upgrade to Multi-Repo Project"));
+            menu.item(item.on_click(move |_, window, cx| {
+                let _ = of.update(cx, |this, cx| {
+                    this.upgrade_group(&upgraded, window, cx);
+                });
+            }))
+        } else {
+            menu
+        };
         let (of, renamed) = (workbench.clone(), id.to_owned());
         let menu = menu.item(PopupMenuItem::new(tr("Rename group")).on_click(
             move |_, window, cx| {

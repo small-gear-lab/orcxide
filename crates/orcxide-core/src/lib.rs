@@ -218,7 +218,9 @@ pub use references::{ReferenceQuery, is_issue_key, parse_reference, reference_id
 pub use registry::{
     OutsideWorktrees, ProjectGroup, Registry, Repository, RepositorySettings, SetupRun,
 };
-pub use remote_url::{address_of as remote_address, commit_url, parts as remote_parts};
+pub use remote_url::{
+    address_of as remote_address, commit_url, origin_remote, parts as remote_parts,
+};
 pub use reply::{Quoted, quoted_reply, reply_excerpt, with_reply};
 pub use repository::{clone_repository, clone_repository_asking, create_repository, folder_of_url};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};

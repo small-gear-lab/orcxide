@@ -71,6 +71,7 @@ fn nested() -> Details {
 fn grouped() -> RepositorySettings {
     RepositorySettings {
         group: Some(ProjectGroup {
+            folder: None,
             id: "g".to_owned(),
             name: "web".to_owned(),
         }),

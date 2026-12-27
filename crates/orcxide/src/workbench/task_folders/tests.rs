@@ -351,3 +351,112 @@ fn the_folder_of_repositories_shows_how_each_stands(cx: &mut TestAppContext) {
         assert!(workbench.wanted_workspace("work", cx).is_some());
     });
 }
+
+#[gpui_kit::test]
+fn the_members_of_a_project_are_set_in_its_settings(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-members", cx);
+    let web = scratch.0.join("web");
+    let docs = scratch.0.join("docs");
+    fs::create_dir_all(&docs).expect("directory");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_project_settings(web.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let members = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let mut projects = workbench.sidebar.projects.iter();
+            let project = projects.find(|p| p.repository.path == web).expect("listed");
+            let members = project.repository.settings.members.iter();
+            members
+                .map(|m| (m.name.clone(), m.folder))
+                .collect::<Vec<_>>()
+        })
+    };
+    let before = members(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.add_member_from_disk(docs.clone(), window, cx);
+        });
+    });
+    let added = members(cx);
+    assert_eq!(added.len(), before.len() + 1, "{added:?}");
+    assert_eq!(added.last(), Some(&("docs".to_owned(), true)));
+    cx.refresh().expect("drawn");
+    // The project itself stays; the others can go.
+    let remove = |path: &std::path::Path, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.remove_member(path, window, cx);
+            });
+        });
+    };
+    remove(&web, cx);
+    assert_eq!(members(cx), added);
+    remove(&docs, cx);
+    assert_eq!(members(cx), before);
+}
+
+#[gpui_kit::test]
+fn a_group_of_a_folder_import_becomes_one_project(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-upgrade", cx);
+    let shop = scratch.0.join("shop");
+    for name in ["front", "back"] {
+        let repository = shop.join(name);
+        fs::create_dir_all(&repository).expect("directory");
+        git(&repository, &["init", "-q", "-b", "main"]);
+        git(
+            &repository,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.drop_folder(std::slice::from_ref(&shop), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("group-imported", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("import", cx);
+    cx.run_until_parked();
+    let groups = cx.read_entity(&view, |workbench, _| workbench.project_groups());
+    let group = groups.first().expect("a group");
+    assert_eq!(group.folder.as_deref(), Some(shop.as_path()));
+    let id = group.id.clone();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.upgrade_group(&id, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.project_groups(), []);
+        let mut projects = workbench.sidebar.projects.iter();
+        let anchor = projects
+            .find(|p| p.repository.path == shop)
+            .expect("listed");
+        assert!(anchor.repository.folder);
+        assert_eq!(anchor.repository.name, "shop");
+        let mut names: Vec<_> = anchor
+            .repository
+            .settings
+            .members
+            .iter()
+            .map(|m| m.name.clone())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["back", "front"]);
+        assert!(
+            workbench
+                .sidebar
+                .projects
+                .iter()
+                .any(|p| p.repository.path == shop.join("front"))
+        );
+    });
+}

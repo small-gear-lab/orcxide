@@ -106,6 +106,9 @@ pub struct ProjectGroup {
     /// Two groups may have the same name.
     pub id: String,
     pub name: String,
+    /// The folder whose import made it: such a group can become one project of its repositories.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
 }
 
 impl RepositorySettings {

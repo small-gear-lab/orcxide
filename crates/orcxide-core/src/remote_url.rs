@@ -132,6 +132,14 @@ pub fn commit_url(directory: &Path, id: CommitId) -> Option<String> {
     page_of_commit(&remote, id.as_str())
 }
 
+/// The host and the path of `origin`; none without one or for an address of another kind.
+#[must_use]
+pub fn origin_remote(directory: &Path) -> Option<(String, String)> {
+    let remote = git::run(directory, &["remote", "get-url", "origin"]).ok()?;
+    let (host, path) = parts(&remote)?;
+    Some((host.to_owned(), path.to_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::page_of_commit;

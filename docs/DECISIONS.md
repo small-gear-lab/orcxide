@@ -763,6 +763,12 @@ workspace is named by at first; everything that is done there is done in that ch
 project they are "Original checkouts": how each repository of it stands, read only, with "Create workspace". Checks and
 the marks of changes in the file explorer do not follow the pick.
 
+"Repositories & folders" in the settings of a project adds and removes members and sets the remote and base branch of
+each repository, saved as they are changed. "Connect GitHub repository…" is left out: it needs Orca's cloud. A group
+that the import of a folder made remembers the folder, and "Upgrade to Multi-Repo Project" turns it into one project;
+groups made before that was kept cannot be told from hand-made ones and are not offered. Orca shows the banner of the
+upgrade in the settings of the group; orcxide has no such page and shows it over the projects in the settings.
+
 Different from Orca: a setup script of another repository that was not accepted before is asked about after the
 workspace is made (Orca asks before). Missing: projects of SSH hosts, which Orca refuses too.
 

@@ -54,9 +54,9 @@ pub(super) enum Import {
 
 /// What could not be imported, and the first of what was.
 #[derive(Default)]
-struct Imported {
-    first: Option<PathBuf>,
-    failed: Vec<String>,
+pub(super) struct Imported {
+    pub(super) first: Option<PathBuf>,
+    pub(super) failed: Vec<String>,
 }
 
 impl Workbench {
@@ -198,6 +198,7 @@ impl Workbench {
             } else {
                 typed.clone()
             },
+            folder: Some(review.folder.clone()),
         });
         let repositories = self.backend.repositories();
         let folder = review.folder;
@@ -470,14 +471,14 @@ fn import_each(
     imported
 }
 
-fn listed(repositories: &Repositories, path: &Path) -> Option<Repository> {
+pub(super) fn listed(repositories: &Repositories, path: &Path) -> Option<Repository> {
     let mut listed = repositories.list().into_iter().map(|p| p.repository);
     listed.find(|repository| repository.path == path)
 }
 
 /// Make `folder` one project with the chosen repositories as its members. A project that is listed already keeps
 /// what it has and gets those that are new.
-fn import_project(
+pub(super) fn import_project(
     repositories: &Repositories,
     folder: &Path,
     name: &str,

@@ -439,6 +439,8 @@ impl Workbench {
     }
 }
 
+pub(super) mod members;
 pub(super) mod source;
 #[cfg(test)]
 mod tests;
+pub(super) mod upgrade;

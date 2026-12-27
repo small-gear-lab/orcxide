@@ -176,6 +176,10 @@ pub(super) struct Sidebar {
     pub(super) picked_members: std::collections::BTreeMap<PathBuf, PathBuf>,
     /// The original checkouts of a folder of repositories, while they are shown.
     pub(super) overview: Option<Overview>,
+    /// A group is being made one project.
+    pub(super) upgrading: Option<String>,
+    /// What the last upgrade did.
+    pub(super) upgrade_said: Option<String>,
     /// Where the list is scrolled to.
     pub(super) scroll: ScrollHandle,
     /// The workspace whose row the list was last scrolled to, so that it can be scrolled away from again.
@@ -1515,6 +1519,7 @@ impl Workbench {
                     ),
                 )
                 .children(projects.then(|| self.hidden_notice(cx)).flatten())
+                .children(self.upgrade_notice(cx))
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
                 .children(self.sidebar_notes(cx).into_iter().flatten())
