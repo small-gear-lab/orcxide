@@ -787,6 +787,20 @@ fn reference_flag_help(flag: &str) -> Option<&'static str> {
     })
 }
 
+/// The flags of how a run of an automation is started.
+fn automation_flag_help(flag: &str) -> Option<&'static str> {
+    Some(match flag {
+        "extra-agent-args" => "--extra-agent-args <args> Arguments added on each fresh run",
+        "precheck-timeout" => {
+            "--precheck-timeout <seconds> Time limit of the precheck (default 60)"
+        }
+        "setup" => "--setup <run|skip>     Whether each new worktree runs the setup script",
+        "timezone" => "--timezone <zone>      Time zone the schedule is read in",
+        "workspace-mode" => "--workspace-mode <mode> existing or new-per-run",
+        _ => return None,
+    })
+}
+
 fn flag_help(command: &str, flag: &str) -> String {
     if let Some(text) = own_flag_help(command, flag) {
         return text.to_owned();
@@ -882,6 +896,7 @@ fn flag_help(command: &str, flag: &str) -> String {
         }
         _ => {
             return computer_flag_help(flag)
+                .or_else(|| automation_flag_help(flag))
                 .map_or_else(|| format!("--{flag} ({command})"), str::to_owned);
         }
     };

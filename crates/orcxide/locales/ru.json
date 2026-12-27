@@ -4617,5 +4617,6 @@
   "Subagents ({})": "Субагенты ({})",
   "{} messages": "Сообщений: {}",
   "Open workspace": "Открыть рабочее пространство",
-  "Workspace is no longer available.": "Рабочее пространство больше недоступно."
+  "Workspace is no longer available.": "Рабочее пространство больше недоступно.",
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup применяется только к автоматизациям, которые создают новый worktree на каждый запуск, а эта работает в существующем. Передайте --workspace-mode new-per-run или уберите --setup."
 }

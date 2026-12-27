@@ -4617,5 +4617,6 @@
   "Subagents ({})": "Unteragenten ({})",
   "{} messages": "{} Nachrichten",
   "Open workspace": "Arbeitsbereich öffnen",
-  "Workspace is no longer available.": "Der Arbeitsbereich ist nicht mehr verfügbar."
+  "Workspace is no longer available.": "Der Arbeitsbereich ist nicht mehr verfügbar.",
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup gilt nur für Automatisierungen, die bei jeder Ausführung einen neuen Worktree anlegen; diese läuft in einem vorhandenen. Geben Sie --workspace-mode new-per-run an oder lassen Sie --setup weg."
 }

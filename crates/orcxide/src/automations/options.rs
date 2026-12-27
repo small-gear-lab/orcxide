@@ -114,7 +114,7 @@ impl RunOptions {
         match option {
             "--workspace-mode" => {
                 self.new_workspace = match value {
-                    "new_per_run" => true,
+                    "new_per_run" | "new-per-run" => true,
                     "existing" => false,
                     _ => {
                         return Err(crate::i18n::tr(
@@ -147,6 +147,9 @@ impl RunOptions {
         Ok(true)
     }
 }
+
+/// Why a choice of the setup is refused for an automation that makes no worktree, in the words of Orca.
+pub const SETUP_WITHOUT_A_WORKTREE: &str = "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.";
 
 /// What is wrong with an extra argument, in the words of Orca.
 const TERMINATOR: &str = "\"--\" isn't allowed in extra arguments.";

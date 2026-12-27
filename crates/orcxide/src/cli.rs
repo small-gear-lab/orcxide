@@ -184,6 +184,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide automation show NAME
   orcxide automation edit NAME [--name NEW] [--schedule CRON|--on EVENT] [--prompt TEXT] [--agent NAME]
           [--cwd DIR] [--precheck COMMAND] [--grace MINUTES] [--reuse|--fresh] [--enabled|--disabled] [--force]
+          and the options of `add` from --workspace-mode to --precheck-timeout
                                    what is written over is lost only with --force
   orcxide automation cancel-run NAME --run ID [--force]
                                    a run that still counts as running is marked failed; its agent goes on

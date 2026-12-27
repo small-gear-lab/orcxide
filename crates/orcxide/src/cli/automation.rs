@@ -21,12 +21,14 @@ use serde_json::json;
 
 use super::agent::{self, Context};
 use super::{bot, terminal, usage};
+use crate::automations::SETUP_WITHOUT_A_WORKTREE;
 use crate::automations::{
     Automation, CallState, Cause, Ended, GRACE, ListenedIn, Once, Outcome, ResultsTo, Run,
     RunOptions, RunsIn, Schedule, Store, WAIT_MAX, passes,
 };
 use crate::github::{self, Gh, Trigger, trackers};
 use crate::google;
+use crate::i18n::tr;
 use crate::launch::bots_of_user;
 use crate::result_places;
 use crate::webhook::{self, Call, Where};
@@ -742,6 +744,9 @@ fn described(here: &Path, name: &str, options: &[&str]) -> Result<Automation, St
     // Results that go nowhere start nothing.
     if react && automation.results_to == ResultsTo::Chat {
         automation.results_to = ResultsTo::React;
+    }
+    if options.contains(&"--setup") && !automation.options.new_workspace {
+        return Err(tr(SETUP_WITHOUT_A_WORKTREE).to_owned());
     }
     if once {
         automation.once = Some(Once { by });

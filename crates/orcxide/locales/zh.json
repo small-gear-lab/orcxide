@@ -4617,5 +4617,6 @@
   "Subagents ({})": "子代理（{}）",
   "{} messages": "{} 条消息",
   "Open workspace": "打开工作区",
-  "Workspace is no longer available.": "工作区已不可用。"
+  "Workspace is no longer available.": "工作区已不可用。",
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup 仅适用于每次运行都新建 worktree 的自动化，而此自动化在现有 worktree 中运行。请传入 --workspace-mode new-per-run，或去掉 --setup。"
 }

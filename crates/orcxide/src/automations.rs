@@ -7,6 +7,7 @@ mod calls;
 mod options;
 mod runs;
 pub use calls::{CallState, Line};
+pub use options::SETUP_WITHOUT_A_WORKTREE;
 pub use options::{PRECHECK_TIMEOUT, RunOptions, workspace_name};
 pub use runs::{Cause, Ended, Run, RunUsage};
 

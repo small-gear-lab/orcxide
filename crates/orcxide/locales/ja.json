@@ -4616,5 +4616,6 @@
   "Subagents ({})": "サブエージェント（{}）",
   "{} messages": "{} 件のメッセージ",
   "Open workspace": "ワークスペースを開く",
-  "Workspace is no longer available.": "ワークスペースは利用できなくなりました。"
+  "Workspace is no longer available.": "ワークスペースは利用できなくなりました。",
+  "--setup only applies to automations that create a new worktree per run, but this one runs in an existing worktree. Pass --workspace-mode new-per-run or omit --setup.": "--setup は実行のたびに新しい worktree を作る自動化にだけ使えるけれど、これは既存の worktree で実行されます。--workspace-mode new-per-run を指定するか、--setup を外してください。"
 }

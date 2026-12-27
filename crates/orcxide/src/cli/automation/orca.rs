@@ -25,7 +25,8 @@ use crate::launch::bots_of_user;
 use crate::webhook;
 
 const EDITED: &str = "name prompt provider trigger schedule time day on precheck workspace enabled \
-     disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to";
+     disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup workspace-mode base-branch \
+     extra-agent-args timezone precheck-timeout";
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -52,16 +53,20 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations create",
         summary: "Create a scheduled orcxide automation",
-        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider claude|codex [--workspace <selector>] | --bot <name> [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
+        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider claude|codex [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
         flags: "name prompt provider trigger schedule time day on once by bot runs-in results-to \
                 precheck workspace enabled disabled reuse-session fresh-session \
-                missed-run-grace-minutes",
+                missed-run-grace-minutes setup workspace-mode base-branch extra-agent-args timezone \
+                precheck-timeout",
         switches: "once enabled disabled reuse-session fresh-session",
         notes: &[
-            "--trigger accepts a preset: hourly, daily, weekdays or weekly (--time HH:MM, default 09:00; --day 0-6 for weekly, default 1 = Monday). Or a 5-field cron expression. Or an RRULE: FREQ=HOURLY with BYMINUTE, FREQ=DAILY with BYHOUR and BYMINUTE, or FREQ=WEEKLY with BYDAY, BYHOUR and BYMINUTE. Times are the host's local time.",
+            "--trigger accepts a preset: hourly, daily, weekdays or weekly (--time HH:MM, default 09:00; --day 0-6 for weekly, default 1 = Monday). Or a 5-field cron expression. Or an RRULE: FREQ=HOURLY with BYMINUTE, FREQ=DAILY with BYHOUR and BYMINUTE, or FREQ=WEEKLY with BYDAY, BYHOUR and BYMINUTE. Times are the host's local time unless --timezone names a zone.",
             "--on takes github.issue_opened, github.pr_opened, github.ci_failed or webhook, with from=<logins> and except=<logins> to narrow who. One event for each automation.",
             "Without --workspace the automation runs in the directory the command is given in.",
-            "Use --precheck to run a command before runs; exit code 0 continues, any other exit or 60 seconds skips the run.",
+            "Use --precheck to run a command before runs; exit code 0 continues, any other exit or the time limit skips the run.",
+            "Use --precheck-timeout <seconds> to set the time limit (default 60 seconds).",
+            "Use --workspace-mode new-per-run to make a new worktree of the project for each run. Use --setup run|skip for its setup; when omitted on create, setup is skipped.",
+            "Use --extra-agent-args=\"--model opus --effort high\" to add arguments on each fresh run. Only model, effort and, of Claude Code, more directories are accepted; extras cannot be combined with --reuse-session.",
             "Use --once (bots only) for a wait: it runs a single time and is then deleted.",
         ],
         examples: &[
@@ -86,14 +91,17 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations edit",
         summary: "Edit an orcxide automation",
-        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--enabled|--disabled] [--force] [--json]",
+        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--enabled|--disabled] [--force] [--json]",
         flags: "id name prompt provider trigger schedule time day on precheck workspace enabled \
-                disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to force",
+                disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup \
+                workspace-mode base-branch extra-agent-args timezone precheck-timeout force",
         switches: "enabled disabled reuse-session fresh-session force",
         positional: &["id"],
         notes: &[
             "What is written over is lost only with --force.",
             "--precheck \"\" removes the precheck.",
+            "Use --setup run|skip only for new-per-run automations. Omit it to preserve the saved setup choice.",
+            "Omit --base-branch to keep the saved base branch; pass --base-branch= to go back to that of the project. --extra-agent-args= clears them.",
         ],
         run: |call| change(&of_user()?, bots_of_user().as_ref(), call),
         ..SPEC
@@ -199,7 +207,21 @@ fn record(automation: &Automation) -> Value {
         "subject": automation.subject,
         "runsIn": automation.runs_in,
         "resultsTo": automation.results_to,
+        "workspaceMode": if automation.options.new_workspace { "new_per_run" } else { "existing" },
+        "setupDecision": automation.options.new_workspace.then(|| setup(automation)),
+        "baseBranch": automation.options.base_branch,
+        "extraAgentArgs": automation.options.arguments,
+        "timezone": automation.options.timezone,
+        "precheckTimeoutSeconds": automation.options.precheck_seconds(),
     })
+}
+
+const fn setup(automation: &Automation) -> &'static str {
+    if automation.options.setup {
+        "run"
+    } else {
+        "skip"
+    }
 }
 
 fn when(automation: &Automation) -> String {
@@ -266,15 +288,27 @@ fn shown(automation: &Automation) -> Reply {
     if let Some(on) = automation.on {
         lines.push(format!("on: {}", on.name()));
     }
-    let precheck = automation
-        .precheck
-        .as_ref()
-        .map_or_else(|| "none".to_owned(), |c| format!("{c} (timeout 60s)"));
+    let precheck = automation.precheck.as_ref().map_or_else(
+        || "none".to_owned(),
+        |c| format!("{c} (timeout {}s)", automation.options.precheck_seconds()),
+    );
     lines.push(format!("precheck: {precheck}"));
     if let Some(next) = next_run(automation) {
         lines.push(format!("nextRunAt: {next}"));
     }
     lines.push(format!("workspace: {}", automation.directory.display()));
+    let run = &automation.options;
+    if run.new_workspace {
+        lines.push("workspaceMode: new_per_run".to_owned());
+        lines.push(format!("setup: {}", setup(automation)));
+        let base = run.base_branch.as_deref().unwrap_or("null");
+        lines.push(format!("baseBranch: {base}"));
+    } else {
+        lines.push("workspaceMode: existing".to_owned());
+    }
+    if let Some(arguments) = &run.arguments {
+        lines.push(format!("extraAgentArgs: {arguments}"));
+    }
     lines.push(format!("reuseSession: {}", automation.reuse));
     lines.push(format!("prompt: {}", automation.prompt));
     Reply {
@@ -470,6 +504,17 @@ fn options(call: &Call) -> Result<Vec<String>, Failure> {
             Failure::argument("Invalid non-negative integer for --missed-run-grace-minutes")
         })?;
         push("--grace", minutes);
+    }
+    for flag in ["setup", "workspace-mode", "timezone", "precheck-timeout"] {
+        if let Some(value) = call.optional(flag) {
+            push(&format!("--{flag}"), value);
+        }
+    }
+    // Given empty, these take away what was saved.
+    for flag in ["base-branch", "extra-agent-args"] {
+        if let Some(value) = call.allowing_empty(flag) {
+            push(&format!("--{flag}"), value);
+        }
     }
     for flag in ["runs-in", "results-to", "by"] {
         if let Some(value) = call.optional(flag) {
@@ -909,6 +954,43 @@ mod tests {
         }
     }
 
+    /// How a run is started is chosen on edit, and what was saved is taken away only when forced.
+    fn chooses_how_a_run_is_started(edit: &dyn Fn(&[&str]) -> Result<Reply, Failure>) {
+        let tree = edit(&[
+            "review",
+            "--workspace-mode",
+            "new-per-run",
+            "--setup",
+            "run",
+        ]);
+        let tree = tree.expect("a worktree for each run");
+        assert_eq!(tree.result["automation"]["setupDecision"], "run");
+        let based = edit(&[
+            "review",
+            "--base-branch",
+            "main",
+            "--precheck-timeout",
+            "90",
+        ]);
+        assert!(based.expect("based").text.contains("baseBranch: main"));
+        let refused = edit(&["review", "--base-branch="]).err().expect("kept");
+        assert_eq!(refused.code, "confirmation_required");
+        let cleared = edit(&["review", "--base-branch=", "--force"]).expect("cleared");
+        assert!(
+            cleared.text.contains("baseBranch: null"),
+            "{}",
+            cleared.text
+        );
+        let existing = edit(&["review", "--workspace-mode", "existing", "--setup", "skip"]);
+        assert!(
+            existing
+                .err()
+                .expect("refused")
+                .message
+                .contains("--setup only applies")
+        );
+    }
+
     #[test]
     fn an_automation_is_made_changed_listed_and_removed_as_in_orca() {
         let root = std::env::temp_dir().join(format!("orcxide-automations-{}", std::process::id()));
@@ -960,6 +1042,7 @@ mod tests {
         edit(&["review", "--prompt", "Sweep", "--force"]).expect("changed");
         edit(&["review", "--disabled"]).expect("disabled");
         assert!(edit(&["review"]).is_err());
+        chooses_how_a_run_is_started(&edit);
         let listed = ran("automations list", &[], |call| list(&store, call)).expect("list");
         assert!(
             listed.text.contains("review  review  codex  disabled"),

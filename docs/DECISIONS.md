@@ -3840,7 +3840,10 @@ workspaces is where it goes.
   nor does a new worktree.
 - `--timezone` is the zone the schedule is read in; `--precheck-timeout` is at most 600 seconds, 60 by default.
 - A bot's automation runs in its home with its bot's agent and model: it takes the zone and the time limit only.
-- `automation edit` keeps these and cannot change them; the page of the automations can.
+- `automation edit` and `automations create` / `edit` take them too, and what is not given stays. As in Orca,
+  `--setup` is refused for an automation that makes no worktree, and an empty `--base-branch` or `--extra-agent-args`
+  takes the saved one away, which here needs `--force`. `automations` takes no `--model` or `--effort` of its own, as
+  Orca keeps them for bots, and no `--repo`: a worktree is made of the project of the workspace.
 - A wait is of a bot only: Orca's command line refuses one of no bot too, and its editor makes none.
 - As in Orca, saving from the editor asks to accept a setup that was not, when the automation is new or its workspace,
   its setup choice or its base branch changed; "Do not run" keeps it with `skip`. What is shown is the `orca.yaml` of

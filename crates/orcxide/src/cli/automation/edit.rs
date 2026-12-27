@@ -9,10 +9,13 @@ use std::path::Path;
 
 use serde_json::json;
 
-use super::{Automation, checked};
+use super::{Automation, checked, workspace};
 use crate::automations::{Ended, Outcome, ResultsTo, RunsIn, Store};
+use crate::automations::{RunOptions, SETUP_WITHOUT_A_WORKTREE};
 use crate::cli::usage;
 use crate::github::Trigger;
+use crate::i18n::tr;
+use crate::launch::bots_of_user;
 
 fn found(store: &Store, name: &str) -> Result<Automation, String> {
     store
@@ -60,6 +63,22 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
         format!("precheck: {}", shown.precheck.as_deref().unwrap_or("-")),
         format!("grace: {} minutes", shown.grace_minutes),
         format!("reuse session: {}", shown.reuse),
+        format!(
+            "workspace mode: {}",
+            if shown.options.new_workspace {
+                "new_per_run"
+            } else {
+                "existing"
+            }
+        ),
+        format!(
+            "setup: {}",
+            if shown.options.setup { "run" } else { "skip" }
+        ),
+        format!(
+            "base branch: {}",
+            shown.options.base_branch.as_deref().unwrap_or("-")
+        ),
         format!("enabled: {}", !shown.paused),
         format!(
             "runs in: {}",
@@ -87,6 +106,8 @@ fn show(automation: &Automation, as_json: bool, out: &mut impl Write) -> Result<
 struct Wanted<'a> {
     name: Option<&'a str>,
     values: Vec<(&'a str, &'a str)>,
+    /// What says how a run is started.
+    run: Vec<(&'a str, &'a str)>,
     paused: Option<bool>,
     reuse: Option<bool>,
     anyone: bool,
@@ -113,6 +134,11 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
             | "--cwd" | "--prompt" | "--precheck" | "--grace" | "--runs-in" | "--results-to" => {
                 let value = words.next().ok_or_else(usage)?;
                 wanted.values.push((option, value));
+            }
+            "--workspace-mode" | "--base-branch" | "--setup" | "--model" | "--effort"
+            | "--extra-agent-args" | "--timezone" | "--precheck-timeout" => {
+                let value = words.next().ok_or_else(usage)?;
+                wanted.run.push((option, value));
             }
             _ => return Err(usage()),
         }
@@ -221,17 +247,21 @@ fn edited(here: &Path, was: &Automation, wanted: &Wanted) -> Result<Automation, 
     let new = super::kept_hook(was, new);
     let reuse = wanted.reuse.unwrap_or(was.reuse);
     let kind = new.agent.split(':').next().unwrap_or_default();
-    was.options.checked(kind, reuse)?;
+    let mut run = was.options.clone();
+    for (option, value) in &wanted.run {
+        run.take(option, value)?;
+    }
+    if wanted.run.iter().any(|(option, _)| *option == "--setup") && !run.new_workspace {
+        return Err(tr(SETUP_WITHOUT_A_WORKTREE).to_owned());
+    }
+    run.checked(kind, reuse)?;
+    // The past is not run when the schedule or its zone changes.
+    let same = new.schedule == was.schedule && run.timezone == was.options.timezone;
     Ok(Automation {
-        options: was.options.clone(),
+        options: run,
         reuse,
         paused: wanted.paused.unwrap_or(was.paused),
-        // The past is not run when the schedule changes.
-        since: if new.schedule == was.schedule {
-            was.since
-        } else {
-            new.since
-        },
+        since: if same { was.since } else { new.since },
         ..new
     })
 }
@@ -269,6 +299,31 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
             lost.push(format!("the {} {before:?}", &option[2..]));
         }
     }
+    let (old, run) = (&was.options, &new.options);
+    let timeout = |options: &RunOptions| options.precheck_timeout.map(|s| s.to_string());
+    let said = [
+        (
+            "base branch",
+            old.base_branch.clone(),
+            run.base_branch.clone(),
+        ),
+        ("model", old.model.clone(), run.model.clone()),
+        ("effort", old.effort.clone(), run.effort.clone()),
+        (
+            "extra agent arguments",
+            old.arguments.clone(),
+            run.arguments.clone(),
+        ),
+        ("time zone", old.timezone.clone(), run.timezone.clone()),
+        ("precheck timeout", timeout(old), timeout(run)),
+    ];
+    for (what, before, after) in said {
+        if before != after
+            && let Some(before) = before
+        {
+            lost.push(format!("the {what} {before:?}"));
+        }
+    }
     lost
 }
 
@@ -276,6 +331,13 @@ fn edit(store: &Store, here: &Path, name: &str, options: &[&str]) -> Result<(), 
     let wanted = wanted(options)?;
     let was = found(store, name)?;
     let new = edited(here, &was, &wanted)?;
+    // A bot runs in its home, with its own model. In tests the bots are not those of whoever runs them.
+    if new.options != was.options
+        && !cfg!(test)
+        && bots_of_user().is_some_and(|bots| bots.of_home(&new.directory).is_some())
+    {
+        workspace::not_of_a_bot(&new.options)?;
+    }
     let lost = overwritten(&was, &new);
     if !wanted.force && !lost.is_empty() {
         return Err(format!(
