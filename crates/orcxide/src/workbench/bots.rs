@@ -996,7 +996,7 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_1p5()
-                            .child(self.bot_name_field(bot, cx).unwrap_or_else(|| {
+                            .child(self.row_name_field(&bot.folder, cx).unwrap_or_else(|| {
                                 div()
                                     .truncate()
                                     .text_size(px(13.))

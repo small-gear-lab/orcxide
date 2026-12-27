@@ -390,8 +390,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> AnyElement {
         // The card would lie over the field of its name.
-        let renaming = self.bots.renaming.as_ref();
-        if renaming.is_some_and(|renaming| renaming.folder == bot.folder) {
+        if self.renaming_row(&bot.folder) {
             return row.into_any_element();
         }
         let id = SharedString::from(format!("bot-card-{}", bot.folder));

@@ -18,7 +18,6 @@ use std::path::{Path, PathBuf};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -29,8 +28,7 @@ use orcxide_core::{
 use super::chat::approval;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
-use super::sidebar::{Question, avatar};
-use super::sidebar_menu::entry;
+use super::sidebar::Question;
 use super::{Overlay, Workbench};
 use crate::i18n::{tr, trf};
 use crate::status::Status;
@@ -148,23 +146,8 @@ fn group_said(error: &GroupError) -> String {
     }
 }
 
-/// The last thing said, as the row of a group shows it.
-fn last_line(group: &Group) -> String {
-    group.messages.last().map_or_default(|m| {
-        let who = if m.from.is_some() {
-            m.name.as_str()
-        } else {
-            tr("You")
-        };
-        format!(
-            "{who}: {}",
-            m.text.split_whitespace().collect::<Vec<_>>().join(" ")
-        )
-    })
-}
-
 impl Room {
-    #[cfg(test)]
+    /// The window of its own that shows it.
     pub(super) const fn window(&self) -> Option<AnyWindowHandle> {
         self.window
     }
@@ -176,7 +159,7 @@ impl Workbench {
         self.group(id)
     }
 
-    fn group(&self, id: u64) -> Option<&Group> {
+    pub(super) fn group(&self, id: u64) -> Option<&Group> {
         self.bots.groups.iter().find(|group| group.id == id)
     }
 
@@ -405,6 +388,15 @@ impl Workbench {
         }
         self.overlay = Some(Overlay::Group);
         self.cleanup = None;
+        let key = format!("group:{id}");
+        if self.bots.layout.unread.contains(&key) {
+            self.change_folders(
+                move |layout| {
+                    layout.unread.remove(&key);
+                },
+                cx,
+            );
+        }
         self.bots.room.scroll.scroll_to_bottom();
         if let Some(input) = self.bots.room.input.clone() {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -632,69 +624,6 @@ impl Workbench {
                     .child(attach)
                     .child(div().flex_1().min_w_0().children(input)),
             )
-    }
-
-    pub(super) fn bot_group_row(&self, group: &Group, cx: &Context<Self>) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
-        let id = group.id;
-        let shown = self.overlay == Some(Overlay::Group) && self.bots.room.id == id;
-        let faces = group
-            .members
-            .iter()
-            .filter_map(|m| self.bot_in(&m.bot))
-            .take(2)
-            .map(avatar);
-        let workbench = cx.weak_entity();
-        let key = group.row_key();
-        div()
-            .id(("group", usize::try_from(id).unwrap_or(0)))
-            .debug_selector(move || format!("group-{id}"))
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap_2()
-            .min_h(px(32.))
-            .mx_2()
-            .px_2()
-            .rounded_lg()
-            .cursor_pointer()
-            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
-            .child(div().flex().flex_none().children(faces))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .when(group.unread(), |name| name.font_weight(FontWeight::BOLD))
-                            .child(group.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .text_color(muted)
-                            .child(last_line(group)),
-                    ),
-            )
-            .on_click(cx.listener(move |this, _, window, cx| this.open_group(id, window, cx)))
-            .context_menu(move |menu, window, cx| {
-                let Some(this) = workbench.upgrade() else {
-                    return menu;
-                };
-                let keys = vec![key.clone()];
-                let folders = this.read(cx).folder_choices(&keys);
-                let menu = Self::move_to_folder_menu(&workbench, keys, folders, menu, window, cx);
-                let members = entry(&workbench, "Manage members…", move |this, window, cx| {
-                    this.ask_group(Some(id), window, cx);
-                });
-                let delete = entry(&workbench, "Delete group…", move |this, window, cx| {
-                    this.ask_group_deletion(id, window, cx);
-                });
-                menu.item(members).separator().item(delete)
-            })
-            .into_any_element()
     }
 
     fn reply_words(&self, reply: &ReplyMode) -> String {

@@ -3124,6 +3124,11 @@ has unsaved changes.
   Orca ranks them. The strip scrolls by the wheel and by a button at each end that says how many are hidden there. A
   face has Orca's ring for needing the owner and a spinning one while working, rests to the card above it (the next
   face at once), opens its bot as the row does, and has the row's menu; Rename unfolds the section.
+- The row of a group chat is Orca's: the overlapping faces of up to three members or two and a count, the name, how long
+  ago something was said or how many chats wait for the owner, the newest post, a mark while a member waits or works,
+  and the card with every member. Its menu renames it in the row, marks it read or unread, mutes it and has the window
+  entries. A muted group says nothing of what its chats do. A room has a window of its own or none, so there is no
+  "Move to Window" of another one.
 
 ## Bots: several at once and the filters of the list (#653)
 

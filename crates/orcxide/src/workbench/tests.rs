@@ -13302,3 +13302,49 @@ fn the_faces_of_a_folded_section_show_the_card_and_the_menu_of_their_bot(cx: &mu
     cx.run_until_parked();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_row_of_a_group_chat_has_its_card_and_is_renamed_muted_and_marked(cx: &mut TestAppContext) {
+    let (view, cx, root) = two_bots("bot-group-row", cx);
+    let groups = orcxide_core::Bots::new(root.join("bots")).groups();
+    menu_item("new-bot", "down down enter", cx);
+    press("pick-scout", cx);
+    press("pick-rex", cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let group = || groups.list().expect("read")[0].clone();
+
+    hover("group-1", cx);
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("group-card").is_some());
+
+    cx.simulate_mouse_move(
+        gpui_kit::point(gpui_kit::px(900.), gpui_kit::px(600.)),
+        None,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.run_until_parked();
+    // Open in New Window, Rename, Move to folder, Manage members, Mark, Mute, Delete group.
+    menu_of("group-1", "down down enter", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Release");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(group().name, "Release");
+
+    menu_of("group-1", "down down down down down down enter", cx);
+    assert!(group().muted);
+    menu_of("group-1", "down down down down down down enter", cx);
+    assert!(!group().muted);
+
+    let marked = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| this.bots.layout.unread.contains("group:1"))
+    };
+    menu_of("group-1", "down down down down down enter", cx);
+    assert!(marked(cx));
+    press("group-1", cx);
+    assert!(!marked(cx), "seen once opened");
+    let _ = std::fs::remove_dir_all(&root);
+}

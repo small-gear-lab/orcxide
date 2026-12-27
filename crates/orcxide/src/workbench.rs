@@ -56,6 +56,7 @@ mod bot_folders;
 mod bot_generate;
 mod bot_github;
 mod bot_group_items;
+mod bot_group_row;
 mod bot_group_window;
 mod bot_groups;
 mod bot_hand;

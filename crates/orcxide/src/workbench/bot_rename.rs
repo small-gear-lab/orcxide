@@ -3,7 +3,6 @@
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use orcxide_core::Bot;
 
 use super::Workbench;
 use super::bots::said;
@@ -27,6 +26,18 @@ impl Workbench {
             return;
         };
         let name = bot.name.clone();
+        self.rename_row_in_place(folder, &name, window, cx);
+    }
+
+    /// Turn the name in the row of `key`, a bot or a group, into a field.
+    pub(super) fn rename_row_in_place(
+        &mut self,
+        key: &str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = name.to_owned();
         // From a face on the folded heading: the row that holds the field shows first.
         if self.bots_folded() {
             self.fold_bots(false);
@@ -45,7 +56,7 @@ impl Workbench {
             input.select_all(window, cx);
         });
         self.bots.renaming = Some(Renaming {
-            folder: folder.to_owned(),
+            folder: key.to_owned(),
             input,
             _events: events,
         });
@@ -57,6 +68,23 @@ impl Workbench {
             return;
         };
         let typed = renaming.input.read(cx).value().trim().to_owned();
+        if let Some(id) = renaming.folder.strip_prefix("group:") {
+            let id = id.parse().unwrap_or_default();
+            let kept = self
+                .bots
+                .shown()
+                .filter(|_| {
+                    let had = self.group(id).map(|group| group.name.as_str());
+                    !typed.is_empty() && had != Some(typed.as_str())
+                })
+                .map(|store| store.groups().rename(id, &typed));
+            if let Some(Err(error)) = kept {
+                self.sidebar.report(error);
+            }
+            self.read_groups();
+            cx.notify();
+            return;
+        }
         let kept = self.bots.shown().and_then(|store| {
             let bot = store.get(&renaming.folder).ok()?;
             // A name that was only looked at renames nothing.
@@ -71,10 +99,16 @@ impl Workbench {
         cx.notify();
     }
 
-    /// The field that stands for the name of `bot` while it is typed.
-    pub(super) fn bot_name_field(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
+    /// Whether the name of the row of `key` is being typed.
+    pub(super) fn renaming_row(&self, key: &str) -> bool {
         let renaming = self.bots.renaming.as_ref();
-        let renaming = renaming.filter(|renaming| renaming.folder == bot.folder)?;
+        renaming.is_some_and(|renaming| renaming.folder == key)
+    }
+
+    /// The field that stands for the name of the row of `key` while it is typed.
+    pub(super) fn row_name_field(&self, key: &str, cx: &Context<Self>) -> Option<AnyElement> {
+        let renaming = self.bots.renaming.as_ref();
+        let renaming = renaming.filter(|renaming| renaming.folder == key)?;
         Some(
             div()
                 .id("bot-name-field")

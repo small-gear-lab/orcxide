@@ -171,6 +171,9 @@ pub struct Group {
     former: Vec<PathBuf>,
     #[serde(default)]
     last_thread: u64,
+    /// Nothing is said of what its chats do.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub muted: bool,
 }
 
 impl Group {
@@ -554,6 +557,31 @@ impl Groups {
             group.reply = reply;
             Ok(())
         })
+    }
+
+    /// Say nothing of what the chats of a group do, or say it again.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn set_muted(&self, id: u64, muted: bool) -> Result<(), String> {
+        self.one(id, |group| {
+            group.muted = muted;
+            Ok(())
+        })
+    }
+
+    /// Call a group `name`.
+    ///
+    /// # Errors
+    ///
+    /// When the name is empty or too long, or the file cannot be written.
+    pub fn rename(&self, id: u64, name: &str) -> Result<(), String> {
+        let group = self.list().map_err(|error| error.to_string())?;
+        let group = group.into_iter().find(|group| group.id == id);
+        let group = group.ok_or_else(|| format!("there is no group {id}"))?;
+        let members: Vec<String> = group.members.into_iter().map(|m| m.bot).collect();
+        self.update(id, name, &members, group.reply)
     }
 
     /// Delete a group and what was said in it.

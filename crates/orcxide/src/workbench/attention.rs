@@ -327,6 +327,11 @@ impl Workbench {
         };
         let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
         let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let file = tabs
+            .find(|t| t.id == tab)
+            .and_then(|t| t.status_file.as_deref());
+        let unwanted = unwanted || file.is_some_and(|file| self.muted_by_group(file));
         if self.muted(workspace, self.host_of(tab), cx) || unwanted || !self.notifications.enabled {
             return;
         }
