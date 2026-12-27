@@ -328,7 +328,11 @@ A file or picture dropped or pasted into a terminal of a host is copied there, a
 
 `orcxide remote mount box` puts the repository under `~/orcxide/remotes/box/` with `sshfs` (to be installed, with a key or
 an agent of SSH) and lists it, so that the files, diffs and search of the window work on it; `unmount` takes it away.
-"Start an agent" also offers Claude Code and Codex of the host, run in the repository there. They do not report their status.
+"Start an agent" also offers Claude Code and Codex of the host, run in the repository there.
+
+Agents on a host say what they do, as agents here do: those that are started from the list and those typed into a shell
+there. For that, orcxide puts a small command in `~/.orcxide-remote` and, unless the status hooks are turned off in the
+settings, its hooks into the files of the agents of the host, as it does here.
 
 ## Proxy
 

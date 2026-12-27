@@ -377,7 +377,9 @@ impl State {
                 let ended = self.ended.clone();
                 thread::spawn(move || {
                     while let Ok(event) = events.recv_blocking() {
+                        // A title in which orcxide is told something is none of the terminal.
                         if let Event::Title(title) = &event
+                            && !title.starts_with("orcxide-")
                             && let Some(entry) = locked(&sessions).get_mut(&id)
                         {
                             entry.title = Some(title.clone()).filter(|t| !t.is_empty());

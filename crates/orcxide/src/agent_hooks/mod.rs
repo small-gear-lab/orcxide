@@ -500,6 +500,98 @@ pub fn apply(places: &Places, agent: &str, on: bool) -> Result<(), String> {
     }
 }
 
+/// Put the script that the installed commands run where they look for it.
+pub fn write_script(places: &Places) -> Result<(), String> {
+    own_file(&places.script(), Some(SCRIPT_TEXT))
+}
+
+/// The plugin of `agent`, `opencode` or `mimo-code`, in the directory that its variable then names; removed when not `on`.
+pub fn plugin_directory(directory: &Path, agent: &str, on: bool) -> Result<(), String> {
+    let content = on.then(|| OPENCODE_PLUGIN.replace("__AGENT__", agent));
+    own_file(
+        &directory.join("plugins/orcxide-status.js"),
+        content.as_deref(),
+    )
+}
+
+/// What [`apply`] reads of the files of `agent`, so that a copy of the files of another machine can be given to it.
+/// A `*` stands for any name. Directories that it only asks for are among them.
+pub fn read_by(places: &Places, agent: &str) -> Vec<PathBuf> {
+    let at = |variable: &str, usual: &str, files: &[&str]| -> Vec<PathBuf> {
+        let directory = places.dir(variable, usual);
+        files.iter().map(|file| directory.join(file)).collect()
+    };
+    let home = |files: &[&str]| at("", "", files);
+    let config = |file: &str| -> Vec<PathBuf> { vec![places.config.join(file), places.script()] };
+    let mut read = match agent {
+        "droid" => home(&[".factory/settings.json", ".factory/hooks.json"]),
+        "devin" => config("devin/config.json"),
+        "codex" => at("CODEX_HOME", ".codex", &["hooks.json", "config.toml"]),
+        "grok" => at("GROK_HOME", ".grok", &["hooks/orcxide-status.json"]),
+        "copilot" => at("COPILOT_HOME", ".copilot", &["hooks/orcxide.json"]),
+        "cursor" => home(&[".cursor/hooks.json"]),
+        "antigravity" => home(&[".gemini/config/hooks.json"]),
+        "zcode" => home(&[".zcode/cli/config.json", ".zcode/cli/setting.json"]),
+        "kiro" => at(
+            "KIRO_HOME",
+            ".kiro",
+            &["hooks/orcxide-status.json", "agents/*.json"],
+        ),
+        "muse" => {
+            let mut read = config("muse/settings.json");
+            read.push(places.own().join("muse-hooks.json"));
+            read
+        }
+        "kimi" => at("KIMI_CODE_HOME", ".kimi-code", &["config.toml"]),
+        "jcode" => at("JCODE_HOME", ".jcode", &["config.toml"]),
+        "dsh" => {
+            let mut read = at(
+                "DSH_HOME",
+                ".dsh",
+                &[
+                    "cordis.patch.yml",
+                    "profiles/*",
+                    "profiles/*/node_modules/@deepseek-ai/dsh-hooks-claude-code",
+                    "profiles/*/node_modules/@deepseek-ai/dsh-hook-protocol",
+                ],
+            );
+            read.push(places.own().join("dsh-hooks.json"));
+            read
+        }
+        "hermes" => at(
+            "HERMES_HOME",
+            ".hermes",
+            &[
+                "plugins/orcxide-status/__init__.py",
+                "plugins/orcxide-status/plugin.yaml",
+                "config.yaml",
+            ],
+        ),
+        "amp" => config("amp/plugins/orcxide-agent-status.ts"),
+        "pi" => at(
+            "PI_CODING_AGENT_DIR",
+            ".pi/agent",
+            &["extensions/orcxide-agent-status.ts"],
+        ),
+        "omp" => at(
+            "PI_CODING_AGENT_DIR",
+            ".omp/agent",
+            &["extensions/orcxide-agent-status.ts"],
+        ),
+        "prime-agent" => at(
+            "PRIME_AGENT_CODING_AGENT_DIR",
+            ".prime/agent",
+            &["extensions/orcxide-agent-status.ts"],
+        ),
+        _ => settings_of(places, agent)
+            .map(|(file, _)| file)
+            .into_iter()
+            .collect(),
+    };
+    read.push(places.script());
+    read
+}
+
 /// The hooks of Codex in the home of an account, with the script they run.
 pub fn install_codex(places: &Places, home: &Path) -> Result<(), String> {
     own_file(&places.script(), Some(SCRIPT_TEXT))?;

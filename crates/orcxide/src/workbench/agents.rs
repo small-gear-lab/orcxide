@@ -22,12 +22,13 @@ use orcxide_terminal::SpawnOptions;
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
 use super::guide::CHAT_AGENTS;
-use super::hosts::{hooks, on_host};
+use super::hosts::on_host;
 use super::presence::speaking;
 use super::side::Side;
 use super::{Id, Tab, Workbench, bots, presence};
 use crate::config::{AgentsConfig, Surface};
 use crate::config::{disabled_agent, history_places};
+use crate::host_hooks::arguments as hooks;
 use crate::launch::{
     Launch, for_bot, for_new_session, grant_secrets, launches_of, terminal_command,
 };
@@ -575,6 +576,9 @@ impl Workbench {
                     // Hosts are asked much less often: each question is a connection.
                     if tick % ASK_HOSTS == 1 && !this.is_secondary() {
                         this.read_hosts(window, cx);
+                    }
+                    if !this.is_secondary() {
+                        this.hook_hosts(cx);
                     }
                     if tick.is_multiple_of(REREAD) && !this.is_secondary() {
                         this.check_connections(window, cx);

@@ -33,6 +33,7 @@ mod github;
 mod google;
 mod groups;
 mod hook_events;
+mod host_hooks;
 mod http;
 mod i18n;
 mod icon_theme;

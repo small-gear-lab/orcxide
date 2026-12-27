@@ -1,9 +1,9 @@
 //! What is on SSH hosts: the worktrees of the repositories there, and the agents and shells started there.
 
 use gpui_kit::component::input::TextareaState;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -13,6 +13,7 @@ use orcxide_core::{Worktree, find_command, list_with};
 use super::Workbench;
 use super::sidebar::small;
 use super::ssh_hosts::{HostDraft, HostForm, HostKey, HostView, Links, Tab};
+use crate::host_hooks;
 use crate::i18n::tr;
 use crate::launch::Launch;
 use crate::layout::Id;
@@ -20,7 +21,6 @@ use crate::relay::{self, Relay};
 use crate::remotes::{Over, Reach, Remote, clean};
 use crate::saved::OnHost;
 use crate::ssh_target::SshTarget;
-use crate::status::{claude_hooks, codex_hooks};
 use crate::terminal_view::HostFiles;
 
 /// Runs `ssh`, and offers to run it again when the connection is lost, which `ssh` tells with 255.
@@ -48,7 +48,21 @@ pub(super) struct Hosts {
     pub(super) relay: Option<Relay>,
     /// The workspace on a host whose files or changes are read.
     pub(super) view: Option<HostView>,
+    /// The hosts whose agents were given their hooks, or are being given them.
+    pub(super) hooked: BTreeMap<String, Hooked>,
 }
+
+/// The last attempt to give the agents of a host their hooks.
+#[derive(Debug, Clone)]
+pub(super) struct Hooked {
+    at: Instant,
+    /// The settings it was made with: whether hooks are on, and the agents that are turned off.
+    wanted: (bool, Vec<String>),
+    done: bool,
+}
+
+/// How long after a failed attempt a host is asked again: the shared connection may wait for a password.
+const HOOKS_AGAIN: Duration = Duration::from_secs(15);
 
 /// The `ssh` of `arguments`, kept up in one terminal.
 pub(super) fn kept_up(name: String, ssh: &Path, arguments: Vec<String>) -> Launch {
@@ -83,26 +97,6 @@ pub(super) fn on_host(host: OnHost, name: String, ssh: &Path, arguments: Vec<Str
     }
 }
 
-/// The command a hook on a host runs: it says to this terminal, as titles that are not shown, where the conversation
-/// is, which its standard input names, and the state.
-fn told(state: &str) -> String {
-    format!(
-        r#"p=$(sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tail -n 1); [ -z "$p" ] || printf '\033]0;orcxide-transcript:%s\007' "$p" > "$SSH_TTY"; printf '\033]0;orcxide-status:{state}\007' > "$SSH_TTY""#
-    )
-}
-
-/// What makes the agent `program` on a host say what it does.
-pub(super) fn hooks(program: &str) -> Vec<String> {
-    match program {
-        "claude" => {
-            let settings = serde_json::json!({ "hooks": claude_hooks(told) });
-            vec!["--settings".to_owned(), settings.to_string()]
-        }
-        "codex" => codex_hooks(told),
-        _ => Vec::new(),
-    }
-}
-
 impl Workbench {
     pub(super) fn ssh(&self) -> Option<PathBuf> {
         let search = self
@@ -131,18 +125,11 @@ impl Workbench {
             let shared = ["-o".to_owned(), "ControlMaster=auto".to_owned()];
             launch.arguments.splice(5..5, shared);
         }
-        let (Some(relay), Some(place)) = (&self.hosts.relay, &mut launch.host) else {
+        let Some(place) = &mut launch.host else {
             return;
         };
-        let key = key.unwrap_or_else(|| {
-            let now = SystemTime::now().duration_since(UNIX_EPOCH);
-            format!("{:x}-{number:x}", now.map_or(0, |since| since.as_nanos()))
-        });
-        let reach = self.reach(&place.host);
         // The script of `kept_up`: its name, `ssh`, what is run before, the arguments of `ssh`. The last of those is
         // the command of the host; a plain shell of it has none, and ends in the destination.
-        let ssh = Path::new(&launch.arguments[3]);
-        launch.arguments[4] = relay.deploy(&reach, ssh);
         let plain = place.directory.is_none();
         let command = if plain {
             if !launch.arguments.iter().any(|argument| argument == "-t") {
@@ -152,6 +139,18 @@ impl Workbench {
         } else {
             launch.arguments.pop().unwrap_or_default()
         };
+        let command = host_hooks::reporting(&command, place.agent.as_deref());
+        let Some(relay) = &self.hosts.relay else {
+            launch.arguments.push(command);
+            return;
+        };
+        let key = key.unwrap_or_else(|| {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH);
+            format!("{:x}-{number:x}", now.map_or(0, |since| since.as_nanos()))
+        });
+        let reach = self.reach(&place.host);
+        let ssh = Path::new(&launch.arguments[3]);
+        launch.arguments[4] = relay.deploy(&reach, ssh);
         launch
             .arguments
             .push(relay.keeping(&key, &launch.name, &command));
@@ -229,6 +228,89 @@ impl Workbench {
         };
         for (reach, key) in sessions {
             relay::end_aside(&reach, &ssh, &[key]);
+        }
+    }
+
+    /// Give the agents of the hosts that have a terminal open their hooks, or take them out, as the settings say.
+    pub(super) fn hook_hosts(&mut self, cx: &Context<Self>) {
+        // Only where the window also changes the files of the agents of this machine.
+        if self.hook_places.is_none() {
+            return;
+        }
+        let wanted = (self.agents.status_hooks, self.agents.disabled.clone());
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let hosts: BTreeSet<String> = tabs
+            .filter_map(|tab| Some(tab.host.as_ref()?.host.clone()))
+            .filter(|host| {
+                self.hosts.hooked.get(host).is_none_or(|last| {
+                    last.wanted != wanted || (!last.done && last.at.elapsed() >= HOOKS_AGAIN)
+                })
+            })
+            .collect();
+        for host in hosts {
+            let (Some(ssh), Some(staging)) = (self.ssh(), self.status_path()) else {
+                return;
+            };
+            let attempt = Hooked {
+                at: Instant::now(),
+                wanted: wanted.clone(),
+                done: false,
+            };
+            self.hosts.hooked.insert(host.clone(), attempt);
+            let reach = self.reach(&host);
+            let (on, disabled) = wanted.clone();
+            let asked = cx.background_spawn(async move {
+                host_hooks::install(&reach, &ssh, &staging, on, &disabled)
+            });
+            cx.spawn(async move |this, cx| {
+                let made = asked.await;
+                let _ = this.update(cx, |this, _| match made {
+                    Ok(failed) => {
+                        for error in failed {
+                            eprintln!("orcxide: hooks on {host}: {error}");
+                        }
+                        if let Some(last) = this.hosts.hooked.get_mut(&host) {
+                            last.done = true;
+                        }
+                    }
+                    Err(error) => eprintln!("orcxide: hooks on {host}: {error}"),
+                });
+            })
+            .detach();
+        }
+    }
+
+    /// An agent on a host said an event through the terminal of `pane`.
+    pub(super) fn told_hook(
+        &mut self,
+        pane: Id,
+        said: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(shown) = self.panes.get(&pane) else {
+            return;
+        };
+        // Only the terminals of hosts speak this way.
+        if shown.view.read(cx).host.is_none() {
+            return;
+        }
+        let (Some(file), Some(mut heard)) = (shown.status_file.clone(), host_hooks::heard(said))
+        else {
+            return;
+        };
+        // The conversation is a file of the host: it is fetched, and never read where it says.
+        let conversation = heard
+            .payload
+            .as_object_mut()
+            .and_then(|payload| payload.remove("transcript_path"));
+        if let Some(path) = conversation.as_ref().and_then(|path| path.as_str()) {
+            self.told_conversation(pane, path, window, cx);
+        }
+        let payload = heard.payload.to_string();
+        match crate::status::report_hook(&file, heard.agent, &heard.event, &payload) {
+            Ok(()) => self.read_statuses(window, cx),
+            Err(error) => eprintln!("orcxide: {error}"),
         }
     }
 
@@ -395,7 +477,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{hooks, kept_up};
+    use super::kept_up;
 
     use std::process::Command;
 
@@ -428,44 +510,5 @@ mod tests {
         assert_eq!(run("\n"), (Some(3), 2));
         assert_eq!(run(""), (Some(255), 1));
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn hooks_on_a_host_write_to_the_terminal_of_the_connection() {
-        let claude = hooks("claude");
-        assert_eq!(claude[0], "--settings");
-        assert!(
-            claude[1].contains("orcxide-status:waiting"),
-            "{}",
-            claude[1]
-        );
-        assert!(hooks("codex").iter().any(|a| a.contains("SSH_TTY")));
-        assert_eq!(hooks("aider"), [] as [String; 0]);
-    }
-
-    #[test]
-    fn a_hook_on_a_host_says_where_the_conversation_is_and_the_state() {
-        let terminal = std::env::temp_dir().join(format!("orcxide-told-{}", std::process::id()));
-        let say = |given: &str| {
-            // Each title is written to the file anew here; a terminal takes one after the other.
-            let command = super::told("done").replace("> \"$SSH_TTY\"", ">> \"$SSH_TTY\"");
-            let mut child = std::process::Command::new("sh")
-                .args(["-c", &command])
-                .env("SSH_TTY", &terminal)
-                .stdin(std::process::Stdio::piped())
-                .spawn()
-                .expect("sh");
-            std::io::Write::write_all(&mut child.stdin.take().expect("stdin"), given.as_bytes())
-                .expect("given");
-            assert!(child.wait().expect("waited").success());
-            let said = std::fs::read_to_string(&terminal).expect("said");
-            std::fs::remove_file(&terminal).expect("removed");
-            said
-        };
-        assert_eq!(
-            say(r#"{"session_id":"a","transcript_path":"/h/u/s.jsonl","cwd":"/w"}"#),
-            "\x1b]0;orcxide-transcript:/h/u/s.jsonl\x07\x1b]0;orcxide-status:done\x07"
-        );
-        assert_eq!(say("{}"), "\x1b]0;orcxide-status:done\x07");
     }
 }

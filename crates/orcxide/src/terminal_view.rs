@@ -103,6 +103,8 @@ pub enum PaneEvent {
         line: Option<u32>,
         column: Option<u32>,
     },
+    /// What follows [`crate::host_hooks::TITLE`]: an event of an agent on a host.
+    Hook(String),
     /// The handle of a terminal was pressed in the output.
     OpenTerminal(String),
     /// The ID of an orchestration task was pressed in the output.
@@ -281,6 +283,8 @@ impl TerminalView {
                     cx.emit(PaneEvent::Told(state.to_owned()));
                 } else if let Some(path) = title.strip_prefix("orcxide-transcript:") {
                     cx.emit(PaneEvent::Conversation(path.to_owned()));
+                } else if let Some(said) = title.strip_prefix(crate::host_hooks::TITLE) {
+                    cx.emit(PaneEvent::Hook(said.to_owned()));
                 } else {
                     self.title = title;
                     cx.emit(PaneEvent::TitleChanged);

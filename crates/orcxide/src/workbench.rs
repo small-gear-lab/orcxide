@@ -1516,6 +1516,7 @@ impl Workbench {
             }
             PaneEvent::Told(state) => self.told(id, &state, window, cx),
             PaneEvent::Conversation(path) => self.told_conversation(id, &path, window, cx),
+            PaneEvent::Hook(said) => self.told_hook(id, &said, window, cx),
             PaneEvent::OpenTerminal(handle) => self.open_terminal_of(&handle, window, cx),
             PaneEvent::OpenTask(id) => self.open_task_terminal(&id, window, cx),
             PaneEvent::OpenLink { url, shift } => {

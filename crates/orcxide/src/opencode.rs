@@ -20,7 +20,7 @@ pub fn is_2(program: &Path) -> bool {
         .is_ok_and(|output| major_is_2_or_later(&String::from_utf8_lossy(&output.stdout)))
 }
 
-fn major_is_2_or_later(version: &str) -> bool {
+pub fn major_is_2_or_later(version: &str) -> bool {
     let number = version.trim().rsplit([' ', 'v']).next().unwrap_or_default();
     number
         .split('.')

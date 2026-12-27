@@ -268,6 +268,17 @@ impl Agent {
             .find_map(|command| find_command(command, search))
     }
 
+    /// Whether it is installed where `has` tells the commands that are there, as on another machine.
+    #[must_use]
+    pub fn installed_where(&self, has: impl Fn(&str) -> bool) -> bool {
+        self.requires.iter().all(|c| has(c)) && self.commands.iter().any(|c| has(c))
+    }
+
+    /// The names it is installed under and those it needs besides.
+    pub fn commands(&self) -> impl Iterator<Item = &'static str> {
+        self.commands.iter().chain(self.requires).copied()
+    }
+
     /// Whether the choice does something for this agent; its own settings are always a choice.
     #[must_use]
     pub fn offers(&self, permissions: Permissions) -> bool {

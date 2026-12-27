@@ -23,6 +23,16 @@ export SHELL=/bin/sh
 exec sh -c "$1"
 "#;
 
+/// The stand-in `script` of a host whose home is `home`: what a terminal writes there stays out of the home of who
+/// runs the tests.
+fn at_home(script: &str, home: &Path) -> String {
+    fs::create_dir_all(home).expect("a home");
+    let user = "[user]\nname = t\nemail = t@example.com\n";
+    fs::write(home.join(".gitconfig"), user).expect("write");
+    let home = crate::remotes::quoted(&home.to_string_lossy());
+    script.replacen('\n', &format!("\nexport HOME={home}\n"), 1)
+}
+
 struct Fixture {
     root: PathBuf,
     user: PathBuf,
@@ -63,7 +73,7 @@ impl Fixture {
         fs::create_dir_all(&repository).expect("directories");
         fs::create_dir_all(root.join("bin")).expect("directories");
         let ssh = root.join("bin/ssh");
-        crate::stand_in::write(&ssh, STAND_IN);
+        crate::stand_in::write(&ssh, &at_home(STAND_IN, &root.join("host-home")));
         git(&repository, &["init", "-q", "-b", "trunk"]);
         fs::write(repository.join("read.me"), "one\n").expect("write");
         git(&repository, &["add", "read.me"]);
@@ -567,16 +577,8 @@ fn a_terminal_of_a_host_stays_in_its_relay_until_it_is_ended(cx: &mut TestAppCon
     let fixture = Fixture::new("host-relay");
     let (view, cx) = listing(&fixture, cx);
     let far = fixture.root.join("far");
-    fs::create_dir_all(&far).expect("directories");
     // The host has a home of its own.
-    let ssh = STAND_IN.replacen(
-        '\n',
-        &format!(
-            "\nexport HOME={}\n",
-            crate::remotes::quoted(&far.to_string_lossy())
-        ),
-        1,
-    );
+    let ssh = at_home(STAND_IN, &far);
     crate::stand_in::write(fixture.root.join("bin/ssh"), &ssh);
     let relay = fixture.root.join("orcxide-relay");
     crate::stand_in::write(&relay, RELAY);
@@ -1203,6 +1205,8 @@ const WITH_AGENTS: &str = r#"#!/bin/sh
 while [ "$1" != "--" ]; do shift; done
 shift 2
 export SHELL="${0%/*}/login"
+# As `sshd` names the terminal of a connection that has one.
+if t=$(tty); then export SSH_TTY="$t"; else unset SSH_TTY; fi
 [ $# -eq 0 ] && exec sh
 exec sh -c "$1"
 "#;
@@ -1211,12 +1215,12 @@ exec sh -c "$1"
 const CLAUDE_AFAR: &str = r#"#!/bin/sh
 f=$PWD/talk.jsonl
 printf '%s\n' '{"type":"user","message":{"role":"user","content":"asked from afar"}}' > "$f"
-printf '\033]0;orcxide-transcript:%s\007' "$f"
-printf '\033]0;orcxide-status:done\007'
+hook() { "$ORCXIDE_CLI" hook from claude "$1"; }
+printf '{"session_id":"afar","transcript_path":"%s"}' "$f" | hook Stop
 read -r line
 printf '%s\n' '{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"answered from afar"}]}}' >> "$f"
-printf '\033]0;orcxide-status:working\007'
-printf '\033]0;orcxide-status:done\007'
+echo '{"prompt":"go on"}' | hook UserPromptSubmit
+echo '{}' | hook Stop
 exec sleep 30
 "#;
 
@@ -1224,7 +1228,8 @@ exec sleep 30
 fn an_agent_on_a_host_is_shown_as_chat_and_given_files_there(cx: &mut TestAppContext) {
     let fixture = Fixture::new("host-chat");
     let bin = fixture.root.join("bin");
-    crate::stand_in::write(bin.join("ssh"), WITH_AGENTS);
+    let host_home = fixture.root.join("host-home");
+    crate::stand_in::write(bin.join("ssh"), &at_home(WITH_AGENTS, &host_home));
     crate::stand_in::write(bin.join("claude"), CLAUDE_AFAR);
     let path = bin.display();
     crate::stand_in::write(
@@ -1269,4 +1274,11 @@ fn an_agent_on_a_host_is_shown_as_chat_and_given_files_there(cx: &mut TestAppCon
     // The keys of a message follow one another after a while.
     cx.executor().advance_clock(Duration::from_secs(5));
     wait_until(&view, cx, |this| said(this, "answered from afar"));
+    // The hooks of the host told the id of the conversation too, and ran what was put there for them.
+    let session = view.read_with(cx, |this, _| {
+        let pane = this.tab().expect("a tab").active;
+        this.conversation_of(pane)
+    });
+    assert_eq!(session.as_deref(), Some("afar"));
+    assert!(host_home.join(".orcxide-remote/hook-cli").is_file());
 }

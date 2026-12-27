@@ -2588,8 +2588,7 @@ than that of the repository (that of a to-do) can be read too.
   fetched when it is opened. The copy goes when the pane is closed. Orca has an agent of its own on the host; orcxide
   needs `sh`, `wc`, `tail`, `head` and `sed` there.
 - What is attached to a message is copied to the host first, as what is dropped on a terminal is, and Send waits for it.
-- Not built for a host: the cards of a question or of a permission request (the chat says that the agent waits, and
-  shows the terminal on request), the pictures of the conversation, the skills that are offered and the files that `@`
+- Not built for a host: the pictures of the conversation, the skills that are offered and the files that `@`
   completes.
 
 ## Permission requests in the chat (ported from Orca)
@@ -3922,3 +3921,22 @@ this daemon does nothing.
 
 - **Not as Orca:** pointing at one shows the underline and no tooltip, as for the other links. Orca says so when no
   terminal was dispatched for a task; here nothing happens, as for a handle whose terminal has closed.
+
+## Status of agents on SSH hosts (#660)
+
+Orca runs a server of its own on the host, which the hooks there call. orcxide has nothing that runs on a host of
+another processor or system, so a hook writes what it was given into the terminal of the connection, as a title that is
+not shown, and the window reads it as it reads a hook of this machine. The same holds for the hooks and plugins of every
+agent that has them; the command they call on a host is a small `sh` script, written by each command that opens a
+terminal there.
+
+- The hooks are put into the files of the agents of the host as into those of this machine, by the same code: what it
+  reads is copied here over `ssh`, changed, and what became different is written back, only while it is still what was
+  read, with a `.bak` beside it. It is done when a terminal of the host is opened, again every 15 seconds while the
+  host does not answer, and again when the setting changes. Turned off, they are taken out when a terminal is open.
+- Claude Code and Codex started from the list are also given hooks for the run, so they report before anything is
+  installed. A Codex typed into a shell reports once its hooks are installed, which also trusts them.
+- Anything that prints to the terminal of a host can write such a title. It is taken from terminals of hosts only; the
+  path of a conversation in it is fetched from the host and never read here.
+- What is longer than a title can take (48 kB) keeps only what names the conversation and the tool.
+- The cards of a question and of a permission request are shown for agents of hosts too.

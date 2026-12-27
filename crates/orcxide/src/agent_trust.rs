@@ -341,11 +341,16 @@ fn codex_entries(home: &Path) -> Vec<(String, String)> {
     let Ok(text) = fs::read_to_string(home.join("hooks.json")) else {
         return Vec::new();
     };
-    let Ok(root) = serde_json::from_str::<Value>(&text) else {
+    // Codex names the file by where the folder really is.
+    entries_of(&text, &real(home).join("hooks.json"))
+}
+
+/// The key under which Codex keeps the trust of each hook of orcxide in `text`, the `hooks.json` at `source`, and
+/// the hash of the hook.
+fn entries_of(text: &str, source: &Path) -> Vec<(String, String)> {
+    let Ok(root) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
-    // Codex names the file by where the folder really is.
-    let source = real(home).join("hooks.json");
     let mut entries = Vec::new();
     for (event, label) in LABELS {
         let definitions = root["hooks"][event].as_array().into_iter().flatten();
@@ -373,24 +378,33 @@ fn codex_entries(home: &Path) -> Vec<(String, String)> {
 pub fn trust_codex_hooks(places: &Places, home: &Path) -> Result<(), String> {
     agent_hooks::install_codex(places, home)?;
     let entries = codex_entries(home);
-    edit(&home.join("config.toml"), |text| {
-        let mut document = text.parse::<DocumentMut>().ok()?;
-        let hooks = table(document.as_table_mut(), "hooks")?;
-        let state = table(hooks, "state")?;
-        let mut changed = false;
-        for (key, hash) in &entries {
-            let hook = table(state, key)?;
-            if hook.get("trusted_hash").and_then(Item::as_str) != Some(hash)
-                || hook.get("enabled").and_then(Item::as_bool) != Some(true)
-            {
-                hook.insert("trusted_hash", toml_edit::value(hash.as_str()));
-                // The setting of orcxide wins over a hook turned off in `/hooks`.
-                hook.insert("enabled", toml_edit::value(true));
-                changed = true;
-            }
+    edit(&home.join("config.toml"), |text| trusting(text, &entries))
+}
+
+/// `config.toml` with these hooks trusted, when that changes it.
+fn trusting(text: &str, entries: &[(String, String)]) -> Option<String> {
+    let mut document = text.parse::<DocumentMut>().ok()?;
+    let hooks = table(document.as_table_mut(), "hooks")?;
+    let state = table(hooks, "state")?;
+    let mut changed = false;
+    for (key, hash) in entries {
+        let hook = table(state, key)?;
+        if hook.get("trusted_hash").and_then(Item::as_str) != Some(hash)
+            || hook.get("enabled").and_then(Item::as_bool) != Some(true)
+        {
+            hook.insert("trusted_hash", toml_edit::value(hash.as_str()));
+            // The setting of orcxide wins over a hook turned off in `/hooks`.
+            hook.insert("enabled", toml_edit::value(true));
+            changed = true;
         }
-        changed.then(|| document.to_string())
-    })
+    }
+    changed.then(|| document.to_string())
+}
+
+/// The same for files of another machine: what `config` becomes, when it changes, so that the hooks of orcxide in
+/// `hooks`, the file that is at `source` there, are trusted.
+pub fn trusted_codex_config(hooks: &str, source: &Path, config: &str) -> Option<String> {
+    trusting(config, &entries_of(hooks, source))
 }
 
 /// Whether Codex of this home runs all hooks of orcxide from its `hooks.json`.
