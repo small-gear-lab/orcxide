@@ -1271,6 +1271,8 @@ pub struct CleanupConfig {
     pub bot_workspaces: bool,
     /// Those made for a worker of the orchestration that is released.
     pub orchestration_workers: bool,
+    /// Those made for a run of an automation that is over.
+    pub automation_runs: bool,
     /// Also remove a worktree that holds files git ignores, which are deleted with it. On unless turned off.
     pub delete_ignored: bool,
     /// What differs for one repository, by the path of its primary checkout.
@@ -1288,6 +1290,7 @@ pub struct RepositoryCleanup {
     pub unchanged_days: Option<u32>,
     pub bot_workspaces: Option<bool>,
     pub orchestration_workers: Option<bool>,
+    pub automation_runs: Option<bool>,
 }
 
 impl Default for CleanupConfig {
@@ -1301,6 +1304,7 @@ impl Default for CleanupConfig {
             unchanged_days: 1,
             bot_workspaces: true,
             orchestration_workers: false,
+            automation_runs: false,
             repositories: BTreeMap::new(),
         }
     }
@@ -1332,6 +1336,7 @@ impl CleanupConfig {
             orchestration_workers: own
                 .orchestration_workers
                 .unwrap_or(self.orchestration_workers),
+            automation_runs: own.automation_runs.unwrap_or(self.automation_runs),
             unchanged: own
                 .unchanged
                 .unwrap_or(self.unchanged)

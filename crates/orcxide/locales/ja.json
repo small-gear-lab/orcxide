@@ -4246,5 +4246,7 @@
   "Custom command": "カスタムコマンド",
   "Supported agents for this recipe: {}.": "このレシピでサポートされている Agent: {}。",
   "Unsaved changes": "未保存の変更",
-  "Command template": "コマンドテンプレート"
+  "Command template": "コマンドテンプレート",
+  "Delete finished automation workspaces": "完了したオートメーションのワークスペースを削除",
+  "Delete once the automation finishes.": "オートメーションの完了後に削除します。"
 }

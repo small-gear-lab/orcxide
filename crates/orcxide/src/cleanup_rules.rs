@@ -24,6 +24,8 @@ pub struct Rules {
     pub merged: bool,
     /// Those made for a worker of the orchestration that is released.
     pub orchestration_workers: bool,
+    /// Those made for a run of an automation that is over.
+    pub automation_runs: bool,
     /// Those with no commit ahead of the base, left alone for these days.
     pub unchanged: Option<u32>,
     /// Those left alone for these days.
@@ -37,6 +39,7 @@ impl Rules {
         self.bot_workspaces
             || self.merged
             || self.orchestration_workers
+            || self.automation_runs
             || self.unchanged.is_some()
             || self.inactive.is_some()
     }
@@ -47,6 +50,7 @@ impl Rules {
         (self.bot_workspaces && !old.bot_workspaces)
             || (self.merged && !old.merged)
             || (self.orchestration_workers && !old.orchestration_workers)
+            || (self.automation_runs && !old.automation_runs)
             || timed(self.unchanged, old.unchanged)
             || timed(self.inactive, old.inactive)
     }
@@ -61,11 +65,13 @@ impl Rules {
     }
 }
 
-/// Who had a worktree made for a worker that is released since.
+/// What a worktree was made for, when that is over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Made {
     Bot,
     Coordinator,
+    /// A run of an automation.
+    Automation,
 }
 
 /// What is known of a worktree that could go.
@@ -87,6 +93,7 @@ pub struct Facts<'a> {
 pub enum Reason {
     BotWorkspace,
     Merged,
+    AutomationRun,
     OrchestrationWorker,
     Unchanged,
     Inactive,
@@ -117,6 +124,10 @@ fn matched(rules: Rules, facts: &Facts, state: State) -> Result<Reason, Kept> {
             Reason::BotWorkspace,
         ),
         (rules.merged && committed && facts.landed, Reason::Merged),
+        (
+            rules.automation_runs && facts.made == Some(Made::Automation),
+            Reason::AutomationRun,
+        ),
         (
             rules.orchestration_workers && facts.made == Some(Made::Coordinator),
             Reason::OrchestrationWorker,
@@ -242,6 +253,14 @@ mod tests {
                 },
                 Made::Coordinator,
                 Reason::OrchestrationWorker,
+            ),
+            (
+                Rules {
+                    automation_runs: true,
+                    ..off
+                },
+                Made::Automation,
+                Reason::AutomationRun,
             ),
         ] {
             assert_eq!(evaluate(rule, &fresh), Err(Kept::NoRuleMatched));

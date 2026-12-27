@@ -19,17 +19,18 @@ use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
 use crate::automations::Store;
 use crate::backend::{Change, Client, Repositories};
-use crate::cleanup_rules::{Facts, Kept, Reason, evaluate};
+use crate::cleanup_rules::{Facts, Kept, Made, Reason, evaluate};
 use crate::config::{CleanupConfig, Config};
 use crate::saved::Saved;
 
 const UNCHANGED: &str = "Rules are changed in the settings or with `workspace cleanup rules set`; this command never changes them.";
 /// The rules that `rules set` takes, each with its key in the configuration.
-const RULES: [(&str, &str); 5] = [
+const RULES: [(&str, &str); 6] = [
     ("inactive", "enabled"),
     ("merged", "merged"),
     ("unchanged", "unchanged"),
     ("bot-workspaces", "bot_workspaces"),
+    ("automation-runs", "automation_runs"),
     ("orchestration-workers", "orchestration_workers"),
 ];
 const ASKED: &str = "Agents: run this only when the user explicitly asks for it.";
@@ -51,7 +52,7 @@ pub const SPECS: &[Spec] = &[
         switches: "on off force",
         notes: &[
             ASKED,
-            "The rules are inactive, merged, unchanged, bot-workspaces and orchestration-workers.",
+            "The rules are inactive, merged, unchanged, bot-workspaces, automation-runs and orchestration-workers.",
             "Turning one on lets an open window remove worktrees by itself, so it is refused without --force.",
         ],
         run: set,
@@ -163,7 +164,16 @@ impl World {
         let used = self.used(&worktrees)?;
         let beside = self.places.registry.parent().map(Path::to_path_buf);
         let made = beside.map_or_else(Vec::new, |directory| {
-            crate::cli::made_worktrees(&Store::new(directory))
+            let store = Store::new(directory);
+            // What a worker was made it for says more than a run does.
+            let mut made = crate::cli::made_worktrees(&store);
+            made.extend(
+                store
+                    .finished_worktrees()
+                    .into_iter()
+                    .map(|path| (path, Made::Automation)),
+            );
+            made
         });
         Ok(projects
             .iter()
@@ -231,6 +241,7 @@ impl Found {
         match self.judged {
             Ok(Reason::BotWorkspace) => "a finished workspace of a bot",
             Ok(Reason::Merged) => "merged into the base",
+            Ok(Reason::AutomationRun) => "a finished workspace of an automation",
             Ok(Reason::OrchestrationWorker) => "a finished workspace of a worker",
             Ok(Reason::Unchanged) => "unchanged",
             Ok(Reason::Inactive) => "inactive",
@@ -298,6 +309,8 @@ fn said(rules: &CleanupConfig) -> Reply {
         &rules.unchanged_days.to_string(),
         " days\nbot-workspaces: ",
         on(rules.bot_workspaces),
+        "\nautomation-runs: ",
+        on(rules.automation_runs),
         "\norchestration-workers: ",
         on(rules.orchestration_workers),
     ]);
@@ -310,6 +323,7 @@ fn said(rules: &CleanupConfig) -> Reply {
             own.merged,
             own.unchanged.is_some(),
             own.bot_workspaces,
+            own.automation_runs,
             own.orchestration_workers,
         ];
         let names = RULES.iter().zip(set).filter(|(_, set)| *set);
@@ -336,7 +350,7 @@ fn set_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
     let rule = call.required("rule")?;
     let Some(&(rule, key)) = RULES.iter().find(|(name, _)| *name == rule) else {
         return Err(Failure::argument(
-            "The rules are inactive, merged, unchanged, bot-workspaces and orchestration-workers.",
+            "The rules are inactive, merged, unchanged, bot-workspaces, automation-runs and orchestration-workers.",
         ));
     };
     let on = call.has("on");

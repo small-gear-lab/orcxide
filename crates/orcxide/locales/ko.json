@@ -4247,5 +4247,7 @@
   "Custom command": "사용자 지정 명령",
   "Supported agents for this recipe: {}.": "이 레시피에 지원되는 에이전트: {}.",
   "Unsaved changes": "저장되지 않은 변경 사항",
-  "Command template": "명령 템플릿"
+  "Command template": "명령 템플릿",
+  "Delete finished automation workspaces": "완료된 자동화 워크스페이스 삭제",
+  "Delete once the automation finishes.": "자동화가 완료되면 삭제합니다."
 }

@@ -39,11 +39,12 @@ const NAMED: usize = 10;
 const PROTECTION_OFF: &str = "Turn off protection";
 
 /// The switches of the rules of a project.
-const RULES: [(&str, &str); 5] = [
+const RULES: [(&str, &str); 6] = [
     ("bot_workspaces", "Delete finished bot workspaces"),
     ("merged", "Delete merged workspaces"),
     ("unchanged", "Delete unchanged workspaces"),
     ("enabled", "Delete inactive workspaces"),
+    ("automation_runs", "Delete finished automation workspaces"),
     ("orchestration_workers", "Delete released worker workspaces"),
 ];
 
@@ -64,6 +65,7 @@ fn policy(rules: &CleanupConfig, repository: &Path) -> Policy {
         own.merged,
         own.unchanged,
         own.enabled,
+        own.automation_runs,
         own.orchestration_workers,
     ];
     if switches.iter().all(|&on| on == Some(false)) {
@@ -76,7 +78,7 @@ fn policy(rules: &CleanupConfig, repository: &Path) -> Policy {
 }
 
 /// The rules of a project as they stand, to be written as its own.
-fn own_values(rules: Rules, days: (u32, u32)) -> [(&'static str, toml_edit::Value); 8] {
+fn own_values(rules: Rules, days: (u32, u32)) -> [(&'static str, toml_edit::Value); 9] {
     [
         ("bot_workspaces", rules.bot_workspaces.into()),
         ("merged", rules.merged.into()),
@@ -84,6 +86,7 @@ fn own_values(rules: Rules, days: (u32, u32)) -> [(&'static str, toml_edit::Valu
         ("unchanged_days", i64::from(days.0).into()),
         ("enabled", rules.inactive.is_some().into()),
         ("idle_days", i64::from(days.1).into()),
+        ("automation_runs", rules.automation_runs.into()),
         ("orchestration_workers", rules.orchestration_workers.into()),
         ("delete_ignored", rules.delete_ignored.into()),
     ]
@@ -505,6 +508,7 @@ impl Workbench {
             now.merged,
             now.unchanged.is_some(),
             now.inactive.is_some(),
+            now.automation_runs,
             now.orchestration_workers,
         ];
         let row = |id: &'static str, label: &'static str, on: bool, new: bool| {

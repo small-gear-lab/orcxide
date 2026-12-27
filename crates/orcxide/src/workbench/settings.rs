@@ -1756,6 +1756,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::IDLE_DAYS),
     },
     Setting {
+        key: "cleanup.automation_runs",
+        section: Section::Cleanup,
+        title: "Delete finished automation workspaces",
+        said: "Delete once the automation finishes.",
+        control: Control::Switch(|c| c.cleanup.automation_runs),
+    },
+    Setting {
         key: "cleanup.orchestration_workers",
         section: Section::Cleanup,
         title: "Delete released worker workspaces",

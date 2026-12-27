@@ -4247,5 +4247,7 @@
   "Custom command": "自訂命令",
   "Supported agents for this recipe: {}.": "此動作範本支援的代理程式：{}。",
   "Unsaved changes": "未儲存的變更",
-  "Command template": "命令範本"
+  "Command template": "命令範本",
+  "Delete finished automation workspaces": "刪除執行已結束的自動化工作區",
+  "Delete once the automation finishes.": "自動化完成後刪除。"
 }

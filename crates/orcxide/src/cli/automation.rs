@@ -240,6 +240,7 @@ fn record(
         run.workspace = Some(automation.directory.clone());
     }
     // A worktree that was made is told of also when its agent could not be started.
+    run.made_workspace = workspace.is_some();
     run.workspace = workspace.or(run.workspace);
     // An event is part of what was given, and a later "Rerun" needs it.
     let kept = |a: &&Automation| a.name == automation.name && a.prompt != automation.prompt;

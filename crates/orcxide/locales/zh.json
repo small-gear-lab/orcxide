@@ -4247,5 +4247,7 @@
   "Custom command": "自定义命令",
   "Supported agents for this recipe: {}.": "此预设支持的智能体：{}",
   "Unsaved changes": "更改尚未保存",
-  "Command template": "提示词模板"
+  "Command template": "提示词模板",
+  "Delete finished automation workspaces": "删除已完成的自动化工作区",
+  "Delete once the automation finishes.": "自动化完成后删除。"
 }

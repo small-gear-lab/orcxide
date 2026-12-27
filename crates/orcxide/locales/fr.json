@@ -4247,5 +4247,7 @@
   "Custom command": "Commande personnalisée",
   "Supported agents for this recipe: {}.": "Agents pris en charge pour cette recette : {}.",
   "Unsaved changes": "Modifications non enregistrées",
-  "Command template": "Modèle de commande"
+  "Command template": "Modèle de commande",
+  "Delete finished automation workspaces": "Supprimer les espaces de travail d'automatisation terminés",
+  "Delete once the automation finishes.": "Supprimez une fois l’automatisation terminée."
 }

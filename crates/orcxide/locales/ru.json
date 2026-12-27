@@ -4247,5 +4247,7 @@
   "Custom command": "Своя команда",
   "Supported agents for this recipe: {}.": "Поддерживаемые агенты для этого рецепта: {}.",
   "Unsaved changes": "Несохранённые изменения",
-  "Command template": "Шаблон команды"
+  "Command template": "Шаблон команды",
+  "Delete finished automation workspaces": "Удалять рабочие пространства завершённых автоматизаций",
+  "Delete once the automation finishes.": "Удалять после завершения автоматизации."
 }

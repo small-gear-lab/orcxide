@@ -71,6 +71,9 @@ pub struct Run {
     /// Where its agent worked.
     #[serde(default)]
     pub workspace: Option<PathBuf>,
+    /// Whether `workspace` was made for this run, and not one that was there.
+    #[serde(default)]
+    pub made_workspace: bool,
     /// What it was given, when that is more than the prompt of the automation: an event is in it.
     #[serde(default)]
     pub prompt: Option<String>,
@@ -102,6 +105,7 @@ impl Run {
             ended: None,
             event: None,
             workspace: None,
+            made_workspace: false,
             prompt: None,
             answer: None,
             usage: None,
@@ -148,6 +152,20 @@ impl Store {
             open.map(move |run| (name.clone(), run))
         });
         Ok(runs.collect())
+    }
+
+    /// The worktrees that were made for runs that are all over; none when the history cannot be read.
+    pub fn finished_worktrees(&self) -> Vec<PathBuf> {
+        let Ok(history) = self.history() else {
+            return Vec::new();
+        };
+        let going = |run: &Run| run.ended.is_none() && run.daemon.is_some();
+        let runs = || history.runs.values().flatten();
+        runs()
+            .filter(|run| run.made_workspace && !going(run))
+            .filter_map(|run| run.workspace.clone())
+            .filter(|path| !runs().any(|run| going(run) && run.workspace.as_ref() == Some(path)))
+            .collect()
     }
 
     /// Write down what the agent of a run said and used; what is not known stays as it was.
@@ -281,6 +299,29 @@ mod tests {
         assert_eq!(store.output("../automations.json"), None);
         let old: Run = serde_json::from_str(r#"{"at":1,"outcome":"Skipped"}"#).expect("of before");
         assert_eq!((old.cause, old.id.as_str()), (None, ""));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn only_a_worktree_made_for_a_finished_run_is_listed() {
+        let root = std::env::temp_dir().join(format!("orcxide-made-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let store = Store::new(root.clone());
+        let run = |made: bool, path: &str| {
+            let mut run = Run::new(1, Outcome::Started(3), Cause::Manual);
+            run.daemon = Some("d".to_owned());
+            run.workspace = Some(path.into());
+            run.made_workspace = made;
+            run
+        };
+        let (made, own) = (run(true, "/made"), run(false, "/own"));
+        for run in [&made, &own] {
+            store.record("a", run.clone()).expect("recorded");
+        }
+        assert_eq!(store.finished_worktrees(), Vec::<PathBuf>::new());
+        store.finish("a", &made.id, Ended::Completed).expect("done");
+        store.finish("a", &own.id, Ended::Completed).expect("done");
+        assert_eq!(store.finished_worktrees(), [PathBuf::from("/made")]);
         let _ = fs::remove_dir_all(&root);
     }
 }
