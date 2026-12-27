@@ -98,6 +98,7 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_2()
+                .p_4()
                 .child(head)
                 .children(adding)
                 .children(self.settings.profiles.said.clone())

@@ -80,15 +80,32 @@ pub fn create(root: &Path, label: &str) -> Result<Profile, String> {
     Ok(Profile { id, label })
 }
 
-/// Ask the browser of the profile in `directory` to close, and wait until it has.
+/// The process of the browser that uses `directory`, as Chromium says it in the lock it keeps there.
+fn process_of(directory: &Path) -> Option<u32> {
+    let lock = fs::read_link(directory.join("SingletonLock")).ok()?;
+    lock.to_str()?.rsplit_once('-')?.1.parse().ok()
+}
+
+/// Whether the process `id` still runs; one that ended and was not waited for does not.
+fn runs(id: u32) -> bool {
+    let stat = fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
+    let state = stat.rsplit_once(") ").map(|(_, rest)| rest);
+    state.is_some_and(|state| !state.starts_with('Z'))
+}
+
+/// Ask the browser of the profile in `directory` to close, and wait until it has ended: it writes what it keeps
+/// while it ends, also after it no longer answers.
 fn close(directory: &Path) {
     let Ok(mut session) = Session::connect(directory) else {
         return;
     };
+    let process = process_of(directory);
     // It may be gone before it answers.
     let _ = session.call("Browser.close", &json!({}));
     let deadline = Instant::now() + Duration::from_secs(10);
-    while Session::connect(directory).is_ok() && Instant::now() < deadline {
+    while (process.is_some_and(runs) || Session::connect(directory).is_ok())
+        && Instant::now() < deadline
+    {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -147,6 +164,14 @@ mod tests {
         assert_eq!(ids(&listed), ["default", "profile-1", "profile-2"]);
         assert_eq!(listed[1], made);
         assert!(create(&root, "  ").is_err());
+    }
+
+    #[test]
+    fn the_browser_of_a_profile_is_known_by_its_lock() {
+        let root = scratch("lock");
+        std::os::unix::fs::symlink("a-host-42", root.join("SingletonLock")).expect("link");
+        assert_eq!(process_of(&root), Some(42));
+        assert!(runs(std::process::id()));
     }
 
     #[test]
