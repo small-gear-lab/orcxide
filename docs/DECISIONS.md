@@ -3420,8 +3420,13 @@ A chat of a bot shows, among its messages and, while something waits, above its 
 with their status and, where one needs the owner, its options. The new bot begins with Orca's `SOUL.md` for a
 proposal and takes the agent and model of the offer, not the folder, project or permissions of the proposer.
 
-- **Not as Orca:** an offer is not edited before it is accepted, takes over no workspaces, and proposes no effort or
-  server; a question with several picks is answered on the item; there are no cards for a memory update, an
+As in Orca, an offer is changed before it is accepted ("Edit" under the pointer, "Rename" when the name is taken) in
+the dialog of a new bot, and hands workspaces over (`--worktree`, repeatable, by name, id or another selector): the
+new bot's first turn takes them over, and the card says how many it took. Closing the dialog after a change asks first.
+
+- A workspace is held by the bot from the moment its Home Chat starts, not once that turn has run; one that is gone
+  by then is left out.
+- **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a memory update, an
   automation, a webhook, a connector or an import plan, which the bot says in words.
 
 ## Keeping the place in the chat (ported from Orca)

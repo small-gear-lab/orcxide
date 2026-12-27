@@ -2,8 +2,9 @@
 
 use std::path::Path;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{IndentInline, Input, InputState, MoveDown, MoveUp, Textarea};
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -214,7 +215,7 @@ impl Workbench {
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    this.close_field(window, cx);
+                    this.leave_field(window, cx);
                 }
             }))
             // The keys of the field that go through the offered directories, when there are any.
@@ -368,7 +369,7 @@ impl Workbench {
             .children(field.work.as_ref().map(|work| Self::create_more(work, cx)))
             .child(
                 button("cancel", tr("Cancel"), false, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.close_field(window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.leave_field(window, cx))),
             )
             .child(
                 button("confirm", confirm, true, cx)
@@ -541,6 +542,14 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_1()
+                // Who proposed the bot that is edited here.
+                .children(self.bots.offer_edit.as_ref().map(|edit| {
+                    div()
+                        .debug_selector(|| "offer-origin".to_owned())
+                        .text_xs()
+                        .text_color(muted)
+                        .child(edit.origin.clone())
+                }))
                 // Where a bot made from "Hand to bot" comes from.
                 .children(self.bots.hand_over.as_ref().map(|(path, _)| {
                     let said = "From {}. It takes the workspace over when you create it.";
@@ -572,7 +581,62 @@ impl Workbench {
                         .debug_selector(|| "bot-identity".to_owned())
                         .child(titled(tr("Identity")))
                         .child(Textarea::new(input))
-                })),
+                }))
+                .children(self.offer_lines(cx)),
+        )
+    }
+
+    /// What a proposed bot watches, does and reports, and the workspaces it takes over.
+    fn offer_lines(&self, cx: &Context<Self>) -> Option<Div> {
+        let edit = self.bots.offer_edit.as_ref()?;
+        let muted = cx.theme().muted_foreground;
+        let titled = |title: &'static str| div().text_xs().text_color(muted).child(title);
+        // A template says these itself.
+        let lines = self.bots.template.is_none().then(|| {
+            let labels = ["Watches", "Does", "Reports"];
+            let lines = labels.into_iter().zip(&edit.lines).map(|(label, line)| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(titled(tr(label)))
+                    .child(Textarea::new(line))
+            });
+            div().flex().flex_col().gap_1().children(lines)
+        });
+        let offers = self.bots.offers.get(&edit.proposer);
+        let offer = offers.into_iter().flatten().find(|o| o.id == edit.id);
+        let worktrees = offer.map(|offer| &offer.worktrees);
+        let taken_over = worktrees.filter(|w| !w.is_empty()).map(|worktrees| {
+            let chips = worktrees.iter().map(|worktree| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_2()
+                    .rounded_full()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .text_xs()
+                    .child(Icon::new(IconName::GitBranch).size_3())
+                    .child(worktree.name.clone())
+            });
+            div()
+                .debug_selector(|| "offer-takes-over".to_owned())
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(titled(tr("Takes over")))
+                .child(div().flex().flex_wrap().gap_1().children(chips))
+                .child(titled(tr("Their agents keep running.")))
+        });
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .children(lines)
+                .children(taken_over),
         )
     }
 

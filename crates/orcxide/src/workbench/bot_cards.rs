@@ -10,22 +10,34 @@
 //! The cards of a chat of a bot: a new bot it proposes, its items that the chat wrote last, and what else the bot
 //! keeps for the chat. A click on an item opens it, which is where its questions are answered.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    AGENTS, Bot, BotOffer, BotOffers, CardKind, ChatCard, ChatCards, HomeChat, Item, ItemStatus,
-    Template,
+    AGENTS, Bot, BotOffer, BotOffers, BotSettings, CardKind, ChatCard, ChatCards, HomeChat, Item,
+    ItemStatus, Template, models,
 };
 
 use super::Workbench;
 use super::bot_items::status_name;
+use super::bots::OfferEdit;
 use super::dialog::button;
 use super::side::Side;
 use super::sidebar::avatar_of;
 use crate::i18n::{tr, translated, trf};
+
+/// What the card of an offer says of how it stands.
+struct OfferShown {
+    /// Beside the kind of the card, and whether it is good news.
+    state: Option<(String, bool)>,
+    note: Option<String>,
+    /// The agent that was asked for cannot be started here.
+    unavailable: bool,
+}
 
 /// A card and when what it shows happened.
 pub(super) struct Card {
@@ -60,7 +72,6 @@ impl Workbench {
     }
 
     fn offer_card(&self, bot: &Bot, offer: &BotOffer, cx: &Context<Self>) -> Card {
-        let muted = cx.theme().muted_foreground;
         let id = offer.id;
         let made = offer.created.as_ref();
         let made = made.map(|folder| self.bots.list.iter().find(|bot| &bot.folder == folder));
@@ -75,65 +86,38 @@ impl Workbench {
             Some(None) => (Some((tr("Created, then deleted"), false)), None, None),
             None if taken => {
                 let note = trf("You already have a bot named {}.", &[&offer.name]);
-                (None, Some(note), None)
+                let action = Self::rename_offered(&bot.folder, id, cx);
+                (None, Some(note), Some(action))
             }
-            None => (None, None, Some(Self::create_offered(&bot.folder, id, cx))),
+            None => {
+                let ready = self.offered_agent_is_here(offer);
+                let action = Self::create_offered(&bot.folder, id, ready, cx);
+                (None, takes_over(offer), Some(action))
+            }
         };
-        let avatar = created.map_or_else(
-            || {
-                let initial = offer.name.chars().next().unwrap_or('?');
-                div()
-                    .flex_none()
-                    .size_8()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_lg()
-                    .bg(cx.theme().muted)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(initial.to_uppercase().to_string())
-            },
-            |created| div().flex_none().child(avatar_of(created, px(32.))),
-        );
-        let heading = div()
-            .flex()
-            .items_baseline()
-            .justify_between()
-            .gap_2()
-            .text_xs()
-            .text_color(muted)
-            .child(tr("New bot"))
-            .children(state.map(|(state, good)| {
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .when(good, |state| state.text_color(cx.theme().success))
-                    .child(state)
-            }));
-        let agent = AGENTS.iter().find(|agent| agent.id == offer.agent);
-        let agent = agent.map_or(offer.agent.as_str(), |agent| agent.name);
-        let agent = offer.model.as_deref().unwrap_or(agent);
-        let open = self.bots.open_offer.as_ref();
-        let open = open.is_some_and(|(of, offer)| *of == bot.folder && *offer == id);
-        let body = div()
-            .flex_1()
-            .min_w_0()
-            .child(heading)
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(created.map_or_else(|| offer.name.clone(), |bot| bot.name.clone())),
-            )
-            .child(div().text_xs().text_color(muted).child(agent.to_owned()))
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(muted)
-                    .when(!open, |purpose| purpose.line_clamp(2))
-                    .child(offer.purpose.clone()),
-            )
-            .children(note.map(|note| div().text_xs().text_color(muted).child(note)))
-            .children(Self::offer_details(&bot.folder, offer, open, cx));
+        let unavailable = made.is_none() && !taken && !self.offered_agent_is_here(offer);
+        let state = state.map(|(state, good)| {
+            let state = if created.is_some() {
+                created_line(offer)
+            } else {
+                state.to_owned()
+            };
+            (state, good)
+        });
+        let avatar = Self::offer_avatar(offer, created, cx);
+        let shown = OfferShown {
+            state,
+            note,
+            unavailable,
+        };
+        let body = self.offer_body(bot, offer, created, shown, cx);
+        // Edit, under the pointer, while the bot is still to be made.
+        let edit = (made.is_none() && !taken).then(|| Self::edit_offered(&bot.folder, id, cx));
+        let group = SharedString::from(format!("offer-{id}"));
         let element = div()
+            .id(group.clone())
+            .group(group.clone())
+            .relative()
             .debug_selector(move || format!("offer-{id}"))
             .flex_none()
             .flex()
@@ -142,6 +126,15 @@ impl Workbench {
             .border_1()
             .border_color(cx.theme().border)
             .child(div().flex().gap_3().p_3().child(avatar).child(body))
+            .children(edit.map(|edit| {
+                div()
+                    .absolute()
+                    .top_1()
+                    .right_1()
+                    .invisible()
+                    .group_hover(group, Styled::visible)
+                    .child(edit)
+            }))
             .children(action.map(|action| {
                 div()
                     .flex()
@@ -158,6 +151,110 @@ impl Workbench {
             waits: offer.created.is_none() && !taken,
             element,
         }
+    }
+
+    fn offer_avatar(offer: &BotOffer, created: Option<&Bot>, cx: &Context<Self>) -> Div {
+        created.map_or_else(
+            || {
+                let initial = offer.name.chars().next().unwrap_or('?');
+                div()
+                    .flex_none()
+                    .size_8()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_lg()
+                    .bg(cx.theme().muted)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(initial.to_uppercase().to_string())
+            },
+            |created| div().flex_none().child(avatar_of(created, px(32.))),
+        )
+    }
+
+    /// What the card of an offer says, beside its avatar.
+    fn offer_body(
+        &self,
+        bot: &Bot,
+        offer: &BotOffer,
+        created: Option<&Bot>,
+        shown: OfferShown,
+        cx: &Context<Self>,
+    ) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let id = offer.id;
+        let OfferShown {
+            state,
+            note,
+            unavailable,
+        } = shown;
+        let heading = div()
+            .flex()
+            .items_baseline()
+            .justify_between()
+            .gap_2()
+            .text_xs()
+            .text_color(muted)
+            .child(tr("New bot"))
+            .children(state.map(|(state, good)| {
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .when(good, |state| state.text_color(cx.theme().success))
+                    .child(state)
+            }));
+        let agent_name = agent_name(&offer.agent);
+        let agent = offer.model.clone().unwrap_or_else(|| agent_name.to_owned());
+        let like = if offer.asked {
+            trf("Runs on {}", &[agent_name])
+        } else {
+            trf("Runs on {}, like {}", &[agent_name, &bot.name])
+        };
+        let open = self.bots.open_offer.as_ref();
+        let open = open.is_some_and(|(of, offer)| *of == bot.folder && *offer == id);
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(heading)
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(created.map_or_else(|| offer.name.clone(), |bot| bot.name.clone())),
+            )
+            .child(
+                div().flex().child(
+                    div()
+                        .id(SharedString::from(format!("offer-agent-{id}")))
+                        .text_xs()
+                        .text_color(muted)
+                        .child(agent)
+                        .tooltip(move |window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(like.clone())
+                                .build(window, cx)
+                        }),
+                ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .when(!open, |purpose| purpose.line_clamp(2))
+                    .child(offer.purpose.clone()),
+            )
+            .children(
+                created
+                    .and_then(|_| takeover_line(offer))
+                    .into_iter()
+                    .chain(note)
+                    .map(|note| div().text_xs().text_color(muted).child(note)),
+            )
+            .children(unavailable.then(|| {
+                let warning = "Asks for {} · it is not installed. Edit to pick an agent.";
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().warning)
+                    .child(trf(warning, &[agent_name]))
+            }))
+            .children(Self::offer_details(&bot.folder, offer, open, cx))
     }
 
     fn open_offered(id: u64, created: &Bot, cx: &Context<Self>) -> Stateful<Div> {
@@ -177,7 +274,48 @@ impl Workbench {
         }))
     }
 
-    fn create_offered(proposer: &str, id: u64, cx: &Context<Self>) -> Stateful<Div> {
+    fn edit_offered(proposer: &str, id: u64, cx: &Context<Self>) -> Stateful<Div> {
+        let proposer = proposer.to_owned();
+        div()
+            .id(SharedString::from(format!("offer-edit-{id}")))
+            .debug_selector(move || format!("offer-edit-{id}"))
+            .p_1()
+            .rounded_md()
+            .bg(cx.theme().secondary)
+            .cursor_pointer()
+            .child(Icon::new(IconName::Pencil).size_3p5())
+            .tooltip(|window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(tr("Edit")).build(window, cx)
+            })
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.edit_offer(&proposer, id, window, cx);
+            }))
+    }
+
+    fn rename_offered(proposer: &str, id: u64, cx: &Context<Self>) -> Stateful<Div> {
+        let proposer = proposer.to_owned();
+        button(
+            SharedString::from(format!("offer-rename-{id}")),
+            tr("Rename"),
+            false,
+            cx,
+        )
+        .debug_selector(move || format!("offer-rename-{id}"))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            this.edit_offer(&proposer, id, window, cx);
+        }))
+    }
+
+    /// Whether the agent that the offer names can be started here; its proposer's own is taken as it is.
+    fn offered_agent_is_here(&self, offer: &BotOffer) -> bool {
+        !offer.asked
+            || self
+                .bot_launches()
+                .iter()
+                .any(|launch| launch.key.as_deref() == Some(offer.agent.as_str()))
+    }
+
+    fn create_offered(proposer: &str, id: u64, ready: bool, cx: &Context<Self>) -> Stateful<Div> {
         let proposer = proposer.to_owned();
         button(
             SharedString::from(format!("offer-create-{id}")),
@@ -186,8 +324,11 @@ impl Workbench {
             cx,
         )
         .debug_selector(move || format!("offer-create-{id}"))
-        .on_click(cx.listener(move |this, _, _, cx| {
-            this.accept_bot_offer(&proposer, id, cx);
+        .when(!ready, |create| create.opacity(0.5))
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if ready {
+                this.accept_bot_offer(&proposer, id, window, cx);
+            }
         }))
     }
 
@@ -200,10 +341,12 @@ impl Workbench {
     ) -> Option<Div> {
         let muted = cx.theme().muted_foreground;
         let template = offer.template.as_deref().and_then(Template::with_id);
+        let taken_over: Vec<&str> = offer.worktrees.iter().map(|w| w.name.as_str()).collect();
         let facts = [
             ("Watches", offer.watches.clone()),
             ("Does", offer.does.clone()),
             ("Reports", offer.reports.clone()),
+            ("Takes over", taken_over.join(", ")),
             (
                 "Template",
                 template.map_or_default(|t| tr(t.name).to_owned()),
@@ -263,34 +406,20 @@ impl Workbench {
     }
 
     /// "Create bot": nothing was made before this.
-    fn accept_bot_offer(&mut self, proposer: &str, id: u64, cx: &mut Context<Self>) {
+    fn accept_bot_offer(
+        &mut self,
+        proposer: &str,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(store) = self.bots.shown() else {
             return;
         };
-        let proposer = self.bots.list.iter().find(|bot| bot.folder == proposer);
-        let Some(proposer) = proposer.cloned() else {
+        let Some((proposer, offer)) = self.waiting_offer(proposer, id) else {
             return;
         };
-        let offers = BotOffers::new(&proposer.home);
-        let offer = offers
-            .list()
-            .ok()
-            .into_iter()
-            .flatten()
-            .find(|o| o.id == id);
-        let Some(offer) = offer.filter(|offer| offer.created.is_none()) else {
-            return;
-        };
-        let mut settings = proposer.settings;
-        settings.agent.clone_from(&offer.agent);
-        settings.model.clone_from(&offer.model);
-        // What is the proposer's alone stays with it.
-        settings.directory = None;
-        settings.project = None;
-        settings.permissions = None;
-        settings.paused = false;
-        settings.muted = false;
-        settings.items_stale = None;
+        let settings = offered_settings(&proposer, &offer);
         let template = offer.template.as_deref().and_then(Template::with_id);
         let made = template.map_or_else(
             || {
@@ -311,13 +440,134 @@ impl Workbench {
                 )
             },
         );
-        match made.and_then(|made| offers.made(id, &made.folder)) {
-            Ok(()) => {}
+        match made {
+            Ok(made) => {
+                self.read_bots();
+                let mut took = 0;
+                // Its first turn takes the workspaces over, behind what is shown.
+                if let Some((words, paths)) = self.offered_workspaces(&offer) {
+                    let started = self.in_home(&made.home, window, cx, |this, window, cx| {
+                        this.start_home_chat(&made, Some(&words), window, cx)
+                    });
+                    if started {
+                        took = paths.len();
+                        for path in paths {
+                            self.keep_handed(&path, &made.folder);
+                        }
+                    }
+                }
+                self.offer_was_made(&proposer, id, &made.folder, took);
+            }
             Err(error) => self.sidebar.report(error),
         }
         self.read_bots();
         self.read_cards();
         cx.notify();
+    }
+
+    /// The offer `id` of the bot in `proposer`, while no bot was made from it.
+    fn waiting_offer(&self, proposer: &str, id: u64) -> Option<(Bot, BotOffer)> {
+        let proposer = self.bots.list.iter().find(|bot| bot.folder == proposer)?;
+        let offers = BotOffers::new(&proposer.home).list().ok()?;
+        let offer = offers.into_iter().find(|offer| offer.id == id)?;
+        offer.created.is_none().then(|| (proposer.clone(), offer))
+    }
+
+    pub(super) fn offer_was_made(&mut self, proposer: &Bot, id: u64, folder: &str, took: usize) {
+        if let Err(error) = BotOffers::new(&proposer.home).made(id, folder, took) {
+            self.sidebar.report(error);
+        }
+    }
+
+    /// What tells the new bot of the workspaces it is to take over, and which they are; those that are gone are
+    /// left out.
+    pub(super) fn offered_workspaces(&self, offer: &BotOffer) -> Option<(String, Vec<PathBuf>)> {
+        let there = offer.worktrees.iter().filter(|w| w.path.is_dir());
+        let paths: Vec<PathBuf> = there.map(|w| w.path.clone()).collect();
+        let words: Vec<String> = paths
+            .iter()
+            .map(|path| self.hand_over_words(path, ""))
+            .collect();
+        (!paths.is_empty()).then(|| (words.join("\n"), paths))
+    }
+
+    /// "Edit" and "Rename": the dialog of a new bot, filled in with what is proposed.
+    fn edit_offer(&mut self, proposer: &str, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((proposer, offer)) = self.waiting_offer(proposer, id) else {
+            return;
+        };
+        self.ask_new_bot(window, cx);
+        let template = offer.template.as_deref().and_then(Template::with_id);
+        self.choose_template(template, window, cx);
+        if let Some(field) = &self.sidebar.field {
+            let input = field.input.clone();
+            let name = offer.name.clone();
+            input.update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+        if let Some(input) = self.bots.purpose.clone() {
+            let purpose = offer.purpose.clone();
+            input.update(cx, |input, cx| input.set_value(purpose, window, cx));
+        }
+        self.sidebar.agent = self
+            .bot_launches()
+            .into_iter()
+            .find(|launch| launch.key.as_deref() == Some(offer.agent.as_str()))
+            .map(|launch| launch.name);
+        self.sidebar.model = offer.model.as_deref().and_then(|model| {
+            let agent = AGENTS.iter().find(|agent| agent.id == offer.agent)?;
+            let known = models(agent.id).iter();
+            known.map(|m| m.id).find(|&id| id == model)
+        });
+        let origin = template.map_or_else(
+            || trf("Proposed by {}", &[&proposer.name]),
+            |template| {
+                trf(
+                    "From {}, proposed by {}",
+                    &[tr(template.name), &proposer.name],
+                )
+            },
+        );
+        let lines = [&offer.watches, &offer.does, &offer.reports].map(|text| {
+            let text = text.clone();
+            cx.new(|cx| {
+                let mut line = TextareaState::new(window, cx).auto_grow(1, 4);
+                line.set_value(text, window, cx);
+                line
+            })
+        });
+        self.bots.offer_edit = Some(OfferEdit {
+            proposer: proposer.folder,
+            id,
+            origin,
+            lines,
+            opened: Vec::new(),
+        });
+        let opened = self.offer_draft(cx);
+        if let Some(edit) = &mut self.bots.offer_edit {
+            edit.opened = opened;
+        }
+        cx.notify();
+    }
+
+    /// What the dialog of an edited offer holds now.
+    pub(super) fn offer_draft(&self, cx: &Context<Self>) -> Vec<String> {
+        let name = self.sidebar.field.as_ref();
+        let name = name.map_or_default(|field| field.input.read(cx).value().to_string());
+        let purpose = self.bots.purpose.as_ref();
+        let purpose = purpose.map_or_default(|input| input.read(cx).value().to_string());
+        let lines = self.bots.offer_edit.iter().flat_map(|edit| &edit.lines);
+        let lines = lines.map(|line| line.read(cx).value().to_string());
+        [
+            name,
+            purpose,
+            self.sidebar.agent.clone().unwrap_or_default(),
+            self.sidebar.model.unwrap_or_default().to_owned(),
+            format!("{:?}", self.bots.permissions),
+            self.bots.template.map_or("", |t| t.id).to_owned(),
+        ]
+        .into_iter()
+        .chain(lines)
+        .collect()
     }
 
     /// The line of a routine that failed looks or tidy-ups turned off.
@@ -525,4 +775,59 @@ fn question_line(prompt: &str) -> String {
     let line = line.unwrap_or_default();
     let line = line.trim_start_matches(['#', '>', '-', '*', '+', ' ']);
     line.replace("**", "").replace('`', "")
+}
+
+/// The settings of a bot made from an offer: the proposer's, without what is its alone.
+pub(super) fn offered_settings(proposer: &Bot, offer: &BotOffer) -> BotSettings {
+    let mut settings = proposer.settings.clone();
+    settings.agent.clone_from(&offer.agent);
+    settings.model.clone_from(&offer.model);
+    settings.directory = None;
+    settings.project = None;
+    settings.permissions = None;
+    settings.paused = false;
+    settings.muted = false;
+    settings.items_stale = None;
+    settings
+}
+
+fn agent_name(id: &str) -> &str {
+    let agent = AGENTS.iter().find(|agent| agent.id == id);
+    agent.map_or(id, |agent| agent.name)
+}
+
+/// "Takes over 2 workspaces", over a proposal that hands some over.
+fn takes_over(offer: &BotOffer) -> Option<String> {
+    match offer.worktrees.len() {
+        0 => None,
+        1 => Some(tr("Takes over 1 workspace").to_owned()),
+        count => Some(trf("Takes over {} workspaces", &[&count.to_string()])),
+    }
+}
+
+/// How the taking over went, under a card whose state already says that the bot was made.
+fn takeover_line(offer: &BotOffer) -> Option<String> {
+    let count = offer.worktrees.len();
+    let (taken, all) = (offer.took.to_string(), count.to_string());
+    Some(match offer.took {
+        _ if count == 0 => return None,
+        0 if count == 1 => tr("Asked to take over 1 workspace").to_owned(),
+        0 => trf("Asked to take over {} workspaces", &[&all]),
+        took if took < count => trf("Took over {} of {} workspaces", &[&taken, &all]),
+        _ if count == 1 => tr("Took over 1 workspace").to_owned(),
+        _ => trf("Took over {} workspaces", &[&all]),
+    })
+}
+
+fn created_line(offer: &BotOffer) -> String {
+    let count = offer.worktrees.len();
+    let (taken, all) = (offer.took.to_string(), count.to_string());
+    match offer.took {
+        _ if count == 0 => tr("Created").to_owned(),
+        0 if count == 1 => tr("Created · asked to take over 1 workspace").to_owned(),
+        0 => trf("Created · asked to take over {} workspaces", &[&all]),
+        took if took < count => trf("Created · took over {} of {} workspaces", &[&taken, &all]),
+        _ if count == 1 => tr("Created · took over 1 workspace").to_owned(),
+        _ => trf("Created · took over {} workspaces", &[&all]),
+    }
 }

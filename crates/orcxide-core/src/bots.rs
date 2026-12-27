@@ -411,7 +411,8 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
          answers in yours.\n\n\
          **New bots:** when your owner asks for one, or work fits no bot, propose it with `\"$ORCXIDE_CLI\" bot create \
          --offer --name <name> --purpose '<one sentence>' [--watches <text>] [--does <text>] [--reports <text>] \
-         [--template <id>]`. Nothing is made until your owner presses Create bot.\n\n\
+         [--template <id>] [--agent <agent>] [--model <id>] [--worktree <name or id>]...`. `--worktree` hands the new bot a \
+         workspace; repeat it for several. Nothing is made until your owner presses Create bot.\n\n\
          **Waiting:** do not poll or sleep for what comes later: `\"$ORCXIDE_CLI\" automation add '<name>' --once \
          --by <time with its offset> --prompt '...'` wakes you then, with `--on webhook` or `--on \
          github:checks-failed` also on that; `\"$ORCXIDE_CLI\" automation watch-pr <owner/repo#n> [--for 2h]` \

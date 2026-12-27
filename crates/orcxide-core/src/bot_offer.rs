@@ -30,6 +30,22 @@ pub struct BotOffer {
     pub reports: String,
     /// The folder of the bot made from it.
     pub created: Option<String>,
+    /// The proposer named the agent; else it is its own.
+    pub asked: bool,
+    /// The workspaces the new bot is to take over.
+    pub worktrees: Vec<OfferedWorktree>,
+    /// How many of them it took over when it was made.
+    pub took: usize,
+}
+
+/// As many workspaces as one proposal hands over.
+pub const HANDED_WORKSPACES_MAX: usize = 20;
+
+/// A workspace that a proposal hands to the new bot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OfferedWorktree {
+    pub path: PathBuf,
+    pub name: String,
 }
 
 impl BotOffer {
@@ -125,11 +141,12 @@ impl BotOffers {
     /// # Errors
     ///
     /// When there is no such offer, or nothing can be written.
-    pub fn made(&self, id: u64, folder: &str) -> Result<(), String> {
+    pub fn made(&self, id: u64, folder: &str, took: usize) -> Result<(), String> {
         crate::kept::change(&self.file, |content: &mut Content| {
             let offer = content.offers.iter_mut().find(|offer| offer.id == id);
             let offer = offer.ok_or("there is no such offer")?;
             offer.created = Some(folder.to_owned());
+            offer.took = took;
             Ok(())
         })
     }
@@ -153,7 +170,7 @@ mod tests {
             ..BotOffer::default()
         };
         let id = offers.add(offer).expect("added");
-        offers.made(id, "nit").expect("made");
+        offers.made(id, "nit", 0).expect("made");
         let kept = offers.list().expect("read").remove(0);
         assert_eq!(kept.created.as_deref(), Some("nit"));
         let soul = kept.soul("nit");

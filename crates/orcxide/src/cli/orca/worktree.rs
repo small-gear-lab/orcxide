@@ -291,6 +291,53 @@ fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Fo
     Ok(first)
 }
 
+/// The workspace that a proposed bot is to take over, by its name, its id or another selector.
+pub fn offered(here: &Path, selector: &str) -> Result<orcxide_core::OfferedWorktree, String> {
+    let repositories = repositories()?;
+    offered_of(&repositories, here, selector).map_err(|failure| {
+        if failure.code == "selector_ambiguous" {
+            let name = selector.strip_prefix("name:").unwrap_or(selector);
+            format!(
+                "More than one workspace is named \"{name}\". No bot was proposed. Pass id:<id> of the one you mean, \
+                 as `orcxide worktree list --json` shows it."
+            )
+        } else {
+            format!("{} No bot was proposed.", failure.message)
+        }
+    })
+}
+
+fn offered_of(
+    repositories: &Repositories,
+    here: &Path,
+    selector: &str,
+) -> Result<orcxide_core::OfferedWorktree, Failure> {
+    // A bare value is a name or an id before it is a path.
+    let bare = !selector
+        .split_once(':')
+        .is_some_and(|(form, _)| ["id", "path", "branch", "name"].contains(&form));
+    let mut found = None;
+    if bare {
+        for form in ["name", "id"] {
+            match select(repositories, here, &format!("{form}:{selector}")) {
+                Err(failure) if failure.code == "selector_not_found" => {}
+                other => {
+                    found = Some(other?);
+                    break;
+                }
+            }
+        }
+    }
+    let found = match found {
+        Some(found) => found,
+        None => select(repositories, here, selector)?,
+    };
+    Ok(orcxide_core::OfferedWorktree {
+        name: found.name(),
+        path: found.worktree.path,
+    })
+}
+
 /// The directory of the worktree that `selector` names.
 pub fn path_of(
     repositories: &Repositories,

@@ -22,11 +22,12 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotSettings, Bots, ImportApp,
-    Permissions, Template, bot_kickoff,
+    BOT_NAME_MAX_LENGTH, BOT_PURPOSE_MAX_LENGTH, Bot, BotError, BotOffer, BotOffers, BotSettings,
+    Bots, ImportApp, Permissions, Template, bot_kickoff,
 };
 
 use super::Workbench;
+use super::bot_cards::offered_settings;
 use super::bot_groups::Room;
 use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line, listed};
@@ -139,8 +140,22 @@ pub(super) struct Roster {
     pub(super) offers: HashMap<String, Vec<orcxide_core::BotOffer>>,
     /// What else the chats of the bots show, by the folder of the bot.
     pub(super) cards: HashMap<String, Vec<orcxide_core::ChatCard>>,
+    /// The offer that the dialog of a new bot was opened from.
+    pub(super) offer_edit: Option<OfferEdit>,
     /// What waits for the message box of a Home Chat.
     pub(super) unsent: Option<super::bot_look::Unsent>,
+}
+
+/// The dialog of a new bot as "Edit" of an offer opened it.
+pub(super) struct OfferEdit {
+    pub(super) proposer: String,
+    pub(super) id: u64,
+    /// Who proposed the bot.
+    pub(super) origin: String,
+    /// What it watches, does and reports.
+    pub(super) lines: [Entity<TextareaState>; 3],
+    /// What the dialog held when it was opened.
+    pub(super) opened: Vec<String>,
 }
 
 impl Default for Roster {
@@ -165,6 +180,7 @@ impl Default for Roster {
             unsent: None,
             offers: HashMap::new(),
             cards: HashMap::new(),
+            offer_edit: None,
             folded: false,
             strip: super::bot_faces::Strip::default(),
             height: None,
@@ -380,61 +396,12 @@ impl Workbench {
             cx.notify();
             return;
         }
-        let made = self.bots.shown().zip(chosen).map(|(store, launch)| {
-            let settings = BotSettings {
-                agent: launch.key.unwrap_or_default(),
-                model: self.sidebar.model.map(str::to_owned),
-                directory: None,
-                permissions: self.bots.permissions,
-                project: None,
-                paused: false,
-                muted: false,
-                notifications: orcxide_core::BotNotifications::default(),
-                secret_grants: Vec::new(),
-                items_stale: None,
-            };
-            if let Some(template) = self.bots.template {
-                // What still shows the template's line is kept in English, as the bot's own words are.
-                let purpose = if purpose == tr(template.line) {
-                    ""
-                } else {
-                    &purpose
-                };
-                let automations = self.bots.automations.as_ref();
-                return crate::bot_template::make(
-                    store,
-                    automations,
-                    name,
-                    settings,
-                    purpose,
-                    template,
-                    &self.bots.skills_off,
-                );
-            }
-            store
-                .create_for(name, settings, &purpose)
-                .map_err(|error| said(&error))
-        });
+        // The offer the dialog was opened from, with what was changed in it.
+        let edited = self.edited_offer(&purpose, cx);
+        let made = self.make_asked_bot(name, chosen, &purpose, edited.as_ref());
         match made {
             Some(Ok(bot)) => {
-                let mut kickoff = bot_kickoff();
-                kickoff.extend(self.bots.template.map(Template::kickoff));
-                // A bot made for a workspace is told of it instead, which is its setup.
-                let hand_over = self.bots.hand_over.take();
-                if let Some((path, goal)) = &hand_over {
-                    kickoff = self.hand_over_words(path, goal);
-                }
-                self.give_a_mascot(&bot.folder);
-                self.bots.browser = None;
-                self.close_field(window, cx);
-                self.fold_bots(false);
-                self.read_bots();
-                self.enter_workspace(Some(bot.home.clone()));
-                if self.start_home_chat(&bot, Some(&kickoff), window, cx)
-                    && let Some((path, _)) = &hand_over
-                {
-                    self.keep_handed(path, &bot.folder);
-                }
+                self.start_made_bot(&bot, edited.as_ref(), window, cx);
                 self.refresh_side(window, cx);
             }
             Some(Err(error)) => {
@@ -451,9 +418,131 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The bot that the dialog asks for; nothing when no agent is chosen.
+    fn make_asked_bot(
+        &self,
+        name: &str,
+        chosen: Option<Launch>,
+        purpose: &str,
+        edited: Option<&(Bot, u64, BotOffer)>,
+    ) -> Option<Result<Bot, String>> {
+        self.bots.shown().zip(chosen).map(|(store, launch)| {
+            let mut settings = BotSettings {
+                agent: launch.key.unwrap_or_default(),
+                model: self.sidebar.model.map(str::to_owned),
+                directory: None,
+                permissions: self.bots.permissions,
+                project: None,
+                paused: false,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
+                secret_grants: Vec::new(),
+                items_stale: None,
+            };
+            if let Some((proposer, _, offer)) = edited {
+                let own = offered_settings(proposer, offer);
+                settings.notifications = own.notifications;
+                settings.secret_grants = own.secret_grants;
+                // A model that the choices do not have stays, on the agent it was proposed for.
+                if settings.model.is_none() && settings.agent == offer.agent {
+                    settings.model = own.model;
+                }
+            }
+            if let Some(template) = self.bots.template {
+                // What still shows the template's line is kept in English, as the bot's own words are.
+                let purpose = if purpose == tr(template.line) {
+                    ""
+                } else {
+                    purpose
+                };
+                let automations = self.bots.automations.as_ref();
+                return crate::bot_template::make(
+                    store,
+                    automations,
+                    name,
+                    settings,
+                    purpose,
+                    template,
+                    &self.bots.skills_off,
+                );
+            }
+            if let Some((_, _, offer)) = edited {
+                return store
+                    .create_with(name, settings, |name| offer.soul(name))
+                    .map_err(|error| said(&error));
+            }
+            store
+                .create_for(name, settings, purpose)
+                .map_err(|error| said(&error))
+        })
+    }
+
+    /// Show the new bot and start its first chat, which is told of the workspaces that are for it.
+    fn start_made_bot(
+        &mut self,
+        bot: &Bot,
+        edited: Option<&(Bot, u64, BotOffer)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut kickoff = bot_kickoff();
+        kickoff.extend(self.bots.template.map(Template::kickoff));
+        // A bot made for a workspace is told of it instead, which is its setup.
+        let hand_over = self.bots.hand_over.take();
+        if let Some((path, goal)) = &hand_over {
+            kickoff = self.hand_over_words(path, goal);
+        }
+        let offered = edited.and_then(|(_, _, offer)| self.offered_workspaces(offer));
+        if let Some((words, _)) = &offered {
+            kickoff.clone_from(words);
+        }
+        self.give_a_mascot(&bot.folder);
+        self.bots.browser = None;
+        self.close_field(window, cx);
+        self.fold_bots(false);
+        self.read_bots();
+        self.enter_workspace(Some(bot.home.clone()));
+        let started = self.start_home_chat(bot, Some(&kickoff), window, cx);
+        if started && let Some((path, _)) = &hand_over {
+            self.keep_handed(path, &bot.folder);
+        }
+        if let Some((proposer, id, _)) = edited {
+            let mut took = 0;
+            if started && let Some((_, paths)) = offered {
+                took = paths.len();
+                for path in paths {
+                    self.keep_handed(&path, &bot.folder);
+                }
+            }
+            self.offer_was_made(proposer, *id, &bot.folder, took);
+            self.read_cards();
+        }
+    }
+
+    /// The proposer, the number and the offer that the dialog was opened from, as the dialog has it now.
+    fn edited_offer(&self, purpose: &str, cx: &Context<Self>) -> Option<(Bot, u64, BotOffer)> {
+        let edit = self.bots.offer_edit.as_ref()?;
+        let proposer = self.bots.list.iter().find(|b| b.folder == edit.proposer)?;
+        let offers = BotOffers::new(&proposer.home).list().ok()?;
+        let mut offer = offers.into_iter().find(|offer| offer.id == edit.id)?;
+        let [watches, does, reports] = edit
+            .lines
+            .each_ref()
+            .map(|line| line.read(cx).value().trim().to_owned());
+        // A cleared identity keeps the proposed one, which its other lines need.
+        if !purpose.trim().is_empty() {
+            purpose.trim().clone_into(&mut offer.purpose);
+        }
+        offer.watches = watches;
+        offer.does = does;
+        offer.reports = reports;
+        Some((proposer.clone(), edit.id, offer))
+    }
+
     pub(super) fn ask_new_bot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ask(Question::Bot, tr("Name"), window, cx);
         self.bots.hand_over = None;
+        self.bots.offer_edit = None;
         self.sidebar.agent = self
             .bot_launches()
             .first()

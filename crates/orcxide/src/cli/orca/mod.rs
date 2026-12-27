@@ -34,6 +34,8 @@ mod worktree;
 
 pub use browser::workspace_key;
 
+pub use worktree::offered as offered_worktree;
+
 /// One command: what Orca calls it, what it takes, and what does it.
 pub struct Spec {
     /// The words, as `worktree rm`.

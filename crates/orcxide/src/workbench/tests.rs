@@ -13473,3 +13473,82 @@ fn the_tidy_up_stands_among_the_automations_and_what_turns_itself_off_is_said_in
     assert_eq!(shown, 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_proposed_bot_is_edited_before_it_is_made_and_takes_its_workspaces_over(
+    cx: &mut TestAppContext,
+) {
+    use orcxide_core::{BotOffer, BotOffers, OfferedWorktree};
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-offer-edit", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let home = store.get("scout").expect("bot").home;
+    let work = root.join("fix-login");
+    std::fs::create_dir_all(&work).expect("a workspace");
+    let offer = BotOffer {
+        at: 1,
+        chat: status,
+        name: "nit".to_owned(),
+        purpose: "Reviews pull requests.".to_owned(),
+        watches: "The open pull requests.".to_owned(),
+        agent: "claude".to_owned(),
+        worktrees: vec![OfferedWorktree {
+            path: work.clone(),
+            name: "fix-login".to_owned(),
+        }],
+        ..BotOffer::default()
+    };
+    let offers = BotOffers::new(&home);
+    offers.add(offer).expect("offered");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.follow_results(window, cx));
+    });
+    let open = |cx: &mut VisualTestContext| {
+        hover("offer-1", cx);
+        press("offer-edit-1", cx);
+        assert!(cx.debug_bounds("offer-origin").is_some());
+        assert!(cx.debug_bounds("offer-takes-over").is_some());
+    };
+    // Nothing was changed: it closes without a question.
+    open(cx);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("offer-origin").is_none());
+
+    open(cx);
+    let watches = cx.read_entity(&view, |this, _| {
+        this.bots.offer_edit.as_ref().expect("open").lines[0].clone()
+    });
+    cx.update(|window, cx| {
+        watches.update(cx, |line, cx| {
+            line.set_value("The release branch.", window, cx);
+        });
+    });
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("offer-origin").is_none(),
+        "the question is shown"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("offer-origin").is_some(), "kept");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.confirm_field(window, cx));
+    });
+    cx.run_until_parked();
+    let made = store.get("nit").expect("made");
+    let soul = std::fs::read_to_string(made.home.join("SOUL.md")).expect("soul");
+    assert!(soul.contains("- Watches: The release branch."), "{soul}");
+    assert_eq!(
+        store.handed().read().expect("read").get(&work),
+        Some(&made.folder)
+    );
+    let offer = offers.list().expect("read").remove(0);
+    assert_eq!((offer.created, offer.took), (Some(made.folder), 1));
+    let _ = std::fs::remove_dir_all(&root);
+}

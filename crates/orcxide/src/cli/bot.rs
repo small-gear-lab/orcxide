@@ -255,7 +255,8 @@ fn act(
             .map_err(failed),
         ["create", "--offer", ref options @ ..] => {
             let caller = item::Caller::here(bots, here);
-            offer::run(caller.bot.as_ref(), caller.chat, options, out)
+            let resolve = |selector: &str| super::orca::offered_worktree(here, selector);
+            offer::run(caller.bot.as_ref(), caller.chat, options, resolve, out)
         }
         ["create", name, ref options @ ..] => {
             let automations = if options.contains(&"--template") {

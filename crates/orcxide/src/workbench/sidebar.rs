@@ -20,6 +20,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::admission::Review;
+use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::emoji_field::EmojiField;
 use super::listing::{Entry, Head, lineage_key, pruned, unfolded};
@@ -681,6 +682,7 @@ impl Workbench {
 
     pub(super) fn close_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar.field = None;
+        self.bots.offer_edit = None;
         self.sidebar.child_of = None;
         self.sidebar.status_for_new = None;
         self.sidebar.preset = None;
@@ -688,6 +690,29 @@ impl Workbench {
         if !self.focus_templates(window, cx) {
             self.focus_active(window, cx);
         }
+    }
+
+    /// "Cancel" and Escape: an offer that was changed in the dialog is asked about first.
+    pub(super) fn leave_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let changed = self
+            .bots
+            .offer_edit
+            .as_ref()
+            .is_some_and(|edit| edit.opened != self.offer_draft(cx));
+        if !changed {
+            self.close_field(window, cx);
+            return;
+        }
+        let lines = vec![Line::Text(
+            tr("Leaving this form will discard your unsaved changes.").to_owned(),
+        )];
+        let discard = Choice::new("discard-offer", "Discard", true, |this, window, cx| {
+            this.close_field(window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Discard unsaved changes?").to_owned();
+        let confirmation = Confirmation::new(title, lines, vec![discard], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
     }
 
     /// Answer what is asked with what is typed, as the return key does.
