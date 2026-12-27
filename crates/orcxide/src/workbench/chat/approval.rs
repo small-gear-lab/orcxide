@@ -31,26 +31,17 @@ const SHOWN: usize = 8_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::workbench) enum Choice {
     Allow,
-    Always,
     Deny,
 }
 
 impl Choice {
-    /// The keys the prompt takes: its first choice allows once, its second also what is like it, Escape refuses.
+    /// The keys the prompt takes: its first choice allows once, Escape refuses.
     pub(in crate::workbench) const fn keys(self) -> &'static [u8] {
         match self {
             Self::Allow => b"1",
-            Self::Always => b"2",
             Self::Deny => b"\x1b",
         }
     }
-}
-
-/// The second choice of the prompt of Claude Code: what it also allows, and for how long.
-#[derive(Debug, PartialEq, Eq)]
-struct Always {
-    for_session: bool,
-    allows: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -63,7 +54,6 @@ pub(in crate::workbench) struct Approval {
     detail: String,
     /// The plan that is to be approved.
     plan: Option<String>,
-    always: Option<Always>,
     /// The choice is on its way: the request is not shown again.
     answered: bool,
 }
@@ -74,33 +64,6 @@ fn cut(text: &str) -> String {
         kept.push('…');
     }
     kept
-}
-
-/// What the second choice would add, from the suggestions the hook is given. Without any, the second choice of the
-/// prompt is another one.
-fn always(suggestions: &Value) -> Option<Always> {
-    let suggestions = suggestions.as_array().filter(|all| !all.is_empty())?;
-    let mut allows = Vec::new();
-    for suggestion in suggestions {
-        for rule in suggestion["rules"].as_array().into_iter().flatten() {
-            let tool = rule["toolName"].as_str().unwrap_or_default();
-            let with = |content| format!("{tool}({content})");
-            allows.push(
-                rule["ruleContent"]
-                    .as_str()
-                    .map_or_else(|| tool.to_owned(), with),
-            );
-        }
-        allows.extend(suggestion["mode"].as_str().map(str::to_owned));
-        let directories = suggestion["directories"].as_array().into_iter().flatten();
-        allows.extend(directories.filter_map(Value::as_str).map(str::to_owned));
-    }
-    Some(Always {
-        for_session: suggestions
-            .iter()
-            .all(|suggestion| suggestion["destination"] == "session"),
-        allows: cut(&allows.join(", ")),
-    })
 }
 
 pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
@@ -121,7 +84,6 @@ pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
     Some(Approval {
         tool: tool.to_owned(),
         detail: cut(&detail),
-        always: always(&request["permission_suggestions"]).filter(|_| plan.is_none()),
         plan,
         call,
         told,
@@ -222,7 +184,6 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| answer(this, choice, window, cx)))
         };
         let plan = approval.is_some_and(|a| a.plan.is_some());
-        let always = approval.and_then(|a| a.always.as_ref());
         let buttons = div()
             .flex()
             .flex_wrap()
@@ -238,14 +199,6 @@ impl Workbench {
                     None,
                 ))
             })
-            .children(always.map(|always| {
-                let label = if always.for_session {
-                    tr("Allow for this session")
-                } else {
-                    tr("Always allow")
-                };
-                choose("always", label, false, Some(Choice::Always))
-            }))
             .child(choose(
                 "deny",
                 if plan {
@@ -267,15 +220,6 @@ impl Workbench {
             .border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .children(approval.map(|approval| Self::asked_for(approval, cx)))
-            .children(
-                always
-                    .filter(|always| !always.allows.is_empty())
-                    .map(|always| {
-                        div()
-                            .opacity(0.6)
-                            .child(trf("Also allows: {}", &[&always.allows]))
-                    }),
-            )
             .child(buttons)
     }
 
@@ -302,50 +246,33 @@ impl Workbench {
 mod tests {
     use serde_json::json;
 
-    use super::{Always, read};
+    use super::read;
 
-    fn asked(tool: &str, input: &serde_json::Value, more: &serde_json::Value) -> super::Approval {
-        let request =
-            json!({"tool_name": tool, "tool_input": input, "permission_suggestions": more});
+    fn asked(tool: &str, input: &serde_json::Value) -> super::Approval {
+        let request = json!({"tool_name": tool, "tool_input": input});
         read(request.to_string()).expect("a request")
     }
 
     #[test]
-    fn a_command_is_shown_whole_with_what_the_second_choice_allows() {
+    fn a_command_is_shown_whole() {
         let command = format!("npm test && {}", "x".repeat(300));
-        let suggested = json!([{"type": "addRules", "destination": "localSettings",
-            "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}]}]);
-        let approval = asked("Bash", &json!({"command": command}), &suggested);
+        let approval = asked("Bash", &json!({"command": command}));
         assert_eq!(approval.detail, command);
-        let allows = "Bash(npm test:*)".to_owned();
-        assert_eq!(
-            approval.always,
-            Some(Always {
-                for_session: false,
-                allows
-            })
-        );
     }
 
     #[test]
-    fn an_edit_is_shown_as_its_change_and_without_suggestions_there_is_no_second_choice() {
+    fn an_edit_is_shown_as_its_change() {
         let input = json!({"file_path": "a.rs", "old_string": "a", "new_string": "b"});
-        let approval = asked("Edit", &input, &json!([]));
+        let approval = asked("Edit", &input);
         assert_eq!(approval.call.files[0].counts(), (1, 1));
-        assert_eq!(approval.always, None);
-        let session = json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}]);
-        let approval = asked("Edit", &input, &session);
-        assert!(approval.always.is_some_and(|always| always.for_session));
     }
 
     #[test]
     fn a_plan_offers_no_digit_and_a_patch_of_codex_is_read() {
-        let session = json!([{"destination": "session"}]);
-        let approval = asked("ExitPlanMode", &json!({"plan": "1. Do it"}), &session);
+        let approval = asked("ExitPlanMode", &json!({"plan": "1. Do it"}));
         assert_eq!(approval.plan.as_deref(), Some("1. Do it"));
-        assert_eq!(approval.always, None);
         let patch = "*** Begin Patch\n*** Add File: b\n+new\n*** End Patch";
-        let approval = asked("apply_patch", &json!({"command": patch}), &json!(null));
+        let approval = asked("apply_patch", &json!({"command": patch}));
         assert_eq!(approval.call.files.len(), 1);
     }
 }

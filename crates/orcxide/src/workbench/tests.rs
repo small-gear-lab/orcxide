@@ -2728,11 +2728,12 @@ fn a_permission_prompt_is_answered_from_the_chat(cx: &mut TestAppContext) {
     wait_for(&view, "started", cx);
     cx.simulate_keystrokes("ctrl-shift-j");
     cx.run_until_parked();
-    press("always", cx);
+    assert!(cx.debug_bounds("always").is_none());
+    press("allow", cx);
     // What was answered here is not asked again.
     assert!(cx.debug_bounds("permission").is_none());
     cx.simulate_keystrokes("ctrl-shift-j");
-    wait_for(&view, "pressed 2", cx);
+    wait_for(&view, "pressed 1", cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 
