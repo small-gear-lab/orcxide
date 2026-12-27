@@ -14,6 +14,12 @@ use crate::browser::view;
 use crate::browser::{SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
 
+/// Speak to the tab of the workspace that the command is given in.
+fn in_workspace(here: &Path, session: &mut Session) -> Result<(), String> {
+    session.in_workspace(orca::workspace_key(here)?);
+    session.attach()
+}
+
 pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), String> {
     let config = Config::load()?.browser;
     let profile = profile_directory(config.profile.as_deref())?;
@@ -36,6 +42,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
             address(url)
         };
         let mut session = session(&profile, config.program.as_deref())?;
+        in_workspace(here, &mut session)?;
         orca::older::leave_page(here, force, &mut session)?;
         return session.navigate(&url);
     }
@@ -44,7 +51,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         orca::older::stop_browser(here, force, &mut session)?;
         return session.call("Browser.close", &json!({})).map(drop);
     }
-    session.attach()?;
+    in_workspace(here, &mut session)?;
     view::apply(&mut session, &profile)?;
     match *words {
         ["snapshot"] => {

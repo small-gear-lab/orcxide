@@ -32,6 +32,8 @@ mod repo;
 pub(super) mod terminal;
 mod worktree;
 
+pub use browser::workspace_key;
+
 /// One command: what Orca calls it, what it takes, and what does it.
 pub struct Spec {
     /// The words, as `worktree rm`.

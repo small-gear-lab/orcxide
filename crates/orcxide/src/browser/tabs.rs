@@ -1,0 +1,156 @@
+//! Which workspace each tab of the browser is of, as the tabs of Orca are those of a worktree. One browser holds them
+//! all, so that what is signed in to is so in every workspace; the window and the commands of an agent see those of
+//! their own workspace. It is kept in the profile, for both.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use super::BrowserTab;
+
+/// The file of the profile that holds it.
+const KEPT: &str = "orcxide-tabs.json";
+
+/// What a workspace is kept as: its directory, or nothing for the one of no directory.
+pub fn key(workspace: Option<&Path>) -> String {
+    workspace.map_or_else(String::new, |path| path.display().to_string())
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tabs {
+    /// The workspace of each tab, by the number the browser has for it.
+    owners: BTreeMap<String, String>,
+    /// The tab each workspace shows.
+    shown: BTreeMap<String, String>,
+}
+
+impl Tabs {
+    pub fn read(profile: &Path) -> Self {
+        fs::read(profile.join(KEPT))
+            .ok()
+            .and_then(|read| serde_json::from_slice(&read).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn keep(&self, profile: &Path) -> Result<(), String> {
+        let written = serde_json::to_vec(self).map_err(|error| error.to_string())?;
+        fs::write(profile.join(KEPT), written).map_err(|error| error.to_string())
+    }
+
+    /// Forget the tabs that are gone, and give each that a page opened to the workspace of that page. A workspace whose
+    /// directory is gone holds nothing: its tabs are free to be taken.
+    pub fn follow(&mut self, pages: &[BrowserTab]) {
+        self.owners.retain(|id, owner| {
+            pages.iter().any(|page| page.id == *id)
+                && (owner.is_empty() || Path::new(owner).exists())
+        });
+        for page in pages {
+            let opener = page.opener.as_ref();
+            if let Some(owner) = opener.and_then(|opener| self.owners.get(opener)).cloned() {
+                self.owners.entry(page.id.clone()).or_insert(owner);
+            }
+        }
+        let owners = &self.owners;
+        self.shown.retain(|owner, id| owners.get(id) == Some(owner));
+    }
+
+    pub fn owner(&self, id: &str) -> Option<&str> {
+        self.owners.get(id).map(String::as_str)
+    }
+
+    /// Give the tab `id` to `workspace`, unless it is of one already.
+    pub fn take(&mut self, id: &str, workspace: &str) {
+        self.owners
+            .entry(id.to_owned())
+            .or_insert_with(|| workspace.to_owned());
+    }
+
+    /// Give the tab `id` to `workspace`, whatever it was of.
+    pub fn give(&mut self, id: &str, workspace: &str) {
+        self.owners.insert(id.to_owned(), workspace.to_owned());
+    }
+
+    /// Keep that the workspace of the tab `id` shows it.
+    pub fn show(&mut self, id: &str) {
+        if let Some(owner) = self.owners.get(id) {
+            self.shown.insert(owner.clone(), id.to_owned());
+        }
+    }
+
+    /// The tab that `workspace` shows.
+    pub fn shown(&self, workspace: &str) -> Option<&str> {
+        self.shown.get(workspace).map(String::as_str)
+    }
+
+    /// The tabs of `pages` that are of `workspace`, or of none yet.
+    pub fn of<'a>(
+        &'a self,
+        workspace: &'a str,
+        pages: &'a [BrowserTab],
+    ) -> impl Iterator<Item = &'a BrowserTab> {
+        pages
+            .iter()
+            .filter(move |page| self.owner(&page.id).is_none_or(|owner| owner == workspace))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tab(id: &str, opener: Option<&str>) -> BrowserTab {
+        BrowserTab {
+            id: id.to_owned(),
+            title: String::new(),
+            url: String::new(),
+            opener: opener.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn a_tab_is_of_the_workspace_that_took_it_and_so_is_what_it_opens() {
+        let here = std::env::temp_dir().display().to_string();
+        let mut tabs = Tabs::default();
+        tabs.take("a", &here);
+        tabs.take("b", "");
+        // A second does not take it over.
+        tabs.take("a", "");
+        tabs.show("a");
+        let pages = [tab("a", None), tab("b", None), tab("c", Some("a"))];
+        tabs.follow(&pages);
+        assert_eq!(tabs.owner("c"), Some(here.as_str()));
+        assert_eq!(tabs.shown(&here), Some("a"));
+        let of = |workspace: &str| -> Vec<String> {
+            tabs.of(workspace, &pages)
+                .map(|tab| tab.id.clone())
+                .collect()
+        };
+        assert_eq!(of(&here), ["a", "c"]);
+        assert_eq!(of(""), ["b"]);
+        tabs.follow(&pages[1..2]);
+        assert_eq!((tabs.owner("a"), tabs.shown(&here)), (None, None));
+    }
+
+    #[test]
+    fn the_tabs_of_a_removed_workspace_are_free() {
+        let mut tabs = Tabs::default();
+        tabs.take("a", "/nowhere/at/all");
+        tabs.follow(&[tab("a", None)]);
+        assert_eq!(tabs.owner("a"), None);
+    }
+
+    #[test]
+    fn what_was_kept_is_read_again() {
+        let profile = std::env::temp_dir().join(format!("orcxide-tabs-{}", std::process::id()));
+        fs::create_dir_all(&profile).expect("directory");
+        let mut tabs = Tabs::default();
+        tabs.take("a", "");
+        tabs.show("a");
+        tabs.keep(&profile).expect("kept");
+        assert_eq!(Tabs::read(&profile), tabs);
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+}

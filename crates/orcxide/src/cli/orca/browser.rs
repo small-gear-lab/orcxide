@@ -6,16 +6,17 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use serde_json::{Value, json};
 
-use super::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::browser::address::address;
 use crate::browser::owner;
+use crate::browser::tabs;
 use crate::browser::view;
 use crate::browser::{Key, SNAPSHOT, Session, profile_directory, session};
 use crate::config::Config;
@@ -26,7 +27,7 @@ macro_rules! element_command {
             path: $path,
             summary: $summary,
             usage: $usage,
-            flags: "element selector page",
+            flags: "element selector page worktree",
             run: $run,
             ..SPEC
         }
@@ -37,8 +38,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser snapshot",
         summary: "Capture an accessibility snapshot of the active browser tab",
-        usage: "browser snapshot [--page <id>] [--json]",
-        flags: "page",
+        usage: "browser snapshot [--page <id>] [--worktree <selector>] [--json]",
+        flags: "page worktree",
         notes: &["What can be pressed or filled is numbered; [3] is --element @e3."],
         run: snapshot,
         ..SPEC
@@ -46,56 +47,56 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser screenshot",
         summary: "Save a viewport screenshot of the active browser tab and print its path",
-        usage: "browser screenshot [--format <png|jpeg>] [--page <id>] [--json]",
-        flags: "format page",
+        usage: "browser screenshot [--format <png|jpeg>] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "format page worktree",
         run: |call| picture(call, false),
         ..SPEC
     },
     Spec {
         path: "browser full-screenshot",
         summary: "Save a full-page screenshot (beyond viewport) and print its path",
-        usage: "browser full-screenshot [--format <png|jpeg>] [--page <id>] [--json]",
-        flags: "format page",
+        usage: "browser full-screenshot [--format <png|jpeg>] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "format page worktree",
         run: |call| picture(call, true),
         ..SPEC
     },
     Spec {
         path: "browser pdf",
         summary: "Save the active browser tab as a PDF and print its path",
-        usage: "browser pdf [--page <id>] [--json]",
-        flags: "page",
+        usage: "browser pdf [--page <id>] [--worktree <selector>] [--json]",
+        flags: "page worktree",
         run: pdf,
         ..SPEC
     },
     element_command!(
         "browser click",
         "Click a browser element by ref or CSS/XPath selector",
-        "browser click (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser click (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         click
     ),
     element_command!(
         "browser check",
         "Check a checkbox/radio by ref or CSS/XPath selector",
-        "browser check (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser check (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         |call| check(call, true)
     ),
     element_command!(
         "browser uncheck",
         "Uncheck a checkbox/radio by ref or CSS/XPath selector",
-        "browser uncheck (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser uncheck (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         |call| check(call, false)
     ),
     element_command!(
         "browser focus",
         "Focus a browser element by ref or CSS/XPath selector",
-        "browser focus (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser focus (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         |call| simple(call, "e.focus()", "focused", "Focused")
     ),
     Spec {
         path: "browser clear",
         summary: "Clear an input element by ref or CSS/XPath selector",
-        usage: "browser clear (--element <ref|selector> | --selector <css|xpath>) [--force] [--page <id>] [--json]",
-        flags: "element selector page force",
+        usage: "browser clear (--element <ref|selector> | --selector <css|xpath>) [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "element selector page force worktree",
         switches: "force",
         notes: &["A field that holds something is cleared only with --force."],
         run: clear,
@@ -104,20 +105,20 @@ pub const SPECS: &[Spec] = &[
     element_command!(
         "browser select-all",
         "Select all text in an input by ref or CSS/XPath selector",
-        "browser select-all (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser select-all (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         |call| simple(call, "e.focus(); e.select()", "selected", "Selected all in")
     ),
     element_command!(
         "browser hover",
         "Hover over a browser element by ref or CSS/XPath selector",
-        "browser hover (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--json]",
+        "browser hover (--element <ref|selector> | --selector <css|xpath>) [--page <id>] [--worktree <selector>] [--json]",
         hover
     ),
     Spec {
         path: "browser fill",
         summary: "Clear and fill a browser input by ref or CSS/XPath selector",
-        usage: "browser fill (--element <ref|selector> | --selector <css|xpath>) --value <text> [--force] [--page <id>] [--json]",
-        flags: "element selector value page force",
+        usage: "browser fill (--element <ref|selector> | --selector <css|xpath>) --value <text> [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "element selector value page force worktree",
         switches: "force",
         notes: &["Text that the field already holds is replaced only with --force."],
         run: fill,
@@ -126,56 +127,56 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser select",
         summary: "Select a dropdown option by ref or CSS/XPath selector",
-        usage: "browser select (--element <ref|selector> | --selector <css|xpath>) --value <value> [--page <id>] [--json]",
-        flags: "element selector value page",
+        usage: "browser select (--element <ref|selector> | --selector <css|xpath>) --value <value> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "element selector value page worktree",
         run: select,
         ..SPEC
     },
     Spec {
         path: "browser type",
         summary: "Type text at the current browser focus",
-        usage: "browser type --input <text> [--page <id>] [--json]",
-        flags: "input page",
+        usage: "browser type --input <text> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "input page worktree",
         run: type_text,
         ..SPEC
     },
     Spec {
         path: "browser keypress",
         summary: "Press a key (Enter, Tab, Escape, ArrowDown, etc.)",
-        usage: "browser keypress --key <name> [--page <id>] [--json]",
-        flags: "key page",
+        usage: "browser keypress --key <name> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "key page worktree",
         run: keypress,
         ..SPEC
     },
     Spec {
         path: "browser scroll",
         summary: "Scroll the browser viewport",
-        usage: "browser scroll --direction <up|down> [--amount <pixels>] [--page <id>] [--json]",
-        flags: "direction amount page",
+        usage: "browser scroll --direction <up|down> [--amount <pixels>] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "direction amount page worktree",
         run: scroll,
         ..SPEC
     },
     Spec {
         path: "browser drag",
         summary: "Drag from one element to another",
-        usage: "browser drag --from <ref|selector> --to <ref|selector> [--page <id>] [--json]",
-        flags: "from to page",
+        usage: "browser drag --from <ref|selector> --to <ref|selector> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "from to page worktree",
         run: drag,
         ..SPEC
     },
     Spec {
         path: "browser upload",
         summary: "Upload files to a file input",
-        usage: "browser upload (--element <ref|selector> | --selector <css|xpath>) --files <path,...> [--page <id>] [--json]",
-        flags: "element selector files page",
+        usage: "browser upload (--element <ref|selector> | --selector <css|xpath>) --files <path,...> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "element selector files page worktree",
         run: upload,
         ..SPEC
     },
     Spec {
         path: "browser goto",
         summary: "Navigate the active browser tab to a URL",
-        usage: "browser goto --url <url> [--force] [--page <id>] [--json]",
-        flags: "url page force",
+        usage: "browser goto --url <url> [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "url page force worktree",
         switches: "force",
         notes: &["A page with text typed into its fields is left only with --force."],
         run: goto,
@@ -184,8 +185,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser back",
         summary: "Navigate back in browser history",
-        usage: "browser back [--force] [--page <id>] [--json]",
-        flags: "page force",
+        usage: "browser back [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "page force worktree",
         switches: "force",
         notes: &["A page with text typed into its fields is left only with --force."],
         run: back,
@@ -194,8 +195,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser reload",
         summary: "Reload the active browser tab",
-        usage: "browser reload [--force] [--page <id>] [--json]",
-        flags: "page force",
+        usage: "browser reload [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "page force worktree",
         switches: "force",
         notes: &["A page with text typed into its fields is left only with --force."],
         run: reload,
@@ -204,31 +205,32 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser eval",
         summary: "Evaluate JavaScript in the browser page context",
-        usage: "browser eval --expression <js> [--page <id>] [--json]",
-        flags: "expression page",
+        usage: "browser eval --expression <js> [--page <id>] [--worktree <selector>] [--json]",
+        flags: "expression page worktree",
         run: eval,
         ..SPEC
     },
     Spec {
         path: "browser wait",
         summary: "Wait for element, text, URL, load state, JS condition, or timeout",
-        usage: "browser wait [--selector <sel>] [--timeout <ms>] [--text <text>] [--url <pattern>] [--load <state>] [--fn <js>] [--state <hidden|visible>] [--page <id>] [--json]",
-        flags: "selector timeout text url load fn state page",
+        usage: "browser wait [--selector <sel>] [--timeout <ms>] [--text <text>] [--url <pattern>] [--load <state>] [--fn <js>] [--state <hidden|visible>] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "selector timeout text url load fn state page worktree",
         run: wait,
         ..SPEC
     },
     Spec {
         path: "browser tab list",
+        flags: "worktree",
         summary: "List open browser tabs",
-        usage: "browser tab list [--json]",
+        usage: "browser tab list [--worktree <selector>] [--json]",
         run: tab_list,
         ..SPEC
     },
     Spec {
         path: "browser tab show",
         summary: "Show one browser tab by page id",
-        usage: "browser tab show --page <id> [--json]",
-        flags: "page",
+        usage: "browser tab show --page <id> [--worktree <selector>] [--json]",
+        flags: "page worktree",
         run: |call| {
             call.required("page")?;
             tab_show(call)
@@ -238,31 +240,31 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser tab current",
         summary: "Show the current browser tab",
-        usage: "browser tab current [--json]",
+        usage: "browser tab current [--worktree <selector>] [--json]",
         run: tab_show,
         ..SPEC
     },
     Spec {
         path: "browser tab switch",
         summary: "Switch the active browser tab",
-        usage: "browser tab switch (--index <n> | --page <id>) [--json]",
-        flags: "index page",
+        usage: "browser tab switch (--index <n> | --page <id>) [--worktree <selector>] [--json]",
+        flags: "index page worktree",
         run: tab_switch,
         ..SPEC
     },
     Spec {
         path: "browser tab create",
         summary: "Create a new browser tab",
-        usage: "browser tab create [--url <url>] [--json]",
-        flags: "url",
+        usage: "browser tab create [--url <url>] [--worktree <selector>] [--json]",
+        flags: "url worktree",
         run: tab_create,
         ..SPEC
     },
     Spec {
         path: "browser tab close",
         summary: "Close a browser tab",
-        usage: "browser tab close [--index <n>] [--page <id>] --force [--json]",
-        flags: "index page force",
+        usage: "browser tab close [--index <n>] [--page <id>] --force [--worktree <selector>] [--json]",
+        flags: "index page force worktree",
         switches: "force",
         notes: &[
             "The page, its history and what was typed in it are lost, so it is refused without --force.",
@@ -283,12 +285,43 @@ fn places() -> Result<(PathBuf, Option<String>), Failure> {
     Ok((profile, config.program))
 }
 
+/// The workspace whose tabs are spoken to: that of `--worktree`, or else the one the command is given in. None for
+/// `--worktree all`.
+fn workspace(call: &Call) -> Result<Option<String>, Failure> {
+    let directory = match call.optional("worktree") {
+        Some("all") => return Ok(None),
+        Some(selector) => Some(worktree::path_of_user(call.here, selector)?),
+        None => return workspace_key(call.here).map(Some).map_err(failed),
+    };
+    Ok(Some(tabs::key(directory.as_deref())))
+}
+
+/// What the tabs of the workspace that `here` is in are kept as.
+pub fn workspace_key(here: &Path) -> Result<String, String> {
+    let here = here.canonicalize().map_err(|error| error.to_string())?;
+    let projects = crate::cli::repositories()?.list();
+    let worktrees = projects.iter().flat_map(|project| &project.worktrees);
+    let found = worktrees
+        .filter(|worktree| here.starts_with(&worktree.path))
+        .max_by_key(|worktree| worktree.path.as_os_str().len());
+    Ok(tabs::key(found.map(|worktree| worktree.path.as_path())))
+}
+
+/// `session` speaking of the tabs of the workspace of the command.
+fn in_workspace(call: &Call, mut session: Session) -> Result<Session, Failure> {
+    if let Some(workspace) = workspace(call)? {
+        session.in_workspace(workspace);
+    }
+    Ok(session)
+}
+
 /// The running browser, on the tab of `--page` or else the one that is shown.
 fn browser(call: &Call) -> Result<Session, Failure> {
     let (profile, _) = places()?;
-    let mut session = Session::connect(&profile).map_err(|error| {
+    let session = Session::connect(&profile).map_err(|error| {
         failed(error).next("Run `orcxide browser goto --url <url>` to start the browser.")
     })?;
+    let mut session = in_workspace(call, session)?;
     match call.optional("page") {
         Some(page) => session.show(page),
         None => session.attach(),
@@ -709,7 +742,9 @@ fn arrived(session: &mut Session, said: &str) -> Result<Reply, Failure> {
 fn goto(call: &Call) -> Result<Reply, Failure> {
     let url = call.required("url")?;
     let (profile, program) = places()?;
-    let mut session = session(&profile, program.as_deref()).map_err(failed)?;
+    let session = session(&profile, program.as_deref()).map_err(failed)?;
+    let mut session = in_workspace(call, session)?;
+    session.attach().map_err(failed)?;
     if let Some(page) = call.optional("page") {
         session.show(page).map_err(failed)?;
     }
@@ -872,10 +907,15 @@ fn pdf(call: &Call) -> Result<Reply, Failure> {
     ))
 }
 
-/// The tabs, each with its number.
-fn tabs(session: &mut Session) -> Result<Vec<Value>, Failure> {
-    let shown = session.shown();
-    let pages = session.pages().map_err(failed)?;
+/// The tabs of the workspace of the command, each with its number; with `all`, those of every workspace.
+fn tabs_of(session: &mut Session, all: bool) -> Result<Vec<Value>, Failure> {
+    let shown = session.front();
+    let pages = if all {
+        session.pages()
+    } else {
+        session.own_pages()
+    };
+    let pages = pages.map_err(failed)?;
     Ok(pages
         .into_iter()
         .enumerate()
@@ -891,16 +931,16 @@ fn text_of<'a>(tab: &'a Value, name: &str) -> &'a str {
 }
 
 /// The browser without a tab chosen anew: what `--page` names is looked at, not switched to.
-fn running() -> Result<Session, Failure> {
+fn running(call: &Call) -> Result<Session, Failure> {
     let (profile, _) = places()?;
-    Session::connect(&profile).map_err(failed)
+    in_workspace(call, Session::connect(&profile).map_err(failed)?)
 }
 
-fn tab_list(_: &Call) -> Result<Reply, Failure> {
+fn tab_list(call: &Call) -> Result<Reply, Failure> {
     let (profile, _) = places()?;
     // No browser has no tabs.
     let tabs = match Session::connect(&profile) {
-        Ok(mut session) => tabs(&mut session)?,
+        Ok(session) => tabs_of(&mut in_workspace(call, session)?, false)?,
         Err(_) => Vec::new(),
     };
     let mut text = String::new();
@@ -934,7 +974,8 @@ fn chosen(call: &Call, session: &mut Session) -> Result<Value, Failure> {
         })
         .transpose()?;
     let page = call.optional("page");
-    tabs(session)?
+    // A page that is named is found wherever it is.
+    tabs_of(session, page.is_some())?
         .into_iter()
         .find(|tab| match (page, index) {
             (Some(page), _) => tab["browserPageId"] == page,
@@ -948,7 +989,7 @@ fn chosen(call: &Call, session: &mut Session) -> Result<Value, Failure> {
 }
 
 fn tab_show(call: &Call) -> Result<Reply, Failure> {
-    let tab = chosen(call, &mut running()?)?;
+    let tab = chosen(call, &mut running(call)?)?;
     let text = format!(
         "page: {}\ntitle: {}\nurl: {}\nactive: {}",
         text_of(&tab, "browserPageId"),
@@ -963,7 +1004,7 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
     if call.has("index") == call.has("page") {
         return Err(Failure::argument("Pass --index or --page."));
     }
-    let mut session = running()?;
+    let mut session = running(call)?;
     let tab = chosen(call, &mut session)?;
     let id = text_of(&tab, "browserPageId");
     session.show(id).map_err(failed)?;
@@ -975,7 +1016,8 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
 
 fn tab_create(call: &Call) -> Result<Reply, Failure> {
     let (profile, program) = places()?;
-    let mut session = session(&profile, program.as_deref()).map_err(failed)?;
+    let session = session(&profile, program.as_deref()).map_err(failed)?;
+    let mut session = in_workspace(call, session)?;
     session.open_page().map_err(failed)?;
     if let Some(url) = call.optional("url") {
         session.navigate(url).map_err(failed)?;
@@ -997,7 +1039,7 @@ fn keep_tab(call: &Call, tab: &Value) -> Result<(), Failure> {
 }
 
 fn tab_close(call: &Call) -> Result<Reply, Failure> {
-    let mut session = running()?;
+    let mut session = running(call)?;
     let tab = chosen(call, &mut session)?;
     keep_tab(call, &tab)?;
     session

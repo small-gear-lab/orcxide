@@ -112,6 +112,9 @@ impl Workbench {
         if self.view_shown(Item::Browser) && !self.browser.is_made() {
             self.make_browser(window, cx);
         }
+        if self.view_shown(Item::Browser) {
+            self.turn_browser(window, cx);
+        }
         if self.view_shown(Item::Diff) && !self.diff.is_read() {
             self.open_changes(window, cx);
         }

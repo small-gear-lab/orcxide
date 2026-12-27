@@ -37,6 +37,7 @@ use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
 use crate::browser::owner;
+use crate::browser::tabs::{self, Tabs};
 use crate::browser::view::{self, View};
 use crate::browser::viewport::{self, Preset};
 use crate::browser::zoom::{self, Step};
@@ -192,6 +193,10 @@ pub(super) struct Browser {
     pub(super) kept: Option<SavedBrowser>,
     /// The tabs of the browser, in the order they are shown in, and the one that is shown.
     tabs: Vec<BrowserTab>,
+    /// Which workspace each of them is of.
+    owners: Tabs,
+    /// The workspace whose tab the picture is of, or is being asked for.
+    workspace: String,
     pub(super) shown: String,
     pub(super) picking: bool,
     /// The element that was picked, while nothing has been done with it.
@@ -259,6 +264,18 @@ impl Browser {
                 .w(pixels(size.0))
                 .h(pixels(size.1))
         })
+    }
+
+    /// The tabs of `workspace`, in their order.
+    fn tabs_of<'a>(&'a self, workspace: &'a str) -> impl Iterator<Item = &'a BrowserTab> {
+        self.owners.of(workspace, &self.tabs)
+    }
+
+    /// The tab that `workspace` shows.
+    fn front_of<'a>(&'a self, workspace: &'a str) -> Option<&'a BrowserTab> {
+        let front = self.owners.shown(workspace);
+        let mut of = self.tabs_of(workspace);
+        of.find(|tab| Some(tab.id.as_str()) == front)
     }
 
     /// The "Viewport Size" of the tab that is shown.
@@ -350,6 +367,8 @@ struct Fields {
 enum Ask {
     /// Open the pages of before the restart, when the browser does not have pages of its own.
     Restore(SavedBrowser),
+    /// Show the tab of the workspace that has come to the front.
+    Turn,
     Open(String),
     /// Open the page of a link: in a new tab, or in the one shown while that is empty.
     Link(String),
@@ -451,7 +470,23 @@ impl Browser {
         if viewports.iter().all(Option::is_none) {
             viewports.clear();
         }
+        let mut workspaces: Vec<String> = self
+            .tabs
+            .iter()
+            .map(|tab| self.owners.owner(&tab.id).unwrap_or_default().to_owned())
+            .collect();
+        if workspaces.iter().all(String::is_empty) {
+            workspaces.clear();
+        }
+        let in_front = |tab: &BrowserTab| {
+            let owner = self.owners.owner(&tab.id);
+            owner.and_then(|owner| self.owners.shown(owner)) == Some(tab.id.as_str())
+        };
+        let tabs = self.tabs.iter().enumerate();
+        let fronts = tabs.filter(|(_, tab)| in_front(tab)).map(|(at, _)| at);
         Some(SavedBrowser {
+            workspaces,
+            fronts: fronts.collect(),
             viewports,
             pages: self.tabs.iter().map(address).collect(),
             shown: shown.unwrap_or_default(),
@@ -479,6 +514,8 @@ struct Shown {
     size: (u32, u32),
     place: Place,
     tabs: Vec<BrowserTab>,
+    owners: Tabs,
+    workspace: String,
     current: String,
     zoom: u16,
     own_zoom: Option<u16>,
@@ -494,6 +531,8 @@ struct Shown {
 struct At<'a> {
     size: (u32, u32),
     profile: &'a Path,
+    /// The workspace that is shown, whose tabs are spoken to.
+    workspace: &'a str,
     listening: &'a Listening,
     /// The zoom of the sites that have none of their own.
     zoom: u16,
@@ -612,11 +651,18 @@ fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<St
     }
     let mut tabs = Vec::new();
     for (nth, url) in kept.pages.iter().enumerate() {
+        // A layout of before the workspaces had tabs of their own names none: they are of the one shown.
+        let workspace = kept
+            .workspaces
+            .get(nth)
+            .map_or(at.workspace, String::as_str);
+        page.in_workspace(workspace.to_owned());
         if nth > 0 {
             page.open_page()?;
             make_ready(page, at)?;
             at.listening.to(page, at.profile);
         }
+        page.claim(&page.shown())?;
         tabs.push(page.shown());
         let screen = kept.viewports.get(nth).and_then(Option::as_deref);
         if let Some(screen) = screen.and_then(viewport::preset) {
@@ -628,10 +674,20 @@ fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<St
             let _ = page.navigate(url);
         }
     }
-    if let Some(shown) = tabs.get(kept.shown) {
-        page.show(shown)?;
-        make_ready(page, at)?;
+    // Each workspace shows the tab it did, and the one in front of all comes last.
+    for &nth in kept.fronts.iter().chain([&kept.shown]) {
+        if let Some(shown) = tabs.get(nth) {
+            let workspace = kept
+                .workspaces
+                .get(nth)
+                .map_or(at.workspace, String::as_str);
+            page.in_workspace(workspace.to_owned());
+            page.show(shown)?;
+        }
     }
+    page.in_workspace(at.workspace.to_owned());
+    page.attach()?;
+    make_ready(page, at)?;
     Ok(tabs)
 }
 
@@ -639,8 +695,8 @@ fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<St
 fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Result<bool, String> {
     let moved = matches!(ask, Ask::Scroll { .. } | Ask::Key(_) | Ask::Insert(_));
     match ask {
-        // Done before the others, when it is asked.
-        Ask::Restore(_) => {}
+        // Done before the others, when it is asked; turning to another workspace is what every ask begins with.
+        Ask::Restore(_) | Ask::Turn => {}
         // A load that is given up, as when a page is not left after all, is no error, as in Orca.
         Ask::Open(url) => match page.navigate(&url) {
             Err(problem) if problem.ends_with("net::ERR_ABORTED") => {}
@@ -732,6 +788,36 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
     Ok(moved)
 }
 
+/// The page may have opened a tab, which is then the one to look at, or closed its own. Gives the tabs as they are.
+fn turned_by_the_page(
+    page: &mut Session,
+    before: &[BrowserTab],
+    at: &At<'_>,
+) -> Result<Vec<BrowserTab>, String> {
+    let tabs = page.pages()?;
+    let shown = page.shown();
+    let opened = tabs.iter().find(|tab| {
+        tab.opener.as_deref() == Some(&shown) && before.iter().all(|old| old.id != tab.id)
+    });
+    let closed = tabs.iter().all(|tab| tab.id != shown);
+    let to = opened.map(|tab| tab.id.clone()).or_else(|| {
+        let from = before.iter().find(|tab| tab.id == shown)?.opener.clone()?;
+        (closed && tabs.iter().any(|tab| tab.id == from)).then_some(from)
+    });
+    if let Some(to) = &to {
+        page.show(to)?;
+    } else if closed {
+        page.attach()?;
+    }
+    if to.is_none() && !closed {
+        return Ok(tabs);
+    }
+    make_ready(page, at)?;
+    at.listening.to(page, at.profile);
+    page.wait_for_the_page()?;
+    page.pages()
+}
+
 /// Do what is asked, in order, and give a picture of the page after it.
 fn ask(
     asked: Vec<Ask>,
@@ -743,16 +829,16 @@ fn ask(
     let starts = |ask: &Ask| {
         matches!(
             ask,
-            Ask::Restore(_) | Ask::Open(_) | Ask::Link(_) | Ask::NewTab
+            Ask::Restore(_) | Ask::Turn | Ask::Open(_) | Ask::Link(_) | Ask::NewTab
         )
     };
     let mut page: Session = if asked.iter().any(starts) {
         session(at.profile, program)?
     } else {
-        let mut page = Session::connect(at.profile)?;
-        page.attach()?;
-        page
+        Session::connect(at.profile)?
     };
+    page.in_workspace(at.workspace.to_owned());
+    page.attach()?;
     page.wait_behind(at.listening.open.clone());
     // A page held by a dialog that nothing listened to answers nothing else.
     let reloading = asked.first() == Some(&Ask::Reload);
@@ -778,28 +864,7 @@ fn ask(
     if moved {
         page.settle()?;
     }
-    // The page may have opened a tab, which is then the one to look at, or closed its own.
-    let mut tabs = page.pages()?;
-    let shown = page.shown();
-    let opened = tabs.iter().find(|tab| {
-        tab.opener.as_deref() == Some(&shown) && before.iter().all(|old| old.id != tab.id)
-    });
-    let closed = tabs.iter().all(|tab| tab.id != shown);
-    let to = opened.map(|tab| tab.id.clone()).or_else(|| {
-        let from = before.iter().find(|tab| tab.id == shown)?.opener.clone()?;
-        (closed && tabs.iter().any(|tab| tab.id == from)).then_some(from)
-    });
-    if let Some(to) = &to {
-        page.show(to)?;
-    } else if closed {
-        page.attach()?;
-    }
-    if to.is_some() || closed {
-        make_ready(&mut page, at)?;
-        at.listening.to(&mut page, at.profile);
-        page.wait_for_the_page()?;
-        tabs = page.pages()?;
-    }
+    let mut tabs = turned_by_the_page(&mut page, &before, at)?;
     // The browser lists its tabs in no order that means anything.
     tabs.sort_by_key(|tab| {
         let at = order.iter().position(|id| *id == tab.id);
@@ -839,6 +904,12 @@ fn ask(
         viewports,
         display,
         place: page.place()?,
+        owners: {
+            let mut owners = Tabs::read(at.profile);
+            owners.follow(&tabs);
+            owners
+        },
+        workspace: at.workspace.to_owned(),
         current: page.shown(),
         tabs,
     })
@@ -1137,6 +1208,35 @@ impl Workbench {
         Some(shown)
     }
 
+    /// Have the view show the tab of the workspace that is shown, when it showed that of another.
+    pub(super) fn turn_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let workspace = tabs::key(self.workspace().path.as_deref());
+        if self.browser.workspace == workspace {
+            return;
+        }
+        self.browser.workspace = workspace;
+        // Nothing has been asked of the browser: showing the view does not start it.
+        if self.browser.tabs.is_empty() && !self.browser.busy {
+            return;
+        }
+        // What was asked and what is seen is of the other workspace.
+        // The pages of before the restart are still to be brought back.
+        self.browser
+            .waiting
+            .retain(|ask| matches!(ask, Ask::Restore(_)));
+        self.browser.picture = None;
+        self.browser.place = Place::default();
+        self.browser.grabbed = None;
+        self.browser.annotations.card = None;
+        self.browser.find = Find::default();
+        if let Some(fields) = &self.browser.fields {
+            fields
+                .address
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.browse(Ask::Turn, window, cx);
+    }
+
     /// Ask something of the page, after what was asked before.
     fn browse(&mut self, what: Ask, window: &Window, cx: &mut Context<Self>) {
         // The marks of a search are taken away before another tab is turned to.
@@ -1187,6 +1287,8 @@ impl Workbench {
         let listening = self.browser.listening.clone();
         let usual = zoom::preset(config.default_zoom);
         let viewports = self.browser.viewports.clone();
+        let workspace = tabs::key(self.workspace().path.as_deref());
+        self.browser.workspace.clone_from(&workspace);
         let scheme = window_scheme(cx);
         let doing = cx.background_spawn(async move {
             let mut came = Came::default();
@@ -1194,6 +1296,7 @@ impl Workbench {
                 let at = At {
                     size,
                     profile: &profile,
+                    workspace: &workspace,
                     listening: &listening,
                     zoom: usual,
                     home: &config.home_page,
@@ -1214,46 +1317,7 @@ impl Workbench {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
                 match done {
-                    Ok(shown) => {
-                        this.browser.kept = None;
-                        this.browser.picture = Some((shown.picture, shown.size));
-                        this.browser.look_at(&shown.current, &shown.viewports);
-                        this.browser.zoom = shown.zoom;
-                        this.browser.own_zoom = shown.own_zoom;
-                        this.browser.fixed = shown.fixed;
-                        this.browser.viewports = shown.viewports;
-                        this.browser.display = shown.display;
-                        if this.browser.find.open && shown.found.is_some() {
-                            this.browser.find.found = shown.found;
-                        }
-                        this.browser.tabs = in_order(&this.browser.tabs, shown.tabs);
-                        let other = this.browser.shown != shown.current;
-                        let left = std::mem::replace(&mut this.browser.shown, shown.current);
-                        if other {
-                            this.notices.saw(left);
-                        }
-                        let title = this
-                            .browser
-                            .tabs
-                            .iter()
-                            .find(|tab| tab.id == this.browser.shown);
-                        let title = title.map_or_else(String::new, |tab| tab.title.clone());
-                        this.visited(&shown.place.url, &title, cx);
-                        this.show_place(shown.place, other, window, cx);
-                        if let Some(under) = shown.menu {
-                            this.show_page_menu(under, cx);
-                        }
-                        if let Some(image) = shown.image {
-                            this.copy_page_image(image, cx);
-                        }
-                        if let Some((element, picture)) = shown.picked {
-                            if this.browser.annotations.on {
-                                this.open_card(element, None, window, cx);
-                            } else {
-                                this.browser.grabbed = Some(Grabbed::new(element, picture));
-                            }
-                        }
-                    }
+                    Ok(shown) => this.take_shown(shown, window, cx),
                     Err(problem) => {
                         // What was asked after it was asked of a page that is not as was seen.
                         this.browser.waiting.clear();
@@ -1265,6 +1329,53 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Show what the page is after what was asked of it.
+    fn take_shown(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
+        self.browser.kept = None;
+        self.browser.tabs = in_order(&self.browser.tabs, shown.tabs);
+        self.browser.owners = shown.owners;
+        // The workspace was left while its page was looked at: the next ask shows that of the other.
+        if shown.workspace != self.browser.workspace {
+            return;
+        }
+        self.browser.picture = Some((shown.picture, shown.size));
+        self.browser.look_at(&shown.current, &shown.viewports);
+        self.browser.zoom = shown.zoom;
+        self.browser.own_zoom = shown.own_zoom;
+        self.browser.fixed = shown.fixed;
+        self.browser.viewports = shown.viewports;
+        self.browser.display = shown.display;
+        if self.browser.find.open && shown.found.is_some() {
+            self.browser.find.found = shown.found;
+        }
+        let other = self.browser.shown != shown.current;
+        let left = std::mem::replace(&mut self.browser.shown, shown.current);
+        if other {
+            self.notices.saw(left);
+        }
+        let title = self
+            .browser
+            .tabs
+            .iter()
+            .find(|tab| tab.id == self.browser.shown);
+        let title = title.map_or_else(String::new, |tab| tab.title.clone());
+        self.visited(&shown.place.url, &title, cx);
+        self.show_place(shown.place, other, window, cx);
+        if let Some(under) = shown.menu {
+            self.show_page_menu(under, cx);
+        }
+        if let Some(image) = shown.image {
+            self.copy_page_image(image, cx);
+        }
+        if let Some((element, picture)) = shown.picked {
+            if self.browser.annotations.on {
+                self.open_card(element, None, window, cx);
+            } else {
+                self.browser.grabbed = Some(Grabbed::new(element, picture));
+            }
+        }
     }
 
     /// The address field follows the page: it is written when the page has moved or another tab is shown, not while
@@ -1296,8 +1407,8 @@ impl Workbench {
 
     /// What the tab of the browser is called: the page that is shown.
     pub(super) fn browser_title(&self) -> SharedString {
-        let mut tabs = self.browser.tabs.iter();
-        let shown = tabs.find(|tab| tab.id == self.browser.shown);
+        let workspace = tabs::key(self.workspace().path.as_deref());
+        let shown = self.browser.front_of(&workspace);
         shown.map_or_else(|| tr("Browser").into(), |tab| tab_title(tab).into())
     }
 
@@ -1370,7 +1481,11 @@ impl Workbench {
     /// Open an empty tab, with the keyboard in the address.
     /// Show the browser with a page more; the first one comes with showing it.
     pub(super) fn open_browser_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let had = self.browser.fields.is_some();
+        // A workspace without a tab gets its first by being turned to.
+        let workspace = tabs::key(self.workspace().path.as_deref());
+        let had = self.browser.fields.is_some()
+            && (self.browser.workspace == workspace
+                || self.browser.tabs_of(&workspace).next().is_some());
         if self.overlay != Some(Overlay::Browser) {
             self.toggle_browser(window, cx);
         }
@@ -1411,7 +1526,7 @@ impl Workbench {
     }
 
     fn close_browser_tab(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
-        let tabs = &self.browser.tabs;
+        let tabs: Vec<&BrowserTab> = self.browser.tabs_of(&self.browser.workspace).collect();
         let next = tabs.iter().position(|tab| tab.id == id).and_then(|at| {
             let beside = tabs.get(at + 1).or_else(|| tabs.get(at.checked_sub(1)?));
             beside.map(|tab| tab.id.clone())
@@ -1421,7 +1536,8 @@ impl Workbench {
 
     /// The row of the tabs, and the button that opens one.
     fn browser_tabs(&self, cx: &Context<Self>) -> Div {
-        let tabs = self.browser.tabs.iter().enumerate().map(|(at, tab)| {
+        let own = self.browser.tabs_of(&self.browser.workspace);
+        let tabs = own.enumerate().map(|(at, tab)| {
             let (show, close) = (tab.id.clone(), tab.id.clone());
             div()
                 .id(("browser-tab", at))
@@ -1937,6 +2053,7 @@ mod tests {
         let at = At {
             size: (900, 600),
             profile: &profile,
+            workspace: "",
             listening: &listening,
             zoom: 100,
             home: "",
@@ -1980,6 +2097,7 @@ mod tests {
         let at = At {
             size: (900, 600),
             profile: &profile,
+            workspace: "",
             listening: &listening,
             zoom: 100,
             home: "",
@@ -2024,6 +2142,7 @@ mod tests {
         let at = At {
             size: (900, 600),
             profile: &profile,
+            workspace: "",
             listening: &listening,
             zoom: 100,
             home: "",

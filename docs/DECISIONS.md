@@ -321,9 +321,12 @@ Ctrl+V inserts the clipboard of the desktop, Ctrl+T and Ctrl+W open and close a 
 written in the field over the page. Dragging selects, and Ctrl+C and Ctrl+X put what is selected on the clipboard of
 the desktop, by the script of Orca, run in the page.
 
-The tabs of the view are the tabs of the browser: one list for a profile, not one for each workspace as in Orca. The
-one shown is noted in the profile directory, and `orcxide browser` speaks to it. A tab that the shown page opens is
-shown; closing the last tab leaves an empty one, as the browser would end without any.
+The tabs of the view are tabs of the browser, and each is of a workspace, as in Orca: the view and `orcxide browser`
+see those of their own workspace, a tab that a page opens is of the workspace of that page, and closing the last tab of
+a workspace leaves it an empty one. One browser holds them all, so that what is signed in to is so everywhere. Which
+is whose is kept in `orcxide-tabs.json` of the profile and, for a restart, with the pages in the layout; the tabs of a
+workspace whose directory is gone are taken by the one that looks next. A command takes the workspace it is given in,
+or `--worktree <selector>`; `tab list --worktree all` lists the tabs of all of them.
 
 `alert()`, `confirm()`, `prompt()` and the question before a page is left are shown over the picture (Enter accepts,
 Escape refuses). Only a connection that listened when such a dialog opened can answer it, so each tab that is looked
@@ -1063,7 +1066,7 @@ what they show: their processes are stopped and their output is gone.
 
 `orcxide browser` has Orca's commands for the page: navigating, the snapshot and the actions on its elements, waiting,
 pictures, PDF and tabs. They drive the Chromium of orcxide, over the DevTools port that it opens on the loopback address
-as before: there is one browser, not one for each worktree, so `--worktree` is not taken. The refs of the snapshot are
+as before: there is one browser, whose tabs are each of a worktree (see "Browser view"). The refs of the snapshot are
 its numbers: `[3]` is `@e3`. Pictures go into the runtime directory, which only the user can read.
 
 Missing: Orca's `open-url`, `browser exec`, cookies, storage, profiles, network, console and viewport commands, the

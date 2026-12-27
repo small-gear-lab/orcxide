@@ -117,6 +117,12 @@ pub struct SavedBrowser {
     /// The "Viewport Size" of each page; none for the pages of a file that says none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub viewports: Vec<Option<String>>,
+    /// The directory of the workspace of each page, nothing for the one without; none for a file that says none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspaces: Vec<String>,
+    /// The places of the pages that their workspaces showed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fronts: Vec<usize>,
 }
 
 /// Tab groups that stand side by side.

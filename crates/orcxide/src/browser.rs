@@ -28,6 +28,7 @@ pub mod history;
 pub mod links;
 pub mod owner;
 pub mod profile;
+pub mod tabs;
 pub mod view;
 pub mod viewport;
 pub mod zoom;
@@ -104,6 +105,8 @@ pub struct Session {
     profile: PathBuf,
     /// The page that is spoken to, once one is attached.
     page: Option<String>,
+    /// The workspace whose tabs are spoken to; none for a connection that is of no workspace.
+    workspace: Option<String>,
     /// How many dialogs are open: while one is, a page answers nothing, however long it takes a person.
     open: Arc<AtomicUsize>,
 }
@@ -126,8 +129,36 @@ impl Session {
             last: 0,
             profile: profile.to_owned(),
             page: None,
+            workspace: None,
             open: Arc::default(),
         })
+    }
+
+    /// Speak of the tabs of `workspace` from here on: what is opened is its own, and of the others none is shown
+    /// without being asked for.
+    pub fn in_workspace(&mut self, workspace: String) {
+        self.workspace = Some(workspace);
+    }
+
+    /// Give the tab `id` to the workspace of this connection, whatever it was of: it is one that is brought back.
+    pub fn claim(&self, id: &str) -> Result<(), String> {
+        let Some(workspace) = &self.workspace else {
+            return Ok(());
+        };
+        let mut kept = tabs::Tabs::read(&self.profile);
+        kept.give(id, workspace);
+        kept.keep(&self.profile)
+    }
+
+    /// The tabs of the workspace this connection is of; all of them without one.
+    pub fn own_pages(&mut self) -> Result<Vec<BrowserTab>, String> {
+        let pages = self.pages()?;
+        let Some(workspace) = &self.workspace else {
+            return Ok(pages);
+        };
+        let mut kept = tabs::Tabs::read(&self.profile);
+        kept.follow(&pages);
+        Ok(kept.of(workspace, &pages).cloned().collect())
     }
 
     /// Wait for the answers of the page as long as one of the `open` dialogs may hold it.
@@ -219,21 +250,39 @@ impl Session {
             .collect())
     }
 
-    /// Speak to the page that is shown from here on: the first one when none has been chosen or it is gone.
+    /// Speak to the page that is shown from here on: the first one when none has been chosen or it is gone. In a
+    /// workspace, the one it showed last, another of its own, or an empty one.
     pub fn attach(&mut self) -> Result<(), String> {
         let pages = self.pages()?;
-        let shown = fs::read_to_string(self.profile.join(SHOWN)).unwrap_or_default();
-        let found = pages
-            .iter()
-            .find(|page| page.id == shown)
-            .or_else(|| pages.first());
+        let shown = self.shown();
+        let found = if let Some(workspace) = &self.workspace {
+            let mut kept = tabs::Tabs::read(&self.profile);
+            kept.follow(&pages);
+            kept.keep(&self.profile)?;
+            let own: Vec<&BrowserTab> = kept.of(workspace, &pages).collect();
+            let of = |id: Option<&str>| own.iter().find(|page| Some(page.id.as_str()) == id);
+            let found = of(kept.shown(workspace))
+                .or_else(|| of(Some(&shown)))
+                .or_else(|| own.first());
+            found.map(|page| page.id.clone())
+        } else {
+            let found = pages.iter().find(|page| page.id == shown);
+            found.or_else(|| pages.first()).map(|page| page.id.clone())
+        };
         match found {
-            Some(page) => {
-                let id = page.id.clone();
-                self.show(&id)
-            }
+            Some(id) => self.show(&id),
             None => self.open_page(),
         }
+    }
+
+    /// The tab that the workspace of this connection shows; without one, the page shown last.
+    pub fn front(&self) -> String {
+        let workspace = self.workspace.as_deref();
+        let kept = workspace.map(|workspace| {
+            let kept = tabs::Tabs::read(&self.profile);
+            kept.shown(workspace).map(str::to_owned)
+        });
+        kept.flatten().unwrap_or_else(|| self.shown())
     }
 
     /// Speak to the page `id` from here on, and remember it as the one that is shown.
@@ -244,6 +293,12 @@ impl Session {
             &json!({ "targetId": id, "flatten": true }),
         )?;
         self.page = attached["sessionId"].as_str().map(str::to_owned);
+        if let Some(workspace) = &self.workspace {
+            let mut kept = tabs::Tabs::read(&self.profile);
+            kept.take(id, workspace);
+            kept.show(id);
+            kept.keep(&self.profile)?;
+        }
         fs::write(self.profile.join(SHOWN), id).map_err(|error| error.to_string())
     }
 
@@ -261,8 +316,8 @@ impl Session {
 
     /// Close the tab `id`. When it is the one shown, `next` is shown instead, or another, or an empty one.
     pub fn close_page(&mut self, id: &str, next: Option<&str>) -> Result<(), String> {
-        // Without any tab the browser ends.
-        if self.pages()?.iter().all(|page| page.id == id) {
+        // Without any tab the browser ends, and a workspace keeps one as the window shows one.
+        if self.own_pages()?.iter().all(|page| page.id == id) {
             self.open_page()?;
         }
         let shown = self.shown();
@@ -279,7 +334,15 @@ impl Session {
             }
             std::thread::sleep(Duration::from_millis(50));
         };
-        let here = |wanted: &str| pages.iter().any(|page| page.id == wanted);
+        let own = match &self.workspace {
+            Some(workspace) => {
+                let mut kept = tabs::Tabs::read(&self.profile);
+                kept.follow(&pages);
+                kept.of(workspace, &pages).cloned().collect()
+            }
+            None => pages,
+        };
+        let here = |wanted: &str| own.iter().any(|page| page.id == wanted);
         let to = [Some(shown.as_str()), next]
             .into_iter()
             .flatten()
@@ -890,6 +953,49 @@ pub mod tests {
                 "Target.closeTarget"
             ]
         );
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn a_workspace_is_shown_its_own_tabs_and_gets_one_when_it_has_none() {
+        let page = |id: &str| json!({ "targetId": id, "type": "page", "title": "", "url": "" });
+        let targets = |ids: &[&str]| json!({ "targetInfos": ids.iter().map(|id| page(id)).collect::<Vec<_>>() });
+        let attached = json!({ "sessionId": "s" });
+        let (profile, browser) = stand_in(
+            "workspaces",
+            vec![
+                // The first workspace takes the tab there is.
+                targets(&["first"]),
+                attached.clone(),
+                // The second does not take it over: it gets one of its own.
+                targets(&["first"]),
+                json!({ "targetId": "second" }),
+                attached.clone(),
+                // And the first is shown its own again.
+                targets(&["first", "second"]),
+                attached,
+                targets(&["first", "second"]),
+            ],
+        );
+        let here = std::env::temp_dir().display().to_string();
+        let mut session = Session::connect(&profile).expect("connect");
+        session.in_workspace(String::new());
+        session.attach().expect("first");
+        assert_eq!(session.front(), "first");
+        session.in_workspace(here);
+        session.attach().expect("second");
+        assert_eq!(session.front(), "second");
+        session.in_workspace(String::new());
+        session.attach().expect("back");
+        assert_eq!(session.front(), "first");
+        let own: Vec<String> = session
+            .own_pages()
+            .expect("pages")
+            .into_iter()
+            .map(|tab| tab.id)
+            .collect();
+        assert_eq!(own, ["first"]);
+        browser.join().expect("the stand-in");
         fs::remove_dir_all(&profile).expect("remove");
     }
 
