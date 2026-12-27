@@ -4558,5 +4558,19 @@
   "The agent gave its conversation an id that cannot be kept.": "代理为对话提供的 ID 无法保存。",
   "New": "新消息",
   "Mark new messages": "标记新消息",
-  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "返回聊天时标记新消息的起始位置。如果你之前在最新消息处，则滚动到标记。"
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "返回聊天时标记新消息的起始位置。如果你之前在最新消息处，则滚动到标记。",
+  "Invalid schedule": "无效的计划",
+  "{}s at {}": "每{} {}",
+  "Runs on events": "按事件运行",
+  "Next run": "下次运行",
+  "Search agents...": "搜索代理…",
+  "No agents match your search.": "没有匹配搜索的代理。",
+  "Unknown project": "未知项目",
+  "{} {}": "{} {}",
+  "Sunday": "星期日",
+  "Tuesday": "星期二",
+  "Wednesday": "星期三",
+  "Thursday": "星期四",
+  "Friday": "星期五",
+  "Saturday": "星期六"
 }

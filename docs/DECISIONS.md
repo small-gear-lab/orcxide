@@ -4098,3 +4098,11 @@ ends between the paste and the Enter gets no Enter.
 - What remains: what the agent had not yet read when it died stays in the input of the terminal, and the next program
   reads it. Nothing tells which process of the job reads, so a program that the agent starts in its own job to ask
   something (an editor) is typed into as the agent would be.
+
+## Automations: the list as Orca's (#643)
+
+The page has Orca's two tabs, "Automations" and "Runs", one reload button and "New Automation". The list has Orca's
+"Filters" menu (status, last run, agent, with a search among the agents) with a chip for each that narrows it, and its
+columns: name with the schedule in words, project, next run, last run. A missed run counts as skipped there, not as
+failed, as in Orca. The agent is named after the schedule, where Orca shows its logo, which orcxide does not carry. A
+press on a row opens its runs; Orca's page of one automation, with its prompt and health, is not built.

@@ -9,17 +9,20 @@
 //! The automations, as `orcxide automation` keeps them: what is due when, and how the last run ended.
 
 mod editor;
+mod filters;
 mod listing;
 mod runs;
+mod table;
 #[cfg(test)]
 mod tests;
+mod words;
 
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu};
+use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use jiff::Timestamp;
@@ -30,7 +33,7 @@ use super::page::nothing;
 use super::sidebar_menu::entry;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
-use crate::automations::{Automation, Outcome, Run, Store};
+use crate::automations::{Automation, Run, Store};
 use crate::cli::automation::run as command;
 use crate::i18n::{tr, trf};
 
@@ -42,6 +45,9 @@ pub(super) struct Automations {
     /// The runs of one of them, shown in place of the list.
     shown: Option<runs::Shown>,
     filter: listing::Filter,
+    /// The section of the filter menu that is open, and what its agents are sought by.
+    filtering: Option<filters::Section>,
+    agent_search: Option<(Entity<InputState>, Subscription)>,
     sort: Option<listing::Sort>,
     search: Option<(Entity<InputState>, Subscription)>,
     /// That of the list of all runs.
@@ -49,16 +55,6 @@ pub(super) struct Automations {
     run_status: runs::Which,
     /// The editor of one, shown in place of the list.
     form: Option<editor::Form>,
-}
-
-const fn ended(outcome: &Outcome) -> &'static str {
-    match outcome {
-        Outcome::Started(_) => "started",
-        Outcome::Skipped => "skipped",
-        Outcome::Failed(_) => "failed",
-        Outcome::Missed => "missed",
-        Outcome::Asked => "asked",
-    }
 }
 
 fn read(store: Option<&Store>) -> Result<Vec<(Automation, Option<Run>)>, String> {
@@ -130,6 +126,7 @@ impl Workbench {
             if self.automations.search.is_none() {
                 self.automations.search = Some(field(tr("Search automations"), window, cx));
                 self.automations.run_search = Some(field(tr("Search runs…"), window, cx));
+                self.automations.agent_search = Some(field(tr("Search agents..."), window, cx));
             }
         }
     }
@@ -234,117 +231,57 @@ impl Workbench {
         .detach();
     }
 
-    /// The search field, the choices of the filters and the headings that order the list.
-    fn automations_toolbar(&self, cx: &Context<Self>) -> Div {
-        let filter = &self.automations.filter;
-        let chip = |id: &'static str, label: &'static str, on: bool| {
-            button(id, tr(label), on, cx).debug_selector(move || id.to_owned())
+    /// The tabs of the page, the reload button and the way to a new one.
+    fn automations_heading(&self, cx: &Context<Self>) -> Div {
+        let runs = self.automations.shown.is_some();
+        let tab = |id: &'static str, label: String, current: bool| {
+            button(id, label, current, cx)
+                .debug_selector(move || id.to_owned())
+                .font_weight(FontWeight::SEMIBOLD)
         };
-        let statuses = listing::Status::ALL.map(|(status, id, label)| {
-            chip(id, label, filter.status == status).on_click(cx.listener(move |this, _, _, cx| {
-                this.automations.filter.status = status;
-                cx.notify();
-            }))
-        });
-        let lasts = listing::LastRun::ALL.map(|(last_run, id, label)| {
-            chip(id, label, filter.last_run == last_run).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    this.automations.filter.last_run = last_run;
-                    cx.notify();
-                },
-            ))
-        });
-        let mut agents: Vec<&str> = self
-            .automations
-            .list
-            .iter()
-            .map(|(a, _)| a.agent.as_str())
-            .collect();
-        agents.sort_unstable();
-        agents.dedup();
-        // One agent alone is nothing to choose between.
-        let choose = agents.len() > 1 || !filter.agents.is_empty();
-        let agents = agents.into_iter().filter(|_| choose).enumerate();
-        let agents = agents.map(|(at, agent)| {
-            let on = filter.agents.iter().any(|one| one == agent);
-            let chosen = agent.to_owned();
-            button(("agent-filter", at), agent.to_owned(), on, cx).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    let agents = &mut this.automations.filter.agents;
-                    if agents.contains(&chosen) {
-                        agents.retain(|one| *one != chosen);
-                    } else {
-                        agents.push(chosen.clone());
-                    }
-                    cx.notify();
-                },
-            ))
-        });
-        let label = |text: &'static str| {
-            div()
-                .text_color(cx.theme().muted_foreground)
-                .child(tr(text))
-        };
-        let clear = filter.narrows().then(|| {
-            chip("clear-filters", "Clear filters", false).on_click(cx.listener(|this, _, _, cx| {
-                this.automations.filter = listing::Filter::default();
-                cx.notify();
-            }))
-        });
-        let too_long = self.automation_query(cx).len() > listing::QUERY;
+        let listed = format!("{} {}", tr("Automations"), self.automations.list.len());
         div()
             .flex()
             .flex_none()
-            .flex_wrap()
             .items_center()
             .gap_2()
-            .children(self.automation_search())
-            .children(too_long.then(|| label("Search text is too long — list is unfiltered")))
-            .child(label("Status"))
-            .children(statuses)
-            .child(label("Last run"))
-            .children(lasts)
-            .children(agents)
-            .children(clear)
-            .children(self.sort_headings(cx))
-    }
-
-    fn sort_headings(&self, cx: &Context<Self>) -> [Stateful<Div>; 2] {
-        [
-            ("sort-name", "Name", listing::Column::Name),
-            ("sort-last-run", "Last run", listing::Column::LastRun),
-        ]
-        .map(|(id, label, column)| {
-            let sort = self.automations.sort.filter(|sort| sort.column == column);
-            let arrow = sort.map_or("", |sort| {
-                if sort.descending {
-                    " \u{2193}"
-                } else {
-                    " \u{2191}"
-                }
-            });
-            let text = format!("{}{arrow}", tr(label));
-            button(id, text, sort.is_some(), cx)
-                .debug_selector(move || id.to_owned())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let sort = listing::sorted(this.automations.sort, column);
-                    this.automations.sort = Some(sort);
+            .pb_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                tab("automations-tab", listed, !runs).on_click(cx.listener(|this, _, _, cx| {
+                    this.automations.shown = None;
+                    this.read_automations();
                     cx.notify();
-                }))
-        })
-    }
-
-    /// The buttons above the list.
-    fn automations_actions(&self, cx: &Context<Self>) -> Div {
-        div()
-            .flex()
-            .flex_none()
-            .gap_2()
+                })),
+            )
             .child(
                 div()
                     .relative()
                     .child(
-                        button("add-automation", tr("New Automation"), false, cx)
+                        tab("all-runs", tr("Runs").to_owned(), runs)
+                            .on_click(cx.listener(|this, _, _, cx| this.show_runs(None, None, cx))),
+                    )
+                    .child(self.tour_anchor(TourTarget::AutomationRuns)),
+            )
+            .child(div().flex_1())
+            .child(
+                Button::new("refresh-automations")
+                    .debug_selector(|| "refresh-automations".to_owned())
+                    .icon(IconName::RefreshCw)
+                    .ghost()
+                    .xsmall()
+                    .tooltip(tr("Refresh automations"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.read_automations();
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .relative()
+                    .child(
+                        button("add-automation", tr("New Automation"), true, cx)
                             .debug_selector(|| "add-automation".to_owned())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.edit_automation(None, window, cx);
@@ -352,82 +289,25 @@ impl Workbench {
                     )
                     .child(self.tour_anchor(TourTarget::AutomationAdd)),
             )
-            .child(
-                button("refresh-automations", tr("Refresh automations"), false, cx).on_click(
-                    cx.listener(|this, _, _, cx| {
-                        this.read_automations();
-                        cx.notify();
-                    }),
-                ),
-            )
-            .child(
-                button("all-runs", tr("All runs"), false, cx)
-                    .debug_selector(|| "all-runs".to_owned())
-                    .on_click(cx.listener(|this, _, _, cx| this.show_runs(None, None, cx))),
-            )
     }
 
-    fn listed_row(
-        &self,
-        index: usize,
-        automation: &Automation,
-        last: Option<&Run>,
-        cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
-        let muted = cx.theme().muted_foreground;
-        let when = automation
-            .on
-            .map_or_else(|| automation.schedule.clone(), |on| format!("on {on:?}"));
-        let history = automation.name.clone();
-        let (workbench, menued) = (cx.weak_entity(), automation.clone());
-        let (more, of_more) = (cx.weak_entity(), automation.clone());
-        div()
-            .id(("automation-row", index))
-            .debug_selector(move || format!("automation-row-{index}"))
+    /// The filter menu and the search field, above the chips of what narrows the list.
+    fn automations_toolbar(&self, cx: &Context<Self>) -> [Option<Div>; 2] {
+        let too_long = self.automation_query(cx).len() > listing::QUERY;
+        let long = too_long.then(|| {
+            div()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("Search text is too long — list is unfiltered"))
+        });
+        let bar = div()
             .flex()
             .flex_none()
             .items_center()
-            .gap_3()
-            .whitespace_nowrap()
-            .child(automation.name.clone())
-            .child(div().text_color(muted).child(when))
-            .child(div().text_color(muted).child(automation.agent.clone()))
-            .children(
-                automation
-                    .paused
-                    .then(|| div().text_color(muted).child(tr("Paused"))),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .child(automation.prompt.clone()),
-            )
-            .children(last.map(|run| div().text_color(muted).child(tr(ended(&run.outcome)))))
-            .child(
-                div()
-                    .id(("automation-runs", index))
-                    .px_2()
-                    .cursor_pointer()
-                    .relative()
-                    .children((index == 0).then(|| self.tour_anchor(TourTarget::AutomationRuns)))
-                    .debug_selector(move || format!("automation-runs-{index}"))
-                    .child(tr("Runs"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.show_runs(Some(history.clone()), None, cx);
-                    })),
-            )
-            .child(
-                Button::new(("automation-more", index))
-                    .debug_selector(move || format!("automation-more-{index}"))
-                    .icon(IconName::Ellipsis)
-                    .ghost()
-                    .xsmall()
-                    .tooltip(tr("Automation actions"))
-                    .dropdown_menu(move |menu, _, _| row_menu(menu, &more, &of_more)),
-            )
-            .context_menu(move |menu, _, _| row_menu(menu, &workbench, &menued))
+            .gap_2()
+            .child(self.automation_filter_menu(cx))
+            .children(self.automation_search())
+            .children(long);
+        [Some(bar), self.automation_filter_chips(cx)]
     }
 
     /// What is typed into the search field.
@@ -472,11 +352,12 @@ impl Workbench {
                 }
             });
         }
+        let now = Timestamp::now().as_second();
         let rows: Vec<_> = listed
             .into_iter()
             .enumerate()
             .map(|(index, (automation, last))| {
-                self.listed_row(index, automation, last.as_ref(), cx)
+                self.listed_row(index, automation, last.as_ref(), now, cx)
             })
             .collect();
         let some = !self.automations.list.is_empty();
@@ -485,30 +366,33 @@ impl Workbench {
         let shown = self.automations.shown.as_ref();
         let form = self.automations.form.as_ref();
         let list = shown.is_none() && form.is_none();
-        let content =
-            div()
-                .id("automations")
-                .track_focus(&self.overlay_focus)
-                .size_full()
-                .flex()
-                .flex_col()
-                .p_4()
-                .gap_1()
-                .text_sm()
-                .overflow_y_scroll()
-                .children(list.then(|| {
-                    Self::page_heading(tr("Automations"), self.automations.list.len(), cx)
-                }))
-                .children((list && some).then(|| self.automations_toolbar(cx)))
-                .children(list.then(|| self.automations_actions(cx)))
-                .children((list && !some).then(|| Self::template_offer(cx)))
-                .children(
-                    self.automations
-                        .said
-                        .clone()
-                        .filter(|_| form.is_none())
-                        .map(|said| nothing(said, cx)),
-                );
+        let header = (!rows.is_empty()).then(|| self.automations_header(cx));
+        let content = div()
+            .id("automations")
+            .track_focus(&self.overlay_focus)
+            .size_full()
+            .flex()
+            .flex_col()
+            .p_4()
+            .gap_1()
+            .text_sm()
+            .overflow_y_scroll()
+            .children(form.is_none().then(|| self.automations_heading(cx)))
+            .children(
+                (list && some)
+                    .then(|| self.automations_toolbar(cx))
+                    .into_iter()
+                    .flatten()
+                    .flatten(),
+            )
+            .children((list && !some).then(|| Self::template_offer(cx)))
+            .children(
+                self.automations
+                    .said
+                    .clone()
+                    .filter(|_| form.is_none())
+                    .map(|said| nothing(said, cx)),
+            );
         if let Some(form) = form {
             return content
                 .child(self.automation_editor(form, cx))
@@ -516,7 +400,7 @@ impl Workbench {
         }
         match shown {
             Some(shown) => content.child(self.runs_view(shown, cx)),
-            None => content.children(rows).children(none),
+            None => content.children(header).children(rows).children(none),
         }
         .into_any_element()
     }

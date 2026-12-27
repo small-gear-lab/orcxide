@@ -86,11 +86,21 @@ pub(super) struct Filter {
     pub(super) agents: Vec<String>,
 }
 
+/// The agent of an automation, without what a bot adds to its key.
+pub(super) fn kind(automation: &Automation) -> &str {
+    automation.agent.split(':').next().unwrap_or_default()
+}
+
 impl Filter {
-    pub(super) const fn narrows(&self) -> bool {
-        !matches!(self.status, Status::All)
-            || !matches!(self.last_run, LastRun::All)
-            || !self.agents.is_empty()
+    /// How many of the three narrow the list.
+    pub(super) fn count(&self) -> usize {
+        usize::from(self.status != Status::All)
+            + usize::from(self.last_run != LastRun::All)
+            + usize::from(!self.agents.is_empty())
+    }
+
+    pub(super) fn narrows(&self) -> bool {
+        self.count() > 0
     }
 
     /// Whether `automation`, whose newest run is `last`, is listed.
@@ -100,9 +110,9 @@ impl Filter {
             Status::Enabled => !automation.paused,
             Status::Paused => automation.paused,
         };
+        // A run that was missed counts as skipped, as in Orca, and not as failed.
         let failed = |run: &Run| {
-            matches!(run.outcome, Outcome::Failed(_) | Outcome::Missed)
-                || run.ended == Some(Ended::Failed)
+            matches!(run.outcome, Outcome::Failed(_)) || run.ended == Some(Ended::Failed)
         };
         let succeeded = |run: &Run| {
             matches!(run.outcome, Outcome::Asked) || run.ended == Some(Ended::Completed)
@@ -113,7 +123,7 @@ impl Filter {
             LastRun::Succeeded => last.is_some_and(succeeded),
             LastRun::Never => last.is_none(),
         };
-        let agent = self.agents.is_empty() || self.agents.contains(&automation.agent);
+        let agent = self.agents.is_empty() || self.agents.iter().any(|a| a == kind(automation));
         status && last_run && agent
     }
 }

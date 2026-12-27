@@ -154,7 +154,7 @@ fn counted(runs: &[(String, Run)], since: i64) -> (usize, usize) {
 }
 
 /// How it went, in the words of Orca.
-const fn status(run: &Run) -> &'static str {
+pub(super) const fn status(run: &Run) -> &'static str {
     match (&run.outcome, run.ended) {
         (Outcome::Started(_), Some(Ended::Completed)) | (Outcome::Asked, _) => "Done",
         (Outcome::Started(_), Some(Ended::Closed)) => "Closed",
@@ -234,12 +234,14 @@ impl Workbench {
             ),
             _ => (String::new(), Which::All),
         };
-        let back = button("runs-back", tr("Back"), false, cx)
-            .debug_selector(|| "runs-back".to_owned())
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.automations.shown = None;
-                cx.notify();
-            }));
+        let back = (!all).then(|| {
+            button("runs-back", tr("Back"), false, cx)
+                .debug_selector(|| "runs-back".to_owned())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.automations.shown = None;
+                    cx.notify();
+                }))
+        });
         let found = |(name, run): &&(String, Run)| {
             which.takes(run)
                 && (query.is_empty()
@@ -280,10 +282,7 @@ impl Workbench {
         } else {
             Vec::new()
         };
-        let title = shown
-            .of
-            .clone()
-            .unwrap_or_else(|| tr("All runs").to_owned());
+        let title = shown.of.clone();
         let search = self.automations.run_search.as_ref().filter(|_| all);
         let search = search.map(|(input, _)| {
             div()
@@ -299,8 +298,10 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(back)
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .children(back)
+                    .children(
+                        title.map(|title| div().font_weight(FontWeight::SEMIBOLD).child(title)),
+                    )
                     .children(search),
             )
             .child(

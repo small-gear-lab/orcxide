@@ -4558,5 +4558,19 @@
   "The agent gave its conversation an id that cannot be kept.": "L’agent a donné à sa conversation un identifiant qui ne peut pas être conservé.",
   "New": "Nouveau",
   "Mark new messages": "Marquer les nouveaux messages",
-  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Marquez le début des nouveaux messages à votre retour. Si vous étiez au dernier message, faites défiler jusqu’au repère."
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Marquez le début des nouveaux messages à votre retour. Si vous étiez au dernier message, faites défiler jusqu’au repère.",
+  "Invalid schedule": "Planification non valide",
+  "{}s at {}": "Chaque {} à {}",
+  "Runs on events": "S’exécute sur événements",
+  "Next run": "Prochaine exécution",
+  "Search agents...": "Rechercher des agents…",
+  "No agents match your search.": "Aucun agent ne correspond à la recherche.",
+  "Unknown project": "Projet inconnu",
+  "{} {}": "{} {}",
+  "Sunday": "dimanche",
+  "Tuesday": "mardi",
+  "Wednesday": "mercredi",
+  "Thursday": "jeudi",
+  "Friday": "vendredi",
+  "Saturday": "samedi"
 }

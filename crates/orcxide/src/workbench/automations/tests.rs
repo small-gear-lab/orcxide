@@ -85,7 +85,8 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
         });
     });
     cx.run_until_parked();
-    click("automation-runs-0", cx);
+    // A press on a row opens its runs.
+    click("automation-row-0", cx);
     // The newest is first: the missed one, which printed nothing.
     click("automation-past-run-0", cx);
     assert!(cx.debug_bounds("run-output").is_none());
@@ -97,7 +98,7 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     assert!(cx.debug_bounds("run-again").is_some());
     click("run-back", cx);
     click("runs-back", cx);
-    assert!(cx.debug_bounds("automation-runs-0").is_some());
+    assert!(cx.debug_bounds("automation-row-0").is_some());
     // The runs of all of them, newest first, narrowed by how they went; one leads to the next.
     click("all-runs", cx);
     click("runs-failed", cx);
@@ -113,7 +114,10 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     click("automation-past-run-1", cx);
     assert!(cx.debug_bounds("run-answer").is_some());
     click("run-back", cx);
-    click("runs-back", cx);
+    // The runs of all are a tab of the page, and so are the automations.
+    assert!(cx.debug_bounds("runs-back").is_none());
+    click("automations-tab", cx);
+    assert!(cx.debug_bounds("automation-row-0").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -166,13 +170,30 @@ fn an_automation_is_filtered_paused_and_deleted_only_when_confirmed(cx: &mut Tes
     add("nightly");
     add("weekly");
     store
-        .record("weekly", Run::new(100, Outcome::Missed, Cause::Scheduled))
+        .record("nightly", Run::new(90, Outcome::Missed, Cause::Scheduled))
+        .expect("recorded");
+    let failed = Outcome::Failed("no such agent".to_owned());
+    store
+        .record("weekly", Run::new(100, failed, Cause::Scheduled))
         .expect("recorded");
     let (view, cx) = on_the_page(&root, cx);
     assert!(cx.debug_bounds("automation-row-1").is_some());
+    // Only the one that failed: a missed run counts as skipped.
+    click("automation-filters", cx);
+    click("filter-last-run", cx);
     click("last-failed", cx);
+    assert!(cx.debug_bounds("automation-row-0").is_some());
     assert!(cx.debug_bounds("automation-row-1").is_none());
-    click("last-all", cx);
+    assert!(cx.debug_bounds("chip-last-run").is_some());
+    click("clear-filters", cx);
+    assert!(cx.debug_bounds("automation-row-1").is_some());
+    assert!(cx.debug_bounds("chip-last-run").is_none());
+    click("filter-agent", cx);
+    click("agent-codex", cx);
+    assert!(cx.debug_bounds("automation-row-0").is_none());
+    click("agent-all", cx);
+    assert!(cx.debug_bounds("automation-row-1").is_some());
+    click("filter-status", cx);
     click("status-paused", cx);
     assert!(cx.debug_bounds("automation-row-0").is_none());
     view.update(cx, |this, cx| this.pause_listed("weekly", true, cx));

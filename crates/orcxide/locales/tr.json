@@ -4558,5 +4558,19 @@
   "The agent gave its conversation an id that cannot be kept.": "Ajanın konuşmaya verdiği kimlik saklanamıyor.",
   "New": "Yeni",
   "Mark new messages": "Yeni mesajları işaretle",
-  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Döndüğünüzde yeni mesajların başlangıcını işaretleyin. En son mesajdaysanız işarete kaydırın."
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Döndüğünüzde yeni mesajların başlangıcını işaretleyin. En son mesajdaysanız işarete kaydırın.",
+  "Invalid schedule": "Geçersiz zamanlama",
+  "{}s at {}": "Her {} {}",
+  "Runs on events": "Olaylarda çalışır",
+  "Next run": "Sonraki çalışma",
+  "Search agents...": "Ajan ara...",
+  "No agents match your search.": "Aramanızla eşleşen ajan yok.",
+  "Unknown project": "Bilinmeyen proje",
+  "{} {}": "{} {}",
+  "Sunday": "Pazar",
+  "Tuesday": "Salı",
+  "Wednesday": "Çarşamba",
+  "Thursday": "Perşembe",
+  "Friday": "Cuma",
+  "Saturday": "Cumartesi"
 }

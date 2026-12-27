@@ -4558,5 +4558,19 @@
   "The agent gave its conversation an id that cannot be kept.": "Агент дал разговору идентификатор, который нельзя сохранить.",
   "New": "Новое",
   "Mark new messages": "Отмечать новые сообщения",
-  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Отмечать начало новых сообщений при возвращении. Если вы были у последнего сообщения, прокручивать к отметке."
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Отмечать начало новых сообщений при возвращении. Если вы были у последнего сообщения, прокручивать к отметке.",
+  "Invalid schedule": "Недопустимое расписание",
+  "{}s at {}": "Каждый {}, {}",
+  "Runs on events": "Запускается по событиям",
+  "Next run": "Следующий запуск",
+  "Search agents...": "Поиск агентов…",
+  "No agents match your search.": "Нет агентов, соответствующих поиску.",
+  "Unknown project": "Неизвестный проект",
+  "{} {}": "{} {}",
+  "Sunday": "воскресенье",
+  "Tuesday": "вторник",
+  "Wednesday": "среда",
+  "Thursday": "четверг",
+  "Friday": "пятница",
+  "Saturday": "суббота"
 }

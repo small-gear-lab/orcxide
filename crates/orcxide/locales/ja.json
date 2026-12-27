@@ -4557,5 +4557,19 @@
   "The agent gave its conversation an id that cannot be kept.": "エージェントが会話に付けた ID は保存できません。",
   "New": "新着",
   "Mark new messages": "新着メッセージに印を表示",
-  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "戻ったときに新着メッセージの開始位置を示します。最新のメッセージを表示していた場合は、その印までスクロールします。"
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "戻ったときに新着メッセージの開始位置を示します。最新のメッセージを表示していた場合は、その印までスクロールします。",
+  "Invalid schedule": "無効なスケジュール",
+  "{}s at {}": "毎週{} {}",
+  "Runs on events": "イベント発生時に実行",
+  "Next run": "次回の実行",
+  "Search agents...": "Agent を検索…",
+  "No agents match your search.": "検索に一致する Agent はありません。",
+  "Unknown project": "不明なプロジェクト",
+  "{} {}": "{} {}",
+  "Sunday": "日曜日",
+  "Tuesday": "火曜日",
+  "Wednesday": "水曜日",
+  "Thursday": "木曜日",
+  "Friday": "金曜日",
+  "Saturday": "土曜日"
 }
