@@ -269,7 +269,10 @@ fn wait_for_the_first_tab_to_be_saved(directory: &RuntimeDirectory) {
     loop {
         let layout = client.layout().expect("layout").unwrap_or_default();
         let saved: Option<crate::saved::Saved> = serde_json::from_str(&layout).ok();
-        if saved.is_some_and(|saved| saved.workspaces[0].current == 0) {
+        // The first tab was the shown one before there was a second, too.
+        if saved.is_some_and(|saved| {
+            saved.workspaces[0].tabs.len() == 2 && saved.workspaces[0].current == 0
+        }) {
             break;
         }
         assert!(std::time::Instant::now() < deadline, "not saved: {layout}");
