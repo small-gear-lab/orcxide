@@ -14,7 +14,7 @@ use gpui_kit::*;
 use serde_json::json;
 
 use super::{Workbench, managed};
-use crate::browser::cookies::{self, Read};
+use crate::browser::cookies::{self, GoogleClear, Read};
 use crate::browser::profiles::{self, DEFAULT, Profile};
 use crate::browser::{owner, profile_directory, profile_roots, session};
 use crate::config::Config;
@@ -89,10 +89,9 @@ impl Workbench {
             let source = profiles::source(&root, &profile.id);
             Self::profile_row(at, profile, source, profile.id == used, fixed, cx)
         });
-        let clear = listed
-            .iter()
-            .find(|profile| profile.id == used)
-            .map(|active| Self::cookies_row(active.clone(), cx));
+        let active = listed.iter().find(|profile| profile.id == used);
+        let clear = active.map(|active| Self::cookies_row(active.clone(), cx));
+        let google = active.map(|active| Self::google_row(active.clone(), cx));
         vec![
             div()
                 .flex()
@@ -104,6 +103,7 @@ impl Workbench {
                 .children(self.settings.profiles.said.clone())
                 .children(rows)
                 .children(clear)
+                .children(google)
                 .into_any_element(),
         ]
     }
@@ -328,6 +328,106 @@ impl Workbench {
             }
         });
         self.after_profile_work(done, window, cx);
+    }
+
+    fn confirm_google_clear(
+        &mut self,
+        profile: Profile,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = trf("Clear Google cookies from {}?", &[&profile.label]);
+        let lines = vec![Line::Warning(
+            tr("You'll be signed out of Google in Orcxide's browser for this profile. Other sites stay signed in.")
+                .to_owned(),
+        )];
+        let clear = Choice::new(
+            "profile-google-confirm",
+            "Clear",
+            true,
+            move |this, window, cx| this.clear_google_cookies(profile.clone(), window, cx),
+        );
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![clear], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn clear_google_cookies(&mut self, profile: Profile, window: &Window, cx: &mut Context<Self>) {
+        let done = cx.background_spawn(async move {
+            let program = browser_program();
+            let cleared =
+                profile_directory(Some(&profile.id), program.as_deref()).and_then(|directory| {
+                    owner::held_by_this_process(&directory)?;
+                    session(&directory, program.as_deref())?.clear_google_cookies()
+                });
+            let label = [profile.label.as_str()];
+            match cleared {
+                Ok(GoogleClear::Cleared) => Ok(trf("Google cookies cleared from {}.", &label)),
+                Ok(GoogleClear::Empty) => Ok(trf("No Google cookies to clear in {}.", &label)),
+                Ok(GoogleClear::Remaining) => Err(trf(
+                    "Some Google cookies couldn't be removed from {}. Try again.",
+                    &label,
+                )),
+                Err(_) => Err(trf(
+                    "Couldn't check {}'s Google cookies. Try again.",
+                    &label,
+                )),
+            }
+        });
+        self.after_profile_work(done, window, cx);
+    }
+
+    fn google_row(active: Profile, cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pt_2()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(tr("Google cookies")))
+                    .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                        "Orcxide skips device-bound Google cookies. For sign-in problems, clear Google cookies in the active profile and sign in again. Other sites stay signed in.",
+                    ))),
+            )
+            .child(
+                button("profile-google", tr("Clear Google cookies…"), false, cx)
+                    .debug_selector(|| "profile-google".to_owned())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.confirm_google_clear(active.clone(), window, cx);
+                    })),
+            )
+    }
+
+    /// Whether what is sought in the settings finds the profiles, by Orca's words for them or a profile's name.
+    pub(super) fn profiles_sought(&self, sought: &str) -> bool {
+        const WORDS: [&str; 15] = [
+            "Session & cookies",
+            "Import cookies to reuse logins from Chrome, Edge or other browsers.",
+            "Google cookies",
+            "google",
+            "sign-in",
+            "browser",
+            "cookies",
+            "session",
+            "import",
+            "auth",
+            "login",
+            "chrome",
+            "edge",
+            "arc",
+            "profile",
+        ];
+        let found = |said: &str| said.to_lowercase().contains(sought);
+        WORDS.iter().any(|word| found(tr(word)))
+            || self.profile_roots_shown().is_some_and(|(root, old)| {
+                profiles::list(&root, &old)
+                    .iter()
+                    .any(|profile| found(&profile.label))
+            })
     }
 
     pub(in crate::workbench) fn pick_cookie_file(

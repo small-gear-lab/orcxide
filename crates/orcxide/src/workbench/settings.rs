@@ -2844,6 +2844,9 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         match section {
+            Section::Browser if !sought.is_empty() && self.profiles_sought(sought) => {
+                self.profile_cards(cx)
+            }
             _ if !sought.is_empty() => Vec::new(),
             // The version and the check.
             Section::General => self

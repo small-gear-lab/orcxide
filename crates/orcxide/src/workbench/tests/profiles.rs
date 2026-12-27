@@ -60,3 +60,38 @@ fn a_profile_is_removed_only_after_it_is_said_what_goes_with_it(cx: &mut TestApp
     let wanted = crate::i18n::trf("Clear cookies in {} on this computer?", &["Default"]);
     assert_eq!(title, Some(wanted));
 }
+
+#[gpui_kit::test]
+fn the_profiles_are_found_by_the_search_of_the_settings_and_google_is_cleared_only_once_agreed(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-profile-sought-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.set_settings_files(Some(super::super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            this.profiles_under(root.join("browser"));
+            let section = super::super::settings::Section::General;
+            this.open_settings_at(section, window, cx);
+        });
+    });
+    cx.simulate_resize(size(px(1200.), px(3000.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("profile-add").is_none());
+    cx.simulate_input("cookies");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("profile-add").is_some());
+    click(cx, "profile-google");
+    let title = cx.read_entity(&view, |this, _| {
+        this.confirmation.as_ref().map(|asked| asked.title.clone())
+    });
+    let wanted = crate::i18n::trf("Clear Google cookies from {}?", &["Default"]);
+    assert_eq!(title, Some(wanted));
+    click(cx, "cancel");
+    assert!(!root.join("browser/default").exists(), "untouched");
+}

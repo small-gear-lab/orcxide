@@ -336,6 +336,12 @@ history. "Cookie file…" in it takes a JSON file.
   here has its parts in one order.
 - Tried only with made-up browser data and a stand-in keyring. No real browser's data was read.
 
+"Clear Google cookies…" takes out the cookies of `google.com` and below, partitioned ones too, by setting each again as
+expired, and then asks the browser whether any is left. It asks first, as Orca's does. An import leaves out the cookies
+that Google binds to a device, as Orca's does. The settings' search shows the profiles for Orca's words for them and
+for the name of a profile. The clearing was tried on a real Chromium in a container with made-up cookies (the ignored
+test `a_real_browser_loses_the_google_cookies_and_keeps_the_others`).
+
 Orca's other settings of the browser are not built (#566):
 - Passwords: the vault, the offer to save and the filling are not built.
 - Extensions: not built. Chromium offers no way to add one over the `DevTools` protocol of this connection, and branded

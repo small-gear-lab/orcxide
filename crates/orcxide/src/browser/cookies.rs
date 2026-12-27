@@ -321,7 +321,69 @@ fn rows(database: &Connection, only: Option<&[String]>) -> rusqlite::Result<Read
     Ok(read)
 }
 
+/// What came of clearing Google's cookies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GoogleClear {
+    Cleared,
+    /// There were none.
+    Empty,
+    /// Some are still there.
+    Remaining,
+}
+
+/// What takes `cookie`, as the browser gave it, out again: the same cookie, expired. A cookie of one host is named by
+/// its address alone, as naming its domain would name the cookie of the domain.
+fn expired(cookie: &Value) -> Value {
+    let text = |key: &str| cookie[key].as_str().unwrap_or_default();
+    let (domain, path) = (text("domain"), text("path"));
+    let mut removal = json!({
+        "name": text("name"),
+        "value": "",
+        "url": format!("https://{}{path}", domain.trim_start_matches('.')),
+        "path": path,
+        "secure": cookie["secure"],
+        "expires": 1,
+    });
+    if domain.starts_with('.') {
+        removal["domain"] = json!(domain);
+    }
+    if cookie["partitionKey"].is_object() {
+        removal["partitionKey"] = cookie["partitionKey"].clone();
+    }
+    removal
+}
+
 impl Session {
+    fn google_cookies(&mut self) -> Result<Vec<Value>, String> {
+        let said = self.of_browser("Storage.getCookies", &json!({}))?;
+        let cookies = said["cookies"]
+            .as_array()
+            .ok_or("Storage.getCookies: no-list")?;
+        Ok(cookies
+            .iter()
+            .filter(|cookie| of_google(cookie["domain"].as_str().unwrap_or_default()))
+            .cloned()
+            .collect())
+    }
+
+    /// Take Google's cookies out of the profile and leave those of other sites.
+    pub fn clear_google_cookies(&mut self) -> Result<GoogleClear, String> {
+        let found = self.google_cookies()?;
+        if found.is_empty() {
+            return Ok(GoogleClear::Empty);
+        }
+        for cookie in &found {
+            // What could not be taken out is found again below.
+            let asked = json!({ "cookies": [expired(cookie)] });
+            let _ = self.of_browser("Storage.setCookies", &asked);
+        }
+        Ok(if self.google_cookies()?.is_empty() {
+            GoogleClear::Cleared
+        } else {
+            GoogleClear::Remaining
+        })
+    }
+
     /// Put `cookies` in the profile, and say how many the browser would not take.
     pub fn set_cookies(&mut self, cookies: &[Value]) -> usize {
         // One that is refused fails all that are asked with it.
@@ -397,6 +459,79 @@ mod tests {
             file(&root, "[]").err().as_deref(),
             Some("Cookie file is empty.")
         );
+    }
+
+    #[test]
+    fn a_cookie_is_taken_out_by_the_same_one_expired() {
+        let host = json!({ "name": "__Host-a", "domain": "accounts.google.com", "path": "/", "secure": true });
+        let removal = expired(&host);
+        assert_eq!(removal["url"], "https://accounts.google.com/");
+        assert!(removal.get("domain").is_none());
+        let of_domain = json!({ "name": "SID", "domain": ".google.com", "path": "/", "secure": true,
+            "partitionKey": { "topLevelSite": "https://a.test", "hasCrossSiteAncestor": true } });
+        let removal = expired(&of_domain);
+        assert_eq!(removal["domain"], ".google.com");
+        assert_eq!(removal["partitionKey"], of_domain["partitionKey"]);
+    }
+
+    /// Run by hand in a disposable container: it starts the browser that `ORCXIDE_REAL_CHROMIUM` names.
+    #[test]
+    #[ignore = "starts a real browser"]
+    fn a_real_browser_loses_the_google_cookies_and_keeps_the_others() {
+        let program = std::env::var("ORCXIDE_REAL_CHROMIUM").expect("a browser is named");
+        let root = scratch("real-google-clear");
+        // Started directly: the guard that the window starts it with is the program of the window, not of a test.
+        let mut browser = std::process::Command::new(program)
+            .arg(format!("--user-data-dir={}", root.display()))
+            .args(["--headless=new", "--remote-debugging-port=0", "about:blank"])
+            .spawn()
+            .expect("a browser");
+        let started = std::time::Instant::now();
+        while !fs::read_to_string(root.join("DevToolsActivePort"))
+            .is_ok_and(|said| said.trim().contains('\n'))
+        {
+            assert!(
+                started.elapsed().as_secs() < 30,
+                "the browser did not say where it listens"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let mut session = Session::connect(&root).expect("a session");
+        let cookie = |name: &str, url: &str, domain: Option<&str>| {
+            let mut cookie = json!({ "name": name, "value": "made-up", "url": url, "path": "/",
+                "secure": true, "expires": 4_000_000_000_u64 });
+            if let Some(domain) = domain {
+                cookie["domain"] = json!(domain);
+            }
+            cookie
+        };
+        let mut partitioned = cookie("part", "https://www.google.com/", None);
+        partitioned["sameSite"] = json!("None");
+        partitioned["partitionKey"] =
+            json!({ "topLevelSite": "https://example.com", "hasCrossSiteAncestor": true });
+        let made = [
+            cookie("host", "https://accounts.google.com/", None),
+            cookie("of-domain", "https://google.com/", Some(".google.com")),
+            cookie("__Host-h", "https://mail.google.com/", None),
+            partitioned,
+            cookie("stays", "https://example.com/", Some(".example.com")),
+        ];
+        assert_eq!(session.set_cookies(&made), 0);
+        assert_eq!(session.google_cookies().expect("told").len(), 4);
+        assert_eq!(session.clear_google_cookies(), Ok(GoogleClear::Cleared));
+        assert_eq!(session.clear_google_cookies(), Ok(GoogleClear::Empty));
+        let left = session
+            .of_browser("Storage.getCookies", &json!({}))
+            .expect("told");
+        let left: Vec<&str> = left["cookies"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .filter_map(|cookie| cookie["name"].as_str())
+            .collect();
+        assert_eq!(left, ["stays"]);
+        let _ = browser.kill();
+        let _ = browser.wait();
     }
 
     #[test]
