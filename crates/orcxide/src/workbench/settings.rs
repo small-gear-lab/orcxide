@@ -1,6 +1,7 @@
 //! The settings that can be changed in the window, found by typing.
 
 mod agents;
+mod passwords;
 mod profiles;
 #[cfg(test)]
 pub(super) use agents::Field as AgentField;
@@ -2191,6 +2192,7 @@ pub(super) struct Settings {
     agents: agents::Page,
     shortcuts: shortcuts::Editing,
     pub(super) profiles: profiles::Page,
+    pub(super) passwords: passwords::State,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,
@@ -2364,6 +2366,7 @@ impl Workbench {
             self.settings.numbers = self.number_fields(window, cx);
             self.settings.recipes = self.recipe_fields(window, cx);
             self.open_plugin_market(window, cx);
+            self.password_search(window, cx);
             if self.settings.section == Section::Usage {
                 self.refresh_stats(cx);
             }
@@ -2970,8 +2973,15 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         match section {
-            Section::Browser if !sought.is_empty() && self.profiles_sought(sought) => {
-                self.profile_cards(cx)
+            Section::Browser if !sought.is_empty() => {
+                let mut cards = Vec::new();
+                if self.profiles_sought(sought) {
+                    cards.extend(self.profile_cards(cx));
+                }
+                if Self::passwords_sought(sought) {
+                    cards.extend(self.password_card(cx));
+                }
+                cards
             }
             _ if !sought.is_empty() => Vec::new(),
             // The version and the check.
@@ -2985,6 +2995,7 @@ impl Workbench {
             Section::Browser => {
                 let mut cards = self.ssh_route_cards(cx);
                 cards.extend(self.profile_cards(cx));
+                cards.extend(self.password_card(cx));
                 cards
             }
             Section::SourceControl => self.recipe_rows(cx),

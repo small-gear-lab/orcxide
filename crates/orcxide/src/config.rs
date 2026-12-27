@@ -969,6 +969,8 @@ pub struct BrowserConfig {
     pub ssh_workspaces_unchecked: Vec<String>,
     /// "Suggest importing logins on sign-in pages"; on without this, as in Orca.
     pub suggest_sign_in_import: Option<bool>,
+    /// "Offer to save passwords"; on without this, as in Orca.
+    pub passwords_offer_to_save: Option<bool>,
 }
 
 /// Through what the browser of an SSH workspace reaches the network.

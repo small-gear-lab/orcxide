@@ -123,6 +123,9 @@ impl Workbench {
         if let Some((title, content)) = self.kept_review_view(cx) {
             return Some(modal(title, content, cx));
         }
+        if let Some((title, content)) = self.password_form_view(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some(content) = self.browser_import_view(cx) {
             return Some(modal(self.browser_import_title(), content, cx));
         }

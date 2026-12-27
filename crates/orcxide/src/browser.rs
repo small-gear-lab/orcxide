@@ -30,6 +30,7 @@ pub mod import;
 pub mod kagi;
 pub mod links;
 pub mod owner;
+pub mod passwords;
 pub mod profile;
 pub mod profiles;
 pub mod route;

@@ -397,6 +397,10 @@ mod tests {
         "gh pr list --json",
         // The shell that says why an agent is started otherwise, and starts it.
         "printf '%s",
+        // A column of a CSV file, a word of the settings' search and what the keyring files the key under.
+        "login url",
+        "touch id",
+        "Orcxide browser passwords",
         // What a page is told of a phone.
         "Google Chrome",
         "Mozilla/5.0",

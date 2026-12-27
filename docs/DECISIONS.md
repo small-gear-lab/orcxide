@@ -4439,3 +4439,18 @@ what makes a workspace one of an SSH host.
   the page, until it is closed.
 - An import from a cookie file records nothing: there is no browser to refresh it from.
 - "Import browser data" with "Hide Hint" is shown on an empty tab, where Orca shows it on its new tab page.
+
+## Passwords of the browser
+
+- As Orca: a vault for each profile of the browser, the same matching of origins, the same table of what to save, the
+  CSV import and the settings. The vault is `browser-passwords/<profile>.json` of the data directory, mode 0600.
+- Orca seals with the storage of Electron. Here each value is AES-256-GCM, bound to its kind, entry and origin, with a
+  key of 32 random bytes that is in the keyring of the desktop, through `secret-tool`, which gets it on its input.
+  Without a keyring that answers, passwords are off and the settings say so. A key is made only while there is no
+  vault at all, so that a keyring that lost it is not given another one that opens nothing; a vault that cannot be read
+  or opened is never written over.
+- Only the window reads a vault. Nothing of `orcxide browser`, the daemon or an agent does.
+- Removing a profile deletes its vault, and the question before it says so.
+- Linux has no Touch ID: "Ask for Touch ID before filling" is shown off with Orca's reason, and passwords show and
+  fill without a check, as Orca on Linux.
+- Orca says what came of an action in a toast; here it is a line of the section.

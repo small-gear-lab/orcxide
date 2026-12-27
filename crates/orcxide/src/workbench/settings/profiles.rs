@@ -262,12 +262,17 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let title = trf("Remove profile “{}”?", &[&profile.label]);
-        let lines = vec![Line::Warning(
+        let mut lines = vec![Line::Warning(
             tr(
                 "Its cookies and logins, browsing history, site data and zoom are deleted. This cannot be undone.",
             )
             .to_owned(),
         )];
+        if self.settings.passwords.vaults.has_vault(&profile.id) {
+            lines.push(Line::Warning(
+                tr("Its saved passwords, notes and never-save sites are deleted too.").to_owned(),
+            ));
+        }
         let remove = Choice::new(
             "profile-remove-confirm",
             "Remove profile",
@@ -291,9 +296,15 @@ impl Workbench {
                 .is_ok_and(|c| c.browser.profile.as_ref() == Some(&profile.id))
         });
         let id = profile.id.clone();
+        let vaults = self.settings.passwords.vaults.clone();
+        self.settings.passwords.changed();
         let done = cx.background_spawn(async move {
-            profiles::remove(&root, &old, &id)
-                .map(|()| trf("Profile “{}” removed.", &[&profile.label]))
+            profiles::remove(&root, &old, &id)?;
+            // The vault goes with its profile; one that was never made is gone already.
+            if vaults.has_vault(&id) && vaults.delete(&id).is_err() {
+                return Err(tr("Could not delete password data").to_owned());
+            }
+            Ok(trf("Profile “{}” removed.", &[&profile.label]))
         });
         self.after_profile_work(done, window, cx);
         if active {

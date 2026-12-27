@@ -376,7 +376,7 @@ impl Workbench {
 }
 
 /// How long ago, in Orca's short words.
-fn since(seconds: i64) -> String {
+pub(in crate::workbench) fn since(seconds: i64) -> String {
     let (count, template) = match seconds {
         ..60 => return tr("just now").to_owned(),
         60..3600 => (seconds / 60, "{}m ago"),
