@@ -51,7 +51,6 @@ pub(in crate::workbench) struct Listing {
 pub(in crate::workbench) enum Group {
     Conflicts,
     Changes,
-    Untracked,
     Staged,
     Committed,
 }
@@ -61,8 +60,7 @@ impl Group {
         match self {
             Self::Conflicts => "Conflicts",
             Self::Changes => "Changes",
-            Self::Untracked => "Untracked Files",
-            Self::Staged => "Staged Changes",
+            Self::Staged => "Staged",
             Self::Committed => "Committed on Branch",
         }
     }
@@ -78,8 +76,8 @@ impl Group {
         let staged = listed(&source.staged);
         match self {
             Self::Conflicts => conflict,
-            Self::Changes => !conflict && !untracked && (!staged || listed(&source.unstaged)),
-            Self::Untracked => !conflict && untracked,
+            // As in Orca, what git does not track yet is among the changes.
+            Self::Changes => !conflict && (untracked || !staged || listed(&source.unstaged)),
             Self::Staged => !conflict && !untracked && staged,
             Self::Committed => false,
         }
@@ -145,7 +143,7 @@ fn grouped(
     (source, committed): (&Source, &[String]),
     order: GroupOrder,
 ) -> Vec<Row> {
-    let mut groups = [Group::Changes, Group::Untracked, Group::Staged];
+    let mut groups = [Group::Changes, Group::Staged];
     if order == GroupOrder::StagedFirst {
         groups.rotate_right(1);
     }
@@ -394,7 +392,7 @@ impl Workbench {
                 .map(|file| file.path.clone())
                 .collect();
             match group {
-                Group::Changes | Group::Untracked => Some((
+                Group::Changes => Some((
                     "stage-group",
                     "Stage all",
                     IconName::Plus,
@@ -740,28 +738,12 @@ mod tests {
         };
         assert_eq!(
             listed(GroupOrder::ChangesFirst, &closed),
-            [
-                "Changes 2",
-                "a",
-                "c",
-                "Untracked Files 1",
-                "new",
-                "Staged Changes 2",
-                "b",
-                "c"
-            ]
+            ["Changes 3", "a", "c", "new", "Staged 2", "b", "c"]
         );
         closed.insert(Group::Changes);
         assert_eq!(
             listed(GroupOrder::StagedFirst, &closed),
-            [
-                "Staged Changes 2",
-                "b",
-                "c",
-                "Changes 2",
-                "Untracked Files 1",
-                "new"
-            ]
+            ["Staged 2", "b", "c", "Changes 3"]
         );
     }
 

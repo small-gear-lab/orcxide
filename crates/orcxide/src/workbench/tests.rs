@@ -9144,10 +9144,8 @@ fn the_groups_of_changes_are_staged_and_unstaged_at_once(cx: &mut TestAppContext
         "{asked}"
     );
     cx.simulate_keystrokes("escape");
-    press("unstage-group-Staged Changes", cx);
+    press("unstage-group-Staged", cx);
     assert_eq!(staged(), [] as [String; 0]);
-    press("stage-group-Untracked Files", cx);
-    assert_eq!(staged(), ["new"]);
     press("stage-group-Changes", cx);
     assert_eq!(staged(), ["a", "new", "sub/b"]);
 

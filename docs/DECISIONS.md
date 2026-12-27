@@ -3418,9 +3418,8 @@ proposal and takes the agent and model of the offer, not the folder, project or 
 - "Open in" of the menu of a row puts the apps in place of the menu, which has no submenus. The menu of the explorer
   has "Open in {app}" for each app and "Open in File Manager", for the folder of the workspace.
 - "Open in Orcxide Browser" is on every file, "Open Markdown Preview" on Markdown, as in Orca.
-- What is not committed is listed under "Changes", "Untracked Files" and "Staged Changes" (Staged first where the
-  setting says so), conflicts above them. The panel of Orca puts untracked files into its Changes group and has them
-  apart only in its combined diff; they are apart here, as #639 asks. A file that is staged in part is in both of its
+- What is not committed is listed under "Changes" and "Staged" (Staged first where the setting says so), conflicts
+  above them, as in Orca: untracked files are among the changes. A file that is staged in part is in both of its
   groups, with the line counts of all its changes in each. A heading folds its group and has "Stage all" or "Unstage
   all", not while the list is narrowed by name. The "Discard all" and "View all" of each group of Orca are not made:
   the two above the list are of everything.
