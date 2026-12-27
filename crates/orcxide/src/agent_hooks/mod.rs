@@ -14,6 +14,7 @@
 //! understood, is left as it is. A file that changes is first copied beside itself.
 
 mod json;
+pub use json::is_ours;
 #[cfg(test)]
 mod tests;
 mod text;
@@ -107,7 +108,7 @@ impl Places {
 }
 
 /// The content of a file, nothing when there is none. A file that cannot be read is an error, not an empty one.
-fn read(path: &Path) -> Result<Option<String>, String> {
+pub fn read(path: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -117,7 +118,7 @@ fn read(path: &Path) -> Result<Option<String>, String> {
 
 /// Replace the content of `path`, which was `before` when it was read. A link is followed, so that it stays one.
 /// What was there is copied beside it, and the permissions stay.
-fn replace(path: &Path, before: Option<&str>, text: &str) -> Result<(), String> {
+pub fn replace(path: &Path, before: Option<&str>, text: &str) -> Result<(), String> {
     let said = |error: io::Error| format!("{}: {error}", path.display());
     let target = if fs::symlink_metadata(path).is_ok_and(|m| m.is_symlink()) {
         fs::canonicalize(path).map_err(said)?
@@ -468,7 +469,7 @@ pub fn apply(places: &Places, agent: &str, on: bool) -> Result<(), String> {
     match agent {
         "droid" => droid(places, &nested(DROID)),
         "devin" => hooks_of(&places.config.join("devin/config.json"), &nested(DEVIN)),
-        // Codex runs them once the user has trusted them with `/hooks`.
+        // They are trusted when Codex is started: `agent_trust`.
         "codex" => hooks_of(
             &places.dir("CODEX_HOME", ".codex").join("hooks.json"),
             &nested(CODEX),
@@ -497,6 +498,13 @@ pub fn apply(places: &Places, agent: &str, on: bool) -> Result<(), String> {
         "pi" | "omp" | "prime-agent" => pi(places, agent, on),
         _ => Ok(()),
     }
+}
+
+/// The hooks of Codex in the home of an account, with the script they run.
+pub fn install_codex(places: &Places, home: &Path) -> Result<(), String> {
+    own_file(&places.script(), Some(SCRIPT_TEXT))?;
+    let wanted = definitions(places, "codex", CODEX, Shape::Nested);
+    hooks_of(&home.join("hooks.json"), &wanted)
 }
 
 fn copilot(places: &Places, on: bool) -> Result<(), String> {

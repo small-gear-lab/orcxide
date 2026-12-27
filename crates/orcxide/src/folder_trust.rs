@@ -17,7 +17,6 @@ use std::path::{Component, Path, PathBuf};
 use std::thread::sleep;
 use std::time::Duration;
 
-use orcxide_core::Repository;
 use serde_json::{Map, Value, json};
 use unicode_normalization::UnicodeNormalization as _;
 
@@ -242,7 +241,7 @@ fn create(file: &Path, keys: &[String]) -> Result<(), String> {
 }
 
 /// The primary checkout of the workspace at `directory`: a linked worktree names it in its `.git` file.
-fn checkout_of(directory: &Path) -> PathBuf {
+pub fn checkout_of(directory: &Path) -> PathBuf {
     let linked = fs::read_to_string(directory.join(".git"))
         .ok()
         .and_then(|text| {
@@ -254,29 +253,6 @@ fn checkout_of(directory: &Path) -> PathBuf {
             Some(git.parent()?.to_owned())
         });
     linked.unwrap_or_else(|| directory.to_owned())
-}
-
-/// Before Claude Code is started in `directory`: trust it, when it is a workspace of a project that does not leave
-/// the question to the agent. Other folders, the home folder among them, are left to be asked about.
-///
-/// # Errors
-///
-/// As [`trust`].
-pub fn before_start<'a>(
-    claude: &ClaudeHome,
-    repositories: impl IntoIterator<Item = &'a Repository>,
-    environment: &[(String, String)],
-    directory: &Path,
-) -> Result<(), String> {
-    let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-    let checkout = real(&checkout_of(directory));
-    let project = repositories
-        .into_iter()
-        .find(|repository| real(&repository.path) == checkout);
-    if project.is_none_or(|project| project.settings.agents_ask) {
-        return Ok(());
-    }
-    trust(claude, environment, directory)
 }
 
 /// Mark `directory` as trusted for Claude Code started there with `environment` added.
@@ -392,35 +368,6 @@ mod tests {
             0o600
         );
         assert!(!root.join("home/.claude.json").exists());
-        fs::remove_dir_all(&root).expect("remove");
-    }
-
-    #[test]
-    fn only_a_workspace_of_a_project_that_wants_it_is_trusted() {
-        let (root, claude) = scratch("projects");
-        let (checkout, linked) = (root.join("work"), root.join("linked"));
-        fs::create_dir_all(checkout.join(".git/worktrees/linked")).expect("directory");
-        fs::create_dir_all(&linked).expect("directory");
-        let gitdir = checkout.join(".git/worktrees/linked");
-        fs::write(
-            linked.join(".git"),
-            format!("gitdir: {}\n", gitdir.display()),
-        )
-        .expect("write");
-        let file = root.join("home/.claude.json");
-        let mut project = Repository {
-            path: checkout,
-            name: "work".to_owned(),
-            folder: false,
-            settings: orcxide_core::RepositorySettings::default(),
-        };
-        before_start(&claude, [&project], &[], &root.join("home")).expect("nothing");
-        project.settings.agents_ask = true;
-        before_start(&claude, [&project], &[], &linked).expect("nothing");
-        assert!(!file.exists());
-        project.settings.agents_ask = false;
-        before_start(&claude, [&project], &[], &linked).expect("trusted");
-        assert_eq!(read(&file)["projects"][key(&linked)][ACCEPTED], true);
         fs::remove_dir_all(&root).expect("remove");
     }
 

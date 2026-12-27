@@ -2,6 +2,7 @@
 //! one instead of the shell.
 
 mod agent_hooks;
+mod agent_trust;
 mod artifacts;
 mod askpass;
 mod automations;
@@ -164,6 +165,13 @@ fn agent_hook(agent: &str, event: &str) -> ExitCode {
     let mut input = std::env::var("JCODE_HOOK_PAYLOAD").unwrap_or_default();
     if input.is_empty() && !std::io::stdin().is_terminal() {
         let _ = std::io::stdin().take(1 << 20).read_to_string(&mut input);
+    }
+    // Codex has these hooks in place of the ones of the run, so what those add is added here.
+    if agent == "codex" {
+        let added = [bot_context(file.as_ref(), &input), mention_context(&input)];
+        for read in added.into_iter().flatten() {
+            println!("{read}");
+        }
     }
     match status::report_hook(file.as_ref(), agent, event, &input) {
         Ok(()) => ExitCode::SUCCESS,

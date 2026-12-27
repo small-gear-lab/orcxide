@@ -411,6 +411,7 @@ impl Workbench {
         if !resumed {
             self.trust_folder(&launch, directory.as_deref());
         }
+        self.trust_hooks(&launch);
         let (options, status) = self.launch_options(&launch, directory);
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
@@ -435,21 +436,43 @@ impl Workbench {
         self.remember();
     }
 
-    /// Say that the workspace Claude Code starts in is trusted, when its project wants that.
+    /// Say that the workspace the agent starts in is trusted, when its project wants that.
     fn trust_folder(&self, launch: &Launch, directory: Option<&Path>) {
         let directory = launch.directory.as_deref().or(directory);
-        let (Some(claude), Some(directory)) = (&self.claude_home, directory) else {
+        let (Some(claude), Some(directory), Some(id)) = (&self.claude_home, directory, launch.id)
+        else {
             return;
         };
-        if launch.id != Some("claude") || launch.host.is_some() || !self.agents.trust_folders {
+        if launch.host.is_some() || !self.agents.trust_folders {
             return;
         }
         let repositories = self.sidebar.projects.iter().map(|p| &p.repository);
-        let trusted =
-            crate::folder_trust::before_start(claude, repositories, &launch.environment, directory);
-        // Claude Code asks then.
+        let trusted = crate::agent_trust::before_start(
+            claude,
+            id,
+            repositories,
+            &launch.environment,
+            directory,
+        );
+        // The agent asks then.
         if let Err(error) = trusted {
             eprintln!("orcxide: folder trust: {error}");
+        }
+    }
+
+    /// Have the hooks of orcxide run by the Codex that is about to start.
+    fn trust_hooks(&self, launch: &Launch) {
+        let Some(places) = &self.hook_places else {
+            return;
+        };
+        let off = !self.agents.status_hooks || self.agents.disabled.iter().any(|id| id == "codex");
+        if launch.id != Some("codex") || launch.host.is_some() || off {
+            return;
+        }
+        let home = crate::agent_trust::codex_home(places, &launch.environment);
+        // The run is given its hooks on the command line then.
+        if let Err(error) = crate::agent_trust::trust_codex_hooks(places, &home) {
+            eprintln!("orcxide: Codex hooks: {error}");
         }
     }
 

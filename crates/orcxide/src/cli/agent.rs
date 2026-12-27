@@ -20,7 +20,7 @@ use super::usage;
 use crate::backend::{Backend, Client};
 use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Config};
-use crate::folder_trust::{self, ClaudeHome};
+use crate::folder_trust::ClaudeHome;
 use crate::launch::{Launch, for_new_session, launches_of, terminal_command};
 
 /// What the commands act on; tests give their own.
@@ -198,6 +198,7 @@ pub(super) fn start_in(
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
     trust_folder(context, &launch, &directory);
+    trust_hooks(context, &launch);
 
     let records = context.records();
     fs::DirBuilder::new()
@@ -233,11 +234,30 @@ pub(super) fn start_in(
 }
 
 /// Say that the workspace Claude Code starts in is trusted, when its project wants that.
+/// Have the hooks of orcxide run by the Codex that is about to start.
+fn trust_hooks(context: &Context, launch: &Launch) {
+    let off =
+        !context.agents.status_hooks || context.agents.disabled.iter().any(|id| id == "codex");
+    // Nothing of the user is looked for in tests, which have no trust to give either.
+    if launch.id != Some("codex") || launch.host.is_some() || off || context.trusting.is_none() {
+        return;
+    }
+    if let Some(places) = crate::agent_hooks::Places::of_user() {
+        let home = crate::agent_trust::codex_home(&places, &launch.environment);
+        if let Err(error) = crate::agent_trust::trust_codex_hooks(&places, &home) {
+            eprintln!("orcxide: Codex hooks: {error}");
+        }
+    }
+}
+
 fn trust_folder(context: &Context, launch: &Launch, directory: &Path) {
     let Some((claude, registry)) = &context.trusting else {
         return;
     };
-    if launch.id != Some("claude") || !context.agents.trust_folders {
+    let Some(id) = launch.id else {
+        return;
+    };
+    if !context.agents.trust_folders {
         return;
     }
     let directory = launch.directory.as_deref().unwrap_or(directory);
@@ -245,7 +265,7 @@ fn trust_folder(context: &Context, launch: &Launch, directory: &Path) {
         .map_err(|error| error.to_string())
         .and_then(|registry| {
             let projects = registry.repositories();
-            folder_trust::before_start(claude, projects, &launch.environment, directory)
+            crate::agent_trust::before_start(claude, id, projects, &launch.environment, directory)
         });
     // Claude Code asks then.
     if let Err(error) = trusted {

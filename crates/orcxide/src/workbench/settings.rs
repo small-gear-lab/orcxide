@@ -615,7 +615,7 @@ const SETTINGS: &[Setting] = &[
         key: "agents.trust_folders",
         section: Section::Agents,
         title: "Automatically trust folders for agents",
-        said: "Claude Code started by orcxide skips the trust prompt and loads project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.",
+        said: "Agents launched by orcxide skip the trust prompt and load project hooks and settings immediately. Turn off here or per project to allow prompts. Unattended runs may pause until you answer. Existing trust stays in place.",
         control: Control::Switch(|c| c.agents.trust_folders),
     },
     Setting {

@@ -531,12 +531,12 @@ impl Workbench {
             .child(Self::secrets_section(&form.secrets, project, cx))
             .child(titled(
                 "Agent folder trust",
-                "Whether Claude Code that orcxide starts in this project's workspaces skips its \"Do you trust this folder?\" prompt and loads the project's agent settings and hooks right away.",
+                "Whether agents orcxide starts in this project's workspaces skip their \"Do you trust this folder?\" prompt and load the project's agent settings and hooks right away.",
             ))
             .child(Self::trust_choice(form, cx))
             .children((!self.agents.trust_folders).then(|| {
                 div().text_color(muted).child(tr(
-                    "Folder trust is turned off in General settings, so agents always ask.",
+                    "Folder trust is turned off in Agents settings, so agents always ask.",
                 ))
             }))
             .children(git.then(|| {

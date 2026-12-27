@@ -111,7 +111,7 @@ off, which takes them out again.
 - A file is replaced in one step, keeps its permissions and symbolic link, and its old content is kept in `<file>.bak`.
   It is not written when nothing changes, or when it changed since it was read.
 - YAML is edited as text and checked to say nothing else than before.
-- Codex asks the user to trust the hooks of `hooks.json` with `/hooks`; orcxide does not write that trust.
+- As in Orca, orcxide trusts its own hooks of `hooks.json` when it starts Codex, so that `/hooks` is not needed.
 - A Claude Code started from orcxide has its hooks on the command line and sets `ORCXIDE_HOOKS_GIVEN`, so that the
   installed ones are silent. `ORCXIDE_AGENT` keeps an agent that another one runs as a tool from reporting.
 
@@ -159,10 +159,10 @@ whatever is installed. The terminal keeps the font of the configuration.
 
 ## Hooks of Codex
 
-Codex is given its hooks on the command line, like its `notify` command, so that the files of the user are not
-touched. Codex runs a hook that is not managed only after the user has trusted it in `/hooks`. orcxide does not
-pass `--dangerously-bypass-hook-trust`: it would also trust the hooks of the repository. Until the hooks are
-trusted, the end of a turn is still heard from `notify`.
+As in Orca, the hooks of orcxide are put into `hooks.json` of the Codex home that a start uses (that of an account
+too) and their hashes into `hooks.state` of its `config.toml`, computed as Codex computes them; hooks of others are
+not trusted. A start gets its hooks on the command line instead, like its `notify` command, when that cannot be done:
+they are then heard only once the user has trusted them with `/hooks`. Not checked with a real Codex.
 
 ## Hooks of OpenCode
 
@@ -2571,16 +2571,14 @@ than that of the repository (that of a to-do) can be read too.
 - Claude Code tells that it asks by its `PermissionRequest` hook, which now also reports that it waits, without waiting
   for the notification. The requests of Codex are shown too, where its hooks are trusted.
 
-## Trust of new workspaces for Claude Code (ported from Orca)
+## Trust of new workspaces (ported from Orca)
 
-- As in Orca, `hasTrustDialogAccepted` of the folder is written into the configuration of Claude Code before it starts
-  there, unless "Automatically trust folders for agents" is off or the project says "Let agents ask". Both are on by
-  default, and trust that was written stays. The file is the one Claude Code would read (`CLAUDE_CONFIG_DIR` of the
-  account too), replaced atomically under Claude Code's lock with everything else kept; one that cannot be read is
-  left.
-- Stricter than Orca: only the checkout and the worktrees of a project are trusted, not the home of a bot nor another
-  folder. A conversation that is resumed or restored is not written for.
-- Not built from Orca: Codex and the other agents, and SSH hosts.
+- As in Orca, the folder is said to be trusted in the file of the agent before it starts there, unless
+  "Automatically trust folders for agents" is off or the project says "Let agents ask". Both are on by default, and
+  trust that was written stays. Claude Code, Codex, Cursor, Copilot, Qoder, Qwen Code, Antigravity and Kimi are
+  told. The root, a home and what contains one are not trusted for the agents that extend trust downwards.
+- A conversation that is resumed or restored is not written for.
+- Not built from Orca: SSH hosts, and taking the trust of Codex and Antigravity back when its worktree is deleted.
 
 ## Keys for what could only be clicked (ported from Orca)
 

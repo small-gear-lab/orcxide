@@ -528,9 +528,16 @@ fn hook_arguments(
                 .find(|(name, _)| name == "CODEX_HOME")
                 .map(|(_, value)| PathBuf::from(value))
                 .or_else(|| roots.map(|r| r.codex.clone()));
+            // Those of its `hooks.json`, once trusted, would tell the same again.
+            let trusted = launch.host.is_none()
+                && home
+                    .as_deref()
+                    .is_some_and(crate::agent_trust::codex_hooks_trusted);
             let theirs = home.map_or_default(|home| codex_notify(&home.join("config.toml")));
             let mut arguments = vec!["-c".to_owned(), codex_notify_override(program, &theirs)];
-            arguments.extend(codex_hook_overrides(program));
+            if !trusted {
+                arguments.extend(codex_hook_overrides(program));
+            }
             arguments
         }
         // Claude Code takes more settings for one run, so that its own files are not touched.
