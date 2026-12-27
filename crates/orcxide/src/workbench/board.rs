@@ -9,6 +9,9 @@
 //   src/renderer/src/components/sidebar/workspace-board/drag/WorkspaceKanbanPinDropTarget.tsx
 //   src/renderer/src/components/sidebar/workspace-status/presentation/workspace-status.ts
 //   src/renderer/src/components/sidebar/workspace-status/presentation/workspace-status-icon-options.ts
+// The drag that opens the board follows commit 7873f6ff7:
+//   src/renderer/src/components/sidebar/workspace-board/surface/useWorkspaceBoardPanel.ts
+//   src/renderer/src/components/sidebar/worktree-list/drag/pointer-commit.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Every workspace as a card, in a column for its status.
@@ -20,6 +23,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::statuses::StatusDefinition;
 use orcxide_core::{Details, LinkSource, Status};
@@ -28,6 +32,7 @@ use super::Workbench;
 use super::details::name_of;
 use super::listing::{Entry, Head};
 use super::tours::TourTarget;
+use super::view_menu::Row;
 use crate::config::{BoardConfig, status_name};
 use crate::github::tickets::{self, Choice, Edit};
 use crate::github::trackers::Tracker;
@@ -36,9 +41,18 @@ use crate::i18n::{tr, trf};
 /// A search that is longer than this leaves the board as it is.
 const LONGEST_SEARCH: usize = 2 * 1024;
 
+/// A board that a drag holds open.
+#[derive(Clone, Copy)]
+struct Preview {
+    /// What was shown before.
+    back: Option<super::Overlay>,
+}
+
 /// What the board holds while it is open.
 #[derive(Default)]
 pub(super) struct BoardView {
+    /// While a drag holds it open: what was shown before.
+    preview: Option<Preview>,
     /// Where the columns are scrolled to.
     scroll: ScrollHandle,
     pub(super) settings: Option<super::board_settings::BoardSettings>,
@@ -211,14 +225,81 @@ impl Workbench {
         projects.find_map(|project| project.details.get(path).map(|d| d.status))
     }
 
-    /// Open the board, or close it when it is open.
+    /// Open the board, or close it when it is open. A profile without one has nothing to open.
     pub(super) fn toggle_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.prefs.board.available {
+            return;
+        }
         self.toggle_overlay(super::Overlay::Board);
         self.sidebar.board = BoardView::default();
         if self.overlay == Some(super::Overlay::Board) {
             self.follow_board_search(window, cx);
         }
         cx.notify();
+    }
+
+    /// A workspace of the list is being dragged: the board opens, so that it can be dropped on a column. As in Orca,
+    /// it closes again unless the workspace is let go on it.
+    pub(super) fn preview_board(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.prefs.board.available || self.overlay == Some(super::Overlay::Board) {
+            return;
+        }
+        let back = self.overlay;
+        self.toggle_board(window, cx);
+        self.sidebar.board.preview = Some(Preview { back });
+    }
+
+    /// The drag that opened the board ended somewhere else.
+    fn end_board_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Preview { back }) = self.sidebar.board.preview.take() {
+            self.overlay = back;
+            self.focus_active(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// A drag that opened the board and was let go elsewhere closes it again.
+    pub(super) fn follow_board_preview(&self, window: &Window, cx: &mut Context<Self>) {
+        if self.sidebar.board.preview.is_some() && !cx.has_active_drag() {
+            cx.defer_in(window, Self::end_board_preview);
+        }
+    }
+
+    /// What is let go on the board beside its columns.
+    fn board_drops(board: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        board
+            // The edge of a column follows the pointer, and the width is kept where it is let go.
+            .on_drag_move(
+                cx.listener(|this, event: &DragMoveEvent<ColumnEdge>, window, cx| {
+                    let column = event.drag(cx).column;
+                    let before = event.bounds.origin.x + px(8.);
+                    let scrolled = this.sidebar.board.scroll.offset().x;
+                    let columns = f32::from(u16::try_from(column + 1).unwrap_or(u16::MAX));
+                    let gaps = px(8.) * f32::from(u16::try_from(column).unwrap_or(u16::MAX));
+                    let width = f32::from(event.event.position.x - before - scrolled - gaps);
+                    this.resize_columns(width / columns, false, window, cx);
+                }),
+            )
+            // Let go anywhere else on it, the board that a drag opened stays.
+            .on_drop(cx.listener(|this, _: &Row, _, cx| {
+                this.sidebar.board.preview = None;
+                cx.notify();
+            }))
+            .on_drop(cx.listener(|this, _: &ColumnEdge, window, cx| {
+                let width = f32::from(this.prefs.board.width());
+                this.resize_columns(width, true, window, cx);
+            }))
+    }
+
+    /// The workspaces that the dragged row of the list takes with it, onto `act`.
+    fn drop_row_on_board(&mut self, row: &Row, cx: &App) -> Option<Vec<PathBuf>> {
+        let path = row.workspace()?;
+        self.sidebar.board.preview = None;
+        Some(if self.is_picked(path) {
+            self.picked_workspaces(cx)
+        } else {
+            vec![path.to_owned()]
+        })
     }
 
     fn follow_board_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -552,8 +633,14 @@ impl Workbench {
             .text_xs()
             .text_color(cx.theme().muted_foreground)
             .drag_over::<DraggedCard>(Self::drop_mark)
+            .drag_over::<Row>(Self::drop_mark)
             .on_drop(cx.listener(|this, card: &DraggedCard, window, cx| {
                 this.drop_on_pin(&card.paths, window, cx);
+            }))
+            .on_drop(cx.listener(|this, row: &Row, window, cx| {
+                if let Some(paths) = this.drop_row_on_board(row, cx) {
+                    this.drop_on_pin(&paths, window, cx);
+                }
             }))
             .child(Icon::new(IconName::Pin).size_3p5())
             .child(div().font_weight(FontWeight::MEDIUM).child(tr("Pinned")))
@@ -573,22 +660,7 @@ impl Workbench {
             .relative()
             .gap_2()
             .text_sm()
-            // The edge of a column follows the pointer, and the width is kept where it is let go.
-            .on_drag_move(
-                cx.listener(|this, event: &DragMoveEvent<ColumnEdge>, window, cx| {
-                    let column = event.drag(cx).column;
-                    let before = event.bounds.origin.x + px(8.);
-                    let scrolled = this.sidebar.board.scroll.offset().x;
-                    let columns = f32::from(u16::try_from(column + 1).unwrap_or(u16::MAX));
-                    let gaps = px(8.) * f32::from(u16::try_from(column).unwrap_or(u16::MAX));
-                    let width = f32::from(event.event.position.x - before - scrolled - gaps);
-                    this.resize_columns(width / columns, false, window, cx);
-                }),
-            )
-            .on_drop(cx.listener(|this, _: &ColumnEdge, window, cx| {
-                let width = f32::from(this.prefs.board.width());
-                this.resize_columns(width, true, window, cx);
-            }))
+            .map(|board| Self::board_drops(board, cx))
             .child(header)
             .child(pin)
             .child(
@@ -615,9 +687,9 @@ impl Workbench {
     }
 
     /// How the place under dragged cards is marked.
-    fn drop_mark(
+    fn drop_mark<T>(
         style: StyleRefinement,
-        _: &DraggedCard,
+        _: &T,
         _: &mut Window,
         cx: &mut App,
     ) -> StyleRefinement {
@@ -776,8 +848,14 @@ impl Workbench {
             .border_color(cx.theme().border)
             .bg(color.opacity(0.04))
             .drag_over::<DraggedCard>(Self::drop_mark)
+            .drag_over::<Row>(Self::drop_mark)
             .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
                 this.drop_in_column(card.paths.clone(), status, window, cx);
+            }))
+            .on_drop(cx.listener(move |this, row: &Row, window, cx| {
+                if let Some(paths) = this.drop_row_on_board(row, cx) {
+                    this.drop_in_column(paths, status, window, cx);
+                }
             }))
             // Only the top of a column has its color.
             .child(div().flex_none().h_0p5().bg(color.opacity(0.7)))

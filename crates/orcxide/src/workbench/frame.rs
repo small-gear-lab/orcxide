@@ -19,7 +19,7 @@ use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
 use super::{
     Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
-    ToggleSidebar, Workbench,
+    ToggleBoard, ToggleSidebar, Workbench,
 };
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
@@ -138,6 +138,10 @@ impl Workbench {
                 cx,
             ))
             .child(div().flex_1())
+            // As on Orca's rail, while the list of workspaces is shown.
+            .children(
+                (self.prefs.board.available && !self.sidebar.hidden).then(|| self.board_entry(cx)),
+            )
             .child(Self::help_menu(cx))
             .child(entry(
                 "rail-settings",
@@ -146,6 +150,24 @@ impl Workbench {
                 Box::new(ShowSettings),
                 cx,
             ))
+    }
+
+    /// The button that opens the workspace board and closes it.
+    fn board_entry(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let open = self.overlay == Some(Overlay::Board);
+        let said = if open {
+            "Close workspace board"
+        } else {
+            "Workspace board"
+        };
+        entry(
+            "rail-board",
+            IconName::Kanban,
+            open,
+            Box::new(ToggleBoard),
+            cx,
+        )
+        .tooltip(move |window, cx| Tooltip::new(crate::i18n::tr(said)).build(window, cx))
     }
 
     /// The menu of help, as at the foot of Orca's sidebar.

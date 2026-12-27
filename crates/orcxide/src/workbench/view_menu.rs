@@ -29,6 +29,13 @@ pub(super) struct Row {
     project: bool,
 }
 
+impl Row {
+    /// The workspace that is dragged, when it is not a repository.
+    pub(super) fn workspace(&self) -> Option<&Path> {
+        (!self.project).then_some(&self.path)
+    }
+}
+
 /// What is drawn under the pointer meanwhile.
 struct Ghost(SharedString);
 
@@ -336,17 +343,19 @@ impl Workbench {
         );
     }
 
-    /// The row of a workspace can be dragged while the list is sorted by hand.
+    /// The row of a workspace can be dragged to the columns of the board, and to another place in the list while that
+    /// is sorted by hand.
     pub(super) fn draggable_workspace(
         &self,
         row: Stateful<Div>,
         path: &Path,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        if self.kept.view.list.sort_by != SortBy::Manual {
+        let manual = self.kept.view.list.sort_by == SortBy::Manual;
+        if !manual && !self.prefs.board.available {
             return row;
         }
-        draggable(row, path, false, cx)
+        draggable(row, path, false, manual, cx)
     }
 
     /// The heading of a repository can be dragged while the repositories are in an order of their own.
@@ -359,7 +368,7 @@ impl Workbench {
         if self.kept.view.list.project_order != ProjectOrder::Manual {
             return row;
         }
-        draggable(row, path, true, cx)
+        draggable(row, path, true, true, cx)
     }
 }
 
@@ -367,6 +376,7 @@ fn draggable(
     row: Stateful<Div>,
     path: &Path,
     project: bool,
+    reorders: bool,
     cx: &Context<Workbench>,
 ) -> Stateful<Div> {
     let dragged = Row {
@@ -375,14 +385,24 @@ fn draggable(
     };
     let target = path.to_owned();
     let lit = cx.theme().drop_target;
-    row.on_drag(dragged, |row, _, _, cx| {
+    let workbench = cx.weak_entity();
+    let row = row.on_drag(dragged, move |row, _, window, cx| {
+        if !row.project {
+            let workbench = workbench.clone();
+            window.defer(cx, move |window, cx| {
+                let _ = workbench.update(cx, |this, cx| this.preview_board(window, cx));
+            });
+        }
         let name = row
             .path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned());
         cx.new(|_| Ghost(name.unwrap_or_default().into()))
-    })
-    .drag_over::<Row>(move |style, dragged, _, _| {
+    });
+    if !reorders {
+        return row;
+    }
+    row.drag_over::<Row>(move |style, dragged, _, _| {
         if dragged.project == project {
             style.bg(lit)
         } else {

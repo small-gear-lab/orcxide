@@ -447,6 +447,9 @@ pub struct BoardConfig {
     pub column_width: u16,
     /// Move the Linear issue of a workspace to the state that is named as its new status.
     pub sync_linear_status: bool,
+    /// Whether there is a board. As in Orca, a profile that was used before it was retired keeps it, and a new one
+    /// never sees it: see [`Config::settle_defaults`].
+    pub available: bool,
 }
 
 impl Default for BoardConfig {
@@ -455,6 +458,7 @@ impl Default for BoardConfig {
             statuses: orcxide_core::statuses::defaults(),
             column_width: 308,
             sync_linear_status: false,
+            available: true,
         }
     }
 }
@@ -1701,9 +1705,39 @@ pub fn terminal_limit() -> u16 {
     Config::load().map_or(0, |config| config.terminal.max_terminals)
 }
 
+/// Note once whether the profile keeps the workspace board: one that was used before this was noted does, and so does
+/// a new profile of a user who has it already, as in Orca.
+fn settle_board(user: &Path, ran_before: bool) -> io::Result<()> {
+    let mark = user.with_file_name(BOARD_MARK);
+    if mark.exists() {
+        return Ok(());
+    }
+    let was_used =
+        |settings: &Path| settings.exists() || settings.with_file_name(PROFILE_MARK).exists();
+    // A named profile is in `profiles/<name>` under the directory of the usual one.
+    let profiles = user.parent().and_then(Path::parent);
+    let usual = profiles
+        .filter(|path| path.ends_with("profiles"))
+        .and_then(Path::parent)
+        .map(|path| path.join("config.toml"));
+    let inherited = usual.is_some_and(|usual| {
+        let retired = std::fs::read_to_string(usual.with_file_name(BOARD_MARK))
+            .is_ok_and(|said| said == BOARD_RETIRED);
+        !retired && was_used(&usual)
+    });
+    let kept = ran_before || was_used(user) || inherited;
+    if let Some(directory) = mark.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    std::fs::write(mark, if kept { "kept\n" } else { BOARD_RETIRED })
+}
+
 /// The note of [`Config::settle_defaults`], and what it says of a profile from before.
 const PROFILE_MARK: &str = "profile";
 const FROM_BEFORE: &str = "from-before\n";
+/// The note, beside it, of whether the profile has the workspace board, and what it says of one that does not.
+const BOARD_MARK: &str = "workspace-board";
+const BOARD_RETIRED: &str = "retired\n";
 
 impl Config {
     /// Read the settings; the defaults when there is no file. What an administrator sets in [`MANAGED`] stands
@@ -1744,28 +1778,38 @@ impl Config {
         managed: &Path,
     ) -> Result<Self, String> {
         let mut config = Self::load_files(user, text, managed)?;
+        // The files of the user and of the administrator, for what they choose themselves.
+        let chosen = |user: &Path, section: &str, key: &str| {
+            let own =
+                text.map_or_else(|| std::fs::read_to_string(user), |text| Ok(text.to_owned()));
+            let mut files = [own, std::fs::read_to_string(managed)]
+                .map(|read| read.ok().and_then(|text| text.parse::<toml::Table>().ok()))
+                .into_iter()
+                .flatten();
+            files.any(|table| {
+                table
+                    .get(section)
+                    .and_then(|section| section.get(key))
+                    .is_some()
+            })
+        };
+        if let Some(user) = user
+            && std::fs::read_to_string(user.with_file_name(BOARD_MARK))
+                .is_ok_and(|mark| mark == BOARD_RETIRED)
+            && !chosen(user, "board", "available")
+        {
+            config.board.available = false;
+        }
         // A profile from before these were on keeps them off until they are chosen, as in Orca: the cleanup of the
         // finished workspaces of bots, and carrying on with interrupted agents after a restart.
         if let Some(user) = user
             && std::fs::read_to_string(user.with_file_name(PROFILE_MARK))
                 .is_ok_and(|mark| mark == FROM_BEFORE)
         {
-            let own =
-                text.map_or_else(|| std::fs::read_to_string(user), |text| Ok(text.to_owned()));
-            let files = [own, std::fs::read_to_string(managed)]
-                .map(|read| read.ok().and_then(|text| text.parse::<toml::Table>().ok()));
-            let chooses = |section: &str, key: &str| {
-                files.iter().flatten().any(|table| {
-                    table
-                        .get(section)
-                        .and_then(|section| section.get(key))
-                        .is_some()
-                })
-            };
-            if !chooses("cleanup", "bot_workspaces") {
+            if !chosen(user, "cleanup", "bot_workspaces") {
                 config.cleanup.bot_workspaces = false;
             }
-            if !chooses("chat", "resume_interrupted") {
+            if !chosen(user, "chat", "resume_interrupted") {
                 config.chat.resume_interrupted = false;
             }
         }
@@ -1788,6 +1832,7 @@ impl Config {
     ///
     /// When the note cannot be written.
     pub fn settle_defaults(user: &Path, ran_before: bool) -> io::Result<()> {
+        settle_board(user, ran_before)?;
         let mark = user.with_file_name(PROFILE_MARK);
         if mark.exists() {
             return Ok(());
@@ -2035,6 +2080,46 @@ mod tests {
         assert!(!on(&used));
         std::fs::write(&used, "[chat]\nresume_interrupted = true").expect("write");
         assert!(on(&used));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_new_profile_has_no_workspace_board_unless_its_user_has_one() {
+        let root =
+            std::env::temp_dir().join(format!("orcxide-board-profile-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let managed = root.join("managed.toml");
+        let has = |user: &Path| {
+            let config = Config::load_from(Some(user), &managed).expect("valid");
+            config.board.available
+        };
+        let new = root.join("new/config.toml");
+        Config::settle_defaults(&new, false).expect("noted");
+        assert!(!has(&new));
+        // Once noted it stays so, and what the user writes stands.
+        Config::settle_defaults(&new, true).expect("noted");
+        assert!(!has(&new));
+        std::fs::write(&new, "[board]\navailable = true").expect("write");
+        assert!(has(&new));
+        // Nor does a further profile of that user have it.
+        let further = root.join("new/profiles/work/config.toml");
+        std::fs::remove_file(&new).expect("removed");
+        Config::settle_defaults(&further, false).expect("noted");
+        assert!(!has(&further));
+
+        // One that was used before keeps it, also when its other defaults were noted as those of a new profile.
+        let used = root.join("used/config.toml");
+        Config::settle_defaults(&used, true).expect("noted");
+        assert!(has(&used));
+        let noted = root.join("noted/config.toml");
+        std::fs::create_dir_all(root.join("noted")).expect("directory");
+        std::fs::write(noted.with_file_name(PROFILE_MARK), "new\n").expect("write");
+        Config::settle_defaults(&noted, false).expect("noted");
+        assert!(has(&noted));
+        // A further profile of that user has it too.
+        let further = root.join("used/profiles/work/config.toml");
+        Config::settle_defaults(&further, false).expect("noted");
+        assert!(has(&further));
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -634,6 +634,8 @@ impl Workbench {
         let filter = self.settings.shortcuts.filter;
         let found: Vec<&'static Shortcut> = SHORTCUTS
             .iter()
+            // Without a board there is no key for it, as in Orca.
+            .filter(|shortcut| config.board.available || shortcut.name != "ToggleBoard")
             .filter(|shortcut| {
                 let keys = shortcuts::keys_of(shortcut.name, chosen);
                 sought.is_empty()

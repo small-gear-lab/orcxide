@@ -1575,6 +1575,21 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
   own here yet, so a column keeps the order of the sidebar.
 - The arrows on a card stay, for moving it without a pointer.
 
+## The ways into the workspace board
+
+- As in Orca with its app rail on, which is its default, the board has a button on the rail while the list of
+  workspaces is shown ("Workspace board", "Close workspace board" while it is open). "Toggle Workspace Board" has no key
+  unless one is bound. Orca has no entry for it in a menu or in the command palette, and neither is there one here.
+- **A workspace that is dragged** from the list opens the board, which closes again unless it is let go on it. So the
+  rows can be dragged also while the list is not sorted by hand.
+- **A new profile has no board**, as in Orca, which has retired it: no button, no drag, no key, and no line for it
+  among the shortcuts. A profile that was used before keeps it, and so does a further profile of a user who has it. It
+  is noted once, in `workspace-board` beside `config.toml`, and `board.available` there stands over the note; no screen
+  changes it.
+- **Not built from Orca:** the button at the foot of the sidebar that it shows with the rail off, as the rail here
+  cannot be turned off; with it the one-time note that the button moved to the bottom bar; and the pulse of the button
+  while a drag holds the board open.
+
 ## Find in a PDF (#421)
 
 - The bar, its wording and its keys are those of Orca: Ctrl+F or the button opens it, Enter and Shift+Enter step

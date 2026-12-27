@@ -1917,6 +1917,8 @@ const VALUES: &[&str] = &[
     "board.statuses",
     "board.column_width",
     "board.sync_linear_status",
+    // As in Orca, no screen turns the board on: a new profile does not have it.
+    "board.available",
     "voice.model",
     "artifacts.url",
     // A person allows it in the file, on purpose.

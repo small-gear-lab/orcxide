@@ -161,3 +161,67 @@ fn cards_are_picked_together_on_the_board(cx: &mut TestAppContext) {
     let picked = cx.read_entity(&view, super::super::Workbench::picked_workspaces);
     assert_eq!(picked.len(), 2);
 }
+
+#[gpui_kit::test]
+fn the_board_is_opened_from_the_rail_and_a_profile_without_one_has_no_way_in(
+    cx: &mut TestAppContext,
+) {
+    let scratch = Scratch::new("board-button", &[]);
+    let (view, cx) = scratch.window(cx);
+    click_selector("rail-board", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-todo").is_some());
+    click_selector("rail-board", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-todo").is_none());
+    // Without the list of workspaces the rail has no button for it.
+    cx.simulate_keystrokes("ctrl-b");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rail-board").is_none());
+    cx.simulate_keystrokes("ctrl-b");
+    cx.run_until_parked();
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.prefs.board.available = false;
+            this.toggle_board(window, cx);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-todo").is_none());
+    assert!(cx.debug_bounds("rail-board").is_none());
+}
+
+#[gpui_kit::test]
+fn a_dragged_workspace_opens_the_board_which_stays_only_when_it_is_let_go_on_it(
+    cx: &mut TestAppContext,
+) {
+    let scratch = Scratch::new("board-drag", &["login"]);
+    let (_view, cx) = scratch.window(cx);
+    let row = cx.debug_bounds("workspace-0-1").expect("the row").center();
+    let beside = gpui_kit::point(row.x + gpui_kit::px(3.), row.y + gpui_kit::px(20.));
+    let drag_to = |cx: &mut gpui_kit::VisualTestContext, to| {
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+        cx.run_until_parked();
+    };
+    cx.simulate_mouse_down(row, MouseButton::Left, Modifiers::default());
+    drag_to(cx, beside);
+    drag_to(cx, beside);
+    assert!(cx.debug_bounds("column-todo").is_some(), "no preview");
+    cx.simulate_mouse_up(beside, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-todo").is_none(), "it stayed");
+
+    cx.simulate_mouse_down(row, MouseButton::Left, Modifiers::default());
+    drag_to(cx, beside);
+    drag_to(cx, beside);
+    let column = cx.debug_bounds("column-todo").expect("a column").center();
+    drag_to(cx, column);
+    cx.simulate_mouse_up(column, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("column-todo").is_some(), "it closed");
+    let details = scratch.projects().list().remove(0).details;
+    let moved = scratch.worktree("login");
+    assert_eq!(details[&moved].status, orcxide_core::Status::TODO);
+}
