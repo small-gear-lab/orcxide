@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::browser::import::chromium::tests::{PASSWORD, cookie_database};
+use crate::browser::import::refresh::{Site, Source, Written, record};
 use crate::browser::import::secrets::Bus;
 use crate::browser::import::secrets::tests::Keyring;
 use crate::browser::import::sources::Places;
@@ -140,4 +141,49 @@ fn a_sign_in_page_is_offered_the_login_of_another_browser_until_that_is_answered
     // A site the other browsers have nothing of is offered nothing.
     show(cx, "https://other.test/login");
     assert!(cx.debug_bounds("sign-in-offer").is_none());
+}
+
+#[gpui_kit::test]
+fn an_empty_tab_offers_the_import_until_the_hint_is_closed(cx: &mut TestAppContext) {
+    let (view, _root, cx) = imports("import-hint", Bus::None, cx);
+    let show = |cx: &mut VisualTestContext, url: &'static str| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.show_address_for_test(url, window, cx));
+        });
+        cx.run_until_parked();
+    };
+    show(cx, "https://example.com/");
+    assert!(cx.debug_bounds("import-hint").is_none());
+    show(cx, "about:blank");
+    assert!(cx.debug_bounds("import-hint").is_some());
+    click(cx, "import-hint");
+    assert!(cx.debug_bounds("browser-import").is_some());
+    click(cx, "import-cancel");
+    click(cx, "import-hint-hide");
+    assert!(cx.debug_bounds("import-hint").is_none());
+}
+
+#[gpui_kit::test]
+fn a_refresh_says_when_what_was_imported_from_is_gone(cx: &mut TestAppContext) {
+    let (view, root, cx) = imports("import-refresh", Bus::None, cx);
+    assert!(cx.debug_bounds("profile-refresh-0").is_none(), "new");
+    let gone = Written {
+        source: Source {
+            family: "brave".to_owned(),
+            directory: "Default".to_owned(),
+            name: "Person 1".to_owned(),
+        },
+        full: true,
+        at: 1,
+        refreshed: false,
+        sites: [("example.com".to_owned(), Site::default())].into(),
+    };
+    record(&root.join("browser/default"), gone, false).expect("kept");
+    view.update(cx, |_, cx| cx.notify());
+    cx.run_until_parked();
+    click(cx, "profile-refresh-0");
+    assert!(cx.debug_bounds("refresh-notice").is_some());
+    // "Choose source…" opens the import dialog of that profile.
+    click(cx, "refresh-choose");
+    assert!(cx.debug_bounds("browser-import").is_some());
 }

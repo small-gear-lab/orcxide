@@ -4914,5 +4914,21 @@
   "Previous change": "Предыдущее изменение",
   "Next change": "Следующее изменение",
   "Executable bit added": "Добавлен флаг исполняемого файла",
-  "Executable bit removed": "Снят флаг исполняемого файла"
+  "Executable bit removed": "Снят флаг исполняемого файла",
+  "Import browser data": "Импортировать данные браузера",
+  "Hide Hint": "Скрыть подсказку",
+  "Kept {} site that changed in Orcxide: {}": "Сохранён {} сайт, изменённый в Orcxide: {}",
+  "Kept {} sites that changed in Orcxide: {}": "Сохранены {} сайта, изменённые в Orcxide: {}",
+  "Choose where to refresh from.": "Выберите источник для обновления.",
+  "Already up to date": "Уже актуально",
+  "Refreshed {} site from {}": "Обновлён {} сайт из {}",
+  "Refreshed {} sites from {}": "Обновлены {} сайта из {}",
+  "{} wasn't found": "Источник {} не найден",
+  "{} +{} more": "{} и ещё {}",
+  "Refresh these too": "Обновить и их",
+  "Choose source…": "Выбрать источник…",
+  "all sites": "все сайты",
+  "refreshed {}": "обновлено {}",
+  "imported {}": "импортировано {}",
+  "Refresh from {}": "Обновить из {}"
 }

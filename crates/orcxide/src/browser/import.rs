@@ -3,6 +3,7 @@
 pub mod chromium;
 pub mod decrypt;
 pub mod history;
+pub mod refresh;
 pub mod secrets;
 pub mod sign_in;
 pub mod sites;

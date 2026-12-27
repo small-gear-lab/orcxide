@@ -4914,5 +4914,21 @@
   "Previous change": "이전 변경",
   "Next change": "다음 변경",
   "Executable bit added": "실행 비트 추가됨",
-  "Executable bit removed": "실행 비트 제거됨"
+  "Executable bit removed": "실행 비트 제거됨",
+  "Import browser data": "브라우저 데이터 가져오기",
+  "Hide Hint": "힌트 숨기기",
+  "Kept {} site that changed in Orcxide: {}": "Orcxide에서 변경된 사이트 {}개를 유지했습니다: {}",
+  "Kept {} sites that changed in Orcxide: {}": "Orcxide에서 변경된 사이트 {}개를 유지했습니다: {}",
+  "Choose where to refresh from.": "새로고침할 소스를 선택하세요.",
+  "Already up to date": "이미 최신 상태입니다",
+  "Refreshed {} site from {}": "{2}에서 사이트 {1}개를 새로고침했습니다",
+  "Refreshed {} sites from {}": "{2}에서 사이트 {1}개를 새로고침했습니다",
+  "{} wasn't found": "{}을(를) 찾을 수 없습니다",
+  "{} +{} more": "{} 외 {}개",
+  "Refresh these too": "이 사이트도 새로고침",
+  "Choose source…": "소스 선택…",
+  "all sites": "모든 사이트",
+  "refreshed {}": "{} 새로고침",
+  "imported {}": "{} 가져옴",
+  "Refresh from {}": "{}에서 새로고침"
 }

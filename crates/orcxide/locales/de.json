@@ -4914,5 +4914,21 @@
   "Previous change": "Vorherige Änderung",
   "Next change": "Nächste Änderung",
   "Executable bit added": "Ausführungsbit gesetzt",
-  "Executable bit removed": "Ausführungsbit entfernt"
+  "Executable bit removed": "Ausführungsbit entfernt",
+  "Import browser data": "Browserdaten importieren",
+  "Hide Hint": "Hinweis ausblenden",
+  "Kept {} site that changed in Orcxide: {}": "{} in Orcxide geänderte Website beibehalten: {}",
+  "Kept {} sites that changed in Orcxide: {}": "{} in Orcxide geänderte Websites beibehalten: {}",
+  "Choose where to refresh from.": "Wähle aus, woraus aktualisiert werden soll.",
+  "Already up to date": "Bereits auf dem neuesten Stand",
+  "Refreshed {} site from {}": "{} Website aus {} aktualisiert",
+  "Refreshed {} sites from {}": "{} Websites aus {} aktualisiert",
+  "{} wasn't found": "{} wurde nicht gefunden",
+  "{} +{} more": "{} +{} weitere",
+  "Refresh these too": "Diese auch aktualisieren",
+  "Choose source…": "Quelle wählen…",
+  "all sites": "alle Websites",
+  "refreshed {}": "aktualisiert {}",
+  "imported {}": "importiert {}",
+  "Refresh from {}": "Aus {} aktualisieren"
 }

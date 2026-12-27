@@ -219,11 +219,11 @@ impl Workbench {
             let found = places.map_or_else(Vec::new, |places| {
                 crate::browser::import::sources::detect(&places)
             });
-            let folder = found
+            let (folder, name) = found
                 .iter()
                 .find(|browser| browser.family == source.family)
                 .and_then(|browser| browser.profile(&source.directory))
-                .map(|profile| profile.folder.clone())
+                .map(|profile| (profile.folder.clone(), profile.name.clone()))
                 .ok_or_else(|| {
                     refusal(
                         &crate::browser::import::chromium::Refused::NoDatabase,
@@ -235,6 +235,8 @@ impl Workbench {
                 bus,
                 family: source.family,
                 label: source.label,
+                directory: source.directory.clone(),
+                name,
                 folder,
                 target,
                 program: crate::workbench::settings::browser_program(),

@@ -14,18 +14,21 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 mod offer;
+mod refresh;
 
 use super::dialog::button;
 use super::{Overlay, Workbench};
 use crate::browser::cookies::{self, Read};
 use crate::browser::import::chromium::{self, Refused};
 use crate::browser::import::decrypt::Keys;
+use crate::browser::import::refresh::{self as record, Site, Source, Written};
 use crate::browser::import::secrets::Bus;
 use crate::browser::import::sources::{self, Browser, Places};
 use crate::browser::import::{history, sign_in, sites};
@@ -42,6 +45,8 @@ const LISTED: usize = 100;
 pub(super) struct Kept {
     /// "Only this site" was chosen last.
     only_page_site: bool,
+    /// "Import browser data" of a new tab was closed.
+    hint_hidden: bool,
 }
 
 /// Where the data of the other browsers is, and what the window keeps of the import.
@@ -58,6 +63,11 @@ pub(in crate::workbench) struct Imports {
     /// The address that was looked at last, and how many were.
     considered: String,
     looks: u64,
+    /// The profile whose cookies are being refreshed, and what was said of the last refresh.
+    refreshing: Option<String>,
+    refreshed: Option<refresh::Notice>,
+    /// "Import browser data" of a new tab was closed, as was kept at the start.
+    hint_hidden: bool,
     /// When the person last asked something of the page.
     pub(super) touched: SystemTime,
 }
@@ -71,17 +81,22 @@ impl Default for Imports {
                 .filter(|_| user)
                 .map(|places| places.registry.with_file_name(name))
         };
-        Self {
+        let mut imports = Self {
             places: Places::of_environment().filter(|_| user),
             bus: if user { Bus::Session } else { Bus::None },
             file: kept("browser-import.json"),
+            hint_hidden: false,
             dialog: None,
             offer: None,
             memory: sign_in::Memory::read(kept("browser-sign-in-import.json")),
             considered: String::new(),
             looks: 0,
+            refreshing: None,
+            refreshed: None,
             touched: SystemTime::UNIX_EPOCH,
-        }
+        };
+        imports.hint_hidden = imports.kept().hint_hidden;
+        imports
     }
 }
 
@@ -336,6 +351,9 @@ struct Run {
     bus: Bus,
     family: &'static str,
     label: &'static str,
+    /// The directory of the source profile and what that is called, for "Refresh".
+    directory: String,
+    name: String,
     folder: PathBuf,
     /// The directory of the profile that is imported into.
     target: Result<PathBuf, String>,
@@ -378,8 +396,61 @@ impl Run {
                 .iter()
                 .filter_map(|cookie| sites::site(cookie["domain"].as_str()?))
                 .collect();
+            if done.imported > 0 {
+                // The cookies are imported whether or not "Refresh" can be offered for them.
+                let _ = self.note_for_refresh(&mut session, &target, &done.sites);
+            }
         }
         Ok(done)
+    }
+
+    fn source_record(&self) -> Source {
+        Source {
+            family: self.family.to_owned(),
+            directory: self.directory.clone(),
+            name: self.name.clone(),
+        }
+    }
+
+    /// Note what was imported, for "Refresh" to bring the same sites up to date.
+    fn note_for_refresh(
+        &self,
+        session: &mut crate::browser::Session,
+        target: &Path,
+        imported: &BTreeSet<String>,
+    ) -> Result<(), String> {
+        let asked = self.sites.as_deref();
+        let sites: BTreeSet<String> = imported
+            .iter()
+            .filter(|site| asked.is_none_or(|asked| asked.contains(site)))
+            .cloned()
+            .collect();
+        if sites.is_empty() {
+            return Ok(());
+        }
+        let at = now();
+        let mut held = session.fingerprints(&sites)?;
+        let sites = sites
+            .into_iter()
+            .map(|site| {
+                let cookies = held.remove(&site).unwrap_or_default();
+                (
+                    site,
+                    Site {
+                        imported_at: at,
+                        cookies,
+                    },
+                )
+            })
+            .collect();
+        let written = Written {
+            source: self.source_record(),
+            full: asked.is_none(),
+            at,
+            refreshed: false,
+            sites,
+        };
+        record::record(target, written, false)
     }
 
     fn history(&self) -> Result<Vec<crate::browser::history::Visit>, String> {
@@ -532,9 +603,9 @@ impl Workbench {
             .is_some_and(|d| d.page_site.is_some())
             && !matches!(scope, Scope::Chosen(_))
         {
-            self.browser.imports.keep(Kept {
-                only_page_site: scope == Scope::Page,
-            });
+            let mut kept = self.browser.imports.kept();
+            kept.only_page_site = scope == Scope::Page;
+            self.browser.imports.keep(kept);
         }
         self.change_import(|dialog| dialog.scope = scope, cx);
         self.list_import_sites(cx);
@@ -627,6 +698,7 @@ impl Workbench {
             return;
         };
         let (family, label, folder) = (browser.family, browser.label, profile.folder.clone());
+        let (directory, name) = (profile.directory.clone(), profile.name.clone());
         let named = format!("{label} ({})", profile.name);
         let (id, ticket) = (dialog.profile.id.clone(), dialog.ticket);
         dialog.phase = Phase::Importing;
@@ -636,6 +708,8 @@ impl Workbench {
             bus: self.browser.imports.bus.clone(),
             family,
             label,
+            directory,
+            name,
             folder,
             target: self.import_target(&id),
             program: super::settings::browser_program(),
@@ -689,6 +763,10 @@ impl Workbench {
     /// The cookies of the profile `id` are gone; with `removed`, the profile is.
     pub(super) fn forget_imports(&mut self, id: &str, removed: bool) {
         self.browser.imports.memory.forget(id, removed);
+        if let Ok(directory) = self.import_target(id) {
+            record::forget(&directory);
+        }
+        self.browser.imports.refreshed = None;
     }
 
     fn note_import_source(&self, id: &str, named: &str) {
@@ -748,6 +826,55 @@ impl Workbench {
                 }))
                 .child(body)
                 .into_any_element(),
+        )
+    }
+
+    /// "Import browser data" on an empty tab, until it is closed: importing again stays one press away.
+    pub(super) fn import_hint(&self, cx: &Context<Self>) -> Option<Div> {
+        let blank = self.page_address() == "about:blank";
+        // Nothing is imported into the browser of an SSH host.
+        if !blank || self.browser_is_routed() || self.browser.imports.hint_hidden {
+            return None;
+        }
+        let theme = cx.theme();
+        let import = button("import-hint", tr("Import browser data"), false, cx)
+            .debug_selector(|| "import-hint".to_owned())
+            .bg(theme.background)
+            .on_click(cx.listener(|this, _, window, cx| {
+                if let Some(profile) = this.used_profile() {
+                    this.open_browser_import(profile, None, window, cx);
+                }
+            }));
+        let hide = div()
+            .id("import-hint-hide")
+            .debug_selector(|| "import-hint-hide".to_owned())
+            .cursor_pointer()
+            .text_color(theme.muted_foreground)
+            .tooltip(|window, cx| Tooltip::new(tr("Hide Hint")).build(window, cx))
+            .child(Icon::new(IconName::X).size_3p5())
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.browser.imports.hint_hidden = true;
+                let mut kept = this.browser.imports.kept();
+                kept.hint_hidden = true;
+                this.browser.imports.keep(kept);
+                cx.notify();
+            }));
+        let row = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .occlude()
+            .child(import)
+            .child(hide);
+        Some(
+            div()
+                .absolute()
+                .bottom_8()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(row),
         )
     }
 

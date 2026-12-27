@@ -4914,5 +4914,21 @@
   "Previous change": "上一个更改",
   "Next change": "下一个更改",
   "Executable bit added": "已添加可执行权限",
-  "Executable bit removed": "已移除可执行权限"
+  "Executable bit removed": "已移除可执行权限",
+  "Import browser data": "导入浏览器数据",
+  "Hide Hint": "隐藏提示",
+  "Kept {} site that changed in Orcxide: {}": "保留了 {} 个在 Orcxide 中已更改的网站：{}",
+  "Kept {} sites that changed in Orcxide: {}": "保留了 {} 个在 Orcxide 中已更改的网站：{}",
+  "Choose where to refresh from.": "选择要从中刷新的来源。",
+  "Already up to date": "已是最新",
+  "Refreshed {} site from {}": "已从 {2} 刷新 {1} 个网站",
+  "Refreshed {} sites from {}": "已从 {2} 刷新 {1} 个网站",
+  "{} wasn't found": "未找到 {}",
+  "{} +{} more": "{} 等另外 {} 个",
+  "Refresh these too": "一并刷新",
+  "Choose source…": "选择来源…",
+  "all sites": "所有网站",
+  "refreshed {}": "刷新于 {}",
+  "imported {}": "导入于 {}",
+  "Refresh from {}": "从 {} 刷新"
 }

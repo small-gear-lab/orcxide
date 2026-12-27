@@ -88,8 +88,10 @@ impl Workbench {
                 .child(Input::new(input))
         });
         let rows = listed.iter().enumerate().map(|(at, profile)| {
-            let source = profiles::source(&root, &profile.id);
-            Self::profile_row(at, profile, source, profile.id == used, fixed, cx)
+            let summary = self.refresh_summary(&profile.id);
+            let refresh = summary.is_some().then(|| self.refreshing(&profile.id));
+            let source = summary.or_else(|| profiles::source(&root, &profile.id));
+            Self::profile_row(at, profile, source, refresh, profile.id == used, fixed, cx)
         });
         let active = listed.iter().find(|profile| profile.id == used);
         let clear = active.map(|active| Self::cookies_row(active.clone(), cx));
@@ -103,6 +105,7 @@ impl Workbench {
                 .child(head)
                 .children(adding)
                 .children(self.settings.profiles.said.clone())
+                .children(self.refresh_notice(cx))
                 .children(rows)
                 .child(self.sign_in_suggestion_row(cx))
                 .children(clear)
@@ -115,6 +118,8 @@ impl Workbench {
         at: usize,
         profile: &Profile,
         source: Option<String>,
+        // Whether "Refresh" is under way; none where there is nothing to refresh.
+        refresh: Option<bool>,
         active: bool,
         fixed: bool,
         cx: &Context<Self>,
@@ -166,6 +171,14 @@ impl Workbench {
                             .child(source.unwrap_or_else(|| tr("No cookies imported").to_owned())),
                     ),
             )
+            .children(refresh.map(|busy| {
+                let id = profile.id.clone();
+                let label = if busy { "Refreshing…" } else { "Refresh" };
+                small("profile-refresh", label, cx).on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.refresh_cookies(&id, false, cx);
+                }))
+            }))
             .child(small("profile-import", "Import", cx).on_click(cx.listener(
                 move |this, _, window, cx| {
                     cx.stop_propagation();

@@ -4914,5 +4914,21 @@
   "Previous change": "上一個變更",
   "Next change": "下一個變更",
   "Executable bit added": "已新增可執行位元",
-  "Executable bit removed": "已移除可執行位元"
+  "Executable bit removed": "已移除可執行位元",
+  "Import browser data": "匯入瀏覽器資料",
+  "Hide Hint": "隱藏提示",
+  "Kept {} site that changed in Orcxide: {}": "保留了 {} 個在 Orcxide 中已變更的網站：{}",
+  "Kept {} sites that changed in Orcxide: {}": "保留了 {} 個在 Orcxide 中已變更的網站：{}",
+  "Choose where to refresh from.": "選擇要從中重新整理的來源。",
+  "Already up to date": "已是最新",
+  "Refreshed {} site from {}": "已從 {2} 重新整理 {1} 個網站",
+  "Refreshed {} sites from {}": "已從 {2} 重新整理 {1} 個網站",
+  "{} wasn't found": "找不到 {}",
+  "{} +{} more": "{} 等另外 {} 個",
+  "Refresh these too": "一併重新整理",
+  "Choose source…": "選擇來源…",
+  "all sites": "所有網站",
+  "refreshed {}": "重新整理於 {}",
+  "imported {}": "匯入於 {}",
+  "Refresh from {}": "從 {} 重新整理"
 }

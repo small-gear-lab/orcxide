@@ -4914,5 +4914,21 @@
   "Previous change": "Önceki değişiklik",
   "Next change": "Sonraki değişiklik",
   "Executable bit added": "Çalıştırma biti eklendi",
-  "Executable bit removed": "Çalıştırma biti kaldırıldı"
+  "Executable bit removed": "Çalıştırma biti kaldırıldı",
+  "Import browser data": "Tarayıcı verilerini içe aktar",
+  "Hide Hint": "İpucunu Gizle",
+  "Kept {} site that changed in Orcxide: {}": "Orcxide'da değişen {} site korundu: {}",
+  "Kept {} sites that changed in Orcxide: {}": "Orcxide'da değişen {} site korundu: {}",
+  "Choose where to refresh from.": "Nereden yenileneceğini seçin.",
+  "Already up to date": "Zaten güncel",
+  "Refreshed {} site from {}": "{2} kaynağından {1} site yenilendi",
+  "Refreshed {} sites from {}": "{2} kaynağından {1} site yenilendi",
+  "{} wasn't found": "{} bulunamadı",
+  "{} +{} more": "{} +{} daha",
+  "Refresh these too": "Bunları da yenile",
+  "Choose source…": "Kaynak seç…",
+  "all sites": "tüm siteler",
+  "refreshed {}": "{} yenilendi",
+  "imported {}": "{} içe aktarıldı",
+  "Refresh from {}": "{} kaynağından yenile"
 }

@@ -1489,6 +1489,7 @@ impl Workbench {
         }
         url.clone_into(&mut self.browser.place.url);
         self.consider_sign_in(cx);
+        cx.notify();
     }
 
     /// The address of the page that is shown.
@@ -1562,6 +1563,7 @@ impl Workbench {
             .child(bar)
             .children(self.download_list(cx))
             .children(self.sign_in_banner(cx))
+            .children(self.refresh_notice(cx))
             .child(Input::new(&fields.typed))
             // What lies over the page is beside it, not in it: the page takes every key pressed in it.
             .child(
@@ -1576,6 +1578,7 @@ impl Workbench {
                         |gate| Self::route_gate(gate, cx),
                     ))
                     .children(self.browser.scrollbars())
+                    .children(self.import_hint(cx))
                     .children(
                         self.browser
                             .grabbed

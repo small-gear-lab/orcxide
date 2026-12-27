@@ -4428,3 +4428,14 @@ what makes a workspace one of an SSH host.
   keeps writing it under `untitled.md` until then. Nothing that has the chosen name is written over.
 - That a file is still untitled is not kept: after a restart, or after its tab was closed, it saves as `untitled.md`.
   Orca keeps it with the session, and removes such a file when it is closed untouched: neither is built.
+
+## "Refresh" of a browser profile and the import hint
+
+- "Refresh" brings the recorded sites of a profile up to date from the same profile of the same browser, as Orca.
+  The record is `orcxide-import.json` in the profile: the source, the sites, and each cookie by name, domain, path,
+  expiry and the first 16 characters of the SHA-256 of its value. It is what says whether a site changed here since,
+  which is kept until "Refresh these too". Clearing the cookies or removing the profile forgets it.
+- Orca says what came of it in a toast. Here it is a line with its buttons under the profiles of the settings and above
+  the page, until it is closed.
+- An import from a cookie file records nothing: there is no browser to refresh it from.
+- "Import browser data" with "Hide Hint" is shown on an empty tab, where Orca shows it on its new tab page.

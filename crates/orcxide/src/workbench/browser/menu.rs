@@ -4,6 +4,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Disableable as _, Icon, Side, Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::context::Wanted;
@@ -55,6 +56,12 @@ impl Workbench {
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
         let url = &self.browser.place.url;
         let outside = web(url) && self.outside_url(url).is_some();
+        // "Refresh from {source}" of the profile of the page, where its cookies were imported.
+        let used = self.used_profile().filter(|_| !routed).map(|used| used.id);
+        let refresh = used.and_then(|id| {
+            let label = self.refresh_entry(&id)?;
+            Some((self.refreshing(&id), id, label))
+        });
         Button::new("browser-menu")
             .debug_selector(|| "browser-menu".to_owned())
             .icon(IconName::Ellipsis)
@@ -78,6 +85,15 @@ impl Workbench {
                         .icon(IconName::Import)
                         .disabled(routed),
                     )
+                    .when_some(refresh.clone(), |menu, (busy, id, label)| {
+                        menu.item(
+                            entry(&workbench, label, move |this, _, cx| {
+                                this.refresh_cookies(&id, false, cx);
+                            })
+                            .icon(IconName::RefreshCw)
+                            .disabled(busy),
+                        )
+                    })
                     .item(
                         entry(&workbench, tr("Find on page"), Self::open_find)
                             .icon(IconName::Search)

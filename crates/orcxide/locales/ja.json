@@ -4913,5 +4913,21 @@
   "Previous change": "前の変更",
   "Next change": "次の変更",
   "Executable bit added": "実行ビットが追加されました",
-  "Executable bit removed": "実行ビットが削除されました"
+  "Executable bit removed": "実行ビットが削除されました",
+  "Import browser data": "ブラウザデータをインポート",
+  "Hide Hint": "ヒントを隠す",
+  "Kept {} site that changed in Orcxide: {}": "Orcxide で変更された {} 件のサイトはそのままにしました: {}",
+  "Kept {} sites that changed in Orcxide: {}": "Orcxide で変更された {} 件のサイトはそのままにしました: {}",
+  "Choose where to refresh from.": "更新元を選択してください。",
+  "Already up to date": "すでに最新です",
+  "Refreshed {} site from {}": "{2} から {1} 件のサイトを更新しました",
+  "Refreshed {} sites from {}": "{2} から {1} 件のサイトを更新しました",
+  "{} wasn't found": "{} が見つかりませんでした",
+  "{} +{} more": "{} ほか {} 件",
+  "Refresh these too": "これらも更新",
+  "Choose source…": "ソースを選択…",
+  "all sites": "すべてのサイト",
+  "refreshed {}": "更新: {}",
+  "imported {}": "インポート: {}",
+  "Refresh from {}": "{} から更新"
 }
