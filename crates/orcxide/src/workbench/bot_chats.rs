@@ -19,6 +19,7 @@ use super::bot_page::chat_title;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::sidebar::Question;
 use super::sidebar_menu::entry;
+use crate::cli::handover::Why;
 use crate::i18n::{tr, trf};
 use crate::status::session_file;
 
@@ -223,14 +224,16 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn delete_chat(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(home) = self.bot_here().map(|bot| bot.home.clone()) else {
+    pub(super) fn delete_chat(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(bot) = self.bot_here().cloned() else {
             return;
         };
-        let panes = self
-            .chat_tab(id)
-            .map_or_default(|at| self.workspace().tabs[at].layout.panes());
-        let removed = ChatNotes::delete(&home, id);
+        let tab = self.chat_tab(id).map(|at| &self.workspace().tabs[at]);
+        let file = tab.and_then(|tab| tab.status_file.clone());
+        let panes = tab.map_or_default(|tab| tab.layout.panes());
+        // Its name goes with it, and the notice says it.
+        self.hand_over_runs(&bot, Some(id), file.as_deref(), Why::Deleted);
+        let removed = ChatNotes::delete(&bot.home, id);
         match removed {
             Ok(()) => {
                 self.close_panes(&panes, window, cx);

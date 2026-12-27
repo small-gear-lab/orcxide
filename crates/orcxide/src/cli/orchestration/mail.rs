@@ -388,12 +388,17 @@ fn checked(world: &World, state: &State, call: &Call) -> Result<Vec<String>, Fai
         return Ok(vec![format!("dispatch:{dispatch}")]);
     }
     let handle = world.caller(call, "terminal")?;
-    let own = mailbox(state, &handle, &world.terminals.daemon());
-    Ok(if own == handle {
-        vec![handle]
-    } else {
-        vec![own, handle]
-    })
+    let daemon = world.terminals.daemon();
+    let mut found: Vec<String> = state
+        .bound_runs(&handle, &daemon)
+        .map(|run| format!("run:{}", run.id))
+        .collect();
+    if found.is_empty() {
+        let own = mailbox(state, &handle, &daemon);
+        found.extend((own != handle).then_some(own));
+    }
+    found.push(handle);
+    Ok(found)
 }
 
 /// Whether a message that would end `check --wait` has come.
@@ -619,7 +624,7 @@ fn question(world: &World, call: &Call, text: &str, sender: &str) -> Result<Stri
 
 /// What became of the question of a worker: still to be answered, answered, or closed because its worker is done
 /// with. Nothing for other messages.
-fn question_status(state: &State, message: &Message) -> Option<&'static str> {
+pub(super) fn question_status(state: &State, message: &Message) -> Option<&'static str> {
     let asker = message.from_handle.strip_prefix("dispatch:")?;
     if message.kind != "question" {
         return None;

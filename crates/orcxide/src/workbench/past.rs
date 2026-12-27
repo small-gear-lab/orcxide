@@ -28,14 +28,16 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    AGENTS, ConversationSought, Deleters, Message, Roots, Session, Undeletable, conversation,
-    delete_session, find_command, search_conversations, session_cache, sessions, undeletable,
+    AGENTS, ChatNotes, ConversationSought, Deleters, HomeChat, Message, Roots, Session,
+    Undeletable, conversation, delete_session, find_command, search_conversations, session_cache,
+    sessions, undeletable,
 };
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::palette::SESSIONS;
 use super::sidebar_menu::entry;
+use crate::cli::handover::Why;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::status::session_file;
@@ -780,6 +782,22 @@ impl Workbench {
         panes.len()
     }
 
+    /// A chat of a bot that was deleted leaves its open Runs to the Home Chat; a deleted Home Chat is replaced.
+    fn let_go_of_deleted(&mut self, session: &Session) {
+        let directory = session.directory.as_deref();
+        let bot = directory.and_then(|path| self.bots.shown()?.of_home(path));
+        let Some(bot) = bot else {
+            return;
+        };
+        let home = HomeChat::read(&bot.home);
+        if home.is_some_and(|home| home.session.as_deref() == Some(session.id.as_str()))
+            && let Err(error) = ChatNotes::delete(&bot.home, &session.id)
+        {
+            self.sidebar.report(format!("chats.toml: {error}"));
+        }
+        self.hand_over_runs(&bot, Some(&session.id), None, Why::Deleted);
+    }
+
     /// Ask before a session is deleted: it cannot be gone on with again.
     pub(super) fn ask_session_deletion(
         &mut self,
@@ -842,6 +860,7 @@ impl Workbench {
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 if done.is_ok() {
+                    this.let_go_of_deleted(&session);
                     this.close_session_panes(&session, window, cx);
                 }
                 let Some(past) = &mut this.past else {

@@ -759,3 +759,99 @@ fn a_worker_is_linked_to_an_item_of_the_bot_that_starts_it() {
     let call = test_call("orchestration worker-start", Path::new("/"), &words);
     assert!(workers::start(&world, &call).is_err());
 }
+
+/// The conversation that the agent in terminal `term` is in.
+fn in_conversation(o: &Orchestration, term: u64, id: &str) {
+    let file = o.world(term).environment.status_file.expect("a file");
+    std::fs::write(crate::status::session_file(&file), id).expect("session");
+}
+
+#[test]
+fn the_open_runs_of_a_chat_that_is_gone_move_to_the_home_chat_and_finished_ones_are_let_go() {
+    let o = Orchestration::new("handover");
+    let home = o.root.join("bots/fixer");
+    std::fs::create_dir_all(&home).expect("home");
+    in_conversation(&o, 1, "side-chat");
+    // A Run with a worker at work, one with nothing left to do, and one of another chat.
+    let open = text(&o.ok(1, "run-create", &["--objective", "mend the roof"])["run"]["id"]);
+    let started = o.ok(
+        1,
+        "worker-start",
+        &["--spec", "tar the roof", "--agent", "claude"],
+    );
+    let dispatch = text(&started["dispatchId"]);
+    let asked = o.ok(
+        10,
+        "ask",
+        &["--to", &format!("run:{open}"), "--question", "Which tar?"],
+    );
+    let question = text(&asked["messageId"]);
+    // Read by the chat, and not answered.
+    assert_eq!(o.ok(1, "check", &[])["count"], 1);
+    let other = text(&o.ok(2, "run-create", &["--objective", "other"])["run"]["id"]);
+    let own = text(&o.ok(3, "run-create", &["--objective", "home's"])["run"]["id"]);
+
+    let store = Store::new(o.root.clone());
+    let left = handover::Left {
+        session: Some("side-chat"),
+        status_file: None,
+        title: Some("Roof   work"),
+    };
+    let moved = handover::hand_over_chat(&store, "1", &home, left, handover::Why::Replaced);
+    assert_eq!(moved, Ok(true));
+    let coordinator = |id: &str| o.ok(2, "run-show", &["--id", id])["run"].clone();
+    assert_eq!(coordinator(&open)["coordinator_handle"], Value::Null);
+    assert_eq!(coordinator(&other)["coordinator_handle"], "term_2");
+    assert_eq!(
+        handover::waiting_homes(&store),
+        [home.to_string_lossy().into_owned()]
+    );
+    let owed = orcxide_core::ChatResults::new(&home).owed();
+    assert_eq!(
+        owed[0].words,
+        format!(
+            "Your previous Home Chat (\"Roof work\" (chat:side-chat)) was replaced. Its active orchestration Runs \
+             were handed over here.\nActive workers: dispatch:{dispatch} (\"tar the roof\")."
+        )
+    );
+
+    // The Home Chat takes it beside its own Run, is asked the question again, and is woken for it.
+    let status = o.root.join("status-3");
+    o.idle(3);
+    handover::take(&store, "1", &home.to_string_lossy(), "term_3", &status).expect("taken");
+    assert_eq!(coordinator(&open)["coordinator_handle"], "term_3");
+    assert_eq!(coordinator(&own)["coordinator_handle"], "term_3");
+    assert_eq!(handover::waiting_homes(&store), [""; 0]);
+    o.world(3).wake().expect("woken");
+    let typed = o.stand.typed.lock().expect("typed")[&3].clone();
+    assert!(typed[0].starts_with("You have 1 new"), "{typed:?}");
+    let checked = o.ok(3, "check", &[]);
+    assert_eq!(checked["messages"][0]["id"], question.as_str());
+    o.ok(3, "reply", &["--id", &question, "--body", "the black one"]);
+    let answered = o.ok(10, "ask", &["--resume", &question, "--wait"]);
+    assert_eq!(answered["answer"], "the black one");
+    // What the worker says next reaches the Home Chat too.
+    report(&o, 10, &text(&started["taskId"]), &dispatch);
+    assert_eq!(o.ok(3, "check", &[])["count"], 1);
+}
+
+#[test]
+fn a_run_with_nothing_open_is_let_go_of_and_no_home_chat_waits_for_it() {
+    let o = Orchestration::new("handover-finished");
+    let home = o.root.join("bots/fixer");
+    std::fs::create_dir_all(&home).expect("home");
+    in_conversation(&o, 1, "side-chat");
+    let run = text(&o.ok(1, "run-create", &["--objective", "nothing"])["run"]["id"]);
+    // The terminal is of the daemon before: the conversation that was kept tells whose the Run is.
+    let store = Store::new(o.root.clone());
+    let left = handover::Left {
+        session: Some("side-chat"),
+        ..handover::Left::default()
+    };
+    let moved = handover::hand_over_chat(&store, "2", &home, left, handover::Why::Deleted);
+    assert_eq!(moved, Ok(false));
+    let shown = o.ok(2, "run-show", &["--id", &run]);
+    assert_eq!(shown["run"]["coordinator_handle"], Value::Null);
+    assert_eq!(handover::waiting_homes(&store), [""; 0]);
+    assert_eq!(orcxide_core::ChatResults::new(&home).owed().len(), 0);
+}

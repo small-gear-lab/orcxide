@@ -126,6 +126,7 @@ impl Workbench {
         self.note_closed(panes, cx);
         self.end_sessions(self.sessions_in(panes));
         for &pane in panes {
+            self.hand_over_closed(pane);
             self.close_pane(pane, window, cx);
         }
     }

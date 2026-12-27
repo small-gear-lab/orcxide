@@ -37,6 +37,17 @@ pub struct Run {
     pub daemon: String,
     pub created_at: String,
     pub updated_at: String,
+    /// The conversation of the agent that coordinates it, once it was told of.
+    pub chat: Option<String>,
+    /// The home of the bot whose Home Chat is to take it over, until that chat has its terminal.
+    pub home: Option<String>,
+}
+
+impl Run {
+    /// Whether the terminal `handle` of the daemon `daemon` coordinates it.
+    fn coordinated_from(&self, handle: &str, daemon: &str) -> bool {
+        self.coordinator_handle.as_deref() == Some(handle) && self.daemon == daemon
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -253,11 +264,23 @@ impl State {
         self.dispatches.iter().rfind(|d| d.task_id == task)
     }
 
-    /// The Run that the terminal coordinates.
+    /// The Runs that the terminal coordinates, the newest first: it has more than one after a handover.
+    pub fn bound_runs<'a>(
+        &'a self,
+        handle: &'a str,
+        daemon: &'a str,
+    ) -> impl Iterator<Item = &'a Run> {
+        self.runs
+            .iter()
+            .rev()
+            .filter(move |run| run.coordinated_from(handle, daemon))
+    }
+
+    /// The current one of them.
     pub fn bound_run(&self, handle: &str, daemon: &str) -> Option<&Run> {
         self.runs
             .iter()
-            .find(|run| run.coordinator_handle.as_deref() == Some(handle) && run.daemon == daemon)
+            .rfind(|run| run.coordinated_from(handle, daemon))
     }
 
     /// The newest Dispatch of the terminal: the one that is active, when there is one.

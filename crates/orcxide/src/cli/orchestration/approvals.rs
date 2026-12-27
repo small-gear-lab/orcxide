@@ -245,8 +245,8 @@ pub fn answer(world: &World, call: &Call, allow: bool) -> Result<Reply, Failure>
             .contains(&Some(dispatch.assignee_handle.as_str()));
         let coordinates = dispatch.creator.as_deref() == Some(from.as_str())
             || state
-                .bound_run(&from, &daemon)
-                .is_some_and(|run| run.id == dispatch.run_id);
+                .bound_runs(&from, &daemon)
+                .any(|run| run.id == dispatch.run_id);
         if own || !coordinates {
             return Err(Failure::new(
                 "approval_refused",

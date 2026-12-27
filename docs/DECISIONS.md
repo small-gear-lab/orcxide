@@ -3195,8 +3195,28 @@ The dialog picks the bot, takes an optional goal and offers a new bot named afte
 - As in Orca, a Task that another coordinator started keeps its Dispatch when its workspace is handed over: its mail
   still goes to that coordinator, and the bot takes the work over by asking the agent, never by rewriting it.
 - **Not as Orca:** the agents of the workspace are named by their tabs, and the bot gets their handles with
-  `terminal list`. When a bot's chat is replaced or deleted, Orca moves the runs it coordinated to the next Home Chat
-  and says so there; here they stay with the chat that started them.
+  `terminal list`.
+
+## Bots: the runs of a chat that is gone
+
+As in Orca, the orchestration runs of a bot's chat that will not read for them again go to the bot's Home Chat, which
+is told so: when the Home Chat is replaced by a new one, when a chat is deleted, and when a side chat is closed.
+
+- **What moves** is a run with something open: a worker that is not finished, a question waiting for its answer, or
+  unread mail of a worker or gate. Such mail that the old chat had read and not answered is unread again. A run with
+  nothing open is let go of and bound to nobody.
+- **Whose a run is** is kept by the terminal and, once the agent has told of it, by its conversation, which also finds
+  the runs after a restart of the daemon gave the terminals new numbers.
+- **The wait:** a run waits with the home that is to take it until the window finds a terminal of the Home Chat. The
+  notice is typed there like anything else the bot is owed, so it starts a Home Chat that is not running.
+- **A terminal may coordinate several runs** after a handover: `check`, the waking and the approvals cover all of them,
+  and `send` and new Tasks go to the newest one. `run-use` takes a run back.
+- A chat that is closed but open a second time keeps its runs, and so does the terminal of an automation's run.
+- **Not as Orca:** requests that are still open are not carried over, as orcxide does not keep them.
+  `bot chats close` hands nothing over, as it closes the chat in the lists while its terminal goes on. Without the
+  daemon there is nothing to hand over, as no command knows a terminal.
+- A workspace that sleeps, a window that is closed and a host that is disconnected hand nothing over: their chats
+  come back.
 
 ## Bots: one Home Chat (#651)
 

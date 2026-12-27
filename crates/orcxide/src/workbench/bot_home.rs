@@ -12,6 +12,7 @@ use orcxide_core::{Bot, ChatNotes, HomeChat};
 
 use super::Workbench;
 use super::bot_items::To;
+use crate::cli::handover::Why;
 use crate::status::{keep_session, session_file};
 
 impl Workbench {
@@ -120,6 +121,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        let replaced = HomeChat::read(&bot.home);
         if !self.start_bot_chat(bot, first, window, cx) {
             return false;
         }
@@ -129,6 +131,14 @@ impl Workbench {
             session: None,
         };
         self.keep_home(bot, &home);
+        if let Some(replaced) = replaced {
+            self.hand_over_runs(
+                bot,
+                replaced.session.as_deref(),
+                replaced.tab.as_deref(),
+                Why::Replaced,
+            );
+        }
         true
     }
 

@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::super::agent::Context;
 use super::super::automation::store;
 use super::super::orca::older;
+use super::handover;
 use super::state::{Dispatch, Message, Seen, State};
 use super::{Call, Failure, Reply};
 use crate::automations::Store;
@@ -189,11 +190,22 @@ impl World {
         else {
             return;
         };
+        let daemon = self.terminals.daemon();
+        let status_file = file.to_string_lossy().into_owned();
+        // Which conversation coordinates is kept, as it outlives the terminal.
+        if let Some(chat) = handover::conversation(&status_file) {
+            let runs = state.runs.iter_mut().filter(|run| {
+                run.coordinator_handle.as_deref() == Some(handle) && run.daemon == daemon
+            });
+            for run in runs {
+                run.chat = Some(chat.clone());
+            }
+        }
         state.terminals.insert(
             handle.clone(),
             Seen {
-                daemon: self.terminals.daemon(),
-                status_file: file.to_string_lossy().into_owned(),
+                daemon,
+                status_file,
             },
         );
     }
@@ -312,7 +324,7 @@ fn due(state: &mut State, daemon: &str, terminals: &dyn Terminals) -> Vec<(u64, 
         let mut mailboxes = vec![handle.clone()];
         mailboxes.extend(
             state
-                .bound_run(&handle, daemon)
+                .bound_runs(&handle, daemon)
                 .map(|run| format!("run:{}", run.id)),
         );
         mailboxes.extend(state.dispatch_of(&handle, daemon).map(Dispatch::address));

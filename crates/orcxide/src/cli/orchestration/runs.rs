@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::state::{Run, State, generated_id, now};
 use super::world::World;
-use super::{Call, Failure, Reply, confirmed};
+use super::{Call, Failure, Reply, confirmed, handover};
 
 pub fn no_run(id: &str) -> Failure {
     Failure::new("run_not_found", format!("Run {id} was not found."))
@@ -38,10 +38,17 @@ pub fn chosen(world: &World, state: &State, call: &Call) -> Result<String, Failu
 
 /// Make `handle` the coordinator of the Run, and of no other.
 pub fn bind(state: &mut State, id: &str, handle: &str, daemon: &str) {
+    let chat = state
+        .terminals
+        .get(handle)
+        .filter(|seen| seen.daemon == daemon)
+        .and_then(|seen| handover::conversation(&seen.status_file));
     for run in &mut state.runs {
         if run.id == id {
             run.coordinator_handle = Some(handle.to_owned());
             daemon.clone_into(&mut run.daemon);
+            run.chat.clone_from(&chat);
+            run.home = None;
             run.updated_at = now();
         } else if run.coordinator_handle.as_deref() == Some(handle) {
             run.coordinator_handle = None;

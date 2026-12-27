@@ -31,6 +31,7 @@ use super::sidebar::badge_of;
 use super::sidebar_menu::entry;
 use super::{Backend, Workbench, age, now};
 use crate::automations::Outcome;
+use crate::cli::handover::Why;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::status::{Status, session_file};
@@ -729,13 +730,20 @@ impl Workbench {
 
     fn delete_tree_chat(&mut self, gone: &ChatGone, window: &mut Window, cx: &mut Context<Self>) {
         let bot = self.bots.list.iter().find(|bot| bot.folder == gone.folder);
-        let Some(home) = bot.map(|bot| bot.home.clone()) else {
+        let Some(bot) = bot.cloned() else {
             return;
         };
+        let home = &bot.home;
+        self.hand_over_runs(
+            &bot,
+            gone.session.as_deref(),
+            gone.tab.as_deref(),
+            Why::Deleted,
+        );
         let kept = gone
             .session
             .as_deref()
-            .map(|id| ChatNotes::delete(&home, id));
+            .map(|id| ChatNotes::delete(home, id));
         if let Some(Err(error)) = kept {
             self.sidebar.report(format!("chats.toml: {error}"));
             return;

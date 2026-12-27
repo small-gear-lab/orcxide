@@ -73,6 +73,7 @@ mod bot_page;
 mod bot_rename;
 mod bot_results;
 mod bot_row;
+mod bot_runs;
 mod bot_section;
 mod bot_select;
 mod bot_tree;
@@ -1454,6 +1455,7 @@ impl Workbench {
                 && (!split || view.retained_text().trim().is_empty())
         });
         if !kept {
+            self.hand_over_closed(id);
             self.close_pane(id, window, cx);
             return;
         }
