@@ -116,7 +116,31 @@ impl Workbench {
 
     fn open_port(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
         self.usage.ports.card = false;
+        // It listens on this computer: a browser that goes through a host would ask the host for it.
+        if self.browser_spot().routed {
+            return cx.open_url(&url);
+        }
         self.open_in_browser(url, window, cx);
+    }
+
+    /// Open a port of `host` that is forwarded to `here`: in a browser that goes through that host, at the host.
+    pub(super) fn open_forwarded(
+        &mut self,
+        host: &str,
+        on_host: &str,
+        here: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let spot = self.browser_spot();
+        match spot.host.as_deref().filter(|_| spot.routed) {
+            Some(through) if through == host => {
+                self.open_in_browser(on_host.to_owned(), window, cx);
+            }
+            // Through another host, this computer's port is not there.
+            Some(_) => cx.open_url(&here),
+            None => self.open_in_browser(here, window, cx),
+        }
     }
 
     fn go_to_port_owner(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {

@@ -1442,3 +1442,65 @@ fn a_workspace_on_a_host_stays_when_its_archive_script_fails(cx: &mut TestAppCon
     });
     assert!(!made.exists());
 }
+
+/// What the stand-in does in front of [`STAND_IN`] for a server that refuses to forward.
+const REFUSES_FORWARDING: &str = r#"#!/bin/sh
+export SSH_CONNECTION='10.0.0.1 50000 10.0.0.2 22'
+case " $* " in
+*' -W '*) echo 'channel 0: open failed: administratively prohibited: open failed' >&2; exit 255 ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn an_ssh_workspace_whose_host_does_not_take_its_pages_waits_for_a_choice(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("route-gate");
+    let script = REFUSES_FORWARDING.to_owned() + STAND_IN.trim_start_matches("#!/bin/sh\n");
+    let home = fixture.root.join("host-home");
+    crate::stand_in::write(fixture.root.join("bin/ssh"), &at_home(&script, &home));
+    fs::write(
+        &fixture.user,
+        format!(
+            "[browser]\nprogram = \"false\"\n\n[[ssh_hosts]]\nlabel = \"box\"\nhost = \"box\"\n\n\
+             [[remotes]]\nhost = \"box\"\nrepository = {:?}\n",
+            fixture.repository
+        ),
+    )
+    .expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    open(&view, cx, |this, window, cx| {
+        let remote = this.remotes[0].clone();
+        let path = remote.repository.clone();
+        this.open_on_host(&remote, &path, window, cx);
+    });
+    open(&view, cx, |this, window, cx| {
+        assert!(this.browser_spot().routed);
+        this.open_in_browser("http://localhost:3000/".to_owned(), window, cx);
+    });
+    let gated = |cx: &mut VisualTestContext| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            cx.run_until_parked();
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            if cx.debug_bounds("browser-route-gate").is_some() {
+                return;
+            }
+            assert!(Instant::now() < deadline, "no gate");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    gated(cx);
+    assert!(cx.debug_bounds("route-anyway").is_some());
+    click(cx, "route-retry");
+    gated(cx);
+
+    // Only a choice of the person has the pages loaded from this computer.
+    click(cx, "route-locally");
+    let chosen = fixture.config().browser;
+    assert_eq!(chosen.ssh_workspaces_from_this_device, ["box"]);
+    assert!(view.read_with(cx, |this, _| !this.browser_spot().routed));
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("browser-route-gate").is_none());
+    assert!(cx.debug_bounds("egress-local").is_some());
+}

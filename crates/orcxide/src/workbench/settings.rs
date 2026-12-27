@@ -1529,6 +1529,15 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::DEFAULT_ZOOM),
     },
     Setting {
+        key: "browser.ssh_workspaces",
+        section: Section::Browser,
+        title: "SSH workspaces",
+        said: "Route traffic through the SSH host or this device.",
+        control: Control::Named(&[("host", "SSH host"), ("device", "This device")], |c| {
+            c.browser.ssh_workspaces.name()
+        }),
+    },
+    Setting {
         key: "editor.font_family",
         section: Section::Editor,
         title: "Editor font family",
@@ -1968,6 +1977,9 @@ const VALUES: &[&str] = &[
     "browser.profile",
     // Written when it was asked or chosen.
     "browser.open_links_prompted",
+    // Written from the browser view, and listed under "SSH workspaces".
+    "browser.ssh_workspaces_from_this_device",
+    "browser.ssh_workspaces_unchecked",
     "workspaces.delete_kept_branches",
     "font.size",
     "orchestration.max_depth",
@@ -2840,7 +2852,11 @@ impl Workbench {
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
             Section::Agents => self.agent_catalog(cx),
-            Section::Browser => self.profile_cards(cx),
+            Section::Browser => {
+                let mut cards = self.ssh_route_cards(cx);
+                cards.extend(self.profile_cards(cx));
+                cards
+            }
             Section::SourceControl => self.recipe_rows(cx),
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),

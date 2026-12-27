@@ -100,6 +100,19 @@ pub(super) struct Forwards {
     last: u64,
 }
 
+impl Forwards {
+    /// The port of this computer that reaches the port `remote` of the loopback of `host`.
+    pub(super) fn local_port_of(&self, host: &str, remote: u16) -> Option<u16> {
+        let found = self.held.iter().find(|forward| {
+            forward.host == host
+                && forward.remote == remote
+                && forward.remote_host == "localhost"
+                && forward.ended.is_none()
+        });
+        found.map(|forward| forward.local)
+    }
+}
+
 /// A port on the host's loopback or on all its addresses is reached there as `localhost`.
 fn remote_host(host: &str) -> &str {
     match host {
@@ -405,6 +418,13 @@ impl Workbench {
     fn forwarded_row(at: usize, forward: &Forward, cx: &Context<Self>) -> Div {
         let address = format!("127.0.0.1:{}", forward.local);
         let url = url_of(&address, forward.remote);
+        let (host, on_host) = (
+            forward.host.clone(),
+            url_of(
+                &format!("{}:{}", forward.remote_host, forward.remote),
+                forward.remote,
+            ),
+        );
         let copied = address.clone();
         let id = forward.id;
         let name = if forward.label.is_empty() {
@@ -421,7 +441,7 @@ impl Workbench {
             tr("Open in Browser").to_owned(),
         )
         .on_click(cx.listener(move |this, _, window, cx| {
-            this.open_in_browser(url.clone(), window, cx);
+            this.open_forwarded(&host, &on_host, url.clone(), window, cx);
         }));
         let copy = action(
             ("forward-copy", at),

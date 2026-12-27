@@ -13,6 +13,15 @@ use super::BrowserTab;
 /// The file of the profile that holds it.
 const KEPT: &str = "orcxide-tabs.json";
 
+/// What the keys of the workspaces on SSH hosts begin with.
+pub const SSH: &str = "ssh:";
+
+/// What the workspace `directory` on the SSH host `host` is kept as; a shell in none is one too.
+pub fn ssh_key(host: &str, directory: Option<&Path>) -> String {
+    let directory = directory.map_or_else(String::new, |path| path.display().to_string());
+    format!("{SSH}{host}\n{directory}")
+}
+
 /// What a workspace is kept as: its directory, or nothing for the one of no directory.
 pub fn key(workspace: Option<&Path>) -> String {
     workspace.map_or_else(String::new, |path| path.display().to_string())
@@ -45,7 +54,8 @@ impl Tabs {
     pub fn follow(&mut self, pages: &[BrowserTab]) {
         self.owners.retain(|id, owner| {
             pages.iter().any(|page| page.id == *id)
-                && (owner.is_empty() || Path::new(owner).exists())
+                // A directory of an SSH host cannot be looked for here.
+                && (owner.is_empty() || owner.starts_with(SSH) || Path::new(owner).exists())
         });
         for page in pages {
             let opener = page.opener.as_ref();

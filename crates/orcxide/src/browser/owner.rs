@@ -12,10 +12,14 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::json;
 
-use super::Session;
+use super::route::{self, Route, Running};
+use super::{Session, socks};
 
 /// The word that starts the guard; no user types it.
 pub const COMMAND: &str = "__browser-guard";
+
+/// Before the profile, the word that says that the browser goes through an SSH host, and how, as JSON.
+pub const ROUTE: &str = "--route";
 
 /// The directory of the profile with a file for each holder, named by its process and saying when that started.
 const HOLDERS: &str = "orcxide-holders";
@@ -88,6 +92,13 @@ fn terminal_leader(own: u32, process: impl Fn(u32) -> Option<Process>) -> Option
         }
     }
     None
+}
+
+/// When the process `id` started, while it runs.
+pub(super) fn started(id: u32) -> Option<u64> {
+    process(id)
+        .filter(|found| !found.ended)
+        .map(|found| found.started)
 }
 
 fn hold(profile: &Path, id: u32) -> std::io::Result<()> {
@@ -184,12 +195,60 @@ fn keep(mut browser: Child, profile: &Path, patience: Patience) {
     }
 }
 
-/// `orcxide __browser-guard PROFILE PROGRAM ARGUMENT...`: run the browser and be its owner.
-pub fn guard(mut words: impl Iterator<Item = String>) -> ExitCode {
+/// Make the shared connection that the connections of the proxy go over, if there is none yet: without it each would
+/// sign in on its own, and a server refuses many of those at once. Without it they still go to the host.
+fn share(route: &Route) {
+    if !route.options.iter().any(|o| o.starts_with("ControlPath=")) {
+        return;
+    }
+    // The connection that stays keeps what it was given to write to: `quiet` gives it nothing of the starter's.
+    // When it cannot be made, each connection of the proxy asks the host and fails there.
+    let _ = quiet(
+        Command::new(&route.ssh)
+            .args(["-o", "ControlMaster=auto", "-o", "BatchMode=yes"])
+            .args(["-o", "ConnectTimeout=10"])
+            .args(&route.options)
+            .args(["--", &route.destination, "true"]),
+    )
+    .status();
+}
+
+/// Open the proxy of the route that is `written`, for the browser of `profile`, and give what the browser is started
+/// with to use it. The proxy lasts as long as this process, which is as long as the browser.
+fn routed(profile: &Path, written: &str) -> Result<Vec<String>, String> {
+    let route: Route = serde_json::from_str(written).map_err(|error| error.to_string())?;
+    share(&route);
+    let port =
+        socks::serve(route.clone(), profile.to_owned()).map_err(|error| error.to_string())?;
+    let guard = std::process::id();
+    let started = started(guard).ok_or("/proc")?;
+    Running {
+        route,
+        port,
+        guard,
+        started,
+    }
+    .keep(profile)?;
+    Ok(route::arguments(port))
+}
+
+/// `orcxide __browser-guard [--route JSON] PROFILE PROGRAM ARGUMENT...`: run the browser and be its owner.
+pub fn guard(words: impl Iterator<Item = String>) -> ExitCode {
+    let mut words = words.peekable();
+    let route = words
+        .next_if(|word| word == ROUTE)
+        .and_then(|_| words.next());
     let (Some(profile), Some(program)) = (words.next().map(PathBuf::from), words.next()) else {
         return ExitCode::FAILURE;
     };
-    match quiet(Command::new(program).args(words)).spawn() {
+    // A browser that is to go through a host is not started when it cannot.
+    let through = route.map_or_else(|| Ok(Vec::new()), |written| routed(&profile, &written));
+    let started = through.and_then(|through| {
+        quiet(Command::new(program).args(words).args(through))
+            .spawn()
+            .map_err(|error| error.to_string())
+    });
+    match started {
         Ok(browser) => {
             keep(browser, &profile, PATIENCE);
             ExitCode::SUCCESS

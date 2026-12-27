@@ -579,6 +579,7 @@ impl Workbench {
         }
         self.end_sessions(sessions);
         self.close_terminals(panes, window, cx);
+        self.forget_browser_of(label, window, cx);
     }
 
     /// Ask before a repository of a host leaves the list.

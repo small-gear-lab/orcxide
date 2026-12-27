@@ -31,6 +31,8 @@ pub mod links;
 pub mod owner;
 pub mod profile;
 pub mod profiles;
+pub mod route;
+pub mod socks;
 pub mod tabs;
 pub mod view;
 pub mod viewport;
@@ -230,6 +232,26 @@ impl Session {
             }
             return Ok(answer["result"].clone());
         }
+    }
+
+    /// Speak to the tab `id` for as long as `then` takes, without making it the one that is shown.
+    fn on_target<T>(
+        &mut self,
+        id: &Value,
+        then: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let page = self.page.take();
+        let done = self
+            .call(
+                "Target.attachToTarget",
+                &json!({ "targetId": id, "flatten": true }),
+            )
+            .and_then(|attached| {
+                self.page = attached["sessionId"].as_str().map(str::to_owned);
+                then(self)
+            });
+        self.page = page;
+        done
     }
 
     /// Say something to the browser itself, whatever page is attached.
@@ -518,7 +540,16 @@ fn installed(named: Option<&str>) -> Option<PathBuf> {
     }
 }
 
-pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
+/// Start the browser of `profile`; through `route`, when it is that of an SSH workspace.
+pub fn start(
+    profile: &Path,
+    program: Option<&str>,
+    route: Option<&route::Route>,
+) -> Result<(), String> {
+    // What a host was given to remember is never used from this computer.
+    if route.is_none() && route::is_routed(profile) {
+        return Err(tr("SSH browser routing unavailable").to_owned());
+    }
     fs::create_dir_all(profile).map_err(|error| error.to_string())?;
     let said = profile.join("DevToolsActivePort");
     let _ = fs::remove_file(&said);
@@ -529,8 +560,12 @@ pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
     // Orca's browser ends with its app: a guard of this program ends ours with what it was started for.
     // This program as it runs, also when its file has been replaced.
     let mut command = Command::new("/proc/self/exe");
+    command.arg(owner::COMMAND);
+    if let Some(route) = route {
+        let written = serde_json::to_string(route).map_err(|error| error.to_string())?;
+        command.args([owner::ROUTE, &written]);
+    }
     command
-        .arg(owner::COMMAND)
         .arg(profile)
         .arg(&program)
         .arg(format!("--user-data-dir={}", profile.display()))
@@ -606,6 +641,20 @@ pub fn profile_directory(name: Option<&str>, program: Option<&str>) -> Result<Pa
     )
 }
 
+/// The directory of the profile as it goes through the SSH host `host`, for the browser `program`.
+pub fn routed_directory(
+    name: Option<&str>,
+    program: Option<&str>,
+    host: &str,
+) -> Result<PathBuf, String> {
+    let (_, kept) = data_of(program)?;
+    let id = name.filter(|name| profiles::plain(name));
+    let root = profile::directory(&kept)?;
+    let directory = route::directory(&root, id.unwrap_or(profiles::DEFAULT), host);
+    fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    Ok(directory)
+}
+
 /// Where the profiles are for the browser `program`, and where ones that were not used since they moved are left.
 pub fn profile_roots(program: Option<&str>) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let (data, kept) = data_of(program)?;
@@ -622,7 +671,7 @@ pub fn profile_roots(program: Option<&str>) -> Result<(PathBuf, Vec<PathBuf>), S
 /// A connection to a page of the browser, which is started first when it does not run.
 pub fn session(profile: &Path, program: Option<&str>) -> Result<Session, String> {
     if Session::connect(profile).is_err() {
-        start(profile, program)?;
+        start(profile, program, None)?;
     }
     let mut session = Session::connect(profile)?;
     session.attach()?;

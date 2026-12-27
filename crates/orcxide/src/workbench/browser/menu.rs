@@ -32,8 +32,9 @@ pub(super) fn entry(
 impl Workbench {
     /// "Open in default browser": give the address of the page to the browser of the system.
     fn open_page_outside(&self, cx: &App) {
-        if web(&self.browser.place.url) {
-            cx.open_url(&self.browser.place.url);
+        let url = self.outside_url(&self.browser.place.url);
+        if let Some(url) = url.filter(|url| web(url)) {
+            cx.open_url(&url);
         }
     }
 
@@ -42,7 +43,8 @@ impl Workbench {
         let screen = self.browser.viewport();
         let shown = self.browser.display;
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
-        let outside = web(&self.browser.place.url);
+        let url = &self.browser.place.url;
+        let outside = web(url) && self.outside_url(url).is_some();
         Button::new("browser-menu")
             .debug_selector(|| "browser-menu".to_owned())
             .icon(IconName::Ellipsis)

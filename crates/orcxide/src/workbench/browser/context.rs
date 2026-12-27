@@ -240,7 +240,12 @@ impl Workbench {
         self.close_page_menu(cx);
         let what = match item {
             Item::Line => return,
-            Item::Outside(url) => return cx.open_url(&url),
+            Item::Outside(url) => {
+                if let Some(url) = self.outside_url(&url) {
+                    cx.open_url(&url);
+                }
+                return;
+            }
             Item::Copy(text) => return cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Item::OpenLink(url) | Item::Image(url) => {
                 self.browse(Ask::NewTab, window, cx);

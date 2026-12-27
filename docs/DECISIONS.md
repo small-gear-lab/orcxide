@@ -4184,3 +4184,34 @@ The page has Orca's two tabs, "Automations" and "Runs", one reload button and "N
 columns: name with the schedule in words, project, next run, last run. A missed run counts as skipped there, not as
 failed, as in Orca. The agent is named after the schedule, where Orca shows its logo, which orcxide does not carry. A
 press on a row opens its runs; Orca's page of one automation, with its prompt and health, is not built.
+
+## The browser of an SSH workspace (#660)
+
+As in Orca, the pages of a workspace on an SSH host go through that host: their traffic, their names and `localhost`
+are those of the host. "SSH workspaces" (`browser.ssh_workspaces`, `"host"` by default, or `"device"`) and the hosts of
+`browser.ssh_workspaces_from_this_device` ("Browse locally") choose this computer instead. A terminal of an SSH host is
+what makes a workspace one of an SSH host.
+
+- **A Chromium of its own for each host and browser profile**, with its own directory under `browser/ssh.hosts/`, so
+  that sign-ins last and stay apart, as with Orca's partitions. A browser context of the protocol
+  (`Target.createBrowserContext` with `proxyServer`) would keep nothing: it is off the record.
+- **The proxy is our own SOCKS5 server, in the process that owns the browser**, on a port of the loopback that it holds
+  for as long as the browser lives. Each connection is an `ssh -W` over the shared connection. `ssh -D` was not used:
+  the port would be chosen before `ssh` listens on it, anyone could take it in between, and it cannot be seen who did.
+  Only connections of the same user are answered.
+- **Nothing falls back to this computer.** All of the browser is sent to the proxy (`<-loopback>` too), WebRTC has no UDP
+  past the proxy and QUIC is off. Names are not looked up here: that is what Chromium does behind a SOCKS proxy, seen
+  with Chrome 159 for pages, prefetch, preconnect, sockets and STUN servers. The proxy dials nothing here: with the host or
+  `ssh` gone, a page fails. The one exception is the browser's own protocol port, which its developer tools need.
+- **The route is proven before a page is loaded**, by loading what only the proxy answers, so that a proxy set by a
+  policy of the system does not go unseen. A browser that runs without its proxy is closed and started again. A routed
+  directory is never started without a route. What is left open: should the process that owns a browser be killed by
+  force, the browser lives on, with a port that another program could take, until orcxide closes it at its next use.
+- **The host is checked first**, as Orca's probe to a port that is refused: its own `ssh` server is asked for through
+  it (`ssh -W` to the address of `SSH_CONNECTION`). A refusal is "The SSH server blocks browser traffic", with "Try
+  anyway"; a host that is not reached is "SSH connection unavailable".
+- **Differences from Orca.** Orca's relay can carry the traffic where forwarding is refused; this does not. Agents on a
+  host cannot drive the browser yet, so nothing says that their control is paused. Cookies cannot be imported into
+  the browser of a host. "Open in Browser" on a forwarded port opens the port of the host in a routed browser (Orca
+  opens the local port there, which in such a browser is another one). The two choices of the setting have no
+  tooltips. The `orcxide browser` command line speaks to the browser of this computer only.

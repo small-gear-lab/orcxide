@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::Session;
+use super::{Session, route};
 use crate::i18n::tr;
 
 /// The id of the profile that is there without being made.
@@ -101,7 +101,7 @@ fn runs(id: u32) -> bool {
 
 /// Ask the browser of the profile in `directory` to close, and wait until it has ended: it writes what it keeps
 /// while it ends, also after it no longer answers.
-fn close(directory: &Path) {
+pub(super) fn close(directory: &Path) {
     let Ok(mut session) = Session::connect(directory) else {
         return;
     };
@@ -122,9 +122,23 @@ pub fn remove(root: &Path, old: &[PathBuf], id: &str) -> Result<(), String> {
     if !plain(id) || id == DEFAULT {
         return Err(tr("Session profile not found.").to_owned());
     }
+    // What it keeps for the SSH hosts goes with it.
+    for directory in route::of_profile(root, id) {
+        close(&directory);
+        remove_tree(&directory)?;
+    }
     // The one in use goes last: while it is there, nothing is brought back over it.
     let kept = old.iter().map(|old| old.join(id)).chain([root.join(id)]);
     for directory in kept.filter(|at| at.is_dir()) {
+        close(&directory);
+        remove_tree(&directory)?;
+    }
+    Ok(())
+}
+
+/// Remove what the browsers of the SSH host `host` keep under `root`, as when the host is removed.
+pub fn remove_host(root: &Path, host: &str) -> Result<(), String> {
+    for directory in route::of_host(root, host) {
         close(&directory);
         remove_tree(&directory)?;
     }

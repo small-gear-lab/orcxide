@@ -886,6 +886,41 @@ pub struct BrowserConfig {
     /// The zoom in percent of the sites that have none of their own; 0 for 100.
     #[serde(deserialize_with = "whole")]
     pub default_zoom: u16,
+    /// Whether the pages of an SSH workspace go through its host or through this computer.
+    pub ssh_workspaces: SshEgress,
+    /// The SSH hosts whose workspaces browse from this computer all the same.
+    pub ssh_workspaces_from_this_device: Vec<String>,
+    /// The SSH hosts whose refusal to forward was passed over ("Try anyway").
+    pub ssh_workspaces_unchecked: Vec<String>,
+}
+
+/// Through what the browser of an SSH workspace reaches the network.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SshEgress {
+    #[default]
+    Host,
+    Device,
+}
+
+impl SshEgress {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Device => "device",
+        }
+    }
+}
+
+impl BrowserConfig {
+    /// Whether the pages of the workspaces of `host` go through it.
+    pub fn through_host(&self, host: &str) -> bool {
+        self.ssh_workspaces == SshEgress::Host
+            && !self
+                .ssh_workspaces_from_this_device
+                .iter()
+                .any(|h| h == host)
+    }
 }
 
 /// A number that was typed, to the nearest whole one.

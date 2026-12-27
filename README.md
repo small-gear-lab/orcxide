@@ -340,6 +340,10 @@ Agents on a host say what they do, as agents here do: those that are started fro
 there. For that, orcxide puts a small command in `~/.orcxide-remote` and, unless the status hooks are turned off in the
 settings, its hooks into the files of the agents of the host, as it does here.
 
+The built-in browser of a workspace on a host goes through that host, so `localhost` and the names there are those of
+the host; the sign beside the address says so. "SSH workspaces" in the Browser settings, or "Browse locally" where the
+host does not allow forwarding, uses this computer instead.
+
 ## Proxy
 
 `[network]` `proxy = "http://proxy.example:3128"`, with `no_proxy = [...]` for hosts reached directly, is given to the
