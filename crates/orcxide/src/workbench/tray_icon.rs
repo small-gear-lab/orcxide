@@ -13,7 +13,6 @@ use gpui_kit::{AppContext as _, Context, PathPromptOptions, Window};
 
 use super::Workbench;
 use super::attention::notify;
-use super::settings::Section;
 use crate::config::{AppIcon, AppearanceConfig};
 use crate::i18n::tr;
 use crate::status::Status;
@@ -80,14 +79,6 @@ impl Workbench {
             while let Ok(asked) = asked.recv().await {
                 let done = this.update_in(cx, |this, window, cx| match asked {
                     Asked::Open => window.activate_window(),
-                    Asked::Settings => {
-                        window.activate_window();
-                        this.open_settings_at(Section::General, window, cx);
-                    }
-                    Asked::CheckForUpdates => {
-                        window.activate_window();
-                        this.check_for_updates_in_settings(window, cx);
-                    }
                     Asked::Quit => {
                         // What is not saved is asked about first, as at the close of the window.
                         window.activate_window();

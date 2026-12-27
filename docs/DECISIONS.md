@@ -3092,8 +3092,8 @@ a terminal on an SSH host are not listed, as their files are over there.
 
 ## Tray and Help (#631)
 
-The menu of the tray has "Settings" and "Check for Updates..." on Linux too; Orca lists them only on macOS, the issue
-asks for them. Both bring the window to the front and show the General settings, where the result of a check stands.
+The menu of the tray is that of Orca on Linux: it opens and quits; "Settings" and "Check for Updates..." are only in
+its menu on macOS. "Quit Completely..." is not built.
 Help has Docs, Changelog and GitHub, which lead to the README, the releases and the repository of orcxide, and "Check
 for Updates" and "Restart orcxide". Orca's Discord and X links have no counterpart. A restart is refused while a file
 has unsaved changes.
