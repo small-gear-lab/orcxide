@@ -3863,6 +3863,10 @@ one session. Arguments of the user that name a model or an effort stand, and the
   `@` and `/` words, words with digits or inner capitals, and Japanese, Chinese and Korean are not checked. Not as
   Orca: Chromium's dictionaries and rules are not there, and there are no system text replacements on Linux, so the
   setting is called and described without them; one dictionary at a time.
+- Not built: labels for localhost links per worktree, predictive echo on remote terminals, inline visuals, and the CI
+  result lines. Orca's "Stop idle agents after", "Compact idle Claude chats", "Name chats automatically" and
+  "Suggested prompts" act on its structured agent sessions, which orcxide does not have; its agents run in terminals,
+  where these are not built.
 
 ## Automations: a worktree for each run, and how a run is started (#659)
 
