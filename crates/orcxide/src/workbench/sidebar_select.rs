@@ -99,6 +99,18 @@ impl Workbench {
     }
 
     /// Let go of the picked rows.
+    /// A press anywhere else lets go of the picked rows, but not on the board, whose cards are picked too.
+    pub(super) fn pressed_outside_sidebar(
+        &mut self,
+        _: &MouseDownEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(super::Overlay::Board) {
+            self.unpick_workspaces(cx);
+        }
+    }
+
     pub(super) fn unpick_workspaces(&mut self, cx: &mut Context<Self>) {
         if !self.sidebar.selected.is_empty() {
             self.sidebar.selected.clear();
@@ -326,7 +338,7 @@ impl Workbench {
         self.keep_statuses(paths, status, window, cx);
     }
 
-    fn keep_statuses(
+    pub(super) fn keep_statuses(
         &mut self,
         mut paths: Vec<PathBuf>,
         status: Status,

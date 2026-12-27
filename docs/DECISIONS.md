@@ -3851,3 +3851,5 @@ the recent text of the terminal under the chat, as Orca's does.
 - A workspace whose status is gone is shown under "In progress", or else under the first status.
 - The board is as that of Orca: the card menu of the sidebar, a search over what a card says, a workspace that is
   asked for from a column, and columns of one width that is dragged at an edge. The cards have no arrows any more.
+- The gear of the board adds, renames, recolors, reorders and removes statuses, and has Orca's switch that moves the
+  Linear issue along. As in Orca, removing a status asks nothing: its workspaces go to the column beside it.

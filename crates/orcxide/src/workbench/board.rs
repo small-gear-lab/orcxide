@@ -41,11 +41,12 @@ const LONGEST_SEARCH: usize = 2 * 1024;
 pub(super) struct BoardView {
     /// Where the columns are scrolled to.
     scroll: ScrollHandle,
+    pub(super) settings: Option<super::board_settings::BoardSettings>,
     search: Option<(Entity<InputState>, Subscription)>,
 }
 
 /// The color of a status, by its name in Orca.
-fn color_of(color: &str, cx: &App) -> Hsla {
+pub(super) fn color_of(color: &str, cx: &App) -> Hsla {
     let hex = match color {
         "blue" => 0x003b_82f6,
         "sky" => 0x000e_a5e9,
@@ -63,7 +64,7 @@ fn color_of(color: &str, cx: &App) -> Hsla {
 }
 
 /// The picture of an icon of a status.
-fn icon_of(icon: &str) -> Icon {
+pub(super) fn icon_of(icon: &str) -> Icon {
     let name = match icon {
         "circle" => IconName::Circle,
         "circle-progress" | "conductor-progress" => {
@@ -490,6 +491,17 @@ impl Workbench {
             .child(div().flex_1())
             .child(self.options_button(cx))
             .child(
+                Button::new("board-gear")
+                    .debug_selector(|| "board-gear".to_owned())
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Settings)
+                    .tooltip(tr("Board settings"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.toggle_board_settings(window, cx);
+                    })),
+            )
+            .child(
                 Button::new("board-close")
                     .debug_selector(|| "board-close".to_owned())
                     .ghost()
@@ -558,6 +570,7 @@ impl Workbench {
             .p_2()
             .flex()
             .flex_col()
+            .relative()
             .gap_2()
             .text_sm()
             // The edge of a column follows the pointer, and the width is kept where it is let go.
@@ -598,6 +611,7 @@ impl Workbench {
                     )
                     .child(self.tour_anchor(TourTarget::BoardColumns)),
             )
+            .children(self.board_settings(cx))
     }
 
     /// How the place under dragged cards is marked.

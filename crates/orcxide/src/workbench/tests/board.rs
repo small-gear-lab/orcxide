@@ -1,6 +1,6 @@
 //! The workspace board: its search, its columns and what they ask for.
 
-use gpui_kit::{Modifiers, MouseButton, TestAppContext};
+use gpui_kit::{AppContext as _, Modifiers, MouseButton, TestAppContext};
 
 use super::click_selector;
 use super::sidebar::Scratch;
@@ -82,4 +82,82 @@ fn the_columns_of_the_board_are_widened_together_and_stay_so(cx: &mut TestAppCon
     assert_eq!(width(cx, "column-completed"), widened);
     let written = std::fs::read_to_string(scratch.root().join("config.toml")).expect("written");
     assert!(written.contains("column_width"), "{written}");
+}
+
+#[gpui_kit::test]
+fn the_statuses_of_the_board_are_added_renamed_moved_and_removed(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("board-statuses", &["login"]);
+    let (view, cx) = scratch.window(cx);
+    let settings = crate::workbench::SettingsFiles {
+        user: scratch.root().join("config.toml"),
+        managed: scratch.root().join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.set_settings_files(Some(settings));
+            this.toggle_board(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let written = || std::fs::read_to_string(scratch.root().join("config.toml")).expect("written");
+    let click = |id, cx: &mut gpui_kit::VisualTestContext| {
+        click_selector(id, cx);
+        cx.run_until_parked();
+    };
+
+    click("board-gear", cx);
+    click("status-add", cx);
+    assert!(cx.debug_bounds("column-status-5").is_some());
+
+    click("status-name-status-5", cx);
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Blocked");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(written().contains("Blocked"), "{}", written());
+
+    click("status-left-status-5", cx);
+    let left = |id, cx: &mut gpui_kit::VisualTestContext| {
+        let bounds: gpui_kit::Bounds<gpui_kit::Pixels> = cx.debug_bounds(id).expect("a column");
+        bounds.origin.x
+    };
+    assert!(left("column-status-5", cx) < left("column-completed", cx));
+
+    click("status-appearance-status-5", cx);
+    click("status-color-rose", cx);
+    click("status-icon-ban", cx);
+    let kept = written();
+    assert!(kept.contains("rose") && kept.contains("\"ban\""), "{kept}");
+
+    click("board-sync", cx);
+    assert!(written().contains("sync_linear_status = true"));
+
+    // The workspaces of a status that is removed go to the column beside it.
+    assert!(cx.debug_bounds("board-count-in-progress").is_some());
+    click("status-remove-in-progress", cx);
+    assert!(cx.debug_bounds("column-in-progress").is_none());
+    let details = scratch.projects().list().remove(0).details;
+    let moved = details[&scratch.worktree("login")].status;
+    assert_eq!(moved, orcxide_core::Status::IN_REVIEW);
+}
+
+#[gpui_kit::test]
+fn cards_are_picked_together_on_the_board(cx: &mut TestAppContext) {
+    let scratch = Scratch::new("board-pick", &["login", "parser"]);
+    let (view, cx) = scratch.window(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.toggle_board(window, cx));
+    });
+    cx.run_until_parked();
+    let secondary = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    for card in ["board-card-0-1", "board-card-0-2"] {
+        let at = cx.debug_bounds(card).expect("a card").center();
+        cx.simulate_click(at, secondary);
+        cx.run_until_parked();
+    }
+    let picked = cx.read_entity(&view, super::super::Workbench::picked_workspaces);
+    assert_eq!(picked.len(), 2);
 }

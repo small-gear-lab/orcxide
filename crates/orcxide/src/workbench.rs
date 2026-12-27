@@ -46,6 +46,7 @@ mod artifacts;
 mod attention;
 mod automations;
 mod board;
+mod board_settings;
 mod bot_automations;
 mod bot_cards;
 mod bot_chats;
