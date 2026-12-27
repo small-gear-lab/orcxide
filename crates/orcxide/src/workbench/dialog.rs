@@ -119,6 +119,9 @@ impl Workbench {
         if let Some((title, content)) = self.confirmation_view(cx) {
             return Some(modal(&title, content, cx));
         }
+        if let Some((title, content)) = self.kept_review_view(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some(content) = self.hand_off_view(cx) {
             return Some(modal(tr("Hand off to another agent"), content, cx));
         }

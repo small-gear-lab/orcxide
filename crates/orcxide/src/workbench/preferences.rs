@@ -101,6 +101,17 @@ impl Workbench {
         self.prefs.workspaces = Some(workspaces);
     }
 
+    /// Whether the branch of a removed worktree goes even when it is not merged.
+    pub(super) fn deletes_kept_branches(&self) -> bool {
+        let workspaces = self.prefs.workspaces.as_ref();
+        workspaces.is_some_and(|w| w.delete_kept_branches)
+    }
+
+    pub(super) fn delete_kept_branches_from_now(&mut self) {
+        let workspaces = self.prefs.workspaces.get_or_insert_default();
+        workspaces.delete_kept_branches = true;
+    }
+
     pub const fn set_source_control(&mut self, config: SourceControlConfig) {
         self.diff.scope = match (self.diff.scope, config.compare_base) {
             (Scope::Branch, CompareBase::BranchUpstream) => Scope::Upstream,

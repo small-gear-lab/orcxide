@@ -45,6 +45,7 @@ mod handoff;
 mod history;
 mod hooks;
 mod kept;
+mod kept_branch;
 mod limits;
 mod lineage;
 mod mascots;
@@ -180,6 +181,9 @@ pub use graph::{
 pub use handoff::Handoff;
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
+pub use kept_branch::{
+    Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
+};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
 pub use mascots::{

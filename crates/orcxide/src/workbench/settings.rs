@@ -1875,6 +1875,7 @@ const VALUES: &[&str] = &[
     "browser.profile",
     // Written when it was asked or chosen.
     "browser.open_links_prompted",
+    "workspaces.delete_kept_branches",
     "font.size",
     "orchestration.max_depth",
     "terminal.cursor_opacity",

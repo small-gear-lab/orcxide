@@ -119,6 +119,7 @@ mod hosts;
 mod integrations;
 mod item_edit;
 mod jump;
+mod kept_branches;
 mod keybound;
 mod launch_picker;
 mod listing;
@@ -1850,8 +1851,7 @@ impl Render for Workbench {
             .children(self.palette(cx))
             .children(self.quick_menu())
             .children(self.switcher(cx))
-            .children(self.update_card(cx))
-            .children(self.notice_card(cx))
+            .children(self.corner_cards(cx))
             .children(self.dictation_pill(cx))
             .children(self.tour_card(cx))
             .child(self.tour_settle())

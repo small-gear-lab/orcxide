@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    BranchPrefix, Changes, Loss, NewWorktree, Places, Projects, Registry, Removal, Removed,
-    RepositorySettings, base_ref, branches, clone_repository, create, create_repository, list,
-    loss, remove,
+    BranchPrefix, BranchRefusal, Changes, Loss, NewWorktree, Places, Projects, Registry, Removal,
+    Removed, RepositorySettings, base_ref, branches, clone_repository, commits_only_in, create,
+    create_repository, force_delete_branch, kept_branch, list, loss, remove,
 };
 use std::sync::atomic::AtomicBool;
 
@@ -126,6 +126,42 @@ fn work_that_is_not_committed_or_merged_is_not_thrown_away() {
     let again = create(&repository, &named("work"), &scratch.root()).expect("create");
     assert!(again.path.join("draft").exists());
     assert!(remove(&repository, &repository, how).is_err());
+}
+
+#[test]
+fn a_kept_branch_says_what_it_alone_holds_and_goes_only_where_it_was() {
+    let scratch = Scratch::new("kept");
+    let repository = scratch.repository();
+    let made = create(&repository, &named("work"), &scratch.root()).expect("create");
+    commit(&made.path, "one");
+    // It is in use: it was not kept by a removal.
+    assert_eq!(kept_branch(&repository, "work"), None);
+    let how = Removal {
+        delete_branch: true,
+        ..Removal::default()
+    };
+    remove(&repository, &made.path, how).expect("remove");
+    let head = kept_branch(&repository, "work").expect("kept");
+    let lost = commits_only_in(&repository, "work").expect("log");
+    assert_eq!(lost.len(), 1);
+    assert!(lost[0].ends_with(" one"), "{lost:?}");
+
+    // It moved since: nothing is deleted.
+    git(&repository, &["update-ref", "refs/heads/work", "main"]);
+    assert_eq!(
+        force_delete_branch(&repository, "work", &head),
+        Err(BranchRefusal::Moved)
+    );
+    git(&repository, &["update-ref", "refs/heads/work", &head]);
+    // A worktree has it again.
+    let again = create(&repository, &named("work"), &scratch.root()).expect("create");
+    assert_eq!(
+        force_delete_branch(&repository, "work", &head),
+        Err(BranchRefusal::CheckedOut)
+    );
+    remove(&repository, &again.path, Removal::default()).expect("remove");
+    assert_eq!(force_delete_branch(&repository, "work", &head), Ok(()));
+    assert_eq!(kept_branch(&repository, "work"), None);
 }
 
 #[test]

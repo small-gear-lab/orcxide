@@ -105,6 +105,8 @@ struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The branches that outlived their worktrees, while that is said.
+    pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
     pub(super) naming: HashSet<PathBuf>,
     prompt: Option<Prompt>,
@@ -206,6 +208,15 @@ impl Sidebar {
             .collect()
     }
 
+    /// The branch of the worktree at `path`.
+    fn branch_of(&self, path: &Path) -> Option<String> {
+        self.projects
+            .iter()
+            .flat_map(|p| &p.worktrees)
+            .find(|w| w.path == path)
+            .and_then(|w| w.branch.clone())
+    }
+
     /// The git repository that a checkout belongs to.
     pub(super) fn repository_of(&self, path: Option<&PathBuf>) -> Option<PathBuf> {
         self.projects
@@ -279,6 +290,18 @@ impl Workbench {
     ) {
         let mut change = change;
         self.place(&mut change);
+        // The branch that may outlive a removal, which is only known before it.
+        let leaving = match &change {
+            Change::Remove {
+                repository,
+                path,
+                how,
+            } if how.delete_branch => self
+                .sidebar
+                .branch_of(path)
+                .map(|branch| (repository.clone(), branch)),
+            _ => None,
+        };
         let repositories = self.backend.repositories();
         self.sidebar.busy = true;
         self.sidebar.problem = None;
@@ -291,6 +314,9 @@ impl Workbench {
                 this.sidebar.busy = false;
                 if let Err(problem) = &result {
                     this.sidebar.problem = Some(problem.clone().into());
+                }
+                if let Some((repository, branch)) = leaving.filter(|_| result.is_ok()) {
+                    this.say_kept_branch(repository, branch, window, cx);
                 }
                 then(this, result, window, cx);
                 this.refresh(window, cx);
