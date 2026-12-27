@@ -175,6 +175,12 @@ impl Workbench {
         changed
     }
 
+    /// Whether the list of bots has the workspace of `path` under one of them.
+    pub(super) fn under_a_bot(&self, path: &Path) -> bool {
+        let mut chats = self.bots.trees.values().flatten();
+        chats.any(|chat| chat.workers.iter().any(|worker| worker.directory == path))
+    }
+
     fn tree_of(&self, bot: &Bot, mut works: Vec<Work>, runs: &[(u64, String)]) -> Vec<ChatRow> {
         let home = HomeChat::read(&bot.home);
         let notes = ChatNotes::read(&bot.home).unwrap_or_default();

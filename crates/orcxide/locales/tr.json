@@ -4105,5 +4105,6 @@
   "Waiting on {} events": "{} olay bekleniyor",
   "Resumes {}": "{} devam eder",
   "Resets {}": "{} sıfırlanır",
-  "Usage limit reached": "Kullanım sınırına ulaşıldı"
+  "Usage limit reached": "Kullanım sınırına ulaşıldı",
+  "Hide bot workspaces": "Bot çalışma alanlarını gizle"
 }

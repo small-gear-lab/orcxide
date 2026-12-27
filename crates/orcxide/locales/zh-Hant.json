@@ -4105,5 +4105,6 @@
   "Waiting on {} events": "正在等待 {} 個事件",
   "Resumes {}": "{} 恢復",
   "Resets {}": "{} 重設",
-  "Usage limit reached": "已達用量上限"
+  "Usage limit reached": "已達用量上限",
+  "Hide bot workspaces": "隱藏機器人工作區"
 }

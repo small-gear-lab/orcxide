@@ -17,7 +17,7 @@ use super::Workbench;
 use super::card::Cards;
 use super::file_view::Drafts;
 use super::listing::Head;
-use super::listing::{Arrangement, Facts, Group, arrange};
+use super::listing::{Arrangement, Away, Facts, Group, arrange};
 use super::project_groups::clustered;
 use super::sections::Section;
 use crate::status::Status;
@@ -194,7 +194,10 @@ impl Workbench {
             activity: workspace.and_then(|w| w.stirred).unwrap_or(0),
             attention,
             pr: self.pr_group(path),
-            popped_out: !self.is_secondary() && self.elsewhere(path, cx).is_some(),
+            away: Away {
+                popped_out: !self.is_secondary() && self.elsewhere(path, cx).is_some(),
+                under_bot: self.sections().bots && self.under_a_bot(path),
+            },
         }
     }
 

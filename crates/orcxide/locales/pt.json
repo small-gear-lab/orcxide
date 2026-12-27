@@ -4105,5 +4105,6 @@
   "Waiting on {} events": "Aguardando {} eventos",
   "Resumes {}": "Retoma {}",
   "Resets {}": "Redefine {}",
-  "Usage limit reached": "Limite de uso atingido"
+  "Usage limit reached": "Limite de uso atingido",
+  "Hide bot workspaces": "Ocultar espaços de trabalho dos bots"
 }

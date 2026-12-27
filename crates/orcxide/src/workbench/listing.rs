@@ -140,6 +140,9 @@ pub(super) struct Filters {
     pub(super) on: BTreeSet<Filter>,
     /// The repositories that are listed; all when empty.
     pub(super) projects: Vec<PathBuf>,
+    /// A workspace that a bot made, or that was handed to one, is listed in its project too. Without it, only under
+    /// the bot.
+    pub(super) list_bot_workspaces: bool,
 }
 
 impl Default for Filters {
@@ -147,6 +150,7 @@ impl Default for Filters {
         Self {
             on: BTreeSet::from([Filter::ExceptDefaultBranch]),
             projects: Vec::new(),
+            list_bot_workspaces: false,
         }
     }
 }
@@ -225,8 +229,16 @@ pub(super) struct Facts {
     /// The lower the sooner it wants the user: it asks, it is done and unread, it works, the rest.
     pub(super) attention: u8,
     pub(super) pr: PrGroup,
+    pub(super) away: Away,
+}
+
+/// Why a workspace may be listed somewhere else only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Away {
     /// Another window has it, and this one nothing of it.
     pub(super) popped_out: bool,
+    /// The list of bots has it, under the bot that holds it.
+    pub(super) under_bot: bool,
 }
 
 /// A worktree of the list: the repository it is of and its place in git's list.
@@ -300,6 +312,9 @@ fn listed(
     if !filters.projects.is_empty() && !filters.projects.contains(&project.repository.path) {
         return false;
     }
+    if facts.away.under_bot && !filters.list_bot_workspaces {
+        return false;
+    }
     if project.repository.folder {
         return true;
     }
@@ -313,7 +328,7 @@ fn listed(
         && facts.sleeping
         && !facts.shown
         && !(primary && filters.get(Filter::ExceptDefaultBranch));
-    let popped_out = facts.popped_out && filters.get(Filter::HidePoppedOut);
+    let popped_out = facts.away.popped_out && filters.get(Filter::HidePoppedOut);
     !kind && !swept && !popped_out
 }
 
@@ -323,6 +338,7 @@ pub(super) fn hidden(projects: &[Project], path: &Path, filters: &Filters, facts
     let every = Filters {
         on: filters.on.clone(),
         projects: Vec::new(),
+        list_bot_workspaces: filters.list_bot_workspaces,
     };
     projects.iter().any(|project| {
         let mut worktrees = project.worktrees.iter().enumerate();
@@ -740,7 +756,7 @@ mod tests {
         Facts {
             sleeping: path != "/web/fix-10",
             shown: false,
-            popped_out: false,
+            away: Away::default(),
             activity: match &*path {
                 "/api/loose" => 30,
                 "/web/fix-10" => 20,
@@ -898,6 +914,29 @@ mod tests {
         );
         let one = with(|a| a.filters.projects = vec!["/web".into()]);
         assert_eq!(one, ["all: web/fix-10 web/fix-9 web/main"]);
+        // What a bot holds is listed under the bot only, unless that is turned off.
+        let held = |listed: bool| {
+            let arrangement = Arrangement {
+                filters: Filters {
+                    list_bot_workspaces: listed,
+                    ..Filters::default()
+                },
+                ..Arrangement::default()
+            };
+            let facts = |path: &Path| Facts {
+                away: Away {
+                    popped_out: false,
+                    under_bot: path == Path::new("/web/fix-9"),
+                },
+                ..known(path)
+            };
+            let groups = arrange(&projects(), &arrangement, &facts);
+            groups
+                .iter()
+                .map(|group| group.entries.len())
+                .sum::<usize>()
+        };
+        assert_eq!(held(false) + 1, held(true));
         let mut filters = Filters::default();
         assert_eq!(filters.active(), 0);
         filters.toggle(Filter::ExceptDefaultBranch);

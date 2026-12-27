@@ -4105,5 +4105,6 @@
   "Waiting on {} events": "이벤트 {}개 대기 중",
   "Resumes {}": "{}에 재개",
   "Resets {}": "{}에 초기화",
-  "Usage limit reached": "사용량 한도에 도달함"
+  "Usage limit reached": "사용량 한도에 도달함",
+  "Hide bot workspaces": "봇 워크스페이스 숨기기"
 }

@@ -19,7 +19,7 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::card::{Cards, Layout, Property};
-use super::listing::{Filter, GroupBy, ProjectOrder, SortBy, moved, moved_together};
+use super::listing::{Arrangement, Filter, GroupBy, ProjectOrder, SortBy, moved, moved_together};
 use crate::i18n::{tr, trf};
 
 /// A workspace, or else a repository, that is dragged to another place in the list.
@@ -173,7 +173,35 @@ impl Workbench {
                 },
             ));
         }
+        menu = Self::bot_workspaces_entry(workbench, &list, secondary, menu, cx);
         Self::section_entries(workbench, menu, window, cx)
+    }
+
+    /// "Hide bot workspaces", where the list of bots is shown. With no bot it stays while it is off, so that it can be
+    /// turned on again.
+    fn bot_workspaces_entry(
+        workbench: &WeakEntity<Self>,
+        list: &Arrangement,
+        secondary: bool,
+        menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let hide = !list.filters.list_bot_workspaces;
+        let offered = workbench.upgrade().is_some_and(|workbench| {
+            let this = workbench.read(cx);
+            !secondary && this.sections().bots && (!this.bots.list.is_empty() || !hide)
+        });
+        if !offered {
+            return menu;
+        }
+        menu.item(choice(
+            workbench,
+            "Hide bot workspaces",
+            hide,
+            |this, cx| {
+                this.arrange_window(|view| view.list.filters.list_bot_workspaces ^= true, cx);
+            },
+        ))
     }
 
     /// What the cards say.

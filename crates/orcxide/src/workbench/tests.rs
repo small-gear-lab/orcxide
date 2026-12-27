@@ -11175,6 +11175,13 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
         "{told_so}"
     );
     assert_eq!(store.handed().read().expect("read")[&work], scout.folder);
+    // It is under its bot, which takes it out of its project's list.
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.read_bot_rows();
+            assert!(this.under_a_bot(&work));
+        });
+    });
 
     // A new bot for it is named after the work, takes it over and is told of it instead of greeting.
     ask(cx);

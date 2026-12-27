@@ -4105,5 +4105,6 @@
   "Waiting on {} events": "Wartet auf {} Ereignisse",
   "Resumes {}": "Wird fortgesetzt: {}",
   "Resets {}": "Zurückgesetzt {}",
-  "Usage limit reached": "Nutzungslimit erreicht"
+  "Usage limit reached": "Nutzungslimit erreicht",
+  "Hide bot workspaces": "Bot-Arbeitsbereiche ausblenden"
 }

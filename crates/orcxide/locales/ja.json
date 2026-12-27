@@ -4104,5 +4104,6 @@
   "Waiting on {} events": "{} 件のイベントを待機中",
   "Resumes {}": "{} に再開",
   "Resets {}": "{} にリセット",
-  "Usage limit reached": "使用量の上限に到達"
+  "Usage limit reached": "使用量の上限に到達",
+  "Hide bot workspaces": "ボットのワークスペースを隠す"
 }
