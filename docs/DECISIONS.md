@@ -2535,9 +2535,12 @@ than that of the repository (that of a to-do) can be read too.
 - The window gives each terminal of a host a key and keeps it with the layout. A lost connection that is made again,
   and a window that brings the tab back, join the session of that key: the same process, with its recent output.
   Queries, clipboard writes and notifications are taken out of that old output.
-- The relay that is copied is the one built beside orcxide, or `$ORCXIDE_RELAY`. It goes to Linux hosts of the
-  processor of this machine; where it does not run (another system, an older C library), the terminal ends with its
-  connection, as before. Orca carries a server for each system; that is not taken yet.
+- The relay that is copied is the one built beside orcxide, or `$ORCXIDE_RELAY`, for Linux hosts of the processor of
+  this machine. As Orca carries a server for each system, a host is given the relay for what its `uname -sm` says:
+  `orcxide-relay-{linux-x86_64,linux-aarch64,darwin-arm64,darwin-x86_64}` beside orcxide, which
+  `scripts/build-relays.sh` builds (those for Linux statically linked, for hosts with an older C library). Unlike
+  Orca, the program carries none itself: a relay for another processor or system needs its toolchain where orcxide is
+  built. Where no relay runs, the terminal ends with its connection, as before.
 - Closing the tab of such a terminal ends its session on the host, after the same question as for any terminal with
   something running. What is left there (the connection was down then, or the host was closed otherwise) is listed
   by the terminal button of the host, and is ended from there after asking.

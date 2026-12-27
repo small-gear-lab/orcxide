@@ -50,7 +50,19 @@ fn install(from: &Path, places: &Places) -> Result<(), String> {
     let failed = |path: &Path, error: std::io::Error| format!("{}: {error}", path.display());
     let relay = from.with_file_name("orcxide-relay");
     let relay = relay.is_file().then_some(relay);
-    let written = std::iter::once(&places.binary).chain(relay.as_ref().map(|_| &places.relay));
+    // The relays for hosts of other systems, where they were built.
+    let others: Vec<(PathBuf, PathBuf)> = crate::relay::built_beside(from)
+        .into_iter()
+        .map(|relay| {
+            let to = places
+                .relay
+                .with_file_name(relay.file_name().unwrap_or_default());
+            (relay, to)
+        })
+        .collect();
+    let written = std::iter::once(&places.binary)
+        .chain(relay.as_ref().map(|_| &places.relay))
+        .chain(others.iter().map(|(_, to)| to));
     for taken in written {
         if taken.exists() && !places.ours() {
             return Err(format!(
@@ -65,7 +77,8 @@ fn install(from: &Path, places: &Places) -> Result<(), String> {
         }
     }
     let copies = std::iter::once((from, &places.binary))
-        .chain(relay.as_deref().map(|relay| (relay, &places.relay)));
+        .chain(relay.as_deref().map(|relay| (relay, &places.relay)))
+        .chain(others.iter().map(|(from, to)| (from.as_path(), to)));
     for (from, to) in copies {
         // Beside it and then over it: the program that is running keeps its file.
         let next = to.with_extension("next");
@@ -82,7 +95,12 @@ fn uninstall(places: &Places) -> Result<(), String> {
         return Err("there is no installation of this command".to_owned());
     }
     // The entry last: it says that the program is ours.
-    for path in [&places.binary, &places.relay, &places.entry] {
+    let others = crate::relay::built_beside(&places.binary);
+    for path in [&places.binary, &places.relay]
+        .into_iter()
+        .chain(&others)
+        .chain([&places.entry])
+    {
         match fs::remove_file(path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                 return Err(format!("{}: {error}", path.display()));
@@ -142,7 +160,13 @@ mod tests {
         fs::write(root.join("orcxide-relay"), "relay").expect("write");
         install(&built, &places).expect("update");
         assert_eq!(fs::read_to_string(&places.relay).expect("relay"), "relay");
+        // Those for other systems too.
+        let other = places.binary.with_file_name("orcxide-relay-linux-aarch64");
+        fs::write(root.join("orcxide-relay-linux-aarch64"), "other").expect("write");
+        install(&built, &places).expect("update");
+        assert_eq!(fs::read_to_string(&other).expect("other"), "other");
         uninstall(&places).expect("uninstall");
+        assert!(!other.exists());
         assert!(!places.binary.exists() && !places.relay.exists() && !places.entry.exists());
         // What someone else put there is left alone.
         fs::write(&places.binary, "theirs").expect("write");

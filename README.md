@@ -315,7 +315,9 @@ needed for that. The host needs a POSIX shell and git.
 
 A terminal opened on a host lives in `orcxide-relay` there, so it goes on when the connection drops or the window is
 closed, and is joined again. The relay is built beside orcxide and copied to `~/.orcxide-remote` on the host when a
-terminal is opened; this works on Linux hosts of the same processor (`ORCXIDE_RELAY` names a relay built otherwise).
+terminal is opened; that one runs on Linux hosts of the same processor with a C library as new (`ORCXIDE_RELAY` names
+a relay built otherwise). `scripts/build-relays.sh [TARGET...]` builds relays that are linked statically or are for
+other systems, named `orcxide-relay-<system>-<processor>` beside orcxide, and each host is given the one for it.
 The terminal button of a host lists what runs there and ends it, after asking.
 
 A passphrase or password that `ssh` needs for *Connect*, *Test connection* or a clone is asked for in the window and
