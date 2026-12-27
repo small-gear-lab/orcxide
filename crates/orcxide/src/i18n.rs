@@ -350,6 +350,9 @@ mod tests {
         // What a page is told of a phone.
         "Google Chrome",
         "Mozilla/5.0",
+        // The script that starts Claude on a host, and what it says there: a terminal shows it, as Orca's, in English.
+        "if [ \\\"$(id -u)\\\" = 0 ]",
+        "[orcxide] Claude won't use Full access",
         // Why a `where=` of the command line is refused.
         "where= takes",
         "{path:?} isn't a path.",

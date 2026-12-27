@@ -202,20 +202,48 @@ impl Remote {
         reach.arguments(arguments, command)
     }
 
-    /// The arguments of `ssh` to run the agent `program` of the host in the repository.
+    /// The arguments of `ssh` to run the agent `program` of the host in the repository, with the flags of what it may
+    /// do without asking. As in Orca, Claude Code is not given its bypass where the sign-in is root: it refuses it.
     #[must_use]
-    pub fn agent(&self, reach: &Reach, program: &str, arguments: &[String]) -> Vec<String> {
+    pub fn agent(
+        &self,
+        reach: &Reach,
+        program: &str,
+        permission: &[String],
+        arguments: &[String],
+    ) -> Vec<String> {
+        let started = |permission: &[String]| {
+            permission
+                .iter()
+                .chain(arguments)
+                .fold(format!("exec {program}"), |line, argument| {
+                    format!("{line} {}", quoted(argument))
+                })
+        };
+        let bypass = program == "claude"
+            && permission
+                .iter()
+                .any(|flag| flag == "--dangerously-skip-permissions");
+        let line = if bypass {
+            // The login shell may be one that does not read this.
+            let script = format!(
+                "if [ \"$(id -u)\" = 0 ] && [ -z \"$IS_SANDBOX$CLAUDE_CODE_BUBBLEWRAP\" ]; then echo {}; {}; fi; {}",
+                quoted(
+                    "[orcxide] Claude won't use Full access while it runs as root, so it was started without \
+                     --dangerously-skip-permissions, under Claude's own permission default."
+                ),
+                started(&[]),
+                started(permission)
+            );
+            format!("exec sh -c {}", quoted(&script))
+        } else {
+            started(permission)
+        };
         let command = format!(
             "cd {} && exec \"${{SHELL:-/bin/sh}}\" -lc {}",
             quoted(&self.repository.to_string_lossy()),
             // Through a login shell, which knows where the user installed it.
-            quoted(
-                &arguments
-                    .iter()
-                    .fold(format!("exec {program}"), |line, argument| {
-                        format!("{line} {}", quoted(argument))
-                    })
-            )
+            quoted(&line)
         );
         reach.arguments(vec!["-t".to_owned()], command)
     }
@@ -336,9 +364,18 @@ mod tests {
         let shell = remote.shell(&reach);
         assert_eq!(shell[..5], ["-t", "-L", "3000:localhost:3000", "--", "box"]);
         assert!(shell[5].starts_with("cd '"), "{}", shell[5]);
-        let agent = remote.agent(&reach, "claude", &[]);
+        let agent = remote.agent(&reach, "claude", &[], &[]);
         assert_eq!(agent[..3], ["-t", "--", "box"]);
         assert!(agent[3].ends_with("-lc 'exec claude'"), "{}", agent[3]);
+        let bypass = ["--dangerously-skip-permissions".to_owned()];
+        let agent = remote.agent(&reach, "claude", &bypass, &[]);
+        for part in [
+            "\"$(id -u)\" = 0",
+            "then echo",
+            "exec claude; fi; exec claude",
+        ] {
+            assert!(agent[3].contains(part), "{part}: {}", agent[3]);
+        }
         // A mount that leaves what was asked of it where the files would be.
         let sshfs = root.join("sshfs");
         crate::stand_in::write(

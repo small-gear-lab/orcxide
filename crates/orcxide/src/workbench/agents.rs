@@ -1,6 +1,7 @@
 //! Starting an agent in a tab.
 
 use crate::i18n::{tr, trf};
+use crate::launch::permissions_of;
 use crate::remotes::Remote;
 use crate::said::first_request;
 use crate::saved::OnHost;
@@ -282,7 +283,14 @@ impl Workbench {
                     remote.host,
                     remote.repository.display()
                 );
-                let arguments = remote.agent(&reach, program, &hooks(program));
+                let permission = AGENTS
+                    .iter()
+                    .find(|agent| agent.id == program)
+                    .map_or_default(|agent| {
+                        let permissions = permissions_of(&self.agents, agent, &[]);
+                        agent.launch(permissions).0
+                    });
+                let arguments = remote.agent(&reach, program, &permission, &hooks(program));
                 let place = OnHost {
                     agent: Some(program.to_owned()),
                     ..in_repository(remote)
