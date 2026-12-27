@@ -4509,5 +4509,15 @@
   "Edit in chat": "Sohbette düzenle",
   "{} loses this tool, what was typed for it and its sign-in.": "{} bu aracı, onun için yazılanları ve oturumunu kaybeder.",
   "{} at {}": "{} {}",
-  "Linear {}": "Linear {}"
+  "Linear {}": "Linear {}",
+  "Memory updated": "Bellek güncellendi",
+  "{} added": "{} eklendi",
+  "{} removed": "{} kaldırıldı",
+  "{} note changed": "{} not değişti",
+  "{} notes changed": "{} not değişti",
+  "{} change": "{} değişiklik",
+  "Note changed": "Not değişti",
+  "MEMORY.md changed": "MEMORY.md değişti",
+  "Open memory": "Belleği aç",
+  "value hidden": "değer gizlendi"
 }

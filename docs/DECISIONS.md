@@ -3432,10 +3432,17 @@ its agent, its last three runs and its prompt, with "Run now", "Edit in chat", i
 webhook is Orca's "Set up a webhook" card) and a tool that `bot tools add` added (with "Remove", which asks first).
 The cards show what is there now.
 
+"Memory updated" is added by the window: it reads `MEMORY.md` and the topic notes when a chat of a bot starts to work
+and again when it rests, and lists the facts that are new and gone, the notes that changed, and whether anything else in
+`MEMORY.md` did. A value that looks secret is not written down ("value hidden"). No card is made when another chat of
+that bot worked during the turn, when the bot was being tidied, or when the owner saved the memory meanwhile.
+
+- **Not as Orca:** Orca also asks that the turn itself edited the memory, which it sees in the calls of its agent; a
+  terminal says nothing of them, so a change by another program during the turn is told as the chat's.
+
 - A wait (`watch-pr`, `--once`) has no card. "Open page" goes to the bot's home, as orcxide has no page for one
   automation; the key and the signing secret of a webhook are unfolded there too. The tool card has no sign-in button.
 - **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a
-  memory update, a
   connector or an import plan, which the bot says in words.
 
 ## Keeping the place in the chat (ported from Orca)

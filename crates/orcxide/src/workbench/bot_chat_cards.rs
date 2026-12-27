@@ -5,28 +5,54 @@
 //   src/renderer/src/components/native-chat/NativeChatAutomationCardDetails.tsx
 //   src/renderer/src/components/native-chat/NativeChatToolAddedCard.tsx
 //   src/shared/bots/tools/bot-tool-added-card-view.ts
+//   src/renderer/src/components/native-chat/NativeChatMemoryUpdatedRow.tsx
+//   src/shared/bots/soul-memory/bot-memory-updated-note.ts
+//   src/main/bots/soul-memory/bot-turn-memory-receipt.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The cards of a chat about what its agent saved: an automation and a tool. They show it as it is now.
+//! The cards of a chat about what its agent saved: an automation and a tool, shown as they are now, and what a turn
+//! changed in the memory.
+
+use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Bot, ChatCard};
+use orcxide_core::{Bot, CardKind, ChatCard, ChatCards, HIDDEN_VALUE, MemorySnapshot};
 
 use super::Workbench;
 use super::bot_automations::{Cadence, WEEKDAYS, said_by};
 use super::bot_cards::{Card, agent_name};
+use super::bot_page::PageView;
+use super::bots::Roster;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::switch;
+use super::side::Side;
 use crate::automations::{Automation, Outcome, ResultsTo, RunsIn};
 use crate::bot_tools;
 use crate::github::Trigger;
 use crate::i18n::{tr, trf};
 use crate::webhook;
+
+/// A turn that runs in a chat of a bot.
+pub(super) struct Turn {
+    home: PathBuf,
+    before: MemorySnapshot,
+    /// No other chat of the bot worked and the owner saved nothing while it ran: what changed is its own.
+    alone: bool,
+}
+
+impl Roster {
+    /// The turns that run for the bot at `home` cannot tell any more what they changed.
+    pub(super) fn forget_turns(&mut self, home: &Path) {
+        for turn in self.turns.values_mut() {
+            turn.alone &= turn.home != home;
+        }
+    }
+}
 
 /// What the store says now of the automation of a card.
 enum Now {
@@ -39,6 +65,149 @@ enum Now {
 const RECENT_RUNS: usize = 3;
 
 impl Workbench {
+    /// An agent began to work in `home`, reporting to `chat`.
+    pub(super) fn begin_turn(&mut self, home: &Path, chat: &Path) {
+        if self.bots.turns.contains_key(chat) || !self.bots.list.iter().any(|b| b.home == home) {
+            return;
+        }
+        // A chat that was closed while it worked has no turn any more.
+        let open = |file: &Path| {
+            let mut panes = self.panes.values();
+            panes.any(|pane| pane.status_file.as_deref() == Some(file))
+        };
+        self.bots.turns.retain(|file, _| open(file));
+        let Ok(before) = MemorySnapshot::read(home) else {
+            return;
+        };
+        let alone = !self.bots.turns.values().any(|turn| turn.home == home);
+        self.bots.forget_turns(home);
+        let home = home.to_owned();
+        let turn = Turn {
+            home,
+            before,
+            alone,
+        };
+        self.bots.turns.insert(chat.to_owned(), turn);
+    }
+
+    /// Say in each of these chats what its turn changed in the memory; whether any card was made.
+    pub(super) fn end_turns(&mut self, chats: Vec<PathBuf>) -> bool {
+        let mut said = false;
+        for chat in chats {
+            let Some(turn) = self.bots.turns.remove(&chat) else {
+                continue;
+            };
+            let bot = self.bots.list.iter().find(|b| b.home == turn.home);
+            let tidied = bot.is_some_and(|b| self.bots.tidying.as_ref() == Some(&b.folder));
+            if !turn.alone || tidied {
+                continue;
+            }
+            let after = MemorySnapshot::read(&turn.home);
+            let Some(card) = after.ok().and_then(|after| turn.before.receipt(&after)) else {
+                continue;
+            };
+            let now = jiff::Timestamp::now().as_second();
+            match ChatCards::new(&turn.home).add(now, chat, card) {
+                Ok(_) => said = true,
+                Err(error) => eprintln!("orcxide: {error}"),
+            }
+        }
+        if said {
+            self.read_cards();
+        }
+        said
+    }
+
+    /// "Memory updated" with how much changed, which opens to each change.
+    pub(super) fn memory_card(
+        &self,
+        bot: &Bot,
+        card: &ChatCard,
+        cx: &Context<Self>,
+    ) -> Option<Card> {
+        let CardKind::Memory {
+            added,
+            removed,
+            topics,
+            other,
+        } = &card.card
+        else {
+            return None;
+        };
+        let muted = cx.theme().muted_foreground;
+        let (head, open) = self.card_head(bot, card, IconName::Brain, cx);
+        let head = head.child(div().min_w_0().truncate().child(memory_summary(
+            added.len(),
+            removed.len(),
+            topics.len(),
+            *other,
+        )));
+        let id = card.id;
+        let home = bot.folder.clone();
+        let row = |label: &'static str, text: &str| {
+            let text = if text == HIDDEN_VALUE {
+                tr("value hidden").to_owned()
+            } else {
+                text.to_owned()
+            };
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_none()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(tr(label)),
+                )
+                .child(div().min_w_0().text_sm().child(text))
+        };
+        let details = open.then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .children(added.iter().map(|text| row("Added", text)))
+                .children(
+                    removed
+                        .iter()
+                        .map(|text| row("Removed", text).line_through()),
+                )
+                .children(
+                    topics
+                        .iter()
+                        .map(|text| row("Note changed", text).font_family("monospace")),
+                )
+                .when(*other, |d| {
+                    d.child(div().text_sm().child(tr("MEMORY.md changed")))
+                })
+                .child(
+                    div().flex().child(
+                        Button::new(SharedString::from(format!("card-memory-{id}")))
+                            .debug_selector(move || format!("card-memory-{id}"))
+                            .link()
+                            .xsmall()
+                            .label(tr("Open memory"))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.go_to_bot_page(&home, window, cx);
+                                this.show_page(PageView::Memory, window, cx);
+                            })),
+                    ),
+                )
+        });
+        Some(Card {
+            at: card.at,
+            waits: false,
+            element: div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(head)
+                .children(details)
+                .into_any_element(),
+        })
+    }
+
     /// "Created automation" or "Updated automation" with its name, which opens in place to what it does now; an
     /// automation with a webhook is a card that gives its URL instead.
     pub(super) fn automation_card(
@@ -65,6 +234,14 @@ impl Workbench {
             at: card.at,
             waits: false,
             element,
+        }
+    }
+
+    /// Go to the home of a bot, with its page beside it.
+    fn go_to_bot_page(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_bot(folder, window, cx);
+        if self.side != Some(Side::BotHome) {
+            self.toggle_side(Side::BotHome, window, cx);
         }
     }
 
@@ -229,7 +406,7 @@ impl Workbench {
                         .xsmall()
                         .label(tr("Open page"))
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_bot(&home, window, cx);
+                            this.go_to_bot_page(&home, window, cx);
                         })),
                 ),
             )
@@ -374,7 +551,7 @@ impl Workbench {
                             .xsmall()
                             .label(tr("Key and signing secret"))
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_bot(&folder, window, cx);
+                                this.go_to_bot_page(&folder, window, cx);
                                 this.unfold_hook(&name, cx);
                             })),
                     ),
@@ -466,6 +643,27 @@ impl Workbench {
         let confirmation = Confirmation::new(title, lines, vec![remove], ticket, cx);
         self.ask_confirmation(confirmation, window, cx);
     }
+}
+
+/// "Memory updated · 2 added, 1 removed"; "N changes" when a list of the parts would be too long.
+fn memory_summary(added: usize, removed: usize, notes: usize, other: bool) -> String {
+    let title = tr("Memory updated");
+    let count = added + removed + notes + usize::from(other);
+    let kinds = [added, removed, notes].iter().filter(|&&n| n > 0).count();
+    let of = |n: usize, one: &'static str, more: &'static str| {
+        trf(if n == 1 { one } else { more }, &[&n.to_string()])
+    };
+    let said = if other || kinds > 2 {
+        of(count, "{} change", "{} changes")
+    } else {
+        let parts = [
+            (added > 0).then(|| trf("{} added", &[&added.to_string()])),
+            (removed > 0).then(|| trf("{} removed", &[&removed.to_string()])),
+            (notes > 0).then(|| of(notes, "{} note changed", "{} notes changed")),
+        ];
+        parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
+    };
+    format!("{title} · {said}")
 }
 
 /// When an automation runs, or on what.

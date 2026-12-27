@@ -577,6 +577,7 @@ impl Workbench {
                 return Some(self.automation_card(bot, card, name, *updated, cx));
             }
             CardKind::Tool { bot: of, name } => return self.tool_card(card, of, name, cx),
+            CardKind::Memory { .. } => return self.memory_card(bot, card, cx),
             CardKind::LookOff { count: 1 } => {
                 tr("Look around turned off: the last 1 look failed. Turn it back on in Settings.")
                     .to_owned()

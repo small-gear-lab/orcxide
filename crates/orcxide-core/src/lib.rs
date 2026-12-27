@@ -95,7 +95,7 @@ pub use ask::{
     Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
     questions_of,
 };
-pub use bot_cards::{CardKind, ChatCard, ChatCards};
+pub use bot_cards::{CardKind, ChatCard, ChatCards, HIDDEN_VALUE, MemorySnapshot};
 pub use bot_chats::ChatNotes;
 pub use bot_folders::{
     BotFolder, BotSort, FOLDER_ICON, FOLDER_NAME_MAX_LENGTH, FolderLayout, FolderPlace, FolderRow,

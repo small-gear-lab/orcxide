@@ -601,6 +601,27 @@ impl Workbench {
         self.read_chat(window, cx);
     }
 
+    /// What follows from turns that began and ended; whether anything new is to be drawn.
+    fn turns_moved(
+        &mut self,
+        began: Vec<(PathBuf, PathBuf)>,
+        rested: Vec<PathBuf>,
+        ended: Vec<PathBuf>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> bool {
+        // Before the next turn of one of these chats is begun.
+        let said = self.end_turns(ended);
+        for (path, file) in began {
+            self.begin_turn(&path, &file);
+            self.name_after_first_request(path, &file, window, cx);
+        }
+        for home in rested {
+            self.note_memory_of(&home);
+        }
+        said
+    }
+
     pub(super) fn read_statuses(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut changed = false;
         let mut calls = Vec::new();
@@ -608,6 +629,8 @@ impl Workbench {
         let mut began = Vec::new();
         // Where an agent came to rest.
         let mut rested = Vec::new();
+        // The chats whose turn ended, by where they report.
+        let mut ended = Vec::new();
         let looking = window.is_window_active();
         let active = self.active;
         let quiet_when_seen = self.notifications.suppress_when_focused;
@@ -658,6 +681,9 @@ impl Workbench {
                 if !matches!(found, Some(Status::Working | Status::Running)) {
                     rested.extend(workspace.path.clone());
                 }
+                if !matches!(found, Some(Status::Working | Status::Waiting)) {
+                    ended.extend(spoke.clone().or_else(|| tab.status_file.clone()));
+                }
                 if let Some(status) = found
                     && !(seen && quiet_when_seen)
                 {
@@ -681,12 +707,7 @@ impl Workbench {
                 }
             }
         }
-        for (path, file) in began {
-            self.name_after_first_request(path, &file, window, cx);
-        }
-        for home in rested {
-            self.note_memory_of(&home);
-        }
+        changed |= self.turns_moved(began, rested, ended, window, cx);
         if !looking && !calls.is_empty() {
             self.mark_tray();
         }

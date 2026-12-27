@@ -13652,3 +13652,51 @@ fn a_chat_shows_what_its_agent_saved_as_it_is_now(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("card-remove-3").is_none(), "removed");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_turn_that_changed_the_memory_says_so_in_its_chat(cx: &mut TestAppContext) {
+    use orcxide_core::{CardKind, ChatCards};
+    let (view, cx, root) = in_the_home_of_scout("bot-memory-card", cx);
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let status = status.expect("a chat");
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let home = store.get("scout").expect("bot").home;
+    let turn = |told: &str, cx: &mut VisualTestContext| {
+        std::fs::write(&status, told).expect("told");
+        cx.update(|window, cx| view.update(cx, |this, cx| this.read_statuses(window, cx)));
+        cx.run_until_parked();
+    };
+    turn("working", cx);
+    let memory = orcxide_core::read_memory(&home).expect("read");
+    std::fs::write(home.join("MEMORY.md"), format!("{memory}\n- Likes tea\n")).expect("written");
+    turn("waiting", cx);
+    let cards = ChatCards::new(&home);
+    assert_eq!(cards.list().expect("read"), [], "the turn goes on");
+    turn("done", cx);
+    let kept = cards.list().expect("read");
+    assert_eq!(
+        kept[0].card,
+        CardKind::Memory {
+            added: vec!["Likes tea".to_owned()],
+            removed: Vec::new(),
+            topics: Vec::new(),
+            other: false,
+        }
+    );
+    assert_eq!(kept[0].chat, status);
+    turn("working", cx);
+    turn("done", cx);
+    assert_eq!(cards.list().expect("read").len(), 1, "nothing changed");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_chat(window, cx)));
+    cx.run_until_parked();
+    press("card-1", cx);
+    press("card-memory-1", cx);
+    cx.run_until_parked();
+    assert!(cx.read_entity(&view, |this, _| {
+        this.page_here()
+            .is_some_and(|(_, page)| page.view == super::bot_page::PageView::Memory)
+    }));
+    let _ = std::fs::remove_dir_all(&root);
+}

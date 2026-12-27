@@ -151,6 +151,8 @@ impl Workbench {
                     };
                     match replace_memory(&bot.home, &text, &next) {
                         Ok(true) => {
+                            // What the owner saved is not what a turn wrote.
+                            self.bots.forget_turns(&bot.home);
                             self.note_memory(bot, &next, by);
                             self.rewrite_preamble(bot);
                             Ok(())

@@ -4509,5 +4509,15 @@
   "Edit in chat": "Изменить в чате",
   "{} loses this tool, what was typed for it and its sign-in.": "{} потеряет этот инструмент, введённые для него значения и вход.",
   "{} at {}": "{} в {}",
-  "Linear {}": "Linear {}"
+  "Linear {}": "Linear {}",
+  "Memory updated": "Память обновлена",
+  "{} added": "{} добавлен",
+  "{} removed": "{} удалён",
+  "{} note changed": "изменена {} заметка",
+  "{} notes changed": "изменено {} заметки",
+  "{} change": "{} изменение",
+  "Note changed": "Заметка изменена",
+  "MEMORY.md changed": "MEMORY.md изменён",
+  "Open memory": "Открыть память",
+  "value hidden": "значение скрыто"
 }

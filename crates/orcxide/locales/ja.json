@@ -4508,5 +4508,15 @@
   "Edit in chat": "チャットで編集",
   "{} loses this tool, what was typed for it and its sign-in.": "{} はこのツール、入力した値、サインインを失います。",
   "{} at {}": "{} {}",
-  "Linear {}": "Linear {}"
+  "Linear {}": "Linear {}",
+  "Memory updated": "メモリーを更新しました",
+  "{} added": "{} を追加しました",
+  "{} removed": "{} を削除しました",
+  "{} note changed": "{} 件のメモを変更",
+  "{} notes changed": "{} 件のメモ変更",
+  "{} change": "{} 件の変更",
+  "Note changed": "メモ変更",
+  "MEMORY.md changed": "MEMORY.md が変更されました",
+  "Open memory": "メモリーを開く",
+  "value hidden": "値は非表示"
 }

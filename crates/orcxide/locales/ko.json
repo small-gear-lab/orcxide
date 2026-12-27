@@ -4509,5 +4509,15 @@
   "Edit in chat": "채팅에서 편집",
   "{} loses this tool, what was typed for it and its sign-in.": "{}에서 이 도구와 입력한 값, 로그인이 사라집니다.",
   "{} at {}": "{} {}",
-  "Linear {}": "Linear {}"
+  "Linear {}": "Linear {}",
+  "Memory updated": "메모리 업데이트됨",
+  "{} added": "{}을(를) 추가했습니다",
+  "{} removed": "{}을(를) 제거했습니다",
+  "{} note changed": "메모 {}개 변경됨",
+  "{} notes changed": "메모 {}개 변경됨",
+  "{} change": "변경 {}건",
+  "Note changed": "메모 변경됨",
+  "MEMORY.md changed": "MEMORY.md 변경됨",
+  "Open memory": "메모리 열기",
+  "value hidden": "값 숨김"
 }

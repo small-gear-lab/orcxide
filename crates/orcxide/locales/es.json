@@ -4509,5 +4509,15 @@
   "Edit in chat": "Editar en el chat",
   "{} loses this tool, what was typed for it and its sign-in.": "{} pierde esta herramienta, lo que se escribió para ella y su inicio de sesión.",
   "{} at {}": "{} a las {}",
-  "Linear {}": "Linear {}"
+  "Linear {}": "Linear {}",
+  "Memory updated": "Memoria actualizada",
+  "{} added": "{} agregado",
+  "{} removed": "{} quitado",
+  "{} note changed": "{} nota modificada",
+  "{} notes changed": "{} notas modificadas",
+  "{} change": "{} cambio",
+  "Note changed": "Nota modificada",
+  "MEMORY.md changed": "MEMORY.md modificado",
+  "Open memory": "Abrir memoria",
+  "value hidden": "valor oculto"
 }
