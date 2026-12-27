@@ -223,7 +223,7 @@ fn entry_of<'a>(
 
 /// Put `staged` in place, once approved if it runs commands.
 fn put(market: &Market, call: &Call, staged: &Staged, command: &str) -> Result<(), Failure> {
-    if !runs_nothing(&staged.manifest) {
+    if !runs_nothing(&staged.manifest) && market.wants_consent(staged) {
         let wanted = fingerprint("ap1", &[&staged.id, &staged.commit, &staged.text]);
         let what = format!(
             "{} from {} at {}:\n{}",

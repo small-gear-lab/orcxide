@@ -179,9 +179,21 @@ impl Workbench {
         self.work_on_plugins(
             window,
             cx,
-            move |market| market.stage(&catalog, &entry),
-            |this, staged, window, cx| {
-                this.ask_about_plugin(Asked::Install(Box::new(staged)), window, cx);
+            move |market| {
+                let staged = market.stage(&catalog, &entry)?;
+                Ok((market.wants_consent(&staged), staged))
+            },
+            |this, (ask, staged), window, cx| {
+                if ask {
+                    this.ask_about_plugin(Asked::Install(Box::new(staged)), window, cx);
+                } else {
+                    this.work_on_plugins(
+                        window,
+                        cx,
+                        move |market| market.install(&staged),
+                        |_, (), _, _| {},
+                    );
+                }
             },
         );
     }

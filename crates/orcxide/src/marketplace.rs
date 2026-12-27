@@ -440,6 +440,30 @@ impl Market {
         })
     }
 
+    /// Whether the user is to agree to what was staged. As in Orca, an update of a plugin that the user agreed to,
+    /// from the same repository, that brings no command of its own keeps what was agreed to.
+    pub fn wants_consent(&self, staged: &Staged) -> bool {
+        let kept = self.load().is_ok_and(|store| {
+            let installed = store.installed.get(&staged.id);
+            installed.is_some_and(|installed| installed.catalog == staged.catalog)
+        });
+        let agreed = crate::plugins::list(&self.plugins()).0;
+        let previous = agreed
+            .into_iter()
+            .find(|plugin| plugin.name == staged.id && plugin.enabled);
+        let Some(previous) = previous.filter(|_| kept) else {
+            return true;
+        };
+        let runs = |manifest: &Manifest| -> Vec<(String, String)> {
+            let actions = manifest.commands.iter().chain(&manifest.panels);
+            actions.map(|a| (a.title.clone(), a.run.clone())).collect()
+        };
+        let before = runs(&previous.manifest);
+        runs(&staged.manifest)
+            .iter()
+            .any(|run| !before.contains(run))
+    }
+
     /// Put what was staged in place and enable it: called once the user agreed to what `plugin.toml` says.
     pub fn install(&self, staged: &Staged) -> Result<(), String> {
         let mut store = self.load()?;
@@ -556,9 +580,12 @@ pub mod tests {
         let staged = market.stage(&source.url, &entry).expect("stage");
         // Nothing is there before the consent.
         assert!(!market.plugins().join("t.say").exists());
+        assert!(market.wants_consent(&staged));
         market.install(&staged).expect("install");
         let listed = crate::plugins::list(&market.plugins()).0;
         assert!(listed[0].enabled && listed[0].name == "t.say");
+        // The same commands keep the consent; another one is asked about.
+        assert!(!market.wants_consent(&staged));
 
         commit(
             &root.join("plugin"),
@@ -576,6 +603,7 @@ pub mod tests {
         let staged = market.stage(&source.url, &entry).expect("stage");
         // Dropped instead of installed, it leaves the old version.
         assert!(staged.text.contains("echo two"));
+        assert!(market.wants_consent(&staged));
         market.install(&staged).expect("update");
         assert!(
             crate::plugins::list(&market.plugins()).0[0]

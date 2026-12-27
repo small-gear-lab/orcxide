@@ -1821,8 +1821,9 @@ searched with the search of the settings, installed, updated and removed.
   may name plugins on this machine.
 - Only blobs are read, so no hook or filter of a repository runs. A plugin with a link or a submodule, or larger than
   64 MiB or 2,000 files, is refused. Git may use `https`, `ssh` and `file` only.
-- Nothing is installed before the user agrees to the `plugin.toml` shown with the question, and every update asks
-  again, because its commands may run files that changed. Orca asks again only for new access.
+- Nothing is installed before the user agrees to the `plugin.toml` shown with the question. As in Orca, an update
+  from the same repository asks again only for new access, which here is a command or panel that is new or runs another
+  line; what such a line runs may have changed.
 - Removing a plugin or a catalog asks first. A plugin that was put in the directory by hand is never replaced.
 - No catalog comes with orcxide: there is no official one. Not built from Orca: the list of blocked plugins (it is a
   service of Orca's), automatic updates, pinned releases, images and team catalogs.
