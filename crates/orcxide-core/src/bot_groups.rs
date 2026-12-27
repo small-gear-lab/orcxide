@@ -17,8 +17,6 @@ use crate::bot_items::keep_files;
 use crate::bot_mentions::{Addressed, mentions};
 use crate::{Bot, is_quiet_bot_reply, kept};
 
-/// How often members may ask each other after one post of the owner.
-pub const GROUP_HANDOFFS: u32 = 10;
 /// The most members of a group.
 pub const GROUP_MEMBERS: usize = 32;
 /// The most messages that are kept of a group; the oldest are dropped.
@@ -210,7 +208,7 @@ impl Group {
         }
     }
 
-    /// The hand-offs of a room and whether they paused it.
+    /// The hand-offs of a room and whether they paused it: only an older build counted them and paused.
     #[must_use]
     pub fn handed(&self, thread: Option<u64>) -> (u32, bool) {
         thread
@@ -760,11 +758,6 @@ impl Groups {
                 if !active || asked {
                     continue;
                 }
-                if *talk.handoffs >= GROUP_HANDOFFS {
-                    *talk.paused = true;
-                    break;
-                }
-                *talk.handoffs += 1;
                 if let Some(member) = talk.member_mut(&key) {
                     member.owed.push(message);
                     member.asked = true;
@@ -985,17 +978,24 @@ mod tests {
         assert!(turn.contains("Owner: @sage look"));
         assert!(turn.contains("Sage mentioned you with @Scout"));
         assert_eq!(turn.matches("</quoted_room_history>").count(), 1);
-        for at in 0..GROUP_HANDOFFS {
+        // As in Orca, the bots go on for as long as they mention each other.
+        for at in 0..25 {
             let (from, to) = if at % 2 == 0 {
                 (&scout, "@Sage")
             } else {
                 (&sage, "@Scout")
             };
             groups.reply(id, None, from, to, &bots, 3).expect("replied");
+            let group = groups.list().expect("read").remove(0);
+            let next = if at % 2 == 0 { "sage" } else { "scout" };
+            assert!(!group.paused && group.unread());
+            assert!(
+                group_turn(&group, None, if next == "sage" { &sage } else { &scout }).is_some()
+            );
+            groups
+                .take_turn(id, None, if next == "sage" { &sage } else { &scout })
+                .expect("taken");
         }
-        let group = groups.list().expect("read").remove(0);
-        assert!(group.paused && group.unread());
-        assert_eq!(group.handoffs, GROUP_HANDOFFS);
         groups.see(id, None).expect("seen");
         assert!(!groups.list().expect("read")[0].unread());
         let _ = std::fs::remove_dir_all(root);

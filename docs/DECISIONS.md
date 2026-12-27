@@ -1385,9 +1385,9 @@ runs agents in terminals: each member has a chat of the group in its home, start
 is none. The turn, with what was said since the member's last one quoted as data, is written to `.groups/ID-POST.md` of
 the home, and one line that names the file is typed into the chat, so that what others wrote is never typed at an
 agent. The member replies with `"$ORCXIDE_CLI" bot group reply ID --body TEXT`; an agent that is not allowed to run
-that asks its owner, and one that does not run it has not replied. `@Name` in a reply asks that member; after ten such
-hand-offs without a post of the owner the group pauses (Orca's local groups have no such limit, its remote ones pause).
-With two windows open each may give a member a turn in a chat of its own.
+that asks its owner, and one that does not run it has not replied. `@Name` in a reply asks that member, with no limit
+on such hand-offs, as in Orca: two bots that keep naming each other go on until the owner stops them. A group that an
+older build paused says so until the owner replies. With two windows open each may give a member a turn in a chat of its own.
 
 As in Orca, a group has threads: further rooms with the same bots, each on a new chat of its own, named after their
 first post (80 characters) until renamed by a second click on their button. A member's reply names its thread
