@@ -1,6 +1,7 @@
 //! The field of the chat: several lines, names of files, commands and skills to complete, and files to attach.
 
 use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
+use crate::workbench::chat::idle::Then;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
@@ -558,6 +559,15 @@ impl Workbench {
             return;
         }
         let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        // A stopped agent is started again; what was to be sent goes once it takes input.
+        if self.rests(pane) || self.care.rest.waking.contains(&pane) {
+            let then = Then::Say {
+                value: value.to_string(),
+                reverse,
+            };
+            self.wake_chat(pane, then, window, cx);
+            return;
+        }
         // What is typed where the agent does not read would be run by the shell: it stays in the field.
         if !self.agent_reads(pane, Some(&agent), cx) {
             // Without the line that its Enter left.

@@ -17,7 +17,7 @@ mod journal;
 mod limit;
 pub use limit::{LimitCut, limit_cut};
 mod meters;
-pub use meters::{Context, UsageLimit};
+pub use meters::{Context, PromptCache, UsageLimit};
 mod branching;
 mod opencode;
 mod others;
@@ -355,6 +355,10 @@ pub struct Shown {
     pub context: Option<Context>,
     /// The usage limit that ended its last turn.
     pub limit: Option<UsageLimit>,
+    /// Its prompt cache, of a Claude.
+    pub cache: Option<PromptCache>,
+    /// Something it set up is to start a turn by itself.
+    pub scheduled: bool,
 }
 
 /// What a chat shows of a session, with its last `limit` messages.
@@ -375,6 +379,7 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         reading.add_subagents(file);
     }
     let extra = reading.messages.len().saturating_sub(limit);
+    let scheduled = reading.kept.scheduled();
     let plan = reading.kept.plan;
     Shown {
         messages: reading.messages.split_off(extra),
@@ -384,6 +389,8 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         model: reading.model,
         context: reading.context,
         limit: reading.spent,
+        cache: reading.cache,
+        scheduled,
     }
 }
 
@@ -482,6 +489,8 @@ struct Reading {
     branch: Option<String>,
     context: Option<Context>,
     spent: Option<UsageLimit>,
+    /// The prompt cache of a Claude.
+    cache: Option<PromptCache>,
     /// How many calls were given an id for want of one.
     calls_made: usize,
     /// The message of Gemini that was read last, and whether it said something.
@@ -677,6 +686,14 @@ impl Reading {
                     // What the agent thought came before what it then said.
                     self.claude_thoughts(content);
                     let pictures = pictures::in_content(content);
+                    // What is said to it takes the place of a wake that it asked for.
+                    let parts = content.as_array().into_iter().flatten();
+                    let answers = parts
+                        .filter_map(|part| part.get("type")?.as_str())
+                        .any(|kind| kind == "tool_result");
+                    if role == "user" && !answers {
+                        self.kept.wake = false;
+                    }
                     self.hear_with(role, &said(content), pictures);
                     for part in content.as_array().into_iter().flatten() {
                         if part.get("type").and_then(Value::as_str) == Some("tool_result")

@@ -479,7 +479,12 @@ impl TerminalView {
     #[must_use]
     pub fn paste_to(&self, reader: &Reader, text: &str) -> bool {
         let session = self.session.as_ref().filter(|_| self.read_by(reader));
-        session.inspect(|session| session.paste(text)).is_some()
+        session
+            .inspect(|session| {
+                self.life.draft();
+                session.paste(text);
+            })
+            .is_some()
     }
 
     /// Send keys to the agent as they are; false, with nothing written, when it does not read.
@@ -492,6 +497,7 @@ impl TerminalView {
     /// Put text that the user dictated into the terminal they chose.
     pub fn paste(&self, text: &str) {
         if let Some(session) = &self.session {
+            self.life.draft();
             session.paste(text);
         }
     }
@@ -499,6 +505,7 @@ impl TerminalView {
     /// Send keys that are meant for whatever is there, as those of a command for the shell.
     pub fn send_bytes(&self, keys: Vec<u8>) {
         if let Some(session) = &self.session {
+            self.life.draft();
             session.input(keys);
         }
     }
@@ -547,7 +554,7 @@ impl TerminalView {
 
     fn send(&self, bytes: Vec<u8>) {
         if let Some(session) = &self.session {
-            self.life.typed.set(true);
+            self.life.put();
             session.input(bytes);
         }
     }
@@ -595,7 +602,7 @@ impl TerminalView {
         };
         if let Some(text) = item.text().filter(|text| !text.is_empty()) {
             if let Some(session) = &self.session {
-                self.life.typed.set(true);
+                self.life.put();
                 session.paste(&text);
                 cx.notify();
             }
@@ -705,7 +712,7 @@ impl TerminalView {
         };
         let key = event.keystroke.key.clone();
         if let Some(bytes) = encode_stroke(&key, held_with(pressed), session.keyboard(), stroke) {
-            self.life.typed.set(true);
+            self.life.put();
             session.input(bytes);
             if stroke == Stroke::Press {
                 self.held.push(key);
@@ -737,7 +744,7 @@ impl TerminalView {
             ..KeyModifiers::default()
         };
         if let Some(bytes) = encode_stroke(key, modifiers, session.keyboard(), Stroke::Press) {
-            self.life.typed.set(true);
+            self.life.put();
             session.input(bytes);
         }
     }

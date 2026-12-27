@@ -7,6 +7,7 @@
 //! The card over a terminal whose program ended before anything was typed into it: Close or Restart.
 
 use std::cell::Cell;
+use std::time::SystemTime;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -20,11 +21,30 @@ use crate::i18n::tr;
 pub(super) struct Life {
     /// The user put something into the program.
     pub typed: Cell<bool>,
+    /// When text was last put in, which may still be in the field of the program.
+    drafted: Cell<Option<SystemTime>>,
     /// The program ended and the pane stays, to be closed or restarted.
     ended: bool,
 }
 
+impl Life {
+    /// The user put something into the program.
+    pub fn put(&self) {
+        self.typed.set(true);
+        self.draft();
+    }
+
+    pub fn draft(&self) {
+        self.drafted.set(Some(SystemTime::now()));
+    }
+}
+
 impl TerminalView {
+    /// When text was last put into the program.
+    pub const fn drafted(&self) -> Option<SystemTime> {
+        self.life.drafted.get()
+    }
+
     /// Whether the user put something into the program.
     pub const fn typed(&self) -> bool {
         self.life.typed.get()

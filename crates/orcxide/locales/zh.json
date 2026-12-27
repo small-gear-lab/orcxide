@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "已将“{}”升级为多仓库项目",
   "This group has no local repositories to upgrade.": "此分组没有可升级的本地仓库。",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "将此文件夹分组转换为单个多仓库项目，享受协同工作树和统一的源代码管理。你的自定义钩子和工作区都会保留。",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "空闲多久后停止智能体",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "释放内存，直到下一条消息重新启动智能体。对于在轮次之间仍会工作的智能体，请选择“从不”。",
+  "Compact idle Claude chats": "压缩闲置 Claude 聊天的上下文",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "当 Claude 聊天超过 20 万个 Token 且闲置近一小时时，在 Claude 的提示词缓存到期前压缩上下文，从而显著减少下一条消息消耗的用量。终端中的 Claude Code 也会这样做。",
+  "Context compacted while idle": "空闲时已压缩上下文",
+  "15 minutes": "15分钟",
+  "2 hours": "2小时",
+  "4 hours": "4小时",
+  "8 hours": "8小时",
+  "1 day": "1天",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "为释放内存，代理已停止。按 Enter 或在聊天中发送消息即可重新启动。"
 }

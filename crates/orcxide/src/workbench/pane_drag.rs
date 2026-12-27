@@ -48,6 +48,7 @@ struct OfAgent {
     agent: Option<String>,
     name: Option<String>,
     idle_since: Option<std::time::Instant>,
+    resting: Option<String>,
 }
 
 /// A pane that left its tab.
@@ -252,6 +253,7 @@ impl Workbench {
             called: None,
             agent: None,
             idle_since: None,
+            resting: None,
             name: None,
             custom_title: None,
             host: taken.host,
@@ -303,6 +305,7 @@ impl Workbench {
                 agent: tab.agent.take(),
                 name: tab.name.take(),
                 idle_since: tab.idle_since.take(),
+                resting: tab.resting.take(),
             }
         });
         if !runs_the_agent && let Some(on) = &mut host {
@@ -362,4 +365,5 @@ fn give(tab: &mut Tab, agent: OfAgent) {
     tab.agent = agent.agent;
     tab.name = agent.name;
     tab.idle_since = agent.idle_since;
+    tab.resting = agent.resting;
 }

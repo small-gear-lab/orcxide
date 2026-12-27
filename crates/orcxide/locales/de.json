@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "„{}“ zu einem Multi-Repo-Projekt hochgestuft",
   "This group has no local repositories to upgrade.": "Diese Gruppe enthält keine lokalen Repositorys zum Hochstufen.",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "Wandle diese Ordnergruppe in ein einzelnes Multi-Repo-Projekt mit koordinierten Worktrees und einheitlicher Quellcodeverwaltung um. Deine benutzerdefinierten Hooks und Arbeitsbereiche bleiben erhalten.",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "Inaktive Agenten beenden nach",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "Speicher freigeben, bis deine nächste Nachricht den Agenten neu startet. Wähle „Nie“ für Agenten, die zwischen Durchgängen arbeiten.",
+  "Compact idle Claude chats": "Inaktive Claude-Chats komprimieren",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "Wenn ein Claude-Chat mit über 200.000 Tokens fast eine Stunde lang inaktiv ist, wird er komprimiert, bevor Claudes Prompt-Cache abläuft – so verbraucht deine nächste Nachricht deutlich weniger Kontingent. Claude Code macht im Terminal dasselbe.",
+  "Context compacted while idle": "Kontext im Leerlauf komprimiert",
+  "15 minutes": "15 Minuten",
+  "2 hours": "2 Stunden",
+  "4 hours": "4 Stunden",
+  "8 hours": "8 Stunden",
+  "1 day": "1 Tag",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Der Agent wurde angehalten, um Speicher freizugeben. Drücken Sie die Eingabetaste oder senden Sie eine Nachricht im Chat, um ihn neu zu starten."
 }

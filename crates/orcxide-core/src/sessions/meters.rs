@@ -40,6 +40,17 @@ pub struct UsageLimit {
     pub resets: Option<i64>,
 }
 
+/// The prompt cache of the main thread of a Claude, as its last request left it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PromptCache {
+    /// When the request was made, in seconds since 1970: the cache lives from then.
+    pub at: i64,
+    /// It is kept for an hour; else for five minutes.
+    pub hour: bool,
+    /// Everything the model read on that request.
+    pub tokens: u64,
+}
+
 fn count(value: &Value, key: &str) -> u64 {
     value.get(key).and_then(Value::as_u64).unwrap_or_default()
 }
@@ -53,6 +64,8 @@ impl Reading {
         }
         if line.get("subtype").and_then(Value::as_str) == Some("compact_boundary") {
             self.context = None;
+            // The cache held what was compacted away.
+            self.cache = None;
         }
         if line.get("type").and_then(Value::as_str) != Some("assistant") {
             return;
@@ -81,6 +94,26 @@ impl Reading {
             return;
         }
         let long = model.is_some_and(|model| model.ends_with("[1m]"));
+        let written = |kept: &str| {
+            usage
+                .get("cache_creation")
+                .map_or(0, |written| count(written, kept))
+        };
+        // Any five-minute write bounds the whole prompt; a pure read renews the lifetime it read.
+        let hour = if written("ephemeral_5m_input_tokens") > 0 {
+            Some(false)
+        } else if written("ephemeral_1h_input_tokens") > 0 {
+            Some(true)
+        } else if count(usage, "cache_read_input_tokens") > 0 {
+            self.cache.map(|cache| cache.hour)
+        } else {
+            None
+        };
+        self.cache = hour.zip(self.at).map(|(hour, at)| PromptCache {
+            at,
+            hour,
+            tokens: used,
+        });
         self.context = Some(Context {
             used,
             // More than the shorter window holds is a session with the longer one.

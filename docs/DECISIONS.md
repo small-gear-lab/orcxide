@@ -3051,8 +3051,8 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   its own. They are deleted only after a removal that was asked for in the window named them, also when questions are
   turned off. The cleanup rules and the command line keep them. Other agents keep theirs.
 - The cache timer counts from when a Claude Code was first told to be idle, on the row of its workspace.
-- Not built from Orca's chat settings: what belongs to its own chat runtime (idle stop, compaction, artifacts, link
-  previews, spellcheck and the like), resuming after a restart, line height, the size of code and the contrast.
+- Not built from Orca's chat settings: what belongs to its own chat runtime (background compaction, artifacts and the
+  like).
 
 ## The Agent Dashboard (#574)
 
@@ -3928,10 +3928,29 @@ one session. Arguments of the user that name a model or an effort stand, and the
   `@` and `/` words, words with digits or inner capitals, and Japanese, Chinese and Korean are not checked. Not as
   Orca: Chromium's dictionaries and rules are not there, and there are no system text replacements on Linux, so the
   setting is called and described without them; one dictionary at a time.
-- Not built: labels for localhost links per worktree, predictive echo on remote terminals, inline visuals, and the CI
-  result lines. Orca's "Stop idle agents after", "Compact idle Claude chats", "Name chats automatically" and
-  "Suggested prompts" act on its structured agent sessions, which orcxide does not have; its agents run in terminals,
-  where these are not built.
+
+## Idle stop and idle compaction of chats (#649)
+
+Orca stops and compacts the chats of its own transport. Here a chat is a view of a terminal agent or of the client of
+the protocol, so both act on that program.
+
+- "Stop idle agents after" (`chat.idle_stop`, 30 minutes by default, Orca's choices) ends the program of the terminal
+  of a chat whose agent has been done for that long, on screen or not, and leaves in its place a shell line that runs
+  the command which goes on with the conversation once Return is pressed. The next message from the chat starts it and
+  is sent when it takes input; a message that was changed meanwhile stays in the field. The tab stays stopped over a
+  restart of orcxide and of the daemon.
+- Only what can go on is stopped: Claude Code, Codex, and an agent of the protocol that can load a session. What would
+  be lost or cut short holds it back: text typed or pasted into its terminal after its last turn (it may still be in the
+  field of the agent), queued messages, an open question or permission request, subagents, background commands, a
+  schedule, monitor or wake-up it set, its workers, and being a worker itself. A turn has to have been seen since
+  orcxide started. Not stopped either: chats of bots (answers, mail and automations are typed into them), terminals of
+  SSH hosts, and agents that were typed into a shell. A text that `orcxide terminal send` left unentered in the field
+  is not noticed.
+- "Compact idle Claude chats" (`chat.idle_compaction`, on) types `/compact` at 90% of the life of an hour-long prompt
+  cache that holds 200k tokens or more, as Orca does, and not when Claude Code is told not to compact by itself. A
+  stopped agent is started for it and stopped again once the compaction is in the transcript. Five-minute caches are
+  left alone. The line of such a compaction reads "Context compacted while idle" while the chat is open.
+- Not verified with a signed-in agent: the tests use stand-ins.
 
 ## Automations: a worktree for each run, and how a run is started (#659)
 

@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "已將「{}」升級為多存放庫專案",
   "This group has no local repositories to upgrade.": "此群組沒有可供升級的本機存放庫。",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "將此資料夾群組轉換為單一多存放庫專案，以協調管理各存放庫的工作樹並統一原始碼控制。你的自訂鉤子與工作區都會保留。",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "閒置多久後停止代理程式",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "釋放記憶體，直到你傳送下一則訊息時重新啟動代理程式。若代理程式會在回合之間工作，請選擇「永不」。",
+  "Compact idle Claude chats": "壓縮閒置的 Claude 聊天",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "當超過 200k token 的 Claude 聊天閒置近一小時時，在 Claude 的提示詞快取到期前先行壓縮，大幅降低你下一則訊息的用量。Claude Code 在終端機中也會執行相同操作。",
+  "Context compacted while idle": "閒置時已壓縮上下文",
+  "15 minutes": "15 分鐘",
+  "2 hours": "2 小時",
+  "4 hours": "4 小時",
+  "8 hours": "8 小時",
+  "1 day": "1 天",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "為釋放記憶體，代理已停止。按 Enter 或在聊天中傳送訊息即可重新啟動。"
 }

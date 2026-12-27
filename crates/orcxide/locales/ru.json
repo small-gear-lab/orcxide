@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "«{}» преобразовано в проект с несколькими репозиториями",
   "This group has no local repositories to upgrade.": "В этой группе нет локальных репозиториев для преобразования.",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "Объедините папки этой группы в один проект с несколькими репозиториями, согласованными рабочими деревьями и единым управлением версиями. Ваши пользовательские хуки и рабочие пространства сохранятся.",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "Останавливать неактивных агентов через",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "Освобождать память до следующего сообщения, которое перезапустит агента. Выберите «Никогда» для агентов, работающих между ходами.",
+  "Compact idle Claude chats": "Сжимать историю неактивных чатов Claude",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "Если чат Claude объёмом больше 200 тыс. токенов простаивает почти час, orcxide сжимает его историю до истечения срока действия кэша запросов Claude. Следующее сообщение расходует значительно меньше лимита. Claude Code делает то же самое в терминале.",
+  "Context compacted while idle": "Контекст сжат в простое",
+  "15 minutes": "15 минут",
+  "2 hours": "2 часа",
+  "4 hours": "4 часа",
+  "8 hours": "8 часов",
+  "1 day": "1 день",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Агент остановлен, чтобы освободить память. Нажмите Enter или отправьте сообщение в чате, чтобы перезапустить его."
 }

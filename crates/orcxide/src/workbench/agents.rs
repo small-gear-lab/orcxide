@@ -472,7 +472,7 @@ impl Workbench {
     }
 
     /// Have the hooks of orcxide run by the Codex that is about to start.
-    fn trust_hooks(&self, launch: &Launch) {
+    pub(super) fn trust_hooks(&self, launch: &Launch) {
         let Some(places) = &self.hook_places else {
             return;
         };
@@ -670,11 +670,8 @@ impl Workbench {
                     .status_file
                     .as_deref()
                     .is_some_and(|f| fs::read_to_string(f).is_ok_and(|t| t.trim() == "done"));
-                if seen || !resting {
-                    tab.idle_since = None;
-                } else if tab.idle_since.is_none() {
-                    tab.idle_since = Some(Instant::now());
-                }
+                tab.idle_since =
+                    (!seen && resting).then(|| tab.idle_since.unwrap_or_else(Instant::now));
                 if found == tab.status {
                     continue;
                 }
@@ -731,6 +728,7 @@ impl Workbench {
         self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
         self.follow_chats(window, cx);
+        self.follow_idle(window, cx);
         self.keep_awake();
         self.count_unread();
         changed |= self.follow_bot_rows(cx);

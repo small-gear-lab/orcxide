@@ -203,7 +203,7 @@ impl TerminalView {
 
     fn paste_primary(&self, cx: &mut Context<Self>) {
         if let (Some(session), Some(text)) = (&self.session, read_primary(cx)) {
-            self.life.typed.set(true);
+            self.life.put();
             session.paste(&text);
             cx.notify();
         }

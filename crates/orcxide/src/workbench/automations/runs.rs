@@ -15,6 +15,7 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -33,7 +34,7 @@ use crate::config::Surface;
 use crate::i18n::{tr, trf};
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
-use crate::workbench::{Backend, Node, Tab};
+use crate::workbench::{Backend, Id, Node, Tab};
 
 /// Which of all runs are listed, by how they went.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -279,23 +280,7 @@ impl Workbench {
             }
             let tabs = &mut self.workspace_mut().tabs;
             first.get_or_insert(tabs.len());
-            tabs.push(Tab {
-                id,
-                status_file,
-                status: None,
-                unread: false,
-                called: None,
-                agent,
-                idle_since: None,
-                name: title.filter(|title| !title.is_empty()),
-                custom_title: None,
-                host: None,
-                layout: Node::Pane(pane),
-                active: pane,
-                zoomed: false,
-                pinned: false,
-                cleared: None,
-            });
+            tabs.push(run_tab(id, pane, status_file, agent, title));
         }
         if let Some(index) = first {
             self.show_tab(index, window, cx);
@@ -721,5 +706,33 @@ impl Workbench {
             .children(workspace)
             .child(heading("Output"))
             .child(boxed(div()).child(said))
+    }
+}
+
+/// The tab of a terminal that a run left.
+fn run_tab(
+    id: Id,
+    pane: Id,
+    status_file: Option<PathBuf>,
+    agent: Option<String>,
+    title: Option<String>,
+) -> Tab {
+    Tab {
+        id,
+        status_file,
+        status: None,
+        unread: false,
+        called: None,
+        agent,
+        idle_since: None,
+        resting: None,
+        name: title.filter(|title| !title.is_empty()),
+        custom_title: None,
+        host: None,
+        layout: Node::Pane(pane),
+        active: pane,
+        zoomed: false,
+        pinned: false,
+        cleared: None,
     }
 }

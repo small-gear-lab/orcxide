@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "\"{}\"을(를) 멀티 저장소 프로젝트로 업그레이드했습니다",
   "This group has no local repositories to upgrade.": "이 그룹에는 업그레이드할 로컬 저장소가 없습니다.",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "이 폴더 그룹을 연동된 워크트리와 통합 소스 제어를 갖춘 단일 멀티 저장소 프로젝트로 변환합니다. 사용자 지정 훅과 워크스페이스는 유지됩니다.",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "유휴 에이전트 중지 시간",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "다음 메시지로 에이전트를 다시 시작할 때까지 메모리를 확보합니다. 턴 사이에도 작업하는 에이전트는 사용 안 함을 선택하세요.",
+  "Compact idle Claude chats": "유휴 Claude 채팅 압축",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "20만 토큰을 넘는 Claude 채팅이 거의 한 시간 동안 유휴 상태일 때 Claude의 프롬프트 캐시가 만료되기 전에 압축하여 다음 메시지의 사용량을 크게 줄입니다. Claude Code도 터미널에서 동일하게 동작합니다.",
+  "Context compacted while idle": "유휴 중 컨텍스트 압축됨",
+  "15 minutes": "15분",
+  "2 hours": "2시간",
+  "4 hours": "4시간",
+  "8 hours": "8시간",
+  "1 day": "1일",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "메모리를 확보하기 위해 에이전트를 중지했습니다. Enter 키를 누르거나 채팅에서 메시지를 보내면 다시 시작합니다."
 }

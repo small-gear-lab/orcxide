@@ -66,6 +66,9 @@ pub struct SavedTab {
     /// The pane that was shown as a chat, by its session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat: Option<Id>,
+    /// The conversation that its agent, which was stopped for sitting idle, goes on with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resting: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

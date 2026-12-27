@@ -223,6 +223,8 @@ impl Workbench {
                 saved.host.clone(),
             ),
         };
+        let goes_on = !replaced || status_file.is_some();
+        let resting = saved.resting.clone().filter(|_| goes_on);
         Some(Tab {
             id: self.next_id(),
             name,
@@ -234,6 +236,7 @@ impl Workbench {
             called: None,
             agent,
             idle_since: None,
+            resting,
             layout,
             active,
             zoomed: saved.zoomed,
@@ -250,6 +253,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.rest_anew(was, panes, window, cx) {
+            return;
+        }
         // What the lost program said is about nothing now.
         for file in was.tab.iter().flat_map(|tab| &tab.status_file) {
             let _ = fs::remove_file(file);
@@ -309,6 +315,50 @@ impl Workbench {
                 status_file,
             });
         }
+    }
+
+    /// A stopped agent stays stopped: what waited to go on with its conversation is started again.
+    fn rest_anew(
+        &mut self,
+        was: &Was<'_>,
+        panes: &mut Panes,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(saved) = was.tab else {
+            return false;
+        };
+        let (Some(session), Some(agent), Some(status_file)) =
+            (&saved.resting, &saved.agent, &saved.status_file)
+        else {
+            return false;
+        };
+        // Its directory may have gone with a restart of the machine.
+        self.status_path();
+        let directory = was.directory.clone();
+        let Some((launch, options)) = self.resumed_options(agent, session, status_file, directory)
+        else {
+            return false;
+        };
+        let base = agent.split(':').next().unwrap_or(agent);
+        let _ = keep_session(status_file, base, session);
+        let _ = crate::status::report(status_file, &["done".to_owned()]);
+        let options = Self::held_back(options);
+        let (opened, number) = self.backend.restore(options.clone(), was.session);
+        let pane = self.add_pane(opened, number, window, cx);
+        if let Some(added) = self.panes.get_mut(&pane) {
+            added.status_file = Some(status_file.clone());
+            added.born = Some(options);
+        }
+        panes.shown.insert(was.session, pane);
+        panes.anew.insert(was.session);
+        panes.again = Some(Again {
+            name: saved.title.clone().unwrap_or(launch.name),
+            agent: launch.key,
+            host: None,
+            status_file: Some(status_file.clone()),
+        });
+        true
     }
 
     /// How the conversation of a lost session is taken up again.

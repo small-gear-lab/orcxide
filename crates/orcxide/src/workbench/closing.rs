@@ -132,6 +132,10 @@ impl Workbench {
     }
 
     fn busy(&self, pane: Id, cx: &App) -> Option<Busy> {
+        // What waits for Return in the place of a stopped agent is nothing to lose.
+        if self.rests(pane) {
+            return None;
+        }
         let view = self.panes.get(&pane)?.view.read(cx);
         let program = match view.running() {
             Running::Nothing => return None,

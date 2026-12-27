@@ -4805,5 +4805,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "「{}」をマルチリポジトリプロジェクトにアップグレードしました",
   "This group has no local repositories to upgrade.": "このグループにはアップグレード可能なローカルリポジトリがありません。",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "このフォルダーグループを、連携したワークツリーと統合されたソース管理を備えた 1 つのマルチリポジトリプロジェクトに変換します。カスタムフックとワークスペースは保持されます。",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "アイドル状態の Agent を停止するまでの時間",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "一時的にメモリを解放し、次のメッセージで Agent を再起動します。ターンの合間も作業する Agent には「停止しない」を選択してください。",
+  "Compact idle Claude chats": "アイドル状態の Claude チャットを圧縮",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "200k トークンを超える Claude チャットが約 1 時間アイドル状態になったとき、Claude のプロンプトキャッシュが期限切れになる前に圧縮して、次のメッセージの使用量消費を大幅に抑えます。Claude Code もターミナルで同様の処理を行います。",
+  "Context compacted while idle": "アイドル中にコンテキストを圧縮しました",
+  "15 minutes": "15分",
+  "2 hours": "2時間",
+  "4 hours": "4時間",
+  "8 hours": "8時間",
+  "1 day": "1日",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "メモリを解放するためにエージェントを停止しました。Enter キーを押すか、チャットでメッセージを送ると再起動します。"
 }

@@ -11,6 +11,7 @@ mod branching;
 mod context_menu;
 mod find;
 mod host;
+pub(super) mod idle;
 mod issue_links;
 mod link_card;
 pub(super) mod meters;
@@ -118,12 +119,29 @@ pub(super) struct Chat {
     more: bool,
     /// How many messages there were when earlier ones were asked for.
     earlier: Option<usize>,
+    /// When a compaction was sent for being idle, in seconds since 1970.
+    pub(super) compacted_at: Vec<i64>,
 }
 
 impl Chat {
     /// The id of the agent.
     pub(super) fn kind(&self) -> &str {
         self.agent.split(':').next().unwrap_or_default()
+    }
+
+    /// The agent was typed into the shell of the pane.
+    const fn typed(&self) -> bool {
+        self.typed
+    }
+
+    /// The transcript that was read last.
+    fn transcript(&self) -> Option<&std::path::Path> {
+        self.read.as_ref().map(|(file, _)| file.as_path())
+    }
+
+    /// Whether a card asks for an answer.
+    const fn waits_for_answer(&self) -> bool {
+        self.asked.is_some() || self.approval.is_some() || !self.codex_asks.is_empty()
     }
 }
 
@@ -203,6 +221,7 @@ impl Workbench {
             limit: rows::FIRST,
             more: false,
             earlier: None,
+            compacted_at: Vec::new(),
         });
     }
 

@@ -217,7 +217,7 @@ impl TerminalView {
 
     fn type_paths(&self, paths: &[PathBuf]) {
         let Some(session) = &self.session else { return };
-        self.life.typed.set(true);
+        self.life.put();
         let marked = session.takes_paste();
         for (at, path) in paths.iter().enumerate() {
             match pasted_picture(path) {
@@ -237,7 +237,7 @@ impl TerminalView {
     /// Save the picture and paste where it is.
     pub(super) fn paste_picture(&mut self, picture: &Image, cx: &mut Context<Self>) {
         let Some(session) = &self.session else { return };
-        self.life.typed.set(true);
+        self.life.put();
         match pictures::save(&std::env::temp_dir(), picture, true) {
             Ok(path) if self.host.is_some() => self.send_files(vec![path], true, cx),
             Ok(path) => {

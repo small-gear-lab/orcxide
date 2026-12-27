@@ -658,6 +658,46 @@ pub enum ChatWidth {
     Full,
 }
 
+/// How long a chat sits idle before its agent is stopped, after Orca's choices.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IdleStop {
+    #[serde(rename = "15m")]
+    Quarter,
+    #[default]
+    #[serde(rename = "30m")]
+    Half,
+    #[serde(rename = "1h")]
+    Hour,
+    #[serde(rename = "2h")]
+    TwoHours,
+    #[serde(rename = "4h")]
+    FourHours,
+    #[serde(rename = "8h")]
+    EightHours,
+    #[serde(rename = "1d")]
+    Day,
+    #[serde(rename = "never")]
+    Never,
+}
+
+impl IdleStop {
+    /// The wait; none for a chat that is never stopped.
+    #[must_use]
+    pub const fn after(self) -> Option<std::time::Duration> {
+        let minutes: u64 = match self {
+            Self::Quarter => 15,
+            Self::Half => 30,
+            Self::Hour => 60,
+            Self::TwoHours => 120,
+            Self::FourHours => 240,
+            Self::EightHours => 480,
+            Self::Day => 1440,
+            Self::Never => return None,
+        };
+        Some(std::time::Duration::from_secs(minutes * 60))
+    }
+}
+
 /// How long the prompt cache of Claude is kept by the provider.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CacheDuration {
@@ -718,6 +758,10 @@ pub struct ChatConfig {
     pub composer_spellcheck: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
+    /// Stop the agent of a chat that sits idle, until the next message.
+    pub idle_stop: IdleStop,
+    /// Compact a long idle chat of Claude Code before its prompt cache expires.
+    pub idle_compaction: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
     pub delete_with_workspace: bool,
     /// Count down how long the prompt cache of an idle Claude is kept.
@@ -745,6 +789,8 @@ impl Default for ChatConfig {
             opened_pull_requests: true,
             composer_spellcheck: true,
             scroll_to_latest_on_send: true,
+            idle_stop: IdleStop::default(),
+            idle_compaction: true,
             delete_with_workspace: false,
             cache_timer: false,
             cache_duration: CacheDuration::default(),

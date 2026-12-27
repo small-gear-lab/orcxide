@@ -39,7 +39,21 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> AnyElement {
         match aside {
-            Aside::Compaction => divider(index, "Context compacted", cx).into_any_element(),
+            Aside::Compaction => {
+                // One that was sent for being idle is told apart, as Orca does.
+                let idle = message.at.is_some_and(|at| {
+                    let asked = chat.compacted_at.iter();
+                    asked
+                        .copied()
+                        .any(|sent| (sent - 5..=sent + 900).contains(&at))
+                });
+                let words = if idle {
+                    "Context compacted while idle"
+                } else {
+                    "Context compacted"
+                };
+                divider(index, words, cx).into_any_element()
+            }
             Aside::Interrupted => divider(index, "Conversation interrupted", cx).into_any_element(),
             Aside::Error => div()
                 .debug_selector(move || format!("aside-{index}"))

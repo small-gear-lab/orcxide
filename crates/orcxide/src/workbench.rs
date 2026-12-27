@@ -304,6 +304,8 @@ struct Tab {
     agent: Option<String>,
     /// Since when its agent is done and nobody looked.
     idle_since: Option<Instant>,
+    /// The conversation that its agent, which was stopped for sitting idle, goes on with.
+    resting: Option<String>,
     /// A name it keeps, rather than the title of its terminal.
     name: Option<String>,
     /// What the user called it, shown before any other name.
@@ -412,6 +414,8 @@ const EDITOR: &str = if cfg!(test) {
 struct ChatCare {
     /// What is known of the sessions of agents, for the limits that end their turns.
     limits: BTreeMap<Id, usage_resume::Watched>,
+    /// The chats that sit idle.
+    rest: chat::idle::Idle,
     /// Since when each tab of an idle Claude has been so.
     idle: BTreeMap<Id, std::time::SystemTime>,
     /// The chats of the other tabs that are in chat view.
@@ -1088,6 +1092,7 @@ impl Workbench {
                             cleared: tab.cleared,
                             working: tab.status == Some(Status::Working),
                             chat: self.chat_pane_of(tab).and_then(session),
+                            resting: tab.resting.clone(),
                         })
                     })
                     .collect(),
@@ -1124,6 +1129,7 @@ impl Workbench {
             called: None,
             agent: None,
             idle_since: None,
+            resting: None,
             name: None,
             custom_title: None,
             host: None,

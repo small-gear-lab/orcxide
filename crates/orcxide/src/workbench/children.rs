@@ -276,6 +276,7 @@ impl Workbench {
             called: None,
             agent: Some(wanted.agent.clone()),
             idle_since: None,
+            resting: None,
             name: None,
             custom_title: None,
             host: None,

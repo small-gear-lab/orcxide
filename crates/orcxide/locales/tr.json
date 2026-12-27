@@ -4806,5 +4806,16 @@
   "Upgraded “{}” to a Multi-Repo Project": "\"{}\" Çok Repolu Proje'ye yükseltildi",
   "This group has no local repositories to upgrade.": "Bu grupta yükseltilebilecek yerel repository yok.",
   "Convert this folder group into a single Multi-Repo Project with coordinated worktrees and unified Source Control. Your custom hooks and workspaces are preserved.": "Bu klasör grubunu, koordineli worktree'ler ve birleşik Kaynak Denetimi sunan tek bir Çok Repolu Proje'ye dönüştürün. Özel kancalarınız ve çalışma alanlarınız korunur.",
-  "Azure DevOps": "Azure DevOps"
+  "Azure DevOps": "Azure DevOps",
+  "Stop idle agents after": "Boştaki ajanları şu süre sonra durdur",
+  "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.": "Bir sonraki mesajınız ajanı yeniden başlatana kadar bellekte yer açın. Turlar arasında çalışan ajanlar için Asla seçeneğini seçin.",
+  "Compact idle Claude chats": "Boştaki Claude sohbetlerini sıkıştır",
+  "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.": "200 bin token'ı aşan bir Claude sohbeti yaklaşık bir saat boyunca boşta kalırsa, Claude'un istem önbelleğinin süresi dolmadan sohbeti sıkıştırır; böylece sonraki mesajınız kullanımınızdan çok daha az harcar. Claude Code da terminalde aynı işlemi yapar.",
+  "Context compacted while idle": "Bağlam boştayken sıkıştırıldı",
+  "15 minutes": "15 dakika",
+  "2 hours": "2 saat",
+  "4 hours": "4 saat",
+  "8 hours": "8 saat",
+  "1 day": "1 gün",
+  "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.": "Belleği boşaltmak için aracı durduruldu. Yeniden başlatmak için Enter’a basın veya sohbette bir mesaj gönderin."
 }

@@ -33,9 +33,9 @@ use crate::browser::address::SearchEngine;
 use crate::config::LinkPlacement;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
-    DashboardMode, DictationMode, FloatingTrigger, GroupOrder, KeepAwake, KeyCasing, Ligatures,
-    Percentage, PrRefresh, PrefixChoice, SendShortcut, ShortcutPriority, SidebarAppearance,
-    Surface, TabOrder, ThemeChoice, UnreadBadge,
+    DashboardMode, DictationMode, FloatingTrigger, GroupOrder, IdleStop, KeepAwake, KeyCasing,
+    Ligatures, Percentage, PrRefresh, PrefixChoice, SendShortcut, ShortcutPriority,
+    SidebarAppearance, Surface, TabOrder, ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -329,6 +329,41 @@ const SETTINGS: &[Setting] = &[
         title: "Resume running agents on restart",
         said: "Continue interrupted chats when orcxide restarts. After this computer reboots, also reopen supported terminal agents and ask those that were working to continue.",
         control: Control::Switch(|c| c.chat.resume_interrupted),
+    },
+    Setting {
+        key: "chat.idle_stop",
+        section: Section::Chat,
+        title: "Stop idle agents after",
+        said: "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.",
+        control: Control::Named(
+            &[
+                ("15m", "15 minutes"),
+                ("30m", "30 minutes"),
+                ("1h", "1 hour"),
+                ("2h", "2 hours"),
+                ("4h", "4 hours"),
+                ("8h", "8 hours"),
+                ("1d", "1 day"),
+                ("never", "Never"),
+            ],
+            |c| match c.chat.idle_stop {
+                IdleStop::Quarter => "15m",
+                IdleStop::Half => "30m",
+                IdleStop::Hour => "1h",
+                IdleStop::TwoHours => "2h",
+                IdleStop::FourHours => "4h",
+                IdleStop::EightHours => "8h",
+                IdleStop::Day => "1d",
+                IdleStop::Never => "never",
+            },
+        ),
+    },
+    Setting {
+        key: "chat.idle_compaction",
+        section: Section::Chat,
+        title: "Compact idle Claude chats",
+        said: "When a Claude chat over 200k tokens sits idle for most of an hour, compacts it before Claude's prompt cache expires, so your next message costs far less of your usage. Claude Code does the same in a terminal.",
+        control: Control::Switch(|c| c.chat.idle_compaction),
     },
     Setting {
         key: "chat.font_family",

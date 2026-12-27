@@ -17,6 +17,7 @@ use crate::backend::Backend;
 use crate::config::{ChatConfig, ChatWidth, FontConfig, SendShortcut};
 use crate::groups::{Item, Side};
 use crate::workbench::Workbench;
+use crate::workbench::chat::idle::Stake;
 
 pub(super) struct Place {
     pub root: PathBuf,
@@ -1521,4 +1522,268 @@ fn a_queued_message_is_not_steered_into_the_shell(cx: &mut TestAppContext) {
     assert!(!marker.exists(), "run by the shell");
     assert!(cx.debug_bounds("queued-0").is_some(), "the message is gone");
     assert!(cx.debug_bounds("not-sent").is_some());
+}
+
+/// A stand-in that writes down how it was started and then echoes what it is given.
+const RECORDS: &str = "echo \"$*\" >> \"$(dirname \"$0\")/../started\"\ncat";
+
+/// The pane of the chat, once the agent said it is done, `ago` before now, after a turn that was seen.
+fn idle_since(view: &Entity<Workbench>, ago: Duration, cx: &mut VisualTestContext) -> u64 {
+    let (pane, file) = cx.read_entity(view, |workbench, _| {
+        let chat = workbench.chat.as_ref().expect("a chat");
+        (chat.pane, chat.status_file.clone())
+    });
+    let at = std::time::SystemTime::now() - ago;
+    let report = |state: &str, at| {
+        std::fs::write(&file, state).expect("write");
+        let held = std::fs::File::options().write(true).open(&file);
+        held.expect("open").set_modified(at).expect("set");
+    };
+    report("working", std::time::SystemTime::now());
+    cx.update(|window, cx| view.update(cx, |workbench, cx| workbench.follow_idle(window, cx)));
+    report("done", at);
+    pane
+}
+
+fn follow_idle(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| view.update(cx, |workbench, cx| workbench.follow_idle(window, cx)));
+    cx.run_until_parked();
+}
+
+/// Let time pass until the terminal of the pane shows `expected` somewhere.
+fn comes(view: &Entity<Workbench>, expected: &str, cx: &VisualTestContext) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().run_until_parked();
+        let shown = cx.read_entity(view, |workbench, cx| {
+            let pane = workbench.active_view().expect("a pane");
+            pane.read(cx).screen_text()
+        });
+        if shown.contains(expected) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "no {expected:?} in {shown:?}");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.executor().advance_clock(Duration::from_millis(100));
+    }
+}
+
+const HOUR: Duration = Duration::from_hours(1);
+
+#[gpui_kit::test]
+fn a_chat_left_idle_is_stopped_and_the_next_message_starts_it_again(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-idle", TOOLS, RECORDS, cx);
+    let pane = idle_since(&view, HOUR, cx);
+    follow_idle(&view, cx);
+    assert!(cx.read_entity(&view, |w, _| w.rests(pane)), "not stopped");
+    comes(&view, "The agent was stopped to free memory.", cx);
+    // The chat stays as it was, and nothing runs that closing would stop.
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("chat").is_some());
+    cx.read_entity(&view, |w, cx| {
+        assert_eq!(w.running_in(&[pane], cx).first(), None);
+    });
+    let started = || std::fs::read_to_string(place.root.join("started")).unwrap_or_default();
+    assert_eq!(started().lines().count(), 1);
+
+    cx.simulate_input("go on");
+    cx.simulate_keystrokes("enter");
+    comes(&view, "go on", cx);
+    assert!(
+        started()
+            .lines()
+            .nth(1)
+            .is_some_and(|l| l.contains("--resume s-9"))
+    );
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+    assert_eq!(super::chat_typed(&view, cx), "");
+}
+
+#[gpui_kit::test]
+fn a_chat_with_something_at_stake_is_not_stopped(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-stake", TOOLS, RECORDS, cx);
+    let pane = idle_since(&view, HOUR, cx);
+    let stake = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        view.update(cx, |workbench, cx| workbench.at_stake(pane, cx))
+    };
+    assert_eq!(stake(&view, cx), None);
+    // What was pasted into the terminal after the last turn may still be in its field.
+    cx.update(|_, cx| {
+        let held = view.read(cx).active_view().expect("a terminal").clone();
+        held.read(cx).paste("half a thought");
+    });
+    assert_eq!(stake(&view, cx), Some(Stake::Drafted));
+    let pane = idle_since(&view, HOUR, cx);
+    view.update(cx, |workbench, _| {
+        let queue = workbench.sidebar.queued.entry(pane).or_default();
+        queue.put_back("claude", "later".to_owned());
+    });
+    assert_eq!(stake(&view, cx), Some(Stake::Queued));
+    view.update(cx, |workbench, _| workbench.sidebar.queued.clear());
+
+    let transcript = place.root.join("claude/projects/p/s-9.jsonl");
+    let add = |line: &str| {
+        let mut file = std::fs::File::options()
+            .append(true)
+            .open(&transcript)
+            .expect("open");
+        std::io::Write::write_all(&mut file, format!("{line}\n").as_bytes()).expect("write");
+    };
+    add(
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"c","name":"CronCreate","input":{}}]}}"#,
+    );
+    assert_eq!(stake(&view, cx), Some(Stake::Scheduled));
+    add(
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"d","name":"CronDelete","input":{}}]}}"#,
+    );
+    add(
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"b","name":"Bash","input":{"command":"serve","run_in_background":true}}]}}"#,
+    );
+    add(
+        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"Command running in background with ID: bg1"}]}}"#,
+    );
+    assert_eq!(stake(&view, cx), Some(Stake::Background));
+    follow_idle(&view, cx);
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+}
+
+#[gpui_kit::test]
+fn a_chat_is_not_stopped_before_its_time_or_when_never_is_chosen(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-never", TOOLS, RECORDS, cx);
+    let pane = idle_since(&view, Duration::from_mins(29), cx);
+    follow_idle(&view, cx);
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+    set(&view, cx, |chat| {
+        chat.idle_stop = crate::config::IdleStop::Never;
+    });
+    let pane = idle_since(&view, 100 * HOUR, cx);
+    follow_idle(&view, cx);
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+}
+
+/// A conversation whose last request, `ago` before now, wrote a cache of an hour that holds `tokens`.
+fn cached(ago: Duration, tokens: u64) -> String {
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::try_from(ago).expect("a time");
+    format!(
+        concat!(
+            r#"{{"type":"user","message":{{"content":"mend it"}}}}"#,
+            "\n",
+            r#"{{"type":"assistant","timestamp":"{at}","message":{{"model":"claude-fable-5-2","content":[{{"type":"text","text":"Mended"}}],"usage":{{"input_tokens":{tokens},"cache_creation":{{"ephemeral_1h_input_tokens":10}},"cache_creation_input_tokens":10}}}}}}"#,
+            "\n",
+        ),
+        at = at,
+        tokens = tokens,
+    )
+}
+
+#[gpui_kit::test]
+fn a_long_idle_chat_of_claude_is_compacted_before_its_cache_expires(cx: &mut TestAppContext) {
+    let minutes = Duration::from_mins(55);
+    let (_place, view, cx) = chat("chat-compact", &cached(minutes, 250_000), RECORDS, cx);
+    set(&view, cx, |chat| {
+        chat.idle_stop = crate::config::IdleStop::Never;
+    });
+    idle_since(&view, minutes, cx);
+    follow_idle(&view, cx);
+    comes(&view, "/compact", cx);
+}
+
+#[gpui_kit::test]
+fn a_stopped_chat_is_started_to_compact_and_stopped_again(cx: &mut TestAppContext) {
+    let minutes = Duration::from_mins(55);
+    let said = cached(minutes, 250_000);
+    let (place, view, cx) = chat("chat-compact-rest", &said, RECORDS, cx);
+    let pane = idle_since(&view, minutes, cx);
+    // Stopped first, at thirty minutes, and compacted when the cache is about to expire.
+    set(&view, cx, |chat| chat.idle_compaction = false);
+    follow_idle(&view, cx);
+    assert!(cx.read_entity(&view, |w, _| w.rests(pane)));
+    set(&view, cx, |chat| chat.idle_compaction = true);
+    let file = cx.read_entity(&view, |w, _| {
+        w.chat.as_ref().expect("a chat").status_file.clone()
+    });
+    let held = std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .expect("open");
+    held.set_modified(std::time::SystemTime::now() - minutes)
+        .expect("set");
+    follow_idle(&view, cx);
+    comes(&view, "/compact", cx);
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+    let transcript = place.root.join("claude/projects/p/s-9.jsonl");
+    let mut said = std::fs::File::options()
+        .append(true)
+        .open(transcript)
+        .expect("open");
+    std::io::Write::write_all(
+        &mut said,
+        b"{\"type\":\"system\",\"subtype\":\"compact_boundary\"}\n",
+    )
+    .expect("write");
+    std::fs::write(&file, "done").expect("write");
+    follow_idle(&view, cx);
+    assert!(cx.read_entity(&view, |w, _| w.rests(pane)), "left running");
+}
+
+#[gpui_kit::test]
+fn a_stopped_chat_stays_stopped_when_its_terminal_is_lost(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    first.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-rest-lost-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let _place = Place { root: root.clone() };
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(project.join("s-9.jsonl"), TOOLS).expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    crate::stand_in::write(
+        root.join("bin/claude"),
+        "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\nprintf '\\033[?2004h'\necho started\ncat\n",
+    );
+    let directory = orcxide_protocol::RuntimeDirectory::new(root.join("runtime"));
+    let set_up = |workbench: &mut Workbench| {
+        workbench.agent_path = Some(root.join("bin").into_os_string());
+        workbench.status_directory = Some(root.join("status"));
+        workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+    };
+    let daemon = super::serve(&directory, &root);
+    {
+        let (view, cx) = super::connected_with(&directory, first, set_up);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let launch = workbench.launches().remove(0);
+                workbench.start_agent(launch, window, cx);
+            });
+        });
+        wait_for(&view, "started", cx);
+        cx.simulate_keystrokes("ctrl-shift-j");
+        cx.run_until_parked();
+        let pane = idle_since(&view, HOUR, cx);
+        follow_idle(&view, cx);
+        assert!(cx.read_entity(&view, |w, _| w.rests(pane)));
+        let client = crate::backend::Client::connect(&directory).expect("connect");
+        super::until(cx, "saved", |_| {
+            client
+                .layout()
+                .ok()
+                .flatten()
+                .is_some_and(|layout| layout.contains("\"resting\":\"s-9\""))
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    super::stop(&directory, daemon);
+
+    second.executor().allow_parking();
+    let daemon = super::serve(&directory, &root);
+    let (view, cx) = super::connected_with(&directory, second, set_up);
+    comes(&view, "The agent was stopped to free memory.", cx);
+    cx.read_entity(&view, |workbench, _| {
+        let pane = workbench.active_pane().expect("a pane");
+        assert!(workbench.rests(pane));
+    });
+    super::stop(&directory, daemon);
 }

@@ -21,11 +21,11 @@ use crate::i18n::{tr, trf};
 const OFFERED: usize = 6;
 
 /// How often an agent that has to be pasted to is looked at.
-const LOOK: Duration = Duration::from_millis(200);
+pub(super) const LOOK: Duration = Duration::from_millis(200);
 /// For how many looks its screen has to stay as it is: it has drawn its input by then.
-const SETTLED: u32 = 7;
+pub(super) const SETTLED: u32 = 7;
 /// How many looks are waited for that.
-const LOOKS: u32 = 150;
+pub(super) const LOOKS: u32 = 150;
 
 /// The fields of a new workspace besides its name and its agent.
 pub(super) struct Work {

@@ -132,9 +132,20 @@ pub(super) struct Kept {
     /// The `TaskCreate` calls that have not answered with their number.
     created: Vec<(String, usize)>,
     pub background: Vec<Background>,
+    /// The repeating prompts it scheduled and has not deleted.
+    crons: usize,
+    /// It watches something that will wake it.
+    monitors: usize,
+    /// It asked to be woken later, and nothing has been said to it since.
+    pub wake: bool,
 }
 
 impl Kept {
+    /// Whether something the agent set up is to start a turn by itself, which ending it would lose.
+    pub(super) const fn scheduled(&self) -> bool {
+        self.crons > 0 || self.monitors > 0 || self.wake
+    }
+
     /// The list after this call, when it changes it.
     fn call(&mut self, id: &str, name: &str, input: &Value) -> Option<Plan> {
         if let Some(plan) = written(name, input) {
@@ -189,6 +200,16 @@ impl Kept {
                         agent,
                         label: label.unwrap_or_default().chars().take(120).collect(),
                     });
+                }
+                match name {
+                    "CronCreate" => self.crons += 1,
+                    "CronDelete" => self.crons = self.crons.saturating_sub(1),
+                    "Monitor" => self.monitors += 1,
+                    "ScheduleWakeup" => self.wake = true,
+                    _ => {}
+                }
+                if name == "TaskStop" {
+                    self.monitors = self.monitors.saturating_sub(1);
                 }
                 if matches!(name, "TaskStop" | "KillShell" | "KillBash") {
                     let stopped = text(input, "task_id").or_else(|| text(input, "shell_id"));

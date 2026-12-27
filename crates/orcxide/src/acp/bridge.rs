@@ -596,6 +596,15 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 let capability = |path| result.pointer(path) == Some(&Value::Bool(true));
                 self.takes_pictures = capability("/agentCapabilities/promptCapabilities/image");
                 self.can_load = capability("/agentCapabilities/loadSession");
+                // A chat that can go on later may be stopped while it sits idle.
+                if let Some(status) = &self.start.status {
+                    let file = status.with_extension("loads");
+                    let _ = if self.can_load {
+                        std::fs::write(file, "")
+                    } else {
+                        std::fs::remove_file(file)
+                    };
+                }
                 let methods = result.get("authMethods").and_then(Value::as_array);
                 let offered: Vec<&str> = methods
                     .into_iter()
