@@ -4536,5 +4536,13 @@
   "Stayed in {}: {}. Nothing in {} was changed.": "{}에 남은 항목: {}. {}에서는 아무것도 변경되지 않았습니다.",
   "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "중복 실행을 막기 위해 자동화를 일시 중지했습니다. {}에서 이전 봇을 끈 뒤에 켜세요.",
   "{} came over from {}": "{}에서 {}을(를) 가져왔습니다",
-  "Import finished": "가져오기 완료"
+  "Import finished": "가져오기 완료",
+  "Connect a service": "서비스 연결",
+  "Connect {}": "{} 연결",
+  "It can also work in GitHub as you, through your gh login.": "gh 로그인을 통해 사용자 본인 계정으로 GitHub에서도 작업할 수 있습니다.",
+  "Use {} for Google.": "Google에 {} 계정을 사용합니다.",
+  "Add repositories": "저장소 추가",
+  "Let the bot read your Gmail and Calendar, and start automations on new mail.": "봇이 Gmail과 캘린더를 읽고 새 메일이 오면 자동화를 시작하게 합니다.",
+  "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "댓글의 /orcxide 줄로 봇에게 일을 맡기고 GitHub 이벤트로 자동화를 시작합니다.",
+  "Waiting for the browser…": "브라우저를 기다리는 중…"
 }

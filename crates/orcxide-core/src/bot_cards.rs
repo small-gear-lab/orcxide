@@ -5,6 +5,7 @@
 //   src/shared/bots/soul-memory/bot-memory-updated-note.ts
 //   src/main/bots/soul-memory/bot-turn-memory-receipt.ts
 //   src/shared/bots/create/bot-import-cards.ts
+//   src/shared/bots/connectors/bot-connector-offer.ts
 //   src/renderer/src/components/native-chat/automation-run/NativeChatAutomationSavedRow.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -65,6 +66,11 @@ pub enum CardKind {
     ImportPlan(ImportPlan),
     /// What an import brought over.
     ImportDone(ImportDone),
+    /// The chat's bot asks to have `service` connected, for GitHub perhaps for one repository.
+    Connector {
+        service: String,
+        workspace: Option<String>,
+    },
     /// A kind that a newer orcxide left.
     #[serde(other)]
     Unknown,

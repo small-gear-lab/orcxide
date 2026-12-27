@@ -4535,5 +4535,13 @@
   "Stayed in {}: {}. Nothing in {} was changed.": "{} に残したもの: {}。{} では何も変更されていません。",
   "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "二重に実行されないよう、オートメーションは一時停止しています。{} で古い bot をオフにしてから、オートメーションをオンにしてください。",
   "{} came over from {}": "{} を {} からインポートしました",
-  "Import finished": "インポート完了"
+  "Import finished": "インポート完了",
+  "Connect a service": "サービスに接続",
+  "Connect {}": "{} に接続",
+  "It can also work in GitHub as you, through your gh login.": "gh ログインを通じて、あなたとして GitHub で作業することもできます。",
+  "Use {} for Google.": "Google に {} を使用します。",
+  "Add repositories": "リポジトリを追加",
+  "Let the bot read your Gmail and Calendar, and start automations on new mail.": "ボットに Gmail とカレンダーを読ませ、新着メールでオートメーションを開始します。",
+  "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "コメントの /orcxide 行でボットに仕事を頼み、GitHub のイベントでオートメーションを開始します。",
+  "Waiting for the browser…": "ブラウザーを待っています…"
 }

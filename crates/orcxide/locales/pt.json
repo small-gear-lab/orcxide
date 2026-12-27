@@ -4536,5 +4536,13 @@
   "Stayed in {}: {}. Nothing in {} was changed.": "Permaneceu em {}: {}. Nada em {} foi alterado.",
   "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "As automações estão pausadas para que nada seja executado duas vezes. Ative-as depois que o bot antigo for desligado em {}.",
   "{} came over from {}": "{} foi importado de {}",
-  "Import finished": "Importação concluída"
+  "Import finished": "Importação concluída",
+  "Connect a service": "Conectar um serviço",
+  "Connect {}": "Conectar {}",
+  "It can also work in GitHub as you, through your gh login.": "Ele também pode atuar no GitHub como você, por meio do seu login do gh.",
+  "Use {} for Google.": "Usar {} para o Google.",
+  "Add repositories": "Adicionar repositórios",
+  "Let the bot read your Gmail and Calendar, and start automations on new mail.": "Deixe o bot ler seu Gmail e sua agenda e iniciar automações quando chegar e-mail.",
+  "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "Passe trabalho ao bot com uma linha /orcxide num comentário e inicie automações com eventos do GitHub.",
+  "Waiting for the browser…": "Aguardando o navegador…"
 }

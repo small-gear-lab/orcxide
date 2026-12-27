@@ -4536,5 +4536,13 @@
   "Stayed in {}: {}. Nothing in {} was changed.": "{} içinde kalanlar: {}. {} içinde hiçbir şey değiştirilmedi.",
   "Automations are paused so nothing runs twice. Turn them on once the old bot is switched off in {}.": "Hiçbir şey iki kez çalışmasın diye otomasyonlar duraklatıldı. Eski bot {} içinde kapatıldıktan sonra otomasyonları açın.",
   "{} came over from {}": "{}, {} kaynağından aktarıldı",
-  "Import finished": "İçe aktarma tamamlandı"
+  "Import finished": "İçe aktarma tamamlandı",
+  "Connect a service": "Bir hizmet bağla",
+  "Connect {}": "{} hizmetine bağlan",
+  "It can also work in GitHub as you, through your gh login.": "Ayrıca gh oturumunuzu kullanarak GitHub’da sizin adınıza çalışabilir.",
+  "Use {} for Google.": "Google için {} hesabını kullanın.",
+  "Add repositories": "Depo ekle",
+  "Let the bot read your Gmail and Calendar, and start automations on new mail.": "Botun Gmail'inizi ve takviminizi okumasına ve yeni postada otomasyon başlatmasına izin verin.",
+  "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "Bir yorumdaki /orcxide satırıyla bota iş verin ve GitHub olaylarında otomasyon başlatın.",
+  "Waiting for the browser…": "Tarayıcı bekleniyor…"
 }

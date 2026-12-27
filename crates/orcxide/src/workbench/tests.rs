@@ -13746,3 +13746,41 @@ fn a_plan_of_an_import_is_answered_from_its_card(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("card-import-1").is_none(), "asked");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_card_that_connects_github_opens_its_page_and_turns_connected(cx: &mut TestAppContext) {
+    use orcxide_core::{CardKind, ChatCards};
+    let (view, cx, root) = in_the_home_of_scout("bot-connector-card", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let status = status.expect("a chat");
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let home = store.get("scout").expect("bot").home;
+    let card = CardKind::Connector {
+        service: "github".to_owned(),
+        workspace: None,
+    };
+    ChatCards::new(&home).add(1, status, card).expect("kept");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.follow_results(window, cx);
+            this.toggle_chat(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-not-now-1").is_some());
+    press("card-connect-1", cx);
+    cx.run_until_parked();
+    assert!(cx.read_entity(&view, |this, _| {
+        this.page_here()
+            .is_some_and(|(_, page)| page.view == super::bot_page::PageView::GitHub)
+    }));
+    crate::cli::bot::github::set(&store, "scout", "watch", Some("o/r")).expect("watched");
+    crate::cli::bot::github::set(&store, "scout", "on", None).expect("on");
+    cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("card-not-now-1").is_none(), "connected");
+    let _ = std::fs::remove_dir_all(&root);
+}

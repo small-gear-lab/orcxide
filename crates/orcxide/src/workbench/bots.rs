@@ -142,6 +142,8 @@ pub(super) struct Roster {
     pub(super) turns: HashMap<std::path::PathBuf, super::bot_chat_cards::Turn>,
     /// The items of a plan that are not ticked, by the folder of the bot and the number of the card.
     pub(super) unticked: HashMap<(String, u64), std::collections::BTreeSet<usize>>,
+    /// The sign-ins to Google that cards started, by the folder of the bot.
+    pub(super) sign_ins: HashMap<String, super::bot_connector_cards::SignIn>,
     /// The card of a chat that is opened, by the folder of its bot and its number.
     pub(super) open_card: Option<(String, u64)>,
     /// The webhooks whose URL a card of a chat copied.
@@ -190,6 +192,7 @@ impl Default for Roster {
             cards: HashMap::new(),
             turns: HashMap::new(),
             unticked: HashMap::new(),
+            sign_ins: HashMap::new(),
             open_card: None,
             copied_hooks: HashSet::new(),
             offer_edit: None,

@@ -3435,19 +3435,28 @@ The cards show what is there now.
 "Memory updated" is added by the window: it reads `MEMORY.md` and the topic notes when a chat of a bot starts to work
 and again when it rests, and lists the facts that are new and gone, the notes that changed, and whether anything else in
 `MEMORY.md` did. A value that looks secret is not written down ("value hidden"). No card is made when another chat of
-that bot worked during the turn, when the bot was being tidied, or when the owner saved the memory meanwhile.
+that bot worked during the turn, when the bot was being tidied, or when the owner saved the memory meanwhile. The window looks about once a
+second, so a change written before it has seen the turn begin is not told.
 
 `bot import plan` and `bot import done` run from a chat keep Orca's cards: the plan with a tick on each item that comes,
 "Not now" and "Import N items" (the answer is typed into the chat, in Orca's words), and the summary with "Open" on the
 soul, the memory and the automations. Unsent ticks are kept by the window only, and are gone when it closes.
+
+`bot connectors --offer github|google` keeps Orca's "Connect a service" card. GitHub is what a bot here watches with
+`gh`: the card opens that page of the bot and reads "Connected" once a repository is watched. Google asks for the OAuth
+client file of the owner, signs the bot in to read with it, and tells the bot which account.
+
+- **Not as Orca:** there is no card for Slack, Linear, Discord, Telegram, Lark or iMessage, which Orca connects through
+  its cloud, nor its sign-in card for webhooks. The words about what each connector does say what it does here. A
+  sign-in that waits for the browser cannot be cancelled from the card, and ends by itself. The bot is not told when
+  GitHub gets connected.
 
 - **Not as Orca:** Orca also asks that the turn itself edited the memory, which it sees in the calls of its agent; a
   terminal says nothing of them, so a change by another program during the turn is told as the chat's.
 
 - A wait (`watch-pr`, `--once`) has no card. "Open page" goes to the bot's home, as orcxide has no page for one
   automation; the key and the signing secret of a webhook are unfolded there too. The tool card has no sign-in button.
-- **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item; there are no cards for a
-  connector, which the bot says in words.
+- **Not as Orca:** an offer proposes no effort or server; a question with several picks is answered on the item.
 
 ## Keeping the place in the chat (ported from Orca)
 

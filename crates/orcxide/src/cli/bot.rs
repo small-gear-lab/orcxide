@@ -1,6 +1,7 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
 mod channel;
+mod connectors;
 pub mod github;
 mod google;
 mod group;
@@ -226,6 +227,9 @@ fn act(
         }
         [verb @ ("channel" | "google"), ref rest @ ..] => {
             owners_only(bots, here, verb, rest, as_json, out)
+        }
+        ["connectors", ref rest @ ..] => {
+            connectors::run(bots, &item::Caller::here(bots, here), rest, out)
         }
         ["tools", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here);
