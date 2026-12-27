@@ -260,6 +260,20 @@ fn serve(
     })
 }
 
+fn wait_for_the_first_tab_to_be_saved(directory: &RuntimeDirectory) {
+    let client = Client::connect(directory).expect("connect");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let layout = client.layout().expect("layout").unwrap_or_default();
+        let saved: Option<crate::saved::Saved> = serde_json::from_str(&layout).ok();
+        if saved.is_some_and(|saved| saved.workspaces[0].current == 0) {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "not saved: {layout}");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 #[gpui_kit::test]
 fn a_restarted_daemon_brings_back_the_tabs_in_their_directories(
     first: &mut TestAppContext,
@@ -281,6 +295,8 @@ fn a_restarted_daemon_brings_back_the_tabs_in_their_directories(
         cx.simulate_keystrokes("ctrl-pageup");
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
+        // The daemon hears the window on a connection of its own: stop it only when it has the last layout.
+        wait_for_the_first_tab_to_be_saved(&directory);
     }
     stop(&directory, daemon);
 
