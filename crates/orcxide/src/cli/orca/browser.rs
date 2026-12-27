@@ -284,6 +284,7 @@ fn places() -> Result<(PathBuf, Option<String>), Failure> {
     let profile =
         profile_directory(config.profile.as_deref(), config.program.as_deref()).map_err(failed)?;
     owner::held_by_command_line(&profile).map_err(failed)?;
+    crate::browser::mark_driven(&profile);
     Ok((profile, config.program))
 }
 

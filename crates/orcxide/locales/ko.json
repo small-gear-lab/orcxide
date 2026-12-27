@@ -4711,7 +4711,7 @@
   "No supported browsers found on this device.": "이 기기에서 지원되는 브라우저를 찾지 못했습니다.",
   "Reading sites…": "사이트를 읽는 중…",
   "Review the import results below": "아래에서 가져오기 결과를 확인하세요",
-  "Showing {} of {} sites. Search to find more.": "사이트 {}개를 표시합니다(전체 {}개). 더 찾으려면 검색하세요.",
+  "Showing {} of {} sites. Search to find more.": "사이트 {2}개 중 {1}개를 표시합니다. 더 찾으려면 검색하세요.",
   "Sites": "사이트",
   "Sites that sign in through another site, like Google, need that site too.": "Google처럼 다른 사이트를 통해 로그인하는 사이트는 그 사이트도 필요합니다.",
   "Summary for {}": "{} 가져오기 요약",
@@ -4750,5 +4750,14 @@
   "login": "로그인",
   "chrome": "크롬",
   "edge": "Edge",
-  "arc": "Arc"
+  "arc": "Arc",
+  "Import {} login from {}?": "{2}에서 {1} 로그인을 가져올까요?",
+  "Don’t ask": "묻지 않기",
+  "Could not import login from {}.": "{}에서 로그인 정보를 가져오지 못했습니다.",
+  "Show details": "세부 정보 표시",
+  "Hide details": "세부 정보 숨기기",
+  "Imported {} {} cookie from {}": "{3}에서 {2} 쿠키 {1}개를 가져왔습니다",
+  "Imported {} {} cookies from {}": "{3}에서 {2} 쿠키 {1}개를 가져왔습니다",
+  "Suggest importing logins on sign-in pages": "로그인 페이지에서 로그인 가져오기 제안",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "로그인 페이지에서 다른 로컬 브라우저의 해당 사이트 최신 쿠키를 가져오도록 제안합니다."
 }

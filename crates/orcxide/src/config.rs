@@ -892,6 +892,8 @@ pub struct BrowserConfig {
     pub ssh_workspaces_from_this_device: Vec<String>,
     /// The SSH hosts whose refusal to forward was passed over ("Try anyway").
     pub ssh_workspaces_unchecked: Vec<String>,
+    /// "Suggest importing logins on sign-in pages"; on without this, as in Orca.
+    pub suggest_sign_in_import: Option<bool>,
 }
 
 /// Through what the browser of an SSH workspace reaches the network.

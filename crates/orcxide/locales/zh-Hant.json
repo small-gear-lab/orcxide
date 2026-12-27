@@ -4711,7 +4711,7 @@
   "No supported browsers found on this device.": "這部裝置上找不到支援的瀏覽器。",
   "Reading sites…": "正在讀取網站…",
   "Review the import results below": "請查看下方的匯入結果",
-  "Showing {} of {} sites. Search to find more.": "已顯示 {} 個網站（共 {} 個）。搜尋以尋找更多。",
+  "Showing {} of {} sites. Search to find more.": "顯示 {2} 個網站中的 {1} 個。搜尋以尋找更多。",
   "Sites": "網站",
   "Sites that sign in through another site, like Google, need that site too.": "透過其他網站（如 Google）登入的網站也需要匯入該網站。",
   "Summary for {}": "{} 匯入摘要",
@@ -4750,5 +4750,14 @@
   "login": "登入",
   "chrome": "chrome",
   "edge": "edge",
-  "arc": "arc"
+  "arc": "arc",
+  "Import {} login from {}?": "從 {2} 匯入 {1} 登入狀態？",
+  "Don’t ask": "不再詢問",
+  "Could not import login from {}.": "無法從 {} 匯入登入狀態。",
+  "Show details": "顯示詳情",
+  "Hide details": "隱藏詳情",
+  "Imported {} {} cookie from {}": "已從 {3} 匯入 {1} 個 {2} Cookie",
+  "Imported {} {} cookies from {}": "已從 {3} 匯入 {1} 個 {2} Cookie",
+  "Suggest importing logins on sign-in pages": "在登入頁面上建議匯入登入資訊",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登入頁面上，建議從其他本機瀏覽器匯入該網站較新的 Cookie。"
 }

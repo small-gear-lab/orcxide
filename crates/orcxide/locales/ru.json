@@ -4750,5 +4750,14 @@
   "login": "вход",
   "chrome": "chrome",
   "edge": "edge",
-  "arc": "arc"
+  "arc": "arc",
+  "Import {} login from {}?": "Импортировать вход на {} из {}?",
+  "Don’t ask": "Не спрашивать",
+  "Could not import login from {}.": "Не удалось импортировать вход из {}.",
+  "Show details": "Показать подробности",
+  "Hide details": "Скрыть подробности",
+  "Imported {} {} cookie from {}": "Импортировано файлов cookie {2} из {3}: {1}",
+  "Imported {} {} cookies from {}": "Импортировано файлов cookie {2} из {3}: {1}",
+  "Suggest importing logins on sign-in pages": "Предлагать импорт входа на страницах входа",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "На страницах входа предлагать импорт более новых файлов cookie этого сайта из другого браузера на этом компьютере."
 }

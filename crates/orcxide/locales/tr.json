@@ -4711,7 +4711,7 @@
   "No supported browsers found on this device.": "Bu cihazda desteklenen tarayıcı bulunamadı.",
   "Reading sites…": "Siteler okunuyor…",
   "Review the import results below": "İçe aktarma sonuçlarını aşağıda inceleyin",
-  "Showing {} of {} sites. Search to find more.": "{} site gösteriliyor (toplam {}). Daha fazlası için arayın.",
+  "Showing {} of {} sites. Search to find more.": "{2} siteden {1} tanesi gösteriliyor. Daha fazlası için arayın.",
   "Sites": "Siteler",
   "Sites that sign in through another site, like Google, need that site too.": "Google gibi başka bir site üzerinden oturum açan siteler o siteye de ihtiyaç duyar.",
   "Summary for {}": "{} için özet",
@@ -4750,5 +4750,14 @@
   "login": "oturum açma",
   "chrome": "chrome",
   "edge": "edge",
-  "arc": "arc"
+  "arc": "arc",
+  "Import {} login from {}?": "{2} tarayıcısından {1} oturumu içe aktarılsın mı?",
+  "Don’t ask": "Sorma",
+  "Could not import login from {}.": "{} tarayıcısından oturum içe aktarılamadı.",
+  "Show details": "Ayrıntıları göster",
+  "Hide details": "Ayrıntıları gizle",
+  "Imported {} {} cookie from {}": "{3} üzerinden {1} {2} çerezi içe aktarıldı",
+  "Imported {} {} cookies from {}": "{3} üzerinden {1} {2} çerezi içe aktarıldı",
+  "Suggest importing logins on sign-in pages": "Oturum açma sayfalarında oturum içe aktarmayı öner",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "Oturum açma sayfalarında, siteye ait daha yeni çerezleri başka bir yerel tarayıcıdan içe aktarmayı önerin."
 }

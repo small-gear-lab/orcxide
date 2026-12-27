@@ -94,6 +94,20 @@ pub struct Key {
 /// The file of the profile that names the page the view shows: the one that is spoken to, also by `orcxide browser`.
 const SHOWN: &str = "orcxide-page";
 
+/// The file of the profile that says when something other than the view spoke to the browser last.
+const DRIVEN: &str = "orcxide-driven";
+
+/// Note that the browser of `profile` is driven from the command line, as agents do.
+pub fn mark_driven(profile: &Path) {
+    // Without the note the person may be offered an import on a page an agent opened, which changes nothing by itself.
+    let _ = fs::write(profile.join(DRIVEN), "");
+}
+
+/// When the browser of `profile` was last driven from the command line.
+pub fn driven_at(profile: &Path) -> Option<std::time::SystemTime> {
+    fs::metadata(profile.join(DRIVEN)).ok()?.modified().ok()
+}
+
 /// A tab of the browser. Its title and address are what the page says: they are shown and nothing else.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BrowserTab {
@@ -393,6 +407,18 @@ impl Session {
             return Err(thrown.to_owned());
         }
         Ok(answer["result"]["value"].clone())
+    }
+
+    /// Whether the page shows a field to sign in with. It is asked in a world of its own: what the page's scripts
+    /// changed does not answer.
+    pub fn shows_sign_in_field(&mut self) -> Result<bool, String> {
+        let tree = self.call("Page.getFrameTree", &json!({}))?;
+        let frame = &tree["frameTree"]["frame"]["id"];
+        let world = self.call("Page.createIsolatedWorld", &json!({ "frameId": frame }))?;
+        let asked = json!({ "expression": import::sign_in::FIELD_PROBE, "returnByValue": true,
+            "contextId": world["executionContextId"] });
+        let answer = self.call("Runtime.evaluate", &asked)?;
+        Ok(answer["result"]["value"] == true)
     }
 
     pub fn wait_for_the_page(&mut self) -> Result<(), String> {

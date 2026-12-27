@@ -1259,6 +1259,10 @@ impl Workbench {
             self.browser.place = Place::default();
         }
         self.browser.gate = None;
+        // What the person asks of the page takes it back from an agent.
+        if !matches!(what, Ask::Turn | Ask::Restore(_) | Ask::Reload) {
+            self.browser.imports.touched = std::time::SystemTime::now();
+        }
         // The marks of a search are taken away before another tab is turned to.
         if matches!(what, Ask::ShowTab(_) | Ask::NewTab | Ask::CloseTab { .. })
             && std::mem::take(&mut self.browser.find).open
@@ -1428,6 +1432,7 @@ impl Workbench {
         let title = title.map_or_else(String::new, |tab| tab.title.clone());
         self.visited(&shown.place.url, &title, cx);
         self.show_place(shown.place, other, window, cx);
+        self.consider_sign_in(cx);
         if let Some(under) = shown.menu {
             self.show_page_menu(under, cx);
         }
@@ -1468,6 +1473,41 @@ impl Workbench {
                 .update(cx, |input, cx| input.set_value(url, window, cx));
         }
         self.browser.place = place;
+    }
+
+    /// Show the view as on the page `url`, without a browser.
+    #[cfg(test)]
+    pub(super) fn show_address_for_test(
+        &mut self,
+        url: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(Overlay::Browser) {
+            self.toggle_browser(window, cx);
+        }
+        url.clone_into(&mut self.browser.place.url);
+        self.consider_sign_in(cx);
+    }
+
+    /// The address of the page that is shown.
+    pub(super) fn page_address(&self) -> &str {
+        &self.browser.place.url
+    }
+
+    pub(super) const fn browser_is_routed(&self) -> bool {
+        self.browser.at.is_some()
+    }
+
+    /// Load the page again with what was imported, and say what was.
+    pub(super) fn reload_for_import(
+        &mut self,
+        said: String,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.browse(Ask::Reload, window, cx);
+        self.browser.said = Some(said.into());
     }
 
     /// What the tab of the browser is called: the page that is shown.
@@ -1520,6 +1560,7 @@ impl Workbench {
             .child(self.browser_tabs(cx))
             .child(bar)
             .children(self.download_list(cx))
+            .children(self.sign_in_banner(cx))
             .child(Input::new(&fields.typed))
             // What lies over the page is beside it, not in it: the page takes every key pressed in it.
             .child(

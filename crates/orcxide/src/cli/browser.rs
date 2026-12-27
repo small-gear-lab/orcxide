@@ -34,6 +34,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         }
         _ => (false, &words[..]),
     };
+    crate::browser::mark_driven(&profile);
     if let ["open", url] = words {
         // A file of the directory the command is given in may be named without a scheme.
         let file = here.join(url);

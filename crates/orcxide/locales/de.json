@@ -4750,5 +4750,14 @@
   "login": "Anmeldung",
   "chrome": "chrome",
   "edge": "edge",
-  "arc": "arc"
+  "arc": "arc",
+  "Import {} login from {}?": "{}-Anmeldung aus {} importieren?",
+  "Don’t ask": "Nicht fragen",
+  "Could not import login from {}.": "Anmeldung konnte nicht aus {} importiert werden.",
+  "Show details": "Details anzeigen",
+  "Hide details": "Details ausblenden",
+  "Imported {} {} cookie from {}": "{} Cookie von {} aus {} importiert",
+  "Imported {} {} cookies from {}": "{} Cookies von {} aus {} importiert",
+  "Suggest importing logins on sign-in pages": "Import von Anmeldungen auf Anmeldeseiten vorschlagen",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "Auf Anmeldeseiten den Import neuerer Cookies für diese Website aus einem anderen lokalen Browser anbieten."
 }

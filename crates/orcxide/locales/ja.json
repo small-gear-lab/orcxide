@@ -4710,7 +4710,7 @@
   "No supported browsers found on this device.": "このデバイスに対応ブラウザが見つかりませんでした。",
   "Reading sites…": "サイトを読み込み中…",
   "Review the import results below": "以下のインポート結果を確認してください",
-  "Showing {} of {} sites. Search to find more.": "{} 件のサイトを表示しています（全 {} 件）。他のサイトは検索してください。",
+  "Showing {} of {} sites. Search to find more.": "{2} 件中 {1} 件のサイトを表示しています。他のサイトは検索してください。",
   "Sites": "サイト",
   "Sites that sign in through another site, like Google, need that site too.": "Google など別のサイト経由でサインインするサイトには、そのサイトも必要です。",
   "Summary for {}": "{} のインポート概要",
@@ -4749,5 +4749,14 @@
   "login": "ログイン",
   "chrome": "クローム",
   "edge": "Edge",
-  "arc": "アーク"
+  "arc": "アーク",
+  "Import {} login from {}?": "{2} から {1} のログイン情報をインポートしますか?",
+  "Don’t ask": "確認しない",
+  "Could not import login from {}.": "{} からログイン情報をインポートできませんでした。",
+  "Show details": "詳細を表示",
+  "Hide details": "詳細を隠す",
+  "Imported {} {} cookie from {}": "{3} から {2} の Cookie を {1} 件インポートしました",
+  "Imported {} {} cookies from {}": "{3} から {2} の Cookie を {1} 件インポートしました",
+  "Suggest importing logins on sign-in pages": "サインインページでログインのインポートを提案",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "ログインページでは、別のローカルブラウザから、そのサイトのより最近保存された Cookie をインポートするよう提案します。"
 }

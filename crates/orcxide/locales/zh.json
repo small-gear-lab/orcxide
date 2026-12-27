@@ -4711,7 +4711,7 @@
   "No supported browsers found on this device.": "此设备上未找到受支持的浏览器",
   "Reading sites…": "正在读取网站…",
   "Review the import results below": "请查看下方的导入结果",
-  "Showing {} of {} sites. Search to find more.": "已显示 {} 个网站（共 {} 个）。搜索以查找更多。",
+  "Showing {} of {} sites. Search to find more.": "显示 {2} 个网站中的 {1} 个。搜索以查找更多。",
   "Sites": "网站",
   "Sites that sign in through another site, like Google, need that site too.": "通过其他网站（如 Google）登录的网站也需要导入该网站。",
   "Summary for {}": "{} 导入摘要",
@@ -4750,5 +4750,14 @@
   "login": "登录",
   "chrome": "chrome",
   "edge": "边缘",
-  "arc": "弧"
+  "arc": "弧",
+  "Import {} login from {}?": "从 {2} 导入 {1} 登录状态？",
+  "Don’t ask": "不再询问",
+  "Could not import login from {}.": "无法从 {} 导入登录状态。",
+  "Show details": "显示详情",
+  "Hide details": "隐藏详情",
+  "Imported {} {} cookie from {}": "已从 {3} 导入 {1} 个 {2} Cookie",
+  "Imported {} {} cookies from {}": "已从 {3} 导入 {1} 个 {2} Cookie",
+  "Suggest importing logins on sign-in pages": "在登录页面上建议导入登录信息",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登录页面上，提示从本机其他浏览器导入该网站更新的 Cookie。"
 }

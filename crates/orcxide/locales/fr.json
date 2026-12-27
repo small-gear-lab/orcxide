@@ -4750,5 +4750,14 @@
   "login": "connexion",
   "chrome": "chrome",
   "edge": "edge",
-  "arc": "arc"
+  "arc": "arc",
+  "Import {} login from {}?": "Importer la connexion {} depuis {} ?",
+  "Don’t ask": "Ne plus demander",
+  "Could not import login from {}.": "Impossible d’importer la connexion depuis {}.",
+  "Show details": "Afficher les détails",
+  "Hide details": "Masquer les détails",
+  "Imported {} {} cookie from {}": "{} cookie de {} importé depuis {}",
+  "Imported {} {} cookies from {}": "{} cookies de {} importés depuis {}",
+  "Suggest importing logins on sign-in pages": "Proposer d’importer les connexions sur les pages de connexion",
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "Sur les pages de connexion, proposer d’importer les cookies plus récents de ce site depuis un autre navigateur local."
 }

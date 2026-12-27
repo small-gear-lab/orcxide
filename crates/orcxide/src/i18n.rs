@@ -149,13 +149,34 @@ pub fn translated(text: &str) -> &str {
     found.map_or(text, String::as_str)
 }
 
-/// [`tr`] of `template`, with each `{}` replaced by the next of `parts`.
+/// [`tr`] of `template`, with each `{}` replaced by the next of `parts`. A translation that has them in another order
+/// numbers them: `{2}` is the second part.
 pub fn trf(template: &'static str, parts: &[&str]) -> String {
-    let mut pieces = tr(template).split("{}");
+    filled(tr(template), parts)
+}
+
+fn filled(template: &str, parts: &[&str]) -> String {
+    let mut pieces = template.split('{');
     let mut said = pieces.next().unwrap_or_default().to_owned();
-    for (at, piece) in pieces.enumerate() {
-        said.push_str(parts.get(at).copied().unwrap_or_default());
-        said.push_str(piece);
+    let mut next = 0;
+    for piece in pieces {
+        if let Some(rest) = piece.strip_prefix('}') {
+            said.push_str(parts.get(next).copied().unwrap_or_default());
+            next += 1;
+            said.push_str(rest);
+            continue;
+        }
+        let numbered = piece.split_once('}').and_then(|(number, rest)| {
+            let at = number.parse::<usize>().ok()?.checked_sub(1)?;
+            Some((parts.get(at)?, rest))
+        });
+        if let Some((part, rest)) = numbered {
+            said.push_str(part);
+            said.push_str(rest);
+        } else {
+            said.push('{');
+            said.push_str(piece);
+        }
     }
     said
 }
@@ -170,7 +191,13 @@ mod tests {
 
     #[test]
     fn every_language_has_every_text() {
-        let parts = |text: &str| text.matches("{}").count();
+        // Which parts a text has: the `{}` in their order, and those that are numbered.
+        let parts = |text: &str| {
+            let mut found: Vec<usize> = (1..=text.matches("{}").count()).collect();
+            found.extend((1..10).filter(|at| text.contains(&format!("{{{at}}}"))));
+            found.sort_unstable();
+            found
+        };
         let wanted = japanese();
         assert!(wanted.len() > 200);
         for &language in Language::ALL {
@@ -491,6 +518,7 @@ mod tests {
         "SELECT ",
         "CREATE TABLE ",
         "PRAGMA ",
+        "CASE WHEN ",
         "Chrome Safe Storage",
         "Chrome Keys",
         "Chromium Safe Storage",
@@ -550,5 +578,6 @@ mod tests {
         assert_eq!(tr("no translation"), "no translation");
         set_language(Language::English);
         assert_eq!(trf("Status: {}", &["done"]), "Status: done");
+        assert_eq!(filled("{2} of {1}; {x} {", &["a", "b"]), "b of a; {x} {");
     }
 }

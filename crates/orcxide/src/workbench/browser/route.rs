@@ -288,7 +288,7 @@ fn loopback(url: &str) -> Option<(&str, u16, &str)> {
 
 impl Workbench {
     /// The settings of the browser, from the files that the settings page writes.
-    pub(super) fn browser_config(&self) -> Result<BrowserConfig, String> {
+    pub(in crate::workbench) fn browser_config(&self) -> Result<BrowserConfig, String> {
         let config = self
             .settings
             .files

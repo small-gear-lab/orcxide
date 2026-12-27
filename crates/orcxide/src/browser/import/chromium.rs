@@ -323,7 +323,7 @@ pub mod tests {
             let sealed = seal::cbc("v11", PASSWORD, &seal::hashed(host, value));
             database
                 .execute(
-                    "INSERT INTO cookies VALUES (0, ?1, '', ?2, '', ?3, '/', 0, 1, 1, 1, 1)",
+                    "INSERT INTO cookies VALUES (13300000000000000, ?1, '', ?2, '', ?3, '/', 0, 1, 1, 1, 1)",
                     rusqlite::params![host, name, sealed],
                 )
                 .expect("row");

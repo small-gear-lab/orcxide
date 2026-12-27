@@ -332,8 +332,6 @@ history. "Cookie file…" in it takes a JSON file.
 - The history of the other browser is merged into the one history of the address bar, without user names in addresses
   and without the Kagi token.
 - Nothing is imported into the browser of an SSH host.
-- Where a translation of Orca names the shown and the total count the other way around, it is worded anew: a text
-  here has its parts in one order.
 - Tried only with made-up browser data and a stand-in keyring. No real browser's data was read.
 
 "Clear Google cookies…" takes out the cookies of `google.com` and below, partitioned ones too, by setting each again as
@@ -341,6 +339,15 @@ expired, and then asks the browser whether any is left. It asks first, as Orca's
 that Google binds to a device, as Orca's does. The settings' search shows the profiles for Orca's words for them and
 for the name of a profile. The clearing was tried on a real Chromium in a container with made-up cookies (the ignored
 test `a_real_browser_loses_the_google_cookies_and_keeps_the_others`).
+
+On a sign-in page (by Orca's rules of the address; where only the host says so, only with a field to sign in with),
+the import of that site's cookies is offered from the browser profile of this computer that wrote them last, with
+"Don’t ask" and "Not now". "Suggest importing logins on sign-in pages" turns it off. What was declined and when each
+site was imported is in `browser-sign-in-import.json` of the data directory; clearing cookies forgets the imports and
+removing a profile forgets both. Nothing is offered in the browser of an SSH host, nor on a page that `orcxide browser`
+spoke to after the person last did something in the view. Finding out whether to offer reads the names and times of
+cookies, never their values, and does not ask the keyring. The banner has no icon of the browser's brand. Tried with
+made-up browser data; an import from the banner that succeeds was not tried against a real browser.
 
 Orca's other settings of the browser are not built (#566):
 - Passwords: the vault, the offer to save and the filling are not built.

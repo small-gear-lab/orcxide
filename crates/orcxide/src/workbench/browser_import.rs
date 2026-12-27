@@ -8,6 +8,7 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::checkbox::Checkbox;
@@ -18,6 +19,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+mod offer;
+
 use super::dialog::button;
 use super::{Overlay, Workbench};
 use crate::browser::cookies::{self, Read};
@@ -25,7 +28,7 @@ use crate::browser::import::chromium::{self, Refused};
 use crate::browser::import::decrypt::Keys;
 use crate::browser::import::secrets::Bus;
 use crate::browser::import::sources::{self, Browser, Places};
-use crate::browser::import::{history, sites};
+use crate::browser::import::{history, sign_in, sites};
 use crate::browser::profiles::{self, DEFAULT, Profile};
 use crate::browser::{owner, profile_directory, session};
 use crate::i18n::{tr, trf};
@@ -49,19 +52,35 @@ pub(in crate::workbench) struct Imports {
     /// Where `Kept` is written; nowhere without it.
     file: Option<PathBuf>,
     pub(super) dialog: Option<Box<Dialog>>,
+    /// The offer on a sign-in page, and what was answered to it.
+    offer: Option<offer::Offer>,
+    memory: sign_in::Memory,
+    /// The address that was looked at last, and how many were.
+    considered: String,
+    looks: u64,
+    /// When the person last asked something of the page.
+    pub(super) touched: SystemTime,
 }
 
 impl Default for Imports {
     fn default() -> Self {
         // Tests must not read the browsers, the keyring or the files of whoever runs them.
         let user = !cfg!(test);
+        let kept = |name: &str| {
+            orcxide_core::Places::of_user()
+                .filter(|_| user)
+                .map(|places| places.registry.with_file_name(name))
+        };
         Self {
             places: Places::of_environment().filter(|_| user),
             bus: if user { Bus::Session } else { Bus::None },
-            file: orcxide_core::Places::of_user()
-                .filter(|_| user)
-                .map(|places| places.registry.with_file_name("browser-import.json")),
+            file: kept("browser-import.json"),
             dialog: None,
+            offer: None,
+            memory: sign_in::Memory::read(kept("browser-sign-in-import.json")),
+            considered: String::new(),
+            looks: 0,
+            touched: SystemTime::UNIX_EPOCH,
         }
     }
 }
@@ -109,6 +128,8 @@ pub(super) struct Cookies {
     undecryptable: usize,
     unreadable_partitions: usize,
     refused: usize,
+    /// The sites that cookies were written for.
+    sites: BTreeSet<String>,
 }
 
 impl Cookies {
@@ -137,6 +158,15 @@ impl Cookies {
         .collect();
         (!parts.is_empty()).then(|| parts.join(" "))
     }
+}
+
+/// Milliseconds since 1970.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+        })
 }
 
 /// `one` for one, `more` for another count.
@@ -343,6 +373,11 @@ impl Run {
             let mut session = session(&target, self.program.as_deref())?;
             done.refused = session.set_cookies(&read.cookies);
             done.imported = read.cookies.len() - done.refused;
+            done.sites = read
+                .cookies
+                .iter()
+                .filter_map(|cookie| sites::site(cookie["domain"].as_str()?))
+                .collect();
         }
         Ok(done)
     }
@@ -620,8 +655,14 @@ impl Workbench {
                     this.read_history();
                     this.merge_history(visits)
                 });
-                if matches!(&cookies, Some(Ok(done)) if done.imported > 0) {
+                if let Some(Ok(done)) = &cookies
+                    && done.imported > 0
+                {
                     this.note_import_source(&id, &named);
+                    this.browser
+                        .imports
+                        .memory
+                        .imported(&id, &done.sites, now());
                 }
                 if let Some(dialog) = this
                     .browser
@@ -643,6 +684,11 @@ impl Workbench {
         })
         .detach();
         cx.notify();
+    }
+
+    /// The cookies of the profile `id` are gone; with `removed`, the profile is.
+    pub(super) fn forget_imports(&mut self, id: &str, removed: bool) {
+        self.browser.imports.memory.forget(id, removed);
     }
 
     fn note_import_source(&self, id: &str, named: &str) {

@@ -8,7 +8,9 @@
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
@@ -102,6 +104,7 @@ impl Workbench {
                 .children(adding)
                 .children(self.settings.profiles.said.clone())
                 .children(rows)
+                .child(self.sign_in_suggestion_row(cx))
                 .children(clear)
                 .children(google)
                 .into_any_element(),
@@ -256,7 +259,10 @@ impl Workbench {
             "profile-remove-confirm",
             "Remove profile",
             true,
-            move |this, window, cx| this.remove_profile(profile.clone(), window, cx),
+            move |this, window, cx| {
+                this.forget_imports(&profile.id, true);
+                this.remove_profile(profile.clone(), window, cx);
+            },
         );
         let ticket = self.next_id();
         let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
@@ -297,7 +303,10 @@ impl Workbench {
             "profile-clear-confirm",
             "Clear",
             true,
-            move |this, window, cx| this.clear_cookies(profile.clone(), window, cx),
+            move |this, window, cx| {
+                this.forget_imports(&profile.id, false);
+                this.clear_cookies(profile.clone(), window, cx);
+            },
         );
         let ticket = self.next_id();
         let asked = Confirmation::new(title, lines, vec![clear], ticket, cx);
@@ -377,6 +386,46 @@ impl Workbench {
         self.after_profile_work(done, window, cx);
     }
 
+    /// "Suggest importing logins on sign-in pages".
+    fn sign_in_suggestion_row(&self, cx: &Context<Self>) -> Div {
+        let on = self
+            .browser_config()
+            .is_ok_and(|config| config.suggest_sign_in_import.unwrap_or(true));
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pt_2()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr("Suggest importing logins on sign-in pages")),
+                    )
+                    .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                        "On sign-in pages, offer to import newer cookies for that site from another local browser.",
+                    ))),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "sign-in-suggest".to_owned())
+                    .child(
+                        Switch::new("sign-in-suggest")
+                            .checked(on)
+                            .small()
+                            .on_click(cx.listener(|this, checked: &bool, window, cx| {
+                                let value = toml_edit::Value::from(*checked);
+                                let key = "browser.suggest_sign_in_import";
+                                this.put_setting(key, Some(value), window, cx);
+                            })),
+                    ),
+            )
+    }
+
     fn google_row(active: Profile, cx: &Context<Self>) -> Div {
         div()
             .flex()
@@ -404,7 +453,8 @@ impl Workbench {
 
     /// Whether what is sought in the settings finds the profiles, by Orca's words for them or a profile's name.
     pub(super) fn profiles_sought(&self, sought: &str) -> bool {
-        const WORDS: [&str; 15] = [
+        const WORDS: [&str; 16] = [
+            "Suggest importing logins on sign-in pages",
             "Session & cookies",
             "Import cookies to reuse logins from Chrome, Edge or other browsers.",
             "Google cookies",

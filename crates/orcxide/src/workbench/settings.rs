@@ -1981,6 +1981,8 @@ const VALUES: &[&str] = &[
     // Written from the browser view, and listed under "SSH workspaces".
     "browser.ssh_workspaces_from_this_device",
     "browser.ssh_workspaces_unchecked",
+    // A switch under "Session & cookies".
+    "browser.suggest_sign_in_import",
     "workspaces.delete_kept_branches",
     "font.size",
     "orchestration.max_depth",

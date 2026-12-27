@@ -113,3 +113,31 @@ fn the_browser_that_is_found_is_named_and_the_file_import_is_offered(cx: &mut Te
     click(cx, "import-cancel");
     assert!(cx.debug_bounds("browser-import").is_none());
 }
+
+#[gpui_kit::test]
+fn a_sign_in_page_is_offered_the_login_of_another_browser_until_that_is_answered(
+    cx: &mut TestAppContext,
+) {
+    let (view, _root, cx) = imports("import-sign-in", Bus::None, cx);
+    let show = |cx: &mut VisualTestContext, url: &'static str| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.show_address_for_test(url, window, cx));
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+    };
+    show(cx, "https://example.com/login");
+    assert!(cx.debug_bounds("sign-in-offer").is_some());
+    // Without the key of the other browser nothing comes over, which is said where it was offered.
+    click(cx, "sign-in-import");
+    assert!(cx.debug_bounds("sign-in-failure").is_some());
+    click(cx, "sign-in-not-now");
+    assert!(cx.debug_bounds("sign-in-offer").is_none());
+    show(cx, "https://example.com/");
+    show(cx, "https://example.com/login");
+    assert!(cx.debug_bounds("sign-in-offer").is_none(), "answered");
+    // A site the other browsers have nothing of is offered nothing.
+    show(cx, "https://other.test/login");
+    assert!(cx.debug_bounds("sign-in-offer").is_none());
+}
