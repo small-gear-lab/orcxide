@@ -25,6 +25,7 @@ mod downloads;
 mod find;
 pub(super) mod history;
 mod menu;
+mod scrollbars;
 
 use find::Find;
 use history::Visits;
@@ -179,7 +180,7 @@ pub(super) struct Browser {
     /// The picture is of a screen of a size of its own, not of the room.
     fixed: bool,
     /// How far the pane is moved over such a screen.
-    pan: viewport::Pan,
+    pan: Rc<Cell<viewport::Pan>>,
     /// How the site of the page is shown; none for a page without one.
     display: Option<Display>,
     find: Find,
@@ -227,23 +228,23 @@ impl Browser {
     /// Where the picture is drawn, from the top left of its room.
     fn placed(&self) -> (f32, f32) {
         self.screen().map_or((0., 0.), |(size, room)| {
-            viewport::placed(size, room, self.pan)
+            viewport::placed(size, room, self.pan.get())
         })
     }
 
     /// Move the pane over a screen that does not fit; false where the turn of the wheel is the page's.
-    fn pan_by(&mut self, by: (f32, f32)) -> bool {
+    fn pan_by(&self, by: (f32, f32)) -> bool {
         let moved = self
             .screen()
-            .and_then(|(size, room)| viewport::panned(size, room, self.pan, by));
-        self.pan = moved.unwrap_or(self.pan);
+            .and_then(|(size, room)| viewport::panned(size, room, self.pan.get(), by));
+        self.pan.set(moved.unwrap_or_else(|| self.pan.get()));
         moved.is_some()
     }
 
     /// Another screen, or another tab, is looked at from its top left.
-    fn look_at(&mut self, tab: &str, viewports: &Viewports) {
+    fn look_at(&self, tab: &str, viewports: &Viewports) {
         if self.shown != tab || self.viewport() != viewports.get(tab).copied() {
-            self.pan = (0., 0.);
+            self.pan.set((0., 0.));
         }
     }
 
@@ -1349,6 +1350,7 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .child(self.browser_page(&fields.page, status, cx))
+                    .children(self.browser.scrollbars())
                     .children(
                         self.browser
                             .grabbed

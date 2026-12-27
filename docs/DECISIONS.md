@@ -2181,7 +2181,7 @@ command.
   (out, the percentage, in, reset), and the chip beside the address shows only for a site with a zoom of its own.
 - "Viewport Size" has Orca's presets, kept for each tab and over restarts, with their touch and, on phones and tablets,
   the identity of a phone. A screen that does not fit the view is moved over by the wheel before the page is scrolled,
-  as in Orca.
+  or by its scrollbars, as in Orca.
 - "Appearance" and "Fit to Width" are kept for each site (the host, whatever the port; a file for itself) in the
   directory of the profile, as in Orca. A site without an appearance matches the window. A step of the zoom stops
   fitting.
