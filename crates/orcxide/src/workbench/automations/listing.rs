@@ -4,6 +4,7 @@
 //   src/renderer/src/components/automations/listing/automation-list-search.ts
 //   src/renderer/src/components/automations/listing/automation-list-last-run.ts
 //   src/renderer/src/components/automations/listing/automation-list-empty-state.ts
+//   src/renderer/src/components/automations/listing/AutomationListFilterMenu.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The search and the filters of the page of the automations.
@@ -42,23 +43,54 @@ impl LastRun {
         (Self::All, "last-all", "All"),
         (Self::Failed, "last-failed", "Failed"),
         (Self::Succeeded, "last-succeeded", "Succeeded"),
-        (Self::Never, "last-never", "Never"),
+        (Self::Never, "last-never", "Never ran"),
     ];
+}
+
+/// The column that the list is ordered by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Column {
+    Name,
+    LastRun,
+}
+
+/// The order of the list: by which column, and whether from its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Sort {
+    pub(super) column: Column,
+    pub(super) descending: bool,
+}
+
+/// The order after the heading of `column` was pressed: the names from their start and the runs from the newest, and
+/// the other way round when pressed again.
+pub(super) const fn sorted(now: Option<Sort>, column: Column) -> Sort {
+    let descending = match now {
+        Some(Sort {
+            column: Column::Name,
+            descending,
+        }) if matches!(column, Column::Name) => !descending,
+        Some(Sort {
+            column: Column::LastRun,
+            descending,
+        }) if matches!(column, Column::LastRun) => !descending,
+        _ => matches!(column, Column::LastRun),
+    };
+    Sort { column, descending }
 }
 
 #[derive(Debug, Default, Clone)]
 pub(super) struct Filter {
     pub(super) status: Status,
     pub(super) last_run: LastRun,
-    /// Only those of this agent.
-    pub(super) agent: Option<String>,
+    /// Only those of these agents; of all when none is named.
+    pub(super) agents: Vec<String>,
 }
 
 impl Filter {
     pub(super) const fn narrows(&self) -> bool {
         !matches!(self.status, Status::All)
             || !matches!(self.last_run, LastRun::All)
-            || self.agent.is_some()
+            || !self.agents.is_empty()
     }
 
     /// Whether `automation`, whose newest run is `last`, is listed.
@@ -81,13 +113,13 @@ impl Filter {
             LastRun::Succeeded => last.is_some_and(succeeded),
             LastRun::Never => last.is_none(),
         };
-        let agent = self
-            .agent
-            .as_ref()
-            .is_none_or(|agent| *agent == automation.agent);
+        let agent = self.agents.is_empty() || self.agents.contains(&automation.agent);
         status && last_run && agent
     }
 }
+
+/// A longer query is not looked for, and the list stays as it is.
+pub(super) const QUERY: usize = 2 * 1024;
 
 /// At most so much of a prompt is searched, as in Orca.
 const PROMPT_SEARCHED: usize = 2048;
@@ -110,6 +142,7 @@ pub(super) fn listed(
     filter: &Filter,
     query: &str,
 ) -> bool {
+    let query = if query.len() > QUERY { "" } else { query };
     filter.takes(automation, last) && found(automation, &query.trim().to_lowercase())
 }
 
@@ -162,9 +195,13 @@ mod tests {
         run.ended = Some(Ended::Failed);
         assert!(takes(&last(LastRun::Failed), Some(&run), ""));
         let codex = Filter {
-            agent: Some("codex".to_owned()),
+            agents: vec!["codex".to_owned()],
             ..Filter::default()
         };
         assert!(!takes(&codex, None, ""));
+        assert!(takes(&all, None, &"x".repeat(QUERY + 1)));
+        let by_name = sorted(None, Column::Name);
+        assert!(!by_name.descending && sorted(Some(by_name), Column::Name).descending);
+        assert!(sorted(Some(by_name), Column::LastRun).descending);
     }
 }

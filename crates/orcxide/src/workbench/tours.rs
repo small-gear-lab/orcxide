@@ -41,7 +41,7 @@ pub(super) enum TourTarget {
     TaskModes,
     TaskFilter,
     TaskStart,
-    AutomationsHeading,
+    AutomationAdd,
     AutomationRuns,
     FloatingPanel,
     CreationProject,
@@ -178,8 +178,8 @@ const TASKS: [Step; 3] = [
 const AUTOMATIONS: [Step; 2] = [
     step(
         "What is an automation?",
-        "Automations run agent work on a schedule. Add one on the page of a bot, or with `orcxide automation add`.",
-        TourTarget::AutomationsHeading,
+        "Automations run agent work on a schedule. Add an automation by clicking this button.",
+        TourTarget::AutomationAdd,
         Bottom,
     ),
     step(

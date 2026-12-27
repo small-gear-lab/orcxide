@@ -106,6 +106,8 @@ pub(super) struct Confirmation {
     focus: FocusHandle,
     /// Where the keys go back to when it is cancelled, other than to the middle of the window.
     back: Option<FocusHandle>,
+    /// What the button that changes nothing says.
+    cancel: &'static str,
     /// The setting that says whether to ask this, and whether "Don't ask again" is ticked.
     skip: Option<(&'static str, bool)>,
 }
@@ -127,8 +129,15 @@ impl Confirmation {
             chosen: 0,
             focus: cx.focus_handle(),
             back: None,
+            cancel: "Cancel",
             skip: None,
         }
+    }
+
+    /// Name the button that changes nothing otherwise than "Cancel".
+    pub(super) const fn cancel_named(mut self, name: &'static str) -> Self {
+        self.cancel = name;
+        self
     }
 
     /// Offer not to be asked this again: an answer given with the box ticked turns `setting` off.
@@ -276,7 +285,7 @@ impl Workbench {
                     this.answer_confirmation(at, window, cx);
                 }))
         };
-        let buttons = std::iter::once(button(0, "cancel", "Cancel", false)).chain(
+        let buttons = std::iter::once(button(0, "cancel", confirmation.cancel, false)).chain(
             confirmation
                 .choices
                 .iter()

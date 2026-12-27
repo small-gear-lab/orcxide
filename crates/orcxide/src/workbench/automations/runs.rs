@@ -3,6 +3,10 @@
 //   src/renderer/src/components/automations/runs/AutomationRunHistory.tsx
 //   src/renderer/src/components/automations/runs/AutomationRunDetailsPage.tsx
 //   src/renderer/src/components/automations/automation-page-parts.tsx
+// The list of all runs and the steps from one run to the next follow Orca, commit 544803b9c3fb:
+//   src/renderer/src/components/automations/runs/AutomationRunsDashboard.tsx
+//   src/renderer/src/components/automations/runs/automation-runs-dashboard-model.ts
+//   src/renderer/src/components/automations/runs/AutomationRunsTable.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The runs of one automation, the newest first, and what one of them printed.
@@ -10,7 +14,9 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -21,6 +27,38 @@ use crate::cli::automation::rerun as again;
 use crate::i18n::{tr, trf};
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
+
+/// Which of all runs are listed, by how they went.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Which {
+    #[default]
+    All,
+    Successful,
+    Failed,
+    Active,
+    Skipped,
+}
+
+impl Which {
+    const ALL: [(Self, &'static str, &'static str); 5] = [
+        (Self::All, "runs-all", "All statuses"),
+        (Self::Successful, "runs-successful", "Successful"),
+        (Self::Failed, "runs-failed", "Failed"),
+        (Self::Active, "runs-active", "In progress"),
+        (Self::Skipped, "runs-skipped", "Skipped"),
+    ];
+
+    fn takes(self, run: &Run) -> bool {
+        let said = status(run);
+        match self {
+            Self::All => true,
+            Self::Successful => said == "Done",
+            Self::Failed => said == "Failed" || said == "Missed",
+            Self::Active => said == "Launched",
+            Self::Skipped => said == "Skipped",
+        }
+    }
+}
 
 /// The runs that are shown in place of the list.
 pub(super) struct Shown {
@@ -60,7 +98,13 @@ pub(super) fn read(
     Ok(Shown { of, runs, opened })
 }
 
-/// The tokens and the estimated cost, in the words of Orca.
+/// The estimated cost of a run; a dash when it is not known.
+fn spend(run: &Run) -> String {
+    let cost = run.usage.as_ref().and_then(|usage| usage.cost.clone());
+    cost.unwrap_or_else(|| "\u{2014}".to_owned())
+}
+
+/// What a run used, as the page of one says it, in the words of Orca.
 fn usage(run: &Run) -> String {
     let Some(usage) = &run.usage else {
         return tr("Usage unavailable").to_owned();
@@ -175,19 +219,20 @@ impl Workbench {
 
     pub(super) fn runs_view(&self, shown: &Shown, cx: &Context<Self>) -> Div {
         match &shown.opened {
-            Some((name, run, output)) => {
-                Self::run_page(shown.of.clone(), name, run, output.as_ref(), cx)
-            }
+            Some((name, run, output)) => Self::run_page(shown, name, run, output.as_ref(), cx),
             None => self.run_history(shown, cx),
         }
     }
 
     fn run_history(&self, shown: &Shown, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let query = if shown.of.is_none() {
-            self.automation_query(cx).to_lowercase()
-        } else {
-            String::new()
+        let all = shown.of.is_none();
+        let (query, which) = match &self.automations.run_search {
+            Some((input, _)) if all => (
+                input.read(cx).value().trim().to_lowercase(),
+                self.automations.run_status,
+            ),
+            _ => (String::new(), Which::All),
         };
         let back = button("runs-back", tr("Back"), false, cx)
             .debug_selector(|| "runs-back".to_owned())
@@ -196,21 +241,55 @@ impl Workbench {
                 cx.notify();
             }));
         let found = |(name, run): &&(String, Run)| {
-            query.is_empty()
-                || name.to_lowercase().contains(&query)
-                || tr(status(run)).to_lowercase().contains(&query)
-                || run
-                    .answer
-                    .as_ref()
-                    .is_some_and(|said| said.to_lowercase().contains(&query))
+            which.takes(run)
+                && (query.is_empty()
+                    || name.to_lowercase().contains(&query)
+                    || tr(status(run)).to_lowercase().contains(&query)
+                    || run
+                        .answer
+                        .as_ref()
+                        .is_some_and(|said| said.to_lowercase().contains(&query)))
         };
-        let rows = shown.runs.iter().filter(found).enumerate();
-        let rows = rows.map(|(index, (name, run))| Self::past_run_row(index, shown, name, run, cx));
+        let rows: Vec<_> = shown
+            .runs
+            .iter()
+            .filter(found)
+            .enumerate()
+            .map(|(index, (name, run))| Self::past_run_row(index, shown, name, run, cx))
+            .collect();
+        let statuses = all.then(|| {
+            let chips = Which::ALL.map(|(value, id, label)| {
+                button(id, tr(label), which == value, cx)
+                    .debug_selector(move || id.to_owned())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.automations.run_status = value;
+                        cx.notify();
+                    }))
+            });
+            div().flex().flex_wrap().gap_1().children(chips)
+        });
+        let none = if shown.runs.is_empty() && all {
+            vec![
+                "No runs yet",
+                "Runs appear here after an automation is triggered.",
+            ]
+        } else if shown.runs.is_empty() {
+            vec!["No runs yet."]
+        } else if rows.is_empty() {
+            vec!["No matches in loaded runs"]
+        } else {
+            Vec::new()
+        };
         let title = shown
             .of
             .clone()
             .unwrap_or_else(|| tr("All runs").to_owned());
-        let search = shown.of.is_none().then(|| self.automation_search());
+        let search = self.automations.run_search.as_ref().filter(|_| all);
+        let search = search.map(|(input, _)| {
+            div()
+                .w_64()
+                .child(Input::new(input).small().cleanable(true))
+        });
         div()
             .flex()
             .flex_col()
@@ -222,7 +301,7 @@ impl Workbench {
                     .gap_2()
                     .child(back)
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                    .children(search.flatten()),
+                    .children(search),
             )
             .child(
                 div()
@@ -231,12 +310,8 @@ impl Workbench {
                     .text_color(muted)
                     .children(summary(shown).into_iter().map(|line| div().child(line))),
             )
-            .children(
-                shown
-                    .runs
-                    .is_empty()
-                    .then(|| nothing(tr("No runs yet"), cx)),
-            )
+            .children(statuses)
+            .children(none.into_iter().map(|line| nothing(tr(line), cx)))
             .children(rows)
     }
 
@@ -274,20 +349,61 @@ impl Workbench {
                     .text_color(muted)
                     .child(tr(cause(run))),
             )
-            .child(div().text_color(muted).child(usage(run)))
+            .child(div().text_color(muted).child(spend(run)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.show_runs(of.clone(), Some((&wanted.0, &wanted.1)), cx);
             }))
     }
 
+    /// The button that goes to the run before or after the one that is open, in the order of the history.
+    fn step(
+        shown: &Shown,
+        to: Option<usize>,
+        id: &'static str,
+        label: &'static str,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let target = to.and_then(|to| shown.runs.get(to)).cloned();
+        let of = shown.of.clone();
+        button(id, tr(label), false, cx)
+            .debug_selector(move || id.to_owned())
+            .when(target.is_none(), |button| button.opacity(0.4))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some((name, run)) = &target {
+                    this.show_runs(of.clone(), Some((name, run)), cx);
+                }
+            }))
+    }
+
+    /// The buttons to the runs before and after `run`.
+    fn steps(
+        shown: &Shown,
+        name: &str,
+        run: &Run,
+        cx: &Context<Self>,
+    ) -> (Stateful<Div>, Stateful<Div>) {
+        let at = shown
+            .runs
+            .iter()
+            .position(|(one, past)| one == name && past.id == run.id && past.at == run.at);
+        let older = at.map(|at| at + 1);
+        let newer = at.and_then(|at| at.checked_sub(1));
+        (
+            Self::step(shown, older, "older-run", "Older run", cx),
+            Self::step(shown, newer, "newer-run", "Newer run", cx),
+        )
+    }
+
     fn run_page(
-        of: Option<String>,
+        shown: &Shown,
         name: &str,
         run: &Run,
         output: Option<&SharedString>,
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
+        let of = shown.of.clone();
+        let (older, newer) = Self::steps(shown, name, run, cx);
         let (back, again) = (of.clone(), (of, name.to_owned(), run.clone()));
         let back = button("run-back", tr("Back"), false, cx)
             .debug_selector(|| "run-back".to_owned())
@@ -312,13 +428,23 @@ impl Workbench {
             _ => None,
         };
         let mono = cx.theme().mono_font_family.clone();
-        let said = output.filter(|output| !output.is_empty()).map_or_else(
-            || div().text_color(muted).child(tr("No output.")),
-            |output| {
+        // What the agent answered is what the run gave; what its terminal printed, where it answered nothing.
+        let said = run.answer.clone().map_or_else(
+            || {
+                output.filter(|output| !output.is_empty()).map_or_else(
+                    || div().text_color(muted).child(tr("No output.")),
+                    |output| {
+                        div()
+                            .debug_selector(|| "run-output".to_owned())
+                            .font_family(mono)
+                            .child(output.clone())
+                    },
+                )
+            },
+            |answer| {
                 div()
-                    .debug_selector(|| "run-output".to_owned())
-                    .font_family(mono)
-                    .child(output.clone())
+                    .debug_selector(|| "run-answer".to_owned())
+                    .child(answer)
             },
         );
         let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
@@ -329,15 +455,6 @@ impl Workbench {
                 .border_color(cx.theme().border)
                 .rounded_md()
         };
-        let answer = run.answer.clone().map(|answer| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .debug_selector(|| "run-answer".to_owned())
-                .child(heading("Last reply"))
-                .child(boxed(div().child(answer)))
-        });
         let workspace = run.workspace.as_ref().map(|workspace| {
             div()
                 .flex()
@@ -363,6 +480,8 @@ impl Workbench {
                     .child(div().child(tr(status(run))))
                     .child(div().text_color(muted).child(tr(cause(run))))
                     .child(div().flex_1())
+                    .child(older)
+                    .child(newer)
                     .children(rerun)
                     .child(reload),
             )
@@ -373,7 +492,6 @@ impl Workbench {
             }))
             .child(div().text_color(muted).child(usage(run)))
             .children(workspace)
-            .children(answer)
             .child(heading("Output"))
             .child(boxed(div()).child(said))
     }

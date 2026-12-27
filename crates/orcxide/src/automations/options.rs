@@ -14,7 +14,7 @@ use orcxide_core::model_arguments;
 use serde::{Deserialize, Serialize};
 
 use crate::bot_tools::words;
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 
 /// How long a check before a run may take when nothing else is said, and at most, in seconds.
 pub const PRECHECK_TIMEOUT: u32 = 60;
@@ -144,6 +144,14 @@ impl RunOptions {
     }
 }
 
+/// What is wrong with an extra argument, in the words of Orca.
+const TERMINATOR: &str = "\"--\" isn't allowed in extra arguments.";
+const NOT_AN_OPTION: &str = "\"{}\" isn't an option. Extra arguments for {} accept only: {}.";
+const NOT_ALLOWED: &str = "\"{}\" isn't allowed in extra arguments for {}. Allowed: {}.";
+const MISSING_VALUE: &str = "\"{}\" needs a value.";
+const VALUE_NOT_ALLOWED: &str =
+    "\"{} {}\" isn't allowed. {} extra arguments accept only \"{} {}<level>\".";
+
 /// The extra arguments of `agent`: only those that choose a model, an effort or one more directory, so that nothing of
 /// the permissions, the prompt or the configuration can be changed by them.
 fn extra_arguments(agent: &str, text: &str) -> Result<Vec<String>, String> {
@@ -167,25 +175,31 @@ fn extra_arguments(agent: &str, text: &str) -> Result<Vec<String>, String> {
     } else {
         &[("--model", None), ("--effort", None), ("--add-dir", None)]
     };
+    let program = if agent == "codex" { "Codex" } else { "Claude" };
+    let names: Vec<&str> = allowed.iter().map(|(name, _)| *name).collect();
+    let names = names.join(", ");
     let mut rest = words.iter();
     while let Some(word) = rest.next() {
+        if word == "--" {
+            return Err(tr(TERMINATOR).to_owned());
+        }
+        if !word.starts_with('-') {
+            return Err(trf(NOT_AN_OPTION, &[word, program, &names]));
+        }
         let (option, joined) = match word.split_once('=') {
             Some((option, value)) if option.starts_with("--") => (option, Some(value)),
             _ => (word.as_str(), None),
         };
         let found = allowed.iter().find(|(name, _)| *name == option);
-        let (_, prefix) = found.ok_or_else(|| {
-            let names: Vec<&str> = allowed.iter().map(|(name, _)| *name).collect();
-            trf(
-                "“{}” isn't allowed in extra arguments. Allowed: {}.",
-                &[option, &names.join(", ")],
-            )
-        })?;
+        let (_, prefix) = found.ok_or_else(|| trf(NOT_ALLOWED, &[option, program, &names]))?;
         let value = joined.or_else(|| rest.next().map(String::as_str));
         let value = value.filter(|value| !value.is_empty() && !value.starts_with('-'));
-        let fits = value.is_some_and(|value| prefix.is_none_or(|p| value.starts_with(p)));
-        if !fits {
-            return Err(trf("“{}” needs a value.", &[option]));
+        let value = value.ok_or_else(|| trf(MISSING_VALUE, &[option]))?;
+        if let Some(prefix) = prefix.filter(|prefix| !value.starts_with(prefix)) {
+            return Err(trf(
+                VALUE_NOT_ALLOWED,
+                &[option, value, program, option, prefix],
+            ));
         }
     }
     Ok(words)

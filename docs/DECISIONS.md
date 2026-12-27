@@ -2074,8 +2074,8 @@ Not built from Orca: pictures kept by Git LFS, search and forms in a PDF, and pa
 
 ## The runs of an automation (#494)
 
-"Runs" on the page of the automations lists the runs of one, the newest first, and a run opens to what it printed, as
-in Orca. The newest 100 runs of each are kept, and of each the last 2,000 lines of its terminal in at most 256 KiB, in
+"Runs" on the page of the automations lists the runs of one, the newest first, and a run opens to its output, as in
+Orca: the last answer of its agent, or what its terminal printed where there is none. The newest 100 runs of each are kept, and of each the last 2,000 lines of its terminal in at most 256 KiB, in
 files the user alone can read. Removing an automation removes them.
 
 - The daemon keeps what the terminal of a run shows, every 20 seconds, until its agent says it is done or the terminal
@@ -2087,11 +2087,14 @@ A run that is over keeps the last message of its agent (from its hook, at most 4
 tokens and the estimated cost of the session that the agent named, with those of its subagents, since the run began.
 There is none when the agent names no session or its transcript is not found, and no cost when a model has no price.
 "Rerun" runs the automation again with what that run was given (the event is in it) and, as in Orca, a word on the
-time it was for; a slash command gets no word. "All runs" lists the runs of all automations with how many succeeded
-and failed in a day and in a week. The workspace is shown as its directory; there is no button to go there.
+time it was for; a slash command gets no word. "All runs" lists the runs of all automations with Orca's search and
+status filter and how many succeeded and failed in a day and in a week, and "Older run" and "Newer run" lead from one to
+the next. The workspace is shown as its directory; there is no button to go there.
 
-The page itself has Orca's search, its filters by status, last run and agent, and the menu of a row. Deleting asks
-first, and can be told not to ask, as on the page of a bot; cancelling a wait is always asked.
+The page itself has Orca's search, its filters by status, last run and agent, its order by name and by last run, the
+menu of a row in Orca's order, and its templates where there is nothing yet. A wait of a bot is listed with its bot
+only. A run that was missed is made up for within 12 hours unless another time is said. Deleting asks first, says that
+the run history goes, and can be told not to ask, as on the page of a bot; cancelling a wait is always asked.
 
 ## The Checks panel (#495)
 
@@ -3641,12 +3644,14 @@ workspaces is where it goes.
 
 ## Automations: the editor of the page (#643, #659)
 
-An automation is made with "New automation" on the page, or changed with "Edit" in the menu of its row, in place of the
-list. It has Orca's four templates, its cadences, time limits and grace, and "Fresh" or "Reuse" and "Worktree" or "New
-run". Closing it asks before what was changed is lost, and a template asks before it replaces a prompt that was
-written. The agents offered are Claude Code and Codex. An automation that an event starts keeps its event, and who may
-start it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the worktrees of
-the listed projects.
+An automation is made with "New Automation" on the page, or changed with "Edit" in the menu of its row, in place of the
+list, with the defaults, words and choices of Orca: weekdays at 9:00, the agent of new workspaces, 12 hours of grace, a
+fresh session, the chosen worktree, and the setup of the project only where the project runs it without asking. A new
+schedule is read by the clock of this computer; a changed one keeps its zone, which only the command line sets. Closing
+it asks before what was changed is lost, and a template asks before it replaces what was written. The agents offered are
+Claude Code and Codex, which are all that automations can run. An automation that an event starts keeps its event, and
+who may start it: those are chosen on the page of its bot. A wait is not changed. The place is chosen among the
+worktrees of the listed projects.
 
 ## The actions of the activity list (#643)
 

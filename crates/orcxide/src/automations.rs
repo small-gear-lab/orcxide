@@ -29,7 +29,7 @@ use crate::github::{Event, Trigger};
 use crate::webhook::{self, Signature, Where};
 
 /// How late a run may start unless said otherwise, in minutes.
-pub const GRACE: u32 = 60;
+pub const GRACE: u32 = 720;
 
 /// The times at which something is due, as the five fields of cron: minute, hour, day of the month, month and day
 /// of the week. Each is `*`, a number, `a-b`, any of these with `/step`, or a list of them with commas.

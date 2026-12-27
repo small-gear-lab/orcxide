@@ -90,15 +90,26 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     click("automation-past-run-0", cx);
     assert!(cx.debug_bounds("run-output").is_none());
     click("run-back", cx);
+    // The answer of the agent is its output; what its terminal printed is shown where there is none.
     click("automation-past-run-1", cx);
-    assert!(cx.debug_bounds("run-output").is_some());
     assert!(cx.debug_bounds("run-answer").is_some());
+    assert!(cx.debug_bounds("run-output").is_none());
     assert!(cx.debug_bounds("run-again").is_some());
     click("run-back", cx);
     click("runs-back", cx);
     assert!(cx.debug_bounds("automation-runs-0").is_some());
-    // The runs of all of them, newest first.
+    // The runs of all of them, newest first, narrowed by how they went; one leads to the next.
     click("all-runs", cx);
+    click("runs-failed", cx);
+    assert!(cx.debug_bounds("automation-past-run-0").is_some());
+    assert!(cx.debug_bounds("automation-past-run-1").is_none());
+    click("runs-all", cx);
+    click("automation-past-run-0", cx);
+    click("older-run", cx);
+    assert!(cx.debug_bounds("run-answer").is_some());
+    click("newer-run", cx);
+    assert!(cx.debug_bounds("run-answer").is_none());
+    click("run-back", cx);
     click("automation-past-run-1", cx);
     assert!(cx.debug_bounds("run-answer").is_some());
     click("run-back", cx);
@@ -171,7 +182,7 @@ fn an_automation_is_filtered_paused_and_deleted_only_when_confirmed(cx: &mut Tes
     let ask = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             view.update(cx, |this, cx| {
-                this.ask_listed_deletion("weekly".to_owned(), false, window, cx);
+                this.ask_listed_deletion("weekly".to_owned(), window, cx);
             });
         });
         cx.run_until_parked();

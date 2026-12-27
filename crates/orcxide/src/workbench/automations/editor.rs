@@ -4,6 +4,12 @@
 //   src/renderer/src/components/automations/authoring/AutomationEditorSettingsSidebar.tsx
 //   src/renderer/src/components/automations/authoring/automation-draft-model.ts
 //   src/renderer/src/components/automations/authoring/automation-templates.ts
+//   src/renderer/src/components/automations/authoring/AutomationDraftDecision.tsx
+//   src/renderer/src/components/automations/authoring/AutomationPrecheckFields.tsx
+//   src/renderer/src/components/automations/authoring/AutomationMissedRunGraceField.tsx
+//   src/renderer/src/components/automations/authoring/AutomationSessionField.tsx
+//   src/renderer/src/components/automations/authoring/AutomationWorkspaceField.tsx
+//   src/renderer/src/components/automations/authoring/AutomationSetupDecisionField.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! An automation is made or changed in the place of the list of them.
@@ -18,9 +24,10 @@ use super::super::Workbench;
 use super::super::bot_automations::{Cadence, WEEKDAYS, cron, said_by};
 use super::super::confirm::{Choice, Confirmation, Line};
 use super::super::dialog::button;
+use super::super::setup_choice::usual;
 use crate::automations::{Automation, PRECHECK_TIMEOUT};
 use crate::cli::automation::{add, rewrite};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 struct Template {
     label: &'static str,
@@ -71,7 +78,7 @@ const TIMEOUTS: [(u32, &str); 5] = [
 ];
 const GRACES: [(u32, &str); 7] = [
     (0, "No grace"),
-    (30, "30 min"),
+    (30, "30 minutes"),
     (60, "1 hour"),
     (180, "3 hours"),
     (720, "12 hours"),
@@ -89,8 +96,13 @@ const BASE: usize = 5;
 const MODEL: usize = 6;
 const EFFORT: usize = 7;
 const ARGUMENTS: usize = 8;
-const ZONE: usize = 9;
-const FIELDS: usize = 10;
+const FIELDS: usize = 9;
+
+/// What the fields that need explaining say of themselves, in Orca's words.
+const GRACE_HELP: &str = "If orcxide or the execution host was unavailable at the scheduled time, orcxide runs one missed occurrence when it becomes available within this window. Older missed runs are skipped.";
+const SESSION_HELP: &str = "Reuse sends future runs to the previous live automation session. If that session is gone, orcxide starts a fresh one.";
+const WORKSPACE_HELP: &str = "Worktree runs in the selected workspace. New run creates a fresh workspace from the selected branch each time.";
+const SETUP_HELP: &str = "When this automation creates a workspace, prepare it the same way creating a worktree by hand does — run the project's setup and open its terminal tabs.";
 
 /// What is chosen rather than typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +125,8 @@ pub(super) struct Form {
     fields: [Entity<InputState>; FIELDS],
     prompt: Entity<TextareaState>,
     chosen: Chosen,
+    /// Whether the setup was chosen by hand, and no longer follows the policy of the project.
+    setup_chosen: bool,
     /// What it said when it was opened, to know whether closing it loses anything.
     opened: (Vec<String>, Chosen),
     problem: Option<String>,
@@ -147,6 +161,15 @@ fn field(form: &Form, at: usize) -> Div {
         .w_64()
         .debug_selector(move || format!("automation-field-{at}"))
         .child(Input::new(&form.fields[at]).small())
+}
+
+/// A line that explains the one above it.
+fn help(text: &'static str, cx: &App) -> Div {
+    div()
+        .pl_40()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(tr(text))
 }
 
 /// The choice of one of two.
@@ -185,12 +208,10 @@ impl Workbench {
         } else {
             String::new()
         };
-        let zone = jiff::tz::TimeZone::system();
-        let zone = zone.iana_name().unwrap_or_default().to_owned();
         let values: [(String, String); FIELDS] = [
             (
                 text(was.as_ref().map(|a| &a.name)),
-                tr("Automation name").to_owned(),
+                tr("Weekday repo audit").to_owned(),
             ),
             (time, "HH:MM".to_owned()),
             (minute, "0–59".to_owned()),
@@ -212,7 +233,6 @@ impl Workbench {
                 text(options.arguments.as_ref()),
                 "--add-dir ../shared".to_owned(),
             ),
-            (text(options.timezone.as_ref()), zone),
         ];
         let fields = values.map(|(value, placeholder)| {
             let input = Self::enter_input(Self::save_automation, window, cx);
@@ -225,7 +245,9 @@ impl Workbench {
         let prompt = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(4, 12)
-                .placeholder(tr("What should it do?"))
+                .placeholder(tr(
+                    "Run the weekly dependency audit and summarize risky changes.",
+                ))
         });
         if let Some(was) = &was {
             let said = was.prompt.clone();
@@ -233,9 +255,14 @@ impl Workbench {
         }
         fields[NAME].update(cx, |input, cx| input.focus(window, cx));
         let chosen = Chosen {
-            agent: was
-                .as_ref()
-                .map_or_else(|| "claude".to_owned(), |a| a.agent.clone()),
+            agent: was.as_ref().map_or_else(
+                // The agent of new workspaces, when automations can run it.
+                || match self.agents.default.as_str() {
+                    "codex" => "codex".to_owned(),
+                    _ => "claude".to_owned(),
+                },
+                |a| a.agent.clone(),
+            ),
             directory: was.as_ref().map_or_else(
                 || {
                     self.sidebar_directories()
@@ -252,18 +279,34 @@ impl Workbench {
             grace: was.as_ref().map_or(720, |a| a.grace_minutes),
             timeout: options.precheck_seconds(),
         };
+        let mut chosen = chosen;
+        if was.is_none() {
+            chosen.setup = self.setup_by_policy(chosen.directory.as_deref());
+        }
         let chosen_at_first = chosen.clone();
+        let edits = was.is_some();
         let mut form = Form {
             was,
             fields,
             prompt,
             chosen,
+            setup_chosen: edits,
             opened: (Vec::new(), chosen_at_first),
             problem: None,
         };
         form.opened = form.said(cx);
         self.automations.form = Some(form);
         cx.notify();
+    }
+
+    /// Whether the project of `directory` runs its setup in new workspaces without being asked.
+    fn setup_by_policy(&self, directory: Option<&Path>) -> bool {
+        let project = directory.and_then(|directory| {
+            let mut projects = self.sidebar.projects.iter();
+            projects.find(|p| p.worktrees.iter().any(|w| w.path == directory))
+        });
+        project
+            .is_some_and(|project| usual(self.setup_policy(&project.repository.path)) == Some(true))
     }
 
     /// The workspaces of the projects, where an automation can run.
@@ -295,15 +338,20 @@ impl Workbench {
             self.drop_editor(window, cx);
             return;
         }
-        let lines = vec![Line::Warning(
-            tr("What you changed in this automation is lost.").to_owned(),
-        )];
+        let name = form.fields[NAME].read(cx).value().trim().to_owned();
+        let lost = if name.is_empty() {
+            tr("Closing the editor will delete this draft.").to_owned()
+        } else {
+            trf("Changes to “{}” will be lost.", &[&name])
+        };
         let discard = Choice::new("discard-automation", "Discard", true, |this, window, cx| {
             this.drop_editor(window, cx);
         });
         let ticket = self.next_id();
-        let title = tr("Discard changes?").to_owned();
-        let confirmation = Confirmation::new(title, lines, vec![discard], ticket, cx);
+        let title = tr("Discard unsaved changes?").to_owned();
+        let lines = vec![Line::Warning(lost)];
+        let confirmation =
+            Confirmation::new(title, lines, vec![discard], ticket, cx).cancel_named("Keep editing");
         self.ask_confirmation(confirmation, window, cx);
     }
 
@@ -313,32 +361,64 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Fill the editor from a template; a prompt that was written is replaced only when that is confirmed.
+    /// Fill the editor from a template; what was written is replaced only when that is confirmed.
     fn use_automation_template(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(form) = &self.automations.form else {
             return;
         };
-        let written = form.prompt.read(cx).value().trim().to_owned();
-        let own = !written.is_empty() && !TEMPLATES.iter().any(|t| tr(t.prompt) == written);
-        if !own {
+        let typed = |text: &str| !text.trim().is_empty();
+        let written = typed(&form.fields[NAME].read(cx).value())
+            || typed(&form.prompt.read(cx).value())
+            || form.said(cx) != form.opened;
+        if !written {
             self.fill_template(at, window, cx);
             return;
         }
-        let lines = vec![Line::Warning(
-            tr("The prompt you wrote is replaced.").to_owned(),
-        )];
+        let template = &TEMPLATES[at];
+        let lines = vec![
+            Line::Warning(
+                tr("This replaces the automation’s name, prompt, schedule and grace period.")
+                    .to_owned(),
+            ),
+            Line::Text(tr(template.name).to_owned()),
+            Line::Text(tr(template.prompt).to_owned()),
+        ];
         let replace = Choice::new(
             "replace-prompt",
             "Use template",
-            true,
+            false,
             move |this, window, cx| {
                 this.fill_template(at, window, cx);
             },
         );
         let ticket = self.next_id();
-        let title = tr("Use template").to_owned();
-        let confirmation = Confirmation::new(title, lines, vec![replace], ticket, cx);
+        let title = tr("Replace this draft?").to_owned();
+        let confirmation =
+            Confirmation::new(title, lines, vec![replace], ticket, cx).cancel_named("Keep editing");
         self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// Open the editor for a new automation with a template in it.
+    fn new_from_template(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit_automation(None, window, cx);
+        self.fill_template(at, window, cx);
+    }
+
+    /// The templates that are offered where there is no automation yet.
+    pub(super) fn template_offer(cx: &Context<Self>) -> Div {
+        let templates = TEMPLATES.iter().enumerate().map(|(at, template)| {
+            chip(("offer", at), tr(template.label).to_owned(), false, cx).on_click(
+                cx.listener(move |this, _, window, cx| this.new_from_template(at, window, cx)),
+            )
+        });
+        div()
+            .flex()
+            .flex_none()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(tr("Start from a template"))
+            .children(templates)
     }
 
     fn fill_template(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -350,17 +430,12 @@ impl Workbench {
         form.chosen.cadence = cadence;
         form.chosen.day = day;
         form.chosen.grace = template.grace;
-        let mut set = |field: usize, value: String| {
+        for (field, value) in [
+            (NAME, tr(template.name).to_owned()),
+            (TIME, time),
+            (MINUTE, minute),
+        ] {
             form.fields[field].update(cx, |input, cx| input.set_value(value, window, cx));
-        };
-        set(TIME, time);
-        set(MINUTE, minute);
-        let name = form.fields[NAME].read(cx).value().to_string();
-        // A name of one's own stays.
-        if name.is_empty() || TEMPLATES.iter().any(|t| tr(t.name) == name) {
-            form.fields[NAME].update(cx, |input, cx| {
-                input.set_value(tr(template.name), window, cx);
-            });
         }
         form.prompt.update(cx, |input, cx| {
             input.set_value(tr(template.prompt), window, cx);
@@ -398,7 +473,10 @@ impl Workbench {
             return Err(tr("Give it a name.").to_owned());
         }
         // It is an argument of the agent: with a `-` in front it would be taken for an option.
-        if prompt.is_empty() || prompt.starts_with('-') {
+        if prompt.is_empty() {
+            return Err(tr("Enter what it should do.").to_owned());
+        }
+        if prompt.starts_with('-') {
             return Err(tr("Write a prompt that does not start with a dash.").to_owned());
         }
         let directory = chosen.directory.as_ref();
@@ -439,9 +517,7 @@ impl Workbench {
         }
         if chosen.new_workspace {
             words.extend(["--workspace-mode", "new_per_run"]);
-            if chosen.setup {
-                words.extend(["--setup", "run"]);
-            }
+            words.extend(["--setup", if chosen.setup { "run" } else { "skip" }]);
         }
         let typed = [
             ("--precheck", value(PRECHECK)),
@@ -449,12 +525,19 @@ impl Workbench {
             ("--model", value(MODEL)),
             ("--effort", value(EFFORT)),
             ("--extra-agent-args", value(ARGUMENTS)),
-            ("--timezone", value(ZONE)),
         ];
         for (option, value) in &typed {
             if !value.is_empty() && (chosen.new_workspace || *option != "--base-branch") {
                 words.extend([option, value.as_str()]);
             }
+        }
+        // A new schedule is read by the clock of this computer as it is now; a changed one keeps its own.
+        let zone = was.map_or_else(
+            || jiff::tz::TimeZone::system().iana_name().map(str::to_owned),
+            |was| was.options.timezone.clone(),
+        );
+        if let Some(zone) = &zone {
+            words.extend(["--timezone", zone]);
         }
         if chosen.timeout != PRECHECK_TIMEOUT {
             words.extend(["--precheck-timeout", &timeout]);
@@ -494,8 +577,9 @@ impl Workbench {
             .gap_2()
             .max_w(px(900.))
             .child(div().font_weight(FontWeight::BOLD).child(tr(heading)))
-            .child(row("Start from a template", cx).children(templates))
+            .child(row("Use template", cx).children(templates))
             .child(row("Automation name", cx).child(field(form, NAME)))
+            .child(row("Prompt", cx))
             .child(
                 div()
                     .debug_selector(|| "automation-prompt".to_owned())
@@ -534,12 +618,26 @@ impl Workbench {
             let on = chosen.directory.as_ref() == Some(&path);
             chip(("form-place", at), label, on, cx).on_click(cx.listener(move |this, _, _, cx| {
                 let path = path.clone();
-                this.choose_in_editor(|c| c.directory = Some(path), cx);
+                let setup = this.setup_by_policy(Some(&path));
+                let follows = this
+                    .automations
+                    .form
+                    .as_ref()
+                    .is_some_and(|f| !f.setup_chosen);
+                this.choose_in_editor(
+                    |c| {
+                        c.directory = Some(path);
+                        if follows {
+                            c.setup = setup;
+                        }
+                    },
+                    cx,
+                );
             }))
         });
         [
             row("Agent", cx).children(agents),
-            row("Runs in", cx).children(places),
+            row("Project", cx).children(places),
         ]
     }
 
@@ -605,10 +703,10 @@ impl Workbench {
             });
         let schedule = timed.then(|| row("Schedule", cx).children(cadences).child(when));
         let rest = [
-            row("Time zone", cx).child(field(form, ZONE)),
             row("Precheck", cx).child(field(form, PRECHECK)),
-            row("Precheck timeout", cx).children(timeouts),
-            row("Missed run grace", cx).children(graces),
+            row("Timeout", cx).children(timeouts),
+            row("Grace", cx).children(graces),
+            help(GRACE_HELP, cx),
         ];
         schedule.into_iter().chain(rest).collect()
     }
@@ -633,7 +731,9 @@ impl Workbench {
         );
         let mut rows = vec![
             row("Session", cx).children(session),
-            row("Workspace mode", cx).children(mode),
+            help(SESSION_HELP, cx),
+            row("Workspace", cx).children(mode),
+            help(WORKSPACE_HELP, cx),
         ];
         if chosen.new_workspace {
             let each = chip(
@@ -643,10 +743,14 @@ impl Workbench {
                 cx,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(form) = &mut this.automations.form {
+                    form.setup_chosen = true;
+                }
                 this.choose_in_editor(|c| c.setup = !setup, cx);
             }));
             rows.push(row("Base branch", cx).child(field(form, BASE)));
-            rows.push(row("Setup", cx).child(each));
+            rows.push(row("Advanced", cx).child(each));
+            rows.push(help(SETUP_HELP, cx));
         }
         rows.extend([
             row("Model", cx).child(field(form, MODEL)),
@@ -665,6 +769,7 @@ impl Workbench {
         div()
             .flex()
             .gap_1()
+            .items_center()
             .child(
                 button("cancel-automation", tr("Cancel"), false, cx)
                     .debug_selector(|| "cancel-automation".to_owned())
@@ -674,6 +779,12 @@ impl Workbench {
                 button("save-automation", tr(save), true, cx)
                     .debug_selector(|| "save-automation".to_owned())
                     .on_click(cx.listener(|this, _, window, cx| this.save_automation(window, cx))),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Once saved, runs automatically until paused.")),
             )
     }
 }
