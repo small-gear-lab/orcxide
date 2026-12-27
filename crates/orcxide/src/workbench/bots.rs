@@ -125,6 +125,10 @@ pub(super) struct Roster {
     pub(super) looking: std::collections::BTreeSet<String>,
     /// The bot whose page is shown and what had been seen of its suggestions when it was opened.
     pub(super) seen: Option<(String, i64)>,
+    /// The latest steps of the looks, by folder.
+    pub(super) heard: HashMap<String, Vec<orcxide_core::LookStep>>,
+    /// The bot whose running look shows its steps.
+    pub(super) steps_of: Option<String>,
     /// When the looks left running by an earlier process were ended.
     pub(super) looks_closed: Option<i64>,
     /// What each bot proposes, by folder.
@@ -148,6 +152,8 @@ impl Default for Roster {
             looks: HashMap::new(),
             looking: std::collections::BTreeSet::new(),
             looks_closed: None,
+            heard: HashMap::new(),
+            steps_of: None,
             seen: None,
             unsent: None,
             offers: HashMap::new(),

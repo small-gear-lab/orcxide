@@ -4334,5 +4334,11 @@
   "First look: {}": "首次查看：{}",
   "The first look comes a few hours after your first conversation.": "首次查看将在你第一次对话几小时后进行。",
   "orcxide must be running on this computer.": "orcxide 必须在这台电脑上运行。",
-  "Looking…": "查看中…"
+  "Looking…": "查看中…",
+  "Running command {}": "正在运行命令 {}",
+  "Ran command {}": "运行了命令 {}",
+  "Reading {}": "正在读取 {}",
+  "Read {}": "读取了 {}",
+  "Searching {}": "正在搜索 {}",
+  "Searched {}": "搜索了 {}"
 }

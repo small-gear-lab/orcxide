@@ -4334,5 +4334,11 @@
   "First look: {}": "Primera búsqueda: {}",
   "The first look comes a few hours after your first conversation.": "La primera búsqueda llega unas horas después de tu primera conversación.",
   "orcxide must be running on this computer.": "orcxide debe estar en ejecución en este equipo.",
-  "Looking…": "Buscando…"
+  "Looking…": "Buscando…",
+  "Running command {}": "Ejecutando {}",
+  "Ran command {}": "Se ejecutó {}",
+  "Reading {}": "Leyendo {}",
+  "Read {}": "Se leyó {}",
+  "Searching {}": "Buscando {}",
+  "Searched {}": "Se buscó {}"
 }

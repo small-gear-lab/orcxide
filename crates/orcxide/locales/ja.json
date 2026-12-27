@@ -1,4 +1,10 @@
 {
+  "Running command {}": "コマンドを実行中: {}",
+  "Ran command {}": "コマンドを実行: {}",
+  "Reading {}": "{} を読み込み中",
+  "Read {}": "{} を読み込みました",
+  "Searching {}": "{} を検索中",
+  "Searched {}": "{} を検索しました",
   "Could not start a look. Try again.": "見回りを開始できませんでした。もう一度お試しください。",
   "{} new": "新着 {} 件",
   "{} new suggestion": "新しい提案 {} 件",

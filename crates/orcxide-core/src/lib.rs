@@ -124,7 +124,7 @@ pub use bot_look::{
     look_now, suggestion_link_label, suggestion_source,
 };
 pub use bot_look_policy::{look_command_refusal, look_tool_refusal};
-pub use bot_look_run::{CodexLook, run_claude_look, run_codex_look};
+pub use bot_look_run::{CodexLook, LookStep, run_claude_look, run_codex_look};
 pub use bot_memory::{
     Fact, MEMORY_LINES, add_memory_fact, edit_memory_fact, find_memory_fact, memory_fact_has_words,
     memory_facts, memory_line_count, memory_source_link, read_memory, replace_home_file,

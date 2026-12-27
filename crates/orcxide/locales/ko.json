@@ -4334,5 +4334,11 @@
   "First look: {}": "첫 둘러보기: {}",
   "The first look comes a few hours after your first conversation.": "첫 둘러보기는 첫 대화 몇 시간 후에 시작됩니다.",
   "orcxide must be running on this computer.": "이 컴퓨터에서 orcxide가 실행 중이어야 합니다.",
-  "Looking…": "둘러보는 중…"
+  "Looking…": "둘러보는 중…",
+  "Running command {}": "명령 실행 중: {}",
+  "Ran command {}": "명령 실행함: {}",
+  "Reading {}": "{} 읽는 중",
+  "Read {}": "{} 읽음",
+  "Searching {}": "{} 검색 중",
+  "Searched {}": "{} 검색함"
 }

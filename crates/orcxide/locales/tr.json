@@ -4334,5 +4334,11 @@
   "First look: {}": "İlk tarama: {}",
   "The first look comes a few hours after your first conversation.": "İlk tarama, ilk konuşmanızdan birkaç saat sonra yapılır.",
   "orcxide must be running on this computer.": "orcxide bu bilgisayarda çalışıyor olmalıdır.",
-  "Looking…": "Taranıyor…"
+  "Looking…": "Taranıyor…",
+  "Running command {}": "Komut çalıştırılıyor: {}",
+  "Ran command {}": "Komut çalıştırıldı: {}",
+  "Reading {}": "{} okunuyor",
+  "Read {}": "{} okundu",
+  "Searching {}": "{} aranıyor",
+  "Searched {}": "{} arandı"
 }

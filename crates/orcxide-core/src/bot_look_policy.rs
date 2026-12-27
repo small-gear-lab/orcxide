@@ -314,7 +314,7 @@ fn shlex_word(word: &str) -> Option<String> {
 
 /// The command that a shell wrapper of Codex runs, `/bin/bash -lc <command>`, to be checked whole. Only a bare
 /// shell name or a system path may come before it, or that could itself run something.
-fn unwrap_shell(command: &str) -> Option<String> {
+pub fn unwrap_shell(command: &str) -> Option<String> {
     let (shell, rest) = command.split_once([' ', '\t'])?;
     let shell = ["/usr/local/bin/", "/usr/bin/", "/bin/"]
         .iter()

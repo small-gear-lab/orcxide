@@ -28,7 +28,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
     AGENTS, Bot, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd, LookEvery,
-    LookNews, Suggestion, SuggestionSource, SuggestionStatus, find_command, look_now,
+    LookNews, LookStep, Suggestion, SuggestionSource, SuggestionStatus, find_command, look_now,
     model_arguments, run_claude_look, run_codex_look, suggestion_link_label, suggestion_source,
 };
 
@@ -41,6 +41,8 @@ use super::side::Side;
 use crate::i18n::{tr, trf};
 use crate::launch::command_of;
 
+/// The steps of a look that are shown; older ones scroll off.
+const STEPS_SHOWN: usize = 8;
 /// How long a look may take.
 const LIMIT: Duration = Duration::from_mins(10);
 /// Time lost by the clock of the run past this means the computer slept in it.
@@ -191,6 +193,41 @@ fn every_text(every: LookEvery, weekdays_only: bool) -> String {
     } else {
         said
     }
+}
+
+/// What runs a look to its end, telling of its steps.
+type Runner = Box<dyn FnOnce(&mut dyn FnMut(LookStep)) -> LookEnd + Send>;
+
+/// Add what `step` tells to the steps of a look.
+fn take_step(steps: &mut Vec<LookStep>, step: LookStep) {
+    if let Some(known) = steps.iter_mut().find(|known| known.id == step.id) {
+        known.worked = step.worked;
+    } else if !step.tool.is_empty() {
+        steps.push(step);
+        let excess = steps.len().saturating_sub(STEPS_SHOWN);
+        steps.drain(..excess);
+    }
+}
+
+/// A step in words, and its mark.
+fn step_words(step: &LookStep) -> (String, IconName) {
+    let running = step.worked.is_none();
+    let target = step.target.as_str();
+    let (words, icon) = match step.tool.as_str() {
+        "Bash" => {
+            let icon = if target.starts_with("gh ") {
+                IconName::Github
+            } else {
+                IconName::SquareTerminal
+            };
+            (("Running command {}", "Ran command {}"), icon)
+        }
+        "Read" => (("Reading {}", "Read {}"), IconName::File),
+        "Grep" | "Glob" => (("Searching {}", "Searched {}"), IconName::Search),
+        other => return (format!("{other} {target}"), IconName::Wrench),
+    };
+    let words = if running { words.0 } else { words.1 };
+    (trf(words, &[target]), icon)
 }
 
 /// The name of the agent as it is shown.
@@ -348,12 +385,27 @@ impl Workbench {
             return;
         };
         self.bots.looking.insert(bot.folder.clone());
+        self.bots.heard.remove(&bot.folder);
         cx.notify();
         let folder = bot.folder;
+        let (told, steps) = async_channel::unbounded();
+        let of = folder.clone();
+        cx.spawn(async move |this, cx| {
+            while let Ok(step) = steps.recv().await {
+                let taken = this.update(cx, |this, cx| {
+                    take_step(this.bots.heard.entry(of.clone()).or_default(), step);
+                    cx.notify();
+                });
+                if taken.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         let work = cx.background_spawn(async move {
             // The clock of the run stands still while the computer sleeps, that of the wall does not.
             let (wall, awake) = (SystemTime::now(), Instant::now());
-            let end = runner();
+            let end = runner(&mut |step| drop(told.send_blocking(step)));
             let wall = wall.elapsed().unwrap_or_default();
             let slept = wall.saturating_sub(awake.elapsed()) > SLEPT;
             if slept && end != LookEnd::Done {
@@ -404,12 +456,7 @@ impl Workbench {
     }
 
     /// What runs the look to its end, or nothing when its agent cannot be started.
-    fn look_runner(
-        &self,
-        bot: &Bot,
-        run: &str,
-        prompt: String,
-    ) -> Option<Box<dyn FnOnce() -> LookEnd + Send>> {
+    fn look_runner(&self, bot: &Bot, run: &str, prompt: String) -> Option<Runner> {
         let search = self.agent_path.clone().or_else(|| std::env::var_os("PATH"));
         let search = search.unwrap_or_default();
         let preamble = self.bots.shown().and_then(|store| {
@@ -449,10 +496,14 @@ impl Workbench {
                 preamble: std::fs::read_to_string(preamble).ok()?,
                 prompt,
             };
-            Some(Box::new(move || run_codex_look(command, &look, LIMIT)))
+            Some(Box::new(move |step| {
+                run_codex_look(command, &look, LIMIT, step)
+            }))
         } else {
             command.args(arguments(bot, &preamble, &orcxide));
-            Some(Box::new(move || run_claude_look(command, prompt, LIMIT)))
+            Some(Box::new(move |step| {
+                run_claude_look(command, prompt, LIMIT, step)
+            }))
         }
     }
 
@@ -569,8 +620,15 @@ impl Workbench {
     fn header_look_button(look: &Look, looking: bool, cx: &Context<Self>) -> AnyElement {
         if looking {
             return div()
+                .id("looking")
                 .debug_selector(|| "looking".to_owned())
+                .cursor_pointer()
                 .child(Spinner::new().xsmall())
+                .tooltip(|window, cx| Tooltip::new(tr("Looking around")).build(window, cx))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.toggle_steps(cx);
+                }))
                 .into_any_element();
         }
         let ended = look.runs.iter().rev().find_map(|run| run.ended);
@@ -663,6 +721,9 @@ impl Workbench {
                 };
                 this.change_look(&folder, fold, cx);
             }));
+        let steps = (open && looking && self.bots.steps_of.as_deref() == Some(&bot.folder))
+            .then(|| self.look_steps(&bot.folder, cx))
+            .flatten();
         let rows = open.then(|| {
             found
                 .into_iter()
@@ -675,7 +736,64 @@ impl Workbench {
                 .flex_col()
                 .gap_0p5()
                 .child(head)
+                .children(steps)
                 .children(rows.into_iter().flatten()),
+        )
+    }
+
+    /// Show or hide the steps of the running look; showing them unfolds the section.
+    fn toggle_steps(&mut self, cx: &mut Context<Self>) {
+        let Some(folder) = self.bot_here().map(|bot| bot.folder.clone()) else {
+            return;
+        };
+        let closed = self.bots.looks.get(&folder).is_some_and(|look| look.folded);
+        let shown = !closed && self.bots.steps_of.as_deref() == Some(&folder);
+        self.bots.steps_of = (!shown).then(|| folder.clone());
+        if closed {
+            let unfold = |look: &mut Look| {
+                look.folded = false;
+                Ok(())
+            };
+            self.change_look(&folder, unfold, cx);
+        }
+        cx.notify();
+    }
+
+    /// The latest steps of the running look.
+    fn look_steps(&self, folder: &str, cx: &Context<Self>) -> Option<Div> {
+        let steps = self.bots.heard.get(folder).filter(|s| !s.is_empty())?;
+        let theme = cx.theme();
+        let (muted, text) = (theme.muted_foreground, theme.foreground);
+        let rows = steps.iter().map(|step| {
+            let (words, icon) = step_words(step);
+            let end = match step.worked {
+                None => Spinner::new().xsmall().into_any_element(),
+                Some(true) => Icon::new(IconName::Check).size_3().into_any_element(),
+                Some(false) => Icon::new(IconName::Close).size_3().into_any_element(),
+            };
+            div()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .text_xs()
+                .text_color(if step.worked.is_none() { text } else { muted })
+                .child(Icon::new(icon).size_3p5())
+                .child(div().flex_1().min_w_0().truncate().child(words))
+                .child(end)
+        });
+        Some(
+            div()
+                .debug_selector(|| "look-steps".to_owned())
+                .mx_2()
+                .mb_1p5()
+                .pl_2p5()
+                .py_0p5()
+                .border_l_1()
+                .border_color(theme.border)
+                .flex()
+                .flex_col()
+                .gap_1()
+                .children(rows),
         )
     }
 

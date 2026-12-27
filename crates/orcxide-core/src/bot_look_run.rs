@@ -5,6 +5,7 @@
 //   src/main/codex/structured/launch/codex-structured-launch-resolution.ts
 //   src/shared/agent-launch/permissions/codex-permission-policy.ts
 //   src/main/claude/structured/journal/claude-usage-limits.ts
+//   src/shared/bots/look-around/bot-look-steps.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Running a look to its end, and saying whether a usage limit ended it. Codex is spoken to as an app server: the
@@ -22,7 +23,72 @@ use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Map, Value, json};
 
 use crate::bot_look::LookEnd;
-use crate::bot_look_policy::look_command_refusal;
+use crate::bot_look_policy::{look_command_refusal, unwrap_shell};
+use crate::redaction::redact_secrets;
+
+/// A tool call of a look, as far as it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookStep {
+    /// Tells the call from the others: what its end names it by.
+    pub id: String,
+    /// The name of the tool, `Bash` for a command; empty in what only says how a call ended.
+    pub tool: String,
+    /// The command, the file or what is searched for, on one line.
+    pub target: String,
+    /// Nothing while it runs, else whether it worked.
+    pub worked: Option<bool>,
+}
+
+/// The first line of `text`, without what looks like a secret.
+fn one_line(text: &str) -> String {
+    let line = text.lines().next().unwrap_or_default();
+    redact_secrets(line).chars().take(200).collect()
+}
+
+/// The steps that an event of Claude tells of.
+fn claude_steps(event: &Value, step: &mut dyn FnMut(LookStep)) {
+    let blocks = event["message"]["content"].as_array().into_iter().flatten();
+    for block in blocks {
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+        match block["type"].as_str() {
+            Some("tool_use") => {
+                let input = &block["input"];
+                let target = ["command", "file_path", "pattern", "path"]
+                    .iter()
+                    .find_map(|name| input[name].as_str())
+                    .unwrap_or_default();
+                step(LookStep {
+                    id: text(&block["id"]),
+                    tool: text(&block["name"]),
+                    target: one_line(target),
+                    worked: None,
+                });
+            }
+            Some("tool_result") => step(LookStep {
+                id: text(&block["tool_use_id"]),
+                tool: String::new(),
+                target: String::new(),
+                worked: Some(block["is_error"] != true),
+            }),
+            _ => {}
+        }
+    }
+}
+
+/// The step that an item of Codex is, when it is a command.
+fn codex_step(item: &Value, ended: bool) -> Option<LookStep> {
+    if item["type"] != "commandExecution" {
+        return None;
+    }
+    let command = item["command"].as_str().unwrap_or_default();
+    let inner = unwrap_shell(command);
+    Some(LookStep {
+        id: item["id"].as_str()?.to_owned(),
+        tool: "Bash".to_owned(),
+        target: one_line(inner.as_deref().unwrap_or(command)),
+        worked: ended.then(|| item["status"] == "completed"),
+    })
+}
 
 /// What a look of Codex is given.
 #[derive(Debug, Clone)]
@@ -145,6 +211,8 @@ struct Talk<'a, W> {
     asked: bool,
     /// When the used up limit resets, as the server last said.
     resets: Option<i64>,
+    /// What hears of each command.
+    step: &'a mut dyn FnMut(LookStep),
 }
 
 impl<W: Write> Talk<'_, W> {
@@ -235,6 +303,12 @@ impl<W: Write> Talk<'_, W> {
                         LookEnd::Failed
                     });
                 }
+                Some(method @ ("item/started" | "item/completed")) => {
+                    let ended = method == "item/completed";
+                    if let Some(found) = codex_step(&message["params"]["item"], ended) {
+                        (self.step)(found);
+                    }
+                }
                 Some("account/rateLimits/updated") => {
                     self.resets = used_up(&message["params"]["rateLimits"]);
                 }
@@ -252,7 +326,12 @@ impl<W: Write> Talk<'_, W> {
 
 /// Run a look with `codex`, the program with what goes before its arguments, for at most `limit`.
 #[must_use]
-pub fn run_codex_look(mut codex: Command, look: &CodexLook, limit: Duration) -> LookEnd {
+pub fn run_codex_look(
+    mut codex: Command,
+    look: &CodexLook,
+    limit: Duration,
+    step: &mut dyn FnMut(LookStep),
+) -> LookEnd {
     let deadline = Instant::now() + limit;
     let started = codex
         .args(["-c", "features.plugins=false", "app-server"])
@@ -273,6 +352,7 @@ pub fn run_codex_look(mut codex: Command, look: &CodexLook, limit: Duration) -> 
         input,
         asked: false,
         resets: None,
+        step,
     };
     let end = talk.begin().and_then(|()| talk.hear(&lines, deadline));
     end.unwrap_or(if talk.asked {
@@ -333,7 +413,12 @@ impl ClaudeLimit {
 /// Run a look with `claude`, told to print its events as `stream-json`, with `prompt` as its input, for at most
 /// `limit`.
 #[must_use]
-pub fn run_claude_look(mut claude: Command, prompt: String, limit: Duration) -> LookEnd {
+pub fn run_claude_look(
+    mut claude: Command,
+    prompt: String,
+    limit: Duration,
+    step: &mut dyn FnMut(LookStep),
+) -> LookEnd {
     let deadline = Instant::now() + limit;
     let started = claude
         .process_group(0)
@@ -358,6 +443,7 @@ pub fn run_claude_look(mut claude: Command, prompt: String, limit: Duration) -> 
             Ok(line) => {
                 let event: Value = serde_json::from_str(line.trim()).unwrap_or_default();
                 limited.hear(&event);
+                claude_steps(&event, step);
                 if event["type"] == "result" {
                     return limited.end(event["is_error"] != true);
                 }
@@ -409,7 +495,7 @@ sleep 30
             preamble: "You are Scout.".to_owned(),
             prompt: "Look around".to_owned(),
         };
-        let end = run_codex_look(command, &ask, limit);
+        let end = run_codex_look(command, &ask, limit, &mut |_| {});
         let told = fs::read_to_string(root.join("told")).unwrap_or_default();
         let _ = fs::remove_dir_all(&root);
         (end, told)
@@ -458,7 +544,7 @@ echo '{"method":"turn/completed","params":{"turn":{"status":"failed","error":{"c
         let claude = |script: &str| {
             let mut command = Command::new("sh");
             command.args(["-c", script]);
-            run_claude_look(command, "Look around".to_owned(), long)
+            run_claude_look(command, "Look around".to_owned(), long, &mut |_| {})
         };
         let rejected = r#"cat >/dev/null
 echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":900}}'
@@ -473,8 +559,34 @@ exit 1"#;
         slow.args(["-c", "sleep 30"]);
         let short = Duration::from_millis(200);
         assert_eq!(
-            run_claude_look(slow, String::new(), short),
+            run_claude_look(slow, String::new(), short, &mut |_| {}),
             LookEnd::TimedOut
+        );
+    }
+
+    #[test]
+    fn the_steps_of_a_look_are_told() {
+        let script = r#"
+printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Bash","input":{"command":"gh pr list\nx"}}]}}'
+printf '%s\n' '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"a","is_error":true}]}}'"#;
+        let mut command = Command::new("sh");
+        command.args(["-c", script]);
+        let mut steps = Vec::new();
+        let long = Duration::from_secs(20);
+        let end = run_claude_look(command, String::new(), long, &mut |step| steps.push(step));
+        assert_eq!(end, LookEnd::Done);
+        assert_eq!(steps.len(), 2, "{steps:?}");
+        assert_eq!(
+            (steps[0].tool.as_str(), steps[0].target.as_str()),
+            ("Bash", "gh pr list")
+        );
+        assert_eq!(steps[1].worked, Some(false));
+        let item = serde_json::json!({"type": "commandExecution", "id": "c", "status": "completed",
+            "command": "/bin/bash -lc 'git status'"});
+        let step = super::codex_step(&item, true).expect("a step");
+        assert_eq!(
+            (step.target.as_str(), step.worked),
+            ("git status", Some(true))
         );
     }
 

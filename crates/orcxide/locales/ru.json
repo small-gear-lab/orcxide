@@ -4334,5 +4334,11 @@
   "First look: {}": "Первый обзор: {}",
   "The first look comes a few hours after your first conversation.": "Первый обзор пройдёт через несколько часов после первого разговора.",
   "orcxide must be running on this computer.": "orcxide должен быть запущен на этом компьютере.",
-  "Looking…": "Обзор…"
+  "Looking…": "Обзор…",
+  "Running command {}": "Выполняется команда: {}",
+  "Ran command {}": "Выполнена команда: {}",
+  "Reading {}": "Чтение: {}",
+  "Read {}": "Прочитано: {}",
+  "Searching {}": "Поиск: {}",
+  "Searched {}": "Найдено: {}"
 }
