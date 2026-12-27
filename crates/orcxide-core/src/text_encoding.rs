@@ -2,6 +2,7 @@
 // (https://github.com/stablyai/orca), commit 482c3f7633df:
 //   src/shared/git/diff/git-diff-encoding.ts
 //   src/main/git/source-control/diffs/git-diff-text-encoding.ts
+//   src/main/git/source-control/diffs/legacy-single-byte-codepages.ts (in `text_encoding/code_pages.rs`)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 //! Text in other encodings than UTF-8.
 //!
@@ -14,21 +15,21 @@ use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::Encoding;
 use similar::{Algorithm, DiffTag, capture_diff_slices};
 
-/// The encodings that can be chosen, by the names Orca gives them, with what is shown of each.
-///
-/// Orca offers the code pages of DOS and KOI8-RU and KOI8-T too, which are not here.
+mod code_pages;
+
+/// The encodings that can be chosen, by the names Orca gives them, with what is shown of each, as Orca shows it.
 pub const ENCODINGS: &[(&str, &str)] = &[
     ("utf8", "UTF-8"),
-    ("utf16le", "UTF-16 LE"),
-    ("utf16be", "UTF-16 BE"),
+    ("utf16le", "UTF-16le"),
+    ("utf16be", "UTF-16be"),
     ("gbk", "GBK"),
     ("gb18030", "GB18030"),
     ("gb2312", "GB2312"),
     ("cp950", "Big5 (CP950)"),
-    ("big5hkscs", "Big5-HKSCS"),
+    ("big5hkscs", "big5hkscs"),
     ("shiftjis", "Shift JIS"),
-    ("eucjp", "EUC-JP"),
-    ("euckr", "EUC-KR"),
+    ("eucjp", "EUCJP"),
+    ("euckr", "EUCKR"),
     ("windows1250", "Windows-1250"),
     ("windows1251", "Windows-1251"),
     ("windows1252", "Windows-1252"),
@@ -47,15 +48,25 @@ pub const ENCODINGS: &[(&str, &str)] = &[
     ("iso88596", "ISO-8859-6"),
     ("iso88597", "ISO-8859-7"),
     ("iso88598", "ISO-8859-8"),
+    ("iso88599", "ISO-8859-9"),
     ("iso885910", "ISO-8859-10"),
+    ("iso885911", "ISO-8859-11"),
     ("iso885913", "ISO-8859-13"),
     ("iso885914", "ISO-8859-14"),
     ("iso885915", "ISO-8859-15"),
     ("iso885916", "ISO-8859-16"),
-    ("macroman", "Mac Roman"),
+    ("macroman", "macroman"),
+    ("cp437", "CP437"),
+    ("cp850", "CP850"),
+    ("cp852", "CP852"),
+    ("cp857", "CP857"),
+    ("cp865", "CP865"),
     ("cp866", "CP866"),
-    ("koi8r", "KOI8-R"),
-    ("koi8u", "KOI8-U"),
+    ("cp1125", "CP1125"),
+    ("koi8r", "KOI8R"),
+    ("koi8u", "KOI8U"),
+    ("koi8ru", "KOI8RU"),
+    ("koi8t", "KOI8T"),
 ];
 
 const UTF8_BOM: &[u8] = &[0xef, 0xbb, 0xbf];
@@ -63,6 +74,9 @@ const UTF16_LE_BOM: &[u8] = &[0xff, 0xfe];
 const UTF16_BE_BOM: &[u8] = &[0xfe, 0xff];
 /// How much of a file is looked at to guess its encoding.
 const SAMPLE: usize = 8 * 1024;
+/// What is taken before the first letter that is not ASCII, when that is far into the file: without some plain text
+/// before it, a lone accent reads as Cyrillic.
+const LEAD: usize = 1024;
 
 /// How a file that is not UTF-8 is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +122,8 @@ enum Codec {
     Utf16 {
         little: bool,
     },
+    /// What each byte from 0x80 is.
+    High(&'static str),
 }
 
 fn codec(name: &str) -> Codec {
@@ -118,13 +134,14 @@ fn codec(name: &str) -> Codec {
         "utf16le" => Codec::Utf16 { little: true },
         "utf16be" => Codec::Utf16 { little: false },
         "iso88591" => Codec::Latin1,
+        "iso88599" => table("windows-1254"),
         "gbk" => table("gbk"),
         "gb18030" | "gb2312" => table("gb18030"),
         "cp950" | "big5hkscs" => table("big5"),
         "shiftjis" => table("shift_jis"),
         "eucjp" => table("euc-jp"),
         "euckr" => table("euc-kr"),
-        "windows874" => table("windows-874"),
+        "windows874" | "iso885911" => table("windows-874"),
         "iso88592" => table("iso-8859-2"),
         "iso88593" => table("iso-8859-3"),
         "iso88594" => table("iso-8859-4"),
@@ -141,7 +158,8 @@ fn codec(name: &str) -> Codec {
         "cp866" => table("ibm866"),
         "koi8r" => table("koi8-r"),
         "koi8u" => table("koi8-u"),
-        name => table(&name.replace("windows", "windows-")),
+        name => code_pages::table(name)
+            .map_or_else(|| table(&name.replace("windows", "windows-")), Codec::High),
     }
 }
 
@@ -149,6 +167,19 @@ fn codec(name: &str) -> Codec {
 fn decode_part(bytes: &[u8], name: &str) -> Option<String> {
     let text = match codec(name) {
         Codec::Latin1 => bytes.iter().map(|&byte| char::from(byte)).collect(),
+        Codec::High(high) => {
+            let high: Vec<char> = high.chars().collect();
+            let of = |&byte: &u8| {
+                byte.checked_sub(0x80).map_or_else(
+                    || Some(char::from(byte)),
+                    |at| high.get(usize::from(at)).copied(),
+                )
+            };
+            bytes
+                .iter()
+                .map(|byte| of(byte).filter(|&c| c != char::REPLACEMENT_CHARACTER))
+                .collect::<Option<String>>()?
+        }
         Codec::Table(table) => table
             .decode_without_bom_handling_and_without_replacement(bytes)?
             .into_owned(),
@@ -194,6 +225,18 @@ fn encode_part(text: &str, name: &str) -> Result<Vec<u8>, char> {
         Codec::Latin1 => text
             .chars()
             .map(|c| u8::try_from(c).map_err(|_| c))
+            .collect(),
+        Codec::High(high) => text
+            .chars()
+            .map(|c| {
+                if c.is_ascii() {
+                    return u8::try_from(c).map_err(|_| c);
+                }
+                high.chars()
+                    .position(|held| held == c && c != char::REPLACEMENT_CHARACTER)
+                    .and_then(|at| u8::try_from(at + 0x80).ok())
+                    .ok_or(c)
+            })
             .collect(),
         Codec::Utf16 { little } => Ok(text
             .encode_utf16()
@@ -296,11 +339,37 @@ fn text_of(form: &Form) -> Option<String> {
     decode_part(form.body(), form.encoding).map(|text| text.replace("\r\n", "\n"))
 }
 
+/// What of `bytes` the encoding is guessed from: its start, or, when that is all ASCII, what stands around the first
+/// byte that is not.
+fn sample(bytes: &[u8]) -> &[u8] {
+    let from = match bytes.iter().position(|byte| !byte.is_ascii()) {
+        Some(first) if first >= SAMPLE => first - LEAD,
+        _ => 0,
+    };
+    &bytes[from..bytes.len().min(from + SAMPLE)]
+}
+
+/// Whether what is not ASCII is mostly UTF-8. A few bad bytes in a text of UTF-8 would else be taken for an old
+/// encoding and garble the rest.
+fn mostly_utf8(sample: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(sample);
+    let others = || text.chars().filter(|c| !c.is_ascii());
+    let bad = others()
+        .filter(|&c| c == char::REPLACEMENT_CHARACTER)
+        .count();
+    others().count() > bad * 2
+}
+
 /// The guess of an encoding that is not UTF-8.
 fn guessed(bytes: &[u8]) -> Option<&'static str> {
+    let part = sample(bytes);
+    let late = part.as_ptr() != bytes.as_ptr();
+    if late && mostly_utf8(part) {
+        return None;
+    }
     let mut detector = EncodingDetector::new(Iso2022JpDetection::Deny);
-    let end = bytes.len().min(SAMPLE);
-    detector.feed(&bytes[..end], end == bytes.len());
+    // A sample that ends inside the file may end inside a character, which the detector is told by `false`.
+    detector.feed(part, part.len() == bytes.len());
     let found = detector.guess(None, Utf8Detection::Deny).name();
     let name = match found {
         "Shift_JIS" => "shiftjis",
@@ -323,6 +392,38 @@ fn guessed(bytes: &[u8]) -> Option<&'static str> {
         }
     };
     Some(name)
+}
+
+/// Whether the high bytes of what would be UTF-16 are the controls that such a text is full of and a text of UTF-8
+/// rarely holds. Tabs and line ends prove nothing, so that ASCII with a stray NUL stays binary.
+fn has_utf16_high_bytes(bytes: &[u8], little: bool) -> bool {
+    let part = &bytes[..bytes.len().min(SAMPLE)];
+    let high = part.iter().skip(usize::from(little)).step_by(2);
+    let controls = high
+        .filter(|&&byte| byte < 0x09 || (0x0e..0x20).contains(&byte))
+        .count();
+    controls > part.len() / 4
+}
+
+/// A text of UTF-16 without a mark, when that encoding is the chosen one.
+fn unmarked_utf16(bytes: &[u8], encoding: &'static str) -> Option<(String, Form)> {
+    let little = match encoding {
+        "utf16le" => true,
+        "utf16be" => false,
+        _ => return None,
+    };
+    if std::str::from_utf8(bytes).is_ok() && !has_utf16_high_bytes(bytes, little) {
+        return None;
+    }
+    let form = Form {
+        encoding,
+        bom: false,
+        bytes: Arc::from(bytes),
+    };
+    let text = text_of(&form)?;
+    // Forced decoding does not turn the controls of a binary file into a text to edit.
+    let binary = |c: char| matches!(c, '\u{1}'..='\u{8}' | '\u{b}' | '\u{e}'..='\u{1f}');
+    (!text.contains(binary)).then_some((text, form))
 }
 
 /// The encoding and the mark of a file, and its text with `\n` for every line end.
@@ -348,14 +449,17 @@ pub fn decode(bytes: &[u8], reading: Reading) -> Option<(String, Form)> {
     if bytes.starts_with(UTF16_BE_BOM) {
         return as_form("utf16be", true);
     }
+    if let Some(read) = unmarked_utf16(bytes, reading.encoding) {
+        return Some(read);
+    }
     if std::str::from_utf8(bytes).is_ok() {
         return as_form("utf8", false);
     }
     // What holds a NUL is binary, whatever it could be read as.
-    if bytes.contains(&0) && !reading.encoding.starts_with("utf16") {
+    if bytes.contains(&0) {
         return None;
     }
-    if reading.encoding != "utf8"
+    if !matches!(reading.encoding, "utf8" | "utf16le" | "utf16be")
         && let Some(read) = as_form(reading.encoding, false)
     {
         return Some(read);

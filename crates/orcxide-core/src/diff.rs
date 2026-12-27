@@ -442,6 +442,14 @@ pub fn file_patches_with(
                 cut(&around("--unified=3", space)?)
             }
         };
+        // git calls UTF-16 binary, so the patch of such a file is made here.
+        let patch = match patch
+            .contains("\nBinary files ")
+            .then(|| utf16_patch(git, &top, &base, &file.path, reading))
+        {
+            Some(made) => made?.map_or(patch, |made| cut(&made)),
+            None => patch,
+        };
         lines += patch.lines().count();
         patches.push(patch);
     }
@@ -516,6 +524,69 @@ pub fn file_versions(directory: &Path, scope: Scope, path: &str) -> Result<[Vers
         None => on_disk(&top.join(path))?,
     };
     Ok([before, after])
+}
+
+/// The patch of a file that has a side in UTF-16, with all of the file around the changes where that is not too long;
+/// nothing when neither side is UTF-16 or one of them is not text. As Orca does, each side is read by itself.
+fn utf16_patch(
+    git: &dyn Git,
+    top: &Path,
+    ends: &[String],
+    path: &str,
+    reading: Reading,
+) -> Result<Option<String>, Error> {
+    let before = match ends.first() {
+        Some(base) if base != EMPTY_TREE => committed(git, top, base, path)?,
+        _ => Version::Absent,
+    };
+    let after = match ends.get(1) {
+        Some(commit) => committed(git, top, commit, path)?,
+        None => git
+            .content(&top.join(path))?
+            .map_or(Version::Absent, Version::Held),
+    };
+    let mut wide = false;
+    let mut side = |version: Version| match version {
+        Version::Absent => Some(None),
+        Version::TooLarge => None,
+        Version::Held(bytes) => {
+            let (text, form) = text_encoding::decode(&bytes, reading)?;
+            wide |= form.encoding.starts_with("utf16");
+            Some(Some(text))
+        }
+    };
+    let (Some(old), Some(new)) = (side(before), side(after)) else {
+        return Ok(None);
+    };
+    if !wide {
+        return Ok(None);
+    }
+    let name = |held: &Option<String>, prefix: &str| {
+        held.as_ref().map_or_else(
+            || "/dev/null".to_owned(),
+            |_| in_patch(&format!("{prefix}/{path}")),
+        )
+    };
+    let header = [name(&old, "a"), name(&new, "b")];
+    let (old, new) = (old.unwrap_or_default(), new.unwrap_or_default());
+    let changes = similar::TextDiff::from_lines(&old, &new);
+    let around = |context| {
+        let mut unified = changes.unified_diff();
+        unified
+            .context_radius(context)
+            .header(&header[0], &header[1]);
+        let (a, b) = (
+            in_patch(&format!("a/{path}")),
+            in_patch(&format!("b/{path}")),
+        );
+        format!("diff --git {a} {b}\n{unified}")
+    };
+    let whole = around(100_000);
+    Ok(Some(if whole.lines().count() <= LINES {
+        whole
+    } else {
+        around(3)
+    }))
 }
 
 /// The first lines of a patch that is too long.
@@ -707,6 +778,54 @@ mod tests {
             patch_text(patch, Reading::default()),
             "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-日本語の文章です\n+日本語の文章です\n"
         );
+    }
+
+    #[test]
+    fn a_file_of_utf16_that_git_calls_binary_is_shown_as_text() {
+        let root = std::env::temp_dir().join(format!("orcxide-wide-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("directory");
+        let run = |arguments: &[&str]| {
+            let fixed = [
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ];
+            git::run(&root, &[&fixed, arguments].concat()).expect("git")
+        };
+        let wide = |text: &str| {
+            let units = text.encode_utf16().flat_map(u16::to_le_bytes);
+            [0xff, 0xfe].into_iter().chain(units).collect::<Vec<u8>>()
+        };
+        run(&["init", "-q", "-b", "main"]);
+        fs::write(root.join("wide"), wide("one\r\ntwo\r\n")).expect("write");
+        fs::write(root.join("binary"), b"\0\x01old").expect("write");
+        run(&["add", "-A"]);
+        run(&["commit", "-qm", "one"]);
+        fs::write(root.join("wide"), wide("one\r\nthree\r\n")).expect("write");
+        fs::write(root.join("binary"), b"\0\x01new").expect("write");
+        let files = changed_files(&root, Scope::Uncommitted).expect("files");
+        let patches = file_patches(&root, Scope::Uncommitted, &files, true, Reading::default())
+            .expect("patches");
+        assert!(patches[0].contains("\nBinary files "), "{}", patches[0]);
+        let told: Vec<_> = patch_lines(&patches[1])
+            .into_iter()
+            .map(|line| (line.kind, line.text))
+            .collect();
+        assert_eq!(
+            told[told.len() - 3..],
+            [
+                (LineKind::Same, "one".to_owned()),
+                (LineKind::Removed, "two".to_owned()),
+                (LineKind::Added, "three".to_owned()),
+            ]
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

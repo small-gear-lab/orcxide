@@ -3252,18 +3252,19 @@ workers and those that were handed to it, after Orca. A workspace whose chat is 
 
 - The editor and the diffs read what is not UTF-8 in the encoding of the settings ("File encoding", UTF-8 by default),
   else in a guess ("Guess file encoding", on), as Orca does for its diffs; the editor of Orca reads UTF-8 only. A byte
-  order mark decides before both. The guess is chardetng's, over the first 8 KiB; Orca uses chardet with a threshold
-  of confidence, so they can guess differently. The header of a file has the menu of encodings, which reads the file
+  order mark decides before both. The guess is chardetng's, over 8 KiB from the start of the file, or from around its
+  first letter that is not ASCII when that is further in; Orca uses chardet with a threshold of confidence, so they can
+  guess differently. The names and the code pages are those of Orca. The header of a file has the menu of encodings, which reads the file
   again in the one picked (until orcxide ends).
 - A file is saved in the encoding and with the byte order mark it was read with. The lines that were not changed are
   written back byte for byte, with their line ends, so that a character with two spellings in Shift_JIS stays as it
   was. A new or changed line that the encoding cannot hold stops the save, and the window says which character.
 - New lines end as most lines of the file do; "Line endings" is for a file that has no line end yet. "Insert final
   newline" (off) adds one at the end on every save, autosave included, to every text but a notebook.
-- The sides of a diff are read each in its own encoding. git calls UTF-16 binary, so its diffs are not shown.
-- Not taken over from Orca: the code pages of DOS (CP437, CP850, CP852, CP857, CP865, CP1125), KOI8-RU and KOI8-T,
-  which `encoding_rs` lacks. A file over SSH is shown and edited
-  only as UTF-8, so that a save there cannot change its encoding; its diffs are decoded.
+- The sides of a diff are read each in its own encoding. git calls UTF-16 binary, so for such a file the patch is made
+  here; "Show whitespace in diffs" has no effect on it.
+- A file over SSH is shown and edited only as UTF-8, so that a save there cannot change its encoding; its diffs are
+  decoded.
 - Letters that look like ASCII ones are framed in the editor (`editor.highlight_ambiguous_characters`, on), by the
   rules and the lists of monaco-editor, with the language of the window and the locale of the system as the languages
   the person reads. Markdown is not. Unlike Monaco: comments are framed too, there is no hover that names the letter,

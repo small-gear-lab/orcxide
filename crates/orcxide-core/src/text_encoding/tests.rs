@@ -121,3 +121,57 @@ fn a_final_newline_is_added_only_where_there_is_text_without_one() {
     assert_eq!(with_final_newline(""), None);
     assert_eq!(with_final_newline("\u{feff}"), None);
 }
+
+#[test]
+fn the_code_pages_of_dos_and_koi8_hold_each_of_their_bytes() {
+    for encoding in [
+        "cp437", "cp850", "cp852", "cp857", "cp865", "cp1125", "koi8ru", "koi8t",
+    ] {
+        for byte in 0x80..=0xffu8 {
+            let held = [b'a', byte, b'\r', b'\n', b'b'];
+            let Some((text, form)) = decode_as(&held, encoding) else {
+                continue;
+            };
+            assert_eq!(
+                encode(&text, &form, "\n").expect(encoding),
+                held,
+                "{encoding} {byte:#x}"
+            );
+            // And where the line is changed around it.
+            let changed = text.replacen('a', "c", 1);
+            let written = encode(&changed, &form, "\n").expect(encoding);
+            assert_eq!(written[1], byte, "{encoding} {byte:#x}");
+        }
+    }
+    assert_eq!(decode_as(&[0x80, 0x87], "cp437").expect("read").0, "Çç");
+    assert_eq!(decode_as(&[0xa6, 0xae], "koi8ru").expect("read").0, "іў");
+    // A byte that a code page has no character for is not of it.
+    assert_eq!(decode_as(&[0x88], "koi8t"), None);
+}
+
+#[test]
+fn an_encoding_is_guessed_from_around_the_first_letter_that_is_not_ascii() {
+    let held = [
+        "plain line\n".repeat(2000).into_bytes(),
+        bytes(&JAPANESE.repeat(20), "shiftjis"),
+    ]
+    .concat();
+    let (_, form) = read(&held);
+    assert_eq!(form.encoding, "shiftjis");
+    assert_eq!(encode(&read(&held).0, &form, "\n").expect("held"), held);
+}
+
+#[test]
+fn utf16_without_a_mark_is_read_when_it_is_the_chosen_encoding() {
+    let chosen = Reading {
+        encoding: "utf16le",
+        guess: true,
+    };
+    let held = bytes("plain words\r\n日本\r\n", "utf16le");
+    let (text, form) = decode(&held, chosen).expect("text");
+    assert_eq!((text.as_str(), form.bom), ("plain words\n日本\n", false));
+    assert_eq!(encode(&text, &form, "\n").expect("held"), held);
+    // A text of UTF-8 and a binary file are not taken for it.
+    assert_eq!(decode(b"words\n", chosen).expect("text").1.encoding, "utf8");
+    assert_eq!(decode(b"\x89PNG\0\0\x01\x02", chosen), None);
+}
