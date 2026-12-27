@@ -11786,6 +11786,27 @@ fn a_bot_looks_around_and_its_owner_starts_or_dismisses_what_it_suggests(cx: &mu
     // A look that finished and found nothing clears the list.
     assert_eq!(read().open(now), Vec::<&orcxide_core::Suggestion>::new());
 
+    // Two bots look at the same time.
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let scout = store.get("scout").expect("bot");
+    let other = store.create("Owl", scout.settings.clone()).expect("made");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.start_look(scout, window, cx);
+            workbench.start_look(other, window, cx);
+            assert_eq!(workbench.bots.looking.len(), 2);
+        });
+    });
+    let waited = Instant::now();
+    while cx.read_entity(&view, |workbench, _| !workbench.bots.looking.is_empty()) {
+        assert!(
+            waited.elapsed() < Duration::from_secs(20),
+            "a look did not end"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        cx.run_until_parked();
+    }
+
     press("bot-gear", cx);
     press("look-every-3", cx);
     assert_eq!(read().setting.every, LookEvery::Mornings);

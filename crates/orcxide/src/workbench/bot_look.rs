@@ -150,14 +150,12 @@ impl Workbench {
                 cx.notify();
             }
         }
-        if self.bots.looking.is_some() {
-            return;
-        }
         let now = Timestamp::now();
         let zoned = now.to_zoned_datetime(TimeZone::system());
-        let mut owed = None;
         for bot in self.bots.list.clone() {
-            if bot.settings.paused || !looks_around(&bot.settings.agent) {
+            // Each bot has its own look, so one that runs does not hold back the others.
+            let busy = self.bots.looking.contains(&bot.folder);
+            if busy || bot.settings.paused || !looks_around(&bot.settings.agent) {
                 continue;
             }
             let Some(mut look) = self.look_of(&bot.folder) else {
@@ -178,16 +176,12 @@ impl Workbench {
                 look = changed;
             }
             if look.due(&zoned, &bot.folder).is_some() {
-                owed = Some(bot);
-                break;
+                self.start_look(bot, window, cx);
             }
-        }
-        if let Some(bot) = owed {
-            self.start_look(bot, window, cx);
         }
     }
 
-    fn start_look(&mut self, bot: Bot, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn start_look(&mut self, bot: Bot, window: &Window, cx: &mut Context<Self>) {
         let now = look_now();
         let begun = |look: &mut Look| Ok((look.begin(now), look.prompt(now)));
         let Some((run, prompt)) = self.change_look(&bot.folder, begun, cx) else {
@@ -230,7 +224,7 @@ impl Workbench {
             .env("PATH", path.unwrap_or(search))
             .env("ORCXIDE_CLI", &orcxide)
             .env(crate::cli::bot::look::RUN_KEY, &run);
-        self.bots.looking = Some(bot.folder.clone());
+        self.bots.looking.insert(bot.folder.clone());
         cx.notify();
         let folder = bot.folder;
         let work = cx.background_spawn(async move {
@@ -244,7 +238,7 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let error = work.await;
             let _ = this.update_in(cx, |this, _, cx| {
-                this.bots.looking = None;
+                this.bots.looking.remove(&folder);
                 // Deleted while it ran: nothing is written to what is left of it.
                 if this.bots.shown().is_some_and(|s| s.get(&folder).is_ok()) {
                     let end = |look: &mut Look| {
@@ -264,7 +258,7 @@ impl Workbench {
         let Some(bot) = self.bot_here().cloned() else {
             return;
         };
-        let refusal = if self.bots.looking.is_some() {
+        let refusal = if self.bots.looking.contains(&bot.folder) {
             Some("Already looking around.")
         } else if bot.settings.paused {
             Some("Turn the bot on to look around.")
@@ -332,7 +326,8 @@ impl Workbench {
     }
 
     fn look_now_button(&self, cx: &Context<Self>) -> Stateful<Div> {
-        let running = self.bot_here().map(|bot| &bot.folder) == self.bots.looking.as_ref();
+        let here = self.bot_here();
+        let running = here.is_some_and(|bot| self.bots.looking.contains(&bot.folder));
         let label = if running {
             tr("Looking around")
         } else {
