@@ -1,16 +1,16 @@
-//! The conflicts of a file in its editor: coloured, walked through and resolved.
+//! The conflicts of a file in its editor: coloured and walked through, as in Orca.
 
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{EditorState, LineDecoration, LineDecorationProvider, Position};
+use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::conflict_markers::{Conflict, Keep, at_line, conflicts, neighbour, resolve};
+use orcxide_core::conflict_markers::{Conflict, at_line, conflicts, neighbour};
 
 use crate::i18n::tr;
 use crate::workbench::Workbench;
-use crate::workbench::dialog::button;
 
 /// The colours of the conflicts of one text.
 struct Marks(Vec<Conflict>);
@@ -86,29 +86,6 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Resolve the conflict the cursor stands for; Undo brings the markers back.
-    fn keep_of_conflict(
-        editor: &Entity<EditorState>,
-        keep: Keep,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        editor.update(cx, |editor, cx| {
-            let text = editor.value();
-            let found = conflicts(&text);
-            let line = editor.cursor_position().line as usize;
-            if let Some(at) = at_line(&found, line) {
-                let (range, kept) = resolve(&text, found[at], keep);
-                let start = range.start;
-                editor.set_selected_range(range, cx);
-                editor.replace(kept, window, cx);
-                editor.set_selected_range(start..start, cx);
-                editor.focus(window, cx);
-            }
-        });
-        cx.notify();
-    }
-
     /// The bar over an editor whose text has conflicts.
     pub(in crate::workbench) fn conflict_bar(
         editor: &Entity<EditorState>,
@@ -117,43 +94,37 @@ impl Workbench {
         let state = editor.read(cx);
         let found = conflicts(&state.value());
         let at = at_line(&found, state.cursor_position().line as usize)?;
-        let step = |name: &'static str, label: &'static str, forward: bool| {
+        let step = |name: &'static str, icon: IconName, label: &'static str, forward: bool| {
             let editor = editor.clone();
-            button(name, tr(label), false, cx)
+            Button::new(name)
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .tooltip(tr(label))
                 .debug_selector(move || name.to_owned())
                 .on_click(cx.listener(move |_, _, window, cx| {
                     Self::step_conflict(&editor, forward, window, cx);
-                }))
-        };
-        let keep = |name: &'static str, label: &'static str, keep: Keep| {
-            let editor = editor.clone();
-            button(name, tr(label), false, cx)
-                .debug_selector(move || name.to_owned())
-                .on_click(cx.listener(move |_, _, window, cx| {
-                    Self::keep_of_conflict(&editor, keep, window, cx);
                 }))
         };
         Some(
             div()
                 .flex()
                 .flex_none()
-                .flex_wrap()
                 .items_center()
                 .gap_2()
                 .child(format!("{} / {}", at + 1, found.len()))
-                .child(step("previous-conflict", "Previous conflict", false))
-                .child(step("next-conflict", "Next conflict", true))
-                .child(keep(
-                    "accept-current",
-                    "Accept Current Change",
-                    Keep::Current,
+                .child(step(
+                    "previous-conflict",
+                    IconName::ChevronUp,
+                    "Previous conflict",
+                    false,
                 ))
-                .child(keep(
-                    "accept-incoming",
-                    "Accept Incoming Change",
-                    Keep::Incoming,
-                ))
-                .child(keep("accept-both", "Accept Both Changes", Keep::Both)),
+                .child(step(
+                    "next-conflict",
+                    IconName::ChevronDown,
+                    "Next conflict",
+                    true,
+                )),
         )
     }
 }

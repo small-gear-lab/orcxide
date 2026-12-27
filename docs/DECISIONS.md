@@ -2701,9 +2701,8 @@ than that of the repository (that of a to-do) can be read too.
   files are not edited. The old side is read when editing starts: a commit made meanwhile shows after "Stop editing"
   and "Edit" again.
 - Conflict markers are read as Orca reads them and their parts coloured in every editor of a file. The bar above it
-  counts them, goes to the previous and the next one, and, unlike Orca, resolves the one at the cursor with "Accept
-  Current Change", "Accept Incoming Change" or "Accept Both Changes". Undo brings the markers back. Orca's labels
-  after the marker lines are not there.
+  counts them and goes to the previous and the next one; as in Orca, it resolves none. Orca's labels after the marker
+  lines and the kind of the conflict in the bar are not there.
 
 ## Markdown: new files, PDF, search, links and formulas (#561)
 

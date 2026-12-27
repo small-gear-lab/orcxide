@@ -2,18 +2,12 @@
 
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 
-use crate::workbench::Workbench;
 use crate::workbench::diff::tests::{git, repository, scratch, window};
-use gpui_kit::Entity;
 
 fn press(name: &'static str, cx: &mut VisualTestContext) {
     let at = cx.debug_bounds(name).expect(name).center();
     cx.simulate_click(at, Modifiers::default());
     cx.run_until_parked();
-}
-
-fn text(view: &Entity<Workbench>, cx: &VisualTestContext) -> String {
-    cx.read(|cx| view.read(cx).file_text(cx))
 }
 
 #[gpui_kit::test]
@@ -49,7 +43,7 @@ fn the_new_side_of_a_diff_is_edited_and_saved(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn conflicts_are_walked_through_and_resolved(cx: &mut TestAppContext) {
+fn conflicts_are_walked_through(cx: &mut TestAppContext) {
     let root = scratch("markers");
     repository(&root);
     let one = "<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n";
@@ -61,17 +55,13 @@ fn conflicts_are_walked_through_and_resolved(cx: &mut TestAppContext) {
         });
     });
     cx.run_until_parked();
+    let line =
+        |cx: &mut VisualTestContext| cx.read(|cx| view.read(cx).cursor_in_file(cx).map(|at| at.1));
     press("next-conflict", cx);
-    press("accept-incoming", cx);
-    assert_eq!(text(&view, cx), format!("{one}middle\ntheirs\n"));
+    assert_eq!(line(cx), Some(7));
     press("previous-conflict", cx);
-    press("accept-both", cx);
-    assert_eq!(text(&view, cx), "mine\ntheirs\nmiddle\ntheirs\n");
-    // The bar goes with the last conflict, and Undo brings it back.
+    assert_eq!(line(cx), Some(1));
+    // As in Orca, the bar resolves nothing.
     assert!(cx.debug_bounds("accept-current").is_none());
-    cx.simulate_keystrokes("ctrl-z");
-    cx.run_until_parked();
-    press("accept-current", cx);
-    assert_eq!(text(&view, cx), "mine\nmiddle\ntheirs\n");
     let _ = std::fs::remove_dir_all(&root);
 }

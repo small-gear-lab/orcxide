@@ -4,8 +4,6 @@
 
 //! The conflicts git leaves in a file, between `<<<<<<<` and `>>>>>>>`.
 
-use std::ops::Range;
-
 /// One conflict, by the zero-based lines its markers stand on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Conflict {
@@ -14,14 +12,6 @@ pub struct Conflict {
     pub base: Option<usize>,
     pub separator: usize,
     pub end: usize,
-}
-
-/// What is kept of a conflict.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Keep {
-    Current,
-    Incoming,
-    Both,
 }
 
 struct Open {
@@ -74,22 +64,6 @@ pub fn conflicts(text: &str) -> Vec<Conflict> {
     found
 }
 
-/// The bytes of `text` the conflict takes, and what stands there once `keep` is chosen.
-#[must_use]
-pub fn resolve(text: &str, conflict: Conflict, keep: Keep) -> (Range<usize>, String) {
-    let mut starts = vec![0];
-    starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
-    let at = |line: usize| starts.get(line).copied().unwrap_or(text.len());
-    let current = &text[at(conflict.start + 1)..at(conflict.base.unwrap_or(conflict.separator))];
-    let incoming = &text[at(conflict.separator + 1)..at(conflict.end)];
-    let kept = match keep {
-        Keep::Current => current.to_owned(),
-        Keep::Incoming => incoming.to_owned(),
-        Keep::Both => format!("{current}{incoming}"),
-    };
-    (at(conflict.start)..at(conflict.end + 1), kept)
-}
-
 /// The conflict the cursor on `line` stands for: the one it is in or before, or the last one.
 #[must_use]
 pub fn at_line(conflicts: &[Conflict], line: usize) -> Option<usize> {
@@ -111,32 +85,18 @@ pub fn neighbour(conflicts: &[Conflict], line: usize, forward: bool) -> Option<u
 
 #[cfg(test)]
 mod tests {
-    use super::{Keep, at_line, conflicts, neighbour, resolve};
+    use super::{at_line, conflicts, neighbour};
 
     const TEXT: &str = "a\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\nb\n\
 <<<<<<< HEAD\n1\n||||||| base\n0\n=======\n2\n>>>>>>> other\n";
 
-    fn kept(at: usize, keep: Keep) -> String {
-        let (range, with) = resolve(TEXT, conflicts(TEXT)[at], keep);
-        let mut text = TEXT.to_owned();
-        text.replace_range(range, &with);
-        text
-    }
-
     #[test]
-    fn conflicts_are_found_and_resolved() {
+    fn conflicts_are_found() {
         let found = conflicts(TEXT);
         assert_eq!(
             (found.len(), found[0].base, found[1].base),
             (2, None, Some(9))
         );
-        assert!(kept(0, Keep::Current).starts_with("a\nmine\nb\n"));
-        assert!(kept(0, Keep::Incoming).starts_with("a\ntheirs\nb\n"));
-        assert!(kept(0, Keep::Both).starts_with("a\nmine\ntheirs\nb\n"));
-        assert!(kept(1, Keep::Both).ends_with("b\n1\n2\n"));
-        // Without the end of the file's last line.
-        let (range, _) = resolve(TEXT.trim_end(), found[1], Keep::Current);
-        assert_eq!(range.end, TEXT.len() - 1);
     }
 
     #[test]
