@@ -3905,10 +3905,6 @@
   "No automations match your search": "검색에 맞는 자동화가 없습니다",
   "{} tokens · {}": "{} 토큰 · {}",
   "All runs": "모든 실행",
-  "Successful · 24h: {}": "성공 · 24시간: {}",
-  "Failed · 24h: {}": "실패 · 24시간: {}",
-  "Successful · 7d: {}": "성공 · 7일: {}",
-  "Failed · 7d: {}": "실패 · 7일: {}",
   "Agent launch settings require a fresh session for every run.": "에이전트 시작 설정을 사용하려면 실행할 때마다 새 세션이 필요합니다.",
   "Extra arguments must be 4 KB or less.": "추가 인수는 4 KB 이하여야 합니다.",
   "Extra arguments cannot contain control characters or line breaks.": "추가 인수에는 제어 문자나 줄바꿈을 포함할 수 없습니다.",
@@ -4597,5 +4593,14 @@
   "Day": "요일",
   "Hour": "시",
   "Month": "월",
-  "Weekday": "요일"
+  "Weekday": "요일",
+  "Precheck skipped": "사전 확인에서 건너뜀",
+  "Successful · 24h": "성공 · 24시간",
+  "Failed · 24h": "실패 · 24시간",
+  "Successful · 7d": "성공 · 7일",
+  "Failed · 7d": "실패 · 7일",
+  "Automation": "자동화",
+  "Result": "결과",
+  "Spend": "비용",
+  "Not launched": "실행 안 됨"
 }

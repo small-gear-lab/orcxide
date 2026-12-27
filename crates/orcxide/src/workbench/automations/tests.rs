@@ -101,9 +101,17 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     assert!(cx.debug_bounds("automation-row-0").is_some());
     // The runs of all of them, newest first, narrowed by how they went; one leads to the next.
     click("all-runs", cx);
+    assert!(cx.debug_bounds("run-summary").is_some());
+    assert!(cx.debug_bounds("run-headings").is_some());
+    // The missed one counts as skipped, as in Orca: there is no failed one.
+    click("run-filters", cx);
     click("runs-failed", cx);
+    assert!(cx.debug_bounds("automation-past-run-0").is_none());
+    click("run-filters", cx);
+    click("runs-skipped", cx);
     assert!(cx.debug_bounds("automation-past-run-0").is_some());
     assert!(cx.debug_bounds("automation-past-run-1").is_none());
+    click("run-filters", cx);
     click("runs-all", cx);
     click("automation-past-run-0", cx);
     click("older-run", cx);

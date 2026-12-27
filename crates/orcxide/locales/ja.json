@@ -3958,10 +3958,6 @@
   "No automations match your search": "検索に一致するオートメーションはありません",
   "{} tokens · {}": "{} トークン · {}",
   "All runs": "すべての実行",
-  "Successful · 24h: {}": "成功 · 24時間: {}",
-  "Failed · 24h: {}": "失敗 · 24時間: {}",
-  "Successful · 7d: {}": "成功 · 7日間: {}",
-  "Failed · 7d: {}": "失敗 · 7日間: {}",
   "Agent launch settings require a fresh session for every run.": "Agent の起動設定を使うには、実行ごとに新しいセッションが必要です。",
   "Extra arguments must be 4 KB or less.": "追加の引数は 4 KB 以下にしてください。",
   "Extra arguments cannot contain control characters or line breaks.": "追加の引数に制御文字や改行は使用できません。",
@@ -4596,5 +4592,14 @@
   "Day": "曜日",
   "Hour": "時",
   "Month": "月",
-  "Weekday": "曜日"
+  "Weekday": "曜日",
+  "Precheck skipped": "事前チェックでスキップ",
+  "Successful · 24h": "成功 · 24時間",
+  "Failed · 24h": "失敗 · 24時間",
+  "Successful · 7d": "成功 · 7日間",
+  "Failed · 7d": "失敗 · 7日間",
+  "Automation": "オートメーション",
+  "Result": "結果",
+  "Spend": "コスト",
+  "Not launched": "未起動"
 }

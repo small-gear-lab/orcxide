@@ -3905,10 +3905,6 @@
   "No automations match your search": "Aramayla eşleşen otomasyon yok",
   "{} tokens · {}": "{} token · {}",
   "All runs": "Tüm çalıştırmalar",
-  "Successful · 24h: {}": "Başarılı · 24 sa: {}",
-  "Failed · 24h: {}": "Başarısız · 24 sa: {}",
-  "Successful · 7d: {}": "Başarılı · 7 gün: {}",
-  "Failed · 7d: {}": "Başarısız · 7 gün: {}",
   "Agent launch settings require a fresh session for every run.": "Aracı başlatma ayarları her çalıştırmada yeni bir oturum gerektirir.",
   "Extra arguments must be 4 KB or less.": "Ek argümanlar en fazla 4 KB olmalıdır.",
   "Extra arguments cannot contain control characters or line breaks.": "Ek argümanlar kontrol karakteri veya satır sonu içeremez.",
@@ -4597,5 +4593,14 @@
   "Day": "Gün",
   "Hour": "Saat",
   "Month": "Ay",
-  "Weekday": "Haftanın günü"
+  "Weekday": "Haftanın günü",
+  "Precheck skipped": "Ön denetimde atlandı",
+  "Successful · 24h": "Başarılı · 24 sa",
+  "Failed · 24h": "Başarısız · 24 sa",
+  "Successful · 7d": "Başarılı · 7 gün",
+  "Failed · 7d": "Başarısız · 7 gün",
+  "Automation": "Otomasyon",
+  "Result": "Sonuç",
+  "Spend": "Harcama",
+  "Not launched": "Başlatılmadı"
 }

@@ -7,6 +7,8 @@
 //   src/renderer/src/components/automations/runs/AutomationRunsDashboard.tsx
 //   src/renderer/src/components/automations/runs/automation-runs-dashboard-model.ts
 //   src/renderer/src/components/automations/runs/AutomationRunsTable.tsx
+//   src/renderer/src/components/automations/runs/AutomationRunTableCells.tsx
+//   src/renderer/src/components/automations/runs/automation-run-workspace-display.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The runs of one automation, the newest first, and what one of them printed.
@@ -14,14 +16,17 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use super::Workbench;
+use super::{Workbench, words};
 use crate::automations::{Cause, Ended, Outcome, Run, Store};
 use crate::cli::automation::rerun as again;
 use crate::i18n::{tr, trf};
@@ -53,9 +58,9 @@ impl Which {
         match self {
             Self::All => true,
             Self::Successful => said == "Done",
-            Self::Failed => said == "Failed" || said == "Missed",
+            Self::Failed => said == "Failed",
             Self::Active => said == "Launched",
-            Self::Skipped => said == "Skipped",
+            Self::Skipped => said == "Skipped" || said == "Precheck skipped",
         }
     }
 }
@@ -113,39 +118,38 @@ fn usage(run: &Run) -> String {
     trf("{} tokens · {}", &[&usage.tokens.to_string(), cost])
 }
 
-/// What heads a history: of one automation how many runs and how many of them completed, of all how many succeeded and
-/// failed lately.
-fn summary(shown: &Shown) -> Vec<String> {
-    if shown.of.is_some() {
-        let completed = shown
-            .runs
-            .iter()
-            .filter(|(_, run)| run.ended == Some(Ended::Completed))
-            .count();
-        let counts = [shown.runs.len().to_string(), completed.to_string()];
-        return vec![trf("{} runs · {} completed", &[&counts[0], &counts[1]])];
-    }
-    let now = Timestamp::now().as_second();
-    let (day, week) = (
-        counted(&shown.runs, now - 24 * 3600),
-        counted(&shown.runs, now - 7 * 24 * 3600),
-    );
-    [
-        ("Successful · 24h: {}", day.0),
-        ("Failed · 24h: {}", day.1),
-        ("Successful · 7d: {}", week.0),
-        ("Failed · 7d: {}", week.1),
-    ]
-    .map(|(words, count)| trf(words, &[&count.to_string()]))
-    .to_vec()
+/// How many of the runs of one automation completed, over its history.
+fn completed(shown: &Shown) -> String {
+    let done = shown
+        .runs
+        .iter()
+        .filter(|(_, run)| run.ended == Some(Ended::Completed))
+        .count();
+    let counts = [shown.runs.len().to_string(), done.to_string()];
+    trf("{} runs · {} completed", &[&counts[0], &counts[1]])
 }
 
-/// How many succeeded and failed since `since`.
-fn counted(runs: &[(String, Run)], since: i64) -> (usize, usize) {
+/// The cards over the runs of all: how many succeeded and failed in the last day and week.
+fn summary(shown: &Shown) -> [(&'static str, usize); 4] {
+    let now = Timestamp::now().as_second();
+    let (day, week) = (
+        counted(&shown.runs, now - 24 * 3600, now),
+        counted(&shown.runs, now - 7 * 24 * 3600, now),
+    );
+    [
+        ("Successful · 24h", day.0),
+        ("Failed · 24h", day.1),
+        ("Successful · 7d", week.0),
+        ("Failed · 7d", week.1),
+    ]
+}
+
+/// How many succeeded and failed since `since`; one dated after `now` has not happened yet.
+fn counted(runs: &[(String, Run)], since: i64, now: i64) -> (usize, usize) {
     let recent = runs
         .iter()
         .map(|(_, run)| run)
-        .filter(|run| run.at >= since);
+        .filter(|run| run.at >= since && run.at <= now);
     recent.fold((0, 0), |(done, failed), run| match status(run) {
         "Done" => (done + 1, failed),
         "Failed" => (done, failed + 1),
@@ -160,8 +164,9 @@ pub(super) const fn status(run: &Run) -> &'static str {
         (Outcome::Started(_), Some(Ended::Closed)) => "Closed",
         (Outcome::Started(_), Some(Ended::Failed)) | (Outcome::Failed(_), _) => "Failed",
         (Outcome::Started(_), None) => "Launched",
-        (Outcome::Skipped, _) => "Skipped",
-        (Outcome::Missed, _) => "Missed",
+        (Outcome::Skipped, _) => "Precheck skipped",
+        // Orca's word for one that nothing could run in time.
+        (Outcome::Missed, _) => "Skipped",
     }
 }
 
@@ -257,19 +262,8 @@ impl Workbench {
             .iter()
             .filter(found)
             .enumerate()
-            .map(|(index, (name, run))| Self::past_run_row(index, shown, name, run, cx))
+            .map(|(index, (name, run))| self.past_run_row(index, shown, name, run, cx))
             .collect();
-        let statuses = all.then(|| {
-            let chips = Which::ALL.map(|(value, id, label)| {
-                button(id, tr(label), which == value, cx)
-                    .debug_selector(move || id.to_owned())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.automations.run_status = value;
-                        cx.notify();
-                    }))
-            });
-            div().flex().flex_wrap().gap_1().children(chips)
-        });
         let none = if shown.runs.is_empty() && all {
             vec![
                 "No runs yet",
@@ -289,6 +283,10 @@ impl Workbench {
                 .w_64()
                 .child(Input::new(input).small().cleanable(true))
         });
+        let filters = all.then(|| self.run_filters(cx));
+        let cards = all.then(|| Self::summary_cards(shown, cx));
+        let counts = (!all).then(|| div().text_color(muted).child(completed(shown)));
+        let header = (!rows.is_empty()).then(|| Self::runs_header(all, cx));
         div()
             .flex()
             .flex_col()
@@ -302,21 +300,131 @@ impl Workbench {
                     .children(
                         title.map(|title| div().font_weight(FontWeight::SEMIBOLD).child(title)),
                     )
+                    .children(filters)
                     .children(search),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap_4()
-                    .text_color(muted)
-                    .children(summary(shown).into_iter().map(|line| div().child(line))),
-            )
-            .children(statuses)
+            .children(counts)
+            .children(cards)
+            .children(header)
             .children(none.into_iter().map(|line| nothing(tr(line), cx)))
             .children(rows)
     }
 
+    fn summary_cards(shown: &Shown, cx: &Context<Self>) -> Div {
+        let cards = summary(shown).into_iter().map(|(label, count)| {
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .px_3()
+                .py_2()
+                .rounded_lg()
+                .border_1()
+                .border_color(cx.theme().border)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr(label)),
+                )
+                .child(
+                    div()
+                        .text_lg()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(count.to_string()),
+                )
+        });
+        div()
+            .debug_selector(|| "run-summary".to_owned())
+            .flex()
+            .gap_2()
+            .children(cards)
+    }
+
+    /// "Filters" over the runs of all, by how they went.
+    fn run_filters(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let chosen = self.automations.run_status;
+        let said = if chosen == Which::All {
+            tr("Filters").to_owned()
+        } else {
+            format!("{} 1", tr("Filters"))
+        };
+        let trigger = Button::new("run-filters")
+            .debug_selector(|| "run-filters".to_owned())
+            .icon(IconName::ListFilter)
+            .label(said)
+            .outline()
+            .small();
+        let workbench = cx.weak_entity();
+        Popover::new("run-filter-menu")
+            .trigger(trigger)
+            .content(move |_, _, cx| {
+                let popover = cx.entity();
+                let hover = cx.theme().accent;
+                let rows = Which::ALL.map(|(value, id, label)| {
+                    let (workbench, popover) = (workbench.clone(), popover.clone());
+                    div()
+                        .id(id)
+                        .debug_selector(move || id.to_owned())
+                        .flex()
+                        .gap_2()
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .hover(move |row| row.bg(hover))
+                        .child(div().w_3().flex_none().child(if chosen == value {
+                            "\u{2713}"
+                        } else {
+                            ""
+                        }))
+                        .child(tr(label))
+                        .on_click(move |_, window, cx| {
+                            popover.update(cx, |popover, cx| popover.dismiss(window, cx));
+                            let _ = workbench.update(cx, |this, cx| {
+                                this.automations.run_status = value;
+                                cx.notify();
+                            });
+                        })
+                });
+                div().flex().flex_col().w(px(192.)).text_sm().children(rows)
+            })
+    }
+
+    /// The headings over the runs; those of all say whose each is.
+    fn runs_header(all: bool, cx: &Context<Self>) -> Div {
+        div()
+            .debug_selector(|| "run-headings".to_owned())
+            .flex()
+            .flex_none()
+            .gap_3()
+            .px_2()
+            .text_xs()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(cx.theme().muted_foreground)
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(div().w_40().flex_none().child(tr("Run")))
+            .children(all.then(|| div().w_48().flex_none().child(tr("Automation"))))
+            .child(div().w_40().flex_none().child(tr("Result")))
+            .child(div().flex_1().min_w_0().child(tr("Workspace")))
+            .child(div().w_20().flex_none().text_right().child(tr("Spend")))
+    }
+
+    /// Which workspace a run was in, as its column says it.
+    fn run_workspace(&self, run: &Run) -> (String, bool) {
+        let Some(path) = &run.workspace else {
+            return (tr("Not launched").to_owned(), true);
+        };
+        if !path.exists() {
+            return (tr("Removed").to_owned(), true);
+        }
+        (self.labels_of(path).1, false)
+    }
+
     fn past_run_row(
+        &self,
         index: usize,
         shown: &Shown,
         name: &str,
@@ -329,28 +437,47 @@ impl Workbench {
             .of
             .is_none()
             .then(|| div().w_48().flex_none().truncate().child(name.to_owned()));
+        let said = status(run);
+        let dot = match said {
+            "Failed" => cx.theme().danger,
+            "Done" => cx.theme().success,
+            _ => muted,
+        };
+        let (workspace, faded) = self.run_workspace(run);
         div()
             .id(("automation-past-run", index))
             .debug_selector(move || format!("automation-past-run-{index}"))
             .flex()
             .flex_none()
+            .items_center()
             .gap_3()
             .px_2()
             .py_1()
-            .rounded_md()
+            .border_b_1()
+            .border_color(cx.theme().border)
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
-            .child(div().w_40().flex_none().child(when(run.at)))
+            .child(div().w_40().flex_none().child(words::date_time(run.at)))
             .children(named)
-            .child(div().w_32().flex_none().child(tr(status(run))))
             .child(
                 div()
-                    .w_32()
+                    .w_40()
                     .flex_none()
-                    .text_color(muted)
-                    .child(tr(cause(run))),
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().size(px(6.)).flex_none().rounded_full().bg(dot))
+                    .child(div().truncate().child(tr(said))),
             )
-            .child(div().text_color(muted).child(spend(run)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .when(faded, |cell| cell.text_color(muted))
+                    .child(workspace),
+            )
+            .child(div().w_20().flex_none().text_right().child(spend(run)))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.show_runs(of.clone(), Some((&wanted.0, &wanted.1)), cx);
             }))

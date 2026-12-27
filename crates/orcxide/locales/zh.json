@@ -3905,10 +3905,6 @@
   "No automations match your search": "没有匹配搜索的自动化",
   "{} tokens · {}": "{} 个令牌 · {}",
   "All runs": "所有运行",
-  "Successful · 24h: {}": "成功 · 24 小时：{}",
-  "Failed · 24h: {}": "失败 · 24 小时：{}",
-  "Successful · 7d: {}": "成功 · 7 天：{}",
-  "Failed · 7d: {}": "失败 · 7 天：{}",
   "Agent launch settings require a fresh session for every run.": "智能体启动设置要求每次运行都使用新会话",
   "Extra arguments must be 4 KB or less.": "额外参数不得超过 4 KB",
   "Extra arguments cannot contain control characters or line breaks.": "额外参数不能包含控制字符或换行符",
@@ -4597,5 +4593,14 @@
   "Day": "星期",
   "Hour": "小时",
   "Month": "月",
-  "Weekday": "星期"
+  "Weekday": "星期",
+  "Precheck skipped": "预检跳过",
+  "Successful · 24h": "成功 · 24 小时",
+  "Failed · 24h": "失败 · 24 小时",
+  "Successful · 7d": "成功 · 7 天",
+  "Failed · 7d": "失败 · 7 天",
+  "Automation": "自动化",
+  "Result": "结果",
+  "Spend": "花费",
+  "Not launched": "未启动"
 }

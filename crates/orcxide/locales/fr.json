@@ -3905,10 +3905,6 @@
   "No automations match your search": "Aucune automatisation ne correspond à la recherche",
   "{} tokens · {}": "{} jetons · {}",
   "All runs": "Toutes les exécutions",
-  "Successful · 24h: {}": "Réussies · 24 h : {}",
-  "Failed · 24h: {}": "Échouées · 24 h : {}",
-  "Successful · 7d: {}": "Réussies · 7 j : {}",
-  "Failed · 7d: {}": "Échouées · 7 j : {}",
   "Agent launch settings require a fresh session for every run.": "Les paramètres de lancement de l’agent nécessitent une nouvelle session à chaque exécution.",
   "Extra arguments must be 4 KB or less.": "Les arguments supplémentaires ne doivent pas dépasser 4 Ko.",
   "Extra arguments cannot contain control characters or line breaks.": "Les arguments supplémentaires ne peuvent pas contenir de caractères de contrôle ni de sauts de ligne.",
@@ -4597,5 +4593,14 @@
   "Day": "Jour",
   "Hour": "Heure",
   "Month": "Mois",
-  "Weekday": "Jour de la semaine"
+  "Weekday": "Jour de la semaine",
+  "Precheck skipped": "Prévérification ignorée",
+  "Successful · 24h": "Réussies · 24 h",
+  "Failed · 24h": "Échouées · 24 h",
+  "Successful · 7d": "Réussies · 7 j",
+  "Failed · 7d": "Échouées · 7 j",
+  "Automation": "Automatisation",
+  "Result": "Résultat",
+  "Spend": "Coût",
+  "Not launched": "Non lancée"
 }

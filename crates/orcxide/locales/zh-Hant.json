@@ -3905,10 +3905,6 @@
   "No automations match your search": "沒有符合搜尋的自動化",
   "{} tokens · {}": "{} 個權杖 · {}",
   "All runs": "所有執行",
-  "Successful · 24h: {}": "成功 · 24 小時：{}",
-  "Failed · 24h: {}": "失敗 · 24 小時：{}",
-  "Successful · 7d: {}": "成功 · 7 天：{}",
-  "Failed · 7d: {}": "失敗 · 7 天：{}",
   "Agent launch settings require a fresh session for every run.": "代理程式啟動設定要求每次執行都使用新工作階段。",
   "Extra arguments must be 4 KB or less.": "額外引數不得超過 4 KB。",
   "Extra arguments cannot contain control characters or line breaks.": "額外引數不可包含控制字元或換行字元。",
@@ -4597,5 +4593,14 @@
   "Day": "星期",
   "Hour": "小時",
   "Month": "月",
-  "Weekday": "星期"
+  "Weekday": "星期",
+  "Precheck skipped": "預檢略過",
+  "Successful · 24h": "成功 · 24 小時",
+  "Failed · 24h": "失敗 · 24 小時",
+  "Successful · 7d": "成功 · 7 天",
+  "Failed · 7d": "失敗 · 7 天",
+  "Automation": "自動化",
+  "Result": "結果",
+  "Spend": "花費",
+  "Not launched": "未啟動"
 }
