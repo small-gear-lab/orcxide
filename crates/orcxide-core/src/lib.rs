@@ -85,6 +85,7 @@ mod symbols;
 mod sync;
 pub mod templates;
 pub mod text_encoding;
+mod threads;
 pub mod transfer;
 mod usage;
 pub mod usage_history;
@@ -250,6 +251,7 @@ pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,
     rebase_plan, sync,
 };
+pub use threads::{SavedThread, SeenThread, THREAD_DONE_AFTER, ThreadPlace, Threads};
 pub use usage::{
     Entry as DiskEntry, Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_breakdown,
     disk_use, listening, machine_memory, own_memory, running, scan, stop_listener, terminal_memory,
