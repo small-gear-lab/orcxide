@@ -16,7 +16,7 @@ fn a_profile_is_removed_only_after_it_is_said_what_goes_with_it(cx: &mut TestApp
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).expect("directory");
     let profiles = root.join("browser");
-    let made = crate::browser::profiles::create(&profiles, "Work").expect("made");
+    let made = crate::browser::profiles::create(&profiles, &[], "Work").expect("made");
     let kept = profiles.join(&made.id);
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {

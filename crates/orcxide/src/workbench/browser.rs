@@ -1293,20 +1293,21 @@ impl Workbench {
         let scheme = window_scheme(cx);
         let doing = cx.background_spawn(async move {
             let mut came = Came::default();
-            let done = profile_directory(config.profile.as_deref()).and_then(|profile| {
-                let at = At {
-                    size,
-                    profile: &profile,
-                    workspace: &workspace,
-                    listening: &listening,
-                    zoom: usual,
-                    home: &config.home_page,
-                    viewports: &RefCell::new(viewports),
-                    scheme,
-                };
-                owner::held_by_this_process(&profile)?;
-                ask(asked, &at, config.program.as_deref(), &into, &mut came)
-            });
+            let done = profile_directory(config.profile.as_deref(), config.program.as_deref())
+                .and_then(|profile| {
+                    let at = At {
+                        size,
+                        profile: &profile,
+                        workspace: &workspace,
+                        listening: &listening,
+                        zoom: usual,
+                        home: &config.home_page,
+                        viewports: &RefCell::new(viewports),
+                        scheme,
+                    };
+                    owner::held_by_this_process(&profile)?;
+                    ask(asked, &at, config.program.as_deref(), &into, &mut came)
+                });
             (done, came.copied)
         });
         cx.spawn_in(window, async move |this, cx| {

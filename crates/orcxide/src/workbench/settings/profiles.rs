@@ -25,11 +25,18 @@ use crate::workbench::dialog::button;
 #[derive(Default)]
 pub(super) struct Page {
     /// Where the profiles are, when it is not where they are for the person: for tests.
-    roots: Option<(PathBuf, Option<PathBuf>)>,
+    roots: Option<(PathBuf, Vec<PathBuf>)>,
     /// The field for the name of a new profile, while one is asked for.
     adding: Option<(Entity<InputState>, Subscription)>,
     /// What came of what was last asked.
     said: Option<String>,
+}
+
+/// The browser the configuration names, which says where its profiles are.
+fn browser_program() -> Option<String> {
+    Config::load()
+        .ok()
+        .and_then(|config| config.browser.program)
 }
 
 /// Where cookies are brought from.
@@ -40,9 +47,9 @@ enum Source {
 }
 
 impl Workbench {
-    fn profile_roots_shown(&self) -> Option<(PathBuf, Option<PathBuf>)> {
+    fn profile_roots_shown(&self) -> Option<(PathBuf, Vec<PathBuf>)> {
         let roots = self.settings.profiles.roots.clone();
-        roots.or_else(|| profile_roots().ok())
+        roots.or_else(|| profile_roots(browser_program().as_deref()).ok())
     }
 
     pub(super) fn profile_cards(&self, cx: &Context<Self>) -> Vec<AnyElement> {
@@ -55,7 +62,7 @@ impl Workbench {
         let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
         let fixed = managed(&files.managed, "browser.profile");
         let used = config.browser.profile.unwrap_or_else(|| DEFAULT.to_owned());
-        let listed = profiles::list(&root, old.as_deref());
+        let listed = profiles::list(&root, &old);
         let muted = cx.theme().muted_foreground;
         let head = div()
             .flex()
@@ -224,10 +231,10 @@ impl Workbench {
     }
 
     fn add_profile(&mut self, name: &str, cx: &mut Context<Self>) {
-        let Some((root, _)) = self.profile_roots_shown() else {
+        let Some((root, old)) = self.profile_roots_shown() else {
             return;
         };
-        let said = match profiles::create(&root, name) {
+        let said = match profiles::create(&root, &old, name) {
             Ok(made) => {
                 self.settings.profiles.adding = None;
                 trf("Profile “{}” created.", &[&made.label])
@@ -272,7 +279,7 @@ impl Workbench {
         });
         let id = profile.id.clone();
         let done = cx.background_spawn(async move {
-            profiles::remove(&root, old.as_deref(), &id)
+            profiles::remove(&root, &old, &id)
                 .map(|()| trf("Profile “{}” removed.", &[&profile.label]))
         });
         self.after_profile_work(done, window, cx);
@@ -305,8 +312,9 @@ impl Workbench {
 
     fn clear_cookies(&mut self, profile: Profile, window: &Window, cx: &mut Context<Self>) {
         let done = cx.background_spawn(async move {
-            let cleared = profile_directory(Some(&profile.id)).and_then(|directory| {
-                let program = Config::load().ok().and_then(|c| c.browser.program);
+            let program = browser_program();
+            let directory = profile_directory(Some(&profile.id), program.as_deref());
+            let cleared = directory.and_then(|directory| {
                 owner::held_by_this_process(&directory)?;
                 let mut session = session(&directory, program.as_deref())?;
                 session.of_browser("Storage.clearCookies", &json!({}))
@@ -358,7 +366,8 @@ impl Workbench {
     ) {
         let id = profile.id.clone();
         let done = cx.background_spawn(async move {
-            let directory = profile_directory(Some(&id))?;
+            let program = browser_program();
+            let directory = profile_directory(Some(&id), program.as_deref())?;
             let (read, source): (Read, _) = match from {
                 Source::File(file) => (cookies::read_file(&file)?, None),
                 Source::Firefox => {
@@ -370,7 +379,6 @@ impl Workbench {
                     (cookies::read_firefox(&database, scratch)?, Some("Firefox"))
                 }
             };
-            let program = Config::load().ok().and_then(|c| c.browser.program);
             owner::held_by_this_process(&directory)?;
             let mut session = session(&directory, program.as_deref())?;
             let refused = session.set_cookies(&read.cookies);
@@ -412,6 +420,6 @@ impl Workbench {
 #[cfg(test)]
 impl Workbench {
     pub(in crate::workbench) fn profiles_under(&mut self, root: PathBuf) {
-        self.settings.profiles.roots = Some((root, None));
+        self.settings.profiles.roots = Some((root, Vec::new()));
     }
 }

@@ -506,19 +506,24 @@ const PROGRAMS: [&str; 4] = [
     "google-chrome-stable",
 ];
 
+/// The browser that is started: the one the configuration names, or the first that is installed.
+fn installed(named: Option<&str>) -> Option<PathBuf> {
+    let search = std::env::var_os("PATH").unwrap_or_default();
+    let found = |name: &str| orcxide_core::find_command(name, &search);
+    match named {
+        // A name alone is looked for as the system would.
+        Some(named) if !named.contains('/') => Some(found(named).unwrap_or_else(|| named.into())),
+        Some(named) => Some(named.into()),
+        None => PROGRAMS.iter().find_map(|name| found(name)),
+    }
+}
+
 pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
     fs::create_dir_all(profile).map_err(|error| error.to_string())?;
     let said = profile.join("DevToolsActivePort");
     let _ = fs::remove_file(&said);
-    let search = std::env::var_os("PATH").unwrap_or_default();
-    let program = program
-        .map(PathBuf::from)
-        .or_else(|| {
-            PROGRAMS
-                .iter()
-                .find_map(|name| orcxide_core::find_command(name, &search))
-        })
-        .ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
+    let program =
+        installed(program).ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
     let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
     let headless = !set("WAYLAND_DISPLAY") && !set("DISPLAY");
     // Orca's browser ends with its app: a guard of this program ends ours with what it was started for.
@@ -563,33 +568,55 @@ pub fn start(profile: &Path, program: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// The directory of the profile named in the configuration.
-pub fn profile_directory(name: Option<&str>) -> Result<PathBuf, String> {
+/// The data of this instance, and where the browser `program` may keep profiles for it: they differ for a snap.
+fn data_of(program: Option<&str>) -> Result<(PathBuf, PathBuf), String> {
     let nowhere = || tr("there is no home directory").to_owned();
-    let data = orcxide_core::Places::of_user().ok_or_else(nowhere)?;
-    let data = data.registry.parent().ok_or_else(nowhere)?;
+    let places = orcxide_core::Places::of_user().ok_or_else(nowhere)?;
+    let data = places.registry.parent().ok_or_else(nowhere)?.to_owned();
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let snap = installed(program)
+        .and_then(|program| profile::snap_of(&program, Path::new("/snap")))
+        .zip(home);
+    let kept = snap.map_or_else(
+        || data.clone(),
+        |(name, home)| profile::snap_data(&home, &name, &data),
+    );
+    Ok((data, kept))
+}
+
+/// The directory of the profile named in the configuration, for the browser `program` of the configuration.
+pub fn profile_directory(name: Option<&str>, program: Option<&str>) -> Result<PathBuf, String> {
+    let (data, kept) = data_of(program)?;
     let name = name.filter(|name| {
         let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
         !name.is_empty() && name.chars().all(plain)
     });
     let name = name.unwrap_or("default");
-    let new = profile::directory(data)?.join(name);
-    let Some(runtime) = orcxide_protocol::runtime_directory() else {
-        return Ok(new);
-    };
+    let new = profile::directory(&kept)?.join(name);
     // A data directory of this run only does not take the profile from the others of the runtime directory.
     let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
     let keep = set("ORCXIDE_DATA_DIR") && !set("ORCXIDE_RUNTIME_DIR");
-    profile::settled(&runtime.path().join("browser").join(name), &new, keep)
+    let runtime = orcxide_protocol::runtime_directory();
+    let runtime = runtime.map(|runtime| runtime.path().join("browser").join(name));
+    profile::brought(
+        &new,
+        &data.join("browser").join(name),
+        runtime.as_deref(),
+        keep,
+    )
 }
 
-/// Where the profiles are, and where one that was not used since they moved is left.
-pub fn profile_roots() -> Result<(PathBuf, Option<PathBuf>), String> {
-    let nowhere = || tr("there is no home directory").to_owned();
-    let data = orcxide_core::Places::of_user().ok_or_else(nowhere)?;
-    let root = data.registry.parent().ok_or_else(nowhere)?.join("browser");
+/// Where the profiles are for the browser `program`, and where ones that were not used since they moved are left.
+pub fn profile_roots(program: Option<&str>) -> Result<(PathBuf, Vec<PathBuf>), String> {
+    let (data, kept) = data_of(program)?;
+    let root = kept.join("browser");
     let runtime = orcxide_protocol::runtime_directory();
-    Ok((root, runtime.map(|runtime| runtime.path().join("browser"))))
+    let left = [
+        Some(data.join("browser")),
+        runtime.map(|runtime| runtime.path().join("browser")),
+    ];
+    let left = left.into_iter().flatten().filter(|at| *at != root);
+    Ok((root.clone(), left.collect()))
 }
 
 /// A connection to a page of the browser, which is started first when it does not run.

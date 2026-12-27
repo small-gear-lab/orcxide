@@ -307,6 +307,11 @@ desktop as Orca's do. A profile that an earlier orcxide left in the runtime dire
 once its browser has ended; it is removed there only when all of it has been copied. With `ORCXIDE_DATA_DIR` set and
 `ORCXIDE_RUNTIME_DIR` not, it is only copied, as the other instances of that runtime directory use it too.
 
+A snap Chromium writes under no hidden directory of the home directory, so for one (a command of `/snap/bin`, a link to
+it, or a script that runs it) the profiles are under `~/snap/<name>/common/orcxide/`, apart for each data directory. A
+profile found in the data or the runtime directory is moved there when it is first used. A profile stays with the snap:
+after a change to a browser that is no snap, the data directory starts with profiles of its own.
+
 A profile of the browser is a directory with its own cookies, logins, history and storage. Settings, Browser, lists them
 under "Session & cookies": one is used by the whole window and `orcxide browser` (`browser.profile`), new ones are
 called what was typed, and the default one cannot be removed. Orca chooses a profile for each tab; here a tab would need

@@ -37,18 +37,20 @@ pub fn plain(id: &str) -> bool {
     !id.is_empty() && id.chars().all(plain) && !id.ends_with("_part")
 }
 
-/// The profiles that are under `root`, and under `old` where one that was not used since is left: the default first.
-pub fn list(root: &Path, old: Option<&Path>) -> Vec<Profile> {
-    let ids: BTreeSet<String> = [Some(root), old]
-        .into_iter()
-        .flatten()
+/// The profiles that are under `root`, and under each of `old` where one that was not used since is left: the default
+/// first.
+pub fn list(root: &Path, old: &[PathBuf]) -> Vec<Profile> {
+    let all = || std::iter::once(root).chain(old.iter().map(PathBuf::as_path));
+    let ids: BTreeSet<String> = all()
         .flat_map(|directory| fs::read_dir(directory).into_iter().flatten().flatten())
         .filter(|entry| entry.path().is_dir())
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter(|id| plain(id) && id != DEFAULT)
         .collect();
     let labelled = |id: String| {
-        let label = fs::read_to_string(root.join(&id).join(LABEL)).unwrap_or_default();
+        let label = all()
+            .find_map(|at| fs::read_to_string(at.join(&id).join(LABEL)).ok())
+            .unwrap_or_default();
         let label = label.trim();
         let label = if label.is_empty() { &id } else { label }.to_owned();
         Profile { id, label }
@@ -63,13 +65,17 @@ pub fn list(root: &Path, old: Option<&Path>) -> Vec<Profile> {
 }
 
 /// A new profile under `root` that is called `label`.
-pub fn create(root: &Path, label: &str) -> Result<Profile, String> {
+pub fn create(root: &Path, old: &[PathBuf], label: &str) -> Result<Profile, String> {
     let label: String = label.trim().chars().take(LONGEST).collect();
     if label.is_empty() {
         return Err(tr("Failed to create profile.").to_owned());
     }
     let mut number = 1;
-    while root.join(format!("profile-{number}")).exists() {
+    let taken = |id: String| {
+        let mut all = std::iter::once(root).chain(old.iter().map(PathBuf::as_path));
+        all.any(|at| at.join(&id).exists())
+    };
+    while taken(format!("profile-{number}")) {
         number += 1;
     }
     let id = format!("profile-{number}");
@@ -110,14 +116,15 @@ fn close(directory: &Path) {
     }
 }
 
-/// Remove the profile `id` with everything in it, also a copy of it that is left in `old`, which would otherwise be
+/// Remove the profile `id` with everything in it, also each copy of it that is left in `old`, which would otherwise be
 /// brought back. The default one is not removed.
-pub fn remove(root: &Path, old: Option<&Path>, id: &str) -> Result<(), String> {
+pub fn remove(root: &Path, old: &[PathBuf], id: &str) -> Result<(), String> {
     if !plain(id) || id == DEFAULT {
         return Err(tr("Session profile not found.").to_owned());
     }
-    let kept = [old.map(|old| old.join(id)), Some(root.join(id))];
-    for directory in kept.into_iter().flatten().filter(|at| at.is_dir()) {
+    // The one in use goes last: while it is there, nothing is brought back over it.
+    let kept = old.iter().map(|old| old.join(id)).chain([root.join(id)]);
+    for directory in kept.filter(|at| at.is_dir()) {
         close(&directory);
         remove_tree(&directory)?;
     }
@@ -157,13 +164,13 @@ mod tests {
     #[test]
     fn a_profile_is_made_under_its_own_name_and_listed_after_the_default() {
         let root = scratch("made").join("data");
-        let made = create(&root, "  Work, \u{e9} ").expect("made");
+        let made = create(&root, &[], "  Work, \u{e9} ").expect("made");
         assert_eq!(made.label, "Work, \u{e9}");
-        create(&root, "Work, \u{e9}").expect("made again");
-        let listed = list(&root, None);
+        create(&root, &[], "Work, \u{e9}").expect("made again");
+        let listed = list(&root, &[]);
         assert_eq!(ids(&listed), ["default", "profile-1", "profile-2"]);
         assert_eq!(listed[1], made);
-        assert!(create(&root, "  ").is_err());
+        assert!(create(&root, &[], "  ").is_err());
     }
 
     #[test]
@@ -178,12 +185,13 @@ mod tests {
     fn a_profile_is_removed_with_what_is_left_of_it_and_the_default_is_not() {
         let base = scratch("removed");
         let (root, old) = (base.join("data"), base.join("run"));
-        let made = create(&root, "Work").expect("made");
+        let made = create(&root, &[], "Work").expect("made");
+        let older = [old.clone()];
         fs::create_dir_all(old.join(&made.id)).expect("directory");
         fs::create_dir_all(root.join(DEFAULT)).expect("directory");
-        assert!(remove(&root, Some(&old), DEFAULT).is_err());
-        assert!(remove(&root, Some(&old), "..").is_err());
-        assert_eq!(remove(&root, Some(&old), &made.id), Ok(()));
+        assert!(remove(&root, &older, DEFAULT).is_err());
+        assert!(remove(&root, &older, "..").is_err());
+        assert_eq!(remove(&root, &older, &made.id), Ok(()));
         assert!(!root.join(&made.id).exists() && !old.join(&made.id).exists());
         assert!(root.join(DEFAULT).exists());
     }
