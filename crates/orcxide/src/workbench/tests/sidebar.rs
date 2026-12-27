@@ -319,13 +319,13 @@ fn the_status_of_several_workspaces_is_set_and_they_are_put_to_sleep(cx: &mut Te
     }
     cx.update(|window, cx| {
         view.update(cx, |this, cx| {
-            this.set_statuses(both.clone(), orcxide_core::Status::InReview, window, cx);
+            this.set_statuses(both.clone(), orcxide_core::Status::IN_REVIEW, window, cx);
         });
     });
     cx.run_until_parked();
     let details = scratch.projects.list().remove(0).details;
     for path in &both {
-        assert_eq!(details[path].status, orcxide_core::Status::InReview);
+        assert_eq!(details[path].status, orcxide_core::Status::IN_REVIEW);
     }
     cx.update(|window, cx| {
         view.update(cx, |this, cx| {

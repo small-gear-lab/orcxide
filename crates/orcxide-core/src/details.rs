@@ -4,29 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-/// Where the work stands: Orca's default statuses.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Status {
-    Todo,
-    #[default]
-    InProgress,
-    InReview,
-    Done,
-}
-
-impl Status {
-    pub const ALL: [Self; 4] = [Self::Todo, Self::InProgress, Self::InReview, Self::Done];
-
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Todo => "Todo",
-            Self::InProgress => "In progress",
-            Self::InReview => "In review",
-            Self::Done => "Done",
-        }
-    }
-}
+use crate::statuses::Status;
 
 /// What a workspace was made for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

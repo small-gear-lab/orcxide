@@ -78,7 +78,7 @@ enum Change {
 #[derive(Clone)]
 enum Choice {
     Project(String),
-    Stage(&'static str),
+    Stage(String),
     Review(Review),
 }
 
@@ -367,7 +367,7 @@ impl AgentBoard {
             .filters
             .stages
             .iter()
-            .map(|&stage| (tr(stage).to_owned(), Choice::Stage(stage)));
+            .map(|stage| (stage.clone(), Choice::Stage(stage.clone())));
         let reviews = self.filters.reviews.iter().map(|&review| {
             let said = trf("Review: {}", &[tr(review.name())]);
             (said, Choice::Review(review))
@@ -419,7 +419,7 @@ impl AgentBoard {
     fn filter_menu(&self, cards: &[Card<Key>], cx: &Context<Self>) -> Stateful<Div> {
         let muted = cx.theme().muted_foreground;
         let projects: BTreeSet<&str> = cards.iter().map(|c| c.project.as_str()).collect();
-        let stages: BTreeSet<&'static str> = cards.iter().filter_map(|c| c.stage).collect();
+        let stages: BTreeSet<&str> = cards.iter().filter_map(|c| c.stage.as_deref()).collect();
         let heading = |said: &'static str| div().pt_1().text_color(muted).child(tr(said));
         let row = |at: usize, said: String, on: bool, count: usize, choice: Choice| {
             div()
@@ -459,10 +459,13 @@ impl AgentBoard {
             .map(|stage| {
                 row(
                     number(),
-                    tr(stage).to_owned(),
+                    stage.to_owned(),
                     self.filters.stages.contains(stage),
-                    cards.iter().filter(|c| c.stage == Some(stage)).count(),
-                    Choice::Stage(stage),
+                    cards
+                        .iter()
+                        .filter(|c| c.stage.as_deref() == Some(stage))
+                        .count(),
+                    Choice::Stage(stage.to_owned()),
                 )
             })
             .collect();

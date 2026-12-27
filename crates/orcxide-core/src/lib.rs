@@ -79,6 +79,7 @@ pub mod source_ai;
 mod sparse;
 mod ssh;
 mod state;
+pub mod statuses;
 mod symbols;
 mod sync;
 pub mod templates;
@@ -163,7 +164,7 @@ pub use conflict::{
     conflict_prompt, paused, proceed, resolve,
 };
 pub use custom_commands::{CustomCommand, custom_commands};
-pub use details::{Details, Link, LinkSource, Naming, Status};
+pub use details::{Details, Link, LinkSource, Naming};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
@@ -238,6 +239,7 @@ pub use source::{
 pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
 pub use ssh::ssh_hosts;
 pub use state::{State, landed, state};
+pub use statuses::Status;
 pub use symbols::{Symbol, symbols};
 pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,

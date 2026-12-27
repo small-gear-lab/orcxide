@@ -47,7 +47,7 @@ use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
 
 use crate::backend::{Backend, Change, Client, Repositories};
-use crate::config::{Config, history_places};
+use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
 pub const COMMANDS: [&str; 37] = [
@@ -517,14 +517,19 @@ pub fn repositories() -> Result<Repositories, String> {
     }
 }
 
+/// The statuses of the workspaces; a test reads those of no one.
+pub fn board() -> BoardConfig {
+    if cfg!(test) {
+        return BoardConfig::default();
+    }
+    Config::load().map_or_default(|config| config.board)
+}
+
 fn status(word: &str) -> Option<Status> {
-    Some(match word {
-        "todo" => Status::Todo,
-        "in-progress" => Status::InProgress,
-        "in-review" => Status::InReview,
-        "done" => Status::Done,
-        _ => return None,
-    })
+    // What the last of the usual ones was called here before.
+    let word = if word == "done" { "completed" } else { word };
+    let mut statuses = board().statuses.into_iter();
+    statuses.find(|s| s.id.id() == word).map(|s| s.id)
 }
 
 /// `orcxide worktree ...`.
@@ -800,7 +805,7 @@ mod tests {
         assert_eq!(said.comment.as_deref(), Some("tests pass"));
         assert_eq!(
             (said.name.as_deref(), said.status),
-            (Some("login"), Status::InReview)
+            (Some("login"), Status::IN_REVIEW)
         );
 
         assert!(run(&root, &set).is_err());

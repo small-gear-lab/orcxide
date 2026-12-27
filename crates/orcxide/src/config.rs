@@ -1,5 +1,7 @@
 //! The settings of the user: `$XDG_CONFIG_HOME/orcxide/config.toml`.
 
+use orcxide_core::Status;
+use orcxide_core::statuses::StatusDefinition;
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -37,6 +39,8 @@ pub struct Config {
     pub confirmations: ConfirmationsConfig,
     pub floating: FloatingConfig,
     pub dashboard: DashboardConfig,
+    /// The workspace board: its statuses and how wide its columns are.
+    pub board: BoardConfig,
     pub tasks: TasksConfig,
     /// The editor outside of orcxide: the program and its arguments, to which the file or directory is added.
     pub external_editor: Vec<String>,
@@ -432,6 +436,53 @@ pub struct DashboardConfig {
     pub mode: DashboardMode,
     /// Show the lane of the agents that went quiet without saying that they are done.
     pub show_idle: bool,
+}
+
+/// The columns of the workspace board, as Orca keeps them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BoardConfig {
+    #[serde(deserialize_with = "orcxide_core::statuses::read")]
+    pub statuses: Vec<StatusDefinition>,
+    pub column_width: u16,
+    /// Move the Linear issue of a workspace to the state that is named as its new status.
+    pub sync_linear_status: bool,
+}
+
+impl Default for BoardConfig {
+    fn default() -> Self {
+        Self {
+            statuses: orcxide_core::statuses::defaults(),
+            column_width: 308,
+            sync_linear_status: false,
+        }
+    }
+}
+
+impl BoardConfig {
+    /// The column that a workspace of `status` is in.
+    pub fn column(&self, status: Status) -> Status {
+        orcxide_core::statuses::column_of(status, &self.statuses)
+    }
+
+    /// What the column of `status` is called.
+    pub fn name_of(&self, status: Status) -> String {
+        let column = self.column(status);
+        let definition = self.statuses.iter().find(|s| s.id == column);
+        definition.map_or_default(status_name)
+    }
+}
+
+/// The name of a status: a usual one that was not renamed is said in the language of the window.
+pub fn status_name(status: &StatusDefinition) -> String {
+    let usual = match (status.id, status.label.as_str()) {
+        (Status::TODO, "Todo") => tr("Todo"),
+        (Status::IN_PROGRESS, "In progress") => tr("In progress"),
+        (Status::IN_REVIEW, "In review") => tr("In review"),
+        (Status::DONE, "Done") => tr("Done"),
+        _ => return status.label.clone(),
+    };
+    usual.to_owned()
 }
 
 /// Where the dashboard opens.
@@ -2152,5 +2203,24 @@ mod tests {
             path(Some("relative".into()), home),
             Some("/home/u/.config/orcxide/config.toml".into())
         );
+    }
+}
+
+#[cfg(test)]
+mod board_tests {
+    use super::*;
+
+    #[test]
+    fn the_statuses_of_the_settings_name_the_columns() {
+        let config: Config = toml::from_str(
+            "[[board.statuses]]\nid = \"todo\"\nlabel = \"Todo\"\n\
+             [[board.statuses]]\nid = \"blocked\"\nlabel = \"Blocked\"\ncolor = \"rose\"\n",
+        )
+        .expect("read");
+        let blocked = Status::of("blocked").expect("an id");
+        assert_eq!(config.board.name_of(blocked), "Blocked");
+        // Work in progress has no column here, so it is shown in the first.
+        assert_eq!(config.board.name_of(Status::IN_PROGRESS), "Todo");
+        assert!(!config.board.sync_linear_status);
     }
 }

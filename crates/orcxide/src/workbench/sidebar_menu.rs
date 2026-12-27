@@ -9,13 +9,14 @@
 
 //! The menus of a right click on the rows of the sidebar.
 
+use crate::config::status_name;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_core::{Details, Removal, Status, descendants};
+use orcxide_core::{Details, Removal, descendants};
 
 use super::Workbench;
 use super::details::name_of;
@@ -253,15 +254,20 @@ impl Workbench {
                 this.change_details(at.clone(), |details| details.pinned = !pinned, window, cx);
             },
         );
-        let (of, at, now) = (workbench.clone(), path.to_owned(), shown.details.status);
+        let board = workbench
+            .upgrade()
+            .map(|this| this.read(cx).prefs.board.clone());
+        let board = board.unwrap_or_default();
+        let (of, at) = (workbench.clone(), path.to_owned());
+        let now = board.column(shown.details.status);
         menu.separator().item(edit).item(pin).submenu(
             tr("Move to Status"),
             window,
             cx,
             move |mut menu, _, _| {
-                for status in Status::ALL {
-                    let at = at.clone();
-                    let item = PopupMenuItem::new(status.label()).checked(status == now);
+                for defined in &board.statuses {
+                    let (at, status) = (at.clone(), defined.id);
+                    let item = PopupMenuItem::new(status_name(defined)).checked(status == now);
                     let of = of.clone();
                     menu = menu.item(item.on_click(move |_, window, cx| {
                         let _ = of.update(cx, |this, cx| {

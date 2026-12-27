@@ -16,8 +16,8 @@ use super::project_secrets::Keyring;
 use crate::backend::Change;
 use crate::browser::address::SearchEngine;
 use crate::config::{
-    ChatConfig, CompareBase, Config, ConfirmationsConfig, FloatingConfig, NewTabMenuConfig,
-    OpenInApplication, SourceControlConfig, WorkspacesConfig,
+    BoardConfig, ChatConfig, CompareBase, Config, ConfirmationsConfig, FloatingConfig,
+    NewTabMenuConfig, OpenInApplication, SourceControlConfig, WorkspacesConfig,
 };
 use crate::i18n::tr;
 use crate::icon_theme::IconTheme;
@@ -60,6 +60,7 @@ pub(super) struct Prefs {
     pub(super) chat: ChatConfig,
     /// The color and the strength of the tint of the left sidebar; none for the usual one.
     pub(super) tint: Option<(Rgb, f32)>,
+    pub(super) board: BoardConfig,
 }
 
 /// The buttons of the rail that are not wanted.
@@ -161,6 +162,7 @@ impl Workbench {
             status_ports: !config.appearance.status_bar_ports,
         };
         self.prefs.tint = config.appearance.sidebar_tint();
+        self.prefs.board = config.board.clone();
         self.prefs.pet = config.appearance.pet;
         self.prefs.icons = config
             .icon_theme

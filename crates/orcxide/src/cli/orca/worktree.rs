@@ -124,19 +124,9 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
-const fn status_id(status: Status) -> &'static str {
-    match status {
-        Status::Todo => "todo",
-        Status::InProgress => "in-progress",
-        Status::InReview => "in-review",
-        Status::Done => "completed",
-    }
-}
-
 fn status_of(id: &str) -> Option<Status> {
-    Status::ALL
-        .into_iter()
-        .find(|&status| status_id(status) == id)
+    let mut statuses = crate::cli::board().statuses.into_iter();
+    statuses.find(|s| s.id.id() == id).map(|s| s.id)
 }
 
 /// A worktree with the project it is of.
@@ -187,7 +177,7 @@ impl Found {
             "isMainWorktree": self.main,
             "displayName": self.name(),
             "comment": self.details.comment.clone().unwrap_or_default(),
-            "workspaceStatus": status_id(self.details.status),
+            "workspaceStatus": self.details.status.id(),
             "isPinned": self.details.pinned,
             "linkedIssue": null,
             "parentWorktreeId": self.parent,
@@ -569,9 +559,10 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         .optional("workspace-status")
         .map(|id| {
             status_of(id).ok_or_else(|| {
-                Failure::argument(format!(
-                    "Unknown workspace status {id}: use todo, in-progress, in-review or completed."
-                ))
+                let statuses = crate::cli::board().statuses;
+                let ids: Vec<&str> = statuses.iter().map(|s| s.id.id()).collect();
+                let ids = ids.join(", ");
+                Failure::argument(format!("Unknown workspace status {id}: use one of {ids}."))
             })
         })
         .transpose()?;
@@ -602,7 +593,7 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
     let id = format!("id:{}", found.id());
     let mut reply = shown(&select(repositories, call.here, &id)?);
     if details_status != found.details.status {
-        let before = status_id(found.details.status);
+        let before = found.details.status.id();
         let _ = write!(reply.text, "\nworkspaceStatus was: {before}");
     }
     if !replaced.is_empty() {

@@ -1,5 +1,6 @@
 //! The list of repositories and their worktrees beside the terminals.
 
+use crate::config::BoardConfig;
 use crate::i18n::tr;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -1208,6 +1209,7 @@ impl Workbench {
                         key,
                         group.entries.len(),
                         closed,
+                        &self.prefs.board,
                         cx,
                     ));
                 }
@@ -1237,12 +1239,13 @@ impl Workbench {
         key: String,
         count: usize,
         closed: bool,
+        board: &BoardConfig,
         cx: &Context<Self>,
     ) -> AnyElement {
         let label = match head {
-            Head::Status(status) => tr(status.label()),
-            Head::Pr(group) => tr(group.name()),
-            _ => tr("Pinned"),
+            Head::Status(status) => board.name_of(status),
+            Head::Pr(group) => tr(group.name()).to_owned(),
+            _ => tr("Pinned").to_owned(),
         };
         let selector = key.clone();
         div()

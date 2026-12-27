@@ -13,6 +13,7 @@
 //! Several workspaces at once, picked with Ctrl or Shift: putting them to sleep, removing them, setting their status
 //! and moving them to another window.
 
+use crate::config::{BoardConfig, status_name};
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -165,14 +166,17 @@ impl Workbench {
         of: WeakEntity<Self>,
         paths: Vec<PathBuf>,
         statuses: &[Status],
+        board: BoardConfig,
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let shared = statuses
             .first()
-            .filter(|first| statuses.iter().all(|s| s == *first))
-            .copied();
+            .map(|first| board.column(*first))
+            .filter(|first| statuses.iter().all(|s| board.column(*s) == *first));
         move |mut menu, _, _| {
-            for status in Status::ALL {
-                let entry = PopupMenuItem::new(status.label()).checked(shared == Some(status));
+            for defined in &board.statuses {
+                let status = defined.id;
+                let entry =
+                    PopupMenuItem::new(status_name(defined)).checked(shared == Some(status));
                 let (of, paths) = (of.clone(), paths.clone());
                 menu = menu.item(entry.on_click(move |_, window, cx| {
                     let _ = of.update(cx, |this, cx| {
@@ -244,7 +248,12 @@ impl Workbench {
                 this.ask_workspaces_removal(&paths, window, cx);
             })
         };
-        let status = Self::statuses_entries(workbench.clone(), picked, &statuses);
+        let status = Self::statuses_entries(
+            workbench.clone(),
+            picked,
+            &statuses,
+            this.prefs.board.clone(),
+        );
         let menu = menu
             .label(tr("Workspace"))
             .item(sleep)

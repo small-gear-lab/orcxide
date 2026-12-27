@@ -3843,3 +3843,9 @@ the recent text of the terminal under the chat, as Orca's does.
   under it (the cards and the queue), and the field of the message keeps its own menu, with "Paste". "Rewind to here"
   is offered where orcxide can rewind (Claude Code). The rows have no icons. "Delete from Slack" needs Orca's service
   and is not there.
+## The statuses of workspaces (#636)
+
+- The statuses are Orca's, with their ids (`todo`, `in-progress`, `in-review`, `completed`), and are kept in
+  `[[board.statuses]]` of the settings, so that the window and the command line see the same ones. Orca's rules make a
+  written list sound. What was kept as `Todo`, `InProgress`, `InReview` or `Done` is still read.
+- A workspace whose status is gone is shown under "In progress", or else under the first status.

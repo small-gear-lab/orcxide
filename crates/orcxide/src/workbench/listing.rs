@@ -12,6 +12,7 @@
 
 //! The groups of the list of workspaces: what is hidden, what goes together and what comes first.
 
+use orcxide_core::statuses::{StatusDefinition, column_of};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -273,7 +274,7 @@ impl Head {
             Self::Project(at) => projects
                 .get(at)
                 .map_or_default(|p| format!("repo:{}", p.repository.path.display())),
-            Self::Status(status) => format!("status:{}", status.label()),
+            Self::Status(status) => format!("status:{}", status.id()),
             Self::Pr(group) => format!("pr:{}", group.name()),
             Self::All => "all".to_owned(),
         }
@@ -444,6 +445,7 @@ fn project_order(
 pub(super) fn arrange(
     projects: &[Project],
     arrangement: &Arrangement,
+    board: &[StatusDefinition],
     facts: &impl Fn(&Path) -> Facts,
 ) -> Vec<Group> {
     let details = |entry: Entry| -> Details {
@@ -491,8 +493,10 @@ pub(super) fn arrange(
     let mut groups: Vec<Group> = filled(Head::Pinned, pinned).into_iter().collect();
     match arrangement.group_by {
         GroupBy::None => groups.extend(filled(Head::All, others.clone())),
-        GroupBy::Status => groups.extend(Status::ALL.into_iter().filter_map(|status| {
-            filled(Head::Status(status), of(&|e| details(e).status == status))
+        GroupBy::Status => groups.extend(board.iter().filter_map(|defined| {
+            let status = defined.id;
+            let in_it = |e: Entry| column_of(details(e).status, board) == status;
+            filled(Head::Status(status), of(&in_it))
         })),
         GroupBy::Pr => groups.extend(PrGroup::ALL.into_iter().filter_map(|group| {
             let in_it = |e: Entry| {
@@ -740,7 +744,7 @@ mod tests {
             ..Details::default()
         };
         let done = Details {
-            status: Status::Done,
+            status: Status::DONE,
             from_cli: true,
             ..Details::default()
         };
@@ -774,21 +778,26 @@ mod tests {
     /// Each group as its head and the names of its workspaces.
     fn shown(arrangement: &Arrangement) -> Vec<String> {
         let projects = projects();
-        arrange(&projects, arrangement, &known)
-            .iter()
-            .map(|group| {
-                let names: Vec<String> = group
-                    .entries
-                    .iter()
-                    .map(|e| {
-                        let project = &projects[e.project];
-                        let path = &project.worktrees[e.place].path;
-                        path.to_string_lossy().trim_start_matches('/').to_owned()
-                    })
-                    .collect();
-                format!("{}: {}", group.head.key(&projects), names.join(" "))
-            })
-            .collect()
+        arrange(
+            &projects,
+            arrangement,
+            &orcxide_core::statuses::defaults(),
+            &known,
+        )
+        .iter()
+        .map(|group| {
+            let names: Vec<String> = group
+                .entries
+                .iter()
+                .map(|e| {
+                    let project = &projects[e.project];
+                    let path = &project.worktrees[e.place].path;
+                    path.to_string_lossy().trim_start_matches('/').to_owned()
+                })
+                .collect();
+            format!("{}: {}", group.head.key(&projects), names.join(" "))
+        })
+        .collect()
     }
 
     #[test]
@@ -800,7 +809,12 @@ mod tests {
                 group_by,
                 ..Arrangement::default()
             };
-            let groups = arrange(&projects, &arrangement, &known);
+            let groups = arrange(
+                &projects,
+                &arrangement,
+                &orcxide_core::statuses::defaults(),
+                &known,
+            );
             let entries = groups.iter().flat_map(|group| &group.entries);
             assert!(entries.clone().all(|entry| entry.project == 0));
             assert_eq!(entries.count(), 3, "{group_by:?}");
@@ -860,8 +874,8 @@ mod tests {
             with(|a| a.group_by = GroupBy::Status),
             [
                 "pinned: api/Zed",
-                "status:In progress: api/loose web/fix-10 web/main api/main",
-                "status:Done: web/fix-9",
+                "status:in-progress: api/loose web/fix-10 web/main api/main",
+                "status:completed: web/fix-9",
             ]
         );
     }
@@ -930,7 +944,12 @@ mod tests {
                 },
                 ..known(path)
             };
-            let groups = arrange(&projects(), &arrangement, &facts);
+            let groups = arrange(
+                &projects(),
+                &arrangement,
+                &orcxide_core::statuses::defaults(),
+                &facts,
+            );
             groups
                 .iter()
                 .map(|group| group.entries.len())
@@ -951,13 +970,18 @@ mod tests {
             group_by,
             ..Arrangement::default()
         };
-        arrange(projects, &arrangement, &known)
-            .iter()
-            .map(|group| {
-                let rows: Vec<String> = group.entries.iter().map(|&e| row(projects, e)).collect();
-                format!("{}: {}", group.head.key(projects), rows.join(" "))
-            })
-            .collect()
+        arrange(
+            projects,
+            &arrangement,
+            &orcxide_core::statuses::defaults(),
+            &known,
+        )
+        .iter()
+        .map(|group| {
+            let rows: Vec<String> = group.entries.iter().map(|&e| row(projects, e)).collect();
+            format!("{}: {}", group.head.key(projects), rows.join(" "))
+        })
+        .collect()
     }
 
     fn row(projects: &[Project], e: Entry) -> String {
@@ -990,7 +1014,7 @@ mod tests {
             nested(&projects, GroupBy::Status),
             [
                 "pinned: api/Zed",
-                "status:In progress: web/fix-10 >api/loose* >>web/fix-9* web/main api/main",
+                "status:in-progress: web/fix-10 >api/loose* >>web/fix-9* web/main api/main",
             ]
         );
     }
@@ -1019,7 +1043,12 @@ mod tests {
         let mut projects = projects();
         under(&mut projects, 0, "/web/fix-10", "/web/main");
         under(&mut projects, 0, "/web/fix-9", "/web/fix-10");
-        let groups = arrange(&projects, &Arrangement::default(), &known);
+        let groups = arrange(
+            &projects,
+            &Arrangement::default(),
+            &orcxide_core::statuses::defaults(),
+            &known,
+        );
         let web = &groups[1].entries;
         let shown = |entries: Vec<Entry>| -> Vec<String> {
             entries.into_iter().map(|e| row(&projects, e)).collect()

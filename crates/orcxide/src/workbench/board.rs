@@ -7,6 +7,7 @@
 
 //! Every workspace as a card, in a column for its status.
 
+use crate::config::BoardConfig;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
@@ -20,10 +21,12 @@ use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::i18n::tr;
 
-/// The column a card goes to from `status`, `step` columns further, if there is one.
-fn beside(status: Status, step: isize) -> Option<Status> {
-    let at = Status::ALL.iter().position(|s| *s == status)?;
-    Status::ALL.get(at.checked_add_signed(step)?).copied()
+/// The column a card goes to from that of `status`, `step` columns further, if there is one.
+fn beside(board: &BoardConfig, status: Status, step: isize) -> Option<Status> {
+    let status = board.column(status);
+    let at = board.statuses.iter().position(|s| s.id == status)?;
+    let at = at.checked_add_signed(step)?;
+    board.statuses.get(at).map(|s| s.id)
 }
 
 struct Card {
@@ -68,7 +71,8 @@ impl Workbench {
                 let project = &self.sidebar.projects[entry.project];
                 let worktree = &project.worktrees[entry.place];
                 let details = project.details.get(&worktree.path);
-                if details.map_or_default(|d| d.status) != status {
+                let own = details.map_or_default(|d| d.status);
+                if self.prefs.board.column(own) != status {
                     return None;
                 }
                 Some(Card {
@@ -94,7 +98,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let details = self.details_of(&path);
-        let Some(status) = beside(details.status, step) else {
+        let Some(status) = beside(&self.prefs.board, details.status, step) else {
             return;
         };
         self.keep_details(path, Details { status, ..details }, window, cx);
@@ -145,17 +149,19 @@ impl Workbench {
 
     pub(super) fn board(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let mut number = 0;
-        let columns = Status::ALL.map(|status| {
+        let board = &self.prefs.board;
+        let columns = board.statuses.iter().map(|defined| {
+            let status = defined.id;
             let cards: Vec<AnyElement> = self
                 .cards(status, cx)
                 .into_iter()
                 .map(|card| {
                     number += 1;
-                    Self::card(number, status, card, cx)
+                    Self::card(number, board, status, card, cx)
                 })
                 .collect();
-            let column = Self::column(status, cards, cx);
-            if status == Status::Done {
+            let column = Self::column(status, board.name_of(status), cards, cx);
+            if status == Status::DONE {
                 return div()
                     .relative()
                     .flex()
@@ -167,6 +173,7 @@ impl Workbench {
             }
             column
         });
+        let columns: Vec<AnyElement> = columns.collect();
         let pin = div()
             .id("board-pin")
             .debug_selector(|| "board-pin".to_owned())
@@ -237,8 +244,12 @@ impl Workbench {
             .border_color(cx.theme().ring)
     }
 
-    fn column(status: Status, cards: Vec<AnyElement>, cx: &Context<Self>) -> AnyElement {
-        let name = status.label();
+    fn column(
+        status: Status,
+        name: String,
+        cards: Vec<AnyElement>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let empty = cards.is_empty().then(|| {
             div()
                 .py_4()
@@ -248,8 +259,8 @@ impl Workbench {
                 .child(tr("Empty"))
         });
         div()
-            .id(name)
-            .debug_selector(move || format!("column-{name}"))
+            .id(SharedString::from(status.id().to_owned()))
+            .debug_selector(move || format!("column-{}", status.id()))
             .flex_1()
             .min_w_0()
             .min_h_full()
@@ -264,16 +275,22 @@ impl Workbench {
             .on_drop(cx.listener(move |this, card: &DraggedCard, window, cx| {
                 this.drop_in_column(card.path.clone(), status, window, cx);
             }))
-            .child(div().font_weight(FontWeight::BOLD).child(tr(name)))
+            .child(div().font_weight(FontWeight::BOLD).child(name))
             .children(cards)
             .children(empty)
             .into_any_element()
     }
 
-    fn card(number: usize, status: Status, card: Card, cx: &Context<Self>) -> AnyElement {
+    fn card(
+        number: usize,
+        board: &BoardConfig,
+        status: Status,
+        card: Card,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let arrow = |id: &'static str, label: &'static str, step: isize| {
             let path = card.path.clone();
-            beside(status, step).map(|_| {
+            beside(board, status, step).map(|_| {
                 div()
                     .id((id, number))
                     .px_2()
@@ -326,11 +343,13 @@ mod tests {
     use orcxide_core::Status;
 
     use super::beside;
+    use crate::config::BoardConfig;
 
     #[test]
     fn a_card_stays_on_the_board() {
-        assert_eq!(beside(Status::Todo, -1), None);
-        assert_eq!(beside(Status::Todo, 1), Some(Status::InProgress));
-        assert_eq!(beside(Status::Done, 1), None);
+        let board = BoardConfig::default();
+        assert_eq!(beside(&board, Status::TODO, -1), None);
+        assert_eq!(beside(&board, Status::TODO, 1), Some(Status::IN_PROGRESS));
+        assert_eq!(beside(&board, Status::DONE, 1), None);
     }
 }

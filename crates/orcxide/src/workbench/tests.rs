@@ -1812,12 +1812,12 @@ fn check_a_dragged_card(view: &Entity<Workbench>, path: &PathBuf, cx: &mut Visua
         cx.run_until_parked();
     };
     let details = |cx: &mut VisualTestContext| cx.read_entity(view, |w, _| w.details_of(path));
-    drag("column-Done", cx);
-    assert_eq!(details(cx).status, orcxide_core::Status::Done);
+    drag("column-completed", cx);
+    assert_eq!(details(cx).status, orcxide_core::Status::DONE);
     drag("board-pin", cx);
     let pinned = details(cx);
     assert!(pinned.pinned);
-    assert_eq!(pinned.status, orcxide_core::Status::Done);
+    assert_eq!(pinned.status, orcxide_core::Status::DONE);
 }
 
 #[gpui_kit::test]
@@ -1883,7 +1883,7 @@ fn the_palette_jumps_to_workspaces_and_tabs_and_opens_files(cx: &mut TestAppCont
     assert_eq!(
         cx.read_entity(&view, |workbench, _| workbench
             .status_of(&root.join("beta"))),
-        Some(orcxide_core::Status::InReview)
+        Some(orcxide_core::Status::IN_REVIEW)
     );
     check_a_dragged_card(&view, &root.join("beta"), cx);
     cx.dispatch_action(super::ToggleBoard);
@@ -5777,7 +5777,7 @@ fn a_right_click_on_a_row_offers_its_actions(cx: &mut TestAppContext) {
         "down down down down down right down down enter",
         cx,
     );
-    assert_eq!(details(cx).status, orcxide_core::Status::InReview);
+    assert_eq!(details(cx).status, orcxide_core::Status::IN_REVIEW);
     // "Parent & Children" and "Project Group" come after Copy.
     menu_of("workspace-0-1", "up up up right enter", cx);
     assert_eq!(copied(cx), Some(made.display().to_string()));

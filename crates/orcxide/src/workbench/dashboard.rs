@@ -132,7 +132,7 @@ fn told(file: Option<&Path>, status: Status, now: u64) -> Told {
 struct Place {
     project: String,
     workspace: String,
-    stage: Option<&'static str>,
+    stage: Option<String>,
     review: Option<(u64, crate::dashboard::Review)>,
 }
 
@@ -169,7 +169,11 @@ impl Workbench {
             return Place {
                 project: project.repository.name.clone(),
                 workspace: name_of(project, worktree),
-                stage: Some(details.map_or_default(|d| d.status).label()),
+                stage: Some(
+                    self.prefs
+                        .board
+                        .name_of(details.map_or_default(|d| d.status)),
+                ),
                 review: self.review_of(&project.repository.path, worktree),
             };
         }
@@ -236,7 +240,7 @@ impl Workbench {
                         ask: told.ask,
                         project: place.project.clone(),
                         workspace: place.workspace.clone(),
-                        stage: place.stage,
+                        stage: place.stage.clone(),
                         review: place.review,
                         subagents: told.subagents,
                         started: told.started,
@@ -265,7 +269,7 @@ impl Workbench {
                 ask: None,
                 project: place.project,
                 workspace: place.workspace,
-                stage: place.stage,
+                stage: place.stage.clone(),
                 review: place.review,
                 subagents: Vec::new(),
                 started: 0,

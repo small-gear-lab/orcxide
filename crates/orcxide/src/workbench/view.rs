@@ -203,9 +203,13 @@ impl Workbench {
 
     /// The groups of the list of workspaces, as the sidebar shows them.
     pub(super) fn groups(&self, cx: &App) -> Vec<Group> {
-        let groups = arrange(&self.sidebar.projects, &self.kept.view.list, &|path| {
-            self.facts(path, cx)
-        });
+        let board = &self.prefs.board.statuses;
+        let groups = arrange(
+            &self.sidebar.projects,
+            &self.kept.view.list,
+            board,
+            &|path| self.facts(path, cx),
+        );
         // The projects of a group of projects stand together.
         clustered(groups, |group| match group.head {
             Head::Project(number) => self.group_of_project(number).map(|g| g.id.clone()),

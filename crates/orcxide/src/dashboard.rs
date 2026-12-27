@@ -98,7 +98,7 @@ pub struct Card<K> {
     pub project: String,
     pub workspace: String,
     /// Where the work of its workspace stands.
-    pub stage: Option<&'static str>,
+    pub stage: Option<String>,
     pub review: Option<(u64, Review)>,
     /// The kinds of its subagents.
     pub subagents: Vec<String>,
@@ -154,7 +154,7 @@ impl<K> Card<K> {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filters {
     pub projects: BTreeSet<String>,
-    pub stages: BTreeSet<&'static str>,
+    pub stages: BTreeSet<String>,
     pub reviews: BTreeSet<Review>,
 }
 
@@ -167,7 +167,8 @@ impl Filters {
         let search = search.trim().to_lowercase();
         (search.is_empty() || card.text().contains(&search))
             && (self.projects.is_empty() || self.projects.contains(&card.project))
-            && (self.stages.is_empty() || card.stage.is_some_and(|s| self.stages.contains(s)))
+            && (self.stages.is_empty()
+                || card.stage.as_ref().is_some_and(|s| self.stages.contains(s)))
             && (self.reviews.is_empty() || self.reviews.contains(&card.review_state()))
     }
 }
@@ -222,7 +223,7 @@ mod tests {
             ask: None,
             project: "app".to_owned(),
             workspace: workspace.to_owned(),
-            stage: Some("In progress"),
+            stage: Some("In progress".to_owned()),
             review: None,
             subagents: vec!["Explore".to_owned()],
             started: 0,
@@ -262,10 +263,10 @@ mod tests {
         assert_eq!(keys(&filters, ""), [1]);
         toggle(&mut filters.reviews, Review::Draft);
         assert_eq!(keys(&filters, ""), [2, 1]);
-        toggle(&mut filters.stages, "Done");
+        toggle(&mut filters.stages, "Done".to_owned());
         assert_eq!(keys(&filters, ""), [] as [u8; 0]);
         assert_eq!(filters.count(), 3);
-        toggle(&mut filters.stages, "Done");
+        toggle(&mut filters.stages, "Done".to_owned());
         assert_eq!(filters.count(), 2);
     }
 

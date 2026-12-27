@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
-use orcxide_core::{Details, RepositoryConfig, Status, Step};
+use orcxide_core::{Details, RepositoryConfig, Step};
 
 use super::Workbench;
 use super::emoji_field::EmojiField;
@@ -137,16 +137,24 @@ impl Workbench {
                     )
                 }))
                 .child(
-                    button("status", trf("Status: {}", &[form.details.status.label()])).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            if let Some(form) = &mut this.form {
-                                let at = Status::ALL.iter().position(|s| *s == form.details.status);
-                                let next = at.map_or(0, |at| (at + 1) % Status::ALL.len());
-                                form.details.status = Status::ALL[next];
-                                cx.notify();
-                            }
-                        }),
-                    ),
+                    button(
+                        "status",
+                        trf(
+                            "Status: {}",
+                            &[&self.prefs.board.name_of(form.details.status)],
+                        ),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(form) = &mut this.form {
+                            let board = &this.prefs.board;
+                            let now = board.column(form.details.status);
+                            let at = board.statuses.iter().position(|s| s.id == now);
+                            let next = at.map_or(0, |at| (at + 1) % board.statuses.len());
+                            let next = board.statuses.get(next).map(|s| s.id);
+                            form.details.status = next.unwrap_or_default();
+                            cx.notify();
+                        }
+                    })),
                 )
                 .child(
                     button(

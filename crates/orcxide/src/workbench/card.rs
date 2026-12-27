@@ -389,9 +389,9 @@ impl Workbench {
         let details = project.details.get(&worktree.path);
         let mut name = name_of(project, worktree);
         if let Some(details) = details
-            && details.status != Status::default()
+            && self.prefs.board.column(details.status) != Status::default()
         {
-            name = format!("{name} [{}]", details.status.label());
+            name = format!("{name} [{}]", self.prefs.board.name_of(details.status));
         }
         let pinned = details.is_some_and(|d| d.pinned);
         let status = self

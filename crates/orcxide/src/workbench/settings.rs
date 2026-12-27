@@ -1888,6 +1888,10 @@ const VALUES: &[&str] = &[
     "notifications.sources.muted_hosts",
     "font.fallbacks",
     "plugin_theme",
+    // The workspace board has these of its own.
+    "board.statuses",
+    "board.column_width",
+    "board.sync_linear_status",
     "voice.model",
     "artifacts.url",
     // A person allows it in the file, on purpose.

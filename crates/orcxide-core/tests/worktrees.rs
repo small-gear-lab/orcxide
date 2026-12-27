@@ -387,7 +387,7 @@ fn what_the_user_says_about_a_workspace_is_kept_until_it_is_removed() {
         .expect("create");
     let details = orcxide_core::Details {
         comment: Some("half done".to_owned()),
-        status: orcxide_core::Status::InReview,
+        status: orcxide_core::Status::IN_REVIEW,
         ..orcxide_core::Details::default()
     };
     projects
