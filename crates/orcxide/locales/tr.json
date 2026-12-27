@@ -4552,5 +4552,8 @@
   "The agent reported an error.": "Ajan bir hata bildirdi.",
   "Sign in with `{}` in a terminal, then start the chat again.": "Bir terminalde `{}` ile oturum açın, ardından sohbeti yeniden başlatın.",
   "The agent ended.": "Ajan sonlandı.",
-  "The agent gave its conversation an id that cannot be kept.": "Ajanın konuşmaya verdiği kimlik saklanamıyor."
+  "The agent gave its conversation an id that cannot be kept.": "Ajanın konuşmaya verdiği kimlik saklanamıyor.",
+  "New": "Yeni",
+  "Mark new messages": "Yeni mesajları işaretle",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Döndüğünüzde yeni mesajların başlangıcını işaretleyin. En son mesajdaysanız işarete kaydırın."
 }

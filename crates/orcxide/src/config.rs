@@ -702,6 +702,8 @@ pub struct ChatConfig {
     pub contrast: u16,
     /// The font, the text size and the colors of the terminal in place of those of the chat.
     pub match_terminal: bool,
+    /// Mark where new messages start when the reader returns.
+    pub mark_new_messages: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -725,6 +727,7 @@ impl Default for ChatConfig {
             line_height: 1.5,
             contrast: 100,
             match_terminal: false,
+            mark_new_messages: true,
             scroll_to_latest_on_send: true,
             delete_with_workspace: false,
             cache_timer: false,

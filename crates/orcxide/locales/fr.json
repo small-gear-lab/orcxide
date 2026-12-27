@@ -4552,5 +4552,8 @@
   "The agent reported an error.": "L’agent a signalé une erreur.",
   "Sign in with `{}` in a terminal, then start the chat again.": "Connectez-vous avec `{}` dans un terminal, puis relancez le chat.",
   "The agent ended.": "L’agent s’est arrêté.",
-  "The agent gave its conversation an id that cannot be kept.": "L’agent a donné à sa conversation un identifiant qui ne peut pas être conservé."
+  "The agent gave its conversation an id that cannot be kept.": "L’agent a donné à sa conversation un identifiant qui ne peut pas être conservé.",
+  "New": "Nouveau",
+  "Mark new messages": "Marquer les nouveaux messages",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Marquez le début des nouveaux messages à votre retour. Si vous étiez au dernier message, faites défiler jusqu’au repère."
 }

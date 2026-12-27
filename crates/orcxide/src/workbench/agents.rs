@@ -608,6 +608,7 @@ impl Workbench {
             self.with_chat(pane, |this| this.read_question(window, cx));
         }
         self.read_chat(window, cx);
+        self.mark_new_rows(window, cx);
     }
 
     /// What follows from turns that began and ended; whether anything new is to be drawn.

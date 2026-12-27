@@ -4552,5 +4552,8 @@
   "The agent reported an error.": "에이전트가 오류를 보고했습니다.",
   "Sign in with `{}` in a terminal, then start the chat again.": "터미널에서 `{}`(으)로 로그인한 다음 채팅을 다시 시작하세요.",
   "The agent ended.": "에이전트가 종료되었습니다.",
-  "The agent gave its conversation an id that cannot be kept.": "에이전트가 대화에 부여한 ID는 저장할 수 없습니다."
+  "The agent gave its conversation an id that cannot be kept.": "에이전트가 대화에 부여한 ID는 저장할 수 없습니다.",
+  "New": "새 메시지",
+  "Mark new messages": "새 메시지 표시",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "돌아오면 새 메시지가 시작되는 위치를 표시합니다. 최신 메시지를 보고 있었다면 표시 위치로 스크롤합니다."
 }

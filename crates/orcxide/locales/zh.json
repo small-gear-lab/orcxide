@@ -4552,5 +4552,8 @@
   "The agent reported an error.": "代理报告了一个错误。",
   "Sign in with `{}` in a terminal, then start the chat again.": "在终端中使用 `{}` 登录，然后重新开始聊天。",
   "The agent ended.": "代理已结束。",
-  "The agent gave its conversation an id that cannot be kept.": "代理为对话提供的 ID 无法保存。"
+  "The agent gave its conversation an id that cannot be kept.": "代理为对话提供的 ID 无法保存。",
+  "New": "新消息",
+  "Mark new messages": "标记新消息",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "返回聊天时标记新消息的起始位置。如果你之前在最新消息处，则滚动到标记。"
 }

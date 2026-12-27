@@ -4028,3 +4028,10 @@ its own program. Claude Code and Codex keep their own programs here, as before.
   workspace, the arguments the user sets for an agent in a chat, Antigravity's separate homes and sign-in choice,
   per-agent extensions of the protocol, installing an agent from the chat, and Pi, which Orca drives over a protocol of
   Pi's own. Bot chats and chats on SSH hosts keep the agent's own program.
+
+## The mark of new messages in a chat (#649)
+
+As in Orca, on by default: the first reply that came, or kept growing, while the chat was not in front (another window
+or another tab) is marked "New", a reader who was at the latest message is brought to the mark, and writing in the
+field takes it away. Orca places the mark by the positions of its journal; here it is by the message that was read
+last, so it is not drawn when that message is no longer among those shown.

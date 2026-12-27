@@ -4551,5 +4551,8 @@
   "The agent reported an error.": "エージェントがエラーを報告しました。",
   "Sign in with `{}` in a terminal, then start the chat again.": "ターミナルで `{}` を使ってサインインしてから、もう一度チャットを始めてください。",
   "The agent ended.": "エージェントが終了しました。",
-  "The agent gave its conversation an id that cannot be kept.": "エージェントが会話に付けた ID は保存できません。"
+  "The agent gave its conversation an id that cannot be kept.": "エージェントが会話に付けた ID は保存できません。",
+  "New": "新着",
+  "Mark new messages": "新着メッセージに印を表示",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "戻ったときに新着メッセージの開始位置を示します。最新のメッセージを表示していた場合は、その印までスクロールします。"
 }

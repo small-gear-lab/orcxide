@@ -135,7 +135,10 @@ impl Composer {
                 .submit_on_enter(true)
         });
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-            InputEvent::Change => this.suggest(window, cx),
+            InputEvent::Change => {
+                this.answered_chat(cx);
+                this.suggest(window, cx);
+            }
             InputEvent::PressEnter { shift: false, .. } => this.say(false, window, cx),
             _ => {}
         });

@@ -190,6 +190,50 @@ exec cat
     drop(place);
 }
 
+/// What came while the reader was in another window is marked until they write.
+#[gpui_kit::test]
+fn what_came_while_the_reader_was_away_is_marked(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-new-mark", TOOLS, "exec cat", cx);
+    let look = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.read_chat(window, cx);
+                workbench.mark_new_rows(window, cx);
+            });
+        });
+        drawn(cx);
+    };
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    let until = Instant::now() + Duration::from_secs(10);
+    while view.read_with(cx, |w, _| {
+        w.chat.as_ref().is_none_or(|c| c.messages.is_empty())
+    }) {
+        assert!(Instant::now() < until, "not read");
+        look(&view, cx);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    look(&view, cx);
+    assert!(cx.debug_bounds("new-mark").is_none());
+
+    cx.deactivate_window();
+    look(&view, cx);
+    goes_on(&place.root, &view, cx);
+    look(&view, cx);
+    assert!(
+        cx.debug_bounds("new-mark").is_none(),
+        "nobody is there to see it"
+    );
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    look(&view, cx);
+    assert!(cx.debug_bounds("new-mark").is_some());
+
+    cx.simulate_input("thanks");
+    drawn(cx);
+    assert!(cx.debug_bounds("new-mark").is_none());
+}
+
 const TOOLS: &str = concat!(
     r#"{"type":"user","message":{"content":"mend it"}}"#,
     "\n",

@@ -4552,5 +4552,8 @@
   "The agent reported an error.": "Агент сообщил об ошибке.",
   "Sign in with `{}` in a terminal, then start the chat again.": "Выполните вход командой `{}` в терминале и запустите чат заново.",
   "The agent ended.": "Агент завершил работу.",
-  "The agent gave its conversation an id that cannot be kept.": "Агент дал разговору идентификатор, который нельзя сохранить."
+  "The agent gave its conversation an id that cannot be kept.": "Агент дал разговору идентификатор, который нельзя сохранить.",
+  "New": "Новое",
+  "Mark new messages": "Отмечать новые сообщения",
+  "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.": "Отмечать начало новых сообщений при возвращении. Если вы были у последнего сообщения, прокручивать к отметке."
 }

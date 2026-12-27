@@ -280,6 +280,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.queue_follow_ups),
     },
     Setting {
+        key: "chat.mark_new_messages",
+        section: Section::Chat,
+        title: "Mark new messages",
+        said: "Mark where new messages start when you return. If you were at the latest message, scroll to the marker.",
+        control: Control::Switch(|c| c.chat.mark_new_messages),
+    },
+    Setting {
         key: "chat.resume_after_limit",
         section: Section::Chat,
         title: "Resume chats when usage limits reset",

@@ -411,6 +411,8 @@ struct ChatCare {
     idle: BTreeMap<Id, std::time::SystemTime>,
     /// The chats of the other tabs that are in chat view.
     beside: Vec<chat::Chat>,
+    /// Where the readers of the chats have read to.
+    readers: chat::new_rows::Readers,
     /// The chats that go with the workspaces whose removal was agreed to.
     doomed: Vec<(std::path::PathBuf, Vec<orcxide_core::ChatWithin>)>,
 }

@@ -12,6 +12,7 @@ mod context_menu;
 mod find;
 mod host;
 pub(super) mod meters;
+pub(super) mod new_rows;
 mod options;
 mod panes;
 mod paths;
@@ -347,7 +348,12 @@ impl Workbench {
     }
 
     /// The messages as they are shown: runs of calls folded, and after each turn what it changed.
-    fn chat_rows(chat: &Chat, found: Option<usize>, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn chat_rows(
+        chat: &Chat,
+        found: Option<usize>,
+        new: Option<usize>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let working = Self::works(chat);
         let one = |index: usize| {
             let message = &chat.messages[index];
@@ -387,11 +393,24 @@ impl Workbench {
         };
         runs::rows(&chat.messages, working)
             .into_iter()
-            .map(|row| match row {
-                runs::Row::One(index) => one(index),
-                runs::Row::Run(start, end) => Self::run_row(chat, start, end, working, found, cx),
-                runs::Row::Changes(end) => Self::turn_changes(chat, end, cx),
-                runs::Row::Plan(start, end) => Self::plan_card(chat, start, end, cx),
+            .map(|row| {
+                let (marked, drawn) = match row {
+                    runs::Row::One(index) => (new == Some(index), one(index)),
+                    runs::Row::Run(start, end) => (
+                        new.is_some_and(|new| (start..end).contains(&new)),
+                        Self::run_row(chat, start, end, working, found, cx),
+                    ),
+                    runs::Row::Changes(end) => (false, Self::turn_changes(chat, end, cx)),
+                    runs::Row::Plan(start, end) => (
+                        new.is_some_and(|new| (start..end).contains(&new)),
+                        Self::plan_card(chat, start, end, cx),
+                    ),
+                };
+                if !marked {
+                    return drawn;
+                }
+                let mark = Self::new_rows_mark(cx);
+                div().child(mark).child(drawn).into_any_element()
             })
             .collect()
     }
@@ -566,7 +585,8 @@ impl Workbench {
     /// What was said, as far as it is shown.
     fn messages_view(&self, chat: &Chat, cx: &Context<Self>) -> Stateful<Div> {
         let found = Self::found_in(chat, cx).map(|(message, ..)| message);
-        let mut rows = Self::chat_rows(chat, found, cx);
+        let new = self.care.readers.mark(chat.pane, &chat.messages);
+        let mut rows = Self::chat_rows(chat, found, new, cx);
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
         let notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
         for (added, (place, note)) in notes.into_iter().enumerate() {
