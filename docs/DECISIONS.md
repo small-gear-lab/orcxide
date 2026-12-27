@@ -3398,6 +3398,11 @@ said otherwise), from one interval after its first conversation, and lists up to
 away for 30 days. "Look now", "How often", "Weekdays only" and "Look for" are there, and on the command line
 `bot look-around set`. Ten failed looks in a row turn it off.
 
+Under "Automations" on the bot's home, "Tidy memory" and "Look around" stand among the automations, ordered as
+Orca's cards are: failed, running, by the next run, with none, paused. A look whose time has come and that has not
+started says "Due now". When failures turn a look or the tidy-up off, the Home Chat gets Orca's line about it (kept in
+`.cards.json` in the bot's home). It shows in the chat view, and not above the terminal.
+
 A look is `claude -p` in the bot's home that loads no settings of the owner (`--setting-sources ""`), no MCP server,
 and only Bash, Read, Grep and Glob. Every use of a tool is first asked to `orcxide bot look-guard`, a port of
 Orca's allow-list of read-only commands; what is not listed is refused. Should the guard not run at all, Claude's

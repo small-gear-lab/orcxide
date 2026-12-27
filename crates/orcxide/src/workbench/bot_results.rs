@@ -68,7 +68,7 @@ impl Workbench {
                 results.insert(bot.folder.clone(), HomeNotes { tab, notes });
             }
         }
-        if self.read_offers() {
+        if self.read_cards() {
             cx.notify();
         }
         if results != self.bots.results {

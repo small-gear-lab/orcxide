@@ -163,6 +163,19 @@ impl Tidy {
         self.every == TidyEvery::Night || self.through.unwrap_or(0) < from - 6 * 24 * 3600
     }
 
+    /// The start of the next night, by which the row of a nightly tidy-up is ranked; none once a week.
+    #[must_use]
+    pub fn next_night(&self, now: &ZonedDateTime) -> Option<i64> {
+        if self.every != TidyEvery::Night {
+            return None;
+        }
+        let on = |day: &ZonedDateTime| day.with().time(time_of(&self.at)).build().ok();
+        let start = on(now)
+            .filter(|start| start > now)
+            .or_else(|| on(&now.checked_add(Span::new().days(1)).ok()?))?;
+        Some(start.timestamp().as_second())
+    }
+
     /// Turn it on or off; turning it on stamps when.
     pub fn turn(&mut self, on: bool, now: i64) {
         if on && !self.on {

@@ -4460,5 +4460,12 @@
   "Switch terminal": "Changer de terminal",
   "Open task terminal": "Ouvrir le terminal de tâches",
   "{} is too large": "{} est trop volumineux",
-  "the archive script failed: {}": "Le script d’archivage a échoué : {}"
+  "the archive script failed: {}": "Le script d’archivage a échoué : {}",
+  "Every day after {}": "Tous les jours après {}",
+  "Every 7 days after {}": "Tous les 7 jours après {}",
+  "Tidy memory settings": "Paramètres du rangement de la mémoire",
+  "Due now": "À exécuter maintenant",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "Exploration désactivée : la dernière tentative (1) a échoué. Réactivez-la dans les Paramètres.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "Rangement désactivé : 1 rangement a échoué. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "Rangement désactivé : les {} derniers rangements ont échoué. {}"
 }

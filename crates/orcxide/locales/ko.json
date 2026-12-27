@@ -4460,5 +4460,12 @@
   "Switch terminal": "터미널 전환",
   "Open task terminal": "작업 터미널 열기",
   "{} is too large": "{}이(가) 너무 큽니다",
-  "the archive script failed: {}": "아카이브 스크립트가 실패했습니다: {}"
+  "the archive script failed: {}": "아카이브 스크립트가 실패했습니다: {}",
+  "Every day after {}": "매일 {} 이후",
+  "Every 7 days after {}": "7일마다 {} 이후",
+  "Tidy memory settings": "메모리 정리 설정",
+  "Due now": "지금 실행 예정",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "주변 둘러보기가 꺼졌습니다: 최근 1회 확인에 실패했습니다. 설정에서 다시 켜세요.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "정리가 꺼졌습니다: 최근 정리 1회가 실패했습니다. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "정리가 꺼졌습니다: 최근 정리 {}회가 실패했습니다. {}"
 }

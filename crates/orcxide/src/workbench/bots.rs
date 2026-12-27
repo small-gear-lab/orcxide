@@ -137,6 +137,8 @@ pub(super) struct Roster {
     pub(super) looks_closed: Option<i64>,
     /// What each bot proposes, by folder.
     pub(super) offers: HashMap<String, Vec<orcxide_core::BotOffer>>,
+    /// What else the chats of the bots show, by the folder of the bot.
+    pub(super) cards: HashMap<String, Vec<orcxide_core::ChatCard>>,
     /// What waits for the message box of a Home Chat.
     pub(super) unsent: Option<super::bot_look::Unsent>,
 }
@@ -162,6 +164,7 @@ impl Default for Roster {
             seen: None,
             unsent: None,
             offers: HashMap::new(),
+            cards: HashMap::new(),
             folded: false,
             strip: super::bot_faces::Strip::default(),
             height: None,

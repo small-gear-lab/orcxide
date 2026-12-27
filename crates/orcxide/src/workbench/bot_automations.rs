@@ -14,6 +14,7 @@
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::hover_card::HoverCard;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
@@ -282,6 +283,128 @@ pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<R
         )
     });
     Ok(rows)
+}
+
+/// A row that every bot has, which stands among its automations by `rank`.
+pub(super) struct BuiltIn {
+    /// Failed 0, running 1, with a next run 2 and that run, with none 3, paused 4.
+    pub(super) rank: (u8, i64),
+    pub(super) element: AnyElement,
+}
+
+fn rank_of(row: &Row) -> (u8, i64) {
+    let rank = match (row.automation.paused, row.failed, row.next) {
+        (true, ..) => 4,
+        (false, true, _) => 0,
+        (false, false, Some(_)) => 2,
+        (false, false, None) => 3,
+    };
+    (rank, row.next.unwrap_or(i64::MAX))
+}
+
+/// What the row of a routine of the bot shows.
+pub(super) struct BuiltInRow {
+    pub(super) id: &'static str,
+    pub(super) name: &'static str,
+    pub(super) mark: AnyElement,
+    pub(super) on: bool,
+    /// When it comes next, at the end of the row.
+    pub(super) next: Option<String>,
+    /// What shows over the row under the pointer.
+    pub(super) actions: Div,
+    /// What it is in, over the facts of its card.
+    pub(super) said: Option<String>,
+    pub(super) facts: Vec<String>,
+}
+
+/// What shows over the end of the row `group` while the pointer is on it.
+pub(super) fn row_actions(
+    group: &'static str,
+    action: impl IntoElement,
+    menu: impl IntoElement,
+    cx: &App,
+) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .right_0()
+        .flex()
+        .items_center()
+        .gap_1()
+        .pl_1()
+        .pr_1p5()
+        .rounded_r_sm()
+        .bg(cx.theme().sidebar_accent)
+        .invisible()
+        .group_hover(group, Styled::visible)
+        .child(action)
+        .child(menu)
+}
+
+/// A one-line row with a hover card, which a press opens.
+pub(super) fn built_in_row(
+    shown: BuiltInRow,
+    open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    let (muted, over) = (cx.theme().muted_foreground, cx.theme().sidebar_accent);
+    let id = shown.id;
+    let (said, facts) = (shown.said, shown.facts);
+    let row = div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .group(id)
+        .relative()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .rounded_sm()
+        .cursor_pointer()
+        .hover(move |row| row.bg(over))
+        .child(
+            div()
+                .flex_none()
+                .w_4()
+                .flex()
+                .justify_center()
+                .child(shown.mark),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .when(!shown.on, |name| name.text_color(muted))
+                .child(shown.name),
+        )
+        .children(
+            shown
+                .next
+                .map(|next| div().flex_none().text_xs().text_color(muted).child(next)),
+        )
+        .child(shown.actions)
+        .on_click(open);
+    let card = HoverCard::new(SharedString::from(format!("{id}-card")))
+        .trigger_style(StyleRefinement::default().w_full().flex_none())
+        .trigger(row)
+        .content(move |_, _, cx| {
+            let muted = cx.theme().muted_foreground;
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .w(px(280.))
+                .children(said.clone().map(|line| div().child(line)))
+                .children(
+                    facts
+                        .iter()
+                        .map(|fact| div().text_color(muted).child(fact.clone())),
+                )
+        });
+    card.into_any_element()
 }
 
 /// What an event has to have, and whether only the first one counts.
@@ -758,11 +881,12 @@ impl Workbench {
         }
     }
 
-    /// The section of the home of a bot that lists its automations.
+    /// The section of the home of a bot that lists its automations, among them "Tidy memory" and "Look around",
+    /// failed first, then what runs, then by what comes next, and the paused ones last.
     pub(super) fn bot_automations_section(
         bot: &Bot,
         page: &BotPage,
-        look: Option<AnyElement>,
+        mut built_in: Vec<BuiltIn>,
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -779,16 +903,14 @@ impl Workbench {
                         this.write_automation(None, window, cx);
                     })),
             );
-        let section = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(heading)
-            .children(look);
+        let section = div().flex().flex_col().gap_1().child(heading);
+        built_in.sort_by_key(|row| row.rank);
         let rows = match &page.automations {
             Ok(rows) => rows,
             Err(error) => {
-                return section.child(div().text_xs().text_color(muted).child(error.clone()));
+                return section
+                    .children(built_in.into_iter().map(|row| row.element))
+                    .child(div().text_xs().text_color(muted).child(error.clone()));
             }
         };
         let empty = rows.is_empty().then(|| {
@@ -809,10 +931,17 @@ impl Workbench {
                 }))
         });
         let listed = rows.iter().take(SHOWN).enumerate();
-        section
-            .children(empty)
-            .children(listed.map(|(at, row)| Self::automation_row(at, row, cx)))
-            .children(more)
+        let mut built_in = built_in.into_iter().peekable();
+        let mut ordered = Vec::new();
+        for (at, row) in listed {
+            let rank = rank_of(row);
+            while let Some(own) = built_in.next_if(|own| own.rank <= rank) {
+                ordered.push(own.element);
+            }
+            ordered.push(Self::automation_row(at, row, cx).into_any_element());
+        }
+        ordered.extend(built_in.map(|own| own.element));
+        section.children(empty).children(ordered).children(more)
     }
 
     fn automation_row(at: usize, row: &Row, cx: &Context<Self>) -> Div {

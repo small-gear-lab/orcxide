@@ -4,24 +4,28 @@
 //   src/renderer/src/components/native-chat/NativeChatBotNeedsYouCard.tsx
 //   src/renderer/src/components/native-chat/NativeChatBotItemStatusRow.tsx
 //   src/shared/bots/create/bot-create-offer-view.ts (the wording)
+//   src/renderer/src/components/bots/home-chat/BotTurnedOffLine.tsx (at commit 7873f6ff7)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The cards of a chat of a bot: a new bot it proposes, and its items that the chat wrote last. A click on an item
-//! opens it, which is where its questions are answered.
+//! The cards of a chat of a bot: a new bot it proposes, its items that the chat wrote last, and what else the bot
+//! keeps for the chat. A click on an item opens it, which is where its questions are answered.
 
 use std::path::Path;
 
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Bot, BotOffer, BotOffers, Item, ItemStatus, Template};
+use orcxide_core::{
+    AGENTS, Bot, BotOffer, BotOffers, CardKind, ChatCard, ChatCards, HomeChat, Item, ItemStatus,
+    Template,
+};
 
 use super::Workbench;
 use super::bot_items::status_name;
 use super::dialog::button;
 use super::side::Side;
 use super::sidebar::avatar_of;
-use crate::i18n::{tr, trf};
+use crate::i18n::{tr, translated, trf};
 
 /// A card and when what it shows happened.
 pub(super) struct Card {
@@ -39,6 +43,10 @@ impl Workbench {
             let offers = self.bots.offers.get(&bot.folder).into_iter().flatten();
             for offer in offers.filter(|offer| offer.chat.as_deref() == Some(status)) {
                 cards.push(self.offer_card(bot, offer, cx));
+            }
+            let kept = self.bots.cards.get(&bot.folder).into_iter().flatten();
+            for card in kept.filter(|card| card.chat == status) {
+                cards.extend(Self::kept_card(card, cx));
             }
         }
         let items = self.bots.items.iter();
@@ -308,12 +316,85 @@ impl Workbench {
             Err(error) => self.sidebar.report(error),
         }
         self.read_bots();
-        self.read_offers();
+        self.read_cards();
         cx.notify();
     }
 
+    /// The line of a routine that failed looks or tidy-ups turned off.
+    fn kept_card(card: &ChatCard, cx: &Context<Self>) -> Option<Card> {
+        let text = match &card.card {
+            CardKind::LookOff { count: 1 } => {
+                tr("Look around turned off: the last 1 look failed. Turn it back on in Settings.")
+                    .to_owned()
+            }
+            CardKind::LookOff { count } => trf(
+                "Look around turned off: the last {} looks failed. Turn it back on in Settings.",
+                &[&count.to_string()],
+            ),
+            CardKind::TidyOff { count: 1, error } => trf(
+                "Tidy-up turned off: the last 1 tidy-up failed. {}",
+                &[translated(error)],
+            ),
+            CardKind::TidyOff { count, error } => trf(
+                "Tidy-up turned off: the last {} tidy-ups failed. {}",
+                &[&count.to_string(), translated(error)],
+            ),
+            CardKind::Unknown => return None,
+        };
+        let id = card.id;
+        let element = div()
+            .debug_selector(move || format!("turned-off-{id}"))
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(text)
+            .into_any_element();
+        Some(Card {
+            at: card.at,
+            waits: false,
+            element,
+        })
+    }
+
+    /// Keep a card for the Home Chat of the bot whose home is `home`; nothing when it has none yet.
+    pub(super) fn note_in_home_chat(
+        &mut self,
+        home: &Path,
+        card: CardKind,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = HomeChat::read(home).and_then(|home| home.tab) else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        if let Err(error) = ChatCards::new(home).add(now, chat, card) {
+            eprintln!("orcxide: {error}");
+        }
+        self.read_cards();
+        cx.notify();
+    }
+
+    /// Read again what the chats of the bots show; whether it changed.
+    pub(super) fn read_cards(&mut self) -> bool {
+        let kept: std::collections::HashMap<_, _> = self
+            .bots
+            .list
+            .iter()
+            .filter_map(|bot| {
+                let cards = ChatCards::new(&bot.home).list();
+                let cards = cards
+                    .inspect_err(|error| eprintln!("orcxide: the cards of {}: {error}", bot.name))
+                    .ok()?;
+                (!cards.is_empty()).then(|| (bot.folder.clone(), cards))
+            })
+            .collect();
+        let changed = kept != self.bots.cards;
+        self.bots.cards = kept;
+        let offers = self.read_offers();
+        offers || changed
+    }
+
     /// Read what each bot has proposed.
-    pub(super) fn read_offers(&mut self) -> bool {
+    fn read_offers(&mut self) -> bool {
         let offers: std::collections::HashMap<_, _> = self
             .bots
             .list

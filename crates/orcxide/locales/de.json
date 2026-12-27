@@ -4460,5 +4460,12 @@
   "Switch terminal": "Terminal wechseln",
   "Open task terminal": "Aufgaben-Terminal öffnen",
   "{} is too large": "{} ist zu groß",
-  "the archive script failed: {}": "Das Archivskript ist fehlgeschlagen: {}"
+  "the archive script failed: {}": "Das Archivskript ist fehlgeschlagen: {}",
+  "Every day after {}": "Jeden Tag nach {}",
+  "Every 7 days after {}": "Alle 7 Tage nach {}",
+  "Tidy memory settings": "Einstellungen zum Aufräumen des Gedächtnisses",
+  "Due now": "Jetzt fällig",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "Umsehen deaktiviert: Zuletzt ist 1 Versuch fehlgeschlagen. Aktiviere es in den Einstellungen wieder.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "Aufräumen ausgeschaltet: 1 Aufräumvorgang ist fehlgeschlagen. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "Aufräumen ausgeschaltet: {} Aufräumvorgänge in Folge sind fehlgeschlagen. {}"
 }

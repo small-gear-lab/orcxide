@@ -4460,5 +4460,12 @@
   "Switch terminal": "Переключить терминал",
   "Open task terminal": "Открыть терминал задачи",
   "{} is too large": "Файл {} слишком велик",
-  "the archive script failed: {}": "Сценарий архивации завершился с ошибкой: {}"
+  "the archive script failed: {}": "Сценарий архивации завершился с ошибкой: {}",
+  "Every day after {}": "Ежедневно после {}",
+  "Every 7 days after {}": "Каждые 7 дней после {}",
+  "Tidy memory settings": "Настройки уборки памяти",
+  "Due now": "Сейчас",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "Осмотр отключён из-за сбоев подряд: 1. Включить его снова можно в настройках.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "Уборка памяти отключена из-за сбоев подряд: 1. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "Уборка памяти отключена из-за сбоев подряд: {}. {}"
 }

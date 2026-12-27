@@ -27,12 +27,14 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    AGENTS, Bot, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd, LookEvery,
-    LookNews, LookStep, Suggestion, SuggestionSource, SuggestionStatus, find_command, look_now,
-    model_arguments, run_claude_look, run_codex_look, suggestion_link_label, suggestion_source,
+    AGENTS, Bot, CardKind, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd,
+    LookEvery, LookNews, LookStep, Suggestion, SuggestionSource, SuggestionStatus, find_command,
+    look_now, model_arguments, run_claude_look, run_codex_look, suggestion_link_label,
+    suggestion_source,
 };
 
 use super::Workbench;
+use super::bot_automations::{BuiltIn, BuiltInRow, built_in_row, row_actions};
 use super::bot_items::To;
 use super::bot_page::{BotPage, PageView};
 use super::dialog::button;
@@ -442,6 +444,10 @@ impl Workbench {
         let Some(Some(news)) = self.change_look(folder, ended, cx) else {
             return;
         };
+        if news == LookNews::TurnedOff {
+            let count = LOOK_FAILURES_TO_TURN_OFF;
+            self.note_in_home_chat(&bot.home, CardKind::LookOff { count }, cx);
+        }
         if bot.settings.muted || !bot.settings.notifications.could_not_finish {
             return;
         }
@@ -933,24 +939,31 @@ impl Workbench {
     }
 
     /// "Look around" among the automations of the bot.
-    pub(super) fn look_row(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn look_row(&self, bot: &Bot, cx: &Context<Self>) -> Option<BuiltIn> {
         if !looks_around(&bot.settings.agent) {
             return None;
         }
-        let look = self
-            .bots
-            .looks
-            .get(&bot.folder)
-            .cloned()
-            .unwrap_or_default();
+        let look = self.bots.looks.get(&bot.folder);
+        let look = look.cloned().unwrap_or_default();
         let on = look.setting.on;
         let looking = self.bots.looking.contains(&bot.folder);
         let now = look_now();
-        let (muted, over) = (cx.theme().muted_foreground, cx.theme().sidebar_accent);
+        let zoned = Timestamp::now().to_zoned_datetime(TimeZone::system());
+        // Its time has come and the look has not started yet.
+        let due = !looking && !bot.settings.paused && look.due(&zoned, &bot.folder).is_some();
         let last = look.runs.iter().rev().find(|run| run.ended.is_some());
         let (word, why, mark) = Self::look_state(bot, &look, looking, cx);
+        // Due or looking, there is no time of the next one to say.
+        let next = next_look(&look, &bot.folder).filter(|_| on && !looking && !due);
+        let rank = match word {
+            Some("Failed" | "Stopped") => (0, i64::MAX),
+            Some("Looking around") => (1, i64::MAX),
+            Some("Paused") => (4, i64::MAX),
+            _ if due => (2, now),
+            _ => next.map_or((3, i64::MAX), |next| (2, next)),
+        };
+        let word = if due { Some("Due now") } else { word };
         let word = word.map(|word| tr(word).to_owned());
-        let next = next_look(&look, &bot.folder).filter(|_| on && !looking);
         let every = every_text(look.setting.every, look.setting.weekdays_only);
         let mut facts = vec![match next {
             Some(at) => trf("Next {} · {}", &[&upcoming_at(at, now), &every]),
@@ -960,62 +973,24 @@ impl Workbench {
         if let Some(at) = last.and_then(|run| run.ended) {
             facts.push(when_was(at, now, "Ran {}", "Ran yesterday", "Ran {}"));
         }
-        let state_line = word.map(|word| match why {
-            Some(why) => format!("{word} · {why}"),
-            None => word,
-        });
-        let actions = Self::look_row_actions(on, looking, cx);
-        let row = div()
-            .id("look-row")
-            .debug_selector(|| "look-row".to_owned())
-            .group("look-row")
-            .relative()
-            .flex()
-            .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
-            .rounded_sm()
-            .cursor_pointer()
-            .hover(move |row| row.bg(over))
-            .child(div().flex_none().w_4().flex().justify_center().child(mark))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .when(!on, |name| name.text_color(muted))
-                    .child(tr("Look around")),
-            )
-            .children(next.map(|at| {
-                div()
-                    .flex_none()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(upcoming_short(at, now))
-            }))
-            .child(actions)
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.show_page(PageView::Settings, window, cx);
-            }));
-        let card = HoverCard::new("look-row-card")
-            .trigger_style(StyleRefinement::default().w_full().flex_none())
-            .trigger(row)
-            .content(move |_, _, cx| {
-                let muted = cx.theme().muted_foreground;
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .w(px(280.))
-                    .children(state_line.clone().map(|line| div().child(line)))
-                    .children(
-                        facts
-                            .iter()
-                            .map(|fact| div().text_color(muted).child(fact.clone())),
-                    )
-            });
-        Some(card.into_any_element())
+        let element = built_in_row(
+            BuiltInRow {
+                id: "look-row",
+                name: tr("Look around"),
+                mark,
+                on,
+                next: next.map(|at| upcoming_short(at, now)),
+                actions: Self::look_row_actions(on, looking, cx),
+                said: word.map(|word| match why {
+                    Some(why) => format!("{word} · {why}"),
+                    None => word,
+                }),
+                facts,
+            },
+            cx.listener(|this, _, window, cx| this.show_page(PageView::Settings, window, cx)),
+            cx,
+        );
+        Some(BuiltIn { rank, element })
     }
 
     /// What the row of Look around is in: the word for it, why, and its mark.
@@ -1116,22 +1091,7 @@ impl Workbench {
                         this.show_page(PageView::Settings, window, cx);
                     }))
             });
-        div()
-            .absolute()
-            .top_0()
-            .bottom_0()
-            .right_0()
-            .flex()
-            .items_center()
-            .gap_1()
-            .pl_1()
-            .pr_1p5()
-            .rounded_r_sm()
-            .bg(cx.theme().sidebar_accent)
-            .invisible()
-            .group_hover("look-row", Styled::visible)
-            .child(action)
-            .child(menu)
+        row_actions("look-row", action, menu, cx)
     }
 
     /// Keep what Look for says.

@@ -13,20 +13,22 @@ use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Bot, GITHUB_ASKED, Roots, TIDY_CHATS, TIDY_FIRST_LOOKBACK, Tidy, TidyChat, TidyEvery,
+    Bot, CardKind, GITHUB_ASKED, Roots, TIDY_CHATS, TIDY_FIRST_LOOKBACK, Tidy, TidyChat, TidyEvery,
     TidySummary, conversation, find_command, model_arguments, read_memory, session_cache,
     session_file_of, sessions_where, tidy_apply, tidy_offset, tidy_prompt,
 };
 
 use super::Workbench;
-use super::bot_page::BotPage;
+use super::bot_automations::{BuiltIn, BuiltInRow, built_in_row, row_actions};
+use super::bot_page::{BotPage, PageView};
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::switch;
@@ -264,7 +266,7 @@ impl Workbench {
             .unwrap_or(started - TIDY_FIRST_LOOKBACK);
         let Some((program, arguments)) = self.tidy_program(&bot) else {
             let why = "The last tidy-up couldn't start.";
-            self.change_tidy(&bot.folder, |tidy| tidy.failed(why, started), cx);
+            self.tidy_failed(&bot, why, started, cx);
             return;
         };
         self.bots.tidying = Some(bot.folder.clone());
@@ -362,7 +364,23 @@ impl Workbench {
                     self.read_bot_page(cx);
                 }
             }
-            Err(why) => self.change_tidy(folder, |t| t.failed(&why, second), cx),
+            Err(why) => self.tidy_failed(&run.bot, &why, second, cx),
+        }
+    }
+
+    /// Keep why a tidy-up did not do its work, and say so in the Home Chat when that turned it off.
+    fn tidy_failed(&mut self, bot: &Bot, why: &str, at: i64, cx: &mut Context<Self>) {
+        let mut turned_off = None;
+        let failed = |tidy: &mut Tidy| {
+            let was_on = tidy.on;
+            tidy.failed(why, at);
+            turned_off = (was_on && !tidy.on).then_some(tidy.failures);
+        };
+        self.change_tidy(&bot.folder, failed, cx);
+        if let Some(count) = turned_off {
+            let error = why.to_owned();
+            let off = CardKind::TidyOff { count, error };
+            self.note_in_home_chat(&bot.home, off, cx);
         }
     }
 
@@ -419,6 +437,90 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
+    /// "Tidy memory" among the automations of the bot, where its agent can be tidied.
+    pub(super) fn tidy_row(&self, bot: &Bot, cx: &Context<Self>) -> Option<BuiltIn> {
+        command(bot)?;
+        let tidy = self.bots.tidies.get(&bot.folder);
+        let tidy = tidy.cloned().unwrap_or_default();
+        let on = tidy.on;
+        let now = Timestamp::now().to_zoned_datetime(TimeZone::system());
+        let rank = if on {
+            tidy.next_night(&now)
+                .map_or((3, i64::MAX), |next| (2, next))
+        } else {
+            (4, i64::MAX)
+        };
+        let after = match tidy.every {
+            TidyEvery::Night => "Every day after {}",
+            TidyEvery::Week => "Every 7 days after {}",
+        };
+        let folder = bot.folder.clone();
+        let element = built_in_row(
+            BuiltInRow {
+                id: "tidy-row",
+                name: tr("Tidy memory"),
+                mark: Icon::new(if on { IconName::Moon } else { IconName::Pause })
+                    .size_3p5()
+                    .text_color(cx.theme().muted_foreground)
+                    .into_any_element(),
+                on,
+                next: None,
+                actions: Self::tidy_row_actions(folder, on, cx),
+                said: (!on).then(|| tr("Paused").to_owned()),
+                facts: vec![trf(after, &[&tidy.at])],
+            },
+            cx.listener(|this, _, window, cx| this.show_page(PageView::Upkeep, window, cx)),
+            cx,
+        );
+        Some(BuiltIn { rank, element })
+    }
+
+    /// Pause or Resume, and the menu of the row of the tidy-up.
+    fn tidy_row_actions(folder: String, on: bool, cx: &Context<Self>) -> Div {
+        let (icon, word) = if on {
+            (IconName::Pause, "Pause")
+        } else {
+            (IconName::CirclePlay, "Resume")
+        };
+        let turned = folder.clone();
+        let toggle = Button::new("row-tidy-toggle")
+            .debug_selector(|| "row-tidy-toggle".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(icon)
+            .tooltip(tr(word))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.turn_tidy(&turned, !on, cx);
+            }));
+        let workbench = cx.weak_entity();
+        let menu = Button::new("row-tidy-menu")
+            .ghost()
+            .xsmall()
+            .icon(IconName::Ellipsis)
+            .dropdown_menu(move |menu, _, _| {
+                let (toggled, opened) = (workbench.clone(), workbench.clone());
+                let folder = folder.clone();
+                menu.item(PopupMenuItem::new(tr(word)).on_click(move |_, _, cx| {
+                    let _ = toggled.update(cx, |this, cx| this.turn_tidy(&folder, !on, cx));
+                }))
+                .separator()
+                .item(PopupMenuItem::new(tr("Tidy memory settings")).on_click(
+                    move |_, window, cx| {
+                        let _ = opened.update(cx, |this, cx| {
+                            this.show_page(PageView::Upkeep, window, cx);
+                        });
+                    },
+                ))
+            });
+        row_actions("tidy-row", toggle, menu, cx)
+    }
+
+    fn turn_tidy(&mut self, folder: &str, on: bool, cx: &mut Context<Self>) {
+        let now = Timestamp::now().as_second();
+        self.change_tidy(folder, |tidy| tidy.turn(on, now), cx);
+    }
+
     /// The page "Memory upkeep" of the settings.
     pub(super) fn upkeep_page(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -453,8 +555,8 @@ impl Workbench {
             .child(div().flex_1().child(tr("Tidy memory")))
             .child(switch(tidy.on, cx))
             .on_click(cx.listener(move |this, _, _, cx| {
-                let now = Timestamp::now().as_second();
-                this.change_tidy(&folder, |tidy| tidy.turn(!tidy.on, now), cx);
+                let on = this.bots.tidies.get(&folder).is_none_or(|tidy| tidy.on);
+                this.turn_tidy(&folder, !on, cx);
             }));
         let running = self.bots.tidying.as_deref() == Some(&bot.folder);
         let run = button(

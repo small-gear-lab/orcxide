@@ -485,7 +485,10 @@ impl Workbench {
             .child(Self::bot_automations_section(
                 bot,
                 page,
-                self.look_row(bot, cx),
+                self.tidy_row(bot, cx)
+                    .into_iter()
+                    .chain(self.look_row(bot, cx))
+                    .collect(),
                 cx,
             ))
             .children(self.suggestions_section(bot, cx))

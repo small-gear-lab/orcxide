@@ -4460,5 +4460,12 @@
   "Switch terminal": "Mudar de terminal",
   "Open task terminal": "Abrir terminal de tarefa",
   "{} is too large": "{} é grande demais",
-  "the archive script failed: {}": "O script de arquivamento falhou: {}"
+  "the archive script failed: {}": "O script de arquivamento falhou: {}",
+  "Every day after {}": "Todos os dias após {}",
+  "Every 7 days after {}": "A cada 7 dias após {}",
+  "Tidy memory settings": "Configurações de arrumação da memória",
+  "Due now": "Previsto para agora",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "Olhar ao redor desativado: a última 1 verificação falhou. Ative novamente em Configurações.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "Arrumação desativada: 1 arrumação falhou. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "Arrumação desativada: as últimas {} arrumações falharam. {}"
 }

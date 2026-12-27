@@ -13426,3 +13426,50 @@ fn a_group_chat_is_picked_with_bots_and_muted_and_marked_with_them(cx: &mut Test
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_tidy_up_stands_among_the_automations_and_what_turns_itself_off_is_said_in_the_home_chat(
+    cx: &mut TestAppContext,
+) {
+    use orcxide_core::{CardKind, ChatCards};
+    let (view, cx, root) = in_the_home_of_scout("bot-turned-off", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let store = orcxide_core::Bots::new(root.join("bots"));
+    let tidies = store.tidies();
+    press("bot-banner", cx);
+    let tidy = cx.debug_bounds("tidy-row").expect("the tidy-up");
+    let look = cx.debug_bounds("look-row").expect("the look");
+    assert_ne!(tidy.origin.y, look.origin.y);
+    hover("tidy-row", cx);
+    press("row-tidy-toggle", cx);
+    assert!(!tidies.get("scout").expect("read").on);
+    let paused = cx.debug_bounds("tidy-row").expect("still listed");
+    assert!(
+        paused.origin.y > cx.debug_bounds("look-row").expect("the look").origin.y,
+        "a paused one is last"
+    );
+    hover("tidy-row", cx);
+    press("row-tidy-toggle", cx);
+    assert!(tidies.get("scout").expect("read").on);
+
+    let home = store.get("scout").expect("bot").home;
+    let status = cx.read_entity(&view, |this, _| {
+        this.tab().and_then(|tab| tab.status_file.clone())
+    });
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.note_in_home_chat(&home, CardKind::LookOff { count: 10 }, cx);
+        });
+    });
+    let kept = ChatCards::new(&home).list().expect("read");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(Some(&kept[0].chat), status.as_ref(), "in the Home Chat");
+    let shown = cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let status = status.as_deref().expect("a chat");
+            this.chat_cards(status, cx).len()
+        })
+    });
+    assert_eq!(shown, 1);
+    let _ = std::fs::remove_dir_all(&root);
+}

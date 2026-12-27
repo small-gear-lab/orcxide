@@ -4460,5 +4460,12 @@
   "Switch terminal": "切換終端機",
   "Open task terminal": "開啟任務終端機",
   "{} is too large": "{} 過大",
-  "the archive script failed: {}": "封存指令碼失敗：{}"
+  "the archive script failed: {}": "封存指令碼失敗：{}",
+  "Every day after {}": "每天 {} 之後",
+  "Every 7 days after {}": "每 7 天 {} 之後",
+  "Tidy memory settings": "整理記憶設定",
+  "Due now": "已到執行時間",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "已關閉「四處檢視」：最近 1 次檢視皆失敗。請在「設定」中重新開啟。",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "整理已關閉：最近 1 次整理失敗。{}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "整理已關閉：最近 {} 次整理失敗。{}"
 }

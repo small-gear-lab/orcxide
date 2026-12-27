@@ -4460,5 +4460,12 @@
   "Switch terminal": "Terminali değiştir",
   "Open task terminal": "Görev terminalini aç",
   "{} is too large": "{} çok büyük",
-  "the archive script failed: {}": "Arşivleme betiği başarısız oldu: {}"
+  "the archive script failed: {}": "Arşivleme betiği başarısız oldu: {}",
+  "Every day after {}": "Her gün {} sonrası",
+  "Every 7 days after {}": "Her 7 günde bir {} sonrası",
+  "Tidy memory settings": "Bellek toparlama ayarları",
+  "Due now": "Zamanı geldi",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "Etrafı inceleme kapatıldı: son 1 inceleme tamamlanamadı. Ayarlar bölümünden yeniden açın.",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "Bellek toparlama kapatıldı: son 1 toparlama başarısız oldu. {}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "Bellek toparlama kapatıldı: son {} toparlama başarısız oldu. {}"
 }

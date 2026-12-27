@@ -4460,5 +4460,12 @@
   "Switch terminal": "切换终端",
   "Open task terminal": "打开任务终端",
   "{} is too large": "{} 过大",
-  "the archive script failed: {}": "归档脚本失败：{}"
+  "the archive script failed: {}": "归档脚本失败：{}",
+  "Every day after {}": "每天 {} 之后",
+  "Every 7 days after {}": "每 7 天 {} 之后",
+  "Tidy memory settings": "整理记忆设置",
+  "Due now": "现已到期",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "已关闭巡视：最近 1 次巡视失败。可在设置中重新开启。",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "已关闭整理：最近 1 次整理失败。{}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "整理已关闭：最近 {} 次整理失败。{}"
 }

@@ -4459,5 +4459,12 @@
   "Switch terminal": "ターミナルを切り替え",
   "Open task terminal": "タスクターミナルを開く",
   "{} is too large": "{} が大きすぎます",
-  "the archive script failed: {}": "アーカイブスクリプトが失敗しました: {}"
+  "the archive script failed: {}": "アーカイブスクリプトが失敗しました: {}",
+  "Every day after {}": "毎日 {} 以降",
+  "Every 7 days after {}": "7 日ごと {} 以降",
+  "Tidy memory settings": "メモリー整理の設定",
+  "Due now": "実行時刻です",
+  "Look around turned off: the last 1 look failed. Turn it back on in Settings.": "定期確認がオフになりました：直近 1 回の確認に失敗しました。設定から再度オンにしてください。",
+  "Tidy-up turned off: the last 1 tidy-up failed. {}": "自動整理がオフになりました：直近 1 回の整理に失敗しました。{}",
+  "Tidy-up turned off: the last {} tidy-ups failed. {}": "整理をオフにしました: 直近 {} 回の整理が失敗しました。{}"
 }
