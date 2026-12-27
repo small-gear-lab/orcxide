@@ -10,12 +10,14 @@
 //! The webhooks of a bot: its automations that a call starts, with their address, their checks and their recent
 //! calls, and what rotates, pauses and deletes them.
 
+use crate::cli::automation::RUN_KEY;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use orcxide_core::Bot;
+use orcxide_core::ChatResults;
 
 use super::Row;
 use crate::automations::{Automation, CallState, Line as CallLine, OldKey, ResultsTo, RunsIn};
@@ -81,6 +83,14 @@ fn call_words(line: &CallLine) -> (String, &'static str) {
 }
 
 fn results_words(automation: &Automation) -> String {
+    let elsewhere = match automation.results_to {
+        ResultsTo::Owner => Some(tr("Me").to_owned()),
+        ResultsTo::Channel | ResultsTo::Linear => automation.send_to.clone(),
+        _ => None,
+    };
+    if let Some(place) = elsewhere {
+        return trf("results to {}", &[&place]);
+    }
     if automation.runs_in == RunsIn::Chat || automation.results_to != ResultsTo::None {
         tr("results to Chat").to_owned()
     } else {
@@ -158,6 +168,68 @@ impl Workbench {
         }
     }
 
+    /// What a call of the hook `name` has waiting to be typed into the bot's Chat.
+    fn waiting_call(&self, name: &str) -> Option<(ChatResults, String)> {
+        let (_, page) = self.page_here()?;
+        let rows = page.automations.as_ref().ok()?;
+        let row = rows.iter().find(|row| row.automation.name == name)?;
+        let results = ChatResults::new(&row.automation.directory);
+        let key = format!("{RUN_KEY}{name}");
+        let waits = results.owed().iter().any(|owed| owed.key == key);
+        waits.then_some((results, key))
+    }
+
+    /// Cancel it: the key it was let in by is stopped, or its hook is gone.
+    fn cancel_waiting_call(&mut self, name: &str) {
+        if let Some((results, key)) = self.waiting_call(name)
+            && let Err(error) = results.take(&key)
+            && let Some(page) = self.page_mut()
+        {
+            page.problem = Some(error.to_string());
+        }
+    }
+
+    /// Where the card says the results of the hook go.
+    fn result_choices(row: &Row, page: &BotPage, cx: &Context<Self>) -> Div {
+        let automation = &row.automation;
+        let mut choices = vec![
+            (ResultsTo::Chat, None, tr("Chat").to_owned()),
+            (
+                ResultsTo::React,
+                None,
+                tr("Chat, and the bot reacts").to_owned(),
+            ),
+            (ResultsTo::None, None, tr("Nowhere").to_owned()),
+        ];
+        choices.extend(page.channels.iter().map(|name| {
+            if name == crate::result_places::OWNER {
+                (ResultsTo::Owner, None, tr("Me").to_owned())
+            } else {
+                (ResultsTo::Channel, Some(name.clone()), name.clone())
+            }
+        }));
+        let chips = choices
+            .into_iter()
+            .enumerate()
+            .map(|(at, (to, named, said))| {
+                let chosen = automation.results_to == to && automation.send_to == named;
+                let name = automation.name.clone();
+                button(("hook-results", at), said, chosen, cx)
+                    .debug_selector(move || format!("hook-results-{at}"))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let named = named.clone();
+                        let set = |automation: &mut Automation| {
+                            automation.results_to = to;
+                            automation.send_to = named;
+                            // What is said where to send is of a run of its own.
+                            automation.runs_in = RunsIn::New;
+                        };
+                        this.change_hook(&name, set, cx);
+                    }))
+            });
+        div().flex().flex_wrap().gap_1().children(chips)
+    }
+
     /// Ask how to rotate: what the senders have now stops working.
     fn ask_rotation(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
         let title = trf("Rotate the key for “{}”?", &[&name]);
@@ -168,6 +240,13 @@ impl Workbench {
                     .to_owned(),
             ),
         ];
+        let mut lines = lines;
+        if self.waiting_call(&name).is_some() {
+            lines.push(Line::Warning(
+                tr("For a leaked key: the call that still waits for the Chat is cancelled.")
+                    .to_owned(),
+            ));
+        }
         let kept = name.clone();
         let keep = Choice::new(
             "rotate-keep",
@@ -180,6 +259,7 @@ impl Workbench {
             "Stop the old key now",
             true,
             move |this, _, cx| {
+                this.cancel_waiting_call(&name);
                 this.rotate_key(&name, false, cx);
             },
         );
@@ -199,6 +279,7 @@ impl Workbench {
             "Delete both",
             true,
             move |this, _, cx| {
+                this.cancel_waiting_call(&name);
                 let removed = this.bots.automations.as_ref().map(|store| {
                     store.change(|all| {
                         all.retain(|a| a.name != name);
@@ -540,6 +621,7 @@ impl Workbench {
             .children(signing.map(|signing| Self::signing_panel(signing, cx)))
             .child(titled("Starts"))
             .child(small(format!("“{name}” · {}", results_words(automation))))
+            .child(Self::result_choices(row, page, cx))
             .child(titled("Only when"))
             .children(only_when(automation).into_iter().map(small))
             .child(titled("Recent calls"))

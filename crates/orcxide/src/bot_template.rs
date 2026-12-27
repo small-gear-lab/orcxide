@@ -7,7 +7,7 @@ use std::fs;
 
 use orcxide_core::{Bot, BotSettings, Bots, Template};
 
-use crate::automations::{Automation, ResultsTo, RunsIn, Store};
+use crate::automations::{Automation, ListenedIn, ResultsTo, RunsIn, Store};
 use crate::i18n::{tr, trf};
 
 /// Make a bot named `name` from `template`, for `purpose`, without the skills of `skills_off`. A half-made one does
@@ -60,6 +60,7 @@ fn furnish(
                 runs_in: RunsIn::New,
                 results_to: ResultsTo::Chat,
                 options: crate::automations::RunOptions::default(),
+                send_to: None,
                 name,
                 schedule: schedule.cron.to_owned(),
                 agent: bot.settings.agent.clone(),
@@ -79,6 +80,7 @@ fn furnish(
                 old_key: None,
                 once: None,
                 subject: None,
+                places: ListenedIn::default(),
                 contains: None,
                 label: None,
                 since: now,

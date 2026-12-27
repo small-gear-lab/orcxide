@@ -13,6 +13,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::Duration;
 
+use crate::http::quoted;
 use crate::i18n::tr;
 use orcxide_core::Roots;
 use rustix::process::{Pid, Signal, kill_process_group};
@@ -34,7 +35,7 @@ pub struct McpServer {
     /// Names of variables of the environment that the server gets; their values stay in the environment.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub env_vars: Vec<String>,
-    /// The agents that get it, `claude` or `codex`; both when empty.
+    /// The agents that get it. When empty, `claude` and `codex`: those that the servers of the settings can be given to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<String>,
     /// The workspaces that get it, with all that is under them; every one when empty.
@@ -73,7 +74,11 @@ impl McpServer {
     }
 
     pub fn is_for(&self, agent: &str) -> bool {
-        self.agents.is_empty() || self.agents.iter().any(|a| a == agent)
+        if self.agents.is_empty() {
+            matches!(agent, "claude" | "codex")
+        } else {
+            self.agents.iter().any(|a| a == agent)
+        }
     }
 
     pub fn is_in(&self, directory: Option<&Path>) -> bool {
@@ -88,6 +93,8 @@ pub fn arguments(agent: &str, servers: &[McpServer], directory: Option<&Path>) -
         .iter()
         .filter(|s| s.is_for(agent) && s.is_in(directory));
     match agent {
+        "copilot" => crate::bot_tool_agents::copilot(chosen),
+        "amp" => crate::bot_tool_agents::amp(chosen),
         "claude" => {
             let all: serde_json::Map<String, Value> = chosen
                 .map(|s| {
@@ -392,14 +399,8 @@ fn greet_command(server: &McpServer, program: &str, directory: Option<&Path>) ->
     }
 }
 
-/// `value` inside quotes of a configuration of `curl`.
-fn quoted(value: &str) -> String {
-    let value = value.replace(char::is_control, "");
-    value.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
 /// Ask the address over HTTP. The address is handed to `curl` on its input, as it can hold a key.
-fn greet_address(url: &str, curl: &[&str]) -> Connection {
+fn greet_address(url: &str, headers: &[(String, String)], curl: &[&str]) -> Connection {
     let Some((program, before)) = curl.split_first() else {
         return Connection::Unreachable;
     };
@@ -426,6 +427,10 @@ fn greet_address(url: &str, curl: &[&str]) -> Connection {
         quoted(url),
         quoted(&hello())
     );
+    let config = headers.iter().fold(config, |config, (name, value)| {
+        let header = quoted(&format!("{name}: {value}"));
+        format!("{config}header = \"{header}\"\n")
+    });
     let sent = started
         .0
         .stdin
@@ -454,11 +459,17 @@ fn greet_address(url: &str, curl: &[&str]) -> Connection {
     }
 }
 
-/// Start the server, or reach it, and see whether it answers as an MCP server does. It waits for the answer.
-pub fn check_connection(server: &McpServer, directory: Option<&Path>, curl: &[&str]) -> Connection {
+/// Start the server, or reach it with `headers`, and see whether it answers as an MCP server does. It waits for the
+/// answer.
+pub fn check_connection(
+    server: &McpServer,
+    headers: &[(String, String)],
+    directory: Option<&Path>,
+    curl: &[&str],
+) -> Connection {
     match (&server.command, &server.url) {
         (Some(program), _) => greet_command(server, program, directory),
-        (None, Some(url)) => greet_address(url, curl),
+        (None, Some(url)) => greet_address(url, headers, curl),
         (None, None) => Connection::Unreachable,
     }
 }
@@ -475,7 +486,7 @@ mod tests {
             args: vec!["-c".to_owned(), script],
             ..McpServer::default()
         };
-        let checked = |server: &McpServer| check_connection(server, None, &[]);
+        let checked = |server: &McpServer| check_connection(server, &[], None, &[]);
         let good = shell(format!(
             "read line; echo starting; echo '{answer}'; read more"
         ));
@@ -501,7 +512,7 @@ mod tests {
         ] {
             let script = format!("cat >/dev/null; printf '%s' '{said}'");
             let curl = ["sh", "-c", script.as_str()];
-            assert_eq!(check_connection(&remote, None, &curl), found, "{said}");
+            assert_eq!(check_connection(&remote, &[], None, &curl), found, "{said}");
         }
     }
 

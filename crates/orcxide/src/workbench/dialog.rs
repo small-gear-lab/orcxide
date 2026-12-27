@@ -272,12 +272,10 @@ impl Workbench {
             Question::Bot => (tr("New bot"), tr("Create"), None),
             Question::Import => (tr("Import from another app"), tr("Import"), None),
             Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
-            Question::Folder(ask) => {
-                let (title, confirm) = Self::folder_words(ask);
-                (title, confirm, None)
+            Question::Folder(_) | Question::Group(_) | Question::ThreadName(..) => {
+                let (title, action) = listed_words(&field.question);
+                (title, action, None)
             }
-            Question::Group(None) => (tr("New group"), tr("Create"), None),
-            Question::Group(Some(_)) => (tr("Manage members"), tr("Save"), None),
             Question::HandOver(_) => (tr("Hand to bot"), tr("Hand over"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
@@ -569,5 +567,15 @@ impl Workbench {
                 }))
         });
         Some(div().flex().flex_wrap().gap_1().children(choices))
+    }
+}
+
+/// The title and the button of the questions about the folders and group chats of bots.
+fn listed_words(question: &Question) -> (&'static str, &'static str) {
+    match question {
+        Question::Folder(ask) => Workbench::folder_words(ask),
+        Question::Group(None) => (tr("New group"), tr("Create")),
+        Question::ThreadName(..) => (tr("Rename thread"), tr("Save")),
+        _ => (tr("Manage members"), tr("Save")),
     }
 }

@@ -1,9 +1,10 @@
 //! A bot's own tools (MCP servers): a file in its home that is handed to each of its chats at launch, so that
 //! nothing is written to the configuration of the user's agents.
 //!
-//! As in Orca, the values of a tool's variables can be kept in this file, which only its owner can read. They are never
-//! handed to an agent or put on a command line: an agent starts such a tool through `orcxide bot tools serve`, which
-//! reads them and becomes the server. A variable without a value is taken from the environment.
+//! As in Orca, the values of a tool's variables, and the headers of one at a URL, can be kept in this file, which only
+//! its owner can read. They are never handed to an agent or put on a command line: an agent starts such a tool through
+//! `orcxide bot tools serve`, which reads them and becomes the server, or carries what is said to the URL with the
+//! headers. A variable without a value is taken from the environment.
 //!
 //! Ported from Orca's `src/shared/bot-tools.ts`, `bot-tool-paste.ts` and `src/main/bots/bot-tools-file.ts` at commit
 //! f1b33602821c. Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
@@ -17,13 +18,27 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::bot_tool_oauth::{Grant, Status, Store};
 use crate::i18n::{tr, trf};
 use crate::mcp::McpServer;
+use crate::mcp_bridge::{Bridge, SignIn};
 
 const FILE: &str = ".orcxide/bot-tools.json";
 const NAME_LENGTH: usize = 64;
 
-/// The values of the variables of one tool.
+/// Variables that the program in the place of a tool needs where an agent starts servers with few.
+const PASSED_ON: [&str; 8] = [
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR",
+];
+
+/// The values of the variables of one tool; of one at a URL, its headers.
 pub type Values = BTreeMap<String, String>;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -32,6 +47,9 @@ struct Tools {
     /// By the name of the tool.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     values: BTreeMap<String, Values>,
+    /// The tools that orcxide signs in to itself, and how that stands. The tokens are in the keyring.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sign_ins: BTreeMap<String, Status>,
 }
 
 fn file(home: &Path) -> PathBuf {
@@ -62,6 +80,28 @@ pub fn values(home: &Path, name: &str) -> Result<Values, String> {
     Ok(load(home)?.values.remove(name).unwrap_or_default())
 }
 
+/// The tools of the bot with this `home` that orcxide signs in to.
+pub fn sign_ins(home: &Path) -> BTreeMap<String, Status> {
+    load(home).map_or_default(|tools| tools.sign_ins)
+}
+
+/// Say how the sign-in of the tool named `name` stands; with nothing, orcxide signs in to it no more.
+pub fn set_sign_in(home: &Path, name: &str, status: Option<Status>) -> Result<(), String> {
+    let mut tools = load(home)?;
+    let known = tools
+        .servers
+        .iter()
+        .any(|server| server.name == name && server.url.is_some());
+    let changed = match status.filter(|_| known) {
+        Some(status) => tools.sign_ins.insert(name.to_owned(), status) != Some(status),
+        None => tools.sign_ins.remove(name).is_some(),
+    };
+    if changed {
+        write(home, &tools)?;
+    }
+    Ok(())
+}
+
 fn write(home: &Path, tools: &Tools) -> Result<(), String> {
     let file = file(home);
     let failed = |error: std::io::Error| format!("{}: {error}", file.display());
@@ -88,9 +128,36 @@ fn name_taken(name: &str) -> String {
     )
 }
 
-fn checked(server: &McpServer) -> Result<(), String> {
+/// Whether `name` can be the name of a header.
+pub fn header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+.^_`|~-".contains(c))
+}
+
+fn checked(server: &McpServer, values: &Values) -> Result<(), String> {
     if server.name.len() > NAME_LENGTH {
         return Err(tr("Enter a valid server name and URL or executable.").to_owned());
+    }
+    if server.url.is_some() {
+        let mut names: Vec<String> = values
+            .keys()
+            .map(|name| name.to_ascii_lowercase())
+            .collect();
+        names.sort();
+        names.dedup();
+        if names.len() < values.len() {
+            return Err(tr("Each header or environment name must be unique.").to_owned());
+        }
+        let valid = |(name, value): (&String, &String)| {
+            header_name(name) && !value.is_empty() && !value.contains(['\r', '\n', '\0'])
+        };
+        if !values.iter().all(valid) {
+            return Err(
+                tr("Enter a valid name and value for every row, or remove the row.").to_owned(),
+            );
+        }
     }
     server.check()
 }
@@ -119,7 +186,7 @@ pub fn add_all(
                 .find(|name| !is_taken(name))
                 .unwrap_or(base);
         }
-        checked(&server)?;
+        checked(&server, &values)?;
         names.push(server.name.clone());
         if !values.is_empty() {
             tools.values.insert(server.name.clone(), values);
@@ -146,12 +213,18 @@ pub fn change(
     {
         return Err(name_taken(&server.name));
     }
-    checked(&server)?;
+    checked(&server, &values)?;
     let at = tools.servers.iter().position(|one| one.name == old);
     let at = at.ok_or_else(|| {
         tr("Tools changed since this editor opened. Close and reopen it before saving.").to_owned()
     })?;
     tools.values.remove(old);
+    // A sign-in is for one address.
+    if let Some(status) = tools.sign_ins.remove(old)
+        && tools.servers[at].url == server.url
+    {
+        tools.sign_ins.insert(server.name.clone(), status);
+    }
     if !values.is_empty() {
         tools.values.insert(server.name.clone(), values);
     }
@@ -165,6 +238,7 @@ pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
     let had = tools.servers.len();
     tools.servers.retain(|server| server.name != name);
     tools.values.remove(name);
+    tools.sign_ins.remove(name);
     let removed = tools.servers.len() < had;
     if removed {
         write(home, &tools)?;
@@ -175,13 +249,22 @@ pub fn remove(home: &Path, name: &str) -> Result<bool, String> {
 /// What an agent is handed for `server` of the bot with this `home`: one with kept values is started through
 /// `program`, so that the values are not handed over.
 pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
-    let Ok(values) = values(home, &server.name) else {
+    let Ok(mut tools) = load(home) else {
         return server;
     };
-    if values.is_empty() || server.command.is_none() {
+    let values = tools.values.remove(&server.name).unwrap_or_default();
+    if values.is_empty() && !tools.sign_ins.contains_key(&server.name) {
         return server;
     }
-    server.env_vars.retain(|name| !values.contains_key(name));
+    if server.url.take().is_some() {
+        server.env_vars = PASSED_ON
+            .iter()
+            .filter(|name| std::env::var_os(name).is_some())
+            .map(|&name| name.to_owned())
+            .collect();
+    } else {
+        server.env_vars.retain(|name| !values.contains_key(name));
+    }
     server.command = Some(program.to_owned());
     server.args = vec![
         "bot".to_owned(),
@@ -193,23 +276,32 @@ pub fn handed(home: &Path, mut server: McpServer, program: &str) -> McpServer {
     server
 }
 
-/// Become the server of the tool named `name`, with its values in its environment. Returns only what went wrong.
-pub fn serve(home: &Path, name: &str) -> String {
-    let tools = match load(home) {
-        Ok(tools) => tools,
-        Err(error) => return error,
+/// Be the server of the tool named `name`: become its program, with its values in its environment, or carry what is
+/// said to its URL, with its headers. A program that could be started does not come back.
+pub fn serve(home: &Path, name: &str) -> Result<(), String> {
+    let mut tools = load(home)?;
+    let server = tools.servers.iter().find(|server| server.name == name);
+    let Some(server) = server else {
+        return Err(trf("there is no tool {}", &[name]));
     };
-    let found = tools.servers.iter().find(|server| server.name == name);
-    let Some((server, command)) = found.and_then(|server| Some((server, server.command.as_ref()?)))
-    else {
-        return trf("there is no tool {} that a command starts", &[name]);
-    };
-    let values = tools.values.get(name).into_iter().flatten();
-    let error = std::process::Command::new(command)
-        .args(&server.args)
-        .envs(values)
-        .exec();
-    format!("{command}: {error}")
+    let values = tools.values.remove(name).unwrap_or_default();
+    if let Some(command) = &server.command {
+        let error = std::process::Command::new(command)
+            .args(&server.args)
+            .envs(values)
+            .exec();
+        return Err(format!("{command}: {error}"));
+    }
+    let url = server.url.clone().unwrap_or_default();
+    let headers = values.into_iter().collect();
+    let sign_in = tools.sign_ins.contains_key(name).then(|| {
+        let store = Store::of_user(home);
+        let name = name.to_owned();
+        Box::new(Grant { store, name }) as Box<dyn SignIn>
+    });
+    let bridge = Bridge::new(url, headers, sign_in, &["curl"], std::io::stdout());
+    bridge.serve(std::io::stdin().lock());
+    Ok(())
 }
 
 /// Where it is reached or what starts it, as one line.

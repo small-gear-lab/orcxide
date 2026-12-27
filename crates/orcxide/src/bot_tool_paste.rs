@@ -1,9 +1,9 @@
 //! What can be pasted to give a bot its tools: a URL, a start command, an `mcpServers` block of JSON, and the lines
 //! `claude mcp add`, `claude mcp add-json` and `codex mcp add`.
 //!
-//! The window keeps the values of variables, as Orca does; the command line, which a bot types too, keeps only their
-//! names. What cannot be carried whole (headers, SSE, an OAuth client of
-//! the agent's own) is refused.
+//! The window keeps the values of variables and headers, as Orca does; the command line, which a bot types too, keeps
+//! only the names of variables and takes no header. What cannot be carried whole (SSE, an OAuth client of the agent's
+//! own, a value read from the environment) is refused.
 //!
 //! Ported from Orca's `src/shared/bot-tool-paste.ts`, `src/shared/mcp/mcp-add-command-paste.ts` and
 //! `src/shared/mcp/agent-mcp-config-entry.ts` at commit f1b33602821c.
@@ -50,9 +50,13 @@ pub fn add(
         name.clone_into(&mut only.server.name);
         only.named = true;
     }
-    // A server at a URL gets no variables, so nothing is kept for it.
     for one in &mut pasted {
-        if !keep || one.server.command.is_none() {
+        if !keep {
+            if one.server.command.is_none() && !one.values.is_empty() {
+                return Err(
+                    tr("Headers are added in the window, in the settings of the bot.").to_owned(),
+                );
+            }
             one.values.clear();
         }
     }
@@ -144,7 +148,7 @@ fn bad_add() -> String {
 }
 
 fn unsupported() -> String {
-    tr("orcxide cannot add this server as written: it uses headers, SSE, its own OAuth client, or a value read from the environment.").to_owned()
+    tr("orcxide cannot add this server as written: it uses SSE, its own OAuth client, or a value read from the environment.").to_owned()
 }
 
 /// What `NAME=value` sets, unless the value is read from somewhere else or there is none.
@@ -152,6 +156,27 @@ fn value_of(word: &str) -> Option<(String, String)> {
     let (name, value) = word.split_once('=')?;
     let given = !value.is_empty() && !value.starts_with('$') && !value.starts_with('<');
     given.then(|| (name.to_owned(), value.to_owned()))
+}
+
+/// One `Name: value` header, unless its value is read from somewhere else.
+fn header(text: &str) -> Result<(String, String), String> {
+    let (name, value) = text.split_once(':').ok_or_else(bad_add)?;
+    let (name, value) = (name.trim(), value.trim());
+    if !bot_tools::header_name(name) || value.is_empty() {
+        return Err(bad_add());
+    }
+    if from_elsewhere(value) {
+        return Err(unsupported());
+    }
+    Ok((name.to_owned(), value.to_owned()))
+}
+
+/// Whether a value stands for one that is read from the environment, or is still to be filled in.
+fn from_elsewhere(value: &str) -> bool {
+    value.contains("${")
+        || value
+            .split_whitespace()
+            .any(|word| word.starts_with(['$', '<']))
 }
 
 /// A server that a command starts, with the `NAME=value` words of `given`.
@@ -201,6 +226,7 @@ fn flag(word: &str) -> (&str, Option<&str>) {
 
 fn claude_add(words: &[&str]) -> Result<Pasted, String> {
     let (mut positional, mut variables, mut transport) = (Vec::new(), Vec::new(), None);
+    let mut headers = bot_tools::Values::new();
     let mut words = words.iter().copied().peekable();
     while let Some(word) = words.next() {
         if word == "--" {
@@ -229,7 +255,8 @@ fn claude_add(words: &[&str]) -> Result<Pasted, String> {
                     words.next();
                 }
             }
-            "-H" | "--header" | "--client-id" | "--client-secret" | "--callback-port" => {
+            "-H" | "--header" => headers.extend([header(value)?]),
+            "--client-id" | "--client-secret" | "--callback-port" => {
                 return Err(unsupported());
             }
             _ => return Err(bad_add()),
@@ -245,7 +272,12 @@ fn claude_add(words: &[&str]) -> Result<Pasted, String> {
         if !args.is_empty() || !variables.is_empty() {
             return Err(bad_add());
         }
-        return reached(name, target).map(named);
+        let mut pasted = reached(name, target).map(named)?;
+        pasted.values = headers;
+        return Ok(pasted);
+    }
+    if !headers.is_empty() {
+        return Err(bad_add());
     }
     Ok(started(Some(name), target, args, &variables))
 }
@@ -324,7 +356,7 @@ fn from_entry(name: Option<&str>, entry: &Map<String, Value>) -> Result<Pasted, 
             .get(key)
             .is_some_and(|v| v.as_object().is_none_or(|v| !v.is_empty()))
     };
-    if filled("headers") || text("type") == Some("sse") || filled("oauth") {
+    if text("type") == Some("sse") || filled("oauth") {
         return Err(unsupported());
     }
     let mut server = if let Some(url) = text("url").or_else(|| text("serverUrl")) {
@@ -358,6 +390,17 @@ fn from_entry(name: Option<&str>, entry: &Map<String, Value>) -> Result<Pasted, 
         server
     };
     let mut values = bot_tools::Values::new();
+    if filled("headers") {
+        let headers = entry.get("headers").and_then(Value::as_object);
+        // A program that is started is not asked over HTTP.
+        let headers = headers
+            .filter(|_| server.url.is_some())
+            .ok_or_else(bad_json)?;
+        for (name, value) in headers {
+            let value = value.as_str().ok_or_else(bad_json)?;
+            values.extend([header(&format!("{name}: {value}")).map_err(|_| unsupported())?]);
+        }
+    }
     if let Some(env) = entry.get("env").and_then(Value::as_object) {
         server.env_vars = env.keys().cloned().collect();
         let given = env
@@ -464,10 +507,14 @@ mod tests {
     #[test]
     fn what_cannot_be_carried_whole_is_refused() {
         for source in [
-            "claude mcp add -H 'Authorization: x' d https://x.example",
+            "claude mcp add -H 'Authorization: Bearer $TOKEN' d https://x.example",
+            "claude mcp add -H 'Authorization: Bearer <token>' d https://x.example",
+            "claude mcp add -H 'no-colon' d https://x.example",
+            "claude mcp add -H 'A: b' d -- npx x",
             "claude mcp add --transport sse d https://x.example",
             "codex mcp add d --url https://x.example --bearer-token-env-var T",
-            r#"{"d":{"url":"https://x.example","headers":{"A":"b"}}}"#,
+            r#"{"d":{"url":"https://x.example","headers":{"A":"${TOKEN}"}}}"#,
+            r#"{"d":{"command":"npx","headers":{"A":"b"}}}"#,
             r#"{"d":{"command":"npx","args":["${HOME}"]}}"#,
             "codex mcp add d https://x.example",
             "claude mcp add d",
@@ -476,6 +523,28 @@ mod tests {
         ] {
             assert!(parse(source).is_err(), "{source}");
         }
+    }
+
+    #[test]
+    fn headers_are_kept_in_the_window_and_refused_on_the_command_line() {
+        let home = std::env::temp_dir().join(format!("orcxide-headers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        for source in [
+            "claude mcp add -t http -H 'Authorization: Bearer hunter2' a https://x.example/mcp",
+            r#"{"b":{"url":"https://x.example/mcp","headers":{"X-Key":"hunter2"}}}"#,
+        ] {
+            assert!(add(&home, source, None, &[], false).is_err(), "{source}");
+            add(&home, source, None, &[], true).expect(source);
+        }
+        let kept = |name| bot_tools::values(&home, name).expect("kept");
+        assert_eq!(kept("a")["Authorization"], "Bearer hunter2");
+        assert_eq!(kept("b")["X-Key"], "hunter2");
+        for server in bot_tools::read(&home).expect("read") {
+            let handed = bot_tools::handed(&home, server, "/bin/orcxide");
+            assert_eq!(handed.url, None);
+            assert!(!format!("{handed:?}").contains("hunter2"));
+        }
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

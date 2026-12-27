@@ -440,12 +440,8 @@ impl Workbench {
         }
     }
 
-    /// Attach the pictures and files of the clipboard; false when it holds none, so that its text is pasted.
-    pub(super) fn paste_attachments(
-        &mut self,
-        item: &ClipboardItem,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    /// The files of the clipboard, and those that its pictures are kept in.
+    pub(super) fn clipboard_files(&mut self, item: &ClipboardItem, cx: &App) -> Vec<PathBuf> {
         let mut paths = Vec::new();
         for entry in item.entries() {
             match entry {
@@ -456,6 +452,16 @@ impl Workbench {
                 ClipboardEntry::String(_) => {}
             }
         }
+        paths
+    }
+
+    /// Attach the pictures and files of the clipboard; false when it holds none, so that its text is pasted.
+    pub(super) fn paste_attachments(
+        &mut self,
+        item: &ClipboardItem,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let paths = self.clipboard_files(item, cx);
         if paths.is_empty() {
             return false;
         }

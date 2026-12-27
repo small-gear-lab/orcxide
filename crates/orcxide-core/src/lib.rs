@@ -16,6 +16,7 @@ mod bot_look_policy;
 mod bot_memory;
 mod bot_mentions;
 mod bot_offer;
+mod bot_picture;
 mod bot_quiet;
 mod bot_results;
 mod bot_skills;
@@ -99,7 +100,7 @@ pub use bot_github::{
 };
 pub use bot_groups::{
     GROUP_HANDOFFS, GROUP_MEMBERS, Group, GroupError, GroupMessage, Groups, Member, ReplyMode,
-    group_turn,
+    THREAD_TITLE, Thread, Turn as GroupTurn, group_turn,
 };
 pub use bot_handed::Handed;
 pub use bot_history::{MemoryAuthor, MemoryChange, MemoryHistory, MemoryLine, undo_memory_change};
@@ -126,6 +127,7 @@ pub use bot_memory::{
 };
 pub use bot_mentions::{Addressed, mention_context, mentions};
 pub use bot_offer::{BotOffer, BotOffers};
+pub use bot_picture::folder_picture;
 pub use bot_quiet::{BOT_QUIET_MARKER, is_quiet_bot_reply};
 pub use bot_results::{ChatResults, NoteSeen, Owed, RESULT_NOTE_MAX, ResultNote, result_preamble};
 pub use bot_skills::{OWN_SKILLS, linked_projects, own_skills, project_skills, set_linked};
@@ -179,7 +181,10 @@ pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, hist
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
-pub use mascots::{MASCOT_COLORS, MASCOT_SKY, mascot_of, mascot_svg, pickable_mascots};
+pub use mascots::{
+    MASCOT_COLORS, MASCOT_SKY, Worn, mascot_of, mascot_outfits, mascot_svg, outfitted_svg,
+    pickable_mascots,
+};
 pub use models::{
     Model, effort_arguments, effort_name, efforts, model_arguments, models, names_a_model,
     names_an_effort,

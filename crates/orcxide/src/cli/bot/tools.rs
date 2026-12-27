@@ -4,10 +4,12 @@
 //! License: see licenses/orca-MIT.txt.
 
 use std::io::Write;
+use std::sync::atomic::AtomicBool;
 
 use orcxide_core::Bots;
 use serde_json::json;
 
+use crate::bot_tool_oauth::{Status, Store};
 use crate::{bot_tool_paste, bot_tools};
 
 /// `words` follow `bot tools`; the bot is `--bot`, else the one `caller` that runs this.
@@ -20,7 +22,7 @@ pub fn run(
 ) -> Result<(), String> {
     // What an agent starts in the place of a tool whose values are kept.
     if let ["serve", home, name] = *words {
-        return Err(bot_tools::serve(std::path::Path::new(home), name));
+        return bot_tools::serve(std::path::Path::new(home), name);
     }
     let (verb, mut options) = match words {
         [verb, rest @ ..] if !verb.starts_with("--") => (*verb, rest.iter()),
@@ -43,6 +45,7 @@ pub fn run(
     let bot = bot.ok_or("Name the bot with --bot.")?;
     let bot = bots.find(bot).map_err(|error| error.to_string())?;
     let failed = |error: std::io::Error| error.to_string();
+    let store = Store::of_user(&bot.home);
     match verb {
         "list" => {
             let tools = bot_tools::read(&bot.home)?;
@@ -63,6 +66,17 @@ pub fn run(
             )?;
             let added = bot_tool_paste::add(&bot.home, source, name, &[], false)?;
             writeln!(out, "Added {}.", added.names.join(", ")).map_err(failed)?;
+            let tools = bot_tools::read(&bot.home)?;
+            for tool in tools.iter().filter(|t| t.url.is_some()) {
+                if added.names.contains(&tool.name) {
+                    let name = &tool.name;
+                    writeln!(
+                        out,
+                        "If it needs a sign-in: `orcxide bot tools connect --name {name}`."
+                    )
+                    .map_err(failed)?;
+                }
+            }
             if added.variables.is_empty() {
                 return Ok(());
             }
@@ -73,17 +87,48 @@ pub fn run(
             )
             .map_err(failed)
         }
+        "connect" => {
+            let name = name.ok_or("Name the tool with --name.")?;
+            connect(&store, name, out)
+        }
         "rm" => {
             let name = name.ok_or("Name the tool with --name.")?;
+            let signed_in = bot_tools::sign_ins(&bot.home).contains_key(name);
             if !bot_tools::remove(&bot.home, name)? {
                 return Err(format!(
                     "This bot has no tool named {name}. Run `orcxide bot tools` to see its tools."
                 ));
             }
+            if signed_in {
+                store.forget(name)?;
+            }
             writeln!(out, "Removed {name}.").map_err(failed)
         }
         _ => Err(format!("bot tools: there is no {verb}")),
     }
+}
+
+/// Sign the bot in to the tool `name`, and wait for the browser to come back.
+fn connect(store: &Store, name: &str, out: &mut impl Write) -> Result<(), String> {
+    let tools = bot_tools::read(&store.home)?;
+    let tool = tools.iter().find(|tool| tool.name == name);
+    let url = tool
+        .and_then(|tool| tool.url.as_deref())
+        .ok_or_else(|| format!("This bot has no tool at a URL named {name}."))?;
+    let attempt = store.begin(name, url).map_err(|why| why.words())?;
+    bot_tools::set_sign_in(&store.home, name, Some(Status::SignedOut))?;
+    let failed = |error: std::io::Error| error.to_string();
+    writeln!(
+        out,
+        "Open this page in a browser on this computer and sign in to {name}:\n{}",
+        attempt.authorization
+    )
+    .map_err(failed)?;
+    out.flush().map_err(failed)?;
+    attempt
+        .wait(&AtomicBool::new(false))
+        .map_err(|why| why.words())?;
+    writeln!(out, "Signed in to {name}.").map_err(failed)
 }
 
 #[cfg(test)]

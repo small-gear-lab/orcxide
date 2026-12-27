@@ -18,7 +18,7 @@ use orcxide_core::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::automations::{Automation, ResultsTo, RunsIn, Schedule, Store};
+use crate::automations::{Automation, ListenedIn, ResultsTo, RunsIn, Schedule, Store};
 use crate::github::Trigger;
 use crate::i18n::{tr, trf};
 
@@ -323,6 +323,9 @@ fn pack_automations(
             left_out.push((name, "Command · not shared"));
         } else if automation.token.is_some() {
             left_out.push((name, "Webhook · not shared"));
+        } else if !automation.places.is_empty() {
+            // The names of repositories and teams are not for others, and without them it would hear more.
+            left_out.push((name, "Named places · not shared"));
         } else {
             packed.push(PackedAutomation {
                 name,
@@ -333,7 +336,11 @@ fn pack_automations(
                 subject: automation.subject.clone(),
                 prompt: automation.prompt.clone(),
                 runs_in: automation.runs_in,
-                results_to: automation.results_to,
+                // Where the owner's channels and issues are is not for others.
+                results_to: match automation.results_to {
+                    ResultsTo::Owner | ResultsTo::Channel | ResultsTo::Linear => ResultsTo::Chat,
+                    to => to,
+                },
             });
         }
     }
@@ -485,6 +492,7 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 old_key: None,
                 once: None,
                 subject: packed.subject.clone(),
+                places: ListenedIn::default(),
                 contains: packed.contains.clone(),
                 label: packed.label.clone(),
                 since: now,
@@ -492,9 +500,10 @@ fn furnish(bot: &Bot, automations: Option<&Store>, package: &Package) -> Result<
                 options: crate::automations::RunOptions::default(),
                 // Nothing that arrived from elsewhere starts turns by itself.
                 results_to: match packed.results_to {
-                    ResultsTo::React | ResultsTo::Thread => ResultsTo::Chat,
-                    to => to,
+                    ResultsTo::Chat | ResultsTo::None => packed.results_to,
+                    _ => ResultsTo::Chat,
                 },
+                send_to: None,
             });
         }
         Ok(())

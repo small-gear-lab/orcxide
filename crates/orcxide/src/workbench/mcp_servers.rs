@@ -163,7 +163,7 @@ fn reached(server: &McpServer) -> String {
 }
 
 /// The status of a server's row, in Orca's words.
-fn status(server: &McpServer, found: Option<Connection>) -> String {
+pub(super) fn status(server: &McpServer, found: Option<Connection>) -> String {
     let host = || {
         let url = server.url.as_deref().map_or_default(mcp::without_secrets);
         let rest = url.split_once("://").map_or(url.as_str(), |(_, rest)| rest);
@@ -208,8 +208,14 @@ fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
 impl Workbench {
     /// Read what the agents have configured, for the workspace that is shown.
     pub(super) fn read_mcp(&mut self) {
+        let directory = self.workspace().path.clone().unwrap_or_default();
+        self.settings.mcp.found = self.agent_servers(&directory);
+    }
+
+    /// The servers that the agents have configured for the user and for the workspace at `directory`.
+    pub(super) fn agent_servers(&self, directory: &std::path::Path) -> Vec<mcp::Found> {
         let Some(roots) = &self.session_roots else {
-            return;
+            return Vec::new();
         };
         // With a configuration directory of its own, Claude Code keeps the file in it.
         let claude_file = if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
@@ -217,8 +223,7 @@ impl Workbench {
         } else {
             roots.claude.with_file_name(".claude.json")
         };
-        let directory = self.workspace().path.clone().unwrap_or_default();
-        self.settings.mcp.found = mcp::configured(roots, &claude_file, &directory);
+        mcp::configured(roots, &claude_file, directory)
     }
 
     /// Change one server in the file and in what is started from now on. Says whether it is done.
@@ -257,7 +262,7 @@ impl Workbench {
         self.settings.mcp.checked.insert(name.clone(), None);
         let directory = self.workspace().path.clone();
         let found = cx.background_spawn(async move {
-            mcp::check_connection(&server, directory.as_deref(), &["curl"])
+            mcp::check_connection(&server, &[], directory.as_deref(), &["curl"])
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = found.await;

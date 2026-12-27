@@ -1,6 +1,8 @@
 //! `orcxide bot ...`: the bots that the window lists too.
 
+mod channel;
 pub mod github;
+mod google;
 mod group;
 mod import;
 mod item;
@@ -58,10 +60,14 @@ fn create(
     if name.is_empty() || name.starts_with('-') || !name.chars().all(plain) {
         return Err(format!("{name:?}: a name of letters, digits, - and _"));
     }
-    if let Some(template) = template {
-        return crate::bot_template::make(bots, automations, name, chosen, "", template, &[]);
-    }
-    bots.create(name, chosen).map_err(|error| said(&error))
+    let made = match template {
+        Some(template) => {
+            crate::bot_template::make(bots, automations, name, chosen, "", template, &[])?
+        }
+        None => bots.create(name, chosen).map_err(|error| said(&error))?,
+    };
+    // As those made in the window do. Without one it has the badge of its name, which is no failure.
+    Ok(bots.give_a_mascot(&made.folder).unwrap_or(made))
 }
 
 fn said(error: &BotError) -> String {
@@ -160,6 +166,28 @@ fn start_told(
     )
 }
 
+/// `channel` and `google`: where a bot's results go, and what it may read, are for the owner to say.
+fn owners_only(
+    bots: &Bots,
+    here: &Path,
+    verb: &str,
+    rest: &[&str],
+    as_json: bool,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    let by_bot = item::Caller::here(bots, here).bot.is_some();
+    if verb == "google" {
+        if by_bot {
+            return Err("only the owner signs a bot in to Google".to_owned());
+        }
+        return google::run(bots, rest, out);
+    }
+    if by_bot {
+        return Err("only the owner sets the channels of a bot".to_owned());
+    }
+    channel::run(bots, rest, as_json, &mut std::io::stdin().lock(), out)
+}
+
 fn act(
     bots: &Bots,
     context: impl FnOnce() -> Result<Context, String>,
@@ -195,6 +223,9 @@ fn act(
         ["group", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
+        }
+        [verb @ ("channel" | "google"), ref rest @ ..] => {
+            owners_only(bots, here, verb, rest, as_json, out)
         }
         ["tools", ref rest @ ..] => {
             let caller = item::Caller::here(bots, here);

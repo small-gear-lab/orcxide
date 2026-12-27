@@ -7,6 +7,8 @@
 //! When a run of a bot's automation ends, its last message goes to the bot's Home Chat: as a note that the agent reads
 //! with what it is told next, or typed there when the bot is to react to it.
 
+use std::path::Path;
+
 use jiff::Timestamp;
 use orcxide_core::{
     Bots, ChatResults, GITHUB_REPLY_MARK, ResultNote, is_quiet_bot_reply, redact_secrets,
@@ -15,6 +17,7 @@ use orcxide_core::{
 use super::agent::{self, Context};
 use crate::automations::{Automation, Ended, ResultsTo, RunsIn, Store};
 use crate::github::Gh;
+use crate::result_places::{self, Channels};
 use crate::said::Said;
 
 /// The start of the keys of what a run has to type into the Home Chat.
@@ -86,6 +89,49 @@ pub fn deliver(bots: &Bots, automation: &Automation, id: &str, how: How) {
     if let Err(error) = left {
         super::complain(&format!("{}: {error}", automation.name));
     }
+}
+
+/// Send what a run said to the owner, a channel or a Linear issue, when that is where its results go. What cannot
+/// be sent is left for the bot's Home Chat, with why.
+fn send_elsewhere(bots: &Bots, automation: &Automation, id: &str, said: &str) -> bool {
+    let to = automation.results_to;
+    if !matches!(
+        to,
+        ResultsTo::Owner | ResultsTo::Channel | ResultsTo::Linear
+    ) {
+        return false;
+    }
+    let said = said.trim();
+    if is_quiet_bot_reply(said) {
+        return true;
+    }
+    let (Some(bot), false) = (bots.of_home(&automation.directory), said.is_empty()) else {
+        // Told in the Chat that there was no message.
+        return false;
+    };
+    let name = match to {
+        ResultsTo::Owner => result_places::OWNER,
+        _ => automation.send_to.as_deref().unwrap_or_default(),
+    };
+    let text = format!("{}: {}\n\n{said}", bot.name, automation.name);
+    let sent = if to == ResultsTo::Linear {
+        result_places::comment(&crate::cli::orca::environment, name, &text)
+    } else {
+        channels(&bot.home).post(name, &text)
+    };
+    if let Err(error) = sent {
+        let why = format!("The result could not be sent to {name} ({error}).\n\n{said}");
+        deliver(bots, automation, id, How::Unfinished(&why, "not posted"));
+    }
+    true
+}
+
+fn channels(home: &Path) -> Channels {
+    #[cfg(test)]
+    if let Some(channels) = tests::channels(home) {
+        return channels;
+    }
+    Channels::of_user(home)
 }
 
 /// Post what a run said as a comment on the issue or pull request of its event. What cannot be posted is left for
@@ -173,6 +219,9 @@ pub(super) fn finished(
             answer_thread(&Gh::program(), bots, automation, id, &url, &said);
             return Ok(());
         }
+    }
+    if ended == Ended::Completed && send_elsewhere(bots, automation, id, &said) {
+        return Ok(());
     }
     let how = match ended {
         Ended::Completed => How::Completed(&said),
@@ -308,6 +357,94 @@ mod tests {
         other.directory = root.clone();
         deliver(&bots, &other, "9", How::CouldNotStart("x"));
         assert_eq!(results.notes().len(), 5);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    thread_local! {
+        static KEYRING: std::cell::RefCell<Option<orcxide_core::SecretTools>> = const { std::cell::RefCell::new(None) };
+    }
+
+    pub(super) fn channels(home: &Path) -> Option<Channels> {
+        let secrets = KEYRING.with(|kept| kept.borrow().clone())?;
+        Some(Channels::new(
+            home.to_path_buf(),
+            secrets,
+            vec!["curl".into()],
+        ))
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_result_is_sent_to_the_channel_and_told_in_the_chat_when_it_cannot_be() {
+        let root = std::env::temp_dir().join(format!("orcxide-run-send-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let secrets = crate::bot_tool_oauth::tests::keyring(&root);
+        KEYRING.with(|kept| *kept.borrow_mut() = Some(secrets.clone()));
+        let bots = Bots::new(root.join("bots"));
+        let settings = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: orcxide_core::BotNotifications::default(),
+            secret_grants: Vec::new(),
+            items_stale: None,
+        };
+        let bot = bots.create("Scout", settings).expect("bot");
+        let (at, asked) = crate::mcp_bridge::tests::stand_in(|request| {
+            let status = if request.line.contains("/gone") {
+                "404 Not Found"
+            } else {
+                "200 OK"
+            };
+            (status.into(), String::new(), String::new())
+        });
+        let channels = channels(&bot.home).expect("stand-in");
+        channels.add("team", &format!("{at}/team")).expect("kept");
+        channels.add("old", &format!("{at}/gone")).expect("kept");
+        assert!(channels.add("bad name", &at).is_err());
+        assert!(channels.add("plain", "http://example.com").is_err());
+        assert_eq!(channels.names(), ["team", "old"]);
+        let store = Store::new(root.join("store"));
+        let add = |name: &str, to: &str| {
+            let all = [
+                "--schedule",
+                "0 3 * * *",
+                "--prompt",
+                "look",
+                "--results-to",
+                to,
+            ];
+            super::super::add(&store, &bot.home, name, &all)?;
+            let all = store.automations()?;
+            all.into_iter()
+                .find(|a| a.name == name)
+                .ok_or_else(|| "gone".to_owned())
+        };
+        assert!(add("no", "channel:nowhere").is_err());
+        assert!(add("no", "owner").is_err());
+        assert!(add("no", "linear:ENG").is_err());
+        let sent = add("sent", "channel:team").expect("added");
+        assert!(send_elsewhere(&bots, &sent, "1", "Two wait."));
+        let body = asked.lock().expect("asked")[0].body.clone();
+        assert!(body.contains("Scout: sent\\n\\nTwo wait."), "{body}");
+        assert_eq!(ChatResults::new(&bot.home).notes(), []);
+        let lost = add("lost", "channel:old").expect("added");
+        assert!(send_elsewhere(&bots, &lost, "2", "Unsent."));
+        let notes = ChatResults::new(&bot.home).notes();
+        assert!(
+            notes[0].result.contains("could not be sent to old"),
+            "{notes:?}"
+        );
+        channels.remove("old").expect("removed");
+        assert_eq!(channels.names(), ["team"]);
+        channels.forget();
+        assert_eq!(channels.names(), Vec::<String>::new());
+        KEYRING.with(|kept| *kept.borrow_mut() = None);
         let _ = std::fs::remove_dir_all(&root);
     }
 }
