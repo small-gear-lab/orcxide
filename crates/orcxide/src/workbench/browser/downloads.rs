@@ -4,6 +4,7 @@
 //! `src/renderer/src/components/browser-pane/navigate/browser-page-download-list.tsx`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -17,7 +18,7 @@ use crate::workbench::Workbench;
 /// The connection over which the browser says what it downloads.
 #[derive(Clone)]
 pub(super) struct Listening {
-    watcher: Arc<Mutex<Option<Watcher>>>,
+    watchers: Arc<Mutex<BTreeMap<PathBuf, Watcher>>>,
     /// Where what is downloaded is saved; nowhere without a home, and in tests.
     into: Option<PathBuf>,
     pub(super) events: (
@@ -35,7 +36,7 @@ impl Default for Listening {
             directory(&home, &config.unwrap_or_else(|| home.join(".config")))
         });
         Self {
-            watcher: Arc::default(),
+            watchers: Arc::default(),
             into,
             events: async_channel::unbounded(),
         }
@@ -48,9 +49,11 @@ impl Listening {
         let Some(into) = &self.into else {
             return;
         };
-        let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
-        if !watcher.as_ref().is_some_and(Watcher::listens) {
-            *watcher = Watcher::watch(profile, into, self.events.0.clone()).ok();
+        let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        if !watchers.get(profile).is_some_and(Watcher::listens)
+            && let Ok(watcher) = Watcher::watch(profile, into, self.events.0.clone())
+        {
+            watchers.insert(profile.to_owned(), watcher);
         }
     }
 
@@ -68,8 +71,9 @@ impl Listening {
     }
 
     fn cancel(&self, id: &str) {
-        let watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(watcher) = watcher.as_ref() {
+        let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        // What a browser does not know it passes over.
+        for watcher in watchers.values() {
             watcher.cancel(id);
         }
     }
