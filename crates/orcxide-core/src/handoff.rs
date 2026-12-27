@@ -38,8 +38,10 @@ fn fence(value: &str) -> String {
     "`".repeat(3.max(longest + 1))
 }
 
-/// The end of what was captured, without what only a terminal reads, and with what was left out said.
-fn bounded(captured: &str) -> Option<String> {
+/// The end of what was captured, without what only a terminal reads, and with what was left out said; `None` when
+/// nothing is left.
+#[must_use]
+pub fn bounded_transcript(captured: &str) -> Option<String> {
     let start = captured.floor_char_boundary(captured.len().saturating_sub(CONTEXT * 4));
     let plain = without_ansi(&captured[start..].replace("\r\n", "\n").replace('\r', "\n"));
     let mut text = String::new();
@@ -80,7 +82,7 @@ impl Handoff {
         let captured = self
             .transcript
             .is_none()
-            .then(|| bounded(&self.captured))
+            .then(|| bounded_transcript(&self.captured))
             .flatten();
         if (full && self.transcript.is_none()) || (self.transcript.is_none() && captured.is_none())
         {
@@ -172,7 +174,7 @@ impl Handoff {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{CONTEXT, Handoff, bounded};
+    use super::{CONTEXT, Handoff, bounded_transcript};
 
     #[test]
     fn a_transcript_is_named_and_the_whole_of_it_only_when_asked() {
@@ -206,7 +208,7 @@ mod tests {
             prompt.contains("````text\nred ``` \n\n\nend\n````"),
             "{prompt}"
         );
-        let long = bounded(&"é".repeat(CONTEXT * 2)).expect("a text");
+        let long = bounded_transcript(&"é".repeat(CONTEXT * 2)).expect("a text");
         assert!(
             long.chars().count() <= CONTEXT && long.contains("[Earlier terminal output omitted:")
         );

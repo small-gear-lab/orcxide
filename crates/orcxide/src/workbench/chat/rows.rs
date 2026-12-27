@@ -20,7 +20,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::clipboard::Clipboard;
-use gpui_kit::component::text::{TextView, TextViewStyle};
+use gpui_kit::component::text::{TextView, TextViewState, TextViewStyle};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
@@ -28,6 +28,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use orcxide_core::{Message, Picture, Shown};
 
 use super::Chat;
+use super::context_menu::{Noting, Under, code_at};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use gpui_kit::component::tooltip::Tooltip;
@@ -105,19 +106,89 @@ pub(in crate::workbench) struct CodeSize(pub(in crate::workbench) f32);
 
 impl Global for CodeSize {}
 
-/// The words of a message as Markdown that can be selected, with a button to copy each block of code.
-pub(super) fn words(index: usize, text: &str, cx: &App) -> TextView {
-    let size = cx.try_global::<CodeSize>().map_or(12.0, |size| size.0);
-    let code = StyleRefinement::default().text_size(px(size));
-    TextView::markdown(("said", index), text.to_owned())
-        .style(TextViewStyle::default().code_block(code))
-        .selectable(true)
-        .code_block_actions(move |block, _, _| {
-            let start = block.span.map_or(0, |span| span.start);
-            Clipboard::new(ElementId::Name(format!("code-{index}-{start}").into()))
-                .value(block.code())
-                .tooltip(tr("Copy code"))
-        })
+/// The words of a message as Markdown that can be selected, with a button to copy each block of code. A right
+/// press on them says what it was on.
+#[derive(IntoElement)]
+pub(super) struct Words {
+    index: usize,
+    text: SharedString,
+    noting: Noting,
+    opens: Option<LinkOpener>,
+}
+
+pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
+    Words {
+        index,
+        text: text.to_owned().into(),
+        noting,
+        opens: None,
+    }
+}
+
+impl RenderOnce for Words {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self {
+            index,
+            text,
+            noting,
+            opens,
+        } = self;
+        // The state is held here to ask it what is under the pointer.
+        let first = text.clone();
+        let state = window.use_keyed_state(("said", index), cx, move |_, cx| {
+            TextViewState::markdown(&first, cx).hit_testable(true)
+        });
+        state.update(cx, |state, cx| state.set_text(&text, cx));
+        let hovered = window.use_keyed_state(("said-link", index), cx, |_, _| None::<SharedString>);
+        let size = cx.try_global::<CodeSize>().map_or(12.0, |size| size.0);
+        let code = StyleRefinement::default().text_size(px(size));
+        let view = TextView::new(&state)
+            .style(TextViewStyle::default().code_block(code))
+            .selectable(true)
+            .code_block_actions(move |block, _, _| {
+                let start = block.span.map_or(0, |span| span.start);
+                Clipboard::new(ElementId::Name(format!("code-{index}-{start}").into()))
+                    .value(block.code())
+                    .tooltip(tr("Copy code"))
+            })
+            .on_link_hover({
+                let hovered = hovered.clone();
+                move |address, _, cx| {
+                    hovered.update(cx, |hovered, _| *hovered = address.cloned());
+                }
+            })
+            .map(|view| match opens {
+                Some(opens) => view
+                    .on_link_click(move |address, click, window, cx| {
+                        opens(address, click, window, cx);
+                    })
+                    .link_tooltip(|address, window, cx| {
+                        Tooltip::new(address.clone()).build(window, cx)
+                    }),
+                None => view,
+            });
+        div()
+            .debug_selector(move || format!("words-{index}"))
+            .capture_any_mouse_down(move |event, _, cx| {
+                if event.button != MouseButton::Right {
+                    return;
+                }
+                let read = state.read(cx);
+                let offset = read
+                    .source_offset_for_point(event.position)
+                    .map(|hit| hit.offset());
+                let selected = read.selected_source_range();
+                let under = Under::Words {
+                    code: offset.and_then(|offset| code_at(&text, offset)),
+                    link: hovered.read(cx).as_ref().map(ToString::to_string),
+                    in_selection: offset
+                        .zip(selected)
+                        .is_some_and(|(at, range)| range.contains(&at)),
+                };
+                noting(under, cx);
+            })
+            .child(view)
+    }
 }
 
 fn picture(source: &Drawn, cx: &App) -> AnyElement {
@@ -156,6 +227,7 @@ pub(super) struct Said<'a> {
     pub(super) enlarges: PictureOpener,
     pub(super) quoted: Option<AnyElement>,
     pub(super) reply: Option<Div>,
+    pub(super) noting: Noting,
 }
 
 /// What was said, under who said it: its pictures, its words, and on hover the buttons and its time.
@@ -182,6 +254,14 @@ pub(super) fn said_row(
     });
     div()
         .debug_selector(move || format!("said-{index}"))
+        .capture_any_mouse_down({
+            let noting = said.noting.clone();
+            move |event, _, cx| {
+                if event.button == MouseButton::Right {
+                    noting(Under::Message(index), cx);
+                }
+            }
+        })
         .group(group.clone())
         .flex()
         .flex_col()
@@ -189,8 +269,17 @@ pub(super) fn said_row(
         .when(!pictures.is_empty(), |row| {
             let pictures = pictures.iter().enumerate().map(|(at, source)| {
                 let enlarges = said.enlarges.clone();
+                let noting = said.noting.clone();
+                let held = source.clone();
                 let frame = div()
                     .id(("picture", index * 100 + at))
+                    .capture_any_mouse_down(move |event, _, cx| {
+                        if event.button == MouseButton::Right
+                            && let Some(picture) = held.clone()
+                        {
+                            noting(Under::Picture(picture), cx);
+                        }
+                    })
                     .debug_selector(move || format!("picture-{index}-{at}"))
                     .child(picture(source, cx));
                 match source {
@@ -205,16 +294,9 @@ pub(super) fn said_row(
         })
         .children(said.quoted)
         .when(!said.words.is_empty(), |row| {
-            let opens = said.opens;
-            row.child(
-                words(index, said.words, cx)
-                    .on_link_click(move |address, click, window, cx| {
-                        opens(address, click, window, cx);
-                    })
-                    .link_tooltip(|address, window, cx| {
-                        Tooltip::new(address.clone()).build(window, cx)
-                    }),
-            )
+            let mut words = words(index, said.words, said.noting.clone());
+            words.opens = Some(said.opens);
+            row.child(words)
         })
         .child(
             div()

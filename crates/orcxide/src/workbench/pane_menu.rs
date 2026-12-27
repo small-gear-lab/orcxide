@@ -151,7 +151,7 @@ impl Workbench {
     }
 
     /// The id of the conversation of the agent in the pane, as its hooks told it.
-    fn conversation_of(&self, id: Id) -> Option<String> {
+    pub(super) fn conversation_of(&self, id: Id) -> Option<String> {
         let file = self.panes.get(&id)?.status_file.as_deref()?;
         let session = std::fs::read_to_string(session_file(file)).ok()?;
         Some(session.trim().to_owned()).filter(|session| !session.is_empty())

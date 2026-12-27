@@ -4,10 +4,17 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::component::Root;
+use gpui_kit::{
+    AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext,
+    VisualTestContext, point, px, size,
+};
+
+use orcxide_terminal::SpawnOptions;
 
 use super::{click_selector, wait_for, workbench};
-use crate::config::{ChatConfig, ChatWidth, SendShortcut};
+use crate::backend::Backend;
+use crate::config::{ChatConfig, ChatWidth, FontConfig, SendShortcut};
 use crate::groups::{Item, Side};
 use crate::workbench::Workbench;
 
@@ -28,6 +35,19 @@ pub(super) fn chat<'a>(
     script: &str,
     cx: &'a mut TestAppContext,
 ) -> (Place, Entity<Workbench>, &'a mut VisualTestContext) {
+    chat_in(name, said, script, workbench, cx)
+}
+
+/// Opens the window of a test.
+type Window = for<'a> fn(&'a mut TestAppContext) -> (Entity<Workbench>, &'a mut VisualTestContext);
+
+fn chat_in<'a>(
+    name: &str,
+    said: &str,
+    script: &str,
+    window: Window,
+    cx: &'a mut TestAppContext,
+) -> (Place, Entity<Workbench>, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -39,7 +59,7 @@ pub(super) fn chat<'a>(
         "#!/bin/sh\nprintf s-9 > \"${{ORCXIDE_STATUS%.*}}.session\"\necho started\n{script}\n"
     );
     crate::stand_in::write(root.join("bin/claude"), &script);
-    let (view, cx) = workbench(cx);
+    let (view, cx) = window(cx);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.agent_path = Some(root.join("bin").into_os_string());
@@ -1019,4 +1039,144 @@ fn a_chat_covers_its_pane_and_leaves_the_terminal_beside_it(cx: &mut TestAppCont
     // It does not move to the pane beside it.
     assert!(cx.debug_bounds("chat").is_none());
     assert!(cx.read_entity(&view, |workbench, _| workbench.chat.is_none()));
+}
+
+const BLOCK: &str = concat!(
+    r#"{"type":"user","message":{"content":"how is it built"}}"#,
+    "\n",
+    r#"{"type":"assistant","message":{"content":[{"type":"text","text":"```sh\nmake all\n```"}]}}"#,
+    "\n",
+);
+
+fn right_press(selector: &'static str, cx: &mut VisualTestContext) {
+    cx.refresh().expect("drawn");
+    let at = cx.debug_bounds(selector).expect("shown").center();
+    right_press_at(at, cx);
+}
+
+fn right_press_at(at: Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+}
+
+fn choose_row(selector: &'static str, cx: &mut VisualTestContext) {
+    click_selector(selector, cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+}
+
+fn clipboard(cx: &VisualTestContext) -> String {
+    let item = cx.read_from_clipboard();
+    item.and_then(|item| item.text()).unwrap_or_default()
+}
+
+#[gpui_kit::test]
+fn a_right_press_offers_what_was_pressed(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-menu", BLOCK, "exec cat", cx);
+    right_press("words-1", cx);
+    for row in [
+        "chat-menu-Copy code",
+        "chat-menu-Copy message",
+        "chat-menu-Reply",
+        "chat-menu-Find in chat",
+        "chat-menu-Continue in Terminal",
+        "chat-menu-Copy Context",
+        "chat-menu-Split Pane Right",
+        "chat-menu-Split Pane Down",
+    ] {
+        assert!(cx.debug_bounds(row).is_some(), "{row}");
+    }
+    // Nothing is selected, and the pane is alone.
+    for row in [
+        "chat-menu-Copy",
+        "chat-menu-Add to Chat",
+        "chat-menu-Close Pane",
+        "chat-menu-Expand Pane",
+    ] {
+        assert!(cx.debug_bounds(row).is_none(), "{row}");
+    }
+    choose_row("chat-menu-Copy code", cx);
+    assert_eq!(clipboard(cx), "make all");
+
+    right_press("words-0", cx);
+    assert!(cx.debug_bounds("chat-menu-Copy code").is_none());
+    choose_row("chat-menu-Copy message", cx);
+    assert_eq!(clipboard(cx), "how is it built");
+
+    right_press("words-1", cx);
+    choose_row("chat-menu-Reply", cx);
+    assert!(cx.debug_bounds("reply-strip").is_some());
+
+    right_press("words-1", cx);
+    choose_row("chat-menu-Copy Context", cx);
+    assert!(clipboard(cx).contains("started"), "{}", clipboard(cx));
+
+    right_press("words-1", cx);
+    choose_row("chat-menu-Split Pane Right", cx);
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.tab().map(|tab| tab.layout.panes().len()), Some(2));
+        assert!(workbench.chat.is_some());
+    });
+    // Beside another pane, its own can be closed.
+    right_press("words-1", cx);
+    assert!(cx.debug_bounds("chat-menu-Close Pane").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    right_press("words-1", cx);
+    choose_row("chat-menu-Continue in Terminal", cx);
+    assert!(cx.debug_bounds("chat").is_none());
+}
+
+/// A window as the program opens it, with the kit's root, without which nothing can be selected.
+fn rooted(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext) {
+    let (plain, _) = workbench(cx);
+    let mut view = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some("/".into()),
+        };
+        let font = FontConfig::default();
+        let made = cx.new(|cx| Workbench::new(options, Backend::Local(None), font, window, cx));
+        view = Some(made.clone());
+        Root::new(made, window, cx)
+    });
+    drop(plain);
+    cx.run_until_parked();
+    (view.expect("a workbench"), cx)
+}
+
+#[gpui_kit::test]
+fn a_selection_is_offered_where_it_was_pressed_and_dropped_elsewhere(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat_in("chat-menu-selection", BLOCK, "exec cat", rooted, cx);
+    let words = cx.debug_bounds("words-0").expect("words");
+    let start = point(words.left() + px(1.), words.center().y);
+    let end = point(words.left() + px(60.), words.center().y);
+    let drag = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::default());
+        cx.refresh().expect("drawn");
+        cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::default());
+        cx.refresh().expect("drawn");
+        cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::default());
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+    };
+    drag(cx);
+    right_press_at(point(words.left() + px(20.), words.center().y), cx);
+    assert!(cx.debug_bounds("chat-menu-Copy").is_some());
+    choose_row("chat-menu-Add to Chat", cx);
+    let typed = super::chat_typed(&view, cx);
+    assert!(typed.starts_with("> how"), "{typed:?}");
+
+    drag(cx);
+    right_press("words-1", cx);
+    assert!(cx.debug_bounds("chat-menu-Copy").is_none());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // It is gone, not only left out.
+    right_press_at(point(words.left() + px(20.), words.center().y), cx);
+    assert!(cx.debug_bounds("chat-menu-Copy").is_none());
 }

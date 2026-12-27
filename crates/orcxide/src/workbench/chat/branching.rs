@@ -39,10 +39,20 @@ fn left_behind(messages: &[Message], index: usize) -> usize {
 }
 
 impl Workbench {
+    fn branches(chat: &Chat, message: &Message) -> bool {
+        chat.kind() == "claude" && message.record.is_some() && message.said()
+    }
+
+    /// Whether the chat can go back to before the message at `index`.
+    pub(super) fn rewinds(chat: &Chat, index: usize, message: &Message) -> bool {
+        // Nothing comes before the first words of a conversation.
+        Self::branches(chat, message) && message.from_user && (index > 0 || chat.more)
+    }
+
     /// What can be done from the message at `index`: to go back to it, or to fork from it.
     pub(super) fn branch_actions(chat: &Chat, index: usize, cx: &Context<Self>) -> Option<Div> {
         let message = chat.messages.get(index)?;
-        if chat.kind() != "claude" || message.record.is_none() || !message.said() {
+        if !Self::branches(chat, message) {
             return None;
         }
         let button = |id: &'static str, label: &'static str| {
@@ -53,8 +63,7 @@ impl Workbench {
                 .label(tr(label))
         };
         let action = if message.from_user {
-            // Nothing comes before the first words of a conversation.
-            if index == 0 && !chat.more {
+            if !Self::rewinds(chat, index, message) {
                 return None;
             }
             button("rewind", "Rewind").on_click(cx.listener(move |this, _, window, cx| {
@@ -75,7 +84,7 @@ impl Workbench {
     }
 
     /// Ask before the chat goes back to before the message at `index`.
-    fn ask_rewind(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_rewind(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(chat) = &self.chat else {
             return;
         };

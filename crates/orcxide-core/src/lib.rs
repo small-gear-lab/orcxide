@@ -181,7 +181,7 @@ pub use graph::{
     CURRENT_COLOR, CommitAction, GRAPH_PAGE, Graph, LANE_COLORS, Lane, Node, Outcome, Ref, RefKind,
     Refusal, Row as GraphRow, UPSTREAM_COLOR, commit_action, graph, lanes,
 };
-pub use handoff::Handoff;
+pub use handoff::{Handoff, bounded_transcript};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, environment, run as run_script};
 pub use kept_branch::{

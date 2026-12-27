@@ -99,20 +99,7 @@ impl Workbench {
         }
         if chats && let Some(pane) = pane {
             self.show_chat_of(pane, window, cx);
-            let Some(chat) = &self.chat else {
-                return;
-            };
-            chat.composer.input.clone().update(cx, |input, cx| {
-                let draft = input.value().trim_end().to_owned();
-                let value = if draft.is_empty() {
-                    quote
-                } else {
-                    format!("{draft}\n\n{quote}")
-                };
-                let end = value.len();
-                input.set_value(value, window, cx);
-                input.set_selected_range(end..end, cx);
-            });
+            self.quote_field(quote, window, cx);
         } else if let Some(pane) = pane.and_then(|pane| self.panes.get(&pane)) {
             // An agent without a chat is given it in its own field.
             if !pane.view.read(cx).paste_unsent(&quote) {
@@ -122,6 +109,29 @@ impl Workbench {
             }
         }
         cx.notify();
+    }
+
+    /// Quote `text` into the field of the chat in front.
+    pub(super) fn quote_into_field(&self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.quote_field(quote(&orcxide_core::clean_prompt(text)), window, cx);
+    }
+
+    fn quote_field(&self, quote: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        chat.composer.input.clone().update(cx, |input, cx| {
+            let draft = input.value().trim_end().to_owned();
+            let value = if draft.is_empty() {
+                quote
+            } else {
+                format!("{draft}\n\n{quote}")
+            };
+            let end = value.len();
+            input.set_value(value, window, cx);
+            input.set_selected_range(end..end, cx);
+            input.focus(window, cx);
+        });
     }
 }
 

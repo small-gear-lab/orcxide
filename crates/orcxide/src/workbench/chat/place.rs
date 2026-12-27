@@ -8,6 +8,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 
@@ -132,7 +133,12 @@ impl Workbench {
     }
 
     /// The conversation, with the way back to its end over it.
-    pub(super) fn messages_area(&self, chat: &super::Chat, cx: &Context<Self>) -> Div {
+    pub(super) fn messages_area(
+        &self,
+        chat: &super::Chat,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let (pane, workbench) = (chat.pane, cx.weak_entity());
         let away = !chat.following && below(&chat.scroll) > NEARBY;
         let jump = away.then(|| {
             let button = Button::new("jump-latest")
@@ -156,6 +162,7 @@ impl Workbench {
                 .child(div().rounded_full().bg(cx.theme().popover).child(button))
         });
         div()
+            .id(("chat-menu", pane))
             .relative()
             .flex_1()
             .min_h_0()
@@ -167,5 +174,8 @@ impl Workbench {
             .children(self.prompt_rail(chat, cx))
             .children(jump)
             .children(Self::selection_button(chat, cx))
+            .context_menu(move |menu, window, cx| {
+                Self::chat_menu(&workbench, pane, menu, window, cx)
+            })
     }
 }

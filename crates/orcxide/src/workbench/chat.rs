@@ -8,6 +8,7 @@
 pub(super) mod approval;
 mod asides;
 mod branching;
+mod context_menu;
 mod find;
 mod host;
 pub(super) mod meters;
@@ -78,6 +79,8 @@ pub(super) struct Chat {
     /// Whether the end is kept in sight; a reader who goes up keeps their place.
     following: bool,
     rail: rail::Rail,
+    /// What the last right press was on.
+    pressed: context_menu::Pressed,
     /// What is selected in the conversation, and where the selection ended.
     selected: Option<(String, Point<Pixels>)>,
     /// The words of each message that names files, with links to them.
@@ -173,6 +176,7 @@ impl Workbench {
             scroll: ScrollHandle::new(),
             following: true,
             rail: rail::Rail::default(),
+            pressed: context_menu::Pressed::default(),
             selected: None,
             linked: Vec::new(),
             enlarged: None,
@@ -345,6 +349,7 @@ impl Workbench {
                         enlarges: Self::picture_opener(index, cx),
                         quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
+                        noting: Self::noting(chat.pane, cx),
                     };
                     rows::said_row(index, message, parts, pictures, cx)
                 }
@@ -382,10 +387,16 @@ impl Workbench {
             && !permission
             && Status::read(&chat.status_file) == Some(Status::Waiting);
         div()
-            .id("chat")
+            .id(("chat", pane))
             .debug_selector(|| "chat".to_owned())
             .track_focus(&chat.focus)
-            .capture_any_mouse_down(cx.listener(move |this, _, _, cx| this.chat_pressed(pane, cx)))
+            .capture_any_mouse_down(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                this.chat_pressed(pane, cx);
+                // What the press is on says so after this.
+                if event.button == MouseButton::Right {
+                    this.forget_pressed(pane);
+                }
+            }))
             .size_full()
             .flex()
             .flex_col()

@@ -68,7 +68,11 @@ impl Workbench {
                         .overflow_y_scroll()
                         .pl_4()
                         .text_color(cx.theme().muted_foreground)
-                        .child(rows::words(index, &message.text, cx))
+                        .child(rows::words(
+                            index,
+                            &message.text,
+                            Self::noting(chat.pane, cx),
+                        ))
                 });
                 div()
                     .flex()

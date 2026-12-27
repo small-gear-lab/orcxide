@@ -53,7 +53,12 @@ fn quote_box(agent: Option<&str>, excerpt: &str, cx: &App) -> Div {
 
 impl Workbench {
     /// Answer the message at `index` with what is written next.
-    fn answer_message(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn answer_message(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(chat) = &mut self.chat else {
             return;
         };

@@ -3810,7 +3810,7 @@ client are in the keyring. Only the owner can sign in; deleting the bot signs it
   only, and Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 
-## Chat: one pane of a tab, and several at once (#638)
+## Chat: one pane of a tab, several at once, and its menu (#638)
 
 As in Orca, a tab in chat view has one chat, which covers one pane; the other panes of a split tab stay terminals
 beside it, and each tab group shows its own tab, so several chats can be seen at once. The shortcut takes the whole tab
@@ -3818,4 +3818,12 @@ out of chat view; the button and the menu of another pane move the chat there; c
 chat view rather than moving it. Any pane can be a chat when Claude Code or Codex is in it, typed into its shell or
 started from the list. A tab switched away from keeps its chat view, with what was typed.
 
-- **Not as Orca:** the chat view of a tab is not kept over a restart.
+A right click on the transcript opens Orca's menu: what was pressed (a picture, the selection, a link, a block of
+code, a message), then the chat (find, back to the terminal, hand off, copy the context), then the pane (split,
+equalize, expand, the ids, close). A selection that the press missed is dropped and not offered. "Copy Context" copies
+the recent text of the terminal under the chat, as Orca's does.
+
+- **Not as Orca:** the chat view of a tab is not kept over a restart. The menu opens on the transcript, not on what is
+  under it (the cards and the queue), and the field of the message keeps its own menu, with "Paste". "Rewind to here"
+  is offered where orcxide can rewind (Claude Code). The rows have no icons. "Delete from Slack" needs Orca's service
+  and is not there.
