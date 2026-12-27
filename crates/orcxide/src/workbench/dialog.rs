@@ -272,7 +272,7 @@ impl Workbench {
             }
             Question::Bot => (tr("New bot"), tr("Create"), None),
             Question::Import => (tr("Import from another app"), tr("Import"), None),
-            Question::RenameBot(_) | Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
+            Question::RenameChat(_) => (tr("Rename"), tr("Save"), None),
             Question::Folder(_) | Question::Group(_) | Question::ThreadName(..) => {
                 let (title, action) = listed_words(&field.question);
                 (title, action, None)

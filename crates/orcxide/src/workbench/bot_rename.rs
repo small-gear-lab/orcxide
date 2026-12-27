@@ -1,0 +1,92 @@
+//! The name of a bot, typed where its row shows it, as in Orca.
+
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::*;
+use orcxide_core::Bot;
+
+use super::Workbench;
+use super::bots::said;
+
+/// The name of a bot while it is typed.
+pub(super) struct Renaming {
+    folder: String,
+    input: Entity<InputState>,
+    _events: Subscription,
+}
+
+impl Workbench {
+    /// Turn the name in the row of the bot into a field.
+    pub(super) fn rename_bot_in_place(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self.bots.list.iter().find(|bot| bot.folder == folder) else {
+            return;
+        };
+        let name = bot.name.clone();
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
+        let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+            InputEvent::PressEnter { .. } => {
+                this.keep_bot_name(cx);
+                this.focus_active(window, cx);
+            }
+            InputEvent::Blur => this.keep_bot_name(cx),
+            InputEvent::Change | InputEvent::Focus => {}
+        });
+        input.update(cx, |input, cx| {
+            input.focus(window, cx);
+            input.select_all(window, cx);
+        });
+        self.bots.renaming = Some(Renaming {
+            folder: folder.to_owned(),
+            input,
+            _events: events,
+        });
+        cx.notify();
+    }
+
+    fn keep_bot_name(&mut self, cx: &mut Context<Self>) {
+        let Some(renaming) = self.bots.renaming.take() else {
+            return;
+        };
+        let typed = renaming.input.read(cx).value().trim().to_owned();
+        let kept = self.bots.shown().and_then(|store| {
+            let bot = store.get(&renaming.folder).ok()?;
+            // A name that was only looked at renames nothing.
+            (!typed.is_empty() && typed != bot.name)
+                .then(|| store.change(&renaming.folder, &typed, bot.settings))
+        });
+        if let Some(Err(error)) = kept {
+            self.sidebar.report(said(&error));
+        }
+        self.read_bots();
+        self.read_bot_page(cx);
+        cx.notify();
+    }
+
+    /// The field that stands for the name of `bot` while it is typed.
+    pub(super) fn bot_name_field(&self, bot: &Bot, cx: &Context<Self>) -> Option<AnyElement> {
+        let renaming = self.bots.renaming.as_ref();
+        let renaming = renaming.filter(|renaming| renaming.folder == bot.folder)?;
+        Some(
+            div()
+                .id("bot-name-field")
+                .debug_selector(|| "bot-name-field".to_owned())
+                // A click in the field is not one of the row.
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_action(cx.listener(
+                    |this, _: &gpui_kit::component::input::Escape, window, cx| {
+                        this.bots.renaming = None;
+                        this.focus_active(window, cx);
+                        cx.notify();
+                    },
+                ))
+                .child(Input::new(&renaming.input).xsmall())
+                .into_any_element(),
+        )
+    }
+}

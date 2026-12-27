@@ -407,6 +407,25 @@ impl Workbench {
     }
 
     pub(super) fn mark_unread(&mut self, path: &Path, unread: bool, cx: &mut Context<Self>) {
+        // A bot with no terminal open keeps the mark itself.
+        let bot = self.bots.list.iter().find(|bot| bot.home == path);
+        if let Some(folder) = bot.map(|bot| bot.folder.clone()) {
+            let open = self
+                .workspaces
+                .iter()
+                .any(|w| w.path.as_deref() == Some(path) && !w.tabs.is_empty());
+            let mark = unread && !open;
+            self.change_folders(
+                move |layout| {
+                    if mark {
+                        layout.unread.insert(folder);
+                    } else {
+                        layout.unread.remove(&folder);
+                    }
+                },
+                cx,
+            );
+        }
         for workspace in &mut self.workspaces {
             if workspace.path.as_deref() != Some(path) {
                 continue;

@@ -82,6 +82,8 @@ pub(super) struct Roster {
     pub(super) steps: HashMap<String, usize>,
     pub(super) older_shown: std::collections::BTreeSet<String>,
     /// What each bot last had as the shown line of its workers, and whether only it listed them.
+    /// The name that is typed in a row.
+    pub(super) renaming: Option<super::bot_rename::Renaming>,
     pub(super) active_lines: std::collections::HashMap<String, (bool, Option<std::path::PathBuf>)>,
     /// The bots picked to act on together, and the one a range starts at.
     pub(super) selected: std::collections::BTreeSet<String>,
@@ -162,6 +164,7 @@ impl Default for Roster {
             steps: HashMap::new(),
             older_shown: std::collections::BTreeSet::new(),
             active_lines: std::collections::HashMap::new(),
+            renaming: None,
             hand_over: None,
             items: Vec::new(),
             linked: HashMap::new(),
@@ -247,6 +250,38 @@ impl Workbench {
         self.open_home_chat(&bot, window, cx);
         self.focus_active(window, cx);
         self.refresh_side(window, cx);
+    }
+
+    /// What a click on the row of a bot does: show its workspace as it was left, else open its Home Chat.
+    pub(super) fn open_bot_row(
+        &mut self,
+        folder: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.mark_bot_read(folder, cx);
+        let bot = self.bots.list.iter().find(|bot| bot.folder == folder);
+        let home = bot.map(|bot| bot.home.clone());
+        let left = home.filter(|home| {
+            let mut workspaces = self.workspaces.iter();
+            workspaces.any(|w| w.path.as_ref() == Some(home) && !w.tabs.is_empty())
+        });
+        match left {
+            Some(home) => self.show_workspace(Some(home), window, cx),
+            None => self.open_bot(folder, window, cx),
+        }
+    }
+
+    fn mark_bot_read(&mut self, folder: &str, cx: &mut Context<Self>) {
+        if self.bots.layout.unread.contains(folder) {
+            let folder = folder.to_owned();
+            self.change_folders(
+                move |layout| {
+                    layout.unread.remove(&folder);
+                },
+                cx,
+            );
+        }
     }
 
     /// What starts the agent of `bot`, in the directory it works in, when it is installed.
@@ -469,10 +504,6 @@ impl Workbench {
             return menu;
         };
         let home = bot.home.clone();
-        let open = this
-            .workspaces
-            .iter()
-            .any(|w| w.path.as_ref() == Some(&home) && !w.tabs.is_empty());
         let unread = this.is_unread(&home);
         let of = |run: fn(&mut Self, &str, &mut Window, &mut Context<Self>)| {
             let folder = folder.to_owned();
@@ -480,34 +511,52 @@ impl Workbench {
                 run(this, &folder, window, cx);
             }
         };
-        let rename = entry(workbench, "Rename", of(Self::ask_bot_name));
+        let rename =
+            entry(workbench, "Rename", of(Self::rename_bot_in_place)).icon(IconName::Pencil);
         let at = home.clone();
         let read = entry(
             workbench,
             if unread { "Mark Read" } else { "Mark Unread" },
             move |this, _, cx| this.mark_unread(&at, !unread, cx),
-        );
+        )
+        .icon(if unread {
+            IconName::BellOff
+        } else {
+            IconName::Bell
+        });
         let settings = entry(workbench, "Bot settings…", of(Self::open_bot_settings));
+        let settings = settings.icon(IconName::Settings);
         let copy = entry(workbench, "Copy Path", move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(home.display().to_string()));
-        });
-        let delete = entry(workbench, "Delete bot", of(Self::ask_bot_deletion));
+        })
+        .icon(IconName::Copy);
+        let delete =
+            entry(workbench, "Delete bot", of(Self::ask_bot_deletion)).icon(IconName::Trash);
         let (paused, muted) = (bot.settings.paused, bot.settings.muted);
-        let toggle = |label, edit: fn(&mut BotSettings)| {
+        let toggle = |label, icon, edit: fn(&mut BotSettings)| {
             let folder = folder.to_owned();
             entry(workbench, label, move |this, _, cx| {
                 this.change_bot_settings(&folder, edit, cx);
             })
+            .icon(icon)
         };
         let pause = if paused {
-            toggle("Resume bot", |settings| settings.paused = false)
+            toggle("Resume bot", IconName::Play, |settings| {
+                settings.paused = false;
+            })
         } else {
-            toggle("Pause bot", |settings| settings.paused = true)
+            toggle("Pause bot", IconName::Pause, |settings| {
+                settings.paused = true;
+            })
         };
         let mute = if muted {
-            toggle("Unmute Notifications", |settings| settings.muted = false)
+            toggle("Unmute Notifications", IconName::BellRing, |settings| {
+                settings.muted = false;
+            })
         } else {
-            toggle("Mute Notifications", |settings| settings.muted = true)
+            toggle("Mute Notifications", IconName::BellMinus, |settings| {
+                settings.muted = true;
+            })
         };
         let at_window = bot.home.clone();
         let keys = vec![folder.to_owned()];
@@ -519,7 +568,7 @@ impl Workbench {
             .item(pause)
             .separator()
             .item(copy)
-            .item(read.disabled(!open))
+            .item(read)
             .item(mute)
             .separator()
             .item(delete)
@@ -543,61 +592,6 @@ impl Workbench {
         }
         self.read_bots();
         self.read_bot_page(cx);
-        cx.notify();
-    }
-
-    /// Ask with a dialog whose field holds the name of the bot; false when the bot is gone.
-    fn ask_of_bot(
-        &mut self,
-        question: Question,
-        folder: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Bot> {
-        let bot = self.bots.shown().and_then(|store| store.get(folder).ok())?;
-        self.ask(question, tr("Name"), window, cx);
-        if let Some(field) = &self.sidebar.field {
-            let name = bot.name.clone();
-            field
-                .input
-                .update(cx, |input, cx| input.set_value(name, window, cx));
-        }
-        Some(bot)
-    }
-
-    fn ask_bot_name(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let question = Question::RenameBot(folder.to_owned());
-        self.ask_of_bot(question, folder, window, cx);
-    }
-
-    /// Take the name that the dialog of a bot says.
-    pub(super) fn change_bot(
-        &mut self,
-        folder: &str,
-        name: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((store, bot)) = self
-            .bots
-            .shown()
-            .and_then(|store| Some((store, store.get(folder).ok()?)))
-        else {
-            self.close_field(window, cx);
-            return;
-        };
-        match store.change(folder, name, bot.settings) {
-            Ok(_) => {
-                self.close_field(window, cx);
-                self.read_bots();
-                self.read_bot_page(cx);
-            }
-            Err(error) => {
-                if let Some(field) = &mut self.sidebar.field {
-                    field.error = Some(said(&error).into());
-                }
-            }
-        }
         cx.notify();
     }
 
@@ -959,7 +953,11 @@ impl Workbench {
                     .border_color(cx.theme().primary)
             })
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.click_bot(&folder, event.modifiers(), window, cx);
+                if event.click_count() > 1 && !event.modifiers().modified() {
+                    this.rename_bot_in_place(&folder, window, cx);
+                } else {
+                    this.click_bot(&folder, event.modifiers(), window, cx);
+                }
             }))
             .when(bot.settings.paused, |row| row.opacity(0.6))
             .child(self.bot_picture(bot, cx))
@@ -972,15 +970,16 @@ impl Workbench {
                             .flex()
                             .items_center()
                             .gap_1p5()
-                            .child(
+                            .child(self.bot_name_field(bot, cx).unwrap_or_else(|| {
                                 div()
                                     .truncate()
                                     .text_size(px(13.))
                                     .when(self.is_unread(&bot.home), |name| {
                                         name.font_weight(FontWeight::BOLD)
                                     })
-                                    .child(bot.name.clone()),
-                            )
+                                    .child(bot.name.clone())
+                                    .into_any_element()
+                            }))
                             .when(bot.settings.muted, |line| {
                                 let folder = bot.folder.clone();
                                 line.child(

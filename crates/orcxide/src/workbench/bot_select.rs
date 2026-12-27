@@ -134,7 +134,7 @@ impl Workbench {
         } else {
             self.bots.selected.clear();
             self.bots.anchor = Some(folder.to_owned());
-            self.open_bot(folder, window, cx);
+            self.open_bot_row(folder, window, cx);
         }
         cx.notify();
     }

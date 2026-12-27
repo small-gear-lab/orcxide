@@ -674,11 +674,17 @@ impl Workbench {
 
     /// Whether an agent of a workspace wanted the user, who has not looked since.
     pub(super) fn is_unread(&self, path: &PathBuf) -> bool {
-        self.workspaces
+        let marked = self
+            .bots
+            .list
+            .iter()
+            .any(|bot| &bot.home == path && self.bots.layout.unread.contains(&bot.folder));
+        let mut tabs = self
+            .workspaces
             .iter()
             .filter(|w| w.path.as_ref() == Some(path))
-            .flat_map(|w| &w.tabs)
-            .any(|tab| tab.unread)
+            .flat_map(|w| &w.tabs);
+        marked || tabs.any(|tab| tab.unread)
     }
 
     /// What the most demanding agent of a workspace is doing.

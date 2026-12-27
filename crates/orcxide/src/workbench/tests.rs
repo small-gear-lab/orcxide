@@ -11273,6 +11273,28 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
     press("bot-0", cx);
     assert_eq!(tabs(cx), 1);
 
+    // A second click of the two names the bot where its row shows it.
+    let row = cx.debug_bounds("bot-0").expect("the row").center();
+    cx.simulate_event(gpui_kit::MouseDownEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: row,
+        click_count: 2,
+        ..gpui_kit::MouseDownEvent::default()
+    });
+    cx.simulate_event(gpui_kit::MouseUpEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: row,
+        click_count: 2,
+        ..gpui_kit::MouseUpEvent::default()
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-name-field").is_some());
+    cx.simulate_input("Seeker");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(store.get("scout").expect("bot").name, "Seeker");
+    assert!(cx.debug_bounds("bot-name-field").is_none());
+
     // Once its terminal is closed, the conversation is continued.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

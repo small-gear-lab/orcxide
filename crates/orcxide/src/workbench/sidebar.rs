@@ -44,8 +44,6 @@ pub(super) enum Question {
     Bot,
     /// A bot that takes one over from another app.
     Import,
-    /// The new name of the bot of this folder.
-    RenameBot(String),
     /// The name of the chat of the shown bot with this id.
     RenameChat(String),
     /// What a folder of bots is asked for.
@@ -645,7 +643,6 @@ impl Workbench {
             field.question,
             Question::Bot
                 | Question::ProjectGroup(_)
-                | Question::RenameBot(_)
                 | Question::RenameChat(_)
                 | Question::Folder(_)
                 | Question::Group(_)
@@ -660,9 +657,6 @@ impl Workbench {
                     this.answer_group_name(&naming, &name, window, cx);
                 }
                 Question::RenameChat(id) => this.rename_chat(&id, &name, window, cx),
-                Question::RenameBot(folder) => {
-                    this.change_bot(&folder, &name, window, cx);
-                }
                 Question::Folder(ask) => this.answer_folder(&ask, &name, window, cx),
                 Question::Group(id) => this.answer_group(id, &name, window, cx),
                 Question::ThreadName(id, thread) => {
@@ -677,7 +671,6 @@ impl Workbench {
         let change = match &field.question {
             Question::Bot
             | Question::ProjectGroup(_)
-            | Question::RenameBot(_)
             | Question::RenameChat(_)
             | Question::Folder(_)
             | Question::Group(_)

@@ -77,6 +77,9 @@ pub struct FolderLayout {
     /// The parts of a worker's line that are not as they are by default.
     #[serde(default)]
     pub worker_parts: BTreeSet<WorkerPart>,
+    /// The bots that the owner marked unread while no chat of theirs was open.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub unread: BTreeSet<String>,
 }
 
 /// A part of the line of a worker under its bot, which may be shown or not.

@@ -64,6 +64,7 @@ mod bot_items;
 mod bot_look;
 mod bot_memory;
 mod bot_page;
+mod bot_rename;
 mod bot_results;
 mod bot_row;
 mod bot_section;
