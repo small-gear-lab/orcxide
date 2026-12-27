@@ -175,6 +175,7 @@ mod sidebar;
 mod sidebar_menu;
 mod sidebar_select;
 mod skills;
+mod source_ai;
 mod space;
 mod sparse_presets;
 mod ssh_hosts;
@@ -450,7 +451,7 @@ pub struct Workbench {
     inbox: activity::Inbox,
     prefs: preferences::Prefs,
     formatters: BTreeMap<String, Vec<String>>,
-    drafts: DraftsConfig,
+    ai: source_ai::State,
     /// The files that are open in tabs, in the order of the tabs, and the one that was shown last.
     files: Vec<file_view::FileView>,
     code: code::Code,
@@ -624,7 +625,7 @@ impl Workbench {
             inbox: activity::Inbox::default(),
             prefs: preferences::Prefs::default(),
             formatters: BTreeMap::new(),
-            drafts: DraftsConfig::default(),
+            ai: source_ai::State::default(),
             files: Vec::new(),
             code: code::Code::default(),
             editing: editing::Editing::default(),
@@ -1184,7 +1185,7 @@ impl Workbench {
     }
 
     pub fn set_drafts(&mut self, drafts: DraftsConfig) {
-        self.drafts = drafts;
+        self.ai.drafts = drafts;
     }
 
     fn toggle_overlay(&mut self, overlay: Overlay) {

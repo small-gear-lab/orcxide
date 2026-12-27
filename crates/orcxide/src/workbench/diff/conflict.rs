@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
@@ -22,6 +21,8 @@ use orcxide_core::{
     Abort, ChangedFile, Conflict, ConflictKind, Operation, Resolution, Scope, Source, abort,
     abort_plan, conflict_prompt, resolve,
 };
+
+use orcxide_core::source_ai::ActionId;
 
 use super::Act;
 use crate::i18n::{tr, trf};
@@ -278,45 +279,30 @@ impl Workbench {
     }
 
     /// Start an agent in the workspace with the request to resolve what is in conflict.
-    pub(super) fn resolve_with(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(mut launch) = self.launches().into_iter().find(|l| l.name == name) else {
-            return;
-        };
-        let source = &self.diff.source;
-        let operation = source.paused.as_ref().map(|p| p.operation);
-        launch.prompt = Some(conflict_prompt(
-            operation,
-            &source.conflicts,
-            &self.diff.top,
-        ));
-        launch.directory = Some(self.diff.directory.clone());
-        self.overlay = None;
-        self.start_agent(launch, window, cx);
-    }
-
-    /// The button that offers the agents for "Resolve with AI"; none when there is no agent.
-    fn resolve_button(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
-        let names: Vec<String> = self.launches().into_iter().map(|l| l.name).collect();
-        let workbench = cx.weak_entity();
-        (!names.is_empty()).then(|| {
+    /// The button of "Resolve with AI": the saved agent is started, else the dialog asks. None when the actions are
+    /// hidden or there is no agent.
+    fn resolve_button(&self, cx: &Context<Self>) -> Option<Button> {
+        (self.ai_offered() && !self.launches().is_empty()).then(|| {
             Button::new("resolve-with-ai")
                 .primary()
                 .small()
                 .icon(IconName::Sparkles)
                 .label(tr("Resolve with AI"))
-                .dropdown_menu(move |menu: PopupMenu, _, _| {
-                    names.iter().fold(menu, |menu, name| {
-                        let (workbench, name) = (workbench.clone(), name.clone());
-                        menu.item(PopupMenuItem::new(name.clone()).on_click(
-                            move |_, window, cx| {
-                                let _ = workbench.update(cx, |this, cx| {
-                                    this.resolve_with(&name, window, cx);
-                                });
-                            },
-                        ))
-                    })
-                })
+                .on_click(cx.listener(|this, _, window, cx| this.resolve_with_ai(window, cx)))
         })
+    }
+
+    fn resolve_with_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.diff.source.conflicts.is_empty() {
+            self.sidebar
+                .report(tr("No unresolved conflicts to send.").to_owned());
+            return;
+        }
+        let operation = self.diff.source.paused.as_ref().map(|p| p.operation);
+        let prompt = conflict_prompt(operation, &self.diff.source.conflicts, &self.diff.top);
+        self.overlay = None;
+        let directory = self.diff.directory.clone();
+        self.start_saved_or_ask(ActionId::ResolveConflicts, directory, prompt, window, cx);
     }
 
     fn review_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {

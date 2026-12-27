@@ -273,7 +273,7 @@ pub fn commit(directory: &Path, message: &str, amend: bool) -> Result<(), Error>
     } else {
         arguments.extend(["-m", message]);
     }
-    git::run(directory, &arguments).map(drop)
+    git::run_telling(directory, &arguments)
 }
 
 /// Push the branch; one without an upstream gets it on `origin`. Never forced.
@@ -284,13 +284,12 @@ pub fn commit(directory: &Path, message: &str, amend: bool) -> Result<(), Error>
 pub fn push(directory: &Path) -> Result<(), Error> {
     // Ahead and behind are told only of a branch whose upstream is there.
     if source(directory)?.apart.is_some() {
-        git::run(directory, &["push", "-q"]).map(drop)
+        git::run_telling(directory, &["push", "-q"])
     } else {
-        git::run(
+        git::run_telling(
             directory,
             &["push", "-q", "--set-upstream", "origin", "HEAD"],
         )
-        .map(drop)
     }
 }
 

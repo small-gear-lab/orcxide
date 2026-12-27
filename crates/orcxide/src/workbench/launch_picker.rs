@@ -17,12 +17,15 @@ use crate::launch::{launches_of, permissions_of};
 
 /// What the dialog has chosen.
 pub(super) struct Picker {
-    agent: &'static str,
+    pub(super) agent: &'static str,
     /// Empty for the agent's own choice.
-    model: String,
-    effort: String,
-    permissions: Permissions,
-    prompt: Entity<TextareaState>,
+    pub(super) model: String,
+    pub(super) effort: String,
+    pub(super) permissions: Permissions,
+    /// The first prompt, or the template of it for an action of source control.
+    pub(super) prompt: Entity<TextareaState>,
+    /// Set when the dialog starts an agent for an action of source control.
+    pub(super) action: Option<super::source_ai::Chosen>,
 }
 
 impl Workbench {
@@ -37,13 +40,14 @@ impl Workbench {
             effort: String::new(),
             permissions: Permissions::default(),
             prompt,
+            action: None,
         });
         self.pick_agent(agent, cx);
         self.focus_launch_picker(window, cx);
     }
 
     /// Choose `agent`, with what the settings start it with.
-    fn pick_agent(&mut self, agent: &'static str, cx: &mut Context<Self>) {
+    pub(super) fn pick_agent(&mut self, agent: &'static str, cx: &mut Context<Self>) {
         let own = self.agents.settings.get(agent);
         let model = own.and_then(|own| own.model.clone()).unwrap_or_default();
         let effort = own.and_then(|own| own.effort.clone()).unwrap_or_default();
@@ -73,13 +77,22 @@ impl Workbench {
         true
     }
 
-    fn close_launch_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_launch_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.quick.picker = None;
         self.focus_active(window, cx);
         cx.notify();
     }
 
     pub(super) fn start_picked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .quick
+            .picker
+            .as_ref()
+            .is_some_and(|picker| picker.action.is_some())
+        {
+            self.start_chosen(window, cx);
+            return;
+        }
         let Some(picker) = self.quick.picker.take() else {
             return;
         };
@@ -167,7 +180,7 @@ impl Workbench {
     }
 
     /// The model and the effort, of an agent whose models are known.
-    fn picked_model(&self, picker: &Picker, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn picked_model(&self, picker: &Picker, cx: &Context<Self>) -> Option<Div> {
         let agent = picker.agent;
         let known = models(agent);
         if known.is_empty() {

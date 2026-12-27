@@ -162,7 +162,7 @@ pub fn force_push(directory: &Path, plan: &Overwrite) -> Result<(), Error> {
     }
     let lease = format!("--force-with-lease={}:{}", plan.there, plan.expected);
     let what = format!("HEAD:{}", plan.there);
-    git::run(directory, &["push", "-q", &lease, &plan.remote, &what]).map(drop)
+    git::run_telling(directory, &["push", "-q", &lease, &plan.remote, &what])
 }
 
 fn changed() -> Error {

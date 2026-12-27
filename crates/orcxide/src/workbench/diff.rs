@@ -338,6 +338,7 @@ impl Workbench {
             Act::CommitThen(follow) => Some(follow),
             _ => None,
         };
+        let attempt = self.attempt(&act, &message);
         let acting = cx.background_spawn(async move {
             match act {
                 Act::Stage(path) => stage(&directory, &path),
@@ -363,7 +364,12 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let done = acting.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                this.diff.problem = done.as_ref().err().map(|e| e.to_string().into());
+                let carded = attempt.is_some_and(|attempt| this.ai.note(attempt, done.as_ref()));
+                this.diff.problem = done
+                    .as_ref()
+                    .err()
+                    .filter(|_| !carded)
+                    .map(|e| e.to_string().into());
                 if done.is_ok()
                     && committing
                     && let Some(fields) = &this.diff.fields
@@ -564,6 +570,7 @@ impl Workbench {
             .overflow_y_scroll()
             .children(self.source_rows(cx))
             .child(self.scope_menu(cx))
+            .children(self.failure_cards(cx))
             .children(self.diff.problem.clone())
             .children(self.diff.unreadable.clone())
             .children(

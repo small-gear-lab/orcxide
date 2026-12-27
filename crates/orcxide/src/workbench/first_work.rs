@@ -47,7 +47,7 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
-        if !self.drafts.auto_rename_branch
+        if !self.ai.drafts.auto_rename_branch
             || self.unnamed(&path).is_none()
             || self.sidebar.naming.contains(&path)
         {
@@ -61,10 +61,10 @@ impl Workbench {
         let own = self
             .sidebar
             .repository_holding(&path)
-            .and_then(|r| self.drafts.repositories.get(&r));
+            .and_then(|r| self.ai.drafts.repositories.get(&r));
         let template = own
             .into_iter()
-            .chain([&self.drafts.recipes])
+            .chain([&self.ai.drafts.recipes])
             .find_map(|recipes| recipes.branch_name.clone())
             .filter(|template| !template.trim().is_empty());
         let at = path.clone();

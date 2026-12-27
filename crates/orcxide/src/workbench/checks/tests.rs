@@ -317,7 +317,7 @@ fn the_settings_say_what_a_new_pull_request_starts_with(cx: &mut TestAppContext)
                 ..SourceControlConfig::default()
             });
             // In the place of an agent: it reads the request and writes a title and a description.
-            workbench.drafts.command = [
+            workbench.ai.drafts.command = [
                 "sh",
                 "-c",
                 "cat >/dev/null; printf 'Say hi\\n\\nAll of it.'",

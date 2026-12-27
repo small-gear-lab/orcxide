@@ -164,6 +164,20 @@ fn output_of(directory: &Path, arguments: &[&str]) -> Result<Vec<u8>, Error> {
     ))
 }
 
+/// Run `git` for what runs hooks. A refusal tells both of its outputs, as a hook writes to either.
+pub fn run_telling(directory: &Path, arguments: &[&str]) -> Result<(), Error> {
+    let output = command(directory).args(arguments).output()?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let said = [&output.stdout, &output.stderr]
+        .map(|bytes| String::from_utf8_lossy(bytes).trim().to_owned())
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>();
+    Err(Error::Git(said.join("\n")))
+}
+
 /// The patch from what `file` holds to `text`, with `name` for both, empty when they are the same.
 ///
 /// # Errors

@@ -14,6 +14,7 @@ use crate::remotes::Remote;
 use crate::ssh_target::SshTarget;
 pub use editor::{AUTOSAVE_DELAYS, EditorConfig, Ligatures, MarkdownView};
 use orcxide_core::Roots;
+use orcxide_core::source_ai::{ActionId, Recipe};
 use orcxide_core::{AGENTS, BranchPrefix, NewWorktree, Permissions, QuickCommand};
 use orcxide_terminal::{COLORS, Palette, Rgb, Scheme};
 use serde::{Deserialize, Serialize};
@@ -66,6 +67,7 @@ pub struct Config {
     pub remotes: Vec<Remote>,
     pub drafts: DraftsConfig,
     pub source_control: SourceControlConfig,
+    pub source_control_ai: SourceAiConfig,
     pub bots: BotsConfig,
     pub usage: UsageConfig,
     pub usage_history: UsageHistoryConfig,
@@ -856,6 +858,63 @@ impl NetworkConfig {
             .filter(|(name, value)| current(name).is_none_or(|now| now != *value))
             .map(|(name, value)| (name, value.to_owned()))
             .collect()
+    }
+}
+
+/// The AI actions of source control: whether they are offered, and the recipe of each.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SourceAiConfig {
+    /// Show the buttons that run an agent from source control.
+    pub enabled: bool,
+    /// The command line a text recipe with the custom command runs.
+    pub custom_command: String,
+    /// By action, as `fix_checks`.
+    pub actions: BTreeMap<String, Recipe>,
+    /// What differs for one repository, by the path of its primary checkout.
+    pub repositories: BTreeMap<PathBuf, RepositoryAiConfig>,
+}
+
+impl Default for SourceAiConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            custom_command: String::new(),
+            actions: BTreeMap::new(),
+            repositories: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RepositoryAiConfig {
+    pub enabled: Option<bool>,
+    pub actions: BTreeMap<String, Recipe>,
+}
+
+impl SourceAiConfig {
+    fn own(&self, repository: Option<&std::path::Path>) -> Option<&RepositoryAiConfig> {
+        self.repositories.get(repository?)
+    }
+
+    #[must_use]
+    pub fn enabled_in(&self, repository: Option<&std::path::Path>) -> bool {
+        self.own(repository)
+            .and_then(|own| own.enabled)
+            .unwrap_or(self.enabled)
+    }
+
+    /// What an action does in `repository`.
+    #[must_use]
+    pub fn recipe(&self, action: ActionId, repository: Option<&std::path::Path>) -> Recipe {
+        let own = self
+            .own(repository)
+            .and_then(|own| own.actions.get(action.key()));
+        let general = self.actions.get(action.key());
+        general
+            .map_or_else(Recipe::default, Clone::clone)
+            .under(own)
     }
 }
 

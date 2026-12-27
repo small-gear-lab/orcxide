@@ -1699,6 +1699,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.source_control.open_after_create),
     },
     Setting {
+        key: "source_control_ai.enabled",
+        section: Section::SourceControl,
+        title: "Show Source Control AI actions",
+        said: "Show buttons that run the selected agent with each action’s template.",
+        control: Control::Switch(|c| c.source_control_ai.enabled),
+    },
+    Setting {
         key: "drafts.recipes.branch_name",
         section: Section::SourceControl,
         title: "Branch name command template",
@@ -1896,6 +1903,9 @@ const VALUES: &[&str] = &[
     "drafts.attribution",
     "drafts.recipes",
     "drafts.repositories",
+    "source_control_ai.custom_command",
+    "source_control_ai.actions",
+    "source_control_ai.repositories",
     "quick_commands",
 ];
 
@@ -2334,6 +2344,27 @@ impl Workbench {
         self.follow_settings(changed, window, cx);
     }
 
+    /// Write several settings at once, each by the parts of its key, so that a part may hold a dot.
+    pub(super) fn write_settings_at(
+        &mut self,
+        settings: Vec<(Vec<String>, Option<toml_edit::Value>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(files) = self.settings.files.clone() else {
+            return;
+        };
+        let written = read_document(&files.user).and_then(|mut document| {
+            for (parts, new) in settings {
+                let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+                place(&mut document, &parts, new)?;
+            }
+            save_document(&files.user, &document)
+        });
+        let changed = written.and_then(|()| Config::load_from(Some(&files.user), &files.managed));
+        self.follow_settings(changed, window, cx);
+    }
+
     /// Make the window follow the settings as they were read after a change.
     fn follow_settings(
         &mut self,
@@ -2385,6 +2416,7 @@ impl Workbench {
         self.set_open_in(config.open_in_applications.0.clone());
         self.set_workspaces(config.workspaces.clone());
         self.set_source_control(config.source_control.clone());
+        self.set_source_ai(config.source_control_ai.clone());
         self.set_floating(config.floating.clone());
         self.set_dashboard(config.dashboard, cx);
         crate::look::set_interface(cx, &config.appearance);

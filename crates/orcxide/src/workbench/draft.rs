@@ -75,8 +75,8 @@ pub(super) fn ask(command: &[String], directory: &Path, request: &str) -> Result
 impl Workbench {
     /// The command of the settings, or else the first of Claude Code and Codex that is there.
     pub(super) fn draft_command(&self) -> Vec<String> {
-        if !self.drafts.command.is_empty() {
-            return self.drafts.command.clone();
+        if !self.ai.drafts.command.is_empty() {
+            return self.ai.drafts.command.clone();
         }
         let search = std::env::var_os("PATH").unwrap_or_default();
         // Both read the request from their input and end after answering.
@@ -156,7 +156,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Task<Result<String, String>> {
         let command = self.draft_command();
-        let config = self.drafts.clone();
+        let config = self.ai.drafts.clone();
         let repository: Option<PathBuf> = self.sidebar.repository_holding(&directory);
         cx.background_spawn(async move {
             let own = repository.and_then(|r| config.repositories.get(&r));

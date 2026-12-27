@@ -15,7 +15,7 @@ use crate::config::FontConfig;
 use crate::workbench::{Workbench, bind_keys};
 
 /// `git` there, as someone who signs nothing and runs no hooks; what it printed.
-pub(super) fn git(directory: &Path, arguments: &[&str]) -> String {
+pub(in crate::workbench) fn git(directory: &Path, arguments: &[&str]) -> String {
     let done = Command::new("git")
         .args([
             "-c",

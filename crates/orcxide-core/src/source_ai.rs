@@ -6,12 +6,14 @@
 
 //! The recipe of each AI action of source control: which agent, with what, and the template of what it is asked.
 
+mod command;
 mod failures;
 mod review;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Permissions;
+pub use command::{PROMPT_PLACEHOLDER, Planned, plan_custom, words};
 pub use failures::{
     Failed, FailedEntry, commit_failure_prompt, details as failure_details, has_details,
     is_push_hook_failure, kind_label, push_failure_prompt, summarize,
