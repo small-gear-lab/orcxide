@@ -4544,5 +4544,13 @@
   "Add repositories": "저장소 추가",
   "Let the bot read your Gmail and Calendar, and start automations on new mail.": "봇이 Gmail과 캘린더를 읽고 새 메일이 오면 자동화를 시작하게 합니다.",
   "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "댓글의 /orcxide 줄로 봇에게 일을 맡기고 GitHub 이벤트로 자동화를 시작합니다.",
-  "Waiting for the browser…": "브라우저를 기다리는 중…"
+  "Waiting for the browser…": "브라우저를 기다리는 중…",
+  "Always allow": "항상 허용",
+  "This agent cannot go on with an earlier conversation, so this is a new one.": "이 에이전트는 이전 대화를 이어갈 수 없어 새 대화를 시작합니다.",
+  "Ready. Type a message and press Enter; Escape stops a turn.": "준비됨. 메시지를 입력하고 Enter를 누르세요. Escape로 턴을 중지합니다.",
+  "Interrupted": "중단됨",
+  "The agent reported an error.": "에이전트가 오류를 보고했습니다.",
+  "Sign in with `{}` in a terminal, then start the chat again.": "터미널에서 `{}`(으)로 로그인한 다음 채팅을 다시 시작하세요.",
+  "The agent ended.": "에이전트가 종료되었습니다.",
+  "The agent gave its conversation an id that cannot be kept.": "에이전트가 대화에 부여한 ID는 저장할 수 없습니다."
 }

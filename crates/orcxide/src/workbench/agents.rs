@@ -15,9 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
 use orcxide_core::Bot;
-use orcxide_core::{
-    AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
-};
+use orcxide_core::{AGENTS, Roots, claude_limits, find_command, prompt_is_argument, ssh_hosts};
 use orcxide_terminal::SpawnOptions;
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
@@ -271,7 +269,13 @@ impl Workbench {
             cx.notify();
             return false;
         };
-        add_resume_arguments(&mut launch.arguments, agent, session);
+        crate::acp::resume_in(
+            &mut launch,
+            &self.agents,
+            &self.hook_program,
+            agent,
+            session,
+        );
         if let Some(directory) = directory.filter(|d| d.is_dir()) {
             self.show_holder(&directory, window, cx);
             launch.directory = Some(directory);
@@ -402,6 +406,11 @@ impl Workbench {
         if !resumed {
             for_new_session(&mut launch, chosen.unwrap_or(&self.agents));
         }
+        if !resumed && bot.is_none() {
+            let agents = chosen.unwrap_or(&self.agents);
+            crate::acp::into_chat(&mut launch, agents, &self.hook_program);
+        }
+        let over_protocol = crate::acp::is_chat(&launch);
         self.keep_on_host(&mut launch, None);
         let directory = self.workspace().path.clone();
         if !resumed {
@@ -426,7 +435,11 @@ impl Workbench {
             tab.status_file = status;
             tab.agent = launch.key;
         }
-        if !resumed {
+        // That the tab is such a chat is known before the chat is.
+        if over_protocol && let Some(file) = self.tab().and_then(|t| t.status_file.as_deref()) {
+            let _ = std::fs::write(crate::acp::marker(file), "");
+        }
+        if !resumed || over_protocol {
             self.open_as_chat(window, cx);
         }
         self.remember();

@@ -28,6 +28,18 @@ pub struct Task {
     id: Option<String>,
 }
 
+impl Task {
+    /// A task that nothing but its words and its state are known of.
+    pub(super) fn new(content: &str, status: TaskStatus) -> Self {
+        Self {
+            content: content.to_owned(),
+            status,
+            active: None,
+            id: None,
+        }
+    }
+}
+
 /// The task list as it was after a call.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Plan {

@@ -4543,5 +4543,13 @@
   "Add repositories": "リポジトリを追加",
   "Let the bot read your Gmail and Calendar, and start automations on new mail.": "ボットに Gmail とカレンダーを読ませ、新着メールでオートメーションを開始します。",
   "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "コメントの /orcxide 行でボットに仕事を頼み、GitHub のイベントでオートメーションを開始します。",
-  "Waiting for the browser…": "ブラウザーを待っています…"
+  "Waiting for the browser…": "ブラウザーを待っています…",
+  "Always allow": "常に許可",
+  "This agent cannot go on with an earlier conversation, so this is a new one.": "このエージェントは以前の会話を続けられないため、新しい会話です。",
+  "Ready. Type a message and press Enter; Escape stops a turn.": "準備完了。メッセージを入力して Enter を押してください。Escape でターンを停止します。",
+  "Interrupted": "中断しました",
+  "The agent reported an error.": "エージェントがエラーを報告しました。",
+  "Sign in with `{}` in a terminal, then start the chat again.": "ターミナルで `{}` を使ってサインインしてから、もう一度チャットを始めてください。",
+  "The agent ended.": "エージェントが終了しました。",
+  "The agent gave its conversation an id that cannot be kept.": "エージェントが会話に付けた ID は保存できません。"
 }

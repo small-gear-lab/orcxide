@@ -13,6 +13,7 @@ mod devin;
 mod documents;
 mod graphs;
 mod hermes;
+mod journal;
 mod limit;
 pub use limit::{LimitCut, limit_cut};
 mod meters;
@@ -809,6 +810,11 @@ fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Read
         chat,
         ..Reading::default()
     };
+    // The record of a chat over the Agent Client Protocol.
+    if agent == "acp" {
+        journal::read(file, &mut reading)?;
+        return Some(reading);
+    }
     // A chat shows more of these than the list of past sessions keeps.
     if chat && transcripts::read(agent, file, &mut reading).is_some() {
         return Some(reading);

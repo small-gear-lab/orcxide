@@ -31,6 +31,8 @@ const SHOWN: usize = 8_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::workbench) enum Choice {
     Allow,
+    /// Allow this and what is like it from now on, when the agent offers that.
+    Always,
     Deny,
 }
 
@@ -39,6 +41,7 @@ impl Choice {
     pub(in crate::workbench) const fn keys(self) -> &'static [u8] {
         match self {
             Self::Allow => b"1",
+            Self::Always => b"2",
             Self::Deny => b"\x1b",
         }
     }
@@ -52,6 +55,8 @@ pub(in crate::workbench) struct Approval {
     call: ToolCall,
     /// The command, or else what the call is about.
     detail: String,
+    /// It can be allowed from now on.
+    always: bool,
     /// The plan that is to be approved.
     plan: Option<String>,
     /// The choice is on its way: the request is not shown again.
@@ -86,6 +91,7 @@ pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
         detail: cut(&detail),
         plan,
         call,
+        always: request["always"] == true,
         told,
         answered: false,
     })
@@ -118,7 +124,9 @@ impl Workbench {
     /// Whether the agent of the chat shows its permission prompt. Of Codex, only what its hook told is known.
     pub(super) fn asks_permission(chat: &Chat) -> bool {
         Status::read(&chat.status_file) == Some(Status::Waiting)
-            && (chat.kind() == "claude" || (chat.kind() == "codex" && chat.approval.is_some()))
+            && (chat.kind() == "claude"
+                || (chat.approval.is_some()
+                    && (chat.kind() == "codex" || crate::acp::marker(&chat.status_file).exists())))
     }
 
     /// Answer the permission prompt with the keys it takes, unless it asks for something else by now.
@@ -188,6 +196,10 @@ impl Workbench {
             .gap_2()
             .when(!plan, |row| {
                 row.child(choose("allow", tr("Allow"), true, Some(Choice::Allow)))
+            })
+            .when(approval.is_some_and(|a| a.always), |row| {
+                let choice = Some(Choice::Always);
+                row.child(choose("allow-always", tr("Always allow"), false, choice))
             })
             .when(plan, |row| {
                 row.child(choose(

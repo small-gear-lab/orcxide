@@ -4000,6 +4000,7 @@ As Orca does for a repository on its host, and as orcxide does for one on this m
   says so and deletes anyway.
 - A repository on a host has no settings of its own yet, so there are no scripts, base branch or setup policy of the
   user for it, only those of `orca.yaml`. There are no settings pages for its presets: they are managed in the dialog.
+
 ## The chat of terminal agents other than Claude Code and Codex (#657)
 
 As in Orca, the chat view also shows Grok, Muse, OMP, OpenCode (both releases), ZCode and OpenClaude: their
@@ -4007,3 +4008,23 @@ transcripts or databases are read, with the reasoning, the calls of tools and wh
 into the terminal as with Claude Code; stopping OpenCode sends Escape twice, as Orca does. As Orca, their chats are
 only of this computer: on an SSH host only Claude Code and Codex are shown. Their questions and permission requests
 are answered in the terminal: Orca draws cards for some of them; not built.
+
+## Agents that are driven over the Agent Client Protocol (#657)
+
+Orca shows the other agents of its chat interface through structured sessions over the Agent Client Protocol (ACP). As
+there, a new agent opens as such a chat when new agents open in the chat interface; in the terminal interface it keeps
+its own program. Claude Code and Codex keep their own programs here, as before.
+
+- The client is `orcxide acp AGENT -- COMMAND…`, run in the tab's terminal in the daemon. So the conversation lives on
+  when the window closes, and the chat view, the queue, stopping (Escape), the approval card (keys 1, 2 and Escape),
+  notifications and restoring use what terminal agents already have. Orca renders its structured sessions in a view of
+  their own and has no terminal behind them.
+- The protocol keeps no file, so orcxide records each conversation in
+  `$XDG_STATE_HOME/orcxide/chats/AGENT/ID.jsonl`, and a conversation with such a record is resumed as a chat.
+- How each agent is started and signed in is ported from Orca's launch specs. Full access answers each permission
+  request with "allow once", and adds the flag of Grok and Antigravity that stops them asking.
+- The hooks of an agent report nothing inside such a chat; the client reports the states.
+- Not built: questions and forms the agent asks (elicitation), sub-agents, images in replies, the MCP servers of the
+  workspace, the arguments the user sets for an agent in a chat, Antigravity's separate homes and sign-in choice,
+  per-agent extensions of the protocol, installing an agent from the chat, and Pi, which Orca drives over a protocol of
+  Pi's own. Bot chats and chats on SSH hosts keep the agent's own program.

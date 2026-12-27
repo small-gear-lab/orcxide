@@ -123,6 +123,73 @@ fn the_conversation_of_grok_is_shown_as_a_chat(cx: &mut TestAppContext) {
     drop(place);
 }
 
+/// An agent that is driven over the protocol opens as a chat of its record, and is allowed from its card.
+#[gpui_kit::test]
+fn an_agent_over_the_protocol_opens_as_a_chat_and_is_allowed_from_its_card(
+    cx: &mut TestAppContext,
+) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-acp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/grok"), "#!/bin/sh\nexit 0\n");
+    // In the place of this program as the client of the protocol: it keeps a record and asks.
+    let script = r#"#!/bin/sh
+echo "$*" > ROOT/arguments
+beside="${ORCXIDE_STATUS%.*}"
+echo '{"type":"chunk","role":"assistant","text":"May I"}' > ROOT/record.jsonl
+printf ROOT/record.jsonl > "$beside.acp"
+echo '{"tool_name":"Bash","tool_input":{"command":"rm a"},"always":true}' > "$beside.permission"
+printf waiting > "$ORCXIDE_STATUS"
+stty -echo -icanon
+dd bs=1 count=1 of=ROOT/key 2>/dev/null
+exec cat
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let shows = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        let said = view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref();
+            chat.is_some_and(|chat| chat.messages.iter().any(|m| m.text == "May I"))
+        });
+        said && cx.debug_bounds("allow-always").is_some()
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    while !shows(&view, cx) {
+        assert!(Instant::now() < until, "no card");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let arguments = std::fs::read_to_string(root.join("arguments")).expect("started");
+    assert!(
+        arguments.starts_with("acp grok --full-access -- "),
+        "{arguments}"
+    );
+    click_selector("allow-always", cx);
+    let until = Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(root.join("key")).map_or(true, |key| key != "2") {
+        assert!(Instant::now() < until, "the key was not sent");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(place);
+}
+
 const TOOLS: &str = concat!(
     r#"{"type":"user","message":{"content":"mend it"}}"#,
     "\n",

@@ -4544,5 +4544,13 @@
   "Add repositories": "Añadir repositorios",
   "Let the bot read your Gmail and Calendar, and start automations on new mail.": "Deja que el bot lea tu Gmail y tu calendario, e inicie automatizaciones con el correo nuevo.",
   "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "Encarga trabajo al bot con una línea /orcxide en un comentario e inicia automatizaciones con eventos de GitHub.",
-  "Waiting for the browser…": "Esperando al navegador…"
+  "Waiting for the browser…": "Esperando al navegador…",
+  "Always allow": "Permitir siempre",
+  "This agent cannot go on with an earlier conversation, so this is a new one.": "Este agente no puede continuar una conversación anterior, así que esta es nueva.",
+  "Ready. Type a message and press Enter; Escape stops a turn.": "Listo. Escribe un mensaje y pulsa Intro; Escape detiene un turno.",
+  "Interrupted": "Interrumpido",
+  "The agent reported an error.": "El agente informó de un error.",
+  "Sign in with `{}` in a terminal, then start the chat again.": "Inicia sesión con `{}` en un terminal y vuelve a iniciar el chat.",
+  "The agent ended.": "El agente terminó.",
+  "The agent gave its conversation an id that cannot be kept.": "El agente dio a su conversación un id que no se puede guardar."
 }

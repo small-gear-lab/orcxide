@@ -8,7 +8,7 @@
 use std::fs;
 
 use gpui_kit::*;
-use orcxide_core::{Bot, ChatNotes, HomeChat, add_resume_arguments};
+use orcxide_core::{Bot, ChatNotes, HomeChat};
 
 use super::Workbench;
 use super::bot_items::To;
@@ -99,7 +99,8 @@ impl Workbench {
         let Some(mut launch) = self.bot_launch(bot) else {
             return false;
         };
-        add_resume_arguments(&mut launch.arguments, &home.agent, &session);
+        let (agents, orcxide) = (&self.agents, &self.hook_program);
+        crate::acp::resume_in(&mut launch, agents, orcxide, &home.agent, &session);
         self.start_launch(launch, true, window, cx);
         // Which conversation it goes on with is known before the agent says so.
         if let Some(file) = self.tab().and_then(|tab| tab.status_file.as_deref()) {

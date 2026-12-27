@@ -246,6 +246,7 @@ pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> 
     let known = [
         "daemon",
         "hook",
+        crate::acp::COMMAND,
         crate::screen_awake::COMMAND,
         crate::browser::owner::COMMAND,
         "--",

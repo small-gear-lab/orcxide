@@ -1,6 +1,7 @@
 //! orcxide: for now a window of terminals in tabs and splits. `orcxide PROGRAM ARGS...` runs that program in the first
 //! one instead of the shell.
 
+mod acp;
 mod agent_hooks;
 mod agent_trust;
 mod artifacts;
@@ -435,6 +436,10 @@ fn main() -> ExitCode {
         .is_some()
     {
         return screen_awake::hold();
+    }
+    // A chat over the Agent Client Protocol, in a terminal that the window opened for it.
+    if arguments.next_if(|first| first == acp::COMMAND).is_some() {
+        return acp::run(&arguments.collect::<Vec<_>>());
     }
     // What the hooks of agents run; outside of an agent of orcxide it does nothing.
     if arguments.next_if(|first| first == "hook").is_some() {

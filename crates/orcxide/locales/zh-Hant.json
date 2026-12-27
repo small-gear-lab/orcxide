@@ -4544,5 +4544,13 @@
   "Add repositories": "新增儲存庫",
   "Let the bot read your Gmail and Calendar, and start automations on new mail.": "讓機器人讀取你的 Gmail 和日曆，並在收到新郵件時啟動自動化。",
   "Hand the bot work with a /orcxide line in a comment, and start automations on GitHub events.": "在留言中以 /orcxide 開頭的一行把工作交給機器人，並在 GitHub 事件發生時啟動自動化。",
-  "Waiting for the browser…": "正在等待瀏覽器…"
+  "Waiting for the browser…": "正在等待瀏覽器…",
+  "Always allow": "一律允許",
+  "This agent cannot go on with an earlier conversation, so this is a new one.": "此代理無法繼續先前的對話，因此這是新的對話。",
+  "Ready. Type a message and press Enter; Escape stops a turn.": "就緒。輸入訊息後按 Enter；Escape 可停止回合。",
+  "Interrupted": "已中斷",
+  "The agent reported an error.": "代理回報了錯誤。",
+  "Sign in with `{}` in a terminal, then start the chat again.": "在終端機中使用 `{}` 登入，然後重新開始聊天。",
+  "The agent ended.": "代理已結束。",
+  "The agent gave its conversation an id that cannot be kept.": "代理為對話提供的 ID 無法保存。"
 }

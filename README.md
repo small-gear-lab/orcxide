@@ -202,7 +202,9 @@ The **+** of the tab bar offers a terminal and the installed agents, the clock o
 and a button over the agent's terminal, or the menu of its tab, switches between terminal and chat.
 
 Ctrl+Shift+J (or Ctrl+Shift+F11) shows the agent of a tab as a chat (Claude Code, Codex, Grok, Muse, OMP, OpenCode, ZCode, OpenClaude): what was said, read from its session, and a field that
-types into its terminal. A Codex conversation appears after its first turn.
+types into its terminal. A Codex conversation appears after its first turn. When new agents open as chats, Grok,
+OpenCode, Gemini, Copilot and the other agents that speak the Agent Client Protocol are started as chats over that
+protocol.
 
 In that field Enter sends and Shift+Enter starts a new line. `@` completes the files of the agent's directory, `/` its
 commands and skills (`$` also, for Codex). Files are attached with the paperclip, by dropping them (from a file manager or the file tree) on the chat or by

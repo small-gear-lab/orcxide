@@ -174,6 +174,31 @@ impl Workbench {
         .detach();
     }
 
+    /// The menu of the models that an agent driven over the protocol offers.
+    fn offered_menu(
+        offered: Vec<(String, String)>,
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let (current, offered) = (offered.first().cloned(), offered.into_iter().skip(1));
+        let offered: Vec<(String, String)> = offered.collect();
+        let label = current
+            .and_then(|(current, _)| offered.iter().find(|(id, _)| *id == current))
+            .map_or_else(|| tr("Model").into(), |(_, name)| name.clone().into());
+        let workbench = cx.weak_entity();
+        button("option-model", label).dropdown_menu(move |mut menu, _, _| {
+            for (id, name) in &offered {
+                let (workbench, id) = (workbench.clone(), id.clone());
+                menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.send_command(format!("/model {id}"), cx);
+                    });
+                }));
+            }
+            menu
+        })
+    }
+
     /// The controls of the agent of the chat.
     pub(super) fn agent_options(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
         let idle = self.idle(chat, cx);
@@ -193,6 +218,9 @@ impl Workbench {
             .items_center()
             .gap_1()
             .flex_1();
+        if let Some(models) = offered(&chat.status_file) {
+            return Some(row.child(Self::offered_menu(models, button, cx)));
+        }
         match chat.kind() {
             "claude" => {}
             "codex" => {
@@ -272,6 +300,18 @@ impl Workbench {
                 .child(permissions),
         )
     }
+}
+
+/// What an agent that is driven over the protocol offers to choose from: the model in use first, then each model with
+/// its name.
+fn offered(status_file: &std::path::Path) -> Option<Vec<(String, String)>> {
+    let kept = std::fs::read_to_string(crate::acp::choices(status_file)).ok()?;
+    let kept: serde_json::Value = serde_json::from_str(&kept).ok()?;
+    let text = |value: &serde_json::Value| value.as_str().unwrap_or_default().to_owned();
+    let current = (text(&kept["model"]), String::new());
+    let models = kept["models"].as_array()?.iter();
+    let models = models.map(|model| (text(&model["id"]), text(&model["name"])));
+    Some(std::iter::once(current).chain(models).collect())
 }
 
 #[cfg(test)]

@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use orcxide_core::add_resume_arguments;
 use orcxide_protocol::Conversation;
 use orcxide_terminal::SpawnOptions;
 
@@ -322,7 +321,8 @@ impl Workbench {
         };
         let there = conversation.transcript.as_ref().is_none_or(|t| t.exists());
         if there {
-            add_resume_arguments(&mut launch.arguments, key, &conversation.id);
+            let (agents, orcxide) = (&self.agents, &self.hook_program);
+            crate::acp::resume_in(&mut launch, agents, orcxide, key, &conversation.id);
         }
         let directory = was.directory.clone().filter(|d| d.is_dir());
         let bots = self.bots.store.as_ref();

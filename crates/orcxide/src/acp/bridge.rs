@@ -1,0 +1,871 @@
+// The messages of the Agent Client Protocol and what a chat does with them follow Orca
+// (https://github.com/stablyai/orca), commit 7873f6ff7468:
+//   src/main/acp/protocol/acp-session-runtime-options.ts
+//   src/main/acp/timeline/acp-session-update.ts
+//   src/main/acp/turns/ (prompting, stopping and permission requests)
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! One conversation with an agent over the Agent Client Protocol, run in a terminal: what is typed there is sent to
+//! the agent, what the agent says is printed and kept in a record that the chat view reads, and the state of the
+//! conversation is reported as the hooks of other agents report theirs.
+
+use std::collections::VecDeque;
+use std::fs;
+use std::io::{self, Write};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use base64::Engine as _;
+use serde_json::{Value, json};
+
+use super::input::Input;
+use crate::i18n::{tr, trf};
+use crate::status::{keep_session, permission_file, report};
+
+/// The most of a picture that is sent with a message.
+const PICTURE: u64 = 10 * 1024 * 1024;
+
+/// How the conversation is to be started.
+#[derive(Debug, Clone, Default)]
+pub struct Start {
+    pub agent: String,
+    /// Allow whatever the agent asks for.
+    pub full_access: bool,
+    pub model: Option<String>,
+    /// The conversation to go on with.
+    pub resume: Option<String>,
+    pub prompt: Option<String>,
+    pub directory: PathBuf,
+    /// Where the records of chats are kept.
+    pub records: PathBuf,
+    /// The file that the state is reported in.
+    pub status: Option<PathBuf>,
+    /// The command that signs the agent in.
+    pub login: String,
+}
+
+/// What a request to the agent was for.
+#[derive(Debug)]
+enum Asked {
+    Initialize,
+    SignIn,
+    Open { loading: bool },
+    Model,
+    Prompt,
+}
+
+#[derive(Debug)]
+struct Permission {
+    /// The id of the request of the agent.
+    id: Value,
+    allow: Option<String>,
+    always: Option<String>,
+    reject: Option<String>,
+}
+
+// What the agent can and what goes on are each a yes or a no of their own.
+#[allow(clippy::struct_excessive_bools)]
+pub struct Bridge<A: Write, S: Write> {
+    start: Start,
+    agent: A,
+    screen: S,
+    record: Option<fs::File>,
+    session: Option<String>,
+    asked: Vec<(u64, Asked)>,
+    next: u64,
+    /// What was typed and not sent yet.
+    line: String,
+    pictures: Vec<PathBuf>,
+    queue: VecDeque<(String, Vec<PathBuf>)>,
+    working: bool,
+    /// The conversation is over. What is typed goes nowhere, and above all not to the shell that would follow.
+    ended: bool,
+    permission: Option<Permission>,
+    takes_pictures: bool,
+    can_load: bool,
+    /// The way of signing in that the protocol offers and that needs nobody.
+    auth: Option<String>,
+    /// The conversation is being told again, and is in the record already.
+    replaying: bool,
+    /// The last words of the turn, for what a notification says.
+    reply: String,
+    /// The id and the choices of the setting that chooses the model, when there is one.
+    model_option: Option<String>,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// What may be printed: an agent does not get to send the terminal commands.
+fn printable(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect()
+}
+
+fn text_of(content: &Value) -> Option<&str> {
+    content.get("text").and_then(Value::as_str)
+}
+
+/// What a call of the protocol is for the chat: a name and an input as the other agents give them.
+fn call_of(call: &Value) -> (String, Value) {
+    let text = |name| call.get(name).and_then(Value::as_str);
+    let raw = call.get("rawInput").filter(|input| !input.is_null());
+    let content = call.get("content").and_then(Value::as_array);
+    // An edit shows as its lines.
+    let diff = content
+        .into_iter()
+        .flatten()
+        .find(|part| part.get("type").and_then(Value::as_str) == Some("diff"));
+    if let Some(diff) = diff {
+        let part = |name| diff.get(name).and_then(Value::as_str);
+        let old = part("oldText");
+        let input = json!({
+            "file_path": part("path"),
+            "old_string": old.unwrap_or_default(),
+            "new_string": part("newText").unwrap_or_default(),
+            "content": part("newText").unwrap_or_default(),
+        });
+        let name = if old.is_some() { "Edit" } else { "Write" };
+        return (name.to_owned(), input);
+    }
+    let command = raw.and_then(|raw| raw.get("command"));
+    if text("kind") == Some("execute") && command.is_some() {
+        return ("Bash".to_owned(), raw.cloned().unwrap_or_default());
+    }
+    let name = text("title")
+        .or_else(|| text("kind"))
+        .unwrap_or("tool")
+        .to_owned();
+    (name, raw.cloned().unwrap_or_else(|| json!({})))
+}
+
+/// What a finished call printed.
+fn printed(call: &Value) -> String {
+    let content = call.get("content").and_then(Value::as_array);
+    let words: Vec<&str> = content
+        .into_iter()
+        .flatten()
+        .filter_map(|part| part.get("content").and_then(text_of))
+        .collect();
+    if !words.is_empty() {
+        return words.join("\n");
+    }
+    match call.get("rawOutput") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(text)) => text.clone(),
+        Some(other) => other.to_string(),
+    }
+}
+
+impl<A: Write, S: Write> Bridge<A, S> {
+    pub const fn new(start: Start, agent: A, screen: S) -> Self {
+        Self {
+            start,
+            agent,
+            screen,
+            record: None,
+            session: None,
+            asked: Vec::new(),
+            next: 0,
+            line: String::new(),
+            pictures: Vec::new(),
+            queue: VecDeque::new(),
+            working: false,
+            ended: false,
+            permission: None,
+            takes_pictures: false,
+            can_load: false,
+            auth: None,
+            replaying: false,
+            reply: String::new(),
+            model_option: None,
+        }
+    }
+
+    pub fn begin(&mut self) -> io::Result<()> {
+        if let Some(prompt) = self.start.prompt.take() {
+            // What is typed here shows as it is typed; this was not.
+            self.show(&format!("> {prompt}\n"))?;
+            self.queue.push_back((prompt, Vec::new()));
+        }
+        self.show(&format!("{}\n", tr("Connecting…")))?;
+        self.ask(
+            Asked::Initialize,
+            "initialize",
+            &json!({
+                "protocolVersion": 1,
+                "clientCapabilities": {
+                    "fs": {"readTextFile": false, "writeTextFile": false},
+                    "terminal": false,
+                },
+                "clientInfo": {
+                    "name": "orcxide",
+                    "title": "orcxide",
+                    "version": env!("CARGO_PKG_VERSION"),
+                },
+            }),
+        )
+    }
+
+    fn show(&mut self, text: &str) -> io::Result<()> {
+        self.screen.write_all(printable(text).as_bytes())?;
+        self.screen.flush()
+    }
+
+    fn tell(&mut self, message: &Value) -> io::Result<()> {
+        writeln!(self.agent, "{message}")?;
+        self.agent.flush()
+    }
+
+    fn ask(&mut self, asked: Asked, method: &str, params: &Value) -> io::Result<()> {
+        self.next += 1;
+        self.asked.push((self.next, asked));
+        let request =
+            json!({"jsonrpc": "2.0", "id": self.next, "method": method, "params": params});
+        self.tell(&request)
+    }
+
+    /// Put a line into the record, when there is a conversation.
+    fn keep(&mut self, mut line: Value) {
+        let Some(record) = self.record.as_mut().filter(|_| !self.replaying) else {
+            return;
+        };
+        line["at"] = now().into();
+        // A record that cannot be written only leaves the chat behind: the terminal shows all.
+        let _ = writeln!(record, "{line}");
+    }
+
+    fn report(&self, state: &str) {
+        if let Some(status) = &self.start.status {
+            let _ = report(status, &[state.to_owned()]);
+        }
+    }
+
+    fn said(&self, state: &str, payload: &Value) {
+        if let Some(status) = &self.start.status {
+            let _ = crate::said::keep(status, state, &payload.to_string());
+        }
+    }
+
+    /// Open the record of the conversation `id` and say which it is.
+    fn opened(&mut self, id: &str) -> io::Result<()> {
+        // The id names a file and becomes an argument of a command.
+        let safe = !id.is_empty()
+            && id.len() <= 200
+            && !id.starts_with(['-', '.'])
+            && !id.contains('/')
+            && !id.chars().any(char::is_control);
+        if !safe {
+            return Err(io::Error::other(tr(
+                "The agent gave its conversation an id that cannot be kept.",
+            )));
+        }
+        let directory = self.start.records.join(&self.start.agent);
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&directory)?;
+        let path = directory.join(format!("{id}.jsonl"));
+        self.record = Some(
+            fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .mode(0o600)
+                .open(&path)?,
+        );
+        self.session = Some(id.to_owned());
+        if let Some(status) = &self.start.status {
+            keep_session(status, &self.start.agent, id)?;
+            fs::write(
+                status.with_extension("transcript"),
+                path.to_string_lossy().as_bytes(),
+            )?;
+            fs::write(marker(status), path.to_string_lossy().as_bytes())?;
+        }
+        Ok(())
+    }
+
+    /// Ask for the conversation: the one to go on with, or a new one.
+    fn open(&mut self) -> io::Result<()> {
+        let directory = self.start.directory.to_string_lossy().into_owned();
+        let mut params = json!({"cwd": directory, "mcpServers": []});
+        let resume = self.start.resume.clone().filter(|_| self.can_load);
+        let Some(id) = resume else {
+            if self.start.resume.is_some() {
+                let words = tr(
+                    "This agent cannot go on with an earlier conversation, so this is a new one.",
+                );
+                self.show(&format!("{words}\n"))?;
+            }
+            return self.ask(Asked::Open { loading: false }, "session/new", &params);
+        };
+        params["sessionId"] = id.clone().into();
+        let kept = self
+            .start
+            .records
+            .join(&self.start.agent)
+            .join(format!("{id}.jsonl"));
+        let replaying = kept.metadata().is_ok_and(|m| m.len() > 0);
+        self.opened(&id)?;
+        // What is in the record already is not put into it again.
+        self.replaying = replaying;
+        self.ask(Asked::Open { loading: true }, "session/load", &params)
+    }
+
+    fn ready(&mut self, result: &Value) -> io::Result<()> {
+        let options = result.get("configOptions").and_then(Value::as_array);
+        self.models(result, options.map_or(&[][..], Vec::as_slice));
+        let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
+        self.show(&format!("{words}\n"))?;
+        self.report("done");
+        if let Some(model) = self.start.model.take() {
+            return self.choose_model(&model);
+        }
+        self.send_next()
+    }
+
+    /// Keep the models that the agent offers, for the menu of the chat.
+    fn models(&mut self, result: &Value, options: &[Value]) {
+        let text =
+            |value: &Value, name: &str| value.get(name).and_then(Value::as_str).map(str::to_owned);
+        let choosing = options.iter().find(|option| {
+            text(option, "category").as_deref() == Some("model")
+                || text(option, "id").as_deref() == Some("model")
+        });
+        let (current, offered): (Option<String>, Vec<Value>) = if let Some(option) = choosing {
+            self.model_option = text(option, "id");
+            let choices = option.get("options").and_then(Value::as_array);
+            let offered = choices.into_iter().flatten().filter_map(|choice| {
+                let id = text(choice, "value")?;
+                let name = text(choice, "name").unwrap_or_else(|| id.clone());
+                Some(json!({"id": id, "name": name}))
+            });
+            (text(option, "currentValue"), offered.collect())
+        } else {
+            let models = result.get("models");
+            let listed = models
+                .and_then(|m| m.get("availableModels"))
+                .and_then(Value::as_array);
+            let offered = listed.into_iter().flatten().filter_map(|model| {
+                let id = text(model, "modelId")?;
+                let name = text(model, "name").unwrap_or_else(|| id.clone());
+                Some(json!({"id": id, "name": name}))
+            });
+            (
+                models.and_then(|m| text(m, "currentModelId")),
+                offered.collect(),
+            )
+        };
+        if let Some(current) = &current {
+            self.keep(json!({"type": "model", "id": current}));
+        }
+        if let Some(status) = &self.start.status
+            && !offered.is_empty()
+        {
+            let kept = json!({"model": current, "models": offered});
+            let _ = fs::write(choices(status), kept.to_string());
+        }
+    }
+
+    fn choose_model(&mut self, model: &str) -> io::Result<()> {
+        let Some(session) = self.session.clone() else {
+            self.start.model = Some(model.to_owned());
+            return Ok(());
+        };
+        self.keep(json!({"type": "model", "id": model}));
+        if let Some(status) = &self.start.status
+            && let Ok(text) = fs::read_to_string(choices(status))
+            && let Ok(mut kept) = serde_json::from_str::<Value>(&text)
+        {
+            kept["model"] = model.into();
+            let _ = fs::write(choices(status), kept.to_string());
+        }
+        match self.model_option.clone() {
+            Some(option) => self.ask(
+                Asked::Model,
+                "session/set_config_option",
+                &json!({"sessionId": session, "configId": option, "value": model}),
+            ),
+            None => self.ask(
+                Asked::Model,
+                "session/set_model",
+                &json!({"sessionId": session, "modelId": model}),
+            ),
+        }
+    }
+
+    fn send_next(&mut self) -> io::Result<()> {
+        if self.working || self.session.is_none() {
+            return Ok(());
+        }
+        let Some((text, pictures)) = self.queue.pop_front() else {
+            return Ok(());
+        };
+        let mut prompt = Vec::new();
+        for picture in &pictures {
+            match self.picture(picture) {
+                Some(content) => prompt.push(content),
+                // The agent can read it itself.
+                None => prompt.push(json!({"type": "text", "text": picture.to_string_lossy()})),
+            }
+        }
+        if !text.is_empty() {
+            prompt.push(json!({"type": "text", "text": text}));
+        }
+        let mut shown: Vec<String> = pictures
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        shown.extend((!text.is_empty()).then(|| text.clone()));
+        let shown = shown.join("\n");
+        self.keep(json!({"type": "user", "text": shown}));
+        self.working = true;
+        self.reply.clear();
+        self.said("working", &json!({"prompt": shown}));
+        self.report("working");
+        let session = self.session.clone().unwrap_or_default();
+        self.ask(
+            Asked::Prompt,
+            "session/prompt",
+            &json!({"sessionId": session, "prompt": prompt}),
+        )
+    }
+
+    /// A picture as the protocol takes it, when the agent takes pictures.
+    fn picture(&self, path: &Path) -> Option<Value> {
+        let mime = picture_type(path)?;
+        let small = fs::metadata(path).ok()?.len() <= PICTURE;
+        if !self.takes_pictures || !small {
+            return None;
+        }
+        let data = base64::engine::general_purpose::STANDARD.encode(fs::read(path).ok()?);
+        Some(json!({"type": "image", "mimeType": mime, "data": data}))
+    }
+
+    pub fn typed(&mut self, input: Input) -> io::Result<()> {
+        if self.permission.is_some() {
+            return match input {
+                Input::Char('1') => self.answer(|p| p.allow.clone()),
+                Input::Char('2') => self.answer(|p| p.always.clone()),
+                Input::Escape => self.answer(|p| p.reject.clone()),
+                _ => Ok(()),
+            };
+        }
+        match input {
+            Input::Char(c) => {
+                self.line.push(c);
+                self.show(c.encode_utf8(&mut [0; 4]))?;
+            }
+            Input::Paste(text) => {
+                // A path of a picture that is pasted alone attaches the picture.
+                let path = PathBuf::from(unquoted(&text));
+                if path.is_absolute() && picture_type(&path).is_some() && path.is_file() {
+                    self.show(&format!("[{}]", path.display()))?;
+                    self.pictures.push(path);
+                } else {
+                    self.show(&text)?;
+                    self.line.push_str(&text);
+                }
+            }
+            Input::Backspace => {
+                if self.line.pop().is_some() {
+                    self.screen.write_all(b"\x08 \x08")?;
+                    self.screen.flush()?;
+                }
+            }
+            Input::Clear => {
+                self.line.clear();
+                self.screen.write_all(b"\r\x1b[K")?;
+                self.screen.flush()?;
+            }
+            Input::Enter => return self.entered(),
+            Input::Escape => return self.stop(),
+            Input::End => {}
+        }
+        Ok(())
+    }
+
+    fn entered(&mut self) -> io::Result<()> {
+        let line = std::mem::take(&mut self.line).trim().to_owned();
+        let pictures = std::mem::take(&mut self.pictures);
+        self.show("\n")?;
+        if line.is_empty() && pictures.is_empty() {
+            return Ok(());
+        }
+        if self.ended {
+            let words = tr("The agent ended.");
+            self.keep(json!({"type": "error", "text": words}));
+            return self.show(&format!("{words}\n"));
+        }
+        if let Some(model) = line.strip_prefix("/model ") {
+            return self.choose_model(model.trim());
+        }
+        self.queue.push_back((line, pictures));
+        self.send_next()
+    }
+
+    /// Stop the turn, as the key of the agents of a terminal does.
+    fn stop(&mut self) -> io::Result<()> {
+        if !self.working {
+            return Ok(());
+        }
+        // What waits is not for an agent that was stopped.
+        self.queue.clear();
+        let session = self.session.clone().unwrap_or_default();
+        self.tell(&json!({
+            "jsonrpc": "2.0",
+            "method": "session/cancel",
+            "params": {"sessionId": session},
+        }))
+    }
+
+    fn answer(&mut self, choose: impl Fn(&Permission) -> Option<String>) -> io::Result<()> {
+        let Some(permission) = self.permission.take() else {
+            return Ok(());
+        };
+        let Some(option) = choose(&permission) else {
+            self.permission = Some(permission);
+            return Ok(());
+        };
+        self.outcome(
+            &permission.id,
+            &json!({"outcome": "selected", "optionId": option}),
+        )?;
+        self.withdraw_permission();
+        self.report("working");
+        Ok(())
+    }
+
+    fn outcome(&mut self, id: &Value, outcome: &Value) -> io::Result<()> {
+        let result = json!({"jsonrpc": "2.0", "id": id, "result": {"outcome": outcome}});
+        self.tell(&result)
+    }
+
+    fn withdraw_permission(&self) {
+        if let Some(status) = &self.start.status {
+            let _ = fs::remove_file(permission_file(status));
+        }
+    }
+
+    /// Take one message of the agent.
+    pub fn heard(&mut self, message: &Value) -> io::Result<()> {
+        let method = message.get("method").and_then(Value::as_str);
+        let id = message.get("id").filter(|id| !id.is_null());
+        let params = message.get("params").unwrap_or(&Value::Null);
+        match (method, id) {
+            (Some("session/update"), _) => {
+                self.update(params.get("update").unwrap_or(&Value::Null))
+            }
+            (Some("session/request_permission"), Some(id)) => {
+                self.permission_asked(id.clone(), params)
+            }
+            // Nothing else was offered to the agent.
+            (Some(_), Some(id)) => self.tell(&json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": {"code": -32601, "message": "Method not found"},
+            })),
+            (None, Some(id)) => {
+                let at = id
+                    .as_u64()
+                    .and_then(|id| self.asked.iter().position(|(n, _)| *n == id));
+                let Some(at) = at else {
+                    return Ok(());
+                };
+                let (_, asked) = self.asked.remove(at);
+                if let Some(error) = message.get("error") {
+                    self.failed(&asked, error)
+                } else {
+                    let result = message.get("result").unwrap_or(&Value::Null);
+                    self.answered(&asked, result)
+                }
+            }
+            // Notices of other kinds, and what is no message.
+            (_, None) => Ok(()),
+        }
+    }
+
+    fn answered(&mut self, asked: &Asked, result: &Value) -> io::Result<()> {
+        match asked {
+            Asked::Initialize => {
+                let capability = |path| result.pointer(path) == Some(&Value::Bool(true));
+                self.takes_pictures = capability("/agentCapabilities/promptCapabilities/image");
+                self.can_load = capability("/agentCapabilities/loadSession");
+                let methods = result.get("authMethods").and_then(Value::as_array);
+                let offered: Vec<&str> = methods
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|method| method.get("id").and_then(Value::as_str))
+                    .collect();
+                // As Orca signs Grok in: with the key of the environment, or else the sign-in it keeps.
+                let key = std::env::var_os("XAI_API_KEY").is_some_and(|key| !key.is_empty());
+                self.auth = (self.start.agent == "grok")
+                    .then(|| {
+                        ["xai.api_key", "cached_token"]
+                            .into_iter()
+                            .filter(|method| key || *method != "xai.api_key")
+                            .find(|method| offered.contains(method))
+                    })
+                    .flatten()
+                    .map(str::to_owned);
+                match self.auth.clone() {
+                    Some(method) => {
+                        self.ask(Asked::SignIn, "authenticate", &json!({"methodId": method}))
+                    }
+                    None => self.open(),
+                }
+            }
+            Asked::SignIn => self.open(),
+            &Asked::Open { loading } => {
+                self.replaying = false;
+                if !loading {
+                    let id = result.get("sessionId").and_then(Value::as_str);
+                    self.opened(id.unwrap_or_default())?;
+                }
+                self.ready(result)
+            }
+            Asked::Model => {
+                let options = result.get("configOptions").and_then(Value::as_array);
+                if let Some(options) = options {
+                    self.models(&Value::Null, options);
+                }
+                self.send_next()
+            }
+            Asked::Prompt => {
+                if result.get("stopReason").and_then(Value::as_str) == Some("cancelled") {
+                    self.keep(json!({"type": "interrupted"}));
+                    self.show(&format!("\n{}\n", tr("Interrupted")))?;
+                }
+                self.turn_over()
+            }
+        }
+    }
+
+    fn failed(&mut self, asked: &Asked, error: &Value) -> io::Result<()> {
+        let message = error
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| tr("The agent reported an error."));
+        // The code with which an agent says that it is not signed in.
+        let signed_out = error.get("code").and_then(Value::as_i64) == Some(-32000)
+            && matches!(asked, Asked::Open { .. } | Asked::SignIn);
+        let words = if signed_out {
+            let sign_in = trf(
+                "Sign in with `{}` in a terminal, then start the chat again.",
+                &[&self.start.login],
+            );
+            format!("{message}\n{sign_in}")
+        } else {
+            message.to_owned()
+        };
+        self.replaying = false;
+        self.keep(json!({"type": "error", "text": words}));
+        self.show(&format!("\n{words}\n"))?;
+        match asked {
+            Asked::Prompt => self.turn_over(),
+            Asked::Model => self.send_next(),
+            // Without a conversation there is nothing more to do.
+            Asked::Initialize | Asked::SignIn | Asked::Open { .. } => {
+                self.over();
+                Ok(())
+            }
+        }
+    }
+
+    fn over(&mut self) {
+        self.ended = true;
+        self.working = false;
+        self.permission = None;
+        self.queue.clear();
+        self.withdraw_permission();
+        self.report("done");
+    }
+
+    fn turn_over(&mut self) -> io::Result<()> {
+        self.working = false;
+        self.permission = None;
+        self.withdraw_permission();
+        self.said("done", &json!({"last_assistant_message": self.reply}));
+        self.report("done");
+        self.send_next()
+    }
+
+    fn update(&mut self, update: &Value) -> io::Result<()> {
+        let kind = update.get("sessionUpdate").and_then(Value::as_str);
+        let content = update.get("content").unwrap_or(&Value::Null);
+        match kind {
+            Some(kind @ ("agent_message_chunk" | "agent_thought_chunk")) => {
+                let Some(text) = text_of(content) else {
+                    return Ok(());
+                };
+                let thought = kind == "agent_thought_chunk";
+                let role = if thought { "thought" } else { "assistant" };
+                self.keep(json!({"type": "chunk", "role": role, "text": text}));
+                if !thought && !self.replaying {
+                    self.reply.push_str(text);
+                    self.show(text)?;
+                }
+            }
+            // Only a conversation that is told again says what the user said.
+            Some("user_message_chunk") => {
+                if let Some(text) = text_of(content) {
+                    self.keep(json!({"type": "user", "text": text}));
+                }
+            }
+            Some("tool_call" | "tool_call_update") => self.tool(update)?,
+            Some("plan") => {
+                self.keep(json!({"type": "plan", "entries": update.get("entries")}));
+            }
+            Some("usage_update") => {
+                self.keep(json!({
+                    "type": "usage",
+                    "used": update.get("used"),
+                    "size": update.get("size"),
+                }));
+            }
+            Some("config_option_update") => {
+                if let Some(options) = update.get("configOptions").and_then(Value::as_array) {
+                    self.models(&Value::Null, options);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn tool(&mut self, update: &Value) -> io::Result<()> {
+        let id = update
+            .get("toolCallId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let told = ["title", "kind", "rawInput"]
+            .iter()
+            .any(|field| update.get(field).is_some_and(|v| !v.is_null()));
+        let first = update.get("sessionUpdate").and_then(Value::as_str) == Some("tool_call");
+        // An update that only says how it goes changes nothing of what was asked.
+        if first || told {
+            let (name, input) = call_of(update);
+            if first {
+                self.show(&format!("\n• {name}\n"))?;
+            }
+            self.keep(json!({"type": "call", "id": id, "name": name, "input": input}));
+        }
+        let status = update.get("status").and_then(Value::as_str);
+        if matches!(status, Some("completed" | "failed")) {
+            self.keep(json!({
+                "type": "result",
+                "id": id,
+                "output": printed(update),
+                "failed": status == Some("failed"),
+            }));
+        }
+        Ok(())
+    }
+
+    fn permission_asked(&mut self, id: Value, params: &Value) -> io::Result<()> {
+        let options = params.get("options").and_then(Value::as_array);
+        let option = |wanted: &str| {
+            options.into_iter().flatten().find_map(|option| {
+                let kind = option.get("kind").and_then(Value::as_str)?;
+                let id = option.get("optionId").and_then(Value::as_str)?;
+                (kind == wanted).then(|| id.to_owned())
+            })
+        };
+        let permission = Permission {
+            id,
+            allow: option("allow_once").or_else(|| option("allow_always")),
+            always: option("allow_always"),
+            reject: option("reject_once").or_else(|| option("reject_always")),
+        };
+        if self.start.full_access
+            && let Some(allow) = permission.allow.clone()
+        {
+            return self.outcome(
+                &permission.id,
+                &json!({"outcome": "selected", "optionId": allow}),
+            );
+        }
+        if permission.reject.is_none() || permission.allow.is_none() {
+            return self.outcome(&permission.id, &json!({"outcome": "cancelled"}));
+        }
+        let call = params.get("toolCall").unwrap_or(&Value::Null);
+        let (name, input) = call_of(call);
+        if let Some(status) = &self.start.status {
+            let told = json!({
+                "tool_name": name,
+                "tool_input": input,
+                "always": permission.always.is_some(),
+            });
+            // The chat reads it while it is written.
+            let beside = status.with_extension("asking");
+            fs::write(&beside, told.to_string())?;
+            fs::rename(beside, permission_file(status))?;
+        }
+        let what = input
+            .get("command")
+            .or_else(|| input.get("file_path"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let asked = trf("Allow {}?", &[&format!("{name} {what}")]);
+        self.show(&format!("\n{asked}\n  1: {}\n", tr("Allow")))?;
+        if permission.always.is_some() {
+            self.show(&format!("  2: {}\n", tr("Always allow")))?;
+        }
+        self.show(&format!("  Esc: {}\n", tr("Deny")))?;
+        self.permission = Some(permission);
+        self.said("waiting", &json!({"tool_name": name, "tool_input": input}));
+        self.report("waiting");
+        Ok(())
+    }
+
+    /// The agent is gone.
+    pub fn gone(&mut self) -> io::Result<()> {
+        // What went wrong at the start said why already.
+        if self.ended {
+            return Ok(());
+        }
+        let words = tr("The agent ended.");
+        self.keep(json!({"type": "error", "text": words}));
+        self.over();
+        self.show(&format!("\n{words}\n"))
+    }
+}
+
+/// The file beside `status` whose being there says that the tab is a chat over the protocol: it names the record.
+pub fn marker(status: &Path) -> PathBuf {
+    status.with_extension("acp")
+}
+
+/// The file beside `status` with the models that the agent offers.
+pub fn choices(status: &Path) -> PathBuf {
+    status.with_extension("acp-models")
+}
+
+fn picture_type(path: &Path) -> Option<&'static str> {
+    let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+    Some(match extension.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        _ => return None,
+    })
+}
+
+/// A path as a terminal is given it when it has spaces or the like.
+fn unquoted(text: &str) -> String {
+    let text = text.trim();
+    let quoted = text
+        .strip_prefix('\'')
+        .and_then(|rest| rest.strip_suffix('\''));
+    quoted.map_or_else(
+        || text.replace("\\ ", " "),
+        |text| text.replace("'\\''", "'"),
+    )
+}

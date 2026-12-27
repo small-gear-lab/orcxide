@@ -447,10 +447,12 @@ pub fn terminal_command(
     }
     arguments.push(launch.program.to_string_lossy().into_owned());
     arguments.extend(launch.arguments.iter().cloned());
-    if opencode_2 && !launch.arguments.iter().any(|a| a == "--standalone") {
+    // A chat over the protocol runs the agent itself, so that nothing of its own interface is added.
+    let chat = crate::acp::is_chat(launch);
+    if opencode_2 && !chat && !launch.arguments.iter().any(|a| a == "--standalone") {
         arguments.push("--standalone".to_owned());
     }
-    if let Some(agent) = launch.id {
+    if let Some(agent) = launch.id.filter(|_| !chat) {
         let words = mcp::arguments(agent, &launch.mcp_servers, directory.as_deref());
         // An agent stops at a flag it does not know, so an older one is started without the servers.
         if !words.is_empty()
@@ -464,7 +466,9 @@ pub fn terminal_command(
         arguments.push("--extension".to_owned());
         arguments.push(extension.display().to_string());
     }
-    arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
+    if !chat {
+        arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
+    }
     // The last, as `--` ends the options.
     if let Some(prompt) = &launch.prompt {
         add_prompt(launch.id, &mut arguments, prompt);

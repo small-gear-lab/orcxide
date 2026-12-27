@@ -294,7 +294,9 @@ mod tests {
     fn what_the_window_says_has_a_translation() {
         // The hooks of the agents say what goes wrong on standard error only, and and their titles match what agents write.
         // What the bridge of a tool says, it says to the agent.
-        const ELSEWHERE: [&str; 14] = [
+        // The commands of `acp/specs.rs` are typed as they are.
+        const ELSEWHERE: [&str; 15] = [
+            "specs.rs",
             "avatar_generation.rs",
             "google.rs",
             "http.rs",
@@ -352,6 +354,8 @@ mod tests {
         // Commands for the shell of an SSH host.
         " ]; then echo +; head -c",
         "exec bash -e -c",
+        // What an agent is told over the Agent Client Protocol.
+        "Method not found",
         // The shell that says why an agent is started otherwise, and starts it.
         "printf '%s",
         // What a page is told of a phone.

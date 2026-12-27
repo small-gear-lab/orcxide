@@ -203,8 +203,11 @@ impl Workbench {
     pub(super) fn can_chat(tab: &Tab) -> bool {
         let agent = Self::chat_agent(tab);
         let on_host = tab.host.is_some();
-        agent.is_some_and(|agent| panes::shows_as_chat(&agent, on_host))
-            && tab.status_file.is_some()
+        let Some(status_file) = &tab.status_file else {
+            return false;
+        };
+        crate::acp::marker(status_file).exists()
+            || agent.is_some_and(|agent| panes::shows_as_chat(&agent, on_host))
     }
 
     /// The agent of the tab, also one that was started on a host.
@@ -265,7 +268,14 @@ impl Workbench {
             .filter(|_| remote.is_none())
             .map(std::path::Path::to_path_buf);
         let reading = cx.background_spawn(async move {
-            let file = if let Some((reach, ssh, mirror)) = &remote {
+            // A chat over the protocol has a record of its own, which the file beside its status names.
+            let record = std::fs::read_to_string(crate::acp::marker(&status_file)).ok();
+            let agent = record.as_ref().map_or(agent, |_| "acp".to_owned());
+            let file = if let Some(record) = record {
+                Some(record.trim())
+                    .filter(|record| !record.is_empty())
+                    .map(std::path::PathBuf::from)?
+            } else if let Some((reach, ssh, mirror)) = &remote {
                 fetch(reach, ssh, mirror, &status_file)?
             } else if let Some((file, _)) = &last {
                 file.clone()
@@ -326,7 +336,8 @@ impl Workbench {
         };
         pane.view.read(cx).send_key(b"\x1b");
         // `OpenCode` asks to be told twice; together the two would be one other key.
-        if chat_transcript(&chat.agent) == Some("opencode") {
+        let over_protocol = crate::acp::marker(&chat.status_file).exists();
+        if chat_transcript(&chat.agent) == Some("opencode") && !over_protocol {
             let again = Written::Keys(b"\x1b".to_vec());
             self.write_to(chat.pane, vec![(SECOND_ESCAPE, again)], cx);
         }
