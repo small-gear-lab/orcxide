@@ -4268,5 +4268,8 @@
   "Couldn’t delete “{}”": "“{}” silinemedi",
   "{} deleted, {} not deleted": "{} silindi, {} silinmedi",
   "Unexpected error. {}": "Beklenmeyen hata. {}",
-  "Commits that will be lost: {}": "Kaybedilecek commit'ler: {}"
+  "Commits that will be lost: {}": "Kaybedilecek commit'ler: {}",
+  "Note": "Not",
+  "Add note": "Not ekle",
+  "Create more": "Daha fazla oluştur"
 }

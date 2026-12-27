@@ -555,6 +555,12 @@ impl Workbench {
             work.setup.as_ref()?.run
         });
         let parent = asking.as_ref().and_then(|_| self.sidebar.child_of.clone());
+        let comment = asking.as_ref().and_then(|_| self.note(cx));
+        // The dialog stays for another one.
+        let more = asking.is_some()
+            && (self.sidebar.field.as_ref())
+                .and_then(|field| field.work.as_ref())
+                .is_some_and(|work| work.more);
         let agent = self.sidebar.agent.clone();
         let mut launch =
             agent.and_then(|name| self.launches().into_iter().find(|l| l.name == name));
@@ -587,7 +593,9 @@ impl Workbench {
                     return;
                 }
             };
-            if asked.is_some() {
+            if asked.is_some() && more {
+                this.reset_for_next(window, cx);
+            } else if asked.is_some() {
                 this.sidebar.agent = None;
                 this.sidebar.model = None;
                 this.close_field(window, cx);
@@ -600,6 +608,7 @@ impl Workbench {
                     Naming::Kept
                 },
                 parent,
+                comment,
                 ..Details::default()
             };
             this.describe_new(path.clone(), details, window, cx);

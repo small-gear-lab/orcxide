@@ -4268,5 +4268,8 @@
   "Couldn’t delete “{}”": "無法刪除「{}」",
   "{} deleted, {} not deleted": "{} 已刪除，{} 未刪除",
   "Unexpected error. {}": "未預期的錯誤。{}",
-  "Commits that will be lost: {}": "將遺失的提交：{}"
+  "Commits that will be lost: {}": "將遺失的提交：{}",
+  "Note": "備註",
+  "Add note": "新增備註",
+  "Create more": "建立更多"
 }

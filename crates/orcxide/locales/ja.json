@@ -4267,5 +4267,8 @@
   "Couldn’t delete “{}”": "「{}」を削除できませんでした",
   "{} deleted, {} not deleted": "{} 件削除、{} 件未削除",
   "Unexpected error. {}": "予期しないエラーが発生しました。{}",
-  "Commits that will be lost: {}": "失われるコミット: {} 件"
+  "Commits that will be lost: {}": "失われるコミット: {} 件",
+  "Note": "メモ",
+  "Add note": "メモを追加",
+  "Create more": "さらに作成"
 }

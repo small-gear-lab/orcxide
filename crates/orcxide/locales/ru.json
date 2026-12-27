@@ -4268,5 +4268,8 @@
   "Couldn’t delete “{}”": "Не удалось удалить «{}»",
   "{} deleted, {} not deleted": "Удалено: {}, не удалено: {}",
   "Unexpected error. {}": "Непредвиденная ошибка. {}",
-  "Commits that will be lost: {}": "Коммиты, которые будут потеряны: {}"
+  "Commits that will be lost: {}": "Коммиты, которые будут потеряны: {}",
+  "Note": "Заметка",
+  "Add note": "Добавить заметку",
+  "Create more": "Создать ещё"
 }

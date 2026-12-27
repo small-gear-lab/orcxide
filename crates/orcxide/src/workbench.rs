@@ -1221,6 +1221,7 @@ impl Workbench {
             || self.focus_launch_picker(window, cx)
             || self.focus_account_form(window, cx)
             || self.focus_mcp_form(window, cx)
+            || self.focus_next(window, cx)
         {
         } else if let Some(board) = self.dashboard_drawer() {
             board.focus_handle(cx).focus(window, cx);

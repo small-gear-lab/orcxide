@@ -4268,5 +4268,8 @@
   "Couldn’t delete “{}”": "‘{}’ 브랜치를 삭제하지 못했습니다",
   "{} deleted, {} not deleted": "{} 삭제됨, {} 삭제되지 않음",
   "Unexpected error. {}": "예기치 않은 오류입니다. {}",
-  "Commits that will be lost: {}": "잃게 될 커밋: {}"
+  "Commits that will be lost: {}": "잃게 될 커밋: {}",
+  "Note": "메모",
+  "Add note": "메모 추가",
+  "Create more": "더 만들기"
 }

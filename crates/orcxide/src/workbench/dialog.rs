@@ -266,6 +266,7 @@ impl Workbench {
                     .filter(|_| self.sidebar.agent.is_some())
                     .map(Self::prompt_field),
             )
+            .children(field.work.as_ref().map(Self::workspace_note_field))
             .children(
                 field
                     .error
@@ -348,6 +349,7 @@ impl Workbench {
                 )
             }))
             .children(repository.then(|| Self::add_ssh_host(cx)))
+            .children(field.work.as_ref().map(|work| Self::create_more(work, cx)))
             .child(
                 button("cancel", tr("Cancel"), false, cx)
                     .on_click(cx.listener(|this, _, window, cx| this.close_field(window, cx))),

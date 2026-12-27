@@ -1200,6 +1200,95 @@ fn a_branch_that_outlives_its_worktree_is_said_and_can_be_deleted(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn a_dialog_that_creates_more_stays_and_keeps_the_note(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-more-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            shell_in_the_root(),
+            backend,
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+            workbench.sidebar.agent = None;
+        });
+    });
+    cx.run_until_parked();
+    click_selector("create-more", cx);
+    click_selector("workspace-note", cx);
+    cx.simulate_input("for later");
+    for name in ["one", "two"] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let field = workbench.sidebar.field.as_ref().expect("open");
+                field
+                    .input
+                    .clone()
+                    .update(cx, |input, cx| input.focus(window, cx));
+            });
+        });
+        cx.simulate_input(name);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        let made = root.join("workspaces/repo").join(name);
+        assert!(made.exists(), "{name}");
+        // The dialog is there again, empty.
+        cx.read_entity(&view, |workbench, cx| {
+            let field = workbench.sidebar.field.as_ref().expect("open");
+            assert_eq!(field.input.read(cx).value(), "");
+            assert_eq!(workbench.note(cx), None);
+        });
+    }
+    let listed = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects")
+    .list();
+    let comments: Vec<_> = listed[0]
+        .details
+        .values()
+        .filter_map(|d| d.comment.clone())
+        .collect();
+    // The note goes with the workspace it was written for.
+    assert_eq!(comments, ["for later"]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_project_asks_before_its_setup_and_gives_its_variables(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

@@ -1,6 +1,6 @@
 //! What a new workspace is made from, and what its agent is asked first.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -10,6 +10,7 @@ use gpui_kit::*;
 use orcxide_core::{Branch, NewWorktree, base_ref, branches, clean_prompt, creature_name, slug};
 
 use super::Workbench;
+use super::settings::switch;
 use super::setup_choice::SetupChoice;
 use super::sidebar::wanted;
 use crate::emoji::has_emoji;
@@ -32,6 +33,10 @@ pub(super) struct Work {
     /// The branch to start from, or to check out.
     pub(super) branch: Entity<InputState>,
     pub(super) prompt: Entity<TextareaState>,
+    /// What is kept about the workspace.
+    note: Entity<TextareaState>,
+    /// The dialog stays after a workspace is made, for another one.
+    pub(super) more: bool,
     pub(super) branches: Vec<Branch>,
     /// The preset of a sparse checkout that is chosen; none is a full checkout.
     pub(super) preset: Option<String>,
@@ -39,7 +44,7 @@ pub(super) struct Work {
     pub(super) setup: Option<SetupChoice>,
     /// What an empty base stands for.
     base: String,
-    _events: [Subscription; 2],
+    _events: [Subscription; 3],
 }
 
 /// The names that what is typed of a branch can go on to.
@@ -156,6 +161,11 @@ impl Workbench {
                 .auto_grow(2, 6)
                 .placeholder(tr("First prompt (Ctrl+Enter creates)"))
         });
+        let note = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, 4)
+                .placeholder(tr("Add note"))
+        });
         let branch_events =
             cx.subscribe_in(
                 &branch,
@@ -180,16 +190,8 @@ impl Workbench {
                     InputEvent::Blur => {}
                 },
             );
-        let prompt_events = cx.subscribe_in(&prompt, window, |this, _, event, window, cx| {
-            match event {
-                InputEvent::Focus => this.offer_nothing(cx),
-                // Return alone starts a new line.
-                InputEvent::PressEnter {
-                    secondary: true, ..
-                } => this.confirm_field(window, cx),
-                _ => {}
-            }
-        });
+        let prompt_events = Self::watch_lines(&prompt, window, cx);
+        let note_events = Self::watch_lines(&note, window, cx);
         let Some(field) = &mut self.sidebar.field else {
             return;
         };
@@ -198,11 +200,13 @@ impl Workbench {
             existing: false,
             branch,
             prompt,
+            note,
+            more: false,
             branches: Vec::new(),
             setup: None,
             preset: None,
             base: String::new(),
-            _events: [branch_events, prompt_events],
+            _events: [branch_events, prompt_events, note_events],
         });
         Self::watch_emoji(&name, window, cx);
         cx.subscribe(&name, |this, _, event, cx| {
@@ -213,7 +217,31 @@ impl Workbench {
         .detach();
         self.show_base(window, cx);
         self.read_setup(repository.clone(), window, cx);
+        Self::read_branches(repository, name, window, cx);
+    }
 
+    /// Ctrl+Enter in a text of several lines creates; Return alone starts a new line.
+    fn watch_lines(
+        text: &Entity<TextareaState>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        cx.subscribe_in(text, window, |this, _, event, window, cx| match event {
+            InputEvent::Focus => this.offer_nothing(cx),
+            InputEvent::PressEnter {
+                secondary: true, ..
+            } => this.confirm_field(window, cx),
+            _ => {}
+        })
+    }
+
+    /// Read the branches of `repository` for the dialog whose name field is `name`.
+    fn read_branches(
+        repository: PathBuf,
+        name: Entity<InputState>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let reading = cx.background_spawn(async move {
             (
                 branches(&repository).unwrap_or_default(),
@@ -340,6 +368,80 @@ impl Workbench {
             let new = field.work.as_ref().is_some_and(|work| !work.existing);
             new && wanted(field.input.read(cx).value().trim()).name.is_empty()
         })
+    }
+
+    /// The note that was written for the new workspace.
+    pub(super) fn note(&self, cx: &App) -> Option<String> {
+        let work = self.sidebar.field.as_ref()?.work.as_ref()?;
+        let note = work.note.read(cx).value().trim().to_owned();
+        Some(note).filter(|note| !note.is_empty())
+    }
+
+    /// Empty the dialog that stays open for another workspace, and put the keys in its name.
+    pub(super) fn reset_for_next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = &mut self.sidebar.field else {
+            return;
+        };
+        field.waiting = false;
+        field.error = None;
+        let repository = field.repository().map(Path::to_path_buf);
+        let name = field.input.clone();
+        let Some(work) = &field.work else {
+            return;
+        };
+        let (branch, prompt, note) = (work.branch.clone(), work.prompt.clone(), work.note.clone());
+        branch.update(cx, |input, cx| input.set_value("", window, cx));
+        prompt.update(cx, |text, cx| text.set_value("", window, cx));
+        note.update(cx, |text, cx| text.set_value("", window, cx));
+        name.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        // The one that was just made has a branch now.
+        if let Some(repository) = repository {
+            Self::read_branches(repository, name, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Give the keys to the dialog that stays open for another workspace.
+    pub(super) fn focus_next(&self, window: &mut Window, cx: &mut App) -> bool {
+        let field = self.sidebar.field.as_ref();
+        let Some(field) = field.filter(|f| f.work.as_ref().is_some_and(|w| w.more)) else {
+            return false;
+        };
+        field.input.update(cx, |input, cx| input.focus(window, cx));
+        true
+    }
+
+    /// The note of the new workspace.
+    pub(super) fn workspace_note_field(work: &Work) -> Div {
+        div().flex().flex_col().gap_1().child(tr("Note")).child(
+            div()
+                .debug_selector(|| "workspace-note".to_owned())
+                .child(Textarea::new(&work.note)),
+        )
+    }
+
+    /// The switch at the foot of the dialog that keeps it open.
+    pub(super) fn create_more(work: &Work, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id("create-more")
+            .debug_selector(|| "create-more".to_owned())
+            .mr_auto()
+            .flex()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .text_color(cx.theme().muted_foreground)
+            .child(switch(work.more, cx))
+            .child(tr("Create more"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(work) = this.sidebar.field.as_mut().and_then(|f| f.work.as_mut()) {
+                    work.more = !work.more;
+                    cx.notify();
+                }
+            }))
     }
 
     pub(super) fn first_prompt(&self, cx: &App) -> Option<String> {

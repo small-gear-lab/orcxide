@@ -4268,5 +4268,8 @@
   "Couldn’t delete “{}”": "„{}“ konnte nicht gelöscht werden",
   "{} deleted, {} not deleted": "{} gelöscht, {} nicht gelöscht",
   "Unexpected error. {}": "Unerwarteter Fehler. {}",
-  "Commits that will be lost: {}": "Commits, die verloren gehen: {}"
+  "Commits that will be lost: {}": "Commits, die verloren gehen: {}",
+  "Note": "Notiz",
+  "Add note": "Notiz hinzufügen",
+  "Create more": "Weitere erstellen"
 }
