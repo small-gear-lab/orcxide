@@ -14,7 +14,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Side, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -205,6 +205,67 @@ fn folder_glyph(icon: &str, color: Option<&str>, cx: &App) -> Div {
         .bg(tint.opacity(0.15))
         .text_color(tint)
         .child(icon_shown(icon))
+}
+
+/// The filters of "Bot options", each with its icon, and clearing them.
+fn filter_entries(
+    workbench: &WeakEntity<Workbench>,
+    menu: PopupMenu,
+    hidden: HiddenBots,
+    hide_workers: bool,
+    popped_out: bool,
+) -> PopupMenu {
+    let filter = |label, icon: IconName, on: bool, set: fn(&mut FolderLayout, bool)| {
+        entry(workbench, label, move |this, _, cx| {
+            this.change_folders(|layout| set(layout, !on), cx);
+        })
+        .icon(icon)
+        .checked(on)
+    };
+    let mut menu = menu
+        // The icon stays on the left, so the check goes to the right.
+        .check_side(Side::Right)
+        .separator()
+        .label(tr("Filters"))
+        .item(filter(
+            "Hide sleeping bots",
+            IconName::Moon,
+            hidden.sleeping,
+            |l, on| l.hidden.sleeping = on,
+        ))
+        .item(filter(
+            "Hide paused bots",
+            IconName::Pause,
+            hidden.paused,
+            |l, on| l.hidden.paused = on,
+        ))
+        .item(filter(
+            "Hide sleeping workers",
+            IconName::GitBranch,
+            hide_workers,
+            |l, on| l.hide_sleeping_workers = on,
+        ));
+    if popped_out {
+        menu = menu.item(filter(
+            "Hide popped-out bots",
+            IconName::SquareArrowOutUpRight,
+            hidden.popped_out,
+            |l, on| l.hidden.popped_out = on,
+        ));
+    }
+    if hidden.count() == 0 && !hide_workers {
+        return menu;
+    }
+    let clear = entry(workbench, "Clear filters", |this, _, cx| {
+        this.change_folders(
+            |layout| {
+                layout.hidden = HiddenBots::default();
+                layout.hide_sleeping_workers = false;
+            },
+            cx,
+        );
+    });
+    menu.separator().item(clear.icon(IconName::FunnelX))
 }
 
 impl Workbench {
@@ -573,7 +634,9 @@ impl Workbench {
             .icon(IconName::Ellipsis)
             .ghost()
             .xsmall()
-            .tooltip(tip)
+            // The count of filters names the button; what it says on hover stays short, as in Orca.
+            .tooltip(tr("Bot options"))
+            .accessibility_label(tip)
             .when(filters > 0, ButtonVariants::primary)
             .dropdown_menu(move |menu, window, cx| {
                 let of = workbench.clone();
@@ -600,44 +663,7 @@ impl Workbench {
                         menu.item(item.checked(parts.shows(part)))
                     })
                 });
-                let filter = |label, on: bool, set: fn(&mut FolderLayout, bool)| {
-                    entry(&workbench, label, move |this, _, cx| {
-                        this.change_folders(|layout| set(layout, !on), cx);
-                    })
-                    .checked(on)
-                };
-                let mut menu = menu
-                    .separator()
-                    .label(tr("Filters"))
-                    .item(filter("Hide sleeping bots", hidden.sleeping, |l, on| {
-                        l.hidden.sleeping = on;
-                    }))
-                    .item(filter("Hide paused bots", hidden.paused, |l, on| {
-                        l.hidden.paused = on;
-                    }))
-                    .item(filter("Hide sleeping workers", hide_workers, |l, on| {
-                        l.hide_sleeping_workers = on;
-                    }));
-                if popped_out {
-                    menu = menu.item(filter(
-                        "Hide popped-out bots",
-                        hidden.popped_out,
-                        |l, on| l.hidden.popped_out = on,
-                    ));
-                }
-                if filters > 0 {
-                    menu =
-                        menu.separator()
-                            .item(entry(&workbench, "Clear filters", |this, _, cx| {
-                                this.change_folders(
-                                    |layout| {
-                                        layout.hidden = HiddenBots::default();
-                                        layout.hide_sleeping_workers = false;
-                                    },
-                                    cx,
-                                );
-                            }));
-                }
+                let menu = filter_entries(&workbench, menu, hidden, hide_workers, popped_out);
                 Self::section_entries(&workbench, menu, window, cx)
             })
     }
