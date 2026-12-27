@@ -4409,5 +4409,14 @@
   "Workspace board settings": "Configurações do quadro do espaço de trabalho",
   "Zinc": "Zinc",
   "A group room’s chat can’t be deleted": "O chat de uma sala de grupo não pode ser excluído",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Ele é excluído: os chats de {} e o histórico de sessões deixam de listá-lo, e não é possível recuperá-lo. O que o agente registrou permanece neste computador."
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Ele é excluído: os chats de {} e o histórico de sessões deixam de listá-lo, e não é possível recuperá-lo. O que o agente registrou permanece neste computador.",
+  "+1 more ask": "Mais 1 solicitação",
+  "+{} more asks": "Mais {} solicitações",
+  "1 item it flagged for you": "1 item que marcou para você",
+  "1 thing needs you": "1 assunto para você",
+  "Waiting for your answer": "Aguardando sua resposta",
+  "Wants your approval": "Solicita sua aprovação",
+  "Your chat with {}": "Seu chat com {}",
+  "{} items it flagged for you": "{} itens que marcou para você",
+  "{} things need you": "{} assuntos para você"
 }

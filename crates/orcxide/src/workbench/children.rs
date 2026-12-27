@@ -40,6 +40,10 @@ pub(super) struct Child {
 }
 
 impl Child {
+    pub(super) fn title(&self) -> &str {
+        &self.title
+    }
+
     fn of(worker: &Started) -> Self {
         Self {
             title: format!("{}: {}", worker.agent, worker.title),

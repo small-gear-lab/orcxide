@@ -4409,5 +4409,14 @@
   "Workspace board settings": "工作区板设置",
   "Zinc": "锌灰",
   "A group room’s chat can’t be deleted": "群组聊天室的聊天无法删除",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "将被删除：{} 的聊天列表和会话历史中不再显示它，且无法恢复。智能体记录的内容仍保留在此电脑上。"
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "将被删除：{} 的聊天列表和会话历史中不再显示它，且无法恢复。智能体记录的内容仍保留在此电脑上。",
+  "+1 more ask": "+1 个请求",
+  "+{} more asks": "还有 {} 个请求",
+  "1 item it flagged for you": "它为你标记了 1 个事项",
+  "1 thing needs you": "1 件事需要你",
+  "Waiting for your answer": "等待你的回答",
+  "Wants your approval": "需要你批准",
+  "Your chat with {}": "你与 {} 的聊天",
+  "{} items it flagged for you": "它为你标记了 {} 个事项",
+  "{} things need you": "{} 件事需要你"
 }

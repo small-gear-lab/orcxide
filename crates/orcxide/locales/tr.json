@@ -4409,5 +4409,14 @@
   "Workspace board settings": "Çalışma alanı panosu ayarları",
   "Zinc": "Çinko Grisi",
   "A group room’s chat can’t be deleted": "Grup odasının sohbeti silinemez",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Silinir: {} botunun sohbetleri ve oturum geçmişi artık onu listelemez ve geri getirilemez. Ajanın kaydettikleri bu bilgisayarda kalır."
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Silinir: {} botunun sohbetleri ve oturum geçmişi artık onu listelemez ve geri getirilemez. Ajanın kaydettikleri bu bilgisayarda kalır.",
+  "+1 more ask": "+1 istek daha",
+  "+{} more asks": "+{} istek daha",
+  "1 item it flagged for you": "Sizin için işaretlediği 1 öğe",
+  "1 thing needs you": "1 konu sizi bekliyor",
+  "Waiting for your answer": "Yanıtınızı bekliyor",
+  "Wants your approval": "Onayınızı istiyor",
+  "Your chat with {}": "{} ile sohbetiniz",
+  "{} items it flagged for you": "Sizin için işaretlediği {} öğe",
+  "{} things need you": "Sizi bekleyen {} konu"
 }

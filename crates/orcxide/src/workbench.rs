@@ -71,6 +71,7 @@ mod bot_row;
 mod bot_section;
 mod bot_select;
 mod bot_tree;
+mod rest_card;
 pub use bot_tree::Work;
 mod bot_settings;
 mod bot_share;

@@ -4409,5 +4409,14 @@
   "Workspace board settings": "Настройки доски рабочих пространств",
   "Zinc": "Цинковый",
   "A group room’s chat can’t be deleted": "Чат групповой комнаты нельзя удалить",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Чат удаляется: он больше не показывается в чатах бота {} и в истории сессий, и вернуть его нельзя. Записи агента остаются на этом компьютере."
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Чат удаляется: он больше не показывается в чатах бота {} и в истории сессий, и вернуть его нельзя. Записи агента остаются на этом компьютере.",
+  "+1 more ask": "Ещё 1 запрос",
+  "+{} more asks": "Ещё {} запроса",
+  "1 item it flagged for you": "1 элемент, отмеченный для вас",
+  "1 thing needs you": "Ждёт вас: 1",
+  "Waiting for your answer": "Ожидает вашего ответа",
+  "Wants your approval": "Ждёт вашего одобрения",
+  "Your chat with {}": "Ваш чат с {}",
+  "{} items it flagged for you": "{} элемента, отмеченных для вас",
+  "{} things need you": "Ждут вас: {}"
 }

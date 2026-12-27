@@ -4409,5 +4409,14 @@
   "Workspace board settings": "工作區看板設定",
   "Zinc": "鋅灰",
   "A group room’s chat can’t be deleted": "無法刪除群組聊天室的聊天",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "將被刪除：{} 的聊天清單和工作階段歷史記錄中不再顯示它，且無法復原。代理程式記錄的內容仍保留在此電腦上。"
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "將被刪除：{} 的聊天清單和工作階段歷史記錄中不再顯示它，且無法復原。代理程式記錄的內容仍保留在此電腦上。",
+  "+1 more ask": "另有 1 個請求",
+  "+{} more asks": "另有 {} 個請求",
+  "1 item it flagged for you": "為你標記的 1 個項目",
+  "1 thing needs you": "1 件事需要你",
+  "Waiting for your answer": "正在等待你的回答",
+  "Wants your approval": "需要你的核准",
+  "Your chat with {}": "你與 {} 的對話",
+  "{} items it flagged for you": "為你標記的 {} 個項目",
+  "{} things need you": "{} 件事需要你"
 }

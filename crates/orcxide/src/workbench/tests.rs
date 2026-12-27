@@ -13214,3 +13214,63 @@ fn a_tool_that_wants_a_sign_in_is_signed_in_to_and_out(cx: &mut TestAppContext) 
     assert_eq!(state.lock().expect("app").revoked, ["r1", "a1"]);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn resting_on_the_row_of_a_bot_shows_its_card_with_what_needs_the_owner(cx: &mut TestAppContext) {
+    use orcxide_core::{ItemChange, ItemStatus};
+    let (view, cx, root) = two_bots("bot-hover", cx);
+    let items = orcxide_core::Bots::new(root.join("bots")).items();
+    let change = ItemChange {
+        title: Some("Ship it".to_owned()),
+        status: Some(ItemStatus::NeedsYou),
+        ..ItemChange::default()
+    };
+    items.add("scout", change, None, 1).expect("added");
+    cx.update(|window, cx| view.update(cx, |this, cx| this.follow_items(window, cx)));
+    cx.run_until_parked();
+
+    let wait = |cx: &mut VisualTestContext, millis| {
+        cx.executor().advance_clock(Duration::from_millis(millis));
+        cx.run_until_parked();
+    };
+    let away = gpui_kit::point(gpui_kit::px(900.), gpui_kit::px(600.));
+    let leave = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_move(away, None, gpui_kit::Modifiers::default());
+        wait(cx, 1000);
+    };
+    hover("bot-0", cx);
+    wait(cx, 300);
+    assert!(cx.debug_bounds("bot-card").is_none(), "not at once");
+    wait(cx, 300);
+    let card = cx.debug_bounds("bot-card").expect("the card");
+    let row = cx.debug_bounds("bot-0").expect("the row");
+    assert!(card.origin.x >= row.right(), "beside the row");
+    assert!(cx.debug_bounds("card-review-1").is_some());
+    assert!(cx.debug_bounds("card-items-1").is_some());
+    leave(cx);
+    assert!(cx.debug_bounds("bot-card").is_none());
+
+    // A press puts it away until the pointer comes again.
+    hover("bot-0", cx);
+    wait(cx, 600);
+    let at = cx.debug_bounds("bot-0").expect("the row").center();
+    cx.simulate_mouse_down(
+        at,
+        gpui_kit::MouseButton::Right,
+        gpui_kit::Modifiers::default(),
+    );
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("bot-card").is_none());
+    cx.simulate_keystrokes("escape");
+    leave(cx);
+
+    // Review opens the bot with its Home at the side.
+    hover("bot-0", cx);
+    wait(cx, 600);
+    press("card-review-1", cx);
+    assert_eq!(active_path(&view, cx), Some(root.join("bots/scout")));
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.side, Some(super::side::Side::BotHome));
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -3114,6 +3114,12 @@ has unsaved changes.
   automation that runs next, else the first paragraph of its soul. Orca says "Waiting for … · until …" of its
   one-shot waits; orcxide has none, so the same words name the automation that runs next.
 - The place a turn is in (a thread, a group) is not named: orcxide's bots have no chat services.
+- The card of a row is Orca's: it opens beside the row once the pointer rests on it for 550 ms (120 ms right after
+  another), stays while the pointer goes to it, and a press puts it away. It says who the bot is, what it does, its
+  line whole after its age, and what needs the owner: at most three asks by name, a count of the others, the number of
+  items it flagged, and "Review". The host is always this computer. A usage limit is left to the mark on the row, as in
+  Orca.
+- A row counts each chat of the bot that waits, not only one.
 - The faces on a folded section are at most six and a count; Orca pages through all of them.
 
 ## Bots: several at once and the filters of the list (#653)

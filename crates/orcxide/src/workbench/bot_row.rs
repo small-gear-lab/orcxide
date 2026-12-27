@@ -6,6 +6,9 @@
 //   src/renderer/src/components/bots/BotUsageLimitMark.tsx
 //   src/renderer/src/components/bots/BotHoverDetails.tsx
 //   src/renderer/src/components/bots/BotCollapsedPreview.tsx
+// and, at commit 544803b9c, the card of a row:
+//   src/renderer/src/components/bots/sidebar/rows/BotHoverDetails.tsx
+//   src/renderer/src/components/bots/needs-you/BotHoverNeedsYou.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What the row of a bot says of it: what needs the owner, else what it does or did last, else what it waits for.
@@ -14,16 +17,17 @@ use std::collections::HashMap;
 use std::time::UNIX_EPOCH;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::hover_card::HoverCard;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bot, soul_description};
+use orcxide_core::{Bot, HomeChat, soul_description};
 
+use super::past::time_ago;
+use super::rest_card::RestCard;
+use super::side::Side;
 use super::sidebar::{avatar, avatar_of};
 use super::{Workbench, age, now};
 use crate::i18n::{tr, trf};
@@ -36,6 +40,8 @@ pub(super) struct Facts {
     pub(super) paused: bool,
     /// The question or the request of one of its own chats that waits for the owner.
     pub(super) asks: Option<String>,
+    /// How many of its chats wait besides that one.
+    pub(super) more_asks: usize,
     /// The items and workers that wait for the owner.
     pub(super) need_you: usize,
     /// What one of its chats does, while it works.
@@ -99,7 +105,7 @@ impl Facts {
         if self.paused {
             return 0;
         }
-        self.need_you + usize::from(self.asks.is_some())
+        self.need_you + self.more_asks + usize::from(self.asks.is_some())
     }
 
     /// Where it stands among the faces of a folded section: the lower, the sooner.
@@ -131,6 +137,12 @@ fn clock(at: i64, now: i64) -> String {
         "%b %-d %R"
     };
     at_time.strftime(format).to_string()
+}
+
+/// A tooltip that says `text`.
+fn tip(text: String) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = SharedString::from(text);
+    move |window, cx| Tooltip::new(text.clone()).build(window, cx)
 }
 
 impl Workbench {
@@ -176,6 +188,7 @@ impl Workbench {
             match tab.status {
                 Some(Status::Waiting) => {
                     let asked = said.as_ref().and_then(Said::body);
+                    facts.more_asks += usize::from(facts.asks.is_some());
                     facts.asks = Some(asked.unwrap_or_else(|| tr("Needs you").to_owned()));
                 }
                 Some(Status::Working) => {
@@ -383,10 +396,9 @@ impl Workbench {
         })
     }
 
-    /// `row`, with the card that shows over it: who the bot is, what it does, and what needs the owner.
+    /// `row`, with the card beside it: who the bot is, what it does, and what needs the owner.
     pub(super) fn bot_card(
         &self,
-        number: usize,
         bot: &Bot,
         row: impl IntoElement + 'static,
         cx: &Context<Self>,
@@ -396,99 +408,301 @@ impl Workbench {
         if renaming.is_some_and(|renaming| renaming.folder == bot.folder) {
             return row.into_any_element();
         }
-        let facts = self.facts_for(&bot.folder);
-        let now = now().cast_signed();
-        let limit = facts.limit.filter(|l| l.0 > now);
-        let state = match (facts.line(now), limit) {
-            (Some((Kind::Paused | Kind::NeedsYou | Kind::Working, text)), _) => text,
-            (_, Some((at, goes_on))) => {
-                let template = if goes_on {
-                    "Usage limit reached · Resumes {}"
-                } else {
-                    "Usage limit reached · Resets {}"
-                };
-                trf(template, &[&clock(at, now)])
-            }
-            (Some((Kind::Wait, text)), _) => text,
-            _ => tr("Idle").to_owned(),
+        let id = SharedString::from(format!("bot-card-{}", bot.folder));
+        RestCard::new(id, row, Self::bot_hover_of(&bot.folder, cx)).into_any_element()
+    }
+
+    /// What builds the card of the bot in `folder` while it shows.
+    fn bot_hover_of(
+        folder: &str,
+        cx: &Context<Self>,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyElement + 'static {
+        let (workbench, folder) = (cx.weak_entity(), folder.to_owned());
+        move |_, cx| {
+            let card = workbench.update(cx, |this, cx| this.bot_hover(&folder, cx));
+            card.unwrap_or_else(|_| Empty.into_any_element())
+        }
+    }
+
+    /// The card of a bot.
+    fn bot_hover(&self, folder: &str, cx: &Context<Self>) -> AnyElement {
+        let Some(bot) = self.bots.list.iter().find(|bot| bot.folder == folder) else {
+            return Empty.into_any_element();
         };
-        let latest = facts.said.as_ref().map(|(text, at)| {
-            let since = u64::try_from(now - at).unwrap_or_default();
-            format!("{} · {text}", age(since))
+        let facts = self.facts_for(folder);
+        let now = now().cast_signed();
+        let theme = cx.theme();
+        let line = facts.line(now).and_then(|(kind, text)| match kind {
+            Kind::Paused | Kind::Purpose => None,
+            Kind::Said => {
+                let at = facts.said.as_ref().map_or(now, |(_, at)| *at);
+                let ago = time_ago(u64::try_from(at).unwrap_or_default(), now.cast_unsigned());
+                Some(format!("{ago} · {text}"))
+            }
+            _ => Some(text),
         });
-        let needs: Vec<String> = self
-            .bots
-            .items
-            .iter()
-            .filter(|item| {
-                item.bot == bot.folder
-                    && item.status == orcxide_core::ItemStatus::NeedsYou
-                    && !item.snoozed(now)
-            })
-            .map(|item| item.title.clone())
-            .collect();
-        let bot = bot.clone();
+        let away = self.elsewhere(&bot.home, cx).is_some();
+        let open_home = if away {
+            tr("Show Window").to_owned()
+        } else {
+            trf("Open {}’s Home", &[&bot.name])
+        };
+        let home = bot.folder.clone();
         let workbench = cx.weak_entity();
-        HoverCard::new(("bot-card", number))
-            .trigger_style(StyleRefinement::default().w_full().flex_none())
-            .trigger(row)
-            .content(move |_, _, cx| {
-                let muted = cx.theme().muted_foreground;
-                let (folder, workbench) = (bot.folder.clone(), workbench.clone());
+        let open = move |window: &mut Window, cx: &mut App| {
+            let _ = workbench.update(cx, |this, cx| this.open_bots_home(&home, window, cx));
+        };
+        let reviewed = open.clone();
+        div()
+            .debug_selector(|| "bot-card".to_owned())
+            .flex()
+            .flex_col()
+            .child(
+                self.card_header(bot, &facts, cx).child(
+                    Button::new("open-home")
+                        .debug_selector(|| "card-home".to_owned())
+                        .icon(IconName::House)
+                        .ghost()
+                        .xsmall()
+                        .tooltip(open_home)
+                        .on_click(move |_, window, cx| open(window, cx)),
+                ),
+            )
+            .children(line.map(|line| {
                 div()
-                    .debug_selector(|| "bot-card".to_owned())
+                    .mt_2p5()
+                    .pt_2()
+                    .border_t_1()
+                    .border_color(theme.border)
+                    .line_clamp(3)
+                    .child(line)
+            }))
+            .children((!facts.paused && !away).then(|| self.card_needs(bot, reviewed, cx)))
+            .into_any_element()
+    }
+
+    /// The picture, the name and the state of a bot, at the head of its card.
+    fn card_header(&self, bot: &Bot, facts: &Facts, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let description = std::fs::read_to_string(bot.home.join("SOUL.md"))
+            .ok()
+            .and_then(|soul| soul_description(&soul));
+        let name_tip = description.map_or_else(
+            || bot.name.clone(),
+            |description| format!("{}\n{description}", bot.name),
+        );
+        let (state_icon, state) = self.card_state(bot, facts, cx);
+        let host = Icon::new(IconName::Laptop).size_3().text_color(muted);
+        div()
+            .flex()
+            .items_start()
+            .gap_2p5()
+            .child(avatar_of(bot, px(40.)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
                     .flex_col()
-                    .gap_2()
-                    .w(px(280.))
+                    .gap_1()
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap_2()
-                            .child(avatar(&bot))
+                            .gap_1p5()
                             .child(
                                 div()
+                                    .id("card-host")
+                                    .flex_none()
+                                    .child(host)
+                                    .tooltip(tip(tr("This computer").to_owned())),
+                            )
+                            .child(
+                                div()
+                                    .id("card-name")
                                     .min_w_0()
-                                    .child(
-                                        div()
-                                            .truncate()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(bot.name.clone()),
-                                    )
-                                    .child(div().text_xs().text_color(muted).child(state.clone())),
+                                    .truncate()
+                                    .text_size(px(13.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(bot.name.clone())
+                                    .tooltip(tip(name_tip)),
                             ),
                     )
-                    .children(
-                        latest
-                            .clone()
-                            .map(|latest| div().text_xs().line_clamp(3).child(latest)),
-                    )
-                    .when(!needs.is_empty(), |card| {
-                        card.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .text_xs()
-                                .child(div().text_color(muted).child(tr("Needs you")))
-                                .children(
-                                    needs
-                                        .iter()
-                                        .map(|title| div().truncate().child(title.clone())),
-                                ),
-                        )
-                    })
                     .child(
-                        Button::new("open-home")
-                            .xsmall()
-                            .label(trf("Open {}’s Home", &[&bot.name]))
-                            .on_click(move |_, window, cx| {
-                                let _ = workbench
-                                    .update(cx, |this, cx| this.open_bot(&folder, window, cx));
-                            }),
+                        div()
+                            .id("card-state")
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .text_color(muted)
+                            .child(state_icon.flex_none())
+                            .child(div().min_w_0().truncate().child(state.clone()))
+                            .tooltip(tip(state)),
+                    ),
+            )
+    }
+
+    /// The mark and the words of what a bot is doing.
+    fn card_state(&self, bot: &Bot, facts: &Facts, cx: &App) -> (Icon, String) {
+        let muted = cx.theme().muted_foreground;
+        let small = |icon: IconName| Icon::new(icon).size_3().text_color(muted);
+        let status = self.agent_status(&bot.home);
+        if facts.paused {
+            (small(IconName::Pause), tr("Paused").to_owned())
+        } else if facts.asks.is_some() || status == Some(Status::Waiting) {
+            let icon = crate::look::status_icon(Status::Waiting, cx).size_3();
+            (icon, tr("Needs permission").to_owned())
+        } else if facts.replying.is_some() || status == Some(Status::Working) {
+            let icon = crate::look::status_icon(Status::Working, cx).size_3();
+            let doing = facts.replying.clone();
+            (icon, doing.unwrap_or_else(|| tr("Working").to_owned()))
+        } else {
+            (small(IconName::Circle).size_2(), tr("Idle").to_owned())
+        }
+    }
+
+    /// Show the workspace of a bot with its Home in the right sidebar.
+    fn open_bots_home(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_bot(folder, window, cx);
+        if self.side != Some(Side::BotHome) {
+            self.toggle_side(Side::BotHome, window, cx);
+        }
+    }
+
+    /// The chats and workers of a bot that wait for the owner, each with whether it asks to approve something.
+    fn asks_of(&self, bot: &Bot, cx: &App) -> Vec<(String, bool)> {
+        let kept = HomeChat::read(&bot.home);
+        let home = kept.as_ref().and_then(|home| home.tab.as_deref());
+        let mut asks = Vec::new();
+        let tabs = self
+            .workspaces
+            .iter()
+            .filter(|w| w.path.as_ref() == Some(&bot.home))
+            .flat_map(|w| w.tabs.iter().enumerate());
+        for (at, tab) in tabs {
+            if tab.status == Some(Status::Waiting) {
+                let file = tab.status_file.as_deref();
+                let approval = matches!(file.and_then(Said::read), Some(Said::Tool { .. }));
+                let title = if file.is_some() && file == home {
+                    trf("Your chat with {}", &[&bot.name])
+                } else {
+                    self.tab_title(tab, at, cx)
+                };
+                asks.push((title, approval));
+            }
+            for child in self.sidebar.children.get(&tab.id).into_iter().flatten() {
+                if child.status == Status::Waiting {
+                    asks.push((child.title().to_owned(), false));
+                }
+            }
+        }
+        asks
+    }
+
+    /// What needs the owner, named in a line each, and the way to it. Nothing while nothing does.
+    fn card_needs(
+        &self,
+        bot: &Bot,
+        review: impl Fn(&mut Window, &mut App) + 'static,
+        cx: &Context<Self>,
+    ) -> Div {
+        /// Asks listed by name; the rest are counted.
+        const SHOWN: usize = 3;
+        let asks = self.asks_of(bot, cx);
+        let items = self.need_you(&bot.folder);
+        let total = asks.len() + items;
+        if total == 0 {
+            return div();
+        }
+        let theme = cx.theme();
+        let muted = theme.muted_foreground;
+        let glyph =
+            |icon: IconName, color: Hsla| Icon::new(icon).size_3().flex_none().text_color(color);
+        let heading = if total == 1 {
+            tr("1 thing needs you").to_owned()
+        } else {
+            trf("{} things need you", &[&total.to_string()])
+        };
+        let more = asks.len().saturating_sub(SHOWN);
+        let rows = asks.into_iter().take(SHOWN).map(|(title, approval)| {
+            let (icon, detail) = if approval {
+                (IconName::Shield, tr("Wants your approval"))
+            } else {
+                (IconName::CircleQuestionMark, tr("Waiting for your answer"))
+            };
+            div()
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .child(glyph(icon, theme.warning))
+                .child(div().min_w_0().truncate().child(title))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(muted)
+                        .child(format!("· {detail}")),
+                )
+        });
+        let more = (more > 0).then(|| {
+            let words = if more == 1 {
+                tr("+1 more ask").to_owned()
+            } else {
+                trf("+{} more asks", &[&more.to_string()])
+            };
+            div().pl(px(18.)).text_color(muted).child(words)
+        });
+        let flagged = (items > 0).then(|| {
+            let words = if items == 1 {
+                tr("1 item it flagged for you").to_owned()
+            } else {
+                trf("{} items it flagged for you", &[&items.to_string()])
+            };
+            div()
+                .debug_selector(move || format!("card-items-{items}"))
+                .flex()
+                .items_center()
+                .gap_1p5()
+                .child(glyph(IconName::Inbox, muted))
+                .child(div().min_w_0().truncate().child(words))
+        });
+        div()
+            .mt_2p5()
+            .pt_2()
+            .border_t_1()
+            .border_color(theme.border)
+            .flex()
+            .flex_col()
+            .gap_1p5()
+            .child(
+                div()
+                    .id("card-review")
+                    .debug_selector(move || format!("card-review-{total}"))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .px_1()
+                    .py_0p5()
+                    .rounded_sm()
+                    .cursor_pointer()
+                    .hover(|it| it.bg(theme.accent))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(div().flex_1().min_w_0().truncate().child(heading))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_0p5()
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(muted)
+                            .child(tr("Review"))
+                            .child(glyph(IconName::ArrowRight, muted)),
                     )
-            })
-            .into_any_element()
+                    .on_click(move |_, window, cx| review(window, cx)),
+            )
+            .children(rows)
+            .children(more)
+            .children(flagged)
     }
 
     /// The faces of the bots on the heading of a folded section: what needs the owner first, each opening its bot.

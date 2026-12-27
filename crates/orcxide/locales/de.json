@@ -4409,5 +4409,14 @@
   "Workspace board settings": "Einstellungen der Arbeitsbereichsübersicht",
   "Zinc": "Zinkgrau",
   "A group room’s chat can’t be deleted": "Der Chat eines Gruppenraums kann nicht gelöscht werden",
-  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Er wird gelöscht: Die Chats von {} und der Sitzungsverlauf führen ihn nicht mehr auf, und er lässt sich nicht zurückholen. Die Aufzeichnungen des Agenten bleiben auf diesem Computer."
+  "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "Er wird gelöscht: Die Chats von {} und der Sitzungsverlauf führen ihn nicht mehr auf, und er lässt sich nicht zurückholen. Die Aufzeichnungen des Agenten bleiben auf diesem Computer.",
+  "+1 more ask": "+1 weitere Anfrage",
+  "+{} more asks": "+{} weitere Anfragen",
+  "1 item it flagged for you": "1 Element für dich markiert",
+  "1 thing needs you": "1 Punkt braucht dich",
+  "Waiting for your answer": "Wartet auf Antwort",
+  "Wants your approval": "Wartet auf Genehmigung",
+  "Your chat with {}": "Dein Chat mit {}",
+  "{} items it flagged for you": "{} Elemente für dich markiert",
+  "{} things need you": "{} Punkte brauchen dich"
 }
