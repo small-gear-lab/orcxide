@@ -4759,5 +4759,14 @@
   "Imported {} {} cookie from {}": "{} cookie de {} importado do {}",
   "Imported {} {} cookies from {}": "{} cookies de {} importados do {}",
   "Suggest importing logins on sign-in pages": "Sugerir importar logins em páginas de login",
-  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "Nas páginas de login, oferece a importação de cookies mais recentes desse site a partir de outro navegador local."
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "Nas páginas de login, oferece a importação de cookies mais recentes desse site a partir de outro navegador local.",
+  "Repos": "Repos",
+  "Member base branches ({})": "Branches base dos membros ({})",
+  "{} overridden": "{} sobrescrita(s)",
+  "Include {}": "Incluir {}",
+  "Base branch for {}": "Branch base para {}",
+  "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Exclui do disco todos os worktrees deste espaço de trabalho, incluindo arquivos ignorados. Os repositórios originais e as pastas vinculadas são mantidos.",
+  "Commit or stash changes in each repository before deleting.": "Faça commit ou stash das alterações em cada repositório antes de excluir.",
+  "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "O orcxide não conseguiu verificar todos os repositórios. Restaure os checkouts ausentes em seus caminhos originais e tente novamente.",
+  "Project defaults": "Padrões do projeto"
 }

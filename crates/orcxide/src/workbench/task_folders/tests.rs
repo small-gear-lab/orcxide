@@ -1,0 +1,186 @@
+//! Task folders in the window, against real repositories made for each test.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use gpui_kit::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
+use orcxide_core::{Places, ProjectMember, Projects, Removal, RepositorySettings};
+use orcxide_terminal::SpawnOptions;
+
+use super::super::tests::click_selector;
+use super::super::{FontConfig, Workbench};
+use crate::backend::Backend;
+
+fn git(directory: &Path, arguments: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(arguments)
+        .current_dir(directory)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .status()
+        .expect("git");
+    assert!(status.success(), "git {arguments:?}");
+}
+
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A window on a project `web` with `api` as its second repository.
+fn window<'a>(
+    name: &str,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Workbench>, &'a mut VisualTestContext, Scratch) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        super::super::bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    for repository in ["web", "api"] {
+        let directory = root.join(repository);
+        fs::create_dir(&directory).expect("directory");
+        git(&directory, &["init", "-q", "-b", "main"]);
+        git(
+            &directory,
+            &["commit", "-q", "--allow-empty", "-m", "first"],
+        );
+    }
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&root.join("web")).expect("add");
+    let settings = RepositorySettings {
+        members: vec![ProjectMember {
+            path: root.join("api"),
+            ..ProjectMember::default()
+        }],
+        ..RepositorySettings::default()
+    };
+    projects
+        .configure(&root.join("web"), "", settings)
+        .expect("members");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    (view, cx, Scratch(root))
+}
+
+fn create(view: &Entity<Workbench>, cx: &mut VisualTestContext, repository: &Path) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.to_path_buf(), "work".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn all_of_a_task_folder_is_looked_at_before_it_is_removed(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-removal", cx);
+    let repository = scratch.0.join("web");
+    create(&view, cx, &repository);
+    let root = scratch.0.join("workspaces/web/work");
+    let workspace = root.join("web");
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.start_directory(&workspace), root);
+    });
+    fs::write(root.join("api/draft"), "x").expect("write");
+    // Even when the question of a workspace was turned off.
+    view.update(cx, |workbench, _| {
+        workbench.set_confirmations(crate::config::ConfirmationsConfig {
+            workspaces: false,
+            ..Default::default()
+        });
+    });
+    let ask = |cx: &mut VisualTestContext, force: bool| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let how = Removal {
+                    force,
+                    ..Removal::default()
+                };
+                workbench.ask_removal(repository.clone(), workspace.clone(), how, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        cx.read_entity(&view, |workbench, _| workbench.asked())
+            .expect("asked")
+    };
+    let said = ask(cx, false);
+    assert!(said.contains("api\n") && said.contains("draft"), "{said}");
+    assert!(
+        said.contains("Commit or stash changes in each repository before deleting."),
+        "{said}"
+    );
+    assert!(cx.debug_bounds("remove").is_none());
+    cx.simulate_keystrokes("escape");
+    assert!(root.join("api/draft").exists());
+    // Forced after a refusal, what is lost is still named.
+    assert!(ask(cx, true).contains("draft"));
+    click_selector("remove", cx);
+    cx.run_until_parked();
+    assert!(!root.exists() && repository.exists());
+}
+
+#[gpui_kit::test]
+fn a_new_workspace_can_leave_repositories_out(cx: &mut TestAppContext) {
+    let (view, cx, scratch) = window("task-dialog", cx);
+    let repository = scratch.0.join("web");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_worktree(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let wanted = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            let wanted = workbench.wanted_workspace("work", cx);
+            wanted.expect("a dialog").expect("asked for")
+        })
+    };
+    assert_eq!(wanted(cx).members, None);
+    click_selector("members", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let at = cx.debug_bounds("member-api").expect("shown");
+    cx.simulate_click(
+        point(at.origin.x + px(8.), at.center().y),
+        Modifiers::default(),
+    );
+    cx.run_until_parked();
+    assert_eq!(wanted(cx).members, Some(vec![repository]));
+}

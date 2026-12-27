@@ -4759,5 +4759,14 @@
   "Imported {} {} cookie from {}": "Импортировано файлов cookie {2} из {3}: {1}",
   "Imported {} {} cookies from {}": "Импортировано файлов cookie {2} из {3}: {1}",
   "Suggest importing logins on sign-in pages": "Предлагать импорт входа на страницах входа",
-  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "На страницах входа предлагать импорт более новых файлов cookie этого сайта из другого браузера на этом компьютере."
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "На страницах входа предлагать импорт более новых файлов cookie этого сайта из другого браузера на этом компьютере.",
+  "Repos": "Репозитории",
+  "Member base branches ({})": "Базовые ветки компонентов ({})",
+  "{} overridden": "Переопределено: {}",
+  "Include {}": "Включить {}",
+  "Base branch for {}": "Базовая ветка для {}",
+  "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "Удаляет с диска все worktree в этом рабочем пространстве, включая игнорируемые файлы. Исходные репозитории и связанные папки сохраняются.",
+  "Commit or stash changes in each repository before deleting.": "Закоммитьте или спрячьте изменения в каждом репозитории перед удалением.",
+  "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide не удалось проверить все репозитории. Восстановите отсутствующие копии по исходным путям и повторите попытку.",
+  "Project defaults": "По умолчанию для проекта"
 }

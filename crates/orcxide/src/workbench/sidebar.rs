@@ -862,6 +862,7 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
+        let made = path.clone();
         // Without a choice the policy of the project decides, and one that asks has the question below.
         let setup = setup.or_else(|| usual(self.setup_policy(&repository)));
         self.with_hooks(
@@ -899,6 +900,10 @@ impl Workbench {
                 }
                 if let Some(agent) = agent {
                     this.start_agent(agent, window, cx);
+                }
+                // What could not be done when its task folder was made.
+                if let Some(warning) = this.task_folder(&made).and_then(|f| f.warning.clone()) {
+                    this.sidebar.problem = Some(warning.into());
                 }
             },
         );

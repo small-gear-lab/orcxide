@@ -34,6 +34,11 @@ impl Workbench {
             self.ask_parent_removal(repository, path, how, window, cx);
             return;
         }
+        // Every checkout of a task folder is looked at, and this question cannot be turned off.
+        if let Some(folder) = self.task_folder(&path).cloned() {
+            self.ask_task_removal(repository, path, folder, how, window, cx);
+            return;
+        }
         // Nothing that only the window holds goes unasked.
         let unsaved = self.unsaved_files(cx);
         let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));
@@ -133,14 +138,15 @@ impl Workbench {
             .into_iter()
             .map(|(_, roots)| roots)
             .collect();
-        // A worktree inside this one stays, and its chats with it.
+        // A worktree inside this one stays, and its chats with it. The checkout in a task folder goes with its root.
         let others: Vec<PathBuf> = self
             .sidebar
             .projects
             .iter()
             .flat_map(|p| p.worktrees.iter().map(|w| w.path.clone()))
+            .filter(|other| other != path)
             .collect();
-        let path = path.to_path_buf();
+        let path = self.start_directory(path);
         cx.background_spawn(async move { chats_within(&roots, &path, &others) })
     }
 
@@ -238,8 +244,9 @@ impl Workbench {
                 &[&notes.to_string()],
             )));
         }
+        let root = self.start_directory(path);
         for file in unsaved {
-            if file.starts_with(path) {
+            if file.starts_with(&root) {
                 lines.push(Line::Warning(trf(
                     "Unsaved changes of {} will be lost",
                     &[&file_name(&file)],

@@ -4759,5 +4759,14 @@
   "Imported {} {} cookie from {}": "已從 {3} 匯入 {1} 個 {2} Cookie",
   "Imported {} {} cookies from {}": "已從 {3} 匯入 {1} 個 {2} Cookie",
   "Suggest importing logins on sign-in pages": "在登入頁面上建議匯入登入資訊",
-  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登入頁面上，建議從其他本機瀏覽器匯入該網站較新的 Cookie。"
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登入頁面上，建議從其他本機瀏覽器匯入該網站較新的 Cookie。",
+  "Repos": "存放庫",
+  "Member base branches ({})": "成員基礎分支（{}）",
+  "{} overridden": "已覆寫 {} 個",
+  "Include {}": "納入 {}",
+  "Base branch for {}": "{} 的基礎分支",
+  "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "從磁碟刪除此工作區中的所有工作樹（包含略過的檔案）。原始存放庫與連結的資料夾將保留。",
+  "Commit or stash changes in each repository before deleting.": "刪除前請先提交或儲藏每個存放庫中的變更。",
+  "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide 無法檢查每個存放庫。請將缺少的檢出還原到原始路徑後重試。",
+  "Project defaults": "專案預設值"
 }

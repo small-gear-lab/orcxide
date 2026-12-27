@@ -4759,5 +4759,14 @@
   "Imported {} {} cookie from {}": "已从 {3} 导入 {1} 个 {2} Cookie",
   "Imported {} {} cookies from {}": "已从 {3} 导入 {1} 个 {2} Cookie",
   "Suggest importing logins on sign-in pages": "在登录页面上建议导入登录信息",
-  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登录页面上，提示从本机其他浏览器导入该网站更新的 Cookie。"
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "在登录页面上，提示从本机其他浏览器导入该网站更新的 Cookie。",
+  "Repos": "仓库",
+  "Member base branches ({})": "成员基准分支（{}）",
+  "{} overridden": "已覆盖 {} 项",
+  "Include {}": "包含 {}",
+  "Base branch for {}": "{} 的基准分支",
+  "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "从磁盘删除此工作区中的所有 worktree（包括被忽略的文件）。原始仓库和关联文件夹将保留。",
+  "Commit or stash changes in each repository before deleting.": "删除前请先提交或储藏（stash）每个仓库中的更改。",
+  "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide 无法检查每个仓库。请将缺失的检出恢复到原始路径后重试。",
+  "Project defaults": "项目默认"
 }

@@ -275,6 +275,7 @@ impl Workbench {
                     .map(|work| Self::branch_choice(work, cx)),
             )
             .children(completion_list(field, cx))
+            .children(Self::member_section(field, cx))
             .children(agents.map(|agents| self.anchored_agents(&field.question, agents)))
             .children(self.preset_choice(field, cx))
             .children(Self::setup_section(field, cx))

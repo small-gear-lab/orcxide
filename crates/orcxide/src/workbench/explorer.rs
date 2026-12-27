@@ -230,10 +230,9 @@ impl Workbench {
 
     /// Read the files of the workspace; nothing when it is of no directory.
     pub(super) fn open_files(&mut self, window: &Window, cx: &Context<Self>) -> bool {
-        let root = self
-            .workspace()
-            .path
-            .clone()
+        let path = self.workspace().path.as_deref();
+        let root = path
+            .map(|path| self.start_directory(path))
             .or_else(|| self.active_view()?.read(cx).working_directory());
         let Some(root) = root else {
             return false;

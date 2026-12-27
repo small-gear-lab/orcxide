@@ -13,6 +13,7 @@ use super::Workbench;
 use super::settings::switch;
 use super::setup_choice::SetupChoice;
 use super::sidebar::wanted;
+use super::task_folders::MemberChoice;
 use crate::emoji::has_emoji;
 use crate::i18n::{tr, trf};
 
@@ -48,6 +49,8 @@ pub(super) struct Work {
     pub(super) setup: Option<SetupChoice>,
     /// What an empty base stands for.
     base: String,
+    /// The repositories of a project that has several.
+    pub(super) members: MemberChoice,
     _events: [Subscription; 3],
 }
 
@@ -199,11 +202,14 @@ impl Workbench {
             );
         let prompt_events = Self::watch_lines(&prompt, window, cx);
         let note_events = Self::watch_lines(&note, window, cx);
+        let project = self.project_at(&repository).map(|p| p.repository.clone());
+        let members = MemberChoice::new(project.as_ref(), window, cx);
         let Some(field) = &mut self.sidebar.field else {
             return;
         };
         let name = field.input.clone();
         field.work = Some(Work {
+            members,
             search: super::name_search::NameSearch::default(),
             folder,
             existing: false,
@@ -356,6 +362,10 @@ impl Workbench {
         let taken: Vec<String> = directories
             .filter_map(|w| Some(w.path.file_name()?.to_string_lossy().into_owned()))
             .chain(work.branches.iter().map(|b| b.name.clone()))
+            .chain(self.sidebar.projects.iter().flat_map(|p| {
+                let roots = p.task_folders.values().map(|folder| &folder.root);
+                roots.filter_map(|root| Some(root.file_name()?.to_string_lossy().into_owned()))
+            }))
             .collect();
         let mut wanted = asked(name, work.existing, branch.trim(), &work.branches, &taken)?;
         // Directories that were typed with the name are asked for in particular.
@@ -368,6 +378,9 @@ impl Workbench {
         if work.setup.as_ref().is_some_and(|setup| setup.run.is_none()) {
             let said = tr("Choose whether to run setup before creating this workspace.");
             return Some(wanted.and_then(|_| Err(said.to_owned())));
+        }
+        if let Ok(wanted) = &mut wanted {
+            work.members.fill(wanted, cx);
         }
         Some(wanted)
     }

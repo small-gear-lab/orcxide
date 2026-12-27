@@ -412,7 +412,8 @@ impl Workbench {
         }
         let over_protocol = crate::acp::is_chat(&launch);
         self.keep_on_host(&mut launch, None);
-        let directory = self.workspace().path.clone();
+        let workspace = self.workspace().path.as_deref();
+        let directory = workspace.map(|path| self.start_directory(path));
         if !resumed {
             self.trust_folder(&launch, directory.as_deref());
         }

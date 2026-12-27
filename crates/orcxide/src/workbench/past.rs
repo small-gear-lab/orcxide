@@ -729,6 +729,8 @@ impl Workbench {
         query: &str,
     ) -> Vec<(Option<&'a str>, &'a Found)> {
         let project = here.and_then(|here| self.project_of(here));
+        // What runs in a task folder starts at its root.
+        let root = here.map(|here| self.start_directory(here));
         past.found
             .iter()
             .flatten()
@@ -743,8 +745,8 @@ impl Workbench {
                     Scope::Workspace => session
                         .directory
                         .as_ref()
-                        .zip(here)
-                        .is_some_and(|(directory, here)| directory.starts_with(here)),
+                        .zip(root.as_deref())
+                        .is_some_and(|(directory, root)| directory.starts_with(root)),
                 };
                 within.then_some((of, found))
             })
@@ -810,8 +812,12 @@ impl Workbench {
             .filter_map(|project| {
                 let holds = project.worktrees.iter();
                 let longest = holds
-                    .filter(|w| directory.starts_with(&w.path))
-                    .map(|w| w.path.as_os_str().len())
+                    .map(|w| {
+                        let folder = project.task_folders.get(&w.path);
+                        folder.map_or(&w.path, |folder| &folder.root)
+                    })
+                    .filter(|root| directory.starts_with(root))
+                    .map(|root| root.as_os_str().len())
                     .max()?;
                 Some((longest, project.repository.name.as_str()))
             })

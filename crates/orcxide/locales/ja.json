@@ -4758,5 +4758,14 @@
   "Imported {} {} cookie from {}": "{3} から {2} の Cookie を {1} 件インポートしました",
   "Imported {} {} cookies from {}": "{3} から {2} の Cookie を {1} 件インポートしました",
   "Suggest importing logins on sign-in pages": "サインインページでログインのインポートを提案",
-  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "ログインページでは、別のローカルブラウザから、そのサイトのより最近保存された Cookie をインポートするよう提案します。"
+  "On sign-in pages, offer to import newer cookies for that site from another local browser.": "ログインページでは、別のローカルブラウザから、そのサイトのより最近保存された Cookie をインポートするよう提案します。",
+  "Repos": "リポジトリ",
+  "Member base branches ({})": "メンバーのベースブランチ（{}）",
+  "{} overridden": "{} 件を上書き",
+  "Include {}": "{} を含める",
+  "Base branch for {}": "{} のベースブランチ",
+  "Deletes all worktrees in this workspace from disk, including ignored files. Original repositories and linked folders are kept.": "このワークスペース内のすべてのワークツリーを、無視されたファイルを含めてディスクから削除します。元のリポジトリとリンクされたフォルダーは保持されます。",
+  "Commit or stash changes in each repository before deleting.": "削除する前に各リポジトリの変更をコミットまたはスタッシュしてください。",
+  "orcxide couldn’t check every repository. Restore missing checkouts to their original paths and try again.": "orcxide はすべてのリポジトリを確認できませんでした。不足しているチェックアウトを元のパスに復元してから再試行してください。",
+  "Project defaults": "プロジェクトのデフォルト"
 }

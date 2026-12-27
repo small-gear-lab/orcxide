@@ -197,6 +197,7 @@ mod stats;
 mod switching;
 mod tab_groups;
 mod tabs;
+mod task_folders;
 mod tasks;
 mod teams;
 #[cfg(test)]
@@ -878,7 +879,10 @@ impl Workbench {
         if options.working_directory.is_none() {
             options.working_directory = beside
                 .and_then(|pane| pane.view.read(cx).working_directory())
-                .or_else(|| self.workspace().path.clone())
+                .or_else(|| {
+                    let path = self.workspace().path.as_deref();
+                    path.map(|path| self.start_directory(path))
+                })
                 .or_else(|| std::env::current_dir().ok());
         }
         let beside = beside.and_then(|pane| pane.session);
