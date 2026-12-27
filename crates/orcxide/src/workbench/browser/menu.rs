@@ -1,13 +1,13 @@
 //! The menu of the toolbar of the browser view.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{Icon, Side, Sizable as _};
 use gpui_kit::*;
 
-use super::Ask;
 use super::context::Wanted;
+use super::{Ask, BrowserHardReload, FindInBrowser, ShowBrowserHistory};
 use crate::browser::display::Scheme;
 use crate::browser::links::web;
 use crate::browser::viewport::{PRESETS, Preset};
@@ -59,25 +59,33 @@ impl Workbench {
                     })
                     .disabled(fixed)
                 };
-                let history = entry(&workbench, tr("History"), Self::show_history);
                 let screens = workbench.clone();
                 let appearance = workbench.clone();
                 let fitted = shown.is_some_and(|shown| shown.fit_width);
+                // Orca marks what is on at the right, and leaves the icons where they are.
                 let menu = menu
-                    .item(entry(&workbench, tr("Find on page"), Self::open_find))
+                    .check_side(Side::Right)
+                    .item(
+                        entry(&workbench, tr("Find on page"), Self::open_find)
+                            .icon(IconName::Search)
+                            .action(Box::new(FindInBrowser)),
+                    )
                     .separator()
                     .label(trf("Zoom {}%", &[&percent.to_string()]))
-                    .item(zoom("Zoom In", Step::In))
+                    .item(zoom("Zoom In", Step::In).icon(IconName::ZoomIn))
                     .item(zoom("Zoom Out", Step::Out))
                     .item(zoom("Reset zoom", Step::Reset))
                     .item(
                         entry(&workbench, tr("Fit to Width"), move |this, window, cx| {
                             this.browse(Ask::FitWidth(!fitted), window, cx);
                         })
+                        .icon(IconName::MoveHorizontal)
                         .checked(fitted)
                         .disabled(shown.is_none()),
                     );
-                let menu = menu.submenu(tr("Viewport Size"), window, cx, move |menu, _, _| {
+                let monitor = Some(Icon::new(IconName::Monitor));
+                let label = tr("Viewport Size");
+                let menu = menu.submenu_with_icon(monitor, label, window, cx, move |menu, _, _| {
                     let choice = |label: &'static str, to: Option<&'static Preset>| {
                         entry(&screens, tr(label), move |this, window, cx| {
                             this.browse(Ask::Viewport(to), window, cx);
@@ -91,9 +99,14 @@ impl Workbench {
                 });
                 // A page without a site has none to keep an appearance for.
                 let menu = if shown.is_none() {
-                    menu.item(PopupMenuItem::new(tr("Appearance")).disabled(true))
+                    menu.item(
+                        PopupMenuItem::new(tr("Appearance"))
+                            .icon(IconName::SunMoon)
+                            .disabled(true),
+                    )
                 } else {
-                    menu.submenu(tr("Appearance"), window, cx, move |menu, _, _| {
+                    let icon = Some(Icon::new(IconName::SunMoon));
+                    menu.submenu_with_icon(icon, tr("Appearance"), window, cx, move |menu, _, _| {
                         let choice = |label: &'static str, to: Option<Scheme>| {
                             entry(&appearance, tr(label), move |this, window, cx| {
                                 this.browse(Ask::Appearance(to), window, cx);
@@ -106,34 +119,50 @@ impl Workbench {
                             .item(choice("Dark", Some(Scheme::Dark)))
                     })
                 };
-                menu.separator()
-                    .item(entry(&workbench, tr("Hard Reload"), |this, window, cx| {
-                        this.browse(Ask::HardReload, window, cx);
-                    }))
-                    .item(entry(
-                        &workbench,
-                        tr("Open browser devtools"),
-                        |this, window, cx| {
-                            this.browse(Ask::Context(Wanted::Inspect), window, cx);
-                        },
-                    ))
-                    .item(
-                        entry(&workbench, tr("Open in default browser"), |this, _, cx| {
-                            this.open_page_outside(cx);
-                        })
-                        .disabled(!outside),
-                    )
-                    .separator()
-                    .item(history)
-                    .item(entry(
-                        &workbench,
-                        tr("Browser Settings…"),
-                        |this, window, cx| {
-                            this.open_settings_at(Section::Browser, window, cx);
-                        },
-                    ))
+                of_the_page(menu, &workbench, outside)
             })
     }
+}
+
+/// The last entries of the menu, about the page as a whole.
+fn of_the_page(menu: PopupMenu, workbench: &WeakEntity<Workbench>, outside: bool) -> PopupMenu {
+    menu.separator()
+        .item(
+            entry(workbench, tr("Hard Reload"), |this, window, cx| {
+                this.browse(Ask::HardReload, window, cx);
+            })
+            .icon(IconName::RotateCcw)
+            .action(Box::new(BrowserHardReload)),
+        )
+        .item(
+            entry(
+                workbench,
+                tr("Open browser devtools"),
+                |this, window, cx| {
+                    this.browse(Ask::Context(Wanted::Inspect), window, cx);
+                },
+            )
+            .icon(IconName::SquareCode),
+        )
+        .item(
+            entry(workbench, tr("Open in default browser"), |this, _, cx| {
+                this.open_page_outside(cx);
+            })
+            .icon(IconName::ExternalLink)
+            .disabled(!outside),
+        )
+        .separator()
+        .item(
+            entry(workbench, tr("History"), Workbench::show_history)
+                .icon(IconName::RotateCcwClock)
+                .action(Box::new(ShowBrowserHistory)),
+        )
+        .item(
+            entry(workbench, tr("Browser Settings…"), |this, window, cx| {
+                this.open_settings_at(Section::Browser, window, cx);
+            })
+            .icon(IconName::Settings),
+        )
 }
 
 #[cfg(test)]
