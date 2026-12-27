@@ -10,7 +10,7 @@ use super::bots::said;
 
 /// The name of a bot while it is typed.
 pub(super) struct Renaming {
-    folder: String,
+    pub(super) folder: String,
     input: Entity<InputState>,
     _events: Subscription,
 }
@@ -75,6 +75,8 @@ impl Workbench {
             div()
                 .id("bot-name-field")
                 .debug_selector(|| "bot-name-field".to_owned())
+                .flex_1()
+                .min_w_0()
                 // A click in the field is not one of the row.
                 .on_click(|_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

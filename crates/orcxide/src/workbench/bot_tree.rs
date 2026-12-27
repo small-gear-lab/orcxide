@@ -48,7 +48,7 @@ pub(super) enum Origin {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct ChatRow {
     origin: Origin,
-    name: String,
+    pub(super) name: String,
     /// Where its terminal reports, which tells its tab from the others.
     tab: Option<PathBuf>,
     status: Option<Status>,
@@ -304,6 +304,8 @@ impl Workbench {
                 .and_then(|id| notes.name(id))
                 .map(str::to_owned);
             let name = named
+                // What its tab was given to be called.
+                .or_else(|| tab.custom_title.clone())
                 .or_else(|| run.map(|(_, name)| name.clone()))
                 .or_else(|| tab.name.clone())
                 .unwrap_or_else(|| tr("New chat").to_owned());

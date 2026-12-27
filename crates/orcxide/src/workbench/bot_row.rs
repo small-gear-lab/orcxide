@@ -390,7 +390,12 @@ impl Workbench {
         bot: &Bot,
         row: impl IntoElement + 'static,
         cx: &Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
+        // The card would lie over the field of its name.
+        let renaming = self.bots.renaming.as_ref();
+        if renaming.is_some_and(|renaming| renaming.folder == bot.folder) {
+            return row.into_any_element();
+        }
         let facts = self.facts_for(&bot.folder);
         let now = now().cast_signed();
         let limit = facts.limit.filter(|l| l.0 > now);
@@ -483,6 +488,7 @@ impl Workbench {
                             }),
                     )
             })
+            .into_any_element()
     }
 
     /// The faces of the bots on the heading of a folded section: what needs the owner first, each opening its bot.

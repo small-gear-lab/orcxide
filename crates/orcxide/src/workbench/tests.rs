@@ -11219,6 +11219,9 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
         view.update(cx, |this, _| {
             this.read_bot_rows();
             assert!(this.under_a_bot(&work));
+            // The chat is listed by the name of its tab.
+            let chats = &this.bots.trees[&scout.folder];
+            assert!(chats.iter().any(|chat| chat.name == "Took over fix-relay"));
         });
     });
 

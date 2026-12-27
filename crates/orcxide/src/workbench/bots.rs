@@ -1019,7 +1019,7 @@ impl Workbench {
                 }
                 Self::bot_menu(&workbench, &menued, menu, window, cx)
             });
-        self.bot_card(number, bot, row, cx).into_any_element()
+        self.bot_card(number, bot, row, cx)
     }
 
     /// Before the first bot: a card to make one, or to turn bots off.
