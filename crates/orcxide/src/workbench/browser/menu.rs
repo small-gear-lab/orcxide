@@ -3,7 +3,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{Icon, Side, Sizable as _};
+use gpui_kit::component::{Disableable as _, Icon, Side, Sizable as _, h_flex};
 use gpui_kit::*;
 
 use super::context::Wanted;
@@ -11,8 +11,8 @@ use super::{Ask, BrowserHardReload, FindInBrowser, ShowBrowserHistory};
 use crate::browser::display::Scheme;
 use crate::browser::links::web;
 use crate::browser::viewport::{PRESETS, Preset};
-use crate::browser::zoom::Step;
-use crate::i18n::{tr, trf};
+use crate::browser::zoom::{self, Step};
+use crate::i18n::tr;
 use crate::workbench::Workbench;
 use crate::workbench::settings::Section;
 
@@ -39,9 +39,6 @@ impl Workbench {
 
     pub(super) fn browser_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
-        let percent = self.browser.zoom_percent();
-        // A page without a host, such as an empty one, has nothing to keep a zoom for.
-        let fixed = !self.browser.place.url.contains("://");
         let screen = self.browser.viewport();
         let shown = self.browser.display;
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
@@ -53,12 +50,6 @@ impl Workbench {
             .xsmall()
             .tooltip(tr("Browser menu"))
             .dropdown_menu(move |menu, window, cx| {
-                let zoom = |label: &'static str, step: Step| {
-                    entry(&workbench, tr(label), move |this, window, cx| {
-                        this.browse(Ask::Zoom(step), window, cx);
-                    })
-                    .disabled(fixed)
-                };
                 let screens = workbench.clone();
                 let appearance = workbench.clone();
                 let fitted = shown.is_some_and(|shown| shown.fit_width);
@@ -71,10 +62,8 @@ impl Workbench {
                             .action(Box::new(FindInBrowser)),
                     )
                     .separator()
-                    .label(trf("Zoom {}%", &[&percent.to_string()]))
-                    .item(zoom("Zoom In", Step::In).icon(IconName::ZoomIn))
-                    .item(zoom("Zoom Out", Step::Out))
-                    .item(zoom("Reset zoom", Step::Reset))
+                    // A page without a site, such as an empty one, has none to keep a zoom for.
+                    .item(zoom_row(workbench.clone(), shown.is_none()))
                     .item(
                         entry(&workbench, tr("Fit to Width"), move |this, window, cx| {
                             this.browse(Ask::FitWidth(!fitted), window, cx);
@@ -122,6 +111,68 @@ impl Workbench {
                 of_the_page(menu, &workbench, outside)
             })
     }
+}
+
+/// Orca's one row of the zoom: out, what it is (a press resets it), in, and reset. It stays open while it is pressed.
+fn zoom_row(workbench: WeakEntity<Workbench>, fixed: bool) -> PopupMenuItem {
+    PopupMenuItem::element(move |_, cx| {
+        let (percent, own) = workbench.upgrade().map_or((100, false), |workbench| {
+            let browser = &workbench.read(cx).browser;
+            (browser.zoom_percent(), browser.own_zoom.is_some())
+        });
+        let button = |id: &'static str, tooltip: &'static str, step: Step, off: bool| {
+            let workbench = workbench.clone();
+            Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .ghost()
+                .xsmall()
+                .tooltip(tr(tooltip))
+                .disabled(fixed || off)
+                .on_click(move |_, window, cx| {
+                    // The press is the button's, not the row's, which would close the menu.
+                    cx.stop_propagation();
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.browse(Ask::Zoom(step), window, cx);
+                    });
+                })
+        };
+        h_flex()
+            .flex_1()
+            .justify_between()
+            .gap_3()
+            .child(tr("Zoom"))
+            .child(
+                h_flex()
+                    .child(
+                        button(
+                            "browser-zoom-out",
+                            "Zoom out",
+                            Step::Out,
+                            !zoom::can(percent, Step::Out),
+                        )
+                        .icon(IconName::Minus),
+                    )
+                    .child(
+                        button("browser-zoom-percent", "Reset zoom", Step::Reset, false)
+                            .label(format!("{percent}%")),
+                    )
+                    .child(
+                        button(
+                            "browser-zoom-in",
+                            "Zoom in",
+                            Step::In,
+                            !zoom::can(percent, Step::In),
+                        )
+                        .icon(IconName::Plus),
+                    )
+                    .child(
+                        button("browser-zoom-reset", "Reset zoom", Step::Reset, !own)
+                            .icon(IconName::RotateCcw),
+                    ),
+            )
+    })
+    .icon(IconName::ZoomIn)
+    .disabled(fixed)
 }
 
 /// The last entries of the menu, about the page as a whole.

@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use super::display;
+
 /// Chrome's page zoom presets.
 const PERCENTS: [u16; 17] = [
     25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500,
@@ -49,39 +51,44 @@ pub fn preset(percent: u16) -> u16 {
     }
 }
 
-/// What a zoom is kept for: the scheme and host of the address. Nothing is kept for a page without them.
-fn site(url: &str) -> Option<&str> {
-    let (scheme, rest) = url.split_once("://")?;
-    let host = rest.split(['/', '?', '#']).next()?;
-    Some(&url[..scheme.len() + 3 + host.len()])
-}
-
 fn kept(profile: &Path) -> BTreeMap<String, u16> {
-    fs::read(profile.join(KEPT))
+    let all: BTreeMap<String, u16> = fs::read(profile.join(KEPT))
         .ok()
         .and_then(|read| serde_json::from_slice(&read).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // Zooms were kept for the scheme, host and port before.
+    all.into_iter()
+        .map(|(key, percent)| (display::site(&key).unwrap_or(key), percent))
+        .collect()
+}
+
+/// The zoom that the site of the page at `url` has of its own, in percent.
+pub fn own(profile: &Path, url: &str) -> Option<u16> {
+    let found = display::site(url).and_then(|site| kept(profile).get(&site).copied());
+    // The file may say anything: only a preset is taken.
+    found.filter(|percent| PERCENTS.contains(percent))
 }
 
 /// The zoom of the page at `url`, in percent.
 pub fn of(profile: &Path, url: &str, usual: u16) -> u16 {
-    let found = site(url).and_then(|site| kept(profile).get(site).copied());
-    // The file may say anything: only a preset is taken.
-    found
-        .filter(|percent| PERCENTS.contains(percent))
-        .unwrap_or(usual)
+    own(profile, url).unwrap_or(usual)
+}
+
+/// Whether there is a preset further on from `percent`.
+pub fn can(percent: u16, direction: Step) -> bool {
+    step(percent, direction, percent) != preset(percent)
 }
 
 /// Keep `percent` for the site of `url`. Whether there is a site to keep it for.
 pub fn keep(profile: &Path, url: &str, percent: u16, usual: u16) -> Result<bool, String> {
-    let Some(site) = site(url) else {
+    let Some(site) = display::site(url) else {
         return Ok(false);
     };
     let mut all = kept(profile);
     if percent == usual {
-        all.remove(site);
+        all.remove(&site);
     } else {
-        all.insert(site.to_owned(), percent);
+        all.insert(site, percent);
     }
     let written = serde_json::to_vec(&all).map_err(|error| error.to_string())?;
     fs::write(profile.join(KEPT), written).map_err(|error| error.to_string())?;
@@ -103,6 +110,23 @@ mod tests {
     }
 
     #[test]
+    fn a_zoom_kept_for_a_scheme_and_port_is_that_of_its_host() {
+        let profile = std::env::temp_dir().join(format!("orcxide-zoom-old-{}", std::process::id()));
+        fs::create_dir_all(&profile).expect("directory");
+        fs::write(profile.join(KEPT), r#"{"https://Example.com:8443":150}"#).expect("write");
+        assert_eq!(own(&profile, "http://example.com/a"), Some(150));
+        assert_eq!(keep(&profile, "http://example.com/", 100, 100), Ok(true));
+        assert!(kept(&profile).is_empty());
+        fs::remove_dir_all(&profile).expect("remove");
+    }
+
+    #[test]
+    fn there_is_nothing_past_the_ends() {
+        assert!(!can(25, Step::Out) && can(25, Step::In));
+        assert!(!can(500, Step::In) && can(500, Step::Out));
+    }
+
+    #[test]
     fn a_zoom_is_kept_for_the_site() {
         let profile = std::env::temp_dir().join(format!("orcxide-zoom-{}", std::process::id()));
         fs::create_dir_all(&profile).expect("directory");
@@ -112,7 +136,9 @@ mod tests {
             Ok(true)
         );
         assert_eq!(of(&profile, "http://localhost:8000/b?c", 100), 150);
-        assert_eq!(of(&profile, "http://localhost:9000/a", 125), 125);
+        // Kept for the host: servers on other ports of it have it too.
+        assert_eq!(of(&profile, "http://localhost:9000/a", 125), 150);
+        assert_eq!(of(&profile, "http://example.com/", 125), 125);
         assert_eq!(keep(&profile, "about:blank", 150, 100), Ok(false));
         assert_eq!(keep(&profile, "http://localhost:8000", 100, 100), Ok(true));
         assert!(kept(&profile).is_empty());

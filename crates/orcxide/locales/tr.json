@@ -2321,7 +2321,6 @@
   "Showing first 100 comments per source": "Kaynak başına ilk 100 yorum gösteriliyor",
   "Browser menu": "Tarayıcı menüsü",
   "Find on page": "Sayfada bul",
-  "Zoom {}%": "Yakınlaştırma %{}",
   "Reset zoom": "Yakınlaştırmayı sıfırla",
   "Find in Browser": "Tarayıcıda bul",
   "Search history": "Geçmişte ara",
@@ -4423,5 +4422,6 @@
   "{} things need you": "Sizi bekleyen {} konu",
   "Delete Bots…": "Botları Sil…",
   "Open {} in New Window": "{} Öğeyi Yeni Pencerede Aç",
-  "Pause Bots": "Botları Duraklat"
+  "Pause Bots": "Botları Duraklat",
+  "Zoom": "Pencereyi büyüt"
 }

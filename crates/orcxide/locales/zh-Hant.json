@@ -2321,7 +2321,6 @@
   "Showing first 100 comments per source": "顯示每個來源的前 100 則留言",
   "Browser menu": "瀏覽器選單",
   "Find on page": "在頁面中尋找",
-  "Zoom {}%": "縮放 {}%",
   "Reset zoom": "重設縮放比例",
   "Find in Browser": "在瀏覽器中尋找",
   "Search history": "搜尋歷史記錄",
@@ -4423,5 +4422,6 @@
   "{} things need you": "{} 件事需要你",
   "Delete Bots…": "刪除 bots…",
   "Open {} in New Window": "在新視窗中開啟 {} 個",
-  "Pause Bots": "暫停 bots"
+  "Pause Bots": "暫停 bots",
+  "Zoom": "縮放"
 }

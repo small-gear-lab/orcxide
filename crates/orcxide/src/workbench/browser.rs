@@ -8,9 +8,10 @@ use std::rc::Rc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -171,6 +172,8 @@ pub(super) struct Browser {
     picture: Option<(PathBuf, (u32, u32))>,
     /// The zoom of that picture, in percent; 0 before there is one.
     zoom: u16,
+    /// The zoom that the site of that page has of its own; none for one at the usual zoom.
+    own_zoom: Option<u16>,
     /// The "Viewport Size" of the tabs that have one.
     viewports: Viewports,
     /// The picture is of a screen of a size of its own, not of the room.
@@ -477,6 +480,7 @@ struct Shown {
     tabs: Vec<BrowserTab>,
     current: String,
     zoom: u16,
+    own_zoom: Option<u16>,
     viewports: Viewports,
     fixed: bool,
     display: Option<Display>,
@@ -802,7 +806,9 @@ fn ask(
     });
     // What was done may have led to a site with a zoom of its own.
     let zoom = fit(&mut page, at)?;
-    let display = display_of(at, &url(&mut page)).map(|(_, shown)| shown);
+    let last = url(&mut page);
+    let display = display_of(at, &last).map(|(_, shown)| shown);
+    let own_zoom = zoom::own(at.profile, &last);
     let mut viewports = at.viewports.borrow().clone();
     viewports.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
     let screen = viewports.get(&page.shown()).copied();
@@ -825,6 +831,7 @@ fn ask(
         menu: came.menu.take(),
         image: came.image.take(),
         zoom,
+        own_zoom,
         picture: file,
         size: screen.map_or(at.size, |screen| (screen.width, screen.height)),
         fixed: screen.is_some(),
@@ -1211,6 +1218,7 @@ impl Workbench {
                         this.browser.picture = Some((shown.picture, shown.size));
                         this.browser.look_at(&shown.current, &shown.viewports);
                         this.browser.zoom = shown.zoom;
+                        this.browser.own_zoom = shown.own_zoom;
                         this.browser.fixed = shown.fixed;
                         this.browser.viewports = shown.viewports;
                         this.browser.display = shown.display;
@@ -1670,37 +1678,59 @@ impl Workbench {
 
     /// What says that the page is not shown the usual way; a press gives the usual way back.
     fn browser_chips(&self, cx: &Context<Self>) -> Vec<Stateful<Div>> {
-        let chip =
-            |id: &'static str, label: String, tooltip: Option<&'static str>, ask: fn() -> Ask| {
-                div()
-                    .id(id)
-                    .debug_selector(|| id.to_owned())
-                    .flex_none()
-                    .px_2()
-                    .cursor_pointer()
-                    .when_some(tooltip, |chip, tooltip| {
-                        chip.tooltip(move |window, cx| Tooltip::new(tr(tooltip)).build(window, cx))
-                    })
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.browse(ask(), window, cx);
-                    }))
-            };
-        let percent = self.browser.zoom_percent();
-        let zoomed = (percent != 100).then(|| {
+        let chip = |id: &'static str,
+                    icon: IconName,
+                    label: String,
+                    tooltip: &'static str,
+                    ask: fn() -> Ask| {
+            div()
+                .id(id)
+                .debug_selector(|| id.to_owned())
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_2()
+                .cursor_pointer()
+                .tooltip(move |window, cx| Tooltip::new(tr(tooltip)).build(window, cx))
+                .child(Icon::new(icon).xsmall())
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.browse(ask(), window, cx);
+                }))
+        };
+        let zoomed = self.browser.own_zoom.map(|percent| {
             let label = format!("{percent}%");
-            chip("browser-zoom", label, None, || Ask::Zoom(Step::Reset))
+            chip(
+                "browser-zoom",
+                IconName::ZoomIn,
+                label,
+                "Reset zoom",
+                || Ask::Zoom(Step::Reset),
+            )
         });
         let screen = self.browser.viewport().map(|screen| {
             let label = format!("{} \u{d7} {}", screen.width, screen.height);
-            let tooltip = Some("Reset viewport size");
-            chip("browser-viewport", label, tooltip, || Ask::Viewport(None))
+            let tooltip = "Reset viewport size";
+            chip(
+                "browser-viewport",
+                IconName::Monitor,
+                label,
+                tooltip,
+                || Ask::Viewport(None),
+            )
         });
         let fitted = self.browser.display.is_some_and(|shown| shown.fit_width);
         let fitted = fitted.then(|| {
             let label = tr("Fit to Width").to_owned();
-            let tooltip = Some("Stop fitting to width");
-            chip("browser-fit-width", label, tooltip, || Ask::FitWidth(false))
+            let tooltip = "Stop fitting to width";
+            chip(
+                "browser-fit-width",
+                IconName::MoveHorizontal,
+                label,
+                tooltip,
+                || Ask::FitWidth(false),
+            )
         });
         [zoomed, fitted, screen].into_iter().flatten().collect()
     }

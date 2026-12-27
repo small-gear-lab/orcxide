@@ -2176,8 +2176,9 @@ command.
   which changes nothing of the document. It searches the text that is shown, from one inline element into the next;
   not frames, shadow trees, or what is written in fields, which Chrome's find does.
 - A zoomed page is given that much less room and draws each of its pixels that much larger, through the same override
-  that gives it the size of the view. The steps are Chrome's, as in Orca, and the zoom is kept for each scheme and host
-  in `orcxide-zoom.json` of the profile. Orca's default zoom in its settings is not there.
+  that gives it the size of the view. The steps are Chrome's, as in Orca, and the zoom is kept for each site (the host,
+  whatever the scheme and port; a file for itself) in `orcxide-zoom.json` of the profile. The menu has Orca's one row
+  (out, the percentage, in, reset), and the chip beside the address shows only for a site with a zoom of its own.
 - "Viewport Size" has Orca's presets, kept for each tab and over restarts, with their touch and, on phones and tablets,
   the identity of a phone. A screen that does not fit the view is moved over by the wheel before the page is scrolled,
   as in Orca.

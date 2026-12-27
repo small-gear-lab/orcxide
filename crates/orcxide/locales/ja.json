@@ -2374,7 +2374,6 @@
   "Showing first 100 comments per source": "ソースごとに最初の 100 件のコメントを表示",
   "Browser menu": "ブラウザメニュー",
   "Find on page": "ページ内を検索",
-  "Zoom {}%": "ズーム {}%",
   "Reset zoom": "ズームをリセット",
   "Find in Browser": "ブラウザ内を検索",
   "Search history": "履歴を検索",
@@ -4422,5 +4421,6 @@
   "Timer": "タイマー",
   "Violet": "バイオレット",
   "Workspace board settings": "ワークスペースボードの設定",
-  "Zinc": "ジンク"
+  "Zinc": "ジンク",
+  "Zoom": "ズーム"
 }

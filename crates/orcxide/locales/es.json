@@ -2321,7 +2321,6 @@
   "Showing first 100 comments per source": "Mostrando los primeros 100 comentarios por fuente",
   "Browser menu": "Menú del navegador",
   "Find on page": "Buscar en la página",
-  "Zoom {}%": "Zoom {}%",
   "Reset zoom": "Restablecer zoom",
   "Find in Browser": "Buscar en el navegador",
   "Search history": "Buscar en el historial",
@@ -4423,5 +4422,6 @@
   "{} things need you": "{} asuntos te necesitan",
   "Delete Bots…": "Eliminar bots…",
   "Open {} in New Window": "Abrir {} en una ventana nueva",
-  "Pause Bots": "Pausar bots"
+  "Pause Bots": "Pausar bots",
+  "Zoom": "Zoom"
 }
