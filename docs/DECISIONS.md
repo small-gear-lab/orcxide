@@ -1772,7 +1772,6 @@ run, not in the run of the first start, and not while something is asked. It is 
 
 - A tip is left out when its part is there: agents open as a chat, a bot exists or bots are off, the skills are
   installed, dictation is on.
-- "Install CLI & Skills" of Orca is "Install skills": the command line is the program itself.
 - Not built from Orca: the tip for session search (the search of past sessions needs no turning on), the animated
   pictures of the tips, and the launch cohorts of the chat tip.
 

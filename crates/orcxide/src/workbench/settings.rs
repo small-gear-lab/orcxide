@@ -77,6 +77,8 @@ enum Control {
     Zoom,
     /// A switch that is on when its key is off.
     Inverse(fn(&Config) -> bool),
+    /// One of two choices, for a setting that is off or on.
+    Either([&'static str; 2], fn(&Config) -> bool),
     /// The state of the automatic cleanup, and the button that runs it.
     Cleanup,
     /// The terminals that run, with the button that ends them all.
@@ -358,8 +360,8 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "chat.delete_with_workspace",
         section: Section::Chat,
-        title: "Delete chat history with workspaces",
-        said: "Deleting a workspace in the window also deletes the chats of Claude Code and Codex that ran in it, which can’t be recovered. The question before it lists them. The cleanup rules and the command line keep them.",
+        title: "Delete Claude Code and Codex chats with workspaces",
+        said: "Permanently delete Claude Code and Codex transcripts when you delete a workspace.",
         control: Control::Switch(|c| c.chat.delete_with_workspace),
     },
     Setting {
@@ -430,8 +432,8 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "tabs.confirm_close_pinned",
         section: Section::General,
-        title: "Confirm before closing pinned tabs",
-        said: "Ask before a pinned tab is closed.",
+        title: "Closing a pinned tab",
+        said: "",
         control: Control::Switch(|c| c.tabs.confirm_close_pinned),
     },
     Setting {
@@ -549,36 +551,36 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "autosave",
         section: Section::General,
-        title: "Autosave",
-        said: "Save an edited file when the typing stops",
+        title: "Auto save",
+        said: "Save edits after a short pause.",
         control: Control::Switch(|c| c.autosave),
     },
     Setting {
         key: "vim",
         section: Section::General,
-        title: "Vim keys",
-        said: "Normal and insert mode in the built-in editor",
+        title: "Vim mode",
+        said: "Use Vim motions and commands in editable files and diffs.",
         control: Control::Switch(|c| c.vim),
     },
     Setting {
         key: "side_by_side_diff",
         section: Section::General,
-        title: "Side by side diffs",
-        said: "Show the changes of a file in two columns",
-        control: Control::Switch(|c| c.side_by_side_diff),
+        title: "Default diff view",
+        said: "Preferred presentation format for showing git diffs by default.",
+        control: Control::Either(["Inline", "Side-by-side"], |c| c.side_by_side_diff),
     },
     Setting {
         key: "bots.enabled",
         section: Section::General,
         title: "Enable bots",
-        said: "Show bots in the sidebar. Turning this off hides them but keeps their files and memory",
+        said: "Show local and remote bots and let local bots receive messages and run automations. Turning this off hides bots but keeps files, memory and chats.",
         control: Control::Switch(|c| c.bots.enabled),
     },
     Setting {
         key: "agents.default_surface",
         section: Section::Agents,
-        title: "Open new agents in",
-        said: "Agents without a chat view open in a terminal",
+        title: "Open agents as",
+        said: "The default for agents on this computer.",
         control: Control::Named(
             &[("terminal", "Terminal"), ("chat", "Chat UI")],
             |c| match c.agents.default_surface {
@@ -660,49 +662,49 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "files.show_ignored",
         section: Section::General,
-        title: "Show Git Ignored Files",
-        said: "The files that git ignores are listed in the explorer.",
+        title: "Show Git-ignored files",
+        said: "Files matched by .gitignore.",
         control: Control::Switch(|c| c.files.show_ignored),
     },
     Setting {
         key: "workspaces.hide_external",
         section: Section::General,
-        title: "Show external worktrees",
+        title: "External worktrees",
         said: "Show the worktrees that were made outside orcxide.",
         control: Control::Inverse(|c| c.workspaces.hide_external),
     },
     Setting {
         key: "confirmations.running",
         section: Section::General,
-        title: "Ask before closing running terminals",
+        title: "Closing a running chat or terminal",
         said: "Ask before stopping an agent or command that’s still running.",
         control: Control::Switch(|c| c.confirmations.running),
     },
     Setting {
         key: "confirmations.workspaces",
         section: Section::General,
-        title: "Ask before deleting workspaces",
-        said: "A workspace with uncommitted work is asked about all the same.",
+        title: "Deleting a workspace",
+        said: "",
         control: Control::Switch(|c| c.confirmations.workspaces),
     },
     Setting {
         key: "confirmations.automations",
         section: Section::General,
-        title: "Ask before deleting automations",
+        title: "Deleting an automation",
         said: "Its run history is deleted too.",
         control: Control::Switch(|c| c.confirmations.automations),
     },
     Setting {
         key: "confirmations.chats",
         section: Section::General,
-        title: "Ask before deleting chats",
-        said: "The chat is taken off the list of the bot.",
+        title: "Deleting a chat",
+        said: "",
         control: Control::Switch(|c| c.confirmations.chats),
     },
     Setting {
         key: "confirmations.artifacts",
         section: Section::General,
-        title: "Ask before unsharing artifacts",
+        title: "Deleting an artifact",
         said: "Anyone with its public link loses access.",
         control: Control::Switch(|c| c.confirmations.artifacts),
     },
@@ -866,14 +868,14 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "voice.enabled",
         section: Section::Voice,
-        title: "Enable voice dictation",
+        title: "Dictation",
         said: "Turn on to dictate with its shortcut in any pane.",
         control: Control::Switch(|c| c.voice.enabled),
     },
     Setting {
         key: "voice.mode",
         section: Section::Voice,
-        title: "Dictation Mode",
+        title: "Mode",
         said: "Auto starts and stops with a press, or records while the keys are held.",
         control: Control::Named(
             &[("auto", "Auto"), ("hold", "Hold"), ("toggle", "Toggle")],
@@ -1139,7 +1141,7 @@ const SETTINGS: &[Setting] = &[
         key: "terminal.inactive_pane_opacity",
         section: Section::Terminal,
         title: "Inactive pane opacity",
-        said: "Opacity of the panes of a split that do not have the keys.",
+        said: "Dim panes that don’t have focus.",
         control: Control::Number(terminal::Number::PANE_OPACITY),
     },
     Setting {
@@ -1160,7 +1162,7 @@ const SETTINGS: &[Setting] = &[
         key: "terminal.divider_thickness",
         section: Section::Terminal,
         title: "Divider thickness",
-        said: "Thickness of the line between split panes, in pixels.",
+        said: "Width of the line between panes.",
         control: Control::Number(terminal::Number::DIVIDER),
     },
     Setting {
@@ -1195,7 +1197,7 @@ const SETTINGS: &[Setting] = &[
         key: "terminal.link_click",
         section: Section::Terminal,
         title: "Plain click",
-        said: "What a click on a link does. Ctrl-click always opens the link directly.",
+        said: "Choose what a click does. Ctrl-click always opens the link directly.",
         control: Control::Named(
             &[
                 ("actions", "Show actions"),
@@ -1290,8 +1292,8 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "notifications.enabled",
         section: Section::Notifications,
-        title: "Desktop notifications",
-        said: "Say on the desktop that an agent asks or is done",
+        title: "Enable notifications",
+        said: "Native system notifications for background events.",
         control: Control::Switch(|c| c.notifications.enabled),
     },
     Setting {
@@ -1337,14 +1339,14 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "notifications.sound_id",
         section: Section::Notifications,
-        title: "Notification Sound",
-        said: "Sound to play with a notification.",
+        title: "Notification sound",
+        said: "Choose the alert Orcxide plays when a desktop notification is delivered.",
         control: Control::Sound,
     },
     Setting {
         key: "notifications.sound_volume",
         section: Section::Notifications,
-        title: "Volume",
+        title: "Sound volume",
         said: "Of the built-in sounds and of your own file.",
         control: Control::Volume,
     },
@@ -1464,21 +1466,21 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "editor.font_size",
         section: Section::Editor,
-        title: "Font size",
-        said: "Of the text of editors.",
+        title: "Editor font size",
+        said: "Applies to editors and diffs. Leave blank to match the terminal.",
         control: Control::Number(terminal::Number::EDITOR_SIZE),
     },
     Setting {
         key: "editor.font_weight",
         section: Section::Editor,
-        title: "Font weight",
-        said: "Of the text of editors.",
+        title: "Editor font weight",
+        said: "Applies to editors and diffs. Leave blank for regular (400).",
         control: Control::Number(terminal::Number::EDITOR_WEIGHT),
     },
     Setting {
         key: "editor.line_height",
         section: Section::Editor,
-        title: "Line height",
+        title: "Editor line height",
         said: "As a multiple of the font size.",
         control: Control::Number(terminal::Number::EDITOR_LINE_HEIGHT),
     },
@@ -1522,8 +1524,8 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "editor.ligatures",
         section: Section::Editor,
-        title: "Ligatures",
-        said: "Auto joins letters in the fonts that are known to have ligatures.",
+        title: "Editor font ligatures",
+        said: "Render ligatures such as => and !== in file editors and diff views.",
         control: Control::Named(&[("auto", "Auto"), ("on", "On"), ("off", "Off")], |c| {
             c.editor.ligatures.name()
         }),
@@ -1532,7 +1534,7 @@ const SETTINGS: &[Setting] = &[
         key: "editor.autosave_delay_ms",
         section: Section::Editor,
         title: "Auto save delay",
-        said: "How long to wait after your last edit before saving automatically.",
+        said: "How long orcxide waits after your last edit before saving automatically.",
         control: Control::Number(terminal::Number::AUTOSAVE_DELAY),
     },
     Setting {
@@ -1552,7 +1554,7 @@ const SETTINGS: &[Setting] = &[
     Setting {
         key: "editor.status_bar_blame",
         section: Section::Editor,
-        title: "Git Blame in the status bar",
+        title: "Git blame",
         said: "Show who last changed the cursor line in the status bar.",
         control: Control::Switch(|c| c.editor.status_bar_blame),
     },
@@ -1560,7 +1562,7 @@ const SETTINGS: &[Setting] = &[
         key: "editor.collapse_unchanged",
         section: Section::Editor,
         title: "Collapse unchanged lines",
-        said: "Show changes with surrounding lines. All changes always collapses unchanged lines.",
+        said: "Show changes with surrounding lines. Expand hidden lines as needed. View All Changes always collapses unchanged lines.",
         control: Control::Switch(|c| c.editor.collapse_unchanged),
     },
     Setting {
@@ -1779,6 +1781,7 @@ impl Setting {
             Control::Switch(on) => Some((!on(config)).into()),
             // The key is the other way around.
             Control::Inverse(on) => Some(on(config).into()),
+            Control::Either(_, on) => Some((!on(config)).into()),
             Control::Choice(values, chosen) => Some(after(values, chosen(config))),
             Control::Named(values, chosen) => {
                 let values: Vec<&str> = values.iter().map(|&(value, _)| value).collect();
@@ -2196,7 +2199,12 @@ impl Workbench {
                     cx.notify();
                     return;
                 }
-                if let Some(new) = wanted.map(Into::into).or_else(|| setting.next(&config)) {
+                // The choices of a setting that is on or off are written as that, not as the word pressed.
+                let wanted = wanted.map(|wanted| match setting.control {
+                    Control::Either(..) => (wanted == "true").into(),
+                    _ => toml_edit::Value::from(wanted),
+                });
+                if let Some(new) = wanted.or_else(|| setting.next(&config)) {
                     self.put_setting(key, Some(new), window, cx);
                     // A browser that is chosen here is not asked about again.
                     if key == "browser.open_links_in_app" {
@@ -2552,6 +2560,11 @@ impl Workbench {
         let key = setting.key;
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
+            Control::Either([off, yes], on) => {
+                let values = [("false", tr(off)), ("true", tr(yes))];
+                let chosen = if on(config) { "true" } else { "false" };
+                segments(key, &values, chosen, fixed, cx)
+            }
             Control::Cleanup => self.cleanup_status(cx),
             Control::Sessions => self.sessions_control(cx),
             Control::Looks(looks) => Self::looks_control(key, looks, config, fixed, cx),

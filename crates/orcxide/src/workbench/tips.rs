@@ -83,7 +83,7 @@ impl Tip {
         match self {
             Self::ChatUi => "Use Chat UI",
             Self::Bots => "Create a bot",
-            Self::Skills => "Install skills",
+            Self::Skills => "Install CLI & Skills",
             Self::JumpTo => "Got it",
             Self::Voice => "Set up dictation",
         }
