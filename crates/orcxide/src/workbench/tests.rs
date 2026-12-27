@@ -10,6 +10,7 @@ mod editing;
 mod history;
 mod launch_picker;
 mod nesting;
+mod profiles;
 mod sidebar;
 mod source_ai;
 mod tabs;

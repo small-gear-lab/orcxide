@@ -307,8 +307,22 @@ desktop as Orca's do. A profile that an earlier orcxide left in the runtime dire
 once its browser has ended; it is removed there only when all of it has been copied. With `ORCXIDE_DATA_DIR` set and
 `ORCXIDE_RUNTIME_DIR` not, it is only copied, as the other instances of that runtime directory use it too.
 
-Orca's other settings of the browser are not built (#566): the list of profiles, cookie import, passwords, extensions,
-site permissions, the browser identity (user agent) and memory saving.
+A profile of the browser is a directory with its own cookies, logins, history and storage. Settings, Browser, lists them
+under "Session & cookies": one is used by the whole window and `orcxide browser` (`browser.profile`), new ones are
+called what was typed, and the default one cannot be removed. Orca chooses a profile for each tab; here a tab would need
+a browser of its own, so that is not built. Removing a profile and clearing its cookies ask first and say what is lost.
+Cookies are brought in from a JSON file, or from the Firefox profile that was used last, with `Storage.setCookies`;
+containers and partitions of Firefox and its cookies of the running session are left out. Import from a Chromium browser
+is not built: its cookies are encrypted with a key of the keyring.
+
+Orca's other settings of the browser are not built (#566):
+- Passwords: the vault, the offer to save and the filling are not built.
+- Extensions: not built. Chromium offers no way to add one over the `DevTools` protocol of this connection, and branded
+  Chrome no longer takes `--load-extension`.
+- Site permissions: the protocol sets a permission (`Browser.setPermission`) but does not tell that a page asked for
+  one, so Orca's list of what was answered cannot be filled.
+- Browser identity: Orca takes the names of its own shell out of the user agent; an installed Chromium has none.
+- Memory saver: not built; a tab that is closed to free memory would have to stay in the list without a page.
 
 A search of Kagi goes through its private session link when one is set ("Kagi private session link", shown while Kagi is
 the search engine, typed masked). It is kept in the settings file as it is. Its token is taken out of every address of

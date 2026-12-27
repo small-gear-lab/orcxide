@@ -1,0 +1,165 @@
+//! The profiles of the browser: each a directory of its own under `browser/` of the data directory, with its cookies,
+//! logins, history and storage.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c, what a profile is called and that the
+//! default one is never removed: `src/main/browser/sessions/profiles/`,
+//! `src/renderer/src/components/settings/browser/profiles/`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+
+use super::Session;
+use crate::i18n::tr;
+
+/// The id of the profile that is there without being made.
+pub const DEFAULT: &str = "default";
+
+/// The file of a profile that holds what it was called.
+const LABEL: &str = "orcxide-label";
+
+/// As long as a name may be.
+const LONGEST: usize = 50;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Profile {
+    pub id: String,
+    pub label: String,
+}
+
+/// Whether `id` names a directory of a profile.
+pub fn plain(id: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    !id.is_empty() && id.chars().all(plain) && !id.ends_with("_part")
+}
+
+/// The profiles that are under `root`, and under `old` where one that was not used since is left: the default first.
+pub fn list(root: &Path, old: Option<&Path>) -> Vec<Profile> {
+    let ids: BTreeSet<String> = [Some(root), old]
+        .into_iter()
+        .flatten()
+        .flat_map(|directory| fs::read_dir(directory).into_iter().flatten().flatten())
+        .filter(|entry| entry.path().is_dir())
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|id| plain(id) && id != DEFAULT)
+        .collect();
+    let labelled = |id: String| {
+        let label = fs::read_to_string(root.join(&id).join(LABEL)).unwrap_or_default();
+        let label = label.trim();
+        let label = if label.is_empty() { &id } else { label }.to_owned();
+        Profile { id, label }
+    };
+    let default = Profile {
+        id: DEFAULT.to_owned(),
+        label: tr("Default").to_owned(),
+    };
+    std::iter::once(default)
+        .chain(ids.into_iter().map(labelled))
+        .collect()
+}
+
+/// A new profile under `root` that is called `label`.
+pub fn create(root: &Path, label: &str) -> Result<Profile, String> {
+    let label: String = label.trim().chars().take(LONGEST).collect();
+    if label.is_empty() {
+        return Err(tr("Failed to create profile.").to_owned());
+    }
+    let mut number = 1;
+    while root.join(format!("profile-{number}")).exists() {
+        number += 1;
+    }
+    let id = format!("profile-{number}");
+    let directory = root.join(&id);
+    let failed = |error: std::io::Error| format!("{}: {error}", directory.display());
+    fs::create_dir_all(&directory).map_err(failed)?;
+    fs::write(directory.join(LABEL), &label).map_err(failed)?;
+    Ok(Profile { id, label })
+}
+
+/// Ask the browser of the profile in `directory` to close, and wait until it has.
+fn close(directory: &Path) {
+    let Ok(mut session) = Session::connect(directory) else {
+        return;
+    };
+    // It may be gone before it answers.
+    let _ = session.call("Browser.close", &json!({}));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while Session::connect(directory).is_ok() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Remove the profile `id` with everything in it, also a copy of it that is left in `old`, which would otherwise be
+/// brought back. The default one is not removed.
+pub fn remove(root: &Path, old: Option<&Path>, id: &str) -> Result<(), String> {
+    if !plain(id) || id == DEFAULT {
+        return Err(tr("Session profile not found.").to_owned());
+    }
+    let kept = [old.map(|old| old.join(id)), Some(root.join(id))];
+    for directory in kept.into_iter().flatten().filter(|at| at.is_dir()) {
+        close(&directory);
+        remove_tree(&directory)?;
+    }
+    Ok(())
+}
+
+/// A browser that is ending may still write what it keeps.
+fn remove_tree(directory: &PathBuf) -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        match fs::remove_dir_all(directory) {
+            Err(error) if Instant::now() > deadline => {
+                return Err(format!("{}: {error}", directory.display()));
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+            Ok(()) => return Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("orcxide-profiles-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("data")).expect("directory");
+        root
+    }
+
+    fn ids(profiles: &[Profile]) -> Vec<&str> {
+        profiles.iter().map(|profile| profile.id.as_str()).collect()
+    }
+
+    #[test]
+    fn a_profile_is_made_under_its_own_name_and_listed_after_the_default() {
+        let root = scratch("made").join("data");
+        let made = create(&root, "  Work, \u{e9} ").expect("made");
+        assert_eq!(made.label, "Work, \u{e9}");
+        create(&root, "Work, \u{e9}").expect("made again");
+        let listed = list(&root, None);
+        assert_eq!(ids(&listed), ["default", "profile-1", "profile-2"]);
+        assert_eq!(listed[1], made);
+        assert!(create(&root, "  ").is_err());
+    }
+
+    #[test]
+    fn a_profile_is_removed_with_what_is_left_of_it_and_the_default_is_not() {
+        let base = scratch("removed");
+        let (root, old) = (base.join("data"), base.join("run"));
+        let made = create(&root, "Work").expect("made");
+        fs::create_dir_all(old.join(&made.id)).expect("directory");
+        fs::create_dir_all(root.join(DEFAULT)).expect("directory");
+        assert!(remove(&root, Some(&old), DEFAULT).is_err());
+        assert!(remove(&root, Some(&old), "..").is_err());
+        assert_eq!(remove(&root, Some(&old), &made.id), Ok(()));
+        assert!(!root.join(&made.id).exists() && !old.join(&made.id).exists());
+        assert!(root.join(DEFAULT).exists());
+    }
+}

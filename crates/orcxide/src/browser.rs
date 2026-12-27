@@ -21,6 +21,7 @@ use viewport::Preset;
 
 pub mod address;
 pub mod context;
+pub mod cookies;
 pub mod dialogs;
 pub mod display;
 pub mod downloads;
@@ -29,6 +30,7 @@ pub mod kagi;
 pub mod links;
 pub mod owner;
 pub mod profile;
+pub mod profiles;
 pub mod tabs;
 pub mod view;
 pub mod viewport;
@@ -230,12 +232,17 @@ impl Session {
         }
     }
 
+    /// Say something to the browser itself, whatever page is attached.
+    pub fn of_browser(&mut self, method: &str, params: &Value) -> Result<Value, String> {
+        let page = self.page.take();
+        let answer = self.call(method, params);
+        self.page = page;
+        answer
+    }
+
     /// Every tab there is, in no order that means anything.
     pub fn pages(&mut self) -> Result<Vec<BrowserTab>, String> {
-        // It is the browser that is asked, not a page.
-        let page = self.page.take();
-        let targets = self.call("Target.getTargets", &json!({}));
-        self.page = page;
+        let targets = self.of_browser("Target.getTargets", &json!({}));
         let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         Ok(targets?["targetInfos"]
             .as_array()
@@ -574,6 +581,15 @@ pub fn profile_directory(name: Option<&str>) -> Result<PathBuf, String> {
     let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
     let keep = set("ORCXIDE_DATA_DIR") && !set("ORCXIDE_RUNTIME_DIR");
     profile::settled(&runtime.path().join("browser").join(name), &new, keep)
+}
+
+/// Where the profiles are, and where one that was not used since they moved is left.
+pub fn profile_roots() -> Result<(PathBuf, Option<PathBuf>), String> {
+    let nowhere = || tr("there is no home directory").to_owned();
+    let data = orcxide_core::Places::of_user().ok_or_else(nowhere)?;
+    let root = data.registry.parent().ok_or_else(nowhere)?.join("browser");
+    let runtime = orcxide_protocol::runtime_directory();
+    Ok((root, runtime.map(|runtime| runtime.path().join("browser"))))
 }
 
 /// A connection to a page of the browser, which is started first when it does not run.

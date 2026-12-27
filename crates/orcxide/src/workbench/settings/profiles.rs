@@ -1,0 +1,416 @@
+//! The profiles of the browser in the settings: which one is used, new ones, their cookies and their removal.
+//!
+//! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c, what is shown and said:
+//! `src/renderer/src/components/settings/browser/profiles/BrowserSessionCookiesSection.tsx`, `BrowserProfileRow.tsx`,
+//! `BrowserNewProfileDialog.tsx` and `use-profile-cookie-clear.ts`.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+
+use std::path::PathBuf;
+
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde_json::json;
+
+use super::{Workbench, managed};
+use crate::browser::cookies::{self, Read};
+use crate::browser::profiles::{self, DEFAULT, Profile};
+use crate::browser::{owner, profile_directory, profile_roots, session};
+use crate::config::Config;
+use crate::i18n::{tr, trf};
+use crate::workbench::confirm::{Choice, Confirmation, Line};
+use crate::workbench::dialog::button;
+
+#[derive(Default)]
+pub(super) struct Page {
+    /// Where the profiles are, when it is not where they are for the person: for tests.
+    roots: Option<(PathBuf, Option<PathBuf>)>,
+    /// The field for the name of a new profile, while one is asked for.
+    adding: Option<(Entity<InputState>, Subscription)>,
+    /// What came of what was last asked.
+    said: Option<String>,
+}
+
+/// Where cookies are brought from.
+#[derive(Debug, Clone)]
+enum Source {
+    File(PathBuf),
+    Firefox,
+}
+
+impl Workbench {
+    fn profile_roots_shown(&self) -> Option<(PathBuf, Option<PathBuf>)> {
+        let roots = self.settings.profiles.roots.clone();
+        roots.or_else(|| profile_roots().ok())
+    }
+
+    pub(super) fn profile_cards(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some((root, old)) = self.profile_roots_shown() else {
+            return Vec::new();
+        };
+        let Some(files) = &self.settings.files else {
+            return Vec::new();
+        };
+        let config = Config::load_from(Some(&files.user), &files.managed).unwrap_or_default();
+        let fixed = managed(&files.managed, "browser.profile");
+        let used = config.browser.profile.unwrap_or_else(|| DEFAULT.to_owned());
+        let listed = profiles::list(&root, old.as_deref());
+        let muted = cx.theme().muted_foreground;
+        let head = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(
+                div()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr("Session & cookies")),
+                    )
+                    .child(
+                        div()
+                            .text_color(muted)
+                            .child(tr("Select a default profile for new browser tabs.")),
+                    ),
+            )
+            .child(
+                button("profile-add", tr("Add profile"), false, cx)
+                    .debug_selector(|| "profile-add".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_profile_name(window, cx))),
+            );
+        let adding = self.settings.profiles.adding.as_ref().map(|(input, _)| {
+            div()
+                .debug_selector(|| "profile-name".to_owned())
+                .child(Input::new(input))
+        });
+        let rows = listed
+            .iter()
+            .enumerate()
+            .map(|(at, profile)| Self::profile_row(at, profile, profile.id == used, fixed, cx));
+        let clear = listed
+            .iter()
+            .find(|profile| profile.id == used)
+            .map(|active| Self::cookies_row(active.clone(), cx));
+        vec![
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(head)
+                .children(adding)
+                .children(self.settings.profiles.said.clone())
+                .children(rows)
+                .children(clear)
+                .into_any_element(),
+        ]
+    }
+
+    fn profile_row(
+        at: usize,
+        profile: &Profile,
+        active: bool,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let theme = cx.theme();
+        let (id, chosen) = (profile.id.clone(), profile.clone());
+        let small = |name: &'static str, label: &'static str, cx: &Context<Self>| {
+            button((name, at), tr(label), false, cx).debug_selector(move || format!("{name}-{at}"))
+        };
+        let file = profile.clone();
+        let firefox = profile.clone();
+        div()
+            .id(("profile", at))
+            .debug_selector(move || format!("profile-{at}"))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py_2()
+            .rounded_md()
+            .border_1()
+            .border_color(theme.border)
+            .when(active, |row| row.bg(theme.accent))
+            .when(!fixed && !active, |row| {
+                row.cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.use_profile(&id, window, cx);
+                    }))
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_40()
+                    .flex()
+                    .gap_2()
+                    .child(profile.label.clone())
+                    .when(active, |name| {
+                        name.child(div().text_color(theme.muted_foreground).child(tr("Active")))
+                    }),
+            )
+            .child(
+                small("profile-file", "Cookie file…", cx).on_click(cx.listener(
+                    move |_, _, window, cx| {
+                        cx.stop_propagation();
+                        Self::pick_cookie_file(file.clone(), window, cx);
+                    },
+                )),
+            )
+            .child(
+                small("profile-firefox", "Firefox", cx).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.import_cookies(&firefox, Source::Firefox, window, cx);
+                    },
+                )),
+            )
+            .when(profile.id != DEFAULT, |row| {
+                row.child(
+                    small("profile-remove", "Remove profile", cx).on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.confirm_profile_removal(chosen.clone(), window, cx);
+                        },
+                    )),
+                )
+            })
+    }
+
+    fn cookies_row(active: Profile, cx: &Context<Self>) -> Div {
+        let said = trf(
+            "Signs you out of every site in {} on this computer.",
+            &[&active.label],
+        );
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .pt_2()
+            .child(
+                div()
+                    .child(div().font_weight(FontWeight::MEDIUM).child(tr("Cookies")))
+                    .child(div().text_color(cx.theme().muted_foreground).child(said)),
+            )
+            .child(
+                button("profile-clear", tr("Clear cookies…"), false, cx)
+                    .debug_selector(|| "profile-clear".to_owned())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.confirm_cookie_clear(active.clone(), window, cx);
+                    })),
+            )
+    }
+
+    fn use_profile(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let new = (id != DEFAULT).then(|| id.into());
+        self.write_setting("browser.profile", new, window, cx);
+    }
+
+    fn ask_profile_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Profile name")));
+        let entered = cx.subscribe_in(&input, window, |this, input, event, _, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                let name = input.read(cx).value().to_string();
+                this.add_profile(&name, cx);
+            }
+        });
+        input.update(cx, |input, cx| input.focus(window, cx));
+        self.settings.profiles.adding = Some((input, entered));
+        cx.notify();
+    }
+
+    fn add_profile(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some((root, _)) = self.profile_roots_shown() else {
+            return;
+        };
+        let said = match profiles::create(&root, name) {
+            Ok(made) => {
+                self.settings.profiles.adding = None;
+                trf("Profile “{}” created.", &[&made.label])
+            }
+            Err(error) => error,
+        };
+        self.settings.profiles.said = Some(said);
+        cx.notify();
+    }
+
+    fn confirm_profile_removal(
+        &mut self,
+        profile: Profile,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = trf("Remove profile “{}”?", &[&profile.label]);
+        let lines = vec![Line::Warning(
+            tr(
+                "Its cookies and logins, browsing history, site data and zoom are deleted. This cannot be undone.",
+            )
+            .to_owned(),
+        )];
+        let remove = Choice::new(
+            "profile-remove-confirm",
+            "Remove profile",
+            true,
+            move |this, window, cx| this.remove_profile(profile.clone(), window, cx),
+        );
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn remove_profile(&mut self, profile: Profile, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((root, old)) = self.profile_roots_shown() else {
+            return;
+        };
+        let active = self.settings.files.as_ref().is_some_and(|files| {
+            Config::load_from(Some(&files.user), &files.managed)
+                .is_ok_and(|c| c.browser.profile.as_ref() == Some(&profile.id))
+        });
+        let id = profile.id.clone();
+        let done = cx.background_spawn(async move {
+            profiles::remove(&root, old.as_deref(), &id)
+                .map(|()| trf("Profile “{}” removed.", &[&profile.label]))
+        });
+        self.after_profile_work(done, window, cx);
+        if active {
+            self.use_profile(DEFAULT, window, cx);
+        }
+    }
+
+    fn confirm_cookie_clear(
+        &mut self,
+        profile: Profile,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = trf("Clear cookies in {} on this computer?", &[&profile.label]);
+        let lines = vec![Line::Warning(
+            tr("This signs you out of every site in this profile. Other profiles and hosts keep their cookies.")
+                .to_owned(),
+        )];
+        let clear = Choice::new(
+            "profile-clear-confirm",
+            "Clear",
+            true,
+            move |this, window, cx| this.clear_cookies(profile.clone(), window, cx),
+        );
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![clear], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn clear_cookies(&mut self, profile: Profile, window: &Window, cx: &mut Context<Self>) {
+        let done = cx.background_spawn(async move {
+            let cleared = profile_directory(Some(&profile.id)).and_then(|directory| {
+                let program = Config::load().ok().and_then(|c| c.browser.program);
+                owner::held_by_this_process(&directory)?;
+                let mut session = session(&directory, program.as_deref())?;
+                session.of_browser("Storage.clearCookies", &json!({}))
+            });
+            match cleared {
+                Ok(_) => Ok(trf(
+                    "Cleared cookies in {} on this computer.",
+                    &[&profile.label],
+                )),
+                Err(error) => Err(format!(
+                    "{} {error}",
+                    trf(
+                        "Couldn't clear cookies in {} on this computer. Try again.",
+                        &[&profile.label]
+                    )
+                )),
+            }
+        });
+        self.after_profile_work(done, window, cx);
+    }
+
+    fn pick_cookie_file(profile: Profile, window: &Window, cx: &Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picked.await else {
+                return;
+            };
+            let Some(file) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.import_cookies(&profile, Source::File(file), window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn import_cookies(
+        &mut self,
+        profile: &Profile,
+        from: Source,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = profile.id.clone();
+        let done = cx.background_spawn(async move {
+            let directory = profile_directory(Some(&id))?;
+            let (read, source): (Read, _) = match from {
+                Source::File(file) => (cookies::read_file(&file)?, None),
+                Source::Firefox => {
+                    let home = std::env::var_os("HOME").map(PathBuf::from);
+                    let database = home
+                        .and_then(|home| cookies::firefox_database(&home))
+                        .ok_or_else(|| trf("{} cookies database not found.", &["Firefox"]))?;
+                    let scratch = directory.parent().unwrap_or(&directory);
+                    (cookies::read_firefox(&database, scratch)?, Some("Firefox"))
+                }
+            };
+            let program = Config::load().ok().and_then(|c| c.browser.program);
+            owner::held_by_this_process(&directory)?;
+            let mut session = session(&directory, program.as_deref())?;
+            let refused = session.set_cookies(&read.cookies);
+            let count = (read.cookies.len() - refused).to_string();
+            let mut said = source.map_or_else(
+                || trf("Imported {} cookies from file.", &[&count]),
+                |source| trf("Imported {} cookies from {}.", &[&count, source]),
+            );
+            let left = read.skipped + refused;
+            if left > 0 {
+                let left = trf("{} cookies skipped.", &[&left.to_string()]);
+                said = format!("{said} {left}");
+            }
+            Ok(said)
+        });
+        self.after_profile_work(done, window, cx);
+    }
+
+    /// Say what came of `done`, one thing at a time.
+    fn after_profile_work(
+        &mut self,
+        done: Task<Result<String, String>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings.profiles.said = None;
+        cx.notify();
+        cx.spawn_in(window, async move |this, cx| {
+            let done = done.await;
+            let _ = this.update(cx, |this, cx| {
+                this.settings.profiles.said = Some(done.unwrap_or_else(|error| error));
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+#[cfg(test)]
+impl Workbench {
+    pub(in crate::workbench) fn profiles_under(&mut self, root: PathBuf) {
+        self.settings.profiles.roots = Some((root, None));
+    }
+}

@@ -1,6 +1,7 @@
 //! The settings that can be changed in the window, found by typing.
 
 mod agents;
+mod profiles;
 #[cfg(test)]
 pub(super) use agents::Field as AgentField;
 mod shortcuts;
@@ -2000,6 +2001,7 @@ pub(super) struct Settings {
     pub(super) section: Section,
     agents: agents::Page,
     shortcuts: shortcuts::Editing,
+    profiles: profiles::Page,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,
@@ -2786,6 +2788,7 @@ impl Workbench {
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
             Section::Agents => self.agent_catalog(cx),
+            Section::Browser => self.profile_cards(cx),
             Section::SourceControl => self.recipe_rows(cx),
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
