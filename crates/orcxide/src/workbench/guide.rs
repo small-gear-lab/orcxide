@@ -11,8 +11,6 @@
 mod looks;
 mod steps;
 
-pub(super) use steps::CHAT_AGENTS;
-
 use crate::i18n::{tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};

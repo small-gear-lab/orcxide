@@ -35,7 +35,7 @@ use orcxide_core::custom_commands;
 use orcxide_core::quoted_reply;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -43,21 +43,25 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Message, Question, Roots, chat_modified, chat_window, codex_questions_in, session_file_of,
+    Message, Question, Roots, chat_modified, chat_transcript, chat_window, codex_questions_in,
+    session_file_of,
 };
 
 pub(super) use host::forget;
 use host::{OnHostChat, fetch};
 
-use super::composer::Composer;
+use super::composer::{Composer, Written};
 use super::question::Asked;
 use super::{Id, Tab, Workbench};
 use crate::status::{Status, session_file};
 
+/// Between the two presses of Escape that stop `OpenCode`.
+const SECOND_ESCAPE: Duration = Duration::from_millis(100);
+
 /// The chat that is shown.
 pub(super) struct Chat {
     pub(super) pane: Id,
-    /// `claude` or `codex`, and the account.
+    /// The id of the agent, and the account.
     agent: String,
     pub(super) status_file: PathBuf,
     /// The agent was typed into the shell of the pane, and the chat goes when it leaves.
@@ -111,7 +115,7 @@ pub(super) struct Chat {
 }
 
 impl Chat {
-    /// `claude` or `codex`.
+    /// The id of the agent.
     pub(super) fn kind(&self) -> &str {
         self.agent.split(':').next().unwrap_or_default()
     }
@@ -198,8 +202,9 @@ impl Workbench {
     /// Whether the agent of the tab keeps a conversation that can be shown as a chat.
     pub(super) fn can_chat(tab: &Tab) -> bool {
         let agent = Self::chat_agent(tab);
-        let kind = agent.as_deref().and_then(|a| a.split(':').next());
-        matches!(kind, Some("claude" | "codex")) && tab.status_file.is_some()
+        let on_host = tab.host.is_some();
+        agent.is_some_and(|agent| panes::shows_as_chat(&agent, on_host))
+            && tab.status_file.is_some()
     }
 
     /// The agent of the tab, also one that was started on a host.
@@ -312,7 +317,7 @@ impl Workbench {
     }
 
     /// Interrupt the turn of the agent with the key its own interface takes; false when it does not work.
-    pub(super) fn stop_agent(&mut self, cx: &App) -> bool {
+    pub(super) fn stop_agent(&mut self, cx: &Context<Self>) -> bool {
         let Some(chat) = self.chat.as_ref().filter(|c| Self::works(c)) else {
             return false;
         };
@@ -320,6 +325,11 @@ impl Workbench {
             return false;
         };
         pane.view.read(cx).send_key(b"\x1b");
+        // `OpenCode` asks to be told twice; together the two would be one other key.
+        if chat_transcript(&chat.agent) == Some("opencode") {
+            let again = Written::Keys(b"\x1b".to_vec());
+            self.write_to(chat.pane, vec![(SECOND_ESCAPE, again)], cx);
+        }
         // What waits is not for an agent that was stopped.
         self.pause_queue();
         true

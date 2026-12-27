@@ -21,7 +21,6 @@ use orcxide_core::{
 use orcxide_terminal::SpawnOptions;
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
-use super::guide::CHAT_AGENTS;
 use super::hosts::on_host;
 use super::presence::speaking;
 use super::side::Side;
@@ -95,11 +94,8 @@ impl Workbench {
 
     /// Show the agent that was just started as a chat, when that is where new agents open.
     fn open_as_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let agent = self.tab().and_then(Self::chat_agent);
-        let kind = agent.as_deref().and_then(|agent| agent.split(':').next());
-        if self.agents.default_surface != Surface::Chat
-            || !kind.is_some_and(|kind| CHAT_AGENTS.contains(&kind))
-        {
+        let shows = self.tab().is_some_and(Self::can_chat);
+        if self.agents.default_surface != Surface::Chat || !shows {
             return;
         }
         if let Some(pane) = self.active_pane() {

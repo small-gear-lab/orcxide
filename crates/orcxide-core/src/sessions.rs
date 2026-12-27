@@ -25,8 +25,10 @@ pub use branching::{Until, branch_conversation};
 mod subagents;
 pub use subagents::{Subagent, SubagentState, chat_modified};
 mod tasks;
+mod transcripts;
 pub use pictures::Picture;
 pub use tasks::{Background, Plan, Task, TaskStatus};
+pub use transcripts::chat_transcript;
 mod search;
 #[cfg(test)]
 mod testing;
@@ -271,23 +273,56 @@ pub fn session_cache() -> Option<PathBuf> {
         .map(|cache| cache.join("orcxide/sessions.json"))
 }
 
-/// The file of the session with this id.
+/// The file of the session with this id. A row of a database is named by the file and the id.
 #[must_use]
 pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> {
+    let kind = chat_transcript(agent).unwrap_or(agent);
     let mut found = Vec::new();
-    if agent == "codex" {
-        transcripts(&roots.codex.join("sessions"), 3, &mut found);
-    } else {
-        transcripts(&roots.claude.join("projects"), 1, &mut found);
+    match kind {
+        "codex" => transcripts(&roots.codex.join("sessions"), 3, &mut found),
+        "claude" => transcripts(&roots.claude.join("projects"), 1, &mut found),
+        "grok" | "muse" | "omp" | "opencode" => return named_session(roots, agent, id),
+        _ => {}
     }
     found.into_iter().map(|(_, file)| file).find(|file| {
         // Claude Code names the file after the session, Codex ends the name with it.
         file.file_stem()
             .and_then(|s| s.to_str())
             .is_some_and(|stem| {
-                stem == id || (agent == "codex" && stem.ends_with(&format!("-{id}")))
+                stem == id || (kind == "codex" && stem.ends_with(&format!("-{id}")))
             })
     })
+}
+
+/// The session of an agent whose list tells the files and rows apart: its id is in the name of the file or of the
+/// directory that holds it.
+fn named_session(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> {
+    let agent = agent.split(':').next()?;
+    // `OpenCode` 2 goes by the name of `OpenCode` too.
+    let is_of = |found: &str| found == agent || agent == "opencode" && found == "opencode2";
+    let named = |path: &Path| {
+        if let Some((_, row)) = databases::split(path) {
+            return row == id;
+        }
+        let stem = path.file_stem().and_then(|s| s.to_str());
+        let holder = path.parent().and_then(Path::file_name);
+        match agent {
+            // OMP is also told the whole path, and puts the time before the id.
+            "omp" => {
+                path == Path::new(id)
+                    || stem.is_some_and(|stem| stem == id || stem.ends_with(&format!("_{id}")))
+            }
+            // `<id>/session.jsonl`, `<id>/summary.json` and `<id>/<id>.jsonl`.
+            "grok" | "muse" => holder.is_some_and(|name| name == id),
+            _ => stem == Some(id),
+        }
+    };
+    candidates(roots)
+        .0
+        .into_iter()
+        .filter(|candidate| is_of(candidate.agent) && named(&candidate.file))
+        .max_by_key(|candidate| candidate.modified)
+        .map(|candidate| candidate.file)
 }
 
 /// What was said in a session, the oldest first, as far as it is shown.
@@ -322,6 +357,12 @@ pub fn chat_window(agent: &str, file: &Path, limit: usize) -> Shown {
 }
 
 fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
+    // `OpenClaude` keeps its conversations as Claude Code does.
+    let agent = if agent == "openclaude" {
+        "claude"
+    } else {
+        agent
+    };
     let mut reading = reading_of(agent, file, limit, chat).unwrap_or_default();
     if chat && agent == "claude" {
         reading.add_subagents(file);
@@ -432,6 +473,8 @@ struct Reading {
     model: Option<String>,
     context: Option<Context>,
     spent: Option<UsageLimit>,
+    /// How many calls were given an id for want of one.
+    calls_made: usize,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
 }
@@ -766,6 +809,10 @@ fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Read
         chat,
         ..Reading::default()
     };
+    // A chat shows more of these than the list of past sessions keeps.
+    if chat && transcripts::read(agent, file, &mut reading).is_some() {
+        return Some(reading);
+    }
     // Copilot may keep each session in a directory of its own.
     if agent == "copilot" && file.file_stem().is_some_and(|stem| stem == "events") {
         reading.id = file

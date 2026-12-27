@@ -76,6 +76,53 @@ fn chat_in<'a>(
     (Place { root }, view, cx)
 }
 
+/// Grok keeps its conversation in another way, and is shown as a chat too, as in Orca.
+#[gpui_kit::test]
+fn the_conversation_of_grok_is_shown_as_a_chat(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-grok-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let session = root.join("grok/sessions/g/s-9");
+    std::fs::create_dir_all(&session).expect("directory");
+    std::fs::write(session.join("summary.json"), r#"{"info":{"id":"s-9"}}"#).expect("write");
+    std::fs::write(
+        session.join("chat_history.jsonl"),
+        "{\"type\":\"user\",\"content\":\"mend it\"}\n{\"type\":\"assistant\",\"content\":\"Mended\"}\n",
+    )
+    .expect("write");
+    let place = Place { root: root.clone() };
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    crate::stand_in::write(
+        root.join("bin/grok"),
+        "#!/bin/sh\nprintf s-9 > \"${ORCXIDE_STATUS%.*}.session\"\necho started\nexec cat\n",
+    );
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    cx.simulate_keystrokes("ctrl-shift-j");
+    let shows = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref();
+            chat.is_some_and(|chat| chat.messages.iter().any(|m| m.text == "Mended"))
+        })
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    while !shows(&view, cx) {
+        assert!(Instant::now() < until, "the chat was not read");
+        cx.executor().advance_clock(Duration::from_secs(1));
+    }
+    drop(place);
+}
+
 const TOOLS: &str = concat!(
     r#"{"type":"user","message":{"content":"mend it"}}"#,
     "\n",

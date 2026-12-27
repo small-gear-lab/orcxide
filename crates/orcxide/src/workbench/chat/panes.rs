@@ -27,6 +27,13 @@ pub(in crate::workbench) struct OfPane {
     pub(super) typed: bool,
 }
 
+/// Whether a chat can show the conversation of `agent`. Of the agents of a host only those of Claude Code and Codex
+/// are fetched from it, as Orca reads the others on its own machine only.
+pub(in crate::workbench) fn shows_as_chat(agent: &str, on_host: bool) -> bool {
+    let kind = orcxide_core::chat_transcript(agent);
+    kind.is_some_and(|kind| !on_host || matches!(kind, "claude" | "codex"))
+}
+
 impl Workbench {
     fn chats(&self) -> impl Iterator<Item = &Chat> {
         self.chat.iter().chain(&self.care.beside)
@@ -171,7 +178,7 @@ impl Workbench {
         let held = self.panes.get(&pane)?;
         let agent = held
             .recognised
-            .filter(|agent| matches!(*agent, "claude" | "codex"))?;
+            .filter(|agent| shows_as_chat(agent, false))?;
         Some(OfPane {
             agent: agent.to_owned(),
             status_file: held.status_file.clone()?,

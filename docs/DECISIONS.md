@@ -3932,7 +3932,7 @@ client are in the keyring. Only the owner can sign in; deleting the bot signs it
 As in Orca, a tab in chat view has one chat, which covers one pane; the other panes of a split tab stay terminals
 beside it, and each tab group shows its own tab, so several chats can be seen at once. The shortcut takes the whole tab
 out of chat view; the button and the menu of another pane move the chat there; closing the pane of the chat ends the
-chat view rather than moving it. Any pane can be a chat when Claude Code or Codex is in it, typed into its shell or
+chat view rather than moving it. Any pane can be a chat when an agent whose conversation can be read is in it, typed into its shell or
 started from the list. A tab switched away from keeps its chat view, with what was typed.
 
 A right click on the transcript opens Orca's menu: what was pressed (a picture, the selection, a link, a block of
@@ -4000,3 +4000,10 @@ As Orca does for a repository on its host, and as orcxide does for one on this m
   says so and deletes anyway.
 - A repository on a host has no settings of its own yet, so there are no scripts, base branch or setup policy of the
   user for it, only those of `orca.yaml`. There are no settings pages for its presets: they are managed in the dialog.
+## The chat of terminal agents other than Claude Code and Codex (#657)
+
+As in Orca, the chat view also shows Grok, Muse, OMP, OpenCode (both releases), ZCode and OpenClaude: their
+transcripts or databases are read, with the reasoning, the calls of tools and what came of them. Messages are typed
+into the terminal as with Claude Code; stopping OpenCode sends Escape twice, as Orca does. As Orca, their chats are
+only of this computer: on an SSH host only Claude Code and Codex are shown. Their questions and permission requests
+are answered in the terminal: Orca draws cards for some of them; not built.

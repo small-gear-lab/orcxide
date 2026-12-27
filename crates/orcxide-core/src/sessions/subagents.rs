@@ -47,8 +47,20 @@ fn beside(file: &Path) -> PathBuf {
 #[must_use]
 pub fn chat_modified(file: &Path) -> Option<SystemTime> {
     let of = |file: &Path| file.metadata().and_then(|m| m.modified()).ok();
+    // A row of a database changes with its database and the log beside it.
+    if let Some((database, _)) = super::databases::split(file) {
+        let mut log = database.as_os_str().to_owned();
+        log.push("-wal");
+        return of(database).max(of(Path::new(&log)));
+    }
     let main = of(file)?;
-    let side = entries(&beside(file)).iter().filter_map(|f| of(f)).max();
+    // The summary of a session of Grok does not change with each message.
+    let history = file
+        .file_name()
+        .is_some_and(|name| name == "summary.json")
+        .then(|| file.with_file_name("chat_history.jsonl"));
+    let side = entries(&beside(file));
+    let side = side.iter().chain(&history).filter_map(|f| of(f)).max();
     Some(side.map_or(main, |side| side.max(main)))
 }
 

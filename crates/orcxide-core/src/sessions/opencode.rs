@@ -168,11 +168,12 @@ pub(super) fn read(agent: &str, key: &Path, reading: &mut Reading) -> Option<()>
         return legacy(key, reading);
     };
     let db = open(file)?;
-    let table = if agent == "opencode2" {
-        "session_v2"
-    } else {
-        "session"
+    // The id says it where the name does not: `OpenCode` 2 is installed as `opencode` too.
+    let in_2 = agent != "zcode" && {
+        let sql = "SELECT id FROM session_v2 WHERE id = ?1";
+        !query(&db, sql, [id], |row| text(row, "id")).is_empty()
     };
+    let table = if in_2 { "session_v2" } else { "session" };
     // Every column: which there are depends on the release.
     let sql = format!("SELECT * FROM {table} WHERE id = ?1");
     let (title, directory) = query(&db, &sql, [id], |row| {
@@ -182,7 +183,7 @@ pub(super) fn read(agent: &str, key: &Path, reading: &mut Reading) -> Option<()>
     reading.id = Some(id.to_owned());
     reading.named = title;
     reading.directory = directory.map(PathBuf::from);
-    if agent == "opencode2" {
+    if in_2 {
         v2_messages(&db, id, reading);
     } else {
         v1_messages(&db, agent, id, reading);
@@ -226,8 +227,15 @@ fn v1_messages(db: &Connection, agent: &str, id: &str, reading: &mut Reading) {
             .pointer("/semantics/transcriptVisibility")
             .and_then(Value::as_str)
             == Some("hidden");
+        let role = data.get("role").and_then(Value::as_str);
+        if reading.chat {
+            if let Some(role @ ("user" | "assistant")) = role.filter(|_| !hidden) {
+                reading.opencode_part(role, &part);
+            }
+            continue;
+        }
         let (Some(role @ ("user" | "assistant")), Some("text"), Some(words)) = (
-            data.get("role").and_then(Value::as_str),
+            role,
             part.get("type").and_then(Value::as_str),
             part.get("text").and_then(Value::as_str),
         ) else {
@@ -296,7 +304,14 @@ fn v2_messages(db: &Connection, id: &str, reading: &mut Reading) {
             });
             data["content"] = Value::Array(parts);
         }
-        reading.hear(&role, &v2_text(&data));
+        match data.get("content").and_then(Value::as_array) {
+            Some(parts) if reading.chat => {
+                for part in parts {
+                    reading.opencode_part(&role, part);
+                }
+            }
+            _ => reading.hear(&role, &v2_text(&data)),
+        }
     }
 }
 

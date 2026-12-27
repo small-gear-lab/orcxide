@@ -62,7 +62,7 @@ pub(super) fn find(roots: &Roots, found: &mut Vec<Candidate>) {
 }
 
 /// What is between `<user_query>` and its end, which may not be written yet.
-fn query(text: &str) -> &str {
+pub(super) fn query(text: &str) -> &str {
     text.split_once("<user_query>").map_or(text, |(_, rest)| {
         rest.split_once("</user_query>")
             .map_or(rest, |(query, _)| query)
@@ -71,7 +71,7 @@ fn query(text: &str) -> &str {
 }
 
 /// The context that Grok opens a session with, and nothing the user asked.
-fn is_bootstrap(text: &str) -> bool {
+pub(super) fn is_bootstrap(text: &str) -> bool {
     let Some(rest) = text.trim().strip_prefix("<user_info>") else {
         return false;
     };

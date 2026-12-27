@@ -130,7 +130,11 @@ impl Call {
             .or_else(|| text("command"))
             .filter(|_| name == "apply_patch");
         let files = patched.map_or_else(
-            || text("file_path").map_or_default(|path| edits_of(name, path, input)),
+            || {
+                // `OpenCode` names the file and the texts in its own way.
+                let path = text("file_path").or_else(|| text("filePath"));
+                path.map_or_default(|path| edits_of(name, path, input))
+            },
             read_patch,
         );
         Self {
@@ -160,18 +164,20 @@ fn edits_of(name: &str, path: &str, input: &Value) -> Vec<FileEdit> {
     let mut file = FileEdit::new(path, Change::Edited);
     let text = |of: &Value, key| of.get(key).and_then(Value::as_str).map(str::to_owned);
     match name {
-        "Edit" | "MultiEdit" => {
+        "Edit" | "MultiEdit" | "edit" | "str_replace" => {
             let several = input.get("edits").and_then(Value::as_array);
             let edits = several.map_or_else(|| vec![input], |edits| edits.iter().collect());
             for (at, edit) in edits.into_iter().enumerate() {
                 if at > 0 {
                     file.push(Line::Gap);
                 }
-                let old = text(edit, "old_string").unwrap_or_default();
-                file.replaced(&old, &text(edit, "new_string").unwrap_or_default());
+                let either = |a, b| text(edit, a).or_else(|| text(edit, b));
+                let old = either("old_string", "oldString").unwrap_or_default();
+                let new = either("new_string", "newString").unwrap_or_default();
+                file.replaced(&old, &new);
             }
         }
-        "Write" => {
+        "Write" | "write" => {
             file.change = Change::Added;
             file.replaced("", &text(input, "content").unwrap_or_default());
         }

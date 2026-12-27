@@ -36,8 +36,8 @@ const IDLE: &str = "running";
 /// What `agent` gives its hooks to name its conversation: the id to resume it by.
 pub fn conversation<'a>(agent: &str, payload: &'a Value) -> Option<&'a str> {
     let fields: &[&str] = match agent {
-        "claude" | "codex" | "codebuddy" | "qoder" | "qoder-cn" | "qwen-code" | "gemini"
-        | "droid" | "kimi" | "muse" | "zcode" | "hermes" | "kiro" | "dsh" | "omp" => {
+        "claude" | "openclaude" | "codex" | "codebuddy" | "qoder" | "qoder-cn" | "qwen-code"
+        | "gemini" | "droid" | "kimi" | "muse" | "zcode" | "hermes" | "kiro" | "dsh" | "omp" => {
             &["session_id"]
         }
         "grok" => &["sessionId", "session_id"],

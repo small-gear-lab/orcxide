@@ -18,8 +18,10 @@ use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
 use crate::workbench::settings::switch;
 
-/// The agents that have a chat view.
-pub(in crate::workbench) const CHAT_AGENTS: [&str; 2] = ["claude", "codex"];
+/// Whether an agent has a chat view.
+fn has_chat(agent: &str) -> bool {
+    orcxide_core::chat_transcript(agent).is_some()
+}
 
 /// Those offered first when none is installed, in the order of Orca.
 const FEATURED: [&str; 6] = ["claude", "codex", "copilot", "opencode", "gemini", "cursor"];
@@ -95,8 +97,7 @@ impl Workbench {
         };
         let chat = format!("{} ({})", tr("Chat UI"), tr("Recommended"));
         let detected = self.detected_agents();
-        let none_chats =
-            !detected.is_empty() && !detected.iter().any(|id| CHAT_AGENTS.contains(id));
+        let none_chats = !detected.is_empty() && !detected.iter().any(|id| has_chat(id));
         let search = self.search_path();
         div()
             .flex()
@@ -148,7 +149,7 @@ impl Workbench {
         let chat = self.guide.surface == Surface::Chat;
         let tiles = agents.iter().map(|&agent| {
             let id = agent.id;
-            let detail = (chat && !CHAT_AGENTS.contains(&id)).then_some("Opens in a terminal");
+            let detail = (chat && !has_chat(id)).then_some("Opens in a terminal");
             choice(
                 SharedString::from(format!("guide-agent-{id}")),
                 format!("guide-agent-{id}"),
