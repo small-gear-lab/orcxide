@@ -3962,5 +3962,12 @@
   "This session can't be deleted from orcxide.": "此会话无法在 orcxide 中删除",
   "No conversation preview available": "没有可用的对话预览",
   "Its open tabs are closed.": "已打开的标签页将被关闭。",
-  "Unknown": "未知"
+  "Unknown": "未知",
+  "Select rows": "选择行",
+  "Mark {} Agent Read": "将 {} 个智能体标记为已读",
+  "Mark {} Agents Read": "将 {} 个智能体标记为已读",
+  "Mark {} Agent Unread": "将 {} 个智能体标记为未读",
+  "Mark {} Agents Unread": "将 {} 个智能体标记为未读",
+  "Clear {} Agent from List": "从列表中清除 {} 个智能体",
+  "Clear {} Agents from List": "从列表中清除 {} 个智能体"
 }

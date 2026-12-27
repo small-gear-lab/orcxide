@@ -3961,5 +3961,12 @@
   "This session can't be deleted from orcxide.": "このセッションは orcxide では削除できません。",
   "No conversation preview available": "会話プレビューはありません",
   "Its open tabs are closed.": "開いているタブは閉じられます。",
-  "Unknown": "不明"
+  "Unknown": "不明",
+  "Select rows": "行を選択",
+  "Mark {} Agent Read": "{} 件の Agent に既読マークを付ける",
+  "Mark {} Agents Read": "{} 件の Agent を既読にする",
+  "Mark {} Agent Unread": "{} 件の Agent を未読としてマークする",
+  "Mark {} Agents Unread": "{} 件の Agent を未読にする",
+  "Clear {} Agent from List": "{} 件の Agent をリストから消去",
+  "Clear {} Agents from List": "{} 件の Agent をリストから消去"
 }

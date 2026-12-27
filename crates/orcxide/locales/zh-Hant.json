@@ -3962,5 +3962,12 @@
   "This session can't be deleted from orcxide.": "此工作階段無法在 orcxide 中刪除。",
   "No conversation preview available": "沒有可用的對話預覽",
   "Its open tabs are closed.": "已開啟的分頁將被關閉。",
-  "Unknown": "未知"
+  "Unknown": "未知",
+  "Select rows": "選取列",
+  "Mark {} Agent Read": "將 {} 個代理程式標記為已讀",
+  "Mark {} Agents Read": "將 {} 個代理程式標記為已讀",
+  "Mark {} Agent Unread": "將 {} 個代理程式標記為未讀",
+  "Mark {} Agents Unread": "將 {} 個代理程式標記為未讀",
+  "Clear {} Agent from List": "從清單中清除 {} 個代理程式",
+  "Clear {} Agents from List": "從清單中清除 {} 個代理程式"
 }

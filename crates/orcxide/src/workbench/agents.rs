@@ -649,9 +649,12 @@ impl Workbench {
                 if found == tab.status {
                     continue;
                 }
+                // What was brought back is what was cleared; what happens after that is new.
+                if tab.status.is_some() || found == Some(Status::Working) {
+                    tab.cleared = None;
+                }
                 tab.status = found;
                 self.sidebar.dismissed.remove(&tab.id);
-                self.inbox.cleared.remove(&tab.id);
                 if found == Some(Status::Working)
                     && let (Some(path), Some(file)) = (&workspace.path, &spoke)
                 {

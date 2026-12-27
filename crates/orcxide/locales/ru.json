@@ -3962,5 +3962,12 @@
   "This session can't be deleted from orcxide.": "Эту сессию нельзя удалить из orcxide.",
   "No conversation preview available": "Предпросмотр чата недоступен",
   "Its open tabs are closed.": "Открытые вкладки будут закрыты.",
-  "Unknown": "Неизвестно"
+  "Unknown": "Неизвестно",
+  "Select rows": "Выбрать строки",
+  "Mark {} Agent Read": "Отметить агента прочитанным ({})",
+  "Mark {} Agents Read": "Отметить агентов прочитанными: {}",
+  "Mark {} Agent Unread": "Отметить агента непрочитанным ({})",
+  "Mark {} Agents Unread": "Отметить агентов непрочитанными: {}",
+  "Clear {} Agent from List": "Убрать агента из списка ({})",
+  "Clear {} Agents from List": "Убрать агентов из списка: {}"
 }

@@ -3962,5 +3962,12 @@
   "This session can't be deleted from orcxide.": "Bu oturum orcxide'dan silinemez.",
   "No conversation preview available": "Konuşma önizlemesi yok",
   "Its open tabs are closed.": "Açık sekmeleri kapatılır.",
-  "Unknown": "Bilinmiyor"
+  "Unknown": "Bilinmiyor",
+  "Select rows": "Satırları seç",
+  "Mark {} Agent Read": "{} ajanı okundu olarak işaretle",
+  "Mark {} Agents Read": "{} ajanı okundu olarak işaretle",
+  "Mark {} Agent Unread": "{} ajanı okunmadı olarak işaretle",
+  "Mark {} Agents Unread": "{} ajanı okunmadı olarak işaretle",
+  "Clear {} Agent from List": "{} ajanı listeden kaldır",
+  "Clear {} Agents from List": "{} ajanı listeden kaldır"
 }

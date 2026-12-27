@@ -259,6 +259,7 @@ impl Workbench {
             active: source,
             zoomed: false,
             pinned: false,
+            cleared: None,
         };
         if let Some(agent) = taken.agent {
             give(&mut tab, agent);

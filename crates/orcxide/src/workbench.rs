@@ -295,6 +295,9 @@ struct Tab {
     zoomed: bool,
     /// Comes before the others and is not closed with them.
     pinned: bool,
+    /// When it was taken from the activity list, in milliseconds since 1970; its agent is listed again when it does
+    /// something after that.
+    cleared: Option<u64>,
 }
 
 struct Pane {
@@ -1052,6 +1055,7 @@ impl Workbench {
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
                             pinned: tab.pinned,
+                            cleared: tab.cleared,
                             working: tab.status == Some(Status::Working),
                         })
                     })
@@ -1096,6 +1100,7 @@ impl Workbench {
             active: pane,
             zoomed: false,
             pinned: false,
+            cleared: None,
         });
         let index = workspace.tabs.len() - 1;
         self.show_tab(index, window, cx);

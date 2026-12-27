@@ -57,6 +57,9 @@ pub struct SavedTab {
     pub zoomed: bool,
     #[serde(default)]
     pub pinned: bool,
+    /// When it was cleared from the activity list, in milliseconds since 1970.
+    #[serde(default)]
+    pub cleared: Option<u64>,
     /// Its agent was in the middle of a turn.
     #[serde(default)]
     pub working: bool,

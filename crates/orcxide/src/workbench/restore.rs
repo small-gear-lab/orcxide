@@ -225,6 +225,7 @@ impl Workbench {
             active,
             zoomed: saved.zoomed,
             pinned: saved.pinned,
+            cleared: saved.cleared,
         })
     }
 

@@ -3962,5 +3962,12 @@
   "This session can't be deleted from orcxide.": "Diese Sitzung kann nicht aus orcxide gelöscht werden.",
   "No conversation preview available": "Keine Unterhaltungsvorschau verfügbar",
   "Its open tabs are closed.": "Die geöffneten Tabs werden geschlossen.",
-  "Unknown": "Unbekannt"
+  "Unknown": "Unbekannt",
+  "Select rows": "Zeilen auswählen",
+  "Mark {} Agent Read": "{} Agenten als gelesen markieren",
+  "Mark {} Agents Read": "{} Agenten als gelesen markieren",
+  "Mark {} Agent Unread": "{} Agenten als ungelesen markieren",
+  "Mark {} Agents Unread": "{} Agenten als ungelesen markieren",
+  "Clear {} Agent from List": "{} Agenten aus der Liste entfernen",
+  "Clear {} Agents from List": "{} Agenten aus der Liste entfernen"
 }

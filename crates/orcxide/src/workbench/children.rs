@@ -279,6 +279,7 @@ impl Workbench {
             active: pane,
             zoomed: false,
             pinned: false,
+            cleared: None,
         });
         let index = workspace.tabs.len() - 1;
         self.show_tab(index, window, cx);

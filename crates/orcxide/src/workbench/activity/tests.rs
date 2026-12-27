@@ -1,7 +1,14 @@
-//! Marking several, clearing what is finished and the way back, on two agents set for the test.
+//! The limits of the accounts; and marking several, clearing what is finished and the way back, on two agents set for
+//! the test.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
 
 use gpui_kit::{AppContext as _, Modifiers, TestAppContext, VisualTestContext};
 
+use orcxide_core::Limit;
+
+use super::limit_lines;
 use crate::status::Status;
 use crate::workbench::ShowActivity;
 use crate::workbench::tests::{press, workbench};
@@ -28,6 +35,16 @@ fn finished_agents_are_cleared_until_they_work_again_and_several_are_marked(
     };
     cx.dispatch_action(ShowActivity);
     cx.run_until_parked();
+    // "Select rows" picks by kind, and a box picks one.
+    let picked = |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.inbox.picked.len());
+    menu_of_button("select-rows", "down down down down enter", cx);
+    assert_eq!(picked(cx), 1);
+    menu_of_button("select-rows", "down down enter", cx);
+    assert_eq!(picked(cx), 0);
+    press("activity-pick-0", cx);
+    assert_eq!(picked(cx), 1);
+    press("activity-pick-0", cx);
+    assert_eq!(picked(cx), 0);
     // Ctrl picks one, and shift all from there.
     let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
     for (row, keys) in [
@@ -51,6 +68,38 @@ fn finished_agents_are_cleared_until_they_work_again_and_several_are_marked(
     press("clear-completed", cx);
     cx.read_entity(&view, |this, _| {
         assert_eq!(this.workspaces[this.active].tabs.len(), 2);
-        assert_eq!(this.inbox.cleared.len(), 1);
+        let tabs = &this.workspaces[this.active].tabs;
+        assert_eq!(tabs.iter().filter(|tab| tab.cleared.is_some()).count(), 1);
     });
+    // The way back goes after a while, and what was cleared stays so.
+    assert!(cx.debug_bounds("undo-clear").is_some());
+    cx.executor().advance_clock(Duration::from_secs(5));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("undo-clear").is_none());
+    assert!(cx.debug_bounds("activity-row-1").is_none());
+}
+
+/// Open the menu of a button and walk it with the keys.
+fn menu_of_button(button: &'static str, keys: &str, cx: &mut VisualTestContext) {
+    press(button, cx);
+    cx.simulate_keystrokes(keys);
+    cx.run_until_parked();
+}
+
+#[test]
+fn limits_are_said_with_the_time_left() {
+    let limit = |resets| Limit {
+        minutes: 300,
+        used_percent: 40.4,
+        resets,
+    };
+    let limits = BTreeMap::from([("claude".to_owned(), vec![limit(Some(7300)), limit(Some(5))])]);
+    let lines: Vec<String> = limit_lines(&limits, 100).collect();
+    assert_eq!(
+        lines,
+        [
+            "claude 5h 0m: 40% used, resets in 2h 0m",
+            "claude 5h 0m: started again"
+        ]
+    );
 }

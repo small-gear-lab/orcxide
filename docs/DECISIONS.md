@@ -2219,7 +2219,7 @@ The status bar card and the Ports panel follow Orca, except:
   only the unread are listed stays listed until the filter is chosen anew, so rows do not vanish under the pointer.
 - The detail is what the hooks of the agent kept: its first request and its last reply, question or requested tool.
   Orca shows the live terminal there; here "Open" goes to the terminal.
-- Not taken from Orca: the bots' items, choosing several rows and clearing them, and the grouping of threads.
+- Not taken from Orca: the bots' items and the grouping of threads.
 
 ## Subagents and workers in the sidebar (#530)
 
@@ -3650,11 +3650,14 @@ the listed projects.
 
 ## The actions of the activity list (#643)
 
-As in Orca, the menu of a row opens it or goes to its workspace, marks it read or unread, takes a finished one from the
-list and copies its title or path. Ctrl+click picks several and Shift+click all up to one; they are marked or cleared
-together. "Clear completed" takes the listed ones that are done or failed, and "Undo" brings them back. Clearing closes
-no tab and ends no agent, so it does not ask; one comes back by itself when its status changes. What was cleared is not
-kept over a restart. Not built: the marks of bot items, which are not in this list.
+As in Orca, the menu of a row opens it or goes to its workspace, copies its path or title, marks it read or unread and
+takes a finished one from the list; on one of several picked rows it marks or clears all of them. Rows are picked by
+their box, with Ctrl and Shift, or by kind with "Select rows". "Clear completed" takes the listed ones that are done or
+failed and offers "Undo" for four seconds. Clearing closes no tab and ends no agent, so it does not ask. What was cleared
+is kept with the tab over a restart, and is listed again when its agent does something after it was cleared.
+
+Orca shows the buttons of its bulk bar as icons and the way back as a toast; here they are words in a line under the
+toolbar. Not built: the marks of bot items, which are not in this list.
 
 ## The session history: groups, order, latest turns and deletion (#643)
 
