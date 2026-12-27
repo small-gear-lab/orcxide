@@ -4647,5 +4647,14 @@
   "Resize threads": "スレッド欄の高さを調整",
   "Waiting for input": "入力待ち",
   "Link #123 to GitHub in chat": "チャットの #123 を GitHub にリンク",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "プロジェクトの Issue と PR を開きます。owner/repo#123 と完全な URL は常にリンクされたままです。"
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "プロジェクトの Issue と PR を開きます。owner/repo#123 と完全な URL は常にリンクされたままです。",
+  "Link previews": "リンクプレビュー",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "チャット内の Web リンクにカーソルを合わせるとプレビューします。サイト側には orcxide のリクエストが見えます。",
+  "No preview for this page.": "このページのプレビューはありません。",
+  "updated {}": "更新 {}",
+  "Checks failing": "チェック失敗",
+  "Checks pending": "チェック待ち",
+  "Checks passing": "チェック成功",
+  "1 comment": "コメント 1 件",
+  "{} comments": "コメント {} 件"
 }

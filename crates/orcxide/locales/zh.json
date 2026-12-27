@@ -4648,5 +4648,14 @@
   "Resize threads": "调整对话区域的高度",
   "Waiting for input": "等待输入",
   "Link #123 to GitHub in chat": "在聊天中将 #123 链接到 GitHub",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "打开项目的议题和拉取请求。owner/repo#123 和完整 URL 始终会保留链接"
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "打开项目的议题和拉取请求。owner/repo#123 和完整 URL 始终会保留链接",
+  "Link previews": "链接预览",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "将鼠标悬停在聊天中的网页链接上即可预览。网站可以看到 orcxide 的请求。",
+  "No preview for this page.": "此页面没有预览",
+  "updated {}": "更新于 {}",
+  "Checks failing": "检查失败",
+  "Checks pending": "检查待定",
+  "Checks passing": "检查通过",
+  "1 comment": "1 条评论",
+  "{} comments": "{} 条评论"
 }

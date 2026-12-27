@@ -4648,5 +4648,14 @@
   "Resize threads": "스레드 영역 높이 조절",
   "Waiting for input": "입력 대기 중",
   "Link #123 to GitHub in chat": "채팅에서 #123을(를) GitHub에 연결",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "프로젝트의 이슈와 PR을 엽니다. owner/repo#123 및 전체 URL은 항상 링크로 유지됩니다."
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "프로젝트의 이슈와 PR을 엽니다. owner/repo#123 및 전체 URL은 항상 링크로 유지됩니다.",
+  "Link previews": "링크 미리보기",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "채팅의 웹 링크에 마우스를 올리면 미리보기가 표시됩니다. 해당 사이트는 orcxide의 요청을 볼 수 있습니다.",
+  "No preview for this page.": "이 페이지는 미리 볼 수 없습니다.",
+  "updated {}": "업데이트 {}",
+  "Checks failing": "체크 실패",
+  "Checks pending": "체크 대기 중",
+  "Checks passing": "체크 통과",
+  "1 comment": "댓글 1개",
+  "{} comments": "댓글 {}개"
 }

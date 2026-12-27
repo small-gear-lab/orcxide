@@ -287,6 +287,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.mark_new_messages),
     },
     Setting {
+        key: "chat.link_previews",
+        section: Section::Chat,
+        title: "Link previews",
+        said: "Hover over web links in chat to preview them. The site can see orcxide's request.",
+        control: Control::Switch(|c| c.chat.link_previews),
+    },
+    Setting {
         key: "chat.link_issue_numbers",
         section: Section::Chat,
         title: "Link #123 to GitHub in chat",

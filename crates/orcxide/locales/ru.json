@@ -4648,5 +4648,14 @@
   "Resize threads": "Изменить высоту раздела обсуждений",
   "Waiting for input": "Ожидает ввода",
   "Link #123 to GitHub in chat": "Делать #123 ссылками на GitHub в чате",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Открывать задачи и пул-реквесты проекта. owner/repo#123 и полные URL всегда остаются ссылками."
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Открывать задачи и пул-реквесты проекта. owner/repo#123 и полные URL всегда остаются ссылками.",
+  "Link previews": "Предпросмотр ссылок",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "Наведите курсор на веб-ссылку в чате, чтобы увидеть её предпросмотр. Сайт увидит запрос orcxide.",
+  "No preview for this page.": "Нет предпросмотра для этой страницы.",
+  "updated {}": "обновлено {}",
+  "Checks failing": "Проверки завершились с ошибками",
+  "Checks pending": "Проверки ожидаются",
+  "Checks passing": "Проверки пройдены",
+  "1 comment": "1 комментарий",
+  "{} comments": "Комментариев: {}"
 }

@@ -4648,5 +4648,14 @@
   "Resize threads": "İleti dizileri bölümünün yüksekliğini ayarla",
   "Waiting for input": "Girdi bekleniyor",
   "Link #123 to GitHub in chat": "Sohbette #123 öğesini GitHub'a bağla",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Projenin issue ve pull request'lerini açar. owner/repo#123 ve tam URL'ler her zaman bağlantı olarak kalır."
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Projenin issue ve pull request'lerini açar. owner/repo#123 ve tam URL'ler her zaman bağlantı olarak kalır.",
+  "Link previews": "Bağlantı önizlemeleri",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "Önizlemek için sohbetteki web bağlantılarının üzerine gelin. Site, orcxide'ın isteğini görebilir.",
+  "No preview for this page.": "Bu sayfa için önizleme yok.",
+  "updated {}": "güncellendi {}",
+  "Checks failing": "Denetimler başarısız",
+  "Checks pending": "Denetimler bekliyor",
+  "Checks passing": "Denetimler başarılı",
+  "1 comment": "1 yorum",
+  "{} comments": "{} yorum"
 }

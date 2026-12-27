@@ -1655,7 +1655,7 @@ fn now() -> u64 {
 }
 
 /// A time that has passed, in its largest unit.
-fn age(seconds: u64) -> String {
+pub fn age(seconds: u64) -> String {
     match seconds {
         0..60 => tr("now").to_owned(),
         60..3600 => format!("{}m", seconds / 60),

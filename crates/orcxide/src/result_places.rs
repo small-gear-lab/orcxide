@@ -128,6 +128,7 @@ impl Channels {
             headers: vec![("Content-Type".into(), "application/json".into())],
             body: Some(body),
             seconds: Some(20),
+            resolve: None,
         };
         let answer = http::send(&curl, &request).map_err(|error| error.to_string())?;
         let status = answer.status;

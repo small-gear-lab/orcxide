@@ -232,6 +232,7 @@ impl Net<'_> {
             headers,
             body,
             seconds: Some(15),
+            resolve: None,
         };
         let mut answer = http::send(self.curl, &request).map_err(|_| Failure::Unavailable)?;
         let body = answer.text(BODY).map_err(|_| Failure::Unavailable)?;
@@ -481,6 +482,7 @@ pub fn discover(url: &str, curl: &[&str]) -> Result<Need, Failure> {
         ],
         body: Some(hello.to_string()),
         seconds: Some(15),
+        resolve: None,
     };
     let mut answer = http::send(curl, &request).map_err(|_| Failure::Unavailable)?;
     let status = answer.status;

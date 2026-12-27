@@ -13,6 +13,8 @@ pub struct Request {
     pub body: Option<String>,
     /// How long the whole of it may take; without it only the connection has a limit.
     pub seconds: Option<u32>,
+    /// `host:port:address,…`: the addresses to connect to, in place of those that the name has then.
+    pub resolve: Option<String>,
 }
 
 /// An answer whose body is still to be read, as it comes.
@@ -67,6 +69,9 @@ fn configuration(request: &Request) -> String {
     if let Some(body) = &request.body {
         // `data-raw` takes a leading `@` as it is, not as the name of a file.
         lines.push(format!("data-raw = \"{}\"", quoted(body)));
+    }
+    if let Some(resolve) = &request.resolve {
+        lines.push(format!("resolve = \"{}\"", quoted(resolve)));
     }
     lines.join("\n") + "\n"
 }

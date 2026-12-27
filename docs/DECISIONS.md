@@ -3557,7 +3557,16 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   alone means the repository of `upstream` where there is one, as Orca's "auto" issue source does, else of `origin`;
   "Link #123 to GitHub in chat" (on by default) turns the number alone off. Not for GitHub Enterprise hosts or for
   agents on SSH hosts, and orcxide has no setting of the issue source of a project.
-- Not built: the card of a GitHub pull request or issue and the preview of a web page under the pointer.
+- As in Orca, a web link of a chat under the pointer shows a card ("Link previews", on by default): the page's site,
+  icon, title, description and picture, or, for an issue or a pull request of github.com, its state, checks, title,
+  labels, author and time, read with the user's `gh`. Orca's rules of what is never asked are kept (credentials in the
+  address, names and addresses of the user's own machine or network, on every redirect; `curl` is told the addresses
+  that were looked at), with its limits (4 redirects, 5 s, 1 MiB of a page or a picture, 64 KiB of an icon). The
+  request calls itself OrcxideLinkPreview.
+- Not as Orca: the card is a tooltip, which the pointer cannot enter, so it has no "Retry" and no menu "Stop showing
+  this preview for numbers like #123"; it opens after the delay of tooltips, not 350 ms; AVIF pictures are not shown;
+  agents on SSH hosts get web previews fetched from this machine, and none from `gh`. Not built: the card over a link
+  in a terminal.
 
 ## Pictures in the chat (ported from Orca)
 

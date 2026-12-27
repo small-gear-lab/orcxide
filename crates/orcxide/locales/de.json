@@ -4648,5 +4648,14 @@
   "Resize threads": "Höhe des Thread-Bereichs ändern",
   "Waiting for input": "Wartet auf Eingabe",
   "Link #123 to GitHub in chat": "#123 im Chat mit GitHub verlinken",
-  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Issues und Pull Requests des Projekts öffnen. owner/repo#123 und vollständige URLs bleiben immer verlinkt."
+  "Open the project's issues and pull requests. owner/repo#123 and full URLs always stay linked.": "Issues und Pull Requests des Projekts öffnen. owner/repo#123 und vollständige URLs bleiben immer verlinkt.",
+  "Link previews": "Linkvorschauen",
+  "Hover over web links in chat to preview them. The site can see orcxide's request.": "Bewegen Sie den Mauszeiger über Weblinks im Chat, um eine Vorschau zu sehen. Die Website kann die Anfrage von orcxide sehen.",
+  "No preview for this page.": "Keine Vorschau für diese Seite.",
+  "updated {}": "aktualisiert {}",
+  "Checks failing": "Checks fehlgeschlagen",
+  "Checks pending": "Checks ausstehend",
+  "Checks passing": "Checks erfolgreich",
+  "1 comment": "1 Kommentar",
+  "{} comments": "{} Kommentare"
 }

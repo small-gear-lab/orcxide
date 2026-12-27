@@ -156,6 +156,7 @@ impl<W: Write + Send + 'static> Bridge<W> {
             headers: self.headers(token),
             body,
             seconds,
+            resolve: None,
         };
         http::send(&curl, &request)
     }

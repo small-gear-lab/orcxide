@@ -710,6 +710,8 @@ pub struct ChatConfig {
     pub mark_new_messages: bool,
     /// A number like `#123` in a message is a link to that issue or pull request of the project on GitHub.
     pub link_issue_numbers: bool,
+    /// A web link under the pointer shows what the page says about itself, which the site can see being asked.
+    pub link_previews: bool,
     /// A reader who has gone up is brought to the end by what they send.
     pub scroll_to_latest_on_send: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -735,6 +737,7 @@ impl Default for ChatConfig {
             match_terminal: false,
             mark_new_messages: true,
             link_issue_numbers: true,
+            link_previews: true,
             scroll_to_latest_on_send: true,
             delete_with_workspace: false,
             cache_timer: false,

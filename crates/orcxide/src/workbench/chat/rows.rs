@@ -13,6 +13,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::link_card::{Asking, LinkCard};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use gpui_kit::Global;
@@ -114,6 +115,8 @@ pub(super) struct Words {
     text: SharedString,
     noting: Noting,
     opens: Option<LinkOpener>,
+    /// Where the cards of its links ask; none without previews.
+    previews: Option<Asking>,
 }
 
 pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
@@ -122,6 +125,7 @@ pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
         text: text.to_owned().into(),
         noting,
         opens: None,
+        previews: None,
     }
 }
 
@@ -132,6 +136,7 @@ impl RenderOnce for Words {
             text,
             noting,
             opens,
+            previews,
         } = self;
         // The state is held here to ask it what is under the pointer.
         let first = text.clone();
@@ -162,8 +167,14 @@ impl RenderOnce for Words {
                     .on_link_click(move |address, click, window, cx| {
                         opens(address, click, window, cx);
                     })
-                    .link_tooltip(|address, window, cx| {
-                        Tooltip::new(address.clone()).build(window, cx)
+                    .link_tooltip(move |address, window, cx| {
+                        let card = previews
+                            .as_ref()
+                            .and_then(|asking| LinkCard::of(address, asking, cx));
+                        card.map_or_else(
+                            || Tooltip::new(address.clone()).build(window, cx),
+                            Into::into,
+                        )
                     }),
                 None => view,
             });
@@ -224,6 +235,7 @@ pub(super) struct Said<'a> {
     /// The words without the quote of a reply.
     pub(super) words: &'a str,
     pub(super) opens: LinkOpener,
+    pub(super) previews: Option<Asking>,
     pub(super) enlarges: PictureOpener,
     pub(super) quoted: Option<AnyElement>,
     pub(super) reply: Option<Div>,
@@ -296,6 +308,7 @@ pub(super) fn said_row(
         .when(!said.words.is_empty(), |row| {
             let mut words = words(index, said.words, said.noting.clone());
             words.opens = Some(said.opens);
+            words.previews = said.previews;
             row.child(words)
         })
         .child(

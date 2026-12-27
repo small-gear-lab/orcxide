@@ -170,6 +170,7 @@ impl Google {
             headers,
             body,
             seconds: Some(20),
+            resolve: None,
         };
         let curl: Vec<&str> = self.curl.iter().map(String::as_str).collect();
         let mut answer = http::send(&curl, &request).map_err(|error| error.to_string())?;

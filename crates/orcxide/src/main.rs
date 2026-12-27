@@ -44,6 +44,7 @@ mod launch;
 mod launcher_badge;
 mod layout;
 mod link_facts;
+mod link_preview;
 mod look;
 mod lsp;
 mod marketplace;
