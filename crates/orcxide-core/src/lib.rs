@@ -72,6 +72,7 @@ mod sessions;
 pub mod side_by_side;
 mod skills;
 mod source;
+pub mod source_ai;
 mod sparse;
 mod ssh;
 mod state;
