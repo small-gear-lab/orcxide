@@ -5943,5 +5943,13 @@
   "Start implementation": "开始实现",
   "Investigate bug": "调查缺陷",
   "Write test plan": "编写测试计划",
-  "Draft PR summary": "起草 PR 摘要"
+  "Draft PR summary": "起草 PR 摘要",
+  "Generate title from description": "根据描述生成标题",
+  "Stop generating title": "停止生成标题",
+  "Generated summary was empty after sanitization.": "生成的摘要在清理后为空。",
+  "Use known user ID \"{}\"": "使用已知用户 ID“{}”",
+  "Short summary": "简短摘要",
+  "What's going on?": "这是怎么回事？",
+  "Comma-separated values": "逗号分隔值",
+  "Enter {}": "输入 {}"
 }

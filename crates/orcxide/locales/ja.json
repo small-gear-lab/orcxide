@@ -5942,5 +5942,13 @@
   "Start implementation": "実装を開始",
   "Investigate bug": "バグを調査",
   "Write test plan": "テストプランを作成",
-  "Draft PR summary": "PR サマリーの下書きを作成"
+  "Draft PR summary": "PR サマリーの下書きを作成",
+  "Generate title from description": "説明からタイトルを生成",
+  "Stop generating title": "タイトルの生成を停止",
+  "Generated summary was empty after sanitization.": "生成された要約は整形後に空になりました。",
+  "Use known user ID \"{}\"": "既知のユーザー ID「{}」を使用",
+  "Short summary": "短い要約",
+  "What's going on?": "状況や詳細を入力してください…",
+  "Comma-separated values": "カンマ区切りの値",
+  "Enter {}": "{} を入力"
 }

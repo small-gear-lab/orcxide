@@ -5943,5 +5943,13 @@
   "Start implementation": "開始實作",
   "Investigate bug": "調查缺陷",
   "Write test plan": "撰寫測試計畫",
-  "Draft PR summary": "起草 PR 摘要"
+  "Draft PR summary": "起草 PR 摘要",
+  "Generate title from description": "根據描述產生標題",
+  "Stop generating title": "停止產生標題",
+  "Generated summary was empty after sanitization.": "產生的摘要在清理後為空白。",
+  "Use known user ID \"{}\"": "使用已知的使用者 ID「{}」",
+  "Short summary": "簡短摘要",
+  "What's going on?": "這是怎麼回事？",
+  "Comma-separated values": "逗號分隔值",
+  "Enter {}": "輸入 {}"
 }

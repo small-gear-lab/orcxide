@@ -1779,8 +1779,13 @@ issue has no parent.
 A row of Jira has "Copy": the key, the address, the prompt, and "Copy prompt from template" with Orca's four templates
 and one of one's own, which is kept with the view of the tasks.
 
-Missing: Jira's generated summary. Orca has no picker of several people: a field that takes many users is typed, parted
-by commas, there too.
+Jira's form has "Generate title from description": the agent of the branch-name action of Source Control AI is asked,
+as Orca does, in the home folder. A title typed meanwhile stays; changing the description, the project or the type,
+leaving the form or "Stop generating title" kills the agent. The assignee ("Automatic", "Assign to me") and a required
+field of one person are searched for among those of the project, and a field also takes an id that is typed.
+
+Orca has no picker of several people: a field that takes many users is typed, parted by commas, there too. Unlike Orca,
+a required field that takes several of listed values is chosen from a menu rather than typed.
 
 ## The pictures of design mode (#408)
 

@@ -6049,5 +6049,13 @@
   "Start implementation": "Iniciar implementación",
   "Investigate bug": "Investigar error",
   "Write test plan": "Escribir plan de pruebas",
-  "Draft PR summary": "Redactar resumen de PR"
+  "Draft PR summary": "Redactar resumen de PR",
+  "Generate title from description": "Generar título a partir de la descripción",
+  "Stop generating title": "Detener la generación del título",
+  "Generated summary was empty after sanitization.": "El resumen generado quedó vacío tras depurarlo.",
+  "Use known user ID \"{}\"": "Usar el ID de usuario conocido \"{}\"",
+  "Short summary": "Breve resumen",
+  "What's going on?": "¿Qué está sucediendo?",
+  "Comma-separated values": "Valores separados por comas",
+  "Enter {}": "Ingresa {}"
 }

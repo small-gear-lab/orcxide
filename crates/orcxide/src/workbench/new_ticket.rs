@@ -5,6 +5,11 @@
 //! `src/renderer/src/components/task-page/jira/creation/IssueDialog.tsx`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::Button;
@@ -14,11 +19,14 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::dialog::button;
+use super::finder::Sought;
 use super::write::Field;
 use crate::github::new_ticket::{self, Draft, Extra, Options};
+use crate::github::ticket_text;
 use crate::github::tickets::{Choice, PRIORITIES};
 use crate::github::trackers::Tracker;
 use crate::i18n::{tr, trf};
+use orcxide_core::source_ai::ActionId;
 
 /// The new issue that is being written.
 pub(super) struct NewTicket {
@@ -28,8 +36,25 @@ pub(super) struct NewTicket {
     pub(super) draft: Draft,
     problem: Option<SharedString>,
     sending: bool,
+    /// The title that is being generated from the description.
+    generating: Option<Stop>,
+    /// Why no title was generated.
+    untitled: Option<SharedString>,
+    /// The names of the people who were chosen, by the field; the assignee's is by `assignee`.
+    names: HashMap<String, String>,
+    /// Counts the changes of the title: one that was typed meanwhile stays.
+    typed: u64,
     /// Tells the last question about the choices from those before.
     ticket: u64,
+}
+
+/// Kills the agent that writes a title when it is dropped: the draft that it was asked for is gone.
+struct Stop(Arc<AtomicBool>);
+
+impl Drop for Stop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 /// What a choice of the form sets.
@@ -66,8 +91,17 @@ impl Workbench {
     ) {
         let title = Field::NewTicketTitle(tracker.name());
         if !self.review.lines.contains_key(&title) {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Issue title")));
+            let said = match tracker {
+                Tracker::Linear => tr("Issue title"),
+                Tracker::Jira => tr("Short summary"),
+            };
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(said));
             cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(new) = &mut this.review.new_ticket
+                {
+                    new.typed += 1;
+                }
                 if matches!(
                     event,
                     InputEvent::PressEnter {
@@ -83,12 +117,20 @@ impl Workbench {
         }
         let body = Field::NewTicketBody(tracker.name());
         self.review.texts.entry(body).or_insert_with(|| {
+            let said = match tracker {
+                Tracker::Linear => tr("Add description..."),
+                Tracker::Jira => tr("What's going on?"),
+            };
             let input = cx.new(|cx| {
                 TextareaState::new(window, cx)
                     .auto_grow(4, 12)
-                    .placeholder(tr("Add description..."))
+                    .placeholder(said)
             });
             cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    // The title would be of what is no longer written.
+                    this.stop_title(cx);
+                }
                 if matches!(
                     event,
                     InputEvent::PressEnter {
@@ -110,12 +152,17 @@ impl Workbench {
         self.review.open = None;
         self.review.ticket = None;
         self.review.linear_form = None;
+        self.review.finder = None;
         self.review.new_ticket = Some(NewTicket {
             tracker,
             options: None,
             draft: Draft::default(),
             problem: None,
             sending: false,
+            generating: None,
+            untitled: None,
+            names: HashMap::new(),
+            typed: 0,
             ticket: 0,
         });
         self.read_options(None, None, window, cx);
@@ -151,11 +198,17 @@ impl Workbench {
                 match found {
                     Ok(options) => {
                         new.problem = None;
-                        let extras: Vec<String> =
-                            options.extras.iter().map(|e| e.key.clone()).collect();
+                        let extras: Vec<(String, String)> = options
+                            .extras
+                            .iter()
+                            .map(|extra| (extra.key.clone(), extra.placeholder()))
+                            .collect();
                         new.options = Some(options);
-                        for key in extras {
-                            this.line_field(Field::NewTicketExtra(key), window, cx);
+                        for (key, said) in extras {
+                            let input = this.line_field(Field::NewTicketExtra(key), window, cx);
+                            input.update(cx, |input, cx| {
+                                input.set_placeholder(said, window, cx);
+                            });
                         }
                     }
                     Err(error) => new.problem = Some(error.into()),
@@ -170,15 +223,23 @@ impl Workbench {
         let Some(new) = &mut self.review.new_ticket else {
             return;
         };
+        if matches!(pick, Pick::Place(_) | Pick::Kind(_)) {
+            new.generating = None;
+            new.untitled = None;
+        }
         let draft = &mut new.draft;
         match pick {
             Pick::Place(place) => {
                 // What was chosen is of the team or project before.
                 *draft = Draft::default();
+                new.names.clear();
+                self.review.finder = None;
                 return self.read_options(Some(place), None, window, cx);
             }
             Pick::Kind(kind) => {
                 draft.extras.clear();
+                new.names.retain(|field, _| field == "assignee");
+                self.review.finder = None;
                 let place = new.options.as_ref().map(|options| options.place.clone());
                 return self.read_options(place, Some(kind), window, cx);
             }
@@ -218,7 +279,7 @@ impl Workbench {
         let body = self.review.texts.get(&Field::NewTicketBody(tracker.name()));
         draft.description = body.map_or_default(|body| body.read(cx).value().to_string());
         for extra in &options.extras {
-            if extra.allowed.is_empty() {
+            if extra.allowed.is_empty() && !extra.takes_person() {
                 let typed = line(&Field::NewTicketExtra(extra.key.clone()));
                 draft.extras.insert(extra.key.clone(), typed);
             }
@@ -277,6 +338,105 @@ impl Workbench {
         }
         self.review.said = Some(trf("Created {}", &[&key]).into());
         cx.notify();
+    }
+
+    pub(super) fn stop_title(&mut self, cx: &mut Context<Self>) {
+        if let Some(new) = &mut self.review.new_ticket {
+            new.generating = None;
+            new.untitled = None;
+            cx.notify();
+        }
+    }
+
+    /// Ask an agent for a title of what the description says.
+    pub(super) fn generate_title(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let writer = self.writer(ActionId::BranchName, None);
+        let Some(new) = &self.review.new_ticket else {
+            return;
+        };
+        let Some(options) = &new.options else {
+            return;
+        };
+        let body = self.written(&Field::NewTicketBody(new.tracker.name()), cx);
+        if body.trim().is_empty() || new.generating.is_some() || new.sending {
+            return;
+        }
+        // The name of the project, without the key that the chooser shows before it.
+        let project = Self::name_of(&options.places, Some(&options.place), "");
+        let project = project
+            .split_once(" — ")
+            .map_or(project.as_str(), |(_, name)| name);
+        let kind = Self::name_of(&options.kinds, Some(&options.kind), "");
+        let prompt = ticket_text::jira_summary_prompt(&body, project, &kind);
+        let title = Field::NewTicketTitle(new.tracker.name());
+        let (before, typed) = (self.written(&title, cx), new.typed);
+        let stop = Arc::new(AtomicBool::new(false));
+        let raised = stop.clone();
+        if let Some(new) = &mut self.review.new_ticket {
+            new.generating = Some(Stop(stop.clone()));
+            new.untitled = None;
+        }
+        cx.notify();
+        let asking = cx.background_spawn(async move {
+            let home = std::env::var_os("HOME").map_or_default(PathBuf::from);
+            writer.ask_unless(&home, &prompt, Some(&raised))
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = asking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let new = this.review.new_ticket.as_mut();
+                let Some(new) = new.filter(|new| {
+                    let asked = new.generating.as_ref();
+                    asked.is_some_and(|asked| Arc::ptr_eq(&asked.0, &stop))
+                }) else {
+                    return;
+                };
+                new.generating = None;
+                let summary = answer.map(|answer| ticket_text::jira_summary(&answer));
+                let failed = match summary {
+                    Ok(summary) if summary.is_empty() => {
+                        tr("Generated summary was empty after sanitization.").to_owned()
+                    }
+                    Ok(summary) => {
+                        if new.typed == typed
+                            && this.written(&title, cx) == before
+                            && let Some(input) = this.review.lines.get(&title)
+                        {
+                            input.update(cx, |input, cx| input.set_value(summary, window, cx));
+                        }
+                        return cx.notify();
+                    }
+                    Err(error) => error,
+                };
+                if let Some(new) = &mut this.review.new_ticket {
+                    new.untitled = Some(failed.into());
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The button beside the title that generates it from the description, or stops that.
+    fn title_button(new: &NewTicket, cx: &Context<Self>) -> Stateful<Div> {
+        if new.generating.is_some() {
+            return button(
+                "new-ticket-stop-title",
+                tr("Stop generating title"),
+                false,
+                cx,
+            )
+            .debug_selector(|| "new-ticket-stop-title".to_owned())
+            .on_click(cx.listener(|this, _, _, cx| this.stop_title(cx)));
+        }
+        button(
+            "new-ticket-title",
+            tr("Generate title from description"),
+            false,
+            cx,
+        )
+        .debug_selector(|| "new-ticket-title".to_owned())
+        .on_click(cx.listener(|this, _, window, cx| this.generate_title(window, cx)))
     }
 
     fn close_new_ticket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -382,11 +542,96 @@ impl Workbench {
         div().flex().flex_wrap().gap_3().child(place).children(kind)
     }
 
+    /// A button of the person who fills `field`, the assignee without one, and the list to search for another.
+    fn person(
+        &self,
+        new: &NewTicket,
+        options: &Options,
+        field: Option<&str>,
+        name: &str,
+        cx: &Context<Self>,
+    ) -> Div {
+        let absent = if field.is_none() {
+            tr("Automatic").to_owned()
+        } else {
+            trf("Select {}", &[name])
+        };
+        let by = field.unwrap_or("assignee").to_owned();
+        let shown = new.names.get(&by).cloned().unwrap_or(absent);
+        let sought = Sought::Person {
+            project: options.place.clone(),
+            field: field.map(str::to_owned),
+        };
+        let list = (self.review.finder.as_ref()).filter(|finder| finder.sought == sought);
+        let list = list.map(|finder| {
+            // Without a name, the assignee is left to Jira.
+            let mut fixed = Vec::new();
+            if field.is_none() {
+                fixed.push(Choice {
+                    id: String::new(),
+                    name: tr("Automatic").to_owned(),
+                });
+                fixed.extend(options.me.iter().map(|me| Choice {
+                    id: me.id.clone(),
+                    name: trf("Assign to me ({})", &[&me.name]),
+                }));
+            }
+            let field = field.map(str::to_owned);
+            let me = options.me.clone();
+            Self::finder_view(
+                finder,
+                fixed,
+                move |this, chosen, _, _| this.pick_person(field.as_deref(), chosen, me.as_ref()),
+                cx,
+            )
+        });
+        let id = format!("new-ticket-person-{by}");
+        let selector = id.clone();
+        let open = button(SharedString::from(id), shown, false, cx)
+            .debug_selector(move || selector)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.toggle_finder(sought.clone(), window, cx);
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(name.to_owned()),
+            )
+            .child(div().flex().child(open))
+            .children(list)
+    }
+
+    fn pick_person(&mut self, field: Option<&str>, chosen: &Choice, me: Option<&Choice>) {
+        let Some(new) = &mut self.review.new_ticket else {
+            return;
+        };
+        let by = field.unwrap_or("assignee").to_owned();
+        if chosen.id.is_empty() {
+            new.names.remove(&by);
+        } else {
+            // The row of oneself says more than the name.
+            let name = me.filter(|me| me.id == chosen.id).unwrap_or(chosen);
+            new.names.insert(by, name.name.clone());
+        }
+        let id = Some(chosen.id.clone()).filter(|id| !id.is_empty());
+        match field {
+            None => new.draft.assignee = id,
+            Some(field) => {
+                let id = id.unwrap_or_default();
+                new.draft.extras.insert(field.to_owned(), id);
+            }
+        }
+    }
+
     /// Status, priority, assignee, project and labels, where the tracker has them.
     fn attributes(new: &NewTicket, options: &Options, cx: &Context<Self>) -> Div {
         let draft = &new.draft;
         let row = div().flex().flex_wrap().gap_3();
-        let assignee = options.assignable.then(|| {
+        let assignee = (options.assignable && new.tracker == Tracker::Linear).then(|| {
             Self::optional(
                 "new-ticket-assignee",
                 tr("Assignee"),
@@ -398,7 +643,7 @@ impl Workbench {
             )
         });
         if new.tracker == Tracker::Jira {
-            return row.children(assignee);
+            return row;
         }
         let priorities = (0..)
             .zip(PRIORITIES)
@@ -550,13 +795,36 @@ impl Workbench {
         let options = new.options.as_ref();
         page.children(options.map(|options| Self::placed(new.tracker, options, cx)))
             .child(div().text_color(muted).child(tr("Title")))
-            .children(self.review.lines.get(&title).map(Input::new))
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .children(self.review.lines.get(&title).map(Input::new)),
+                    )
+                    .children((new.tracker == Tracker::Jira).then(|| Self::title_button(new, cx))),
+            )
+            .children(new.untitled.clone())
             .child(div().text_color(muted).child(tr("Description (optional)")))
             .children(self.review.texts.get(&body).map(Textarea::new))
             .children(options.map(|options| Self::attributes(new, options, cx)))
+            .children(
+                options
+                    .filter(|options| options.assignable && new.tracker == Tracker::Jira)
+                    .map(|options| self.person(new, options, None, tr("Assignee"), cx)),
+            )
             .children(options.into_iter().flat_map(|options| {
                 let extras = options.extras.iter().enumerate();
-                extras.map(|(index, extra)| self.extra_field(index, extra, &new.draft, cx))
+                extras.map(|(index, extra)| {
+                    if extra.takes_person() {
+                        self.person(new, options, Some(&extra.key), &extra.name, cx)
+                    } else {
+                        self.extra_field(index, extra, &new.draft, cx)
+                    }
+                })
             }))
             .child(
                 div()

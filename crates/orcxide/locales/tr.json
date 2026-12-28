@@ -5969,5 +5969,13 @@
   "Start implementation": "Geliştirmeyi başlat",
   "Investigate bug": "Hatayı araştır",
   "Write test plan": "Test planı yaz",
-  "Draft PR summary": "PR özeti taslağı oluştur"
+  "Draft PR summary": "PR özeti taslağı oluştur",
+  "Generate title from description": "Açıklamadan başlık oluştur",
+  "Stop generating title": "Başlık oluşturmayı durdur",
+  "Generated summary was empty after sanitization.": "Üretilen özet temizlendikten sonra boş kaldı.",
+  "Use known user ID \"{}\"": "Bilinen \"{}\" kullanıcı kimliğini kullan",
+  "Short summary": "Kısa özet",
+  "What's going on?": "Neler oluyor?",
+  "Comma-separated values": "Virgülle ayrılmış değerler",
+  "Enter {}": "{} girin"
 }

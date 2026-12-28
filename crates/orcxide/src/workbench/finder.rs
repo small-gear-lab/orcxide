@@ -13,14 +13,19 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
-use crate::github::tickets::{self, Choice};
-use crate::i18n::tr;
+use crate::github::tickets::{self, Assigned, Choice};
+use crate::i18n::{tr, trf};
 
 /// What is looked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Sought {
     /// Who can be given the issue of Jira with this key; `me` is listed first.
     Assignee { key: String, me: Option<String> },
+    /// Who fills a field of a new issue of Jira in the project; `field` is nothing for the assignee.
+    Person {
+        project: String,
+        field: Option<String>,
+    },
     /// The project of Linear to put the issue that is shown into.
     Project,
 }
@@ -28,7 +33,7 @@ pub(super) enum Sought {
 impl Sought {
     const fn placeholder(&self) -> &'static str {
         match self {
-            Self::Assignee { .. } => "Search users",
+            Self::Assignee { .. } | Self::Person { .. } => "Search users",
             Self::Project => "Search projects",
         }
     }
@@ -40,7 +45,7 @@ impl Sought {
 
     const fn pause(&self) -> Duration {
         match self {
-            Self::Assignee { .. } => Duration::from_millis(250),
+            Self::Assignee { .. } | Self::Person { .. } => Duration::from_millis(250),
             Self::Project => Duration::from_millis(150),
         }
     }
@@ -113,7 +118,11 @@ impl Workbench {
                 .background_spawn(async move {
                     match sought {
                         Sought::Assignee { key, me } => {
-                            tickets::assignable(&key, &words, me.as_deref(), &env)
+                            let of = Assigned::Issue(key);
+                            tickets::assignable(&of, &words, me.as_deref(), &env)
+                        }
+                        Sought::Person { project, .. } => {
+                            tickets::assignable(&Assigned::Project(project), &words, None, &env)
                         }
                         Sought::Project => tickets::projects(&words, &env),
                     }
@@ -139,7 +148,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
-        let row = |id: String, choice: Choice| {
+        let row = |id: String, choice: Choice, shown: String| {
             let pick = pick.clone();
             let selector = id.clone();
             div()
@@ -150,7 +159,7 @@ impl Workbench {
                 .rounded_md()
                 .cursor_pointer()
                 .hover(|row| row.bg(cx.theme().accent))
-                .child(SharedString::from(choice.name.clone()))
+                .child(SharedString::from(shown))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.review.finder = None;
                     pick(this, &choice, window, cx);
@@ -161,12 +170,12 @@ impl Workbench {
         let said = match &finder.found {
             None => Some(match finder.sought {
                 Sought::Project => tr("Loading projects").to_owned(),
-                Sought::Assignee { .. } => tr("Asking…").to_owned(),
+                Sought::Assignee { .. } | Sought::Person { .. } => tr("Asking…").to_owned(),
             }),
             Some(Err(error)) => Some(error.clone()),
             Some(Ok(found)) if found.is_empty() => Some(
                 tr(match finder.sought {
-                    Sought::Assignee { .. } => "No users found",
+                    Sought::Assignee { .. } | Sought::Person { .. } => "No users found",
                     Sought::Project if words.trim().is_empty() => "Search for a project to add.",
                     Sought::Project => "No projects found.",
                 })
@@ -175,6 +184,19 @@ impl Workbench {
             Some(Ok(_)) => None,
         };
         let found = finder.found.as_ref().and_then(|found| found.as_ref().ok());
+        // Orca takes an id that is typed for a required field, when the search does not give it.
+        let typed = words.trim();
+        let known = matches!(finder.sought, Sought::Person { field: Some(_), .. })
+            && !typed.is_empty()
+            && !found.is_some_and(|found| found.iter().any(|one| one.id == typed));
+        let known = known.then(|| {
+            let choice = Choice {
+                id: typed.to_owned(),
+                name: typed.to_owned(),
+            };
+            let shown = trf("Use known user ID \"{}\"", &[typed]);
+            row("known-user".to_owned(), choice, shown)
+        });
         div()
             .flex()
             .flex_col()
@@ -184,19 +206,14 @@ impl Workbench {
             .border_1()
             .border_color(cx.theme().border)
             .child(Input::new(&finder.input))
-            .children(
-                fixed
-                    .into_iter()
-                    .enumerate()
-                    .map(|(at, choice)| row(format!("fixed-{at}"), choice)),
-            )
-            .children(
-                found
-                    .into_iter()
-                    .flatten()
-                    .enumerate()
-                    .map(|(at, choice)| row(format!("found-{at}"), choice.clone())),
-            )
+            .children(fixed.into_iter().enumerate().map(|(at, choice)| {
+                let shown = choice.name.clone();
+                row(format!("fixed-{at}"), choice, shown)
+            }))
+            .children(found.into_iter().flatten().enumerate().map(|(at, choice)| {
+                row(format!("found-{at}"), choice.clone(), choice.name.clone())
+            }))
+            .children(known)
             .when_some(said, |list, said| {
                 list.child(
                     div()

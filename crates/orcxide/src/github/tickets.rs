@@ -511,16 +511,28 @@ pub fn edit(tracker: Tracker, key: &str, id: &str, edit: &Edit, env: Env) -> Res
     ask(&service, method, &url, Some(&body)).map(|_| Done::Sent)
 }
 
-/// Those whom the issue `key` of Jira can be assigned to whose name or address has `words`; `me` first, then by name.
+/// What the people of Jira are assignable to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Assigned {
+    Issue(String),
+    /// An issue that is yet to be made in the project with this key.
+    Project(String),
+}
+
+/// Those of Jira who can be assigned whose name or address has `words`; `me` first, then by name.
 pub fn assignable(
-    key: &str,
+    of: &Assigned,
     words: &str,
     me: Option<&str>,
     env: Env,
 ) -> Result<Vec<Choice>, String> {
     let service = configured(Tracker::Jira, env)?;
+    let (by, key) = match of {
+        Assigned::Issue(key) => ("issueKey", key),
+        Assigned::Project(key) => ("project", key),
+    };
     let url = format!(
-        "{}/rest/api/3/user/assignable/search?issueKey={}&query={}",
+        "{}/rest/api/3/user/assignable/search?{by}={}&query={}",
         service.base,
         trackers::checked(key)?,
         super::jira_search::encoded(words.trim())

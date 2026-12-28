@@ -11416,6 +11416,9 @@ mod linear_projects;
 #[path = "jira_copy/tests.rs"]
 mod jira_prompts;
 
+#[path = "new_ticket/tests.rs"]
+mod new_tickets;
+
 #[path = "handoff/tests.rs"]
 mod hand_off;
 

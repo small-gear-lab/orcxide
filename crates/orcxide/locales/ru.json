@@ -6226,5 +6226,13 @@
   "Start implementation": "Начать реализацию",
   "Investigate bug": "Исследовать ошибку",
   "Write test plan": "Составить план тестирования",
-  "Draft PR summary": "Подготовить описание пул-реквеста"
+  "Draft PR summary": "Подготовить описание пул-реквеста",
+  "Generate title from description": "Создать заголовок из описания",
+  "Stop generating title": "Остановить создание заголовка",
+  "Generated summary was empty after sanitization.": "После очистки сгенерированный заголовок оказался пустым.",
+  "Use known user ID \"{}\"": "Использовать известный ID пользователя «{}»",
+  "Short summary": "Краткое описание",
+  "What's going on?": "Что происходит?",
+  "Comma-separated values": "Значения через запятую",
+  "Enter {}": "Введите {}"
 }

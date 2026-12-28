@@ -4,6 +4,7 @@ use crate::i18n::{tr, trf};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui_kit::*;
 use orcxide_core::source_ai::{
@@ -67,7 +68,8 @@ enum By {
 }
 
 /// Run what was planned and give back what it wrote.
-fn run(planned: &Planned, directory: &Path) -> Result<String, String> {
+/// A raised `stop` kills the program that was asked.
+fn run(planned: &Planned, directory: &Path, stop: Option<&AtomicBool>) -> Result<String, String> {
     let program = &planned.program;
     let failed = |error: std::io::Error| format!("{program}: {error}");
     let mut child = Command::new(program)
@@ -87,7 +89,26 @@ fn run(planned: &Planned, directory: &Path) -> Result<String, String> {
             // A program may answer without reading all of it.
             stdin.map(|mut stdin| stdin.write_all(input.as_bytes()))
         });
-        child.wait_with_output()
+        if let Some(stop) = stop {
+            // The pipes are read by `wait_with_output`, so the program is only watched here.
+            let id = child.id();
+            let ended = std::sync::Arc::new(AtomicBool::new(false));
+            let over = ended.clone();
+            scope.spawn(move || {
+                while !over.load(Ordering::Relaxed) {
+                    if stop.load(Ordering::Relaxed) {
+                        let _ = Command::new("kill").arg(id.to_string()).status();
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+            });
+            let done = child.wait_with_output();
+            ended.store(true, Ordering::Relaxed);
+            done
+        } else {
+            child.wait_with_output()
+        }
     })
     .map_err(failed)?;
     let answer = String::from_utf8_lossy(&done.stdout).trim().to_owned();
@@ -116,6 +137,16 @@ impl Writer {
 
     /// What is answered in `directory` when `prompt` is asked.
     pub(super) fn ask(&self, directory: &Path, prompt: &str) -> Result<String, String> {
+        self.ask_unless(directory, prompt, None)
+    }
+
+    /// As `ask`; a raised `stop` kills whoever is asked.
+    pub(super) fn ask_unless(
+        &self,
+        directory: &Path,
+        prompt: &str,
+        stop: Option<&AtomicBool>,
+    ) -> Result<String, String> {
         let said = |problem: &'static str| tr(problem).to_owned();
         let added = words(self.recipe.arguments.as_deref().unwrap_or_default()).map_err(said)?;
         let planned = match &self.by {
@@ -153,7 +184,7 @@ impl Writer {
                 })?
             }
         };
-        run(&planned, directory)
+        run(&planned, directory, stop)
     }
 }
 

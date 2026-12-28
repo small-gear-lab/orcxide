@@ -5943,5 +5943,13 @@
   "Start implementation": "구현 시작",
   "Investigate bug": "버그 조사",
   "Write test plan": "테스트 계획 작성",
-  "Draft PR summary": "PR 요약 초안 작성"
+  "Draft PR summary": "PR 요약 초안 작성",
+  "Generate title from description": "설명에서 제목 생성",
+  "Stop generating title": "제목 생성 중지",
+  "Generated summary was empty after sanitization.": "생성된 요약이 정리 후 비어 있습니다.",
+  "Use known user ID \"{}\"": "알고 있는 사용자 ID \"{}\" 사용",
+  "Short summary": "간략한 요약",
+  "What's going on?": "무슨 일이 있나요?",
+  "Comma-separated values": "쉼표로 구분된 값",
+  "Enter {}": "{}을(를) 입력하세요"
 }

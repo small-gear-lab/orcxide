@@ -29,6 +29,20 @@ pub struct Extra {
 }
 
 impl Extra {
+    /// Whether one person is chosen for it, who is searched for.
+    pub fn takes_person(&self) -> bool {
+        self.kind == "user"
+    }
+
+    /// What its empty line says.
+    pub fn placeholder(&self) -> String {
+        if self.kind == "array" {
+            tr("Comma-separated values").to_owned()
+        } else {
+            trf("Enter {}", &[&self.name])
+        }
+    }
+
     pub fn takes_many(&self) -> bool {
         self.kind == "array"
     }
@@ -50,6 +64,8 @@ pub struct Options {
     pub extras: Vec<Extra>,
     /// Whether the screen of Jira that creates it takes an assignee.
     pub assignable: bool,
+    /// Who the token of Jira belongs to.
+    pub me: Option<Choice>,
 }
 
 /// What a new issue is to be.
@@ -111,6 +127,7 @@ fn linear(service: &Service, place: Option<&str>) -> Result<Options, String> {
         projects: choices(&team["projects"]["nodes"], "id", "name"),
         extras: Vec::new(),
         assignable: true,
+        me: None,
     })
 }
 
@@ -175,16 +192,19 @@ fn jira(service: &Service, place: Option<&str>, kind: Option<&str>) -> Result<Op
         checked(&kind)?
     ))?;
     let fields = list(&fields["fields"]);
-    let people = get(&format!(
-        "/rest/api/3/user/assignable/search?project={project}"
-    ))?;
-    let people = choices(&people, "accountId", "displayName");
+    // People are searched for as they are typed; only the one of the token is offered without that.
+    let me = get("/rest/api/3/myself").ok().and_then(|me| {
+        Some(Choice {
+            id: me["accountId"].as_str()?.to_owned(),
+            name: line(&me["displayName"]),
+        })
+    });
     let system = ["project", "issuetype", "summary", "description", "assignee"];
     let extras = fields
         .iter()
         .filter(|field| field["required"] == true)
         .filter(|field| !system.iter().any(|key| field["key"] == *key))
-        .filter_map(|field| extra(field, &people))
+        .filter_map(|field| extra(field, &[]))
         .collect();
     let assignable = fields.iter().any(|field| field["key"] == "assignee");
     Ok(Options {
@@ -193,11 +213,12 @@ fn jira(service: &Service, place: Option<&str>, kind: Option<&str>) -> Result<Op
         kinds,
         kind,
         states: Vec::new(),
-        people,
+        people: Vec::new(),
         labels: Vec::new(),
         projects: Vec::new(),
         extras,
         assignable,
+        me,
     })
 }
 
@@ -347,7 +368,7 @@ mod tests {
                 {"key":"c1","name":"Severity","required":true,"schema":{"type":"option"},"allowedValues":[{"id":"2","value":"Major"}]},
                 {"key":"c2","name":"Points","required":true,"schema":{"type":"number"}},
                 {"key":"parent","name":"Parent","required":true,"schema":{"type":"issuelink"}}]}"#,
-            r#"[{"accountId":"a1","displayName":"C"}]"#,
+            r#"{"accountId":"a1","displayName":"C"}"#,
             r#"{"key":"AB-7"}"#,
         ]);
         let pairs = [

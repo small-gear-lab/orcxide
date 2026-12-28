@@ -348,7 +348,11 @@ mod tests {
                         else {
                             continue;
                         };
-                        let text = text.split('"').next().unwrap_or_default();
+                        // A quote in the text is written `\"`, which does not end it.
+                        let quoted = text.replace("\\\"", "\u{0}");
+                        let quoted = quoted.split('"').next().unwrap_or_default();
+                        let text = quoted.replace('\u{0}', "\"");
+                        let text = text.as_str();
                         assert!(
                             japanese().contains_key(text),
                             "{}: {text:?}",
