@@ -69,6 +69,22 @@ pub(super) fn enter_for_agent(
         .map_err(|error| error.to_string())
 }
 
+/// Press keys in the terminal of the agent `id`, when an agent is what reads it.
+pub(super) fn press_for_agent(
+    client: &Client,
+    reader: &Reader,
+    id: u64,
+    keys: &'static [u8],
+) -> Result<(), String> {
+    let session = read_by_agent(client, reader, id)?;
+    session.input(keys);
+    // Answered after the input has arrived, so that it is not lost when this process ends.
+    client
+        .sessions()
+        .map(drop)
+        .map_err(|error| error.to_string())
+}
+
 pub fn run(
     client: &Client,
     here: &Path,

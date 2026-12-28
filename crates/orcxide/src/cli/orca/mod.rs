@@ -345,7 +345,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
             (Some(Some(before)), Some(value))
-                if ["label", "url", "key", "chat", "skill", "member"].contains(&flag) =>
+                if ["label", "url", "key", "chat", "skill", "member", "file"].contains(&flag) =>
             {
                 Some(format!("{before}{REPEATED}{value}"))
             }

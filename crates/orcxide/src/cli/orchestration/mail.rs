@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use super::bots;
 use super::state::{Dispatch, Message, State};
-use super::world::World;
+use super::world::{World, notice};
 use super::{Call, Failure, Reply, text_or_file};
 
 const TYPES: [&str; 9] = [
@@ -246,6 +246,10 @@ pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
             call,
         );
     }
+    let delivery = delivery(call)?;
+    if call.has("file") {
+        return Err(Failure::argument("--file requires --to bot:<name>."));
+    }
     let sender = world.caller(call, "from")?;
     let daemon = world.terminals.daemon();
     let mut message = composed(call, &sender)?;
@@ -280,6 +284,9 @@ pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
             || (message.kind == "status"
                 && message.thread_id.is_none()
                 && own_run.as_deref() == Some(to.as_str()));
+        if delivery == Delivery::Immediate {
+            idle_dispatch(world, state, &to, &daemon)?;
+        }
         let mut sent = Vec::new();
         for to_handle in recipients(world, state, &to, &sender)? {
             sent.push(state.post(Message {
@@ -293,8 +300,130 @@ pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
             result: json!({"message": sent.first(), "messageIds": ids}),
         })
     })?;
+    let mut reply = reply;
+    if delivery == Delivery::Interrupt {
+        let status = interrupt(world, &reply)?;
+        reply.result["interrupt"] = json!(status);
+        reply.text = format!("{}\ninterrupt: {status}", reply.text);
+    }
     world.wake()?;
     Ok(reply)
+}
+
+/// When a message is to reach its recipient.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Delivery {
+    /// Once its turn has ended.
+    Queue,
+    /// Now, or not at all.
+    Immediate,
+    /// Now: the turn of a worker is stopped for it.
+    Interrupt,
+}
+
+/// What `--delivery` and `--interrupt` ask for, or why the two or the message do not allow it.
+fn delivery(call: &Call) -> Result<Delivery, Failure> {
+    let asked = call.optional("delivery");
+    let immediate = match asked {
+        None | Some("queue") => false,
+        Some("immediate") => true,
+        Some(other) => {
+            return Err(Failure::argument(format!(
+                "Invalid --delivery value \"{other}\". Expected \"queue\" or \"immediate\"."
+            )));
+        }
+    };
+    if !immediate {
+        return Ok(if call.has("interrupt") {
+            Delivery::Interrupt
+        } else {
+            Delivery::Queue
+        });
+    }
+    if call.has("interrupt") {
+        return Err(Failure::argument(
+            "--delivery immediate cannot be combined with --interrupt.",
+        ));
+    }
+    if let Some(kind @ ("worker_done" | "heartbeat")) = call.optional("type") {
+        return Err(Failure::argument(format!(
+            "--delivery immediate cannot be used with --type {kind}."
+        )));
+    }
+    if !call
+        .optional("to")
+        .is_some_and(|to| to.starts_with("dispatch:"))
+    {
+        return Err(Failure::argument(
+            "--delivery immediate requires --to dispatch:<id>.",
+        ));
+    }
+    Ok(Delivery::Immediate)
+}
+
+/// Refuse a Dispatch whose worker cannot take a message now.
+fn idle_dispatch(world: &World, state: &State, to: &str, daemon: &str) -> Result<(), Failure> {
+    let id = to.strip_prefix("dispatch:").unwrap_or(to);
+    let dispatch = state.dispatch(id).ok_or_else(|| {
+        Failure::new(
+            "dispatch_not_found",
+            format!("Dispatch {id} was not found."),
+        )
+    })?;
+    let refused = |why: &str| {
+        Err(Failure::new(
+            "recipient_busy",
+            format!("Nothing was sent: the worker of Dispatch {id} {why}."),
+        )
+        .next("Send it without --delivery immediate to have it queued."))
+    };
+    if !dispatch.is_active() || dispatch.daemon != daemon {
+        return refused("has settled");
+    }
+    let terminal = dispatch.assignee_handle.strip_prefix("term_");
+    match terminal.and_then(|n| n.parse().ok()) {
+        Some(terminal) if world.terminals.state(terminal).as_deref() == Some("done") => Ok(()),
+        _ => refused("is busy"),
+    }
+}
+
+/// Stop the turn of the worker that was just written to, and type the notice of its mail; what became of that.
+fn interrupt(world: &World, sent: &Reply) -> Result<&'static str, Failure> {
+    const UNAVAILABLE: &str = "not available for this agent (delivered as normal mail)";
+    let state = world.read()?;
+    let daemon = world.terminals.daemon();
+    let to = sent.result["message"]["to_handle"]
+        .as_str()
+        .unwrap_or_default();
+    let terminal = to.strip_prefix("dispatch:").map_or(Some(to), |id| {
+        state
+            .dispatch(id)
+            .filter(|d| d.is_active() && d.daemon == daemon)
+            .map(|d| d.assignee_handle.as_str())
+    });
+    let terminal = terminal.and_then(|t| t.strip_prefix("term_")?.parse().ok());
+    // Escape at a permission prompt would deny it: only a turn that runs is stopped.
+    let Some(terminal) =
+        terminal.filter(|&t| world.terminals.state(t).as_deref() == Some("working"))
+    else {
+        return Ok(UNAVAILABLE);
+    };
+    if world.terminals.interrupt(terminal).is_err() {
+        return Ok(UNAVAILABLE);
+    }
+    std::thread::sleep(world.pause);
+    let id = sent.result["message"]["id"].as_str().unwrap_or_default();
+    let notice = notice(1, terminal);
+    if world.terminals.enter(terminal, &notice).is_err() {
+        return Ok("stop requested");
+    }
+    world.change(|state| {
+        for message in state.messages.iter_mut().filter(|m| m.id == id) {
+            message.woken = true;
+        }
+        Ok(())
+    })?;
+    Ok("stopped current turn")
 }
 
 /// A message as the agent acts on it.
@@ -500,9 +629,23 @@ pub fn reply(world: &World, call: &Call) -> Result<Reply, Failure> {
         // What is answered has been seen.
         to.read = 1;
         let to = to.clone();
-        let from_handle = mailbox(state, &sender, &daemon);
+        let from_handle = match call.optional("run") {
+            Some(run) => {
+                if !state.bound_runs(&sender, &daemon).any(|r| r.id == run) {
+                    return Err(Failure::new(
+                        "run_not_bound",
+                        format!("Run {run} is not coordinated from this terminal."),
+                    )
+                    .next(format!(
+                        "Run `orcxide orchestration run-use --id {run}` first."
+                    )));
+                }
+                format!("run:{run}")
+            }
+            None => mailbox(state, &sender, &daemon),
+        };
         let sent = state.post(Message {
-            run_id: to.run_id,
+            run_id: call.optional("run").map(str::to_owned).or(to.run_id),
             from_handle,
             to_handle: to.from_handle,
             subject: format!("Re: {}", to.subject),

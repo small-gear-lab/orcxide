@@ -172,6 +172,17 @@ pub(super) fn give(context: &Context, id: u64, prompt: &str) -> Result<(), Strin
     terminal::enter_for_agent(&context.client, &reader(context), id, prompt)
 }
 
+/// Stop the turn of an agent that runs, as Escape does.
+pub(super) fn interrupt(context: &Context, id: u64) -> Result<(), String> {
+    terminal::press_for_agent(&context.client, &reader(context), id, b"\x1b")?;
+    // `OpenCode` asks to be told twice; together the two would be one other key.
+    if described(context, id).is_some_and(|(name, _)| name == "opencode") {
+        std::thread::sleep(Duration::from_millis(100));
+        terminal::press_for_agent(&context.client, &reader(context), id, b"\x1b")?;
+    }
+    Ok(())
+}
+
 /// `agent start NAME [--cwd DIR] [-- ARGS...]`; writes the number of the terminal.
 pub(super) fn start_in(
     context: &Context,

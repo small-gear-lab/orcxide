@@ -41,6 +41,8 @@ pub trait Terminals {
     fn close(&self, id: u64) -> Result<(), String>;
     /// Put a text into the input of a terminal and enter it.
     fn enter(&self, id: u64, text: &str) -> Result<(), String>;
+    /// Stop the turn of the agent in a terminal, as Escape does.
+    fn interrupt(&self, id: u64) -> Result<(), String>;
 }
 
 /// The agent that `worker-start` opens.
@@ -116,6 +118,10 @@ impl Terminals for Daemon {
 
     fn enter(&self, id: u64, text: &str) -> Result<(), String> {
         super::super::agent::give(&Context::of_user()?, id, text)
+    }
+
+    fn interrupt(&self, id: u64) -> Result<(), String> {
+        super::super::agent::interrupt(&Context::of_user()?, id)
     }
 }
 
@@ -267,10 +273,7 @@ impl World {
         let due = self.change(|state| Ok(due(state, &daemon, &*self.terminals)))?;
         let mut refused = Vec::new();
         for (id, count, told) in due {
-            let text = format!(
-                "You have {count} new orchestration message(s). Run: \"$ORCXIDE_CLI\" orchestration check \
-                 --terminal term_{id}"
-            );
+            let text = notice(count, id);
             // One that does not take it is not told, and the others are.
             if self.terminals.enter(id, &text).is_err() {
                 refused.extend(told);
@@ -288,6 +291,14 @@ impl World {
             Ok(())
         })
     }
+}
+
+/// What is typed to an agent that has mail.
+pub(super) fn notice(count: usize, terminal: u64) -> String {
+    format!(
+        "You have {count} new orchestration message(s). Run: \"$ORCXIDE_CLI\" orchestration check --terminal \
+         term_{terminal}"
+    )
 }
 
 /// Whether the agent in the terminal has ended its turn: by what was seen of it, else by what these commands know.

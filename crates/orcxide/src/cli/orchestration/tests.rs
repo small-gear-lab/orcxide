@@ -25,6 +25,7 @@ pub struct Stand {
     pub started: Arc<Mutex<Vec<Started>>>,
     pub closed: Arc<Mutex<Vec<u64>>>,
     pub ended: Arc<Mutex<Vec<u64>>>,
+    pub interrupted: Arc<Mutex<Vec<u64>>>,
     /// Those whose agent does not read.
     pub refusing: Arc<Mutex<Vec<u64>>>,
 }
@@ -68,6 +69,11 @@ impl Terminals for Stand {
 
     fn close(&self, id: u64) -> Result<(), String> {
         self.closed.lock().expect("closed").push(id);
+        Ok(())
+    }
+
+    fn interrupt(&self, id: u64) -> Result<(), String> {
+        self.interrupted.lock().expect("interrupted").push(id);
         Ok(())
     }
 
@@ -680,6 +686,55 @@ fn the_dock_lists_what_runs_and_what_failed_until_it_is_cleared() {
         &text(&second["dispatchId"]),
     );
     assert_eq!(listed(1).0, []);
+}
+
+#[test]
+fn a_message_stops_a_turn_or_is_refused_where_that_is_asked() {
+    let o = Orchestration::new("interrupt");
+    let worker = o.ok(1, "worker-start", &["--spec", "a", "--agent", "claude"]);
+    let to = format!("dispatch:{}", text(&worker["dispatchId"]));
+    let set = |how: &str| {
+        o.stand
+            .states
+            .lock()
+            .expect("states")
+            .insert(10, how.to_owned());
+    };
+    let send = |more: &[&str]| {
+        let args = [["--to", to.as_str(), "--subject", "s"].as_slice(), more].concat();
+        o.run(1, "send", &args)
+    };
+    set("working");
+    let refused = send(&["--delivery", "immediate"]).expect_err("busy");
+    assert_eq!(refused.code, "recipient_busy");
+    let receipt = send(&["--interrupt"]).expect("sent");
+    assert_eq!(receipt["interrupt"], "stopped current turn");
+    assert_eq!(*o.stand.interrupted.lock().expect("interrupted"), [10]);
+    // A permission prompt is not answered by stopping it.
+    set("waiting");
+    let receipt = send(&["--interrupt"]).expect("sent");
+    assert_eq!(
+        receipt["interrupt"],
+        "not available for this agent (delivered as normal mail)"
+    );
+    assert_eq!(o.stand.interrupted.lock().expect("interrupted").len(), 1);
+    set("done");
+    send(&["--delivery", "immediate"]).expect("sent");
+    let both = send(&["--delivery", "immediate", "--interrupt"]).expect_err("both");
+    assert_eq!(
+        both.message,
+        "--delivery immediate cannot be combined with --interrupt."
+    );
+    let file = send(&["--file", "x"]).expect_err("not to a bot");
+    assert_eq!(file.message, "--file requires --to bot:<name>.");
+    report(
+        &o,
+        10,
+        &text(&worker["taskId"]),
+        &text(&worker["dispatchId"]),
+    );
+    let settled = send(&["--delivery", "immediate"]).expect_err("settled");
+    assert_eq!(settled.code, "recipient_busy");
 }
 
 /// Run the permission hook of the worker in `term` while `meanwhile` answers it.

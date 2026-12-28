@@ -4541,3 +4541,13 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   find it ("Agent coverage"), and Orca's five examples, whose prompts are copied.
 - **Not as Orca:** the coverage is read each time the section is drawn, so there is no "Re-check". An agent needs
   attention only where the skill's file is there and cannot be read.
+
+## Flags of `orchestration send` and `reply` (ported from Orca)
+
+- `send --interrupt` presses Escape in the terminal of a worker whose agent is in a turn (twice for OpenCode), then
+  types the notice of its mail; the receipt says which happened. A permission prompt is left alone, as Escape would
+  deny it. `send --delivery immediate` refuses a busy or settled worker. `reply --run` answers as that Run.
+- `send --file` copies files into the home of the bot that `--to bot:<name>` names, and the message names the copies.
+- `worker-retain` was there already, as the other name of `worker-keep-open`.
+- Not built: `--chat` and `--item` (a message to a bot reaches its Home Chat only), `--file` with `--item` to a
+  worker, and `--on-client` (there are no paired computers).

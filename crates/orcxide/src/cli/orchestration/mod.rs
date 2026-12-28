@@ -315,6 +315,11 @@ pub fn flag_help(flag: &str) -> Option<&'static str> {
         "body-file" => "--body-file <path|->   Read the body from a file or stdin",
         "brief" => "--brief                Cap each spec at 160 characters",
         "deps" => "--deps <json_array>    Ids of the tasks that must complete first",
+        "interrupt" => {
+            "--interrupt            Stop the worker's current turn, so the message is its next input"
+        }
+        "delivery" => "--delivery <queue|immediate> Whether a busy worker is refused",
+        "file" => "--file <path>          File sent with the message to a bot (repeatable)",
         "dry-run" => "--dry-run              Show the preamble without dispatching",
         "force" => "--force                Confirm that what is named is lost",
         "from" => "--from <handle>        The calling terminal",
@@ -379,9 +384,13 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration send",
         summary: "Send an inter-agent message",
-        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|bot:name|@group>] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
-        flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request",
+        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|bot:name|@group>] [--interrupt | --delivery <queue|immediate>] [--file <path>]... [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
+        flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request interrupt delivery file",
+        switches: "interrupt",
         notes: &[
+            "Add --interrupt to stop a busy worker's current turn so the message is its next input; if that worker can't be interrupted it arrives as normal mail, and the receipt says which.",
+            "Add --delivery immediate (default: queue) to refuse busy or settled workers immediately instead of queuing behind an active turn.",
+            "--file <path> (repeat it) sends files with a message to --to bot:<name>: they are copied into the bot's home.",
             "From a worker, an omitted recipient defaults to its coordinator.",
             "--to bot:<name> writes to a bot: it arrives in the bot's Home Chat, typed by the window of orcxide. Only --subject and --body apply.",
             "worker_done requires --outcome succeeded or --outcome failed, and completes or fails the task of the Dispatch. failed means only that the worker could not finish.",
@@ -407,8 +416,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration reply",
         summary: "Reply to a message",
-        usage: "orchestration reply --id <msg_id> (--body <text> | --body-file <path|->) [--from <handle>] [--retry-request <id>] [--json]",
-        flags: "id body body-file from retry-request",
+        usage: "orchestration reply --id <msg_id> (--body <text> | --body-file <path|->) [--run <run_id>] [--from <handle>] [--retry-request <id>] [--json]",
+        flags: "id body body-file run from retry-request",
         run: real!(mail::reply),
         ..SPEC
     },
