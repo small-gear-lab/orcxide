@@ -10963,6 +10963,9 @@ fn mail_that_waits_for_the_agent_is_shown_and_deleted_only_once_confirmed(cx: &m
     press("delete-mail", cx);
     assert!(!waiting());
     assert!(cx.debug_bounds("waiting-mail-0").is_none());
+    // Nor is it mail that the agent was given: a later notice must not be shown as this message.
+    let store = crate::automations::Store::new(root.join("store"));
+    assert_eq!(crate::cli::inbox(&store, "", session), []);
 
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);

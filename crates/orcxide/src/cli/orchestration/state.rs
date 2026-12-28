@@ -165,6 +165,8 @@ pub struct Message {
     pub created_at: String,
     /// The recipient has been told of it, or has no need to be.
     pub woken: bool,
+    /// The user took it out before the recipient got it.
+    pub deleted: bool,
 }
 
 /// A permission prompt of a worker, that its coordinator was told of.

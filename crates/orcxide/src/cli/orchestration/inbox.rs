@@ -39,7 +39,8 @@ pub fn inbox(store: &Store, daemon: &str, terminal: u64) -> Vec<Mail> {
     state
         .messages
         .iter()
-        .filter(|m| m.kind != "heartbeat" && mailboxes.contains(&m.to_handle))
+        // What the user took out is not what a notice is about.
+        .filter(|m| !m.deleted && m.kind != "heartbeat" && mailboxes.contains(&m.to_handle))
         .map(|message| {
             let worker = state
                 .dispatches
@@ -71,6 +72,7 @@ pub fn settle(store: &Store, ids: &[String], deleted: bool) -> Result<(), String
         message.woken = true;
         if deleted {
             message.read = 1;
+            message.deleted = true;
         }
     }
     store.write(world::FILE, &state)
