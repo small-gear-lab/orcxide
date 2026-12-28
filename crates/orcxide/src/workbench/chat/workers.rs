@@ -14,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Chat;
-use crate::cli::{Dock, DockRow, DockState, Started};
+use crate::cli::{Dock, DockRow, DockState, Mail, Started};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::automations::words::relative;
@@ -37,6 +37,8 @@ pub(super) struct Docked {
     failure: Option<(String, Option<Action>)>,
     /// The permission request that "Show" picked, else the oldest is shown.
     picked: Option<String>,
+    /// The messages to the agent of the chat.
+    pub(super) mail: Vec<Mail>,
 }
 
 /// What the user does to workers from the dock.
@@ -162,6 +164,12 @@ impl Workbench {
             }
             _ => Dock::default(),
         };
+        let mail = match (&self.backend, &self.bots.automations, session) {
+            (crate::backend::Backend::Daemon(client), Some(store), Some(session)) => {
+                crate::cli::inbox(store, &client.since, session)
+            }
+            _ => Vec::new(),
+        };
         let titles = dock
             .elsewhere
             .iter()
@@ -174,11 +182,13 @@ impl Workbench {
         if let Some(chat) = &mut self.chat
             && (chat.workers.dock != dock
                 || chat.workers.titles != titles
+                || chat.workers.mail != mail
                 || chat.workers.now != now)
         {
             chat.workers.dock = dock;
             chat.workers.titles = titles;
             chat.workers.now = now;
+            chat.workers.mail = mail;
             cx.notify();
         }
     }

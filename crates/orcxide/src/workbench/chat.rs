@@ -15,6 +15,7 @@ mod host;
 pub(super) mod idle;
 mod issue_links;
 mod link_card;
+mod mail;
 pub(super) mod meters;
 mod names;
 pub(super) mod new_rows;
@@ -438,7 +439,8 @@ impl Workbench {
                         noting: Self::noting(chat.pane, cx),
                         shows_visuals: visuals,
                     };
-                    rows::said_row(index, message, parts, pictures, cx)
+                    Self::mail_card(chat, index, message, cx)
+                        .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))
                 }
             };
             div()
@@ -594,6 +596,7 @@ impl Workbench {
             .children(Self::agents_at_work(chat))
             .children(Self::docked(chat, cx))
             .children(Self::workers_dock(chat, cx))
+            .children(Self::waiting_mail(chat, cx))
             .children(self.queue_view(chat, cx))
             .context_menu(move |menu, window, cx| {
                 Self::chat_menu(&workbench, pane, menu, window, cx)

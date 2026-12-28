@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "Разделить независимые задачи исследования или реализации между дочерними агентами.",
   "Split a large change into smaller PRs": "Разделить большое изменение на небольшие PR",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "Выделить каждому дочернему агенту своё рабочее дерево, чтобы параллельные изменения было удобно проверять.",
-  "All 1 detected agent has the skill.": "У единственного обнаруженного агента есть этот навык."
+  "All 1 detected agent has the skill.": "У единственного обнаруженного агента есть этот навык.",
+  "an agent": "агента",
+  "Task from {}": "Задача от: {}",
+  "Message from {}": "Сообщение от: {}",
+  "Update from {}": "Обновление от: {}",
+  "The agent has not read this message, and will not get it: {}": "Агент не прочитал это сообщение и не получит его: {}"
 }

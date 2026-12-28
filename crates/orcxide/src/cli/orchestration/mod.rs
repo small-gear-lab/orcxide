@@ -19,6 +19,7 @@ mod bots;
 mod dispatch;
 mod dock;
 pub mod handover;
+mod inbox;
 mod lifetime;
 mod mail;
 mod preamble;
@@ -217,7 +218,10 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
 }
 
 pub use dock::{Dock, DockRow, DockState, clear_failed, dock, stop_plan, stop_worker};
+pub use inbox::{Mail, inbox, mail_notice, noticed, settle, typed_message, typed_task};
 pub use lifetime::{Lifetime, keep, lifetimes};
+#[cfg(test)]
+pub use preamble::preamble;
 
 /// Answer what a worker asks for, as the person at its coordinator does.
 pub fn answer_approval(store: &Store, id: &str, allow: bool) -> Result<(), String> {

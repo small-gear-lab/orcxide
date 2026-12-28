@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "Örtüşmeyen inceleme veya uygulama görevlerini alt ajanlar arasında bölün.",
   "Split a large change into smaller PRs": "Büyük bir değişikliği daha küçük PR'lara böl",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "Paralel uygulamanın incelenebilir kalması için her alt ajana kendi worktree'sini verin.",
-  "All 1 detected agent has the skill.": "Algılanan 1 agent beceriye sahip."
+  "All 1 detected agent has the skill.": "Algılanan 1 agent beceriye sahip.",
+  "an agent": "bir ajan",
+  "Task from {}": "Görev gönderen: {}",
+  "Message from {}": "Mesaj gönderen: {}",
+  "Update from {}": "Güncelleme gönderen: {}",
+  "The agent has not read this message, and will not get it: {}": "Aracı bu mesajı okumadı ve almayacak: {}"
 }

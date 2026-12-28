@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "将互不重叠的调查或实现任务拆分给子智能体",
   "Split a large change into smaller PRs": "将大的变更拆分为较小的 PR",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "为每个子智能体分配独立工作树，以便并行实现仍可评审",
-  "All 1 detected agent has the skill.": "检测到的 1 个代理已具备该技能。"
+  "All 1 detected agent has the skill.": "检测到的 1 个代理已具备该技能。",
+  "an agent": "一个智能体",
+  "Task from {}": "任务来自 {}",
+  "Message from {}": "消息来自 {}",
+  "Update from {}": "更新来自 {}",
+  "The agent has not read this message, and will not get it: {}": "代理尚未阅读此消息，并且将不会收到它：{}"
 }

@@ -5061,5 +5061,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "重複しない調査または実装タスクを子 Agent 間で分割します。",
   "Split a large change into smaller PRs": "大きな変更を小さな PR に分割する",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "各子 Agent に独自のワークツリーを与えて、並列実装をレビューしやすくします。",
-  "All 1 detected agent has the skill.": "検出された 1 個のエージェントにスキルがあります。"
+  "All 1 detected agent has the skill.": "検出された 1 個のエージェントにスキルがあります。",
+  "an agent": "Agent",
+  "Task from {}": "タスク送信元: {}",
+  "Message from {}": "メッセージ送信元: {}",
+  "Update from {}": "更新送信元: {}",
+  "The agent has not read this message, and will not get it: {}": "エージェントはこのメッセージをまだ読んでおらず、今後も受け取りません: {}"
 }

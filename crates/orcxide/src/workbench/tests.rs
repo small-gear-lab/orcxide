@@ -10806,6 +10806,65 @@ fn a_worker_is_stopped_from_the_dock_only_once_what_is_lost_was_confirmed(cx: &m
 }
 
 #[gpui_kit::test]
+fn mail_that_waits_for_the_agent_is_shown_and_deleted_only_once_confirmed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-waiting-mail-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("store")).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("run"));
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+    let file = root.join("store/orchestration-state.json");
+    let conversation = root.join("conversation.jsonl");
+    std::fs::write(&conversation, "").expect("conversation");
+    let status = root.join("status");
+    std::fs::write(&status, "working").expect("status");
+    let session = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.bots.automations = Some(crate::automations::Store::new(root.join("store")));
+            let pane = this.tab().expect("a tab").active;
+            this.panes[&pane].session.expect("in the daemon")
+        })
+    });
+    let state = serde_json::json!({"messages": [{
+        "id": "msg_1", "to_handle": format!("term_{session}"), "from_handle": "term_99",
+        "subject": "the roof leaks", "type": "status", "read": 0,
+    }]});
+    std::fs::write(&file, state.to_string()).expect("state");
+    let waiting = || {
+        let text = std::fs::read_to_string(&file).expect("state");
+        let state: serde_json::Value = serde_json::from_str(&text).expect("json");
+        state["messages"][0]["read"] == 0
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let tab = this.tab_mut().expect("a tab");
+            tab.agent = Some("claude".to_owned());
+            tab.status_file = Some(status.clone());
+            let pane = tab.active;
+            this.panes.get_mut(&pane).expect("pane").status_file = Some(status.clone());
+            crate::status::keep_session(
+                &status,
+                "claude",
+                &format!("s\n{}", conversation.display()),
+            )
+            .expect("session");
+            this.toggle_chat(window, cx);
+            this.read_chat_workers(cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("waiting-mail-0").is_some());
+    press("mail-delete-0", cx);
+    assert!(waiting(), "nothing is deleted before it is confirmed");
+    press("delete-mail", cx);
+    assert!(!waiting());
+    assert!(cx.debug_bounds("waiting-mail-0").is_none());
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_worker_opens_as_a_chat_where_agents_do(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-worker-chat-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

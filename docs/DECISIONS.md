@@ -4559,3 +4559,13 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   of any agent.
 - **Not as Orca:** a worker given `--model` or `--effort` starts in the agent's own interface. A worker that was
   started before this has no status file kept, and opens as a terminal.
+
+## Mail between agents in a chat (ported from Orca)
+
+- A worker's brief, the notice of mail that orcxide types and a message to a bot each show in a chat as one row that
+  opens: "Task from", "Update from" (a worker), "Message from". The row of a notice holds the messages that were
+  there when it was typed.
+- Mail that the agent has not been told of waits under the chat with Steer and Delete. **Not as Orca:** Delete asks
+  first, as anything that loses something does here; there is no Edit.
+- **Not built:** rows for "Started", "Follow-up" and "Handed off" (the chat shows those as the commands the agent
+  ran), and the sender's name in "Task from".

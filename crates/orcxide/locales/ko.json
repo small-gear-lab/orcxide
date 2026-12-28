@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "하위 에이전트 간에 겹치지 않는 조사 또는 구현 작업을 분할합니다.",
   "Split a large change into smaller PRs": "큰 변경 사항을 더 작은 PR로 분할",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "병렬로 구현한 내용을 쉽게 리뷰할 수 있도록 각 하위 에이전트에 자체 워크트리를 제공합니다.",
-  "All 1 detected agent has the skill.": "감지된 에이전트 1개에 스킬이 있습니다."
+  "All 1 detected agent has the skill.": "감지된 에이전트 1개에 스킬이 있습니다.",
+  "an agent": "에이전트",
+  "Task from {}": "작업 보낸 사람: {}",
+  "Message from {}": "메시지 보낸 사람: {}",
+  "Update from {}": "업데이트 보낸 사람: {}",
+  "The agent has not read this message, and will not get it: {}": "에이전트가 이 메시지를 읽지 않았으며 받지 못하게 됩니다: {}"
 }

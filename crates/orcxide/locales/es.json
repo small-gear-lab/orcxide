@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "Divide entre subagentes las tareas de investigación o implementación que no se superponen.",
   "Split a large change into smaller PRs": "Dividir un cambio grande en PRs más pequeños",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "Da a cada subagente su propio worktree para que la implementación en paralelo se pueda revisar.",
-  "All 1 detected agent has the skill.": "El único agente detectado tiene la skill."
+  "All 1 detected agent has the skill.": "El único agente detectado tiene la skill.",
+  "an agent": "un agente",
+  "Task from {}": "Tarea de {}",
+  "Message from {}": "Mensaje de {}",
+  "Update from {}": "Actualización de {}",
+  "The agent has not read this message, and will not get it: {}": "El agente no ha leído este mensaje y no lo recibirá: {}"
 }

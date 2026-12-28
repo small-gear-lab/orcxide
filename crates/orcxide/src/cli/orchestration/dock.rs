@@ -75,7 +75,7 @@ fn number(handle: &str) -> Option<u64> {
 }
 
 /// A time as the state writes it, in seconds since 1970.
-fn seconds_of(written: &str) -> Option<i64> {
+pub(super) fn seconds_of(written: &str) -> Option<i64> {
     let written = format!("{}Z", written.replacen(' ', "T", 1));
     written
         .parse::<jiff::Timestamp>()

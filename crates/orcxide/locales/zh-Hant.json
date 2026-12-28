@@ -5062,5 +5062,10 @@
   "Split non-overlapping investigation or implementation tasks across child agents.": "將不重疊的調查或實作任務分配給子代理程式。",
   "Split a large change into smaller PRs": "將大的變更拆分為較小的 PR",
   "Give each child agent its own worktree so parallel implementation stays reviewable.": "為每個子代理程式提供自己的工作樹，以便並行實作時仍可進行審查。",
-  "All 1 detected agent has the skill.": "偵測到的 1 個代理已具備該技能。"
+  "All 1 detected agent has the skill.": "偵測到的 1 個代理已具備該技能。",
+  "an agent": "一個代理程式",
+  "Task from {}": "任務來自 {}",
+  "Message from {}": "訊息來自 {}",
+  "Update from {}": "更新來自 {}",
+  "The agent has not read this message, and will not get it: {}": "代理尚未讀取此訊息，且將不會收到它：{}"
 }
