@@ -6031,5 +6031,7 @@
   "Remove {} contained project": "Удалить {} входящий в группу проект из списка",
   "Remove {} contained projects": "Удалить {} входящего в группу проекта из списка",
   "Terminals and agents that are closed when the projects are removed: {}": "Терминалы и агенты, которые закроются при удалении проектов: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "Несохранённые изменения {} будут потеряны при удалении проектов"
+  "Unsaved changes of {} are lost when the projects are removed": "Несохранённые изменения {} будут потеряны при удалении проектов",
+  "Some folders were skipped": "Некоторые папки пропущены",
+  "Add skipped folders individually to review or confirm them.": "Добавьте пропущенные папки по отдельности для проверки или подтверждения."
 }

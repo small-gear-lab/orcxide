@@ -161,6 +161,22 @@ impl Workbench {
     }
 
     /// Put the folder that the desktop gave where the dialog takes one.
+    /// What was chosen in the file dialog. A clone or a new repository takes one folder to be made in.
+    pub(super) fn folders_picked(
+        &mut self,
+        mut paths: Vec<std::path::PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let project = self.sidebar.field.as_ref().and_then(|f| f.project.as_ref());
+        let adding = project.is_none_or(|project| project.kind == Kind::Folder);
+        if adding && paths.len() > 1 {
+            self.admit_several(paths, window, cx);
+        } else if !paths.is_empty() {
+            self.folder_picked(paths.swap_remove(0), window, cx);
+        }
+    }
+
     pub(super) fn folder_picked(
         &mut self,
         path: std::path::PathBuf,

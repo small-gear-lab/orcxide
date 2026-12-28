@@ -5849,5 +5849,7 @@
   "Remove {} contained project": "{} enthaltenes Projekt entfernen",
   "Remove {} contained projects": "{} enthaltene Projekte entfernen",
   "Terminals and agents that are closed when the projects are removed: {}": "Terminals und Agenten, die beim Entfernen der Projekte geschlossen werden: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "Ungespeicherte Änderungen an {} gehen beim Entfernen der Projekte verloren"
+  "Unsaved changes of {} are lost when the projects are removed": "Ungespeicherte Änderungen an {} gehen beim Entfernen der Projekte verloren",
+  "Some folders were skipped": "Einige Ordner wurden übersprungen",
+  "Add skipped folders individually to review or confirm them.": "Übersprungene Ordner einzeln hinzufügen, um sie zu prüfen oder zu bestätigen."
 }

@@ -135,6 +135,65 @@ impl Workbench {
         .detach();
     }
 
+    /// Add several folders that were chosen together. As in Orca, the repositories are added and the others are
+    /// skipped, as each of those wants a question of its own.
+    pub(super) fn admit_several(
+        &mut self,
+        paths: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let in_dialog = self.sidebar.field.as_ref();
+        if in_dialog.is_some_and(|field| matches!(field.question, Question::Repository)) {
+            self.close_field(window, cx);
+        }
+        let repositories = self.backend.repositories();
+        let adding = cx.background_spawn(async move {
+            let stop = AtomicBool::new(false);
+            let (git, plain): (Vec<PathBuf>, Vec<PathBuf>) = paths.into_iter().partition(|path| {
+                let real = path.canonicalize().unwrap_or_else(|_| path.clone());
+                matches!(scan_folder(&real, &stop), Folder::Repository)
+            });
+            (import_each(&repositories, git, None), plain.len())
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (imported, skipped) = adding.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if skipped > 0 {
+                    this.sidebar.report(format!(
+                        "{}: {}",
+                        tr("Some folders were skipped"),
+                        tr("Add skipped folders individually to review or confirm them.")
+                    ));
+                }
+                this.took_in(imported, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Say what could not be added, and show the first of what was.
+    fn took_in(&mut self, imported: Imported, window: &mut Window, cx: &mut Context<Self>) {
+        let Imported { first, failed } = imported;
+        if let Some(problem) = failed.first() {
+            let said = if first.is_none() {
+                format!("{}: {problem}", tr("No repositories imported"))
+            } else {
+                format!(
+                    "{}: {} ({problem})",
+                    tr("Some repositories could not be imported"),
+                    trf("{} failed", &[&failed.len().to_string()])
+                )
+            };
+            self.sidebar.report(said);
+        }
+        if let Some(path) = first {
+            self.show_workspace(Some(path), window, cx);
+        }
+        self.refresh(window, cx);
+        cx.notify();
+    }
+
     /// Ask before a folder without git becomes a project.
     fn ask_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let lines = vec![
@@ -209,26 +268,8 @@ impl Workbench {
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Imported { first, failed } = adding.await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                if let Some(problem) = failed.first() {
-                    let said = if first.is_none() {
-                        format!("{}: {problem}", tr("No repositories imported"))
-                    } else {
-                        format!(
-                            "{}: {} ({problem})",
-                            tr("Some repositories could not be imported"),
-                            trf("{} failed", &[&failed.len().to_string()])
-                        )
-                    };
-                    this.sidebar.report(said);
-                }
-                if let Some(path) = first {
-                    this.show_workspace(Some(path), window, cx);
-                }
-                this.refresh(window, cx);
-                cx.notify();
-            });
+            let imported = adding.await;
+            let _ = this.update_in(cx, |this, window, cx| this.took_in(imported, window, cx));
         })
         .detach();
     }

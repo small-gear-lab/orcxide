@@ -5852,5 +5852,7 @@
   "Remove {} contained project": "Remover {} projeto contido no grupo",
   "Remove {} contained projects": "Remover {} projetos contidos no grupo",
   "Terminals and agents that are closed when the projects are removed: {}": "Terminais e agentes que são fechados quando os projetos são removidos: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "As alterações não salvas de {} são perdidas quando os projetos são removidos"
+  "Unsaved changes of {} are lost when the projects are removed": "As alterações não salvas de {} são perdidas quando os projetos são removidos",
+  "Some folders were skipped": "Algumas pastas foram ignoradas",
+  "Add skipped folders individually to review or confirm them.": "Adicione as pastas ignoradas individualmente para revisá-las ou confirmá-las."
 }

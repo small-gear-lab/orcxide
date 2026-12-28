@@ -370,3 +370,37 @@ fn a_workspace_dropped_onto_another_is_nested_under_it_unless_that_makes_a_loop(
     drag("workspace-0-2", "nest-onto:mid", cx);
     assert_eq!(parent_of(&scratch, "top"), None);
 }
+
+#[gpui_kit::test]
+fn of_folders_chosen_together_the_repositories_are_added_and_the_others_skipped(
+    cx: &mut TestAppContext,
+) {
+    let scratch = Scratch::new("several-folders", &[]);
+    let (view, cx) = scratch.window(cx);
+    let root = scratch.repository().parent().expect("root").to_owned();
+    let (second, plain) = (root.join("second"), root.join("plain"));
+    for directory in [&second, &plain] {
+        std::fs::create_dir_all(directory).expect("directory");
+    }
+    super::git(&second, &["init", "-q"]);
+    let chosen = vec![second.clone(), plain];
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.folders_picked(chosen, window, cx));
+    });
+    cx.run_until_parked();
+    let listed: Vec<_> = scratch
+        .projects()
+        .list()
+        .into_iter()
+        .map(|project| project.repository.path)
+        .collect();
+    assert!(
+        listed.contains(&second.canonicalize().expect("real")),
+        "{listed:?}"
+    );
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    cx.read_entity(&view, |this, _| {
+        let said = this.sidebar.problem().unwrap_or_default();
+        assert!(said.starts_with("Some folders were skipped"), "{said}");
+    });
+}

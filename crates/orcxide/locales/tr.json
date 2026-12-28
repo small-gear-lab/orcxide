@@ -5778,5 +5778,7 @@
   "Remove {} contained project": "İçerdiği {} projeyi kaldır",
   "Remove {} contained projects": "İçerdiği {} projeyi kaldır",
   "Terminals and agents that are closed when the projects are removed: {}": "Projeler kaldırıldığında kapatılan terminaller ve ajanlar: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "Projeler kaldırıldığında {} dosyasındaki kaydedilmemiş değişiklikler kaybolur"
+  "Unsaved changes of {} are lost when the projects are removed": "Projeler kaldırıldığında {} dosyasındaki kaydedilmemiş değişiklikler kaybolur",
+  "Some folders were skipped": "Bazı klasörler atlandı",
+  "Add skipped folders individually to review or confirm them.": "Atlanan klasörleri incelemek veya onaylamak için tek tek ekleyin."
 }

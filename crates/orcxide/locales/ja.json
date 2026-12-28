@@ -5751,5 +5751,7 @@
   "Remove {} contained project": "含まれる {} 件のプロジェクトを削除",
   "Remove {} contained projects": "含まれる {} 件のプロジェクトを削除",
   "Terminals and agents that are closed when the projects are removed: {}": "プロジェクトを削除すると閉じられるターミナルとエージェント: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "プロジェクトを削除すると、{} の未保存の変更は失われます"
+  "Unsaved changes of {} are lost when the projects are removed": "プロジェクトを削除すると、{} の未保存の変更は失われます",
+  "Some folders were skipped": "一部のフォルダーはスキップされました",
+  "Add skipped folders individually to review or confirm them.": "スキップされたフォルダーは個別に追加して確認または確定してください。"
 }

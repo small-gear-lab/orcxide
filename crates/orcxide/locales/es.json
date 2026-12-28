@@ -5856,5 +5856,7 @@
   "Remove {} contained project": "Quitar {} proyecto del grupo",
   "Remove {} contained projects": "Quitar {} proyectos del grupo",
   "Terminals and agents that are closed when the projects are removed: {}": "Terminales y agentes que se cierran al quitar los proyectos: {}",
-  "Unsaved changes of {} are lost when the projects are removed": "Los cambios sin guardar de {} se pierden al quitar los proyectos"
+  "Unsaved changes of {} are lost when the projects are removed": "Los cambios sin guardar de {} se pierden al quitar los proyectos",
+  "Some folders were skipped": "Se omitieron algunas carpetas",
+  "Add skipped folders individually to review or confirm them.": "Agrega las carpetas omitidas de forma individual para revisarlas o confirmarlas."
 }

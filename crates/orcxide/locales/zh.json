@@ -5752,5 +5752,7 @@
   "Remove {} contained project": "移除包含的 {} 个项目",
   "Remove {} contained projects": "移除包含的 {} 个项目",
   "Terminals and agents that are closed when the projects are removed: {}": "移除项目时会关闭的终端和代理：{}",
-  "Unsaved changes of {} are lost when the projects are removed": "移除项目时，{} 的未保存更改将丢失"
+  "Unsaved changes of {} are lost when the projects are removed": "移除项目时，{} 的未保存更改将丢失",
+  "Some folders were skipped": "已跳过部分文件夹",
+  "Add skipped folders individually to review or confirm them.": "请单独添加已跳过的文件夹，以便逐个查看或确认"
 }

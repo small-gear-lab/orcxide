@@ -558,17 +558,13 @@ impl Workbench {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
-            multiple: false,
+            multiple: true,
             prompt: Some(tr("Add").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let picked = picked.await;
             let _ = this.update_in(cx, |this, window, cx| match picked {
-                Ok(Ok(Some(paths))) => {
-                    if let Some(path) = paths.into_iter().next() {
-                        this.folder_picked(path, window, cx);
-                    }
-                }
+                Ok(Ok(Some(paths))) => this.folders_picked(paths, window, cx),
                 // Closed without a choice: the field stays, to type into.
                 Ok(Ok(None)) | Err(_) => {}
                 Ok(Err(error)) => {

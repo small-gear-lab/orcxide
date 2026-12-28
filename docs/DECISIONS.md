@@ -905,8 +905,9 @@ under it (three directories deep, at most 100, with what `.gitignore` and the us
 offered; any other folder is added after it was said that it has no Git features. "Create Multi-Repo Project" adds
 the folder as one project with the chosen repositories as its members, which are not projects of their own; "Import
 separately" adds each, in a group of the projects when "Group in sidebar when importing separately" is checked.
-Choosing several folders at once in the file dialog is missing too. The `.gitignore` files are read by the `ignore`
-crate, which was already in the build.
+Several folders can be chosen at once: as in Orca, the repositories among them are added and the others are skipped,
+with a word to add those one at a time. The `.gitignore` files are read by the `ignore` crate, which was already in the
+build.
 
 ## The model of a new agent (#310)
 
