@@ -9738,6 +9738,26 @@ fn the_explorer_hides_narrows_and_folds_what_it_lists(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(listed(cx).len(), 4);
+    // Typing in the tree searches for what is typed, and Ctrl+F selects what was searched for.
+    cx.simulate_input("m");
+    cx.run_until_parked();
+    cx.simulate_input("ai");
+    cx.run_until_parked();
+    assert_eq!(listed(cx), ["src/main.rs"]);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("other");
+    cx.run_until_parked();
+    assert_eq!(listed(cx), ["other"]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-f");
+    cx.run_until_parked();
+    assert_eq!(listed(cx).len(), 4);
+    cx.simulate_input("main");
+    cx.run_until_parked();
+    assert_eq!(listed(cx), ["src/main.rs"]);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.find_in_folder("./src/**".to_owned(), window, cx);

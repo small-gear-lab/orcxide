@@ -64,6 +64,7 @@ mod keys {
             UndoFiles,
             RedoFiles,
             ShowMenu,
+            FindByName,
             Leave
         ]
     );
@@ -73,8 +74,8 @@ pub(in crate::workbench) use keys::{
     CopyPath, CopyRelativePath, DeleteChosen, RedoFiles, ToggleDotfiles, UndoFiles,
 };
 use keys::{
-    Down, ExtendDown, ExtendUp, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, Open,
-    RenameChosen, ShowMenu, Unfold, Up,
+    Down, ExtendDown, ExtendUp, FindByName, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp,
+    Open, RenameChosen, ShowMenu, Unfold, Up,
 };
 
 /// The keys of a list and a menu. Those that can be changed are with the other shortcuts.
@@ -92,6 +93,7 @@ pub(in crate::workbench) fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", RenameChosen, list),
         KeyBinding::new("shift-f10", ShowMenu, list),
         KeyBinding::new("menu", ShowMenu, list),
+        KeyBinding::new("ctrl-f", FindByName, list),
         KeyBinding::new("escape", Leave, list),
         KeyBinding::new("up", MenuUp, menu),
         KeyBinding::new("down", MenuDown, menu),
@@ -897,6 +899,32 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &ToggleDotfiles, _, cx| this.toggle_dotfiles(cx)))
             .on_action(cx.listener(|this, _: &ShowMenu, window, cx| {
                 this.menu_of_chosen(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FindByName, window, cx| {
+                this.find_by_name(None, window, cx);
+            }))
+            // A character that is typed in the tree starts a search for it, and `/` an empty one.
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let stroke = &event.keystroke;
+                let held = stroke.modifiers;
+                if this.explorer.naming.is_some()
+                    || held.control
+                    || held.alt
+                    || held.platform
+                    || stroke.key == "space"
+                {
+                    return;
+                }
+                let typed = stroke.key_char.as_deref().unwrap_or(&stroke.key);
+                let mut characters = typed.chars();
+                if let (Some(character), None) = (characters.next(), characters.next())
+                    && !character.is_control()
+                {
+                    cx.stop_propagation();
+                    window.prevent_default();
+                    let start = (character != '/').then(|| character.to_string());
+                    this.find_by_name(start, window, cx);
+                }
             }))
             .on_action(cx.listener(|this, _: &Leave, window, cx| this.focus_active(window, cx)))
     }

@@ -161,6 +161,38 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Go to the field that filters the files by name, opening it if need be. `typed` is what it starts with;
+    /// without it, what is in it is selected.
+    pub(super) fn find_by_name(
+        &mut self,
+        typed: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.explorer.filter.is_none() {
+            self.toggle_name_filter(window, cx);
+        }
+        let Some(filter) = &mut self.explorer.filter else {
+            return;
+        };
+        let input = filter.input.clone();
+        if let Some(typed) = &typed {
+            filter.query.clone_from(typed);
+        }
+        input.update(cx, |input, cx| {
+            if let Some(typed) = typed {
+                let end = typed.len();
+                input.set_value(typed, window, cx);
+                input.set_selected_range(end..end, cx);
+            } else {
+                let end = input.value().len();
+                input.set_selected_range(0..end, cx);
+            }
+            input.focus(window, cx);
+        });
+        cx.notify();
+    }
+
     pub(super) fn filter_field(&self, cx: &Context<Self>) -> Option<Div> {
         let filter = self.explorer.filter.as_ref()?;
         Some(
@@ -169,9 +201,13 @@ impl Workbench {
                 .px_2()
                 .pb_1()
                 .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
+                    let stroke = &event.keystroke;
+                    if stroke.key == "escape" {
                         cx.stop_propagation();
                         this.toggle_name_filter(window, cx);
+                    } else if stroke.key == "f" && stroke.modifiers.control {
+                        cx.stop_propagation();
+                        this.find_by_name(None, window, cx);
                     }
                 }))
                 .child(Input::new(&filter.input)),

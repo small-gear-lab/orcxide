@@ -4398,3 +4398,10 @@ what makes a workspace one of an SSH host.
 - A picture that is a link is followed, not enlarged. A picture from the network is shown, but cannot be copied: its
   bytes are not ours.
 - Diagrams inside Markdown are not drawn at all yet, so there is nothing of them to enlarge.
+
+## The explorer: finding by name from the keyboard
+
+- As in Orca: Ctrl+F opens the name filter of the explorer and selects what is in it, and a character typed in the
+  tree opens it with that character (`/` opens it empty).
+- The keys are those of the list and of the field, as its other keys are: they are not among the shortcuts that can
+  be changed, and elsewhere in the right panel Ctrl+F does not reach the explorer.
