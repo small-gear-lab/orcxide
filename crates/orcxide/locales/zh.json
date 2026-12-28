@@ -5826,5 +5826,10 @@
   "Uses 1 of {} reset": "使用 {} 次重置中的 1 次",
   "Uses 1 of {} resets": "使用 {} 次重置中的 1 次",
   "Using a Codex reset": "使用 Codex 重置",
-  "Ask before a rate-limit reset credit of Codex is used.": "使用 Codex 的速率限制重置额度前先询问。"
+  "Ask before a rate-limit reset credit of Codex is used.": "使用 Codex 的速率限制重置额度前先询问。",
+  "Put idle agents to sleep": "让空闲智能体休眠",
+  "Sleep after": "空闲多久后休眠",
+  "Idle time after a background agent finishes.": "后台智能体完成任务后等待的空闲时长。",
+  "minutes": "分钟",
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "在一段时间后停止空闲的后台代理终端。重新打开即可恢复受支持的会话。由 Orcxide 启动的代理会保留其启动选项，其他代理可能使用当前默认值。实验性功能。"
 }

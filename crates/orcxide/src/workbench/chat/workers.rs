@@ -180,7 +180,7 @@ fn small(
 
 impl Workbench {
     /// The workers that the terminal of the chat started, those of their own workers among them.
-    pub(super) fn chat_workers(&self, pane: crate::layout::Id) -> Vec<Started> {
+    pub(in crate::workbench) fn chat_workers(&self, pane: crate::layout::Id) -> Vec<Started> {
         let Some(session) = self.panes.get(&pane).and_then(|pane| pane.session) else {
             return Vec::new();
         };

@@ -2567,7 +2567,8 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
         view.update(cx, |workbench, cx| {
             workbench.agent_path = Some(root.clone().into_os_string());
             workbench.status_directory = Some(root.join("status"));
-            workbench.hibernate_after = Some(Duration::ZERO);
+            workbench.hibernation.after = Some(Duration::ZERO);
+            workbench.hibernation.confirm = Duration::ZERO;
             workbench.agents.accounts = vec![crate::config::Account {
                 agent: "claude".to_owned(),
                 name: "work".to_owned(),
@@ -2598,7 +2599,7 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
     assert_eq!(counts(cx), (1, 1));
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
-            workbench.hibernate_after = None;
+            workbench.hibernation.after = None;
             workbench.wake(0, window, cx);
         });
     });
@@ -2609,6 +2610,78 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
             .clone()),
         Some("claude:work".to_owned())
     );
+    assert_eq!(counts(cx), (2, 0));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn an_agent_with_something_typed_is_not_put_to_sleep(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-awake-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let program = root.join("claude");
+    // Says that it is done, as its hook would, and stays.
+    crate::stand_in::write(
+        &program,
+        "#!/bin/sh\nif [ \"$1 $2\" = \"--dangerously-skip-permissions --resume\" ]; then echo \"resumed $3\"; else echo started; fi\nprintf s-1 > \"${ORCXIDE_STATUS}.session\"\necho done > \"$ORCXIDE_STATUS\"\nexec cat\n",
+    );
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.hibernation.after = Some(Duration::ZERO);
+            workbench.hibernation.confirm = Duration::ZERO;
+            workbench.agents.accounts = vec![crate::config::Account {
+                agent: "claude".to_owned(),
+                name: "work".to_owned(),
+                directory: root.join("work"),
+            }];
+            // The account is offered after the usual one, and keeps to it when continued.
+            let launch = workbench.launches().remove(1);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let read = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_secs(2));
+        cx.run_until_parked();
+    };
+    let counts = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let workspace = workbench.workspace();
+            (workspace.tabs.len(), workspace.asleep.len())
+        })
+    };
+    wait_for(&view, "started", cx);
+    cx.run_until_parked();
+    // Typed and not sent: stopping it would lose it.
+    cx.update(|_, cx| {
+        let workbench = view.read(cx);
+        let pane = workbench.active_view().expect("a pane");
+        pane.read(cx).send_bytes(b"half a prompt".to_vec());
+    });
+    cx.simulate_keystrokes("ctrl-shift-[");
+    read(cx);
+    read(cx);
     assert_eq!(counts(cx), (2, 0));
     let _ = std::fs::remove_dir_all(&root);
 }

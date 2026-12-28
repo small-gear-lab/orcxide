@@ -6105,5 +6105,10 @@
   "Uses 1 of {} reset": "Будет использован один сброс. Доступно: {}",
   "Uses 1 of {} resets": "Будет использован один сброс. Доступно: {}",
   "Using a Codex reset": "Использование сброса Codex",
-  "Ask before a rate-limit reset credit of Codex is used.": "Спрашивать перед использованием сброса лимита Codex."
+  "Ask before a rate-limit reset credit of Codex is used.": "Спрашивать перед использованием сброса лимита Codex.",
+  "Put idle agents to sleep": "Переводить неактивных агентов в сон",
+  "Sleep after": "Переводить в сон через",
+  "Idle time after a background agent finishes.": "Время бездействия после завершения работы фонового агента.",
+  "minutes": "минут",
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Останавливает терминалы бездействующих фоновых агентов после задержки. Откройте снова, чтобы продолжить поддерживаемые сеансы. Агенты, запущенные Orcxide, сохраняют параметры запуска. Остальные могут использовать текущие значения по умолчанию. Экспериментальная функция."
 }

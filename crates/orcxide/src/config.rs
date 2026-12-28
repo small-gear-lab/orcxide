@@ -1441,8 +1441,11 @@ pub struct AgentsConfig {
     /// The agent chosen for a new workspace, by its id; `blank` for none. None is chosen without this.
     pub default: String,
     pub default_surface: Surface,
-    /// Stop an agent that was done and not looked at for this long, to continue it when asked; never when 0.
-    pub hibernate_after_minutes: u32,
+    /// Stop an agent that was done and not looked at for a while, to continue it when asked. Unset, a delay
+    /// written above 0 turns it on, as the file said it before there was this switch.
+    pub hibernate: Option<bool>,
+    /// How long that while is: from 1 to 1440 minutes, and 30 otherwise.
+    pub hibernate_after_minutes: Option<u32>,
     /// Agents that are not offered and cannot be started, by their ids.
     pub disabled: Vec<String>,
     /// What differs for one agent, by its id.
@@ -1472,13 +1475,30 @@ pub struct AgentsConfig {
     pub cli_updates: String,
 }
 
+impl AgentsConfig {
+    pub fn hibernates(&self) -> bool {
+        self.hibernate.unwrap_or_else(|| {
+            self.hibernate_after_minutes
+                .is_some_and(|minutes| minutes > 0)
+        })
+    }
+
+    pub fn idle_minutes(&self) -> u32 {
+        let given = self.hibernate_after_minutes;
+        given
+            .filter(|minutes| (1..=1440).contains(minutes))
+            .unwrap_or(30)
+    }
+}
+
 impl Default for AgentsConfig {
     fn default() -> Self {
         Self {
             permissions: Permissions::default(),
             default: String::new(),
             default_surface: Surface::Terminal,
-            hibernate_after_minutes: 0,
+            hibernate: None,
+            hibernate_after_minutes: None,
             disabled: Vec::new(),
             settings: BTreeMap::new(),
             accounts: Vec::new(),
@@ -2274,6 +2294,23 @@ fn path(config_home: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn idle_agents_sleep_when_the_switch_or_an_older_delay_says_so() {
+        let agents = |text: &str| toml::from_str::<super::AgentsConfig>(text).expect("agents");
+        let read = |text: &str| (agents(text).hibernates(), agents(text).idle_minutes());
+        assert_eq!(read(""), (false, 30));
+        assert_eq!(read("hibernate = true"), (true, 30));
+        assert_eq!(read("hibernate_after_minutes = 5"), (true, 5));
+        assert_eq!(
+            read("hibernate = false\nhibernate_after_minutes = 5"),
+            (false, 5)
+        );
+        assert_eq!(
+            read("hibernate = true\nhibernate_after_minutes = 2000"),
+            (true, 30)
+        );
+    }
 
     #[test]
     fn what_is_not_set_keeps_its_default() {

@@ -173,8 +173,10 @@ one where it was held. The compressed logs of DeepSeek Harness need the `zstd` p
 sessions as a list, each with how long ago it was, what was said last, a filter, and a choice of this workspace or all
 and of the agent.
 
-With `hibernate_after_minutes` under `[agents]`, a Claude Code tab whose agent was done and unseen for that long is
-closed to free memory; `zz` in the tab bar continues the conversation.
+With "Put idle agents to sleep" under Settings, Experimental (`hibernate = true` under `[agents]`), the tab of an agent
+that was done and unseen for "Sleep after" (30 minutes) is closed to free memory; `zz` in the tab bar continues the
+conversation. A tab is left alone when something was typed that may not have been sent, when subagents run, or when
+others wait for the agent.
 
 Further accounts of Claude Code and Codex are kept apart, each in a configuration directory of its own, and offered
 beside the usual one; the agent signs in there itself:

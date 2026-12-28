@@ -53,6 +53,11 @@ impl Number {
         range: (1.0, 100.0),
         suffix: "levels",
     };
+    pub(super) const HIBERNATE_AFTER: Self = Self {
+        get: |c| f64::from(c.agents.idle_minutes()),
+        range: (1.0, 1440.0),
+        suffix: "minutes",
+    };
     pub(super) const IDLE_DAYS: Self = Self {
         get: |c| f64::from(c.cleanup.idle_days),
         range: (1.0, 3650.0),

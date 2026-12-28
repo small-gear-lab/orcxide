@@ -5923,5 +5923,10 @@
   "Uses 1 of {} reset": "Verbraucht 1 Zurücksetzung von insgesamt {}",
   "Uses 1 of {} resets": "Verbraucht 1 Zurücksetzung von insgesamt {}",
   "Using a Codex reset": "Codex-Zurücksetzung verwenden",
-  "Ask before a rate-limit reset credit of Codex is used.": "Vor dem Verwenden eines Codex-Guthabens zum Zurücksetzen des Limits fragen."
+  "Ask before a rate-limit reset credit of Codex is used.": "Vor dem Verwenden eines Codex-Guthabens zum Zurücksetzen des Limits fragen.",
+  "Put idle agents to sleep": "Inaktive Agenten in den Ruhezustand versetzen",
+  "Sleep after": "Ruhezustand nach",
+  "Idle time after a background agent finishes.": "Inaktivitätsdauer nach Abschluss eines Hintergrundagenten.",
+  "minutes": "Minuten",
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Beendet untätige Agent-Terminals im Hintergrund nach einer Verzögerung. Beim erneuten Öffnen werden unterstützte Sitzungen fortgesetzt. Von Orcxide gestartete Agents behalten ihre Startoptionen. Andere verwenden möglicherweise die aktuellen Standardwerte. Experimentell."
 }

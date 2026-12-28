@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use std::time::{SystemTime, UNIX_EPOCH};
 pub use tally::StatsFile;
 pub use windows::Setup as WindowSetup;
@@ -132,6 +132,7 @@ mod gitlab_page;
 mod graph;
 mod guide;
 mod handoff;
+mod hibernate;
 mod hidden_projects;
 mod hosts;
 mod integrations;
@@ -550,7 +551,7 @@ pub struct Workbench {
     /// Notes on changed lines that were not sent yet, by the directory of the changes.
     notes: diff::Notes,
     /// How long a done agent is left running unseen.
-    hibernate_after: Option<Duration>,
+    hibernation: hibernate::Hibernation,
     notifications: NotificationsConfig,
     programs: attention::Programs,
     attention: attention::Attention,
@@ -670,7 +671,7 @@ impl Workbench {
             hook_program,
             claude_home: crate::folder_trust::ClaudeHome::of_user(),
             session_roots,
-            hibernate_after: None,
+            hibernation: hibernate::Hibernation::default(),
             inbox: activity::Inbox::default(),
             prefs: preferences::Prefs::default(),
             formatters: BTreeMap::new(),

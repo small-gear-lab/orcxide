@@ -574,6 +574,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.pet),
     },
     Setting {
+        key: "agents.hibernate",
+        section: Section::Experimental,
+        title: "Put idle agents to sleep",
+        said: "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.",
+        control: Control::Switch(|c| c.agents.hibernates()),
+    },
+    Setting {
+        key: "agents.hibernate_after_minutes",
+        section: Section::Experimental,
+        title: "Sleep after",
+        said: "Idle time after a background agent finishes.",
+        control: Control::Number(terminal::Number::HIBERNATE_AFTER),
+    },
+    Setting {
         key: "dashboard.enabled",
         section: Section::Experimental,
         title: "Agent Dashboard",
@@ -2124,6 +2138,7 @@ impl Setting {
             "system" | "none"
         );
         unviewed
+            && (self.key != "agents.hibernate_after_minutes" || config.agents.hibernates())
             && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
             && (!matches!(self.control, Control::Volume) || played)
     }
@@ -2229,7 +2244,6 @@ const VALUES: &[&str] = &[
     "remotes",
     "agents.permissions",
     "agents.disabled",
-    "agents.hibernate_after_minutes",
     "agents.settings",
     "agents.accounts",
     "agents.selected",

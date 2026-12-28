@@ -5852,5 +5852,10 @@
   "Uses 1 of {} reset": "{} sıfırlama hakkından 1 tanesini kullanır",
   "Uses 1 of {} resets": "{} sıfırlama hakkından 1 tanesini kullanır",
   "Using a Codex reset": "Codex sıfırlaması kullanma",
-  "Ask before a rate-limit reset credit of Codex is used.": "Codex hız sınırı sıfırlama hakkı kullanılmadan önce sor."
+  "Ask before a rate-limit reset credit of Codex is used.": "Codex hız sınırı sıfırlama hakkı kullanılmadan önce sor.",
+  "Put idle agents to sleep": "Boştaki ajanları uyut",
+  "Sleep after": "Şu süre sonra uyut",
+  "Idle time after a background agent finishes.": "Bir arka plan ajanı tamamlandıktan sonraki boşta kalma süresi.",
+  "minutes": "dakika",
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Boştaki arka plan agent terminallerini bir gecikmeden sonra durdurur. Desteklenen oturumları sürdürmek için yeniden açın. Orcxide tarafından başlatılan agent’lar başlatma seçeneklerini korur. Diğerleri geçerli varsayılanları kullanabilir. Deneysel."
 }

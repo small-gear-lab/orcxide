@@ -30,8 +30,7 @@ use crate::launch::{
     Launch, for_bot, for_new_session, grant_secrets, launches_of, terminal_command,
 };
 use crate::said::Said;
-use crate::saved::Asleep;
-use crate::status::{FILE_VARIABLE, Status, keep_session, limits_file, session_file};
+use crate::status::{FILE_VARIABLE, Status, keep_session, limits_file};
 
 /// Every this many seconds the repositories are read again.
 const REREAD: u32 = 5;
@@ -111,8 +110,9 @@ impl Workbench {
     }
 
     pub fn set_agents(&mut self, agents: AgentsConfig) {
-        self.hibernate_after = (agents.hibernate_after_minutes > 0)
-            .then(|| Duration::from_secs(u64::from(agents.hibernate_after_minutes) * 60));
+        self.hibernation.after = agents
+            .hibernates()
+            .then(|| Duration::from_secs(u64::from(agents.idle_minutes()) * 60));
         self.agents = agents;
         self.install_hooks();
     }
@@ -331,52 +331,6 @@ impl Workbench {
         if self.resume(&asleep.agent, &asleep.session, asleep.directory, window, cx) {
             self.workspaces[at].asleep.remove(index);
             self.remember();
-        }
-    }
-
-    /// Stop the agents that are done and were left alone long enough, and keep what continues them.
-    fn hibernate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(after) = self.hibernate_after else {
-            return;
-        };
-        let mut stopped = Vec::new();
-        for (at, workspace) in self.workspaces.iter().enumerate() {
-            for (index, tab) in workspace.tabs.iter().enumerate() {
-                let visible = self.on_screen(at, index);
-                let idle = tab.idle_since.is_some_and(|since| since.elapsed() >= after);
-                // Only a tab that is the agent and nothing else.
-                if visible || !idle || tab.layout.panes().len() != 1 {
-                    continue;
-                }
-                let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file) else {
-                    continue;
-                };
-                // Only Claude Code can be relied on: Codex, for one, says nothing when it starts again.
-                if agent.split(':').next() != Some("claude") {
-                    continue;
-                }
-                let Ok(session) = fs::read_to_string(session_file(file)) else {
-                    continue;
-                };
-                let asleep = Asleep {
-                    name: tab
-                        .custom_title
-                        .clone()
-                        .or_else(|| tab.name.clone())
-                        .unwrap_or_else(|| agent.clone()),
-                    agent: agent.clone(),
-                    session,
-                    directory: self
-                        .panes
-                        .get(&tab.active)
-                        .and_then(|pane| pane.view.read(cx).working_directory()),
-                };
-                stopped.push((at, tab.active, asleep));
-            }
-        }
-        for (at, pane, asleep) in stopped {
-            self.workspaces[at].asleep.push(asleep);
-            self.close_pane(pane, window, cx);
         }
     }
 

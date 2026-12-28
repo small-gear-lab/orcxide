@@ -5241,3 +5241,16 @@ narrower than 260 pixels.
   "Share on X". The card is drawn as SVG and made a PNG with `resvg`, which GPUI already brings.
 - The card says orcxide and this repository's address, without Orca's logo or GitHub's mark, and the post does not name
   Orca's account.
+
+## Idle agents are put to sleep by Orca's rules (ported from Orca)
+
+- A switch and a delay under Experimental, with Orca's defaults: off, 30 minutes, 1 to 1440. A file that only has
+  `hibernate_after_minutes` above 0, from before the switch, keeps meaning on.
+- Every agent whose conversation Orca can resume is put to sleep, not Claude Code alone.
+- As in Orca, it stays when its tab is looked at, subagents run, a worker's task is not settled, or text was put into
+  its terminal or message box since the last turn began; and it has to stay like that for a minute before it is stopped.
+  A turn is seen by the status orcxide reads, so one shorter than a read counts as typed text that may not be sent.
+- orcxide also keeps one that has queued messages, waits for its own workers or lives in the home of a bot.
+- Not as in Orca: only a tab that is one pane is stopped (a sleeping tab is what orcxide keeps, not a pane), tabs of an
+  SSH host are left running (they would be continued on this machine), and text another program sends into a terminal
+  through the daemon, unsubmitted, is not noticed.
