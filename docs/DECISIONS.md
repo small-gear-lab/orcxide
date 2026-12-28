@@ -181,6 +181,12 @@ Another `orcxide` tells it of itself and ends with success; the window comes to 
 program given to the second launch (`orcxide PROGRAM ARGS...`) runs in a new tab of it. Its environment is not passed,
 as Electron passes none. A window that holds the lock and does not answer is not replaced.
 
+## The size of the window
+
+As in Orca, `window.json` beside the registry keeps the size of the main window and whether it was maximized or full
+screen; a first launch fills the display, and 600 by 400 is the smallest size. Wayland gives a window no say in where
+it is, so only X11 gets the place back.
+
 ## Vim keys
 
 `vim = true` turns them on in the built-in editor. What a key does to the text is in `vim.rs`, apart from the window;

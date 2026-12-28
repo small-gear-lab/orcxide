@@ -85,6 +85,7 @@ mod tray;
 mod updates;
 mod vim;
 mod webhook;
+mod window_state;
 mod workbench;
 
 use orcxide_core::{Places, ReviewNotes};
@@ -522,23 +523,10 @@ fn main() -> ExitCode {
     gpui_kit::application()
         .with_assets(assets::Assets)
         .run(move |cx| {
-            gpui_kit::init(cx);
-            i18n::set_language(config.language);
-            // What the window shows of what the core says.
-            orcxide_core::words::set(i18n::trf);
-            look_as(&config, cx);
-            set_theme(config.theme, None, cx);
-            terminal_view::bind_keys(cx);
-            workbench::bind_fixed_keys(cx);
-            workbench::bind_dashboard_keys(cx);
-            workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
-                }
-            })
-            .detach();
-            gpui_kit::open_window(window_options(), cx, move |window, cx| {
+            prepare(&config, cx);
+            let kept = Places::of_user().map(|p| p.registry.with_file_name("window.json"));
+            let of_window = window_options(window_state::opened_from(kept.as_deref(), cx));
+            gpui_kit::open_window(of_window, cx, move |window, cx| {
                 let log =
                     Places::of_user().map(|places| places.registry.with_file_name("cleanup.log"));
                 set_theme(config.theme, Some(window), cx);
@@ -553,12 +541,35 @@ fn main() -> ExitCode {
                             keep_drafts(new);
                         });
                     greet(&mut workbench, listener, window, cx);
+                    if let Some(kept) = kept {
+                        window_state::follow(kept, window, cx);
+                    }
                     workbench
                 })
             })
             .detach_and_log_err(cx);
         });
     ExitCode::SUCCESS
+}
+
+/// What is set up of the program before it has a window.
+fn prepare(config: &Config, cx: &mut gpui_kit::App) {
+    gpui_kit::init(cx);
+    i18n::set_language(config.language);
+    // What the window shows of what the core says.
+    orcxide_core::words::set(i18n::trf);
+    look_as(config, cx);
+    set_theme(config.theme, None, cx);
+    terminal_view::bind_keys(cx);
+    workbench::bind_fixed_keys(cx);
+    workbench::bind_dashboard_keys(cx);
+    workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
+    cx.on_window_closed(|cx, _| {
+        if cx.windows().is_empty() {
+            cx.quit();
+        }
+    })
+    .detach();
 }
 
 /// What a window beside the first one is given: the settings as they are by then.
@@ -656,8 +667,10 @@ fn apply(
     workbench.start_plugin_updates(cx);
 }
 
-fn window_options() -> WindowOptions {
+fn window_options(bounds: WindowBounds) -> WindowOptions {
     WindowOptions {
+        window_bounds: Some(bounds),
+        window_min_size: Some(window_state::SMALLEST),
         app_id: Some("orcxide".to_owned()),
         titlebar: Some(TitlebarOptions {
             title: Some("orcxide".into()),
