@@ -418,7 +418,7 @@ impl Workbench {
             self.trust_folder(&launch, directory.as_deref());
         }
         self.trust_hooks(&launch);
-        let (options, status) = self.launch_options(&launch, directory);
+        let (options, status) = self.launch_options(&launch, directory, cx);
         // That the tab is such a chat is known before the chat is. Written before the client runs: it names its
         // record in this file, which must not be emptied after that.
         if over_protocol && let Some(file) = &status {
@@ -505,8 +505,10 @@ impl Workbench {
         &mut self,
         launch: &Launch,
         directory: Option<PathBuf>,
+        cx: &App,
     ) -> (SpawnOptions, Option<PathBuf>) {
         let status = self.new_status_file();
+        let launch = &self.with_visuals(launch.clone(), cx);
         let mut options = terminal_command(
             launch,
             &self.hook_program,

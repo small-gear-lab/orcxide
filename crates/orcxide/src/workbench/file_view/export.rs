@@ -206,7 +206,7 @@ fn print(program: &Path, html: &str, work: &Path, to: &Path) -> Result<(), Strin
 }
 
 /// The Chromium that is configured or installed.
-fn browser() -> Option<PathBuf> {
+pub(in crate::workbench) fn browser() -> Option<PathBuf> {
     let configured = Config::load()
         .ok()
         .and_then(|config| config.browser.program);

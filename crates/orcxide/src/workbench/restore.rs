@@ -282,7 +282,7 @@ impl Workbench {
         };
         let directory = was.workspace.filter(|d| d.is_dir()).map(Path::to_path_buf);
         let (mut options, status_file) = if let Some(launch) = &launch {
-            self.launch_options(launch, directory)
+            self.launch_options(launch, directory, cx)
         } else {
             let shell = SpawnOptions {
                 command: self.local_shell(),
@@ -337,7 +337,8 @@ impl Workbench {
         // Its directory may have gone with a restart of the machine.
         self.status_path();
         let directory = was.directory.clone();
-        let Some((launch, options)) = self.resumed_options(agent, session, status_file, directory)
+        let Some((launch, options)) =
+            self.resumed_options(agent, session, status_file, directory, cx)
         else {
             return false;
         };

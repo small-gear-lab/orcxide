@@ -4844,5 +4844,8 @@
   "Always": "始终",
   "Predicted text style": "预测文本样式",
   "Style typed text until the remote host confirms it.": "设置远程主机确认前已输入文本的样式。",
-  "Dim": "变暗"
+  "Dim": "变暗",
+  "Inline visuals": "内嵌可视化",
+  "Let agents include charts, diagrams and mockups in new chats.": "允许智能体在新聊天中加入图表、示意图和原型图。",
+  "This visual could not be shown.": "无法显示此可视化内容。"
 }

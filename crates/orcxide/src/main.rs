@@ -261,6 +261,7 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.welcome(seen, window, cx);
         workbench.set_worktrees_root(places.worktrees.clone());
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
+        workbench.set_chat_visuals_directory(places.registry.with_file_name("chat-visuals"), cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
         workbench.set_project_file(places.registry.with_file_name("github-project"));
         workbench.set_task_view_file(places.registry.with_file_name("tasks-view.json"));

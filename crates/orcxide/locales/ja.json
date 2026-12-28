@@ -4843,5 +4843,8 @@
   "Always": "常に",
   "Predicted text style": "予測テキストのスタイル",
   "Style typed text until the remote host confirms it.": "リモートホストが確認するまでの入力文字の表示形式を設定します。",
-  "Dim": "薄く表示"
+  "Dim": "薄く表示",
+  "Inline visuals": "インライン表示",
+  "Let agents include charts, diagrams and mockups in new chats.": "新規チャットで、Agent がグラフ、図、モックアップを含められるようにします。",
+  "This visual could not be shown.": "このビジュアルを表示できませんでした。"
 }

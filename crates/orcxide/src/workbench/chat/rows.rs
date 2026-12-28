@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::link_card::{Asking, LinkCard};
+use super::visuals::ShownPage;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use gpui_kit::Global;
@@ -26,6 +27,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
+use orcxide_core::split_visuals;
 use orcxide_core::{Message, Picture, Shown};
 
 use super::Chat;
@@ -230,6 +232,9 @@ pub(super) type LinkOpener = Box<dyn Fn(&str, &ClickEvent, &mut Window, &mut App
 /// What a press on the picture at a place among those of a message does.
 pub(super) type PictureOpener = std::rc::Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
+/// Where the keys of the words between pages start: apart from those of messages.
+const PARTS: usize = 1 << 40;
+
 /// What stands in the row of a message beside what the message itself has.
 pub(super) struct Said<'a> {
     /// The words without the quote of a reply.
@@ -240,6 +245,8 @@ pub(super) struct Said<'a> {
     pub(super) quoted: Option<AnyElement>,
     pub(super) reply: Option<Div>,
     pub(super) noting: Noting,
+    /// Whether a page that the words name is shown.
+    pub(super) shows_visuals: bool,
 }
 
 /// What was said, under who said it: its pictures, its words, and on hover the buttons and its time.
@@ -306,7 +313,27 @@ pub(super) fn said_row(
         })
         .children(said.quoted)
         .when(!said.words.is_empty(), |row| {
-            let mut words = words(index, said.words, said.noting.clone());
+            // Only an agent shows pages, and only where visuals are on.
+            let on = !message.from_user && said.shows_visuals;
+            let (shown, after) = if on {
+                split_visuals(said.words)
+            } else {
+                (Vec::new(), said.words.to_owned())
+            };
+            let mut row = row;
+            for (at, (before, visual)) in shown.into_iter().enumerate() {
+                let key = index * 16 + at;
+                if !before.trim().is_empty() {
+                    let mut words = words(key + PARTS, &before, said.noting.clone());
+                    words.previews.clone_from(&said.previews);
+                    row = row.child(words);
+                }
+                row = row.child(ShownPage { key, visual });
+            }
+            if after.trim().is_empty() {
+                return row;
+            }
+            let mut words = words(index, &after, said.noting.clone());
             words.opens = Some(said.opens);
             words.previews = said.previews;
             row.child(words)

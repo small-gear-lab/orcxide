@@ -4844,5 +4844,8 @@
   "Always": "Всегда",
   "Predicted text style": "Стиль предсказанного текста",
   "Style typed text until the remote host confirms it.": "Оформление введённого текста до подтверждения удалённым сервером.",
-  "Dim": "Приглушённый"
+  "Dim": "Приглушённый",
+  "Inline visuals": "Визуализации в чате",
+  "Let agents include charts, diagrams and mockups in new chats.": "Позволять агентам включать графики, схемы и макеты в новые чаты.",
+  "This visual could not be shown.": "Не удалось показать эту визуализацию."
 }

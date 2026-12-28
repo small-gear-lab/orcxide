@@ -1,0 +1,5 @@
+{
+  "name": "orcxide-chat",
+  "version": "1.0.0",
+  "description": "Teaches an orcxide chat agent to show charts, diagrams and mockups inline in the chat."
+}

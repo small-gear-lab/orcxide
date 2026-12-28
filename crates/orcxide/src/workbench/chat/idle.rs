@@ -192,6 +192,7 @@ impl Workbench {
         session: &str,
         status_file: &Path,
         directory: Option<PathBuf>,
+        cx: &App,
     ) -> Option<(Launch, SpawnOptions)> {
         let launches = self.launches();
         let mut launch = launches
@@ -205,6 +206,7 @@ impl Workbench {
         }
         launch.directory = directory.filter(|d| d.is_dir());
         self.trust_hooks(&launch);
+        let launch = self.with_visuals(launch, cx);
         let mut options = terminal_command(
             &launch,
             &self.hook_program,
@@ -418,7 +420,7 @@ impl Workbench {
         let session = session.trim().to_owned();
         let held = self.panes.get(&pane);
         let directory = held.and_then(|held| held.view.read(cx).working_directory());
-        let Some((_, options)) = self.resumed_options(&key, &session, &status_file, directory)
+        let Some((_, options)) = self.resumed_options(&key, &session, &status_file, directory, cx)
         else {
             return false;
         };
@@ -453,7 +455,7 @@ impl Workbench {
         let directory = held.and_then(|held| held.view.read(cx).working_directory());
         let options = tab.and_then(|(key, status_file, session)| {
             let (launch, options) =
-                self.resumed_options(&key, &session, &status_file, directory)?;
+                self.resumed_options(&key, &session, &status_file, directory, cx)?;
             drop(launch);
             Some((options, status_file))
         });

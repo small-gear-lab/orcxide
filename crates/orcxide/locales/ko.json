@@ -4844,5 +4844,8 @@
   "Always": "항상",
   "Predicted text style": "예측 텍스트 스타일",
   "Style typed text until the remote host confirms it.": "원격 호스트가 확인할 때까지 입력한 텍스트에 스타일을 적용합니다.",
-  "Dim": "흐리게"
+  "Dim": "흐리게",
+  "Inline visuals": "인라인 시각 자료",
+  "Let agents include charts, diagrams and mockups in new chats.": "새 채팅에 에이전트가 차트, 다이어그램 및 목업을 포함하도록 허용합니다.",
+  "This visual could not be shown.": "이 시각 자료를 표시할 수 없습니다."
 }

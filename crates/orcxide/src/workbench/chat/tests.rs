@@ -1954,3 +1954,40 @@ fn a_finished_ci_result_is_told_in_the_chat_until_the_lines_are_hidden(cx: &mut 
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("ci-line-0").is_none());
 }
+
+const SHOWS: &str = concat!(
+    r#"{"type":"user","message":{"content":"draw it"}}"#,
+    "\n",
+    r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Sizes:\n::orcxide-visual{file=\"sizes-1.html\" title=\"Sizes\"}\nThat is all."}]}}"#,
+    "\n",
+);
+
+#[gpui_kit::test]
+fn a_page_that_a_reply_names_is_drawn_in_its_place(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (place, view, cx) = chat("chat-visuals", SHOWS, RECORDS, cx);
+    let root = place.root.join("visuals");
+    std::fs::create_dir_all(root.join("files")).expect("created");
+    std::fs::write(root.join("files/sizes-1.html"), "<p>sizes</p>").expect("written");
+    let picture = place.root.join("picture.png");
+    image::RgbaImage::from_pixel(4, 200, image::Rgba([0, 0, 0, 255]))
+        .save(&picture)
+        .expect("saved");
+    // Stands for the Chromium: it writes the picture it is asked for.
+    let browser = place.root.join("browser");
+    let script = format!(
+        "#!/bin/sh\nfor word; do case $word in --screenshot=*) cp {} \"${{word#*=}}\";; esac; done\n",
+        picture.display()
+    );
+    crate::stand_in::write(&browser, &script);
+    view.update(cx, |workbench, cx| {
+        workbench.set_chat_visuals_directory(root.clone(), cx);
+        cx.global_mut::<super::super::chat::visuals::Visuals>()
+            .browser = Some(browser.clone());
+        cx.notify();
+    });
+    super::until(cx, "drawn", |cx| {
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("visual-16").is_some()
+    });
+}

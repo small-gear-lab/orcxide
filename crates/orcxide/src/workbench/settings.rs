@@ -304,6 +304,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.opened_pull_requests),
     },
     Setting {
+        key: "chat.inline_visuals",
+        section: Section::Chat,
+        title: "Inline visuals",
+        said: "Let agents include charts, diagrams and mockups in new chats.",
+        control: Control::Switch(|c| c.chat.inline_visuals),
+    },
+    Setting {
         key: "chat.ci_results",
         section: Section::Chat,
         title: "CI results",

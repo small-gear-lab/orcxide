@@ -43,6 +43,8 @@ pub(super) struct Prefs {
     pub(super) source_control: SourceControlConfig,
     /// Where the histories of the shells of workspaces are kept; none until it is given.
     history: Option<PathBuf>,
+    /// Where agents write the pages of chats; none until it is given.
+    pub(super) visuals_files: Option<PathBuf>,
     pub(super) confirmations: ConfirmationsConfig,
     /// Where orcxide makes worktrees when nothing else is said; none until it is given.
     worktrees_root: Option<PathBuf>,

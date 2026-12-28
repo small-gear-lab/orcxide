@@ -10,6 +10,7 @@ mod edit;
 mod editing;
 mod encoding;
 mod export;
+pub(in crate::workbench) use export::browser;
 pub(super) mod external;
 mod find;
 mod json_problems;

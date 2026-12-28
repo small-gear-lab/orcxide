@@ -4844,5 +4844,8 @@
   "Always": "Toujours",
   "Predicted text style": "Style du texte prédit",
   "Style typed text until the remote host confirms it.": "Appliquez un style au texte saisi jusqu’à sa confirmation par l’hôte distant.",
-  "Dim": "Atténué"
+  "Dim": "Atténué",
+  "Inline visuals": "Visuels intégrés",
+  "Let agents include charts, diagrams and mockups in new chats.": "Autorisez les agents à inclure des graphiques, diagrammes et maquettes dans les nouveaux chats.",
+  "This visual could not be shown.": "Impossible d’afficher cette visualisation."
 }

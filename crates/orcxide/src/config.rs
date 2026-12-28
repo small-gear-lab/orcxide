@@ -779,6 +779,8 @@ pub struct ChatConfig {
     pub suggestion_predictor: SuggestionPredictor,
     /// Show the results of the checks of pull requests the agent opened or pushed to.
     pub ci_results: bool,
+    /// Let agents include charts, diagrams and mockups in new chats.
+    pub inline_visuals: bool,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -811,6 +813,7 @@ impl Default for ChatConfig {
             idle_stop: IdleStop::default(),
             auto_name: true,
             ci_results: true,
+            inline_visuals: true,
             prompt_suggestions: true,
             prompt_suggestions_fallback: false,
             suggestion_predictor: SuggestionPredictor::Auto,

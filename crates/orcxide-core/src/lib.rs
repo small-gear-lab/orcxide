@@ -28,6 +28,7 @@ mod bot_text_scan;
 mod bot_tidy;
 mod bots;
 mod branch_prefix;
+mod chat_visuals;
 mod composer;
 mod config;
 mod conflict;
@@ -162,6 +163,9 @@ pub use bots::{
     soul_description, starter_soul,
 };
 pub use branch_prefix::{BranchPrefix, branch_prefix_is_invalid, normalize_branch_prefix};
+pub use chat_visuals::{
+    VISUAL_BYTES, Visual, cut_below, split_visuals, visual_document, visual_host_rules,
+};
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
     trigger,

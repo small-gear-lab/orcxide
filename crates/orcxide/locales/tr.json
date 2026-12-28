@@ -4844,5 +4844,8 @@
   "Always": "Her zaman",
   "Predicted text style": "Tahmin edilen metin stili",
   "Style typed text until the remote host confirms it.": "Uzak ana makine onaylayana kadar yazılan metni biçimlendirin.",
-  "Dim": "Soluk"
+  "Dim": "Soluk",
+  "Inline visuals": "Yanıtlarda görseller",
+  "Let agents include charts, diagrams and mockups in new chats.": "Ajanların yeni sohbetlere grafik, diyagram ve taslak eklemesine izin verin.",
+  "This visual could not be shown.": "Bu görsel gösterilemedi."
 }

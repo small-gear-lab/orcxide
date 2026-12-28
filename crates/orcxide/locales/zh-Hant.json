@@ -4844,5 +4844,8 @@
   "Always": "一律",
   "Predicted text style": "預測文字樣式",
   "Style typed text until the remote host confirms it.": "設定輸入文字在遠端主機確認前的樣式。",
-  "Dim": "淡化"
+  "Dim": "淡化",
+  "Inline visuals": "內嵌視覺化",
+  "Let agents include charts, diagrams and mockups in new chats.": "允許代理程式在新聊天中加入圖表、示意圖與原型圖。",
+  "This visual could not be shown.": "無法顯示此視覺化內容。"
 }

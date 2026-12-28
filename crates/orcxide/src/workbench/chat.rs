@@ -28,6 +28,7 @@ pub(super) mod queue;
 mod rail;
 mod reply;
 mod viewer;
+pub(in crate::workbench) mod visuals;
 mod workers;
 pub(super) use reply::Reply;
 mod rows;
@@ -408,6 +409,7 @@ impl Workbench {
         pulls: Option<&link_card::Asking>,
         found: Option<usize>,
         new: Option<usize>,
+        visuals: bool,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let working = Self::works(chat);
@@ -434,6 +436,7 @@ impl Workbench {
                         quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                         noting: Self::noting(chat.pane, cx),
+                        shows_visuals: visuals,
                     };
                     rows::said_row(index, message, parts, pictures, cx)
                 }
@@ -665,7 +668,16 @@ impl Workbench {
         let previews = previews.then(|| self.link_asking(chat));
         let pulls = self.prefs.chat.opened_pull_requests;
         let pulls = pulls.then(|| self.link_asking(chat));
-        let mut rows = Self::chat_rows(chat, previews.as_ref(), pulls.as_ref(), found, new, cx);
+        let visuals = self.prefs.chat.inline_visuals && self.prefs.visuals_files.is_some();
+        let mut rows = Self::chat_rows(
+            chat,
+            previews.as_ref(),
+            pulls.as_ref(),
+            found,
+            new,
+            visuals,
+            cx,
+        );
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
         let mut notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
         notes.extend(self.ci_notes(chat, cx));
