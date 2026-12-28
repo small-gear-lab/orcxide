@@ -1683,10 +1683,37 @@ fn comes(view: &Entity<Workbench>, expected: &str, cx: &VisualTestContext) {
 
 const HOUR: Duration = Duration::from_hours(1);
 
+/// Wait, in real time only, until the stand-in wrote down `times` starts and reads the terminal of `pane`. The clock
+/// of the test stays where it is: what the program counts on it would else run out while the stand-in still starts.
+fn starts(
+    place: &Place,
+    view: &Entity<Workbench>,
+    pane: u64,
+    times: usize,
+    cx: &VisualTestContext,
+) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        cx.executor().run_until_parked();
+        let written = std::fs::read_to_string(place.root.join("started")).unwrap_or_default();
+        let reads = cx.read_entity(view, |w, cx| w.agent_reads(pane, Some("claude"), cx));
+        if written.lines().count() >= times && reads {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "start {times} not seen: {written:?}, reads: {reads}"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[gpui_kit::test]
 fn a_chat_left_idle_is_stopped_and_the_next_message_starts_it_again(cx: &mut TestAppContext) {
     let (place, view, cx) = chat("chat-idle", TOOLS, RECORDS, cx);
     let pane = idle_since(&view, HOUR, cx);
+    // The screen says "started" before the start is written down: stopped at once, it would not be.
+    starts(&place, &view, pane, 1, cx);
     follow_idle(&view, cx);
     assert!(cx.read_entity(&view, |w, _| w.rests(pane)), "not stopped");
     comes(&view, "The agent was stopped to free memory.", cx);
@@ -1701,14 +1728,8 @@ fn a_chat_left_idle_is_stopped_and_the_next_message_starts_it_again(cx: &mut Tes
 
     cx.simulate_input("go on");
     cx.simulate_keystrokes("enter");
-    // The message waits for the agent to read, which is counted on the clock of the test. That clock runs ahead of
-    // the real one, so it is let go on only once the stand-in was started, which takes real time under load.
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while started().lines().count() < 2 {
-        assert!(Instant::now() < deadline, "not started again");
-        cx.run_until_parked();
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    // The message waits for the agent to read, and is given up after a time on the clock of the test.
+    starts(&place, &view, pane, 2, cx);
     comes(&view, "go on", cx);
     assert!(
         started()
