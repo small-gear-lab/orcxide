@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
+use super::merge_request;
 use super::merge_state::{self, Standing};
 use super::stack;
 use super::{Gh, check_log};
@@ -87,6 +88,8 @@ pub struct Pull {
     pub head_commit: String,
     /// The stack it is in, on github.com.
     pub stack: Option<stack::Stack>,
+    /// Of an open merge request of GitLab: whether it can be merged.
+    pub merge_request: Option<merge_request::Kind>,
     /// The ways the repository allows to merge, as `gh` names them; empty when that is not known.
     pub merge_methods: Vec<&'static str>,
     /// The worst first.
@@ -299,6 +302,7 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         conflicts: None,
         head_commit: detail.head_commit,
         stack: None,
+        merge_request: None,
         merge_methods: Vec::new(),
         checks,
         threads: Vec::new(),

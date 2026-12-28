@@ -281,6 +281,7 @@ pub fn read(place: &Place) -> Result<Option<Pull>, String> {
         url: found.url.clone(),
         head_commit: String::new(),
         stack: None,
+        merge_request: None,
         node: String::new(),
         base: String::new(),
         standing: None,
@@ -294,6 +295,15 @@ pub fn read(place: &Place) -> Result<Option<Pull>, String> {
     match place.checks(&found) {
         Ok(checks) => pull.checks = checks,
         Err(error) => pull.problems.push(clean(&error)),
+    }
+    if place.provider == Provider::GitLab && found.state == "OPEN" {
+        match gitlab::standing(place, found.number, found.draft) {
+            Ok((kind, head)) => {
+                pull.merge_request = Some(kind);
+                pull.head_commit = head;
+            }
+            Err(error) => pull.problems.push(clean(&error)),
+        }
     }
     Ok(Some(pull))
 }

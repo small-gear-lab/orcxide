@@ -369,6 +369,8 @@ pub enum Change {
     Merge(String),
     /// The same, as one commit.
     Squash(String),
+    /// Rebase it and merge. That replaces the head, so it is not held to a commit.
+    Rebase,
     /// Who is to be assigned, or asked to review, in place of who is now.
     Members {
         reviewers: bool,
@@ -498,6 +500,11 @@ pub fn command(place: &Place, at: Reference, change: &Change) -> (Vec<String>, O
             if !head.is_empty() && head.chars().all(|c| c.is_ascii_hexdigit()) {
                 words.push(format!("--sha={head}"));
             }
+            (words, None)
+        }
+        Change::Rebase => {
+            let mut words = on(&["merge"]);
+            words.extend(["--yes".to_owned(), "--rebase".to_owned()]);
             (words, None)
         }
         Change::Edit {

@@ -8,6 +8,7 @@ use super::{Page, place_of};
 use crate::github::hosted::item::{self, Change, Detail, Reference};
 use crate::github::item::clean;
 use crate::i18n::{tr, trf};
+use crate::workbench::side::Side;
 use crate::workbench::{Overlay, Workbench};
 
 /// The question, the words of its button, and whether it takes something away.
@@ -32,6 +33,11 @@ fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool
             "Squash and merge",
             true,
         ),
+        Change::Rebase => (
+            tr("Rebase and merge this merge request?"),
+            "Rebase and merge",
+            true,
+        ),
         Change::Members { removed, .. } => (tr("Save these changes?"), "Save", !removed.is_empty()),
         Change::Award(_) => (tr("Add this reaction?"), "Add", false),
         Change::Unaward(..) => (tr("Remove your reaction?"), "Remove", true),
@@ -45,7 +51,7 @@ fn question(at: Reference, change: &Change) -> (&'static str, &'static str, bool
 /// again, and what replaces or removes something.
 const fn asks(at: Reference, change: &Change) -> bool {
     match change {
-        Change::Merge(_) | Change::Squash(_) | Change::Edit { .. } => true,
+        Change::Merge(_) | Change::Squash(_) | Change::Rebase | Change::Edit { .. } => true,
         Change::Close | Change::Reopen => at.merge_request,
         Change::Members { removed, .. } => !removed.is_empty(),
         _ => false,
@@ -339,9 +345,13 @@ impl Workbench {
         if self.overlay == Some(Overlay::Tasks) {
             self.list_tasks(window, cx);
         }
+        // It may be the one of the Checks panel.
+        if self.overlay.is_none() && self.side == Some(Side::Checks) {
+            self.read_checks(window, cx);
+        }
         if matches!(
             change,
-            Change::Merge(_) | Change::Squash(_) | Change::Close | Change::Reopen
+            Change::Merge(_) | Change::Squash(_) | Change::Rebase | Change::Close | Change::Reopen
         ) {
             self.pulls_changed(cx);
         }

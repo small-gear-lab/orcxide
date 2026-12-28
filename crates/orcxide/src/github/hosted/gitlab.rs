@@ -7,6 +7,7 @@ use crate::github::branch::{Check, Details, State};
 use crate::github::check_log;
 use crate::github::forges::Failure;
 use crate::github::item::clean;
+use crate::github::merge_request;
 
 /// `group/name` as the API of GitLab takes it in a path.
 pub(super) fn encoded(text: &str) -> String {
@@ -127,6 +128,16 @@ pub(super) fn checks(place: &Place, number: u64) -> Result<Vec<Check>, String> {
         }
     }));
     Ok(checks)
+}
+
+/// Whether the merge request `number` can be merged, and the commit that was read.
+pub(super) fn standing(
+    place: &Place,
+    number: u64,
+    draft: bool,
+) -> Result<(merge_request::Kind, String), String> {
+    let merge = get(place, &format!("/merge_requests/{number}"))?;
+    Ok((merge_request::resolve(&merge, draft), line(&merge["sha"])))
 }
 
 /// The end of the log of the job `job`.

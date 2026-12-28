@@ -456,7 +456,7 @@ impl Workbench {
     }
 
     /// The workspace of a merged pull request is offered to be removed; of the checkout of a project, the project.
-    fn merged_actions(&self, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn merged_actions(&self, cx: &Context<Self>) -> Option<Div> {
         let path = self.checks.directory.clone();
         let project = self.sidebar.projects.iter().find(|project| {
             project.repository.path == path || project.worktrees.iter().any(|w| w.path == path)
@@ -655,11 +655,11 @@ impl Workbench {
                     .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
             )
             .children(self.stack_map(pull, cx))
-            .children(
-                (pull.provider == Provider::GitHub)
-                    .then(|| self.merge_actions(pull, cx))
-                    .flatten(),
-            )
+            .children(match pull.provider {
+                Provider::GitHub => self.merge_actions(pull, cx),
+                Provider::GitLab => self.merge_request_actions(pull, cx),
+                _ => None,
+            })
             .children((pull.provider == Provider::GitHub).then(|| self.pull_actions(pull, cx)))
             .children(self.link_row(cx));
         // Conflicts can keep checks from running: none are said to be missing before those are resolved.

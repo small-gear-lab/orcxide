@@ -602,3 +602,71 @@ fn a_new_pull_request_is_stacked_on_the_one_of_its_base(cx: &mut TestAppContext)
     assert!(asked(&root).contains("pr create --repo=github.com/o/n"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Answers for a merge request that is there, and merges it. Other questions go to the script of `GLAB`.
+const MERGING: &str = r#"
+here=$(dirname "$0")
+case "$*" in
+  *merge_requests/6) printf '%s\n' "$*" >> "$here/asked"; cat "$here/standing"; exit 0 ;;
+  "mr merge"*) printf '%s\n' "$*" >> "$here/asked"; exit 0 ;;
+esac
+. "$here/glab"
+"#;
+
+/// The panel of a merge request of which GitLab says `standing`.
+fn merge_request<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+    standing: &str,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    std::fs::write(root.join("glab"), GLAB).expect("script");
+    std::fs::write(root.join("merging"), MERGING).expect("script");
+    std::fs::write(root.join("standing"), standing).expect("standing");
+    std::fs::write(root.join("made"), "").expect("write");
+    let repository = root.join("repository");
+    git(
+        &repository,
+        &["remote", "set-url", "origin", "git@gitlab.test:g/n.git"],
+    );
+    let (view, cx) = shown_at(cx, &repository);
+    let script = root.join("merging").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.glab_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn a_merge_request_is_merged_from_the_panel_once_agreed(cx: &mut TestAppContext) {
+    let root = scratch("merge-request");
+    let (_, cx) = merge_request(
+        cx,
+        &root,
+        r#"{"sha":"abc123","detailed_merge_status":"mergeable"}"#,
+    );
+    click("checks-merge", cx);
+    wait(cx, "a question", |cx| cx.debug_bounds("send").is_some());
+    assert!(!asked(&root).contains("mr merge"));
+    click("send", cx);
+    wait(cx, "merged", |_| {
+        asked(&root).contains("--yes --squash --sha=abc123")
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_merge_request_that_waits_for_approval_is_not_merged(cx: &mut TestAppContext) {
+    let root = scratch("merge-request-blocked");
+    let (view, cx) = merge_request(
+        cx,
+        &root,
+        r#"{"sha":"abc123","detailed_merge_status":"not_approved"}"#,
+    );
+    click("checks-merge", cx);
+    view.read_with(cx, |this, _| assert!(this.confirmation.is_none()));
+    assert!(!asked(&root).contains("mr merge"));
+    let _ = std::fs::remove_dir_all(&root);
+}

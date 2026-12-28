@@ -8,6 +8,7 @@
 mod actions;
 mod ai;
 mod form;
+mod merge_request;
 mod stacks;
 #[cfg(test)]
 mod tests;

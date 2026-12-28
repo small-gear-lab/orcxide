@@ -2411,7 +2411,6 @@ off where that is offered. A merged pull request offers to delete its workspace,
   once a minute for a base) and merged with `git merge-tree`, whose objects go to a directory that is thrown away, so
   the work tree and the repository keep what they had. "Resolve" hands the files to the agent of "Conflict resolution".
 - A skipped check counts as passed, a stale one as failed and one that waits to be approved as pending.
-- Not built from Orca: merging for a merge request of GitLab in the panel.
 
 ## Marking the files of a pull request as viewed
 
@@ -2432,6 +2431,13 @@ the default one and has an open pull request, the new one can be stacked on it: 
 
 Not built: merging through a stack from the page of a pull request or the list (Orca's page does not either), and
 stacking from the form of the Tasks view.
+
+## Merging a merge request from the panel (ported from Orca)
+
+An open merge request of GitLab has the merge button in the Checks panel. It squashes, and its menu has squash, merge
+commit, rebase and Close MR. Where GitLab does not say `mergeable`, the button says what stands in the way instead and
+the ways to merge are off. A draft has "Mark ready for review" and a closed one "Reopen MR". All of them ask first and
+show the `glab` command; a merge is held to the commit that was read (`--sha`), except a rebase, which replaces it.
 
 ## The files of a pull request (ported from Orca)
 
