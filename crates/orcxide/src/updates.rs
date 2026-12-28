@@ -44,7 +44,7 @@ pub enum Answer {
 }
 
 /// The numbers of a version, and whether it is a finished one, which comes after those that are not.
-fn order(version: &str) -> Option<(Vec<u64>, bool)> {
+pub fn order(version: &str) -> Option<(Vec<u64>, bool)> {
     let version = version.strip_prefix('v').unwrap_or(version);
     let version = version.split('+').next().unwrap_or(version);
     let (numbers, before) = version

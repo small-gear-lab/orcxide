@@ -734,6 +734,24 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.computer.enabled),
     },
     Setting {
+        key: "agents.cli_updates",
+        section: Section::Agents,
+        title: "Agent CLI updates",
+        said: "Update supported local CLIs between sessions",
+        control: Control::Named(
+            &[
+                ("off", "Off"),
+                ("remind", "Update reminder"),
+                ("auto", "Auto-update"),
+            ],
+            |c| match c.agents.cli_updates.as_str() {
+                "off" => "off",
+                "remind" => "remind",
+                _ => "auto",
+            },
+        ),
+    },
+    Setting {
         key: "agents.status_hooks",
         section: Section::Agents,
         title: "Agent status hooks",
@@ -2725,6 +2743,7 @@ impl Workbench {
         self.set_usage(config.usage);
         self.set_usage_history(config.usage_history);
         self.set_updates(config.updates, cx);
+        self.set_agent_updates(&config.agents.cli_updates, cx);
         let disabled = self.agents.disabled != config.agents.disabled;
         self.agents.follow(&config.agents);
         if disabled {

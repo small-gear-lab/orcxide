@@ -347,10 +347,14 @@ impl Workbench {
 
     /// The cards at the bottom right.
     pub(super) fn corner_cards(&self, cx: &Context<Self>) -> impl Iterator<Item = Div> {
+        let under = usize::from(self.update_card(cx).is_some())
+            + usize::from(self.notice_card(cx).is_some())
+            + usize::from(self.kept_branch_card(cx).is_some());
         [
             self.update_card(cx),
             self.notice_card(cx),
             self.kept_branch_card(cx),
+            self.agent_update_card(under, cx),
             self.cleared_toast(cx),
         ]
         .into_iter()

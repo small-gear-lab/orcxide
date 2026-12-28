@@ -1,6 +1,7 @@
 //! Tabs and panes in a window without a display, with real shells behind them.
 
 mod agent_settings;
+mod agent_updates;
 mod board;
 mod bot_runs;
 mod browser_import;

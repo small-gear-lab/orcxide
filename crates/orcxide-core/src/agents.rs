@@ -92,6 +92,33 @@ macro_rules! agent {
 const SKIP: &str = "--dangerously-skip-permissions";
 
 impl Agent {
+    /// What the maker calls the command line tool, for those whose updates are looked for; else empty.
+    #[must_use]
+    pub fn cli_product(&self) -> &'static str {
+        match self.id {
+            "claude" => "Claude Code",
+            "codex" => "Codex CLI",
+            "grok" => "Grok Build",
+            "opencode" => "OpenCode",
+            "opencode2" => "OpenCode 2",
+            "omp" => "OMP",
+            "copilot" => "Copilot CLI",
+            "kimi" => "Kimi Code",
+            "cursor" => "Cursor CLI",
+            "hermes" => "Hermes Agent",
+            "goose" => "Goose CLI",
+            "aug" => "Auggie",
+            "kilo" => "Kilo CLI",
+            "mimo-code" => "MiMo Code",
+            "qwen-code" => "Qwen Code",
+            "devin" => "Devin CLI",
+            "codebuddy" => "CodeBuddy Code",
+            "antigravity" => "Antigravity CLI",
+            "dsh" => "DeepSeek Harness",
+            _ => "",
+        }
+    }
+
     /// The command line with which its maker says to install it, where Orca knows one.
     #[must_use]
     pub fn install_command(&self) -> Option<&'static str> {

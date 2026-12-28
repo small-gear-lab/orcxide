@@ -99,5 +99,6 @@
   "{} suggestions#one": "{} suggestion",
   "Merged {} repeated lines#one": "Merged {} repeated line",
   "Moved {} old lines to memory/archive.md#one": "Moved {} old line to memory/archive.md",
-  "Open {} Workspaces in New Window#one": "Open {} Workspace in New Window"
+  "Open {} Workspaces in New Window#one": "Open {} Workspace in New Window",
+  "{} CLI updates#one": "{} CLI update"
 }

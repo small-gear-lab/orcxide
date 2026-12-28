@@ -1405,6 +1405,9 @@ pub struct AgentsConfig {
     pub codex_shared_server_warning: bool,
     /// Name the tab of an agent after what it was first asked.
     pub name_tabs: bool,
+    /// What to do when an agent's command line tool has a newer release: `off`, `remind` or `auto`. Without a
+    /// choice, reminders for the first day and auto-update after it.
+    pub cli_updates: String,
 }
 
 impl Default for AgentsConfig {
@@ -1425,6 +1428,7 @@ impl Default for AgentsConfig {
             codex_own_server: true,
             codex_shared_server_warning: true,
             name_tabs: false,
+            cli_updates: String::new(),
         }
     }
 }

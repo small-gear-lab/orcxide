@@ -40,6 +40,7 @@ mod add_to_chat;
 mod admission;
 mod agent_input;
 mod agent_menu;
+mod agent_updates;
 mod agents;
 mod annotate;
 mod announced;

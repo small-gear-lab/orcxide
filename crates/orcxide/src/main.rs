@@ -4,6 +4,7 @@
 mod acp;
 mod agent_hooks;
 mod agent_trust;
+mod agent_updates;
 mod artifacts;
 mod askpass;
 mod assets;
@@ -266,6 +267,11 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_chat_visuals_directory(places.registry.with_file_name("chat-visuals"), cx);
         workbench.set_update_file(places.registry.with_file_name("closed-update"));
+        workbench.start_agent_updates(
+            agent_updates::fetch_with_curl(),
+            places.registry.with_file_name("agent-cli-updates.json"),
+            cx,
+        );
         workbench.set_project_file(places.registry.with_file_name("github-project"));
         workbench.set_task_view_file(places.registry.with_file_name("tasks-view.json"));
         workbench.set_speech_models(places.registry.with_file_name("speech-models"));
@@ -558,6 +564,7 @@ fn apply(
     workbench.set_general(&config);
     workbench.set_terminal(config.font, config.terminal, cx);
     workbench.set_cleanup(config.cleanup, log, window, cx);
+    workbench.set_agent_updates(&config.agents.cli_updates, cx);
     workbench.set_agents(config.agents);
     workbench.set_notifications(config.notifications);
     workbench.set_minimize_to_tray(config.window.minimize_to_tray_on_close);

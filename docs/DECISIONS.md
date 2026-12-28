@@ -4747,3 +4747,21 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   note's words on pointing at its number. "Save & send notes" lists the agents that run in the workspace; starting a
   new one from it is not built. An agent that asks a question is not sent to, as with the notes on a diff.
 - A video that is not played (`.mkv`, `.avi`) keeps its stills by `ffmpeg`.
+
+## Updates of the agents' command line tools (ported from Orca)
+
+- As in Orca: an hourly look for newer releases of the tools of the enabled agents, "N CLI updates" in the status bar
+  with a list, a card that offers a release once and at most daily, the failure with its output and "Try again", and
+  the setting "Agent CLI updates" (Off, Update reminder, Auto-update). Releases are asked of where each maker publishes
+  them (npm, GitHub, Homebrew, Claude's downloads, the ACP registry, Antigravity's manifest), with `curl`.
+- Without a choice the mode is Auto-update after a quiet first day of reminders, announced by "Get the latest models
+  sooner" until it is answered. Every profile gets that first day, as orcxide cannot tell a new user from one who
+  updated it. The setting shows "Auto-update" during the day too.
+- Auto-update runs only for the native install of Claude Code and the installer's layout of OpenCode 2, with Orca's
+  conditions (nothing that turns updates off, no `minimumVersion`, no managed settings), and not while an agent of the
+  kind is open in the window. Orca also updates Codex so, but only on macOS. An agent running outside the window is not
+  seen.
+- Not ported: the models that a release would bring and channel lag, the reading of npm's logs and of the Node range of
+  a release, system packages and Nix (an install the account cannot write says where it is), the unified Cursor/Grok
+  feed, and the toasts of a run (the list and the status bar show it). mise and Volta installs are told by their paths
+  and offered `mise upgrade` / `volta install`. Updates of CLIs on SSH hosts are not offered.

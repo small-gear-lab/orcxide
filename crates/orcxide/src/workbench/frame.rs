@@ -363,6 +363,7 @@ impl Workbench {
             .chain(card)
             .chain(resources)
             .chain(ports)
+            .chain(self.agent_updates_popups(cx))
             .collect()
     }
 
@@ -406,6 +407,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .children(self.agent_updates_segment(cx))
                     .children(self.floating_status(cx))
                     .children(self.blame_segment())
                     .children(self.pet_segment(cx))

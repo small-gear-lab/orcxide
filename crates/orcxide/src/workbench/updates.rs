@@ -33,6 +33,8 @@ enum State {
 
 #[derive(Default)]
 pub(super) struct Updates {
+    /// The same of the command line tools of the agents.
+    pub(super) agents: super::agent_updates::AgentUpdates,
     state: State,
     /// The newest release that was heard of.
     newer: Option<Release>,

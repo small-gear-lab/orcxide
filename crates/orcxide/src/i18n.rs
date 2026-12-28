@@ -496,6 +496,20 @@ mod tests {
         "open failed",
         "forwarding failed",
         "refused by peer",
+        // Commands that update the agents' tools, shown to be run as they are, and why a release was not found, which
+        // goes to the standard error.
+        "brew upgrade ",
+        "npm install -g ",
+        "grok named no release",
+        "codex update",
+        "hermes update",
+        "devin update",
+        "mise upgrade ",
+        "volta install ",
+        "{url}: no version",
+        "{repository}: unexpected tag",
+        "{id}: not in the registry",
+        "no Antigravity build for ",
         // Commands for the shell of an SSH host.
         " ]; then echo +; head -c",
         "exec bash -e -c",
