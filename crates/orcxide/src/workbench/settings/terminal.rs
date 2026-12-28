@@ -63,6 +63,12 @@ impl Number {
         range: (1.0, 3650.0),
         suffix: "days",
     };
+    pub(super) const UNVIEWED_HOURS: Self = Self {
+        #[allow(clippy::cast_precision_loss)]
+        get: |c| crate::browser::memory::hours_of(c.browser.memory_saver_hours) as f64,
+        range: (1.0, 168.0),
+        suffix: "hours",
+    };
     pub(super) const CHAT_TEXT_SIZE: Self = Self {
         get: |c| f64::from(c.chat.text_size),
         range: (12.0, 28.0),

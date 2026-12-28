@@ -1655,6 +1655,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Number(terminal::Number::DEFAULT_ZOOM),
     },
     Setting {
+        key: "browser.memory_saver",
+        section: Section::Browser,
+        title: "Memory Saver",
+        said: "Unload inactive tabs to free memory. Tabs reload when reopened.",
+        control: Control::Switch(|c| c.browser.memory_saver.unwrap_or(true)),
+    },
+    Setting {
+        key: "browser.memory_saver_hours",
+        section: Section::Browser,
+        title: "Unviewed for",
+        said: "Unload tabs after this much time out of view.",
+        control: Control::Number(terminal::Number::UNVIEWED_HOURS),
+    },
+    Setting {
         key: "browser.ssh_workspaces",
         section: Section::Browser,
         title: "SSH workspaces",
@@ -2028,7 +2042,9 @@ impl Setting {
 
     /// Whether there is anything to set: the link of Kagi belongs to its searches.
     fn applies(&self, config: &Config) -> bool {
-        self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi
+        let unviewed =
+            self.key != "browser.memory_saver_hours" || config.browser.memory_saver.unwrap_or(true);
+        unviewed && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
     }
 
     /// Whether a press anywhere on its row changes it.

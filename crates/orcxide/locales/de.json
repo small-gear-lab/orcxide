@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "Keine gespeicherten Passwörter in {} gefunden.",
   "Could not read {} saved passwords.": "Gespeicherte Passwörter aus {} konnten nicht gelesen werden.",
   "Passwords can't be imported directly from {}.": "Passwörter können nicht direkt aus {} importiert werden.",
-  "From another browser…": "Aus einem anderen Browser…"
+  "From another browser…": "Aus einem anderen Browser…",
+  "Memory Saver": "Speichersparmodus",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "Inaktive Tabs entladen, um Arbeitsspeicher freizugeben. Beim erneuten Öffnen werden sie neu geladen.",
+  "Unviewed for": "Nicht angesehen seit",
+  "Unload tabs after this much time out of view.": "Tabs nach dieser Zeit außerhalb der Ansicht entladen.",
+  "hours": "Stunden"
 }

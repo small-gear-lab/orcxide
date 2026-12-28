@@ -4468,3 +4468,23 @@ what makes a workspace one of an SSH host.
   with the key that its cookies use (`v10`, `v11`, `v12`), and go straight into the vault; `v20` values and others
   that cannot be opened are counted. On Linux a key that the keyring does not give shows as such a count, not as an
   error of its own. The import dialog has "Saved passwords" on by default, as Orca, for Chromium browsers only.
+
+## Memory Saver of the browser
+
+As Orca: a tab that was out of view for the hours of the setting (4, from 1 to 168; on by default) is unloaded, with
+memory critically low (400 MiB available) the one that was out of view longest after 10 minutes. It is loaded again
+when it is shown or an agent speaks to it.
+
+- Orca destroys the web view and restores its history. The DevTools protocol cannot give a history back, so here the
+  process of the page is ended instead (`chrome://kill`, which writes no crash report; `Page.crash` does), and
+  `Page.reload` brings it back. The tab keeps its id, history and place. The browser is started with
+  `--process-per-tab`, so that the process draws no other tab; tabs that a page opened share it with their opener, and
+  are unloaded together or not at all. What the browser lists for such a tab is kept in `orcxide-unloaded.json`.
+- Not unloaded, as Orca: something was typed (in any frame), the document came of a POST, sound plays or did in the
+  last minute, camera or microphone or notifications are allowed, picture-in-picture, a PDF, anything that is not
+  `http`, `https` or `data`, a title that changed out of view, developer tools on it, a tab an agent used in the last
+  30 minutes, one come back to more than 15 times, and one that does not answer.
+- What differs: a POST that was sent before the window watched the tab is told by the history, which says only that a
+  form was submitted, so any such page stays. Allowed camera, microphone and notifications are those of the site, not
+  of the document.
+- The window keeps the time; a browser that only `orcxide browser` started is looked after while a window runs.

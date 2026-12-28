@@ -30,7 +30,7 @@ use crate::remotes::{Reach, clean};
 const RUNNING: &str = "orcxide-route.json";
 
 /// The directory, among the profiles, of those that go through hosts. A dot keeps it from being one of them.
-const HOSTS: &str = "ssh.hosts";
+pub(super) const HOSTS: &str = "ssh.hosts";
 
 /// A name that only the proxy of a route answers: `.invalid` is no name anywhere else.
 pub const PROBE_HOST: &str = "orcxide-route-probe.invalid";

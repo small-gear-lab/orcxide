@@ -29,6 +29,7 @@ pub mod history;
 pub mod import;
 pub mod kagi;
 pub mod links;
+pub mod memory;
 pub mod owner;
 pub mod passwords;
 pub mod profile;
@@ -130,6 +131,8 @@ pub struct Session {
     workspace: Option<String>,
     /// How many dialogs are open: while one is, a page answers nothing, however long it takes a person.
     open: Arc<AtomicUsize>,
+    /// Who speaks is an agent: the tabs that it uses are left loaded.
+    agent: bool,
 }
 
 impl Session {
@@ -152,6 +155,7 @@ impl Session {
             page: None,
             workspace: None,
             open: Arc::default(),
+            agent: false,
         })
     }
 
@@ -159,6 +163,11 @@ impl Session {
     /// without being asked for.
     pub fn in_workspace(&mut self, workspace: String) {
         self.workspace = Some(workspace);
+    }
+
+    /// Speak as an agent from here on.
+    pub const fn for_agent(&mut self) {
+        self.agent = true;
     }
 
     /// Give the tab `id` to the workspace of this connection, whatever it was of: it is one that is brought back.
@@ -282,16 +291,25 @@ impl Session {
     pub fn pages(&mut self) -> Result<Vec<BrowserTab>, String> {
         let targets = self.of_browser("Target.getTargets", &json!({}));
         let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+        let unloaded = memory::unloaded(&self.profile);
         Ok(targets?["targetInfos"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(|target| target["type"] == "page")
-            .map(|target| BrowserTab {
-                id: said(&target["targetId"]),
-                title: said(&target["title"]),
-                url: kagi::redacted(&said(&target["url"])).into_owned(),
-                opener: target["openerId"].as_str().map(str::to_owned),
+            .map(|target| {
+                let id = said(&target["targetId"]);
+                // The browser lists what ended the process of an unloaded one.
+                let (title, url) = unloaded.get(&id).map_or_else(
+                    || (said(&target["title"]), said(&target["url"])),
+                    |page| (page.title.clone(), page.url.clone()),
+                );
+                BrowserTab {
+                    title,
+                    url: kagi::redacted(&url).into_owned(),
+                    opener: target["openerId"].as_str().map(str::to_owned),
+                    id,
+                }
             })
             .collect())
     }
@@ -345,7 +363,11 @@ impl Session {
             kept.show(id);
             kept.keep(&self.profile)?;
         }
-        fs::write(self.profile.join(SHOWN), id).map_err(|error| error.to_string())
+        fs::write(self.profile.join(SHOWN), id).map_err(|error| error.to_string())?;
+        if self.agent {
+            memory::hold(&self.profile, id);
+        }
+        memory::wake(self, id)
     }
 
     /// The page that is shown, as it was chosen last.
@@ -581,6 +603,7 @@ pub fn start(
     fs::create_dir_all(profile).map_err(|error| error.to_string())?;
     let said = profile.join("DevToolsActivePort");
     let _ = fs::remove_file(&said);
+    memory::forget(profile);
     let program =
         installed(program).ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
     let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
@@ -598,7 +621,9 @@ pub fn start(
         .arg(&program)
         .arg(format!("--user-data-dir={}", profile.display()))
         // A port of the browser that only this machine reaches; it chooses the number.
-        .args(["--remote-debugging-port=0", "--no-first-run"]);
+        .args(["--remote-debugging-port=0", "--no-first-run"])
+        // Memory Saver unloads a tab by ending its process, which must not draw another tab.
+        .arg("--process-per-tab");
     if headless {
         command.arg("--headless=new");
     }

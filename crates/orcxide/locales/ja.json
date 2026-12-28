@@ -5007,5 +5007,10 @@
   "No saved passwords found in {}.": "{} に保存済みパスワードが見つかりませんでした。",
   "Could not read {} saved passwords.": "{} の保存済みパスワードを読み取れませんでした。",
   "Passwords can't be imported directly from {}.": "{} からパスワードを直接インポートすることはできません。",
-  "From another browser…": "別のブラウザから…"
+  "From another browser…": "別のブラウザから…",
+  "Memory Saver": "メモリセーバー",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "非アクティブなタブのメモリを解放します。タブを開き直すと再読み込みします。",
+  "Unviewed for": "未表示の期間",
+  "Unload tabs after this much time out of view.": "タブが表示されなくなってからメモリを解放するまでの時間。",
+  "hours": "時間"
 }

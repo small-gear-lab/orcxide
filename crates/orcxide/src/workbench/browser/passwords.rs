@@ -52,6 +52,11 @@ impl Default for Listening {
 }
 
 impl Listening {
+    pub(super) fn drop_of(&self, gone: &[String]) {
+        let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        watchers.retain(|tab, _| !gone.contains(tab));
+    }
+
     /// Look after the tab `tab` of the browser of `profile`.
     pub(super) fn to(&self, profile: &Path, tab: &str) {
         // As Orca, a page that is reached through an SSH host has no part in the passwords of this computer.

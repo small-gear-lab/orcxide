@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "{} içinde kayıtlı parola bulunamadı.",
   "Could not read {} saved passwords.": "{} kayıtlı parolaları okunamadı.",
   "Passwords can't be imported directly from {}.": "{} tarayıcısından doğrudan parola içe aktarılamıyor.",
-  "From another browser…": "Başka bir tarayıcıdan…"
+  "From another browser…": "Başka bir tarayıcıdan…",
+  "Memory Saver": "Bellek tasarrufu",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "Bellekte yer açmak için etkin olmayan sekmeleri boşaltın. Yeniden açıldıklarında yüklenirler.",
+  "Unviewed for": "Görüntülenmeme süresi",
+  "Unload tabs after this much time out of view.": "Bu süre boyunca görüntülenmeyen sekmeleri bellekten boşaltın.",
+  "hours": "saat"
 }

@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "В {} не найдено сохранённых паролей.",
   "Could not read {} saved passwords.": "Не удалось прочитать сохранённые пароли из {}.",
   "Passwords can't be imported directly from {}.": "Пароли нельзя импортировать напрямую из {}.",
-  "From another browser…": "Из другого браузера…"
+  "From another browser…": "Из другого браузера…",
+  "Memory Saver": "Экономия памяти",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "Выгружать неактивные вкладки для освобождения памяти. При повторном открытии они перезагрузятся.",
+  "Unviewed for": "Без просмотра в течение",
+  "Unload tabs after this much time out of view.": "Выгружать вкладки, если они не просматривались в течение этого времени.",
+  "hours": "ч"
 }

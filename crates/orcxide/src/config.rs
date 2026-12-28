@@ -971,6 +971,11 @@ pub struct BrowserConfig {
     pub suggest_sign_in_import: Option<bool>,
     /// "Offer to save passwords"; on without this, as in Orca.
     pub passwords_offer_to_save: Option<bool>,
+    /// "Memory Saver"; on without this, as in Orca.
+    pub memory_saver: Option<bool>,
+    /// After how many hours out of view a tab is unloaded; 0 for the 4 of Orca.
+    #[serde(deserialize_with = "whole")]
+    pub memory_saver_hours: u16,
 }
 
 /// Through what the browser of an SSH workspace reaches the network.

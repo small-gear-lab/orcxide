@@ -724,6 +724,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        // In a test nothing runs on its own that looks for browsers.
+        if !cfg!(test) {
+            Self::start_memory_saver(cx);
+        }
         self.first_tabs(saved, options, window, cx);
         self.refresh(window, cx);
         self.watch(window, cx);

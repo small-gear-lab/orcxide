@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "未在 {} 中找到已保存的密码。",
   "Could not read {} saved passwords.": "无法读取 {} 中保存的密码。",
   "Passwords can't be imported directly from {}.": "无法直接从 {} 导入密码。",
-  "From another browser…": "从其他浏览器导入…"
+  "From another browser…": "从其他浏览器导入…",
+  "Memory Saver": "内存节省",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "卸载不活跃的标签页以释放内存。再次打开时会重新加载。",
+  "Unviewed for": "未查看时长",
+  "Unload tabs after this much time out of view.": "标签页离开视野达到此时长后卸载。",
+  "hours": "小时"
 }

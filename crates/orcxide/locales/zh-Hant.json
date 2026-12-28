@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "在 {} 中找不到已儲存的密碼。",
   "Could not read {} saved passwords.": "無法讀取 {} 已儲存的密碼。",
   "Passwords can't be imported directly from {}.": "無法直接從 {} 匯入密碼。",
-  "From another browser…": "從其他瀏覽器…"
+  "From another browser…": "從其他瀏覽器…",
+  "Memory Saver": "記憶體節省模式",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "卸載非使用中的分頁以釋放記憶體。重新開啟時會再載入。",
+  "Unviewed for": "未檢視超過",
+  "Unload tabs after this much time out of view.": "分頁未被檢視達此時長後卸載。",
+  "hours": "小時"
 }

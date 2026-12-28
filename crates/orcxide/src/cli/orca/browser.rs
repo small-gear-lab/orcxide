@@ -312,6 +312,7 @@ pub fn workspace_key(here: &Path) -> Result<String, String> {
 
 /// `session` speaking of the tabs of the workspace of the command.
 fn in_workspace(call: &Call, mut session: Session) -> Result<Session, Failure> {
+    session.for_agent();
     if let Some(workspace) = workspace(call)? {
         session.in_workspace(workspace);
     }

@@ -24,6 +24,7 @@ mod context;
 mod downloads;
 mod find;
 pub(super) mod history;
+mod memory;
 mod menu;
 mod passwords;
 mod route;
@@ -315,6 +316,7 @@ struct Listening {
     events: (async_channel::Sender<Event>, async_channel::Receiver<Event>),
     downloading: downloads::Listening,
     passwords: passwords::Listening,
+    memory: memory::Watching,
 }
 
 impl Default for Listening {
@@ -325,6 +327,7 @@ impl Default for Listening {
             events: async_channel::unbounded(),
             downloading: downloads::Listening::default(),
             passwords: passwords::Listening::default(),
+            memory: memory::Watching::default(),
         }
     }
 }
@@ -336,6 +339,7 @@ impl Listening {
         page.wait_behind(self.open.clone());
         let tab = page.shown();
         self.passwords.to(profile, &tab);
+        self.memory.to(profile, &tab);
         let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
         // A tab that holds a dialog already cannot be listened to: Reload is the way out of it.
         if !watchers.contains_key(&tab)
@@ -344,6 +348,13 @@ impl Listening {
         {
             watchers.insert(tab, watcher);
         }
+    }
+
+    /// Drop what listened to the tabs `gone`, whose pages were unloaded: they are listened to anew when shown.
+    fn drop_of(&self, gone: &[String]) {
+        self.passwords.drop_of(gone);
+        let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        watchers.retain(|tab, _| !gone.contains(tab));
     }
 
     fn answer(&self, tab: &str, accept: bool, text: String) {
@@ -1026,6 +1037,10 @@ impl Workbench {
             self.make_browser(window, cx);
         }
         self.focus_active(window, cx);
+        // The page of a tab that was unloaded meanwhile is loaded again.
+        if !opened && self.overlay == Some(Overlay::Browser) && self.shown_is_unloaded() {
+            self.browse(Ask::Turn, window, cx);
+        }
         if opened && let Some(fields) = &self.browser.fields {
             fields
                 .address

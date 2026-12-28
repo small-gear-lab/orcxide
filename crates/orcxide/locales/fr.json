@@ -5008,5 +5008,10 @@
   "No saved passwords found in {}.": "Aucun mot de passe enregistré trouvé dans {}.",
   "Could not read {} saved passwords.": "Impossible de lire les mots de passe enregistrés de {}.",
   "Passwords can't be imported directly from {}.": "Les mots de passe ne peuvent pas être importés directement depuis {}.",
-  "From another browser…": "Depuis un autre navigateur…"
+  "From another browser…": "Depuis un autre navigateur…",
+  "Memory Saver": "Économiseur de mémoire",
+  "Unload inactive tabs to free memory. Tabs reload when reopened.": "Déchargez les onglets inactifs pour libérer de la mémoire. Ils se rechargent à leur réouverture.",
+  "Unviewed for": "Non consulté depuis",
+  "Unload tabs after this much time out of view.": "Déchargez les onglets après cette durée sans consultation.",
+  "hours": "heures"
 }
