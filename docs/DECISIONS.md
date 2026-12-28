@@ -2990,7 +2990,9 @@ than that of the repository (that of a to-do) can be read too.
   `~/.orcxide-remote/drops/` for a shell in no workspace), as Orca does with `.orca/drops`, and the path on the host
   is typed. git does not see that directory. Each copy gets a directory of its own, so nothing is overwritten; the
   copies stay until they are removed there. Folders, and files over 256 MiB, are refused.
-- The history and usage of the sessions of hosts are not built yet.
+- The history and usage of the sessions of hosts are not listed. Orca lists neither: its session history says "Agent
+  Session History is not available for this execution host." for an SSH host (`src/main/ipc/ai-vault/ai-vault.ts` at
+  ac959917b), and its usage scanners read this computer. It scans only other Orca servers, which need pairing.
 
 ## The chat of an agent on an SSH host (#556)
 
