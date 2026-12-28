@@ -2007,7 +2007,7 @@ fn a_page_that_a_reply_names_is_drawn_in_its_place(cx: &mut TestAppContext) {
     std::fs::create_dir_all(root.join("files")).expect("created");
     std::fs::write(root.join("files/sizes-1.html"), "<p>sizes</p>").expect("written");
     let picture = place.root.join("picture.png");
-    image::RgbaImage::from_pixel(4, 200, image::Rgba([0, 0, 0, 255]))
+    image::RgbaImage::from_pixel(1440, 240, image::Rgba([0, 0, 0, 255]))
         .save(&picture)
         .expect("saved");
     // Stands for the Chromium: it writes the picture it is asked for.
@@ -2027,4 +2027,16 @@ fn a_page_that_a_reply_names_is_drawn_in_its_place(cx: &mut TestAppContext) {
         cx.refresh().expect("drawn");
         cx.debug_bounds("visual-16").is_some()
     });
+    let drawn = std::fs::read_dir(root.join("drawn"))
+        .expect("read")
+        .flatten()
+        .find(|entry| entry.path().extension().is_some_and(|e| e == "png"))
+        .expect("a picture");
+    let (width, height) = image::image_dimensions(drawn.path()).expect("sized");
+    #[allow(clippy::cast_precision_loss)]
+    let expected = height as f32 / width as f32;
+    // It takes the room of its shape, not the height of its pixels.
+    let shown = cx.debug_bounds("visual-16").expect("shown").size;
+    let taken = shown.height / shown.width;
+    assert!((taken - expected).abs() < 0.01, "{shown:?} for {expected}");
 }

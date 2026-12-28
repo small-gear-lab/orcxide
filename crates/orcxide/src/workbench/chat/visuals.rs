@@ -117,6 +117,8 @@ fn read(file: &Path) -> Option<String> {
 struct Drawing {
     picture: PathBuf,
     page: PathBuf,
+    /// The width of the picture over its height.
+    shape: f32,
 }
 
 /// Draw the page `name` with the colors of `tokens`; one that was drawn so before is not drawn again.
@@ -128,11 +130,15 @@ fn draw(visuals: &Visuals, name: &str, tokens: &[(&str, String)], dark: bool) ->
     document.hash(&mut hasher);
     let key = format!("{:016x}", hasher.finish());
     let drawn = visuals.root.join("drawn");
-    let drawing = Drawing {
+    let mut drawing = Drawing {
         picture: drawn.join(format!("{key}.png")),
         page: drawn.join(format!("{key}.html")),
+        shape: 0.0,
     };
-    if drawing.picture.is_file() && drawing.page.is_file() {
+    if drawing.page.is_file()
+        && let Some(shape) = shape(&drawing.picture)
+    {
+        drawing.shape = shape;
         return Some(drawing);
     }
     fs::create_dir_all(&drawn).ok()?;
@@ -177,7 +183,16 @@ fn draw(visuals: &Visuals, name: &str, tokens: &[(&str, String)], dark: bool) ->
     let _ = fs::remove_file(&made);
     let _ = fs::remove_dir_all(&profile);
     fs::write(&drawing.picture, cut?).ok()?;
+    drawing.shape = shape(&drawing.picture)?;
     Some(drawing)
+}
+
+/// The width of a picture over its height.
+fn shape(picture: &Path) -> Option<f32> {
+    let (width, height) = image::image_dimensions(picture).ok()?;
+    // Sizes of a page, which are far below what a float holds exactly.
+    #[allow(clippy::cast_precision_loss)]
+    (height > 0).then_some(width as f32 / height as f32)
 }
 
 fn css(color: Hsla) -> String {
@@ -284,7 +299,11 @@ impl RenderOnce for ShownPage {
                             cx.open_url(address.as_str());
                         }
                     })
-                    .child(img(drawing.picture).w_full()),
+                    // The picture has two pixels for each of the page: by itself it would be as high as they are,
+                    // with the drawing in the middle of empty space.
+                    .w_full()
+                    .aspect_ratio(drawing.shape)
+                    .child(img(drawing.picture).size_full()),
             ),
         }
     }
