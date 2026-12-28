@@ -49,6 +49,7 @@ mod app_menu;
 mod artifacts;
 mod attention;
 mod automations;
+mod base_notice;
 mod board;
 mod board_settings;
 mod bot_automations;

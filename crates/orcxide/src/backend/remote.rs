@@ -90,6 +90,9 @@ impl Wanted {
 }
 
 /// What waits for an answer.
+/// The directory a change was about, and what is to be said of the base of a worktree.
+pub type Made = (PathBuf, Option<orcxide_core::BaseNotice>);
+
 enum Pending {
     /// The session to feed, once its number is known.
     Spawn(Feeder, mpsc::Sender<io::Result<SessionId>>),
@@ -97,7 +100,7 @@ enum Pending {
     Attach(Feeder, mpsc::Sender<io::Result<SessionId>>),
     Layout(mpsc::Sender<Option<String>>),
     Projects(mpsc::Sender<Vec<Project>>),
-    Change(mpsc::Sender<Result<PathBuf, String>>),
+    Change(mpsc::Sender<Result<Made, String>>),
     Hooks(mpsc::Sender<Result<Hooks, String>>),
     Sessions(mpsc::Sender<Vec<SessionInfo>>),
 }
@@ -332,9 +335,9 @@ impl Client {
     }
 
     /// Ask for a change to the repositories, and say what it was about.
-    pub fn change(&self, message: impl FnOnce(u64) -> ClientMessage) -> Result<PathBuf, String> {
+    pub fn change(&self, message: impl FnOnce(u64) -> ClientMessage) -> Result<Made, String> {
         let mut wanted = Vec::new();
-        let path = self
+        let made = self
             .ask(CHANGE, Pending::Change, |request| {
                 let message = message(request);
                 wanted = Wanted::of(&message);
@@ -348,7 +351,7 @@ impl Client {
                 return Err(tr(FORGOTTEN).to_owned());
             }
         }
-        Ok(path)
+        Ok(made)
     }
 
     pub fn hooks(&self, repository: PathBuf, path: PathBuf) -> Result<Hooks, String> {
@@ -472,9 +475,13 @@ fn take(message: ServerMessage, waiting: &mut Waiting) {
                 let _ = answer.send(Ok(hooks));
             }
         }
-        ServerMessage::Changed { request, path } => {
+        ServerMessage::Changed {
+            request,
+            path,
+            notice,
+        } => {
             if let Some(Pending::Change(answer)) = waiting.requests.remove(&request) {
-                let _ = answer.send(Ok(path));
+                let _ = answer.send(Ok((path, notice)));
             }
         }
         ServerMessage::Layout { request, layout } => {

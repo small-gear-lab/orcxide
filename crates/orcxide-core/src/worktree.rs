@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::base_fetch::{self, BaseNotice};
 use crate::branch_prefix::{BranchPrefix, prefixed};
 use crate::git::{self, Error, Git, Local};
 
@@ -271,6 +272,18 @@ pub fn create_in(
     wanted: &NewWorktree,
     directory: &Path,
 ) -> Result<Worktree, Error> {
+    create_in_noting(repository, wanted, directory).map(|(made, _)| made)
+}
+
+/// [`create_in`], with what is to be said of the base it started from.
+/// # Errors
+///
+/// As [`create`].
+pub fn create_in_noting(
+    repository: &Path,
+    wanted: &NewWorktree,
+    directory: &Path,
+) -> Result<(Worktree, Option<BaseNotice>), Error> {
     let path = directory.join(named(wanted)?);
     if path.exists() {
         return Err(Error::Invalid(crate::words::said(
@@ -278,12 +291,12 @@ pub fn create_in(
             &[&path.display().to_string()],
         )));
     }
-    let branch = add(&Local, repository, wanted, &path)?;
+    let (branch, notice) = add(&Local, repository, wanted, &path)?;
     // The worktree is made; what could not be carried into it does not undo that.
     for problem in crate::config::carry_over(repository, &path) {
         eprintln!("orcxide: {problem}");
     }
-    of_branch(&Local, repository, &branch)
+    Ok((of_branch(&Local, repository, &branch)?, notice))
 }
 
 /// As [`create_in`], at `path` itself.
@@ -295,7 +308,7 @@ pub fn create_at(repository: &Path, wanted: &NewWorktree, path: &Path) -> Result
     if path.exists() {
         return Err(Error::Invalid(format!("{} exists already", path.display())));
     }
-    let branch = add(&Local, repository, wanted, path)?;
+    let (branch, _) = add(&Local, repository, wanted, path)?;
     for problem in crate::config::carry_over(repository, path) {
         eprintln!("orcxide: {problem}");
     }
@@ -335,22 +348,36 @@ pub fn create_beside(
     repository: &Path,
     wanted: &NewWorktree,
 ) -> Result<Worktree, Error> {
+    create_beside_noting(git, repository, wanted).map(|(made, _)| made)
+}
+
+/// [`create_beside`], with what is to be said of the base it started from.
+///
+/// # Errors
+///
+/// As [`create`].
+pub fn create_beside_noting(
+    git: &dyn Git,
+    repository: &Path,
+    wanted: &NewWorktree,
+) -> Result<(Worktree, Option<BaseNotice>), Error> {
     let name = repository.file_name().unwrap_or_default().to_string_lossy();
     let name = name.strip_suffix(".git").unwrap_or(&name);
     let beside = repository.parent().unwrap_or(repository);
     let path = beside.join(format!("{name}-{}", named(wanted)?));
-    let branch = add(git, repository, wanted, &path)?;
-    of_branch(git, repository, &branch)
+    let (branch, notice) = add(git, repository, wanted, &path)?;
+    Ok((of_branch(git, repository, &branch)?, notice))
 }
 
-/// `git worktree add` for `wanted` at `path`; the branch it is on.
+/// `git worktree add` for `wanted` at `path`; the branch it is on, and what is to be said of its base.
 fn add(
     git: &dyn Git,
     repository: &Path,
     wanted: &NewWorktree,
     path: &Path,
-) -> Result<String, Error> {
+) -> Result<(String, Option<BaseNotice>), Error> {
     let directory_name = named(wanted)?;
+    let mut notice = None;
     let branch = match &wanted.branch {
         Some(branch) => branch.clone(),
         None => prefixed(
@@ -401,7 +428,7 @@ fn add(
         let add = [&["worktree", "add"], checkout, &["--", path_text, &branch]].concat();
         git.run(repository, &add)?;
     } else {
-        let start = match &wanted.start {
+        let mut start = match &wanted.start {
             Some(start) => start.clone(),
             None => base_ref_with(git, repository)?,
         };
@@ -413,10 +440,17 @@ fn add(
         }
         // The newest of a remote branch, when it can be had.
         if let Some(("origin", name)) = start.split_once('/') {
-            let _ = git.run(repository, &["fetch", "--quiet", "origin", "--", name]);
+            notice = base_fetch::before_start(git, repository, name)?;
             if wanted.update_base {
                 update_local_base(git, repository, name);
             }
+        }
+        // Which "Try again" moves the workspace to, while it has no work of its own.
+        let based = start
+            .starts_with("origin/")
+            .then(|| format!("refs/remotes/{start}"));
+        if let Some(BaseNotice::Local { local, .. }) = &notice {
+            start.clone_from(local);
         }
         let tracked = format!("refs/remotes/{start}");
         let follows = start.ends_with(&format!("/{branch}"))
@@ -431,6 +465,11 @@ fn add(
         ]
         .concat();
         git.run(repository, &add)?;
+        if let Some(based) = based {
+            let key = format!("branch.{branch}.base");
+            // Without it "Try again" only fetches.
+            let _ = git.run(repository, &["config", &key, &based]);
+        }
     }
     if !wanted.sparse.is_empty()
         && let Err(error) = check_out(git, path, &wanted.sparse)
@@ -441,7 +480,7 @@ fn add(
         );
         return Err(error);
     }
-    Ok(branch)
+    Ok((branch, notice))
 }
 
 /// Bring the local branch `name` up to that of `origin`, as `refreshLocalBaseRefForWorktreeCreate` of Orca does

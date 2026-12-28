@@ -5651,5 +5651,19 @@
   "No views found": "ビューが見つかりませんでした",
   "No projects found": "プロジェクトが見つかりません",
   "Linear did not answer with a list": "Linear の応答に一覧がありません",
-  "No pending todos. You’re all caught up!": "保留中の ToDo はありません。すべて完了しています！"
+  "No pending todos. You’re all caught up!": "保留中の ToDo はありません。すべて完了しています！",
+  "Check your Git credentials for {}.": "{} の Git 認証情報を確認してください。",
+  "Check your network and Git credentials.": "ネットワークと Git 認証情報を確認してください。",
+  "Check your network connection.": "ネットワーク接続を確認してください。",
+  "Choose another base branch next time.": "次回は別のベースブランチを選択してください。",
+  "Couldn't fetch {}": "{} をフェッチできませんでした",
+  "Fetched {}": "{} をフェッチしました",
+  "Fetching…": "フェッチ中…",
+  "The remote-tracking ref \"{}\" was unavailable, so orcxide used local \"{}\" instead. This workspace may not include the latest remote changes.": "リモート追跡参照「{}」が利用できないため、orcxide は代わりにローカルの「{}」を使用しました。このワークスペースには、最新のリモート変更が含まれていない可能性があります。",
+  "This workspace may be out of date.": "このワークスペースは最新ではない可能性があります。",
+  "This workspace wasn't changed.": "このワークスペースは変更されていません。",
+  "To update it, rebase from {} in Source Control.": "更新するには、ソース管理で {} からリベースしてください。",
+  "Updated to latest {}": "最新の {} に更新しました",
+  "Workspace created from a local base": "ローカルのベース参照からワークスペースを作成しました",
+  "{} no longer exists": "{} は存在しません"
 }

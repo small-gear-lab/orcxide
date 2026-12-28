@@ -100,7 +100,11 @@ const fn refused(request: u64, reason: String, lost: Option<Lost>) -> ServerMess
 
 fn changed(request: u64, result: Result<PathBuf, orcxide_core::Error>) -> ServerMessage {
     match result {
-        Ok(path) => ServerMessage::Changed { request, path },
+        Ok(path) => ServerMessage::Changed {
+            request,
+            path,
+            notice: None,
+        },
         Err(error) => ServerMessage::Refused {
             request,
             reason: error.to_string(),
@@ -244,10 +248,14 @@ impl State {
                 repository,
                 wanted,
             } => self.in_background(outbox, move |projects| {
-                changed(
-                    request,
-                    projects.create(&repository, &wanted).map(|w| w.path),
-                )
+                match projects.create_noting(&repository, &wanted) {
+                    Ok((made, notice)) => ServerMessage::Changed {
+                        request,
+                        path: made.path,
+                        notice,
+                    },
+                    Err(error) => changed(request, Err(error)),
+                }
             }),
             ClientMessage::RemoveWorktree {
                 request,

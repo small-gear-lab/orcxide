@@ -654,9 +654,12 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         wanted.members = Some(members::selected(&project.repository, &named)?);
     }
     let repository = project.repository.path;
-    let path = repositories
-        .change(Change::Create { repository, wanted })
+    let (path, notice) = repositories
+        .change_noting(Change::Create { repository, wanted })
         .map_err(Failure::runtime)?;
+    if let Some(notice) = notice {
+        eprintln!("orcxide: warning: {}", notice.sentence());
+    }
     let details = Details {
         name: Some(name.to_owned()),
         comment: call.optional("comment").map(str::to_owned),

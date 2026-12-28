@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::base_fetch::BaseNotice;
 use crate::details::Details;
 use crate::folder_workspaces;
 use crate::git::Error;
@@ -303,6 +304,19 @@ impl Projects {
     ///
     /// As [`worktree::create`].
     pub fn create(&self, repository: &Path, wanted: &NewWorktree) -> Result<Worktree, Error> {
+        self.create_noting(repository, wanted).map(|(made, _)| made)
+    }
+
+    /// [`Self::create`], with what is to be said of the base it started from.
+    ///
+    /// # Errors
+    ///
+    /// As [`worktree::create`].
+    pub fn create_noting(
+        &self,
+        repository: &Path,
+        wanted: &NewWorktree,
+    ) -> Result<(Worktree, Option<BaseNotice>), Error> {
         let settings = self.registry().settings(repository);
         let listed = self.registry().repositories().to_vec();
         let plan = match listed.iter().find(|r| r.path == repository) {
@@ -310,7 +324,8 @@ impl Projects {
             None => None,
         };
         if let Some(plan) = plan {
-            return self.create_task_folder(repository, &settings, &plan, wanted);
+            let made = self.create_task_folder(repository, &settings, &plan, wanted);
+            return made.map(|made| (made, None));
         }
         if self.is_folder(repository) {
             let root = settings.location.map(|location| repository.join(location));
@@ -320,26 +335,27 @@ impl Projects {
             self.registry()
                 .add_folder_workspace(repository, path.clone())?;
             self.registry().detach_children(&path)?;
-            return Ok(folder_workspaces::listed(path));
+            return Ok((folder_workspaces::listed(path), None));
         }
         let mut wanted = wanted.clone();
         wanted.start = wanted.start.or(settings.base);
         let shared = wanted.directory.clone();
         let made = match (settings.location, shared) {
             (Some(location), _) => {
-                worktree::create_in(repository, &wanted, &repository.join(location))
+                worktree::create_in_noting(repository, &wanted, &repository.join(location))
             }
             // A directory of the repository itself; an absolute one is shared by all of them.
             (None, Some(directory)) if directory.is_relative() => {
-                worktree::create_in(repository, &wanted, &repository.join(directory))
+                worktree::create_in_noting(repository, &wanted, &repository.join(directory))
             }
             (None, directory) => {
                 let root = directory.as_deref().unwrap_or(&self.root);
-                worktree::create(repository, &wanted, root)
+                let name = repository.file_name().unwrap_or_default();
+                worktree::create_in_noting(repository, &wanted, &root.join(name))
             }
         }?;
         // A workspace that was there before may have had children, which are not this one's.
-        self.registry().detach_children(&made.path)?;
+        self.registry().detach_children(&made.0.path)?;
         Ok(made)
     }
 

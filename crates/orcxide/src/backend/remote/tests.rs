@@ -8,7 +8,7 @@ use orcxide_protocol::{
     ClientMessage, Frame, RuntimeDirectory, ServerMessage, VERSION, read_frame, write_frame,
 };
 
-use super::{Client, FORGOTTEN};
+use super::{Client, FORGOTTEN, Made};
 use crate::i18n::tr;
 
 /// A daemon that says every change is made, and lists what `keeps` says.
@@ -27,9 +27,11 @@ fn daemon(name: &str, keeps: Vec<Project>) -> (Client, PathBuf) {
                     request,
                     projects: keeps.clone(),
                 },
-                ClientMessage::SetDetails { request, path, .. } => {
-                    ServerMessage::Changed { request, path }
-                }
+                ClientMessage::SetDetails { request, path, .. } => ServerMessage::Changed {
+                    request,
+                    path,
+                    notice: None,
+                },
                 ClientMessage::ConfigureRepository {
                     request,
                     repository,
@@ -37,6 +39,7 @@ fn daemon(name: &str, keeps: Vec<Project>) -> (Client, PathBuf) {
                 } => ServerMessage::Changed {
                     request,
                     path: repository,
+                    notice: None,
                 },
                 other => panic!("not asked: {other:?}"),
             };
@@ -79,7 +82,7 @@ fn grouped() -> RepositorySettings {
     }
 }
 
-fn set_parent(client: &Client) -> Result<PathBuf, String> {
+fn set_parent(client: &Client) -> Result<Made, String> {
     client.change(|request| ClientMessage::SetDetails {
         request,
         path: PathBuf::from("/child"),
@@ -87,7 +90,7 @@ fn set_parent(client: &Client) -> Result<PathBuf, String> {
     })
 }
 
-fn set_group(client: &Client) -> Result<PathBuf, String> {
+fn set_group(client: &Client) -> Result<Made, String> {
     client.change(|request| ClientMessage::ConfigureRepository {
         request,
         repository: PathBuf::from("/repo"),
@@ -105,7 +108,7 @@ fn an_older_daemon_that_drops_the_parent_and_the_group_is_told_of() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-fn set_members(client: &Client) -> Result<PathBuf, String> {
+fn set_members(client: &Client) -> Result<Made, String> {
     client.change(|request| ClientMessage::ConfigureRepository {
         request,
         repository: PathBuf::from("/repo"),
@@ -131,14 +134,14 @@ fn an_older_daemon_that_drops_the_members_is_told_of() {
     assert_eq!(set_members(&client), Err(tr(FORGOTTEN).to_owned()));
     let _ = std::fs::remove_dir_all(root);
     let (client, root) = daemon("members", vec![project(Details::default(), with_members())]);
-    assert_eq!(set_members(&client), Ok(PathBuf::from("/repo")));
+    assert_eq!(set_members(&client), Ok((PathBuf::from("/repo"), None)));
     let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
 fn a_daemon_that_keeps_them_is_not() {
     let (client, root) = daemon("keeping", vec![project(nested(), grouped())]);
-    assert_eq!(set_parent(&client), Ok(PathBuf::from("/child")));
-    assert_eq!(set_group(&client), Ok(PathBuf::from("/repo")));
+    assert_eq!(set_parent(&client), Ok((PathBuf::from("/child"), None)));
+    assert_eq!(set_group(&client), Ok((PathBuf::from("/repo"), None)));
     let _ = std::fs::remove_dir_all(root);
 }

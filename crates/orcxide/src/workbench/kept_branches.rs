@@ -350,12 +350,16 @@ impl Workbench {
         let under = usize::from(self.update_card(cx).is_some())
             + usize::from(self.notice_card(cx).is_some())
             + usize::from(self.kept_branch_card(cx).is_some());
+        let below = usize::from(self.update_card(cx).is_some())
+            + usize::from(self.notice_card(cx).is_some())
+            + usize::from(self.kept_branch_card(cx).is_some());
         [
             self.update_card(cx),
             self.notice_card(cx),
             self.kept_branch_card(cx),
             self.agent_update_card(under, cx),
             self.cleared_toast(cx),
+            self.stale_base_card(below, cx),
         ]
         .into_iter()
         .flatten()

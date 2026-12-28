@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use orcxide_core::{Details, Hooks, NewWorktree, Project, Removal, RepositorySettings};
+use orcxide_core::{BaseNotice, Details, Hooks, NewWorktree, Project, Removal, RepositorySettings};
 use serde::{Deserialize, Serialize};
 
 /// The number of a session, never used twice by one daemon.
@@ -220,6 +220,9 @@ pub enum ServerMessage {
     Changed {
         request: u64,
         path: PathBuf,
+        /// What is to be said of the base of a worktree that was made.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        notice: Option<BaseNotice>,
     },
     /// In a replay: what follows was written for this size.
     Resized {

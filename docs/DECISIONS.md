@@ -5063,3 +5063,13 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 
 - The menu of a session has "Copy first prompt" and "Copy recent prompt". Orca offers one of the two in the card of a
   session's details; orcxide has no such card. The prompt is read from the conversation when it is asked for.
+
+## A base that could not be fetched (ported from Orca)
+
+A new worktree fetches its `origin/` base as before, and now says what came of it, as Orca does. A fetch that fails
+while the remote-tracking ref is there starts from that ref, and a card says so with "Try again", which fetches and
+fast-forwards a clean workspace that has no commits of its own. Without the ref, a local branch of the name stands in
+and "Workspace created from a local base" says so; without one either, nothing is made. The command line prints the
+same as a warning. `branch.<name>.base` records what a branch was made from, as Orca records it. Different from Orca:
+the fetch has no time limit (so there is no "timed out" card), only `origin` is fetched from, a host's workspace has
+no "Try again", and the repositories of a task folder say nothing.

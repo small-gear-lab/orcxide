@@ -123,6 +123,9 @@ impl Workbench {
         if let Some((title, content)) = self.confirmation_view(cx) {
             return Some(modal(&title, content, cx));
         }
+        if let Some((title, content)) = self.local_base_dialog(cx) {
+            return Some(modal(title, content, cx));
+        }
         if let Some((title, content)) = self.kept_review_view(cx) {
             return Some(modal(title, content, cx));
         }

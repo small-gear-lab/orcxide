@@ -119,6 +119,8 @@ pub(super) struct Prompt {
 pub(super) struct Sidebar {
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
+    /// What is said of the base of a workspace that was just made.
+    pub(super) base_card: Option<super::base_notice::BaseCard>,
     /// The branches that outlived their worktrees, while that is said.
     pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
@@ -367,7 +369,10 @@ impl Workbench {
         self.sidebar.refused = None;
         cx.notify();
         let changing = cx.background_spawn(async move {
-            let result = repositories.change(change);
+            let (result, notice) = match repositories.change_noting(change) {
+                Ok((path, notice)) => (Ok(path), notice),
+                Err(why) => (Err(why), None),
+            };
             let made = result.as_ref().ok().zip(of_several);
             let folder = made.and_then(|(path, repository)| {
                 let listed = repositories.list().into_iter();
@@ -375,10 +380,10 @@ impl Workbench {
                 let folder = project.next()?.task_folders.remove(path)?;
                 Some((repository, path.clone(), folder))
             });
-            (result, folder)
+            (result, folder, notice)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (result, folder) = changing.await;
+            let (result, folder, notice) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
                 if let Err(problem) = &result {
@@ -389,6 +394,9 @@ impl Workbench {
                 }
                 if let Some((repository, path, folder)) = folder {
                     this.learn_task_folder(&repository, path, folder);
+                }
+                if let Some((path, notice)) = result.as_ref().ok().cloned().zip(notice) {
+                    this.tell_of_base(Some(path), notice);
                 }
                 then(this, result, window, cx);
                 this.refresh(window, cx);

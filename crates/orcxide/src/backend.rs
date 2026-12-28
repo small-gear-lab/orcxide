@@ -20,7 +20,7 @@ use orcxide_protocol::{
 use orcxide_terminal::{Session, SpawnOptions};
 
 use remote::LostSession;
-pub use remote::{Client, daemon_since};
+pub use remote::{Client, Made, daemon_since};
 
 use crate::saved::Saved;
 use crate::terminal_view::{FIRST_SIZE, Opened};
@@ -108,11 +108,17 @@ impl Repositories {
 
     /// Make a change, and say which directory it was about.
     pub fn change(&self, change: Change) -> Result<PathBuf, String> {
+        self.change_noting(change).map(|(path, _)| path)
+    }
+
+    /// [`Self::change`], with what is to be said of the base of a worktree that was made.
+    pub fn change_noting(&self, change: Change) -> Result<Made, String> {
         match self {
             Self::Local(projects) => {
                 let projects = projects
                     .as_ref()
                     .ok_or_else(|| tr("there is no home directory"))?;
+                let mut notice = None;
                 match change {
                     Change::Add(directory) => projects.add(&directory).map(|r| r.path),
                     Change::Details { path, details } => {
@@ -130,15 +136,19 @@ impl Repositories {
                     } => projects
                         .configure(&repository, &name, settings)
                         .map(|()| repository),
-                    Change::Create { repository, wanted } => {
-                        projects.create(&repository, &wanted).map(|w| w.path)
-                    }
+                    Change::Create { repository, wanted } => projects
+                        .create_noting(&repository, &wanted)
+                        .map(|(made, told)| {
+                            notice = told;
+                            made.path
+                        }),
                     Change::Remove {
                         repository,
                         path,
                         how,
                     } => projects.remove(&repository, &path, how).map(|_| path),
                 }
+                .map(|path| (path, notice))
                 .map_err(|error| error.to_string())
             }
             Self::Daemon(client) => client

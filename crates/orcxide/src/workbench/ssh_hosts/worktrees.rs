@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use orcxide_core::{
-    Changes, Hooks, Loss, NewWorktree, Removal, create_beside, loss_with, remove_with,
+    Changes, Hooks, Loss, NewWorktree, Removal, create_beside_noting, loss_with, remove_with,
 };
 
 use super::environment::{HostAsked, archive, carry_over, hooks_of, key_of, primary_of};
@@ -107,11 +107,11 @@ impl Workbench {
         let making = cx.background_spawn(async move {
             // Beside the repository itself, also where a worktree of it is what was listed.
             let primary = primary_of(&git, &repository)?;
-            let made = create_beside(&git, &primary, &wanted)?;
+            let (made, notice) = create_beside_noting(&git, &primary, &wanted)?;
             // The worktree is made; what could not be carried into it or read of it does not undo that.
             let problems = carry_over(&git, &primary, &made.path);
             let hooks = hooks_of(&git, &primary, &made.path);
-            Ok::<_, orcxide_core::Error>((primary, made.path, problems, hooks))
+            Ok::<_, orcxide_core::Error>((primary, made.path, problems, hooks, notice))
         });
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
@@ -123,7 +123,11 @@ impl Workbench {
                     Some(HostForm::Worktree { waiting, .. }) if *waiting == Some(ticket)
                 );
                 match made {
-                    Ok((primary, path, problems, hooks)) => {
+                    Ok((primary, path, problems, hooks, notice)) => {
+                        if let Some(notice) = notice {
+                            // The host is not fetched from here, so there is nothing to try again with.
+                            this.tell_of_base(None, notice);
+                        }
                         if still {
                             this.close_host_form(window, cx);
                         }

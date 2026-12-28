@@ -589,7 +589,11 @@ pub fn worktree(
             };
             crate::config::Config::load()?.workspaces.place(&mut wanted);
             let repository = absolute(here, repository)?;
-            let made = repositories.change(Change::Create { repository, wanted })?;
+            let (made, notice) =
+                repositories.change_noting(Change::Create { repository, wanted })?;
+            if let Some(notice) = notice {
+                eprintln!("orcxide: warning: {}", notice.sentence());
+            }
             let details = orcxide_core::Details {
                 from_cli: true,
                 ..orcxide_core::Details::default()

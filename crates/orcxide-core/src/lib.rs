@@ -2,6 +2,7 @@
 
 mod agents;
 mod ask;
+mod base_fetch;
 mod bot_cards;
 mod bot_chats;
 mod bot_folders;
@@ -105,6 +106,7 @@ pub use ask::{
     Answer, Question, Stroke, claude_strokes, codex_questions_in, codex_strokes, is_answered,
     questions_of,
 };
+pub use base_fetch::{BaseNotice, Cause, Retried, retry_base};
 pub use bot_cards::{
     CardKind, ChatCard, ChatCards, Created, HIDDEN_VALUE, ImportDone, ImportPlan, MemorySnapshot,
     PlanItem,
@@ -283,6 +285,6 @@ pub use usage::{
 };
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, base_ref_with,
-    branches, branches_with, choose_base_ref, chosen_base_ref, create, create_beside, list,
-    list_with, loss, loss_with, remove, remove_with, slug,
+    branches, branches_with, choose_base_ref, chosen_base_ref, create, create_beside,
+    create_beside_noting, list, list_with, loss, loss_with, remove, remove_with, slug,
 };
