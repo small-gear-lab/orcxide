@@ -676,8 +676,11 @@ impl Workbench {
         let own = help.own.uri.clone();
         editor.update(cx, |editor, _| {
             let lsp = editor.lsp_mut();
-            lsp.completion_provider = Some(help.clone());
-            lsp.hover_provider = Some(help.clone());
+            // Words are suggested and shown from a copy of all of the text, at every letter.
+            if !large {
+                lsp.completion_provider = Some(help.clone());
+                lsp.hover_provider = Some(help.clone());
+            }
             lsp.definition_provider = Some(help.clone());
             lsp.show_document = Some(Rc::new(move |shown, window, cx| {
                 let Some(path) = file_of(shown.uri.as_str()).filter(|_| shown.uri.as_str() != own)

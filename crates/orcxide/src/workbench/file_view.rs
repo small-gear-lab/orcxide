@@ -628,12 +628,14 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Entity<EditorState> {
         let grammar = Self::language_of(path, text);
+        // Wrapping a large text goes over all of it, for many frames: Monaco does not wrap one either.
+        let wrap = !self.kept.view.no_wrap && !is_large(text.len());
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
                 .language(grammar)
                 .line_number(true)
                 .searchable(true)
-                .soft_wrap(!self.kept.view.no_wrap)
+                .soft_wrap(wrap)
                 .default_value(text.to_owned())
         });
         conflicts::follow(&editor, cx);
@@ -1231,6 +1233,7 @@ impl Workbench {
     pub(super) fn set_editors_wrap(&self, wrap: bool, window: &mut Window, cx: &mut Context<Self>) {
         for file in &self.files {
             if let Content::Text { editor, .. } = &file.content {
+                let wrap = wrap && !is_large(editor.read(cx).text().len());
                 editor.update(cx, |editor, cx| editor.set_soft_wrap(wrap, window, cx));
             }
         }
