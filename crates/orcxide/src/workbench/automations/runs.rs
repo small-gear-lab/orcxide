@@ -722,7 +722,6 @@ fn run_tab(
         status_file,
         status: None,
         unread: false,
-        called: None,
         agent,
         idle_since: None,
         resting: None,

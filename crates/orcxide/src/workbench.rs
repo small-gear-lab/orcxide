@@ -300,8 +300,6 @@ struct Tab {
     status: Option<Status>,
     /// Its agent wanted the user, who has not looked since.
     unread: bool,
-    /// When it last called for the user, so that a bell right after says no more.
-    called: Option<Instant>,
     /// The agent of the catalog that runs in it.
     agent: Option<String>,
     /// Since when its agent is done and nobody looked.
@@ -534,7 +532,7 @@ pub struct Workbench {
     hibernate_after: Option<Duration>,
     notifications: NotificationsConfig,
     programs: attention::Programs,
-    awake: attention::Holds,
+    attention: attention::Attention,
     cleanup_log: Option<PathBuf>,
     /// Where the keys go while the board is shown.
     overlay_focus: FocusHandle,
@@ -696,7 +694,7 @@ impl Workbench {
             notes: diff::Notes::default(),
             notifications: NotificationsConfig::default(),
             programs: attention::Programs::default(),
-            awake: attention::Holds::default(),
+            attention: attention::Attention::default(),
             cleanup_log: None,
             overlay_focus: cx.focus_handle(),
             list_focus: cx.focus_handle(),
@@ -1137,7 +1135,6 @@ impl Workbench {
             status_file: None,
             status: None,
             unread: false,
-            called: None,
             agent: None,
             idle_since: None,
             resting: None,

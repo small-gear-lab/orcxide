@@ -251,7 +251,6 @@ impl Workbench {
             status_file: None,
             status: None,
             unread: false,
-            called: None,
             agent: None,
             idle_since: None,
             resting: None,

@@ -4579,3 +4579,7 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - The body of a failed turn is what the agent said of the error. Where a usage limit ended the turn, it says so in the
   words of Orca's chats, with when the limit resets. Orca also names the limit ("weekly", "session"), which the record
   of the session does not tell here.
+- As Orca: with "suppress when focused", nothing is said of the whole workspace that is shown in the focused window,
+  also of its other tabs; what comes within 5 seconds of a notification of the same workspace is left out, except
+  that a tab that waits for input yields only to its own; and a bell marks the icon of the tray too, whatever the
+  switches say. Orca keeps the panes of a split apart in this; a tab is one here, as its status is.

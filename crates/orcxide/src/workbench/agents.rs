@@ -660,7 +660,7 @@ impl Workbench {
         let mut ended = Vec::new();
         let looking = window.is_window_active();
         let active = self.active;
-        let quiet_when_seen = self.notifications.suppress_when_focused;
+        let quiet_when_focused = self.notifications.suppress_when_focused;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
             for (index, tab) in workspace.tabs.iter_mut().enumerate() {
                 if let (Some(agent), Some(file)) = (&tab.agent, &tab.status_file)
@@ -708,9 +708,7 @@ impl Workbench {
                 if !matches!(found, Some(Status::Working | Status::Waiting)) {
                     ended.extend(spoke.clone().or_else(|| tab.status_file.clone()));
                 }
-                if let Some(status) = found
-                    && !(seen && quiet_when_seen)
-                {
+                if let Some(status) = found {
                     let said = spoke.as_deref().and_then(Said::read);
                     // A bot that ends a turn with only the quiet marker has nothing to tell.
                     let bot_home = workspace
@@ -722,6 +720,10 @@ impl Workbench {
                         continue;
                     }
                     tab.unread = !seen && !matches!(status, Status::Working | Status::Running);
+                    // As in Orca, nothing is said of the workspace that is shown in the focused window.
+                    if looking && at == active && quiet_when_focused {
+                        continue;
+                    }
                     let agent = tab
                         .name
                         .clone()

@@ -234,7 +234,6 @@ impl Workbench {
             status: status_file.as_deref().and_then(Status::read),
             status_file,
             unread: false,
-            called: None,
             agent,
             idle_since: None,
             resting,

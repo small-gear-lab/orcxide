@@ -279,7 +279,6 @@ impl Workbench {
             status_file: wanted.status_file.clone(),
             status: None,
             unread: false,
-            called: None,
             agent: Some(wanted.agent.clone()),
             idle_since: None,
             resting: None,

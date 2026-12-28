@@ -9,6 +9,7 @@
 use crate::i18n::{tr, trf};
 use crate::launcher_badge::LauncherBadge;
 use crate::outcome::Outcome;
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -35,10 +36,41 @@ use crate::said::{Said, cut};
 use crate::sounds;
 use crate::status::Status;
 
-/// A bell this soon after a call of the same tab says nothing more.
+/// What comes this soon after a notification of the same workspace says nothing more.
 const COOLDOWN: Duration = Duration::from_secs(5);
 /// The longest names in a title.
 const TITLE: usize = 80;
+
+/// Orca's burst cooldown: when a workspace, or one tab of it, was last told of.
+#[derive(Default)]
+pub(super) struct Burst(HashMap<(Option<PathBuf>, Option<Id>), Instant>);
+
+impl Burst {
+    fn reserve(&mut self, key: (Option<PathBuf>, Option<Id>), now: Instant) -> bool {
+        self.0.retain(|_, at| now.duration_since(*at) < COOLDOWN);
+        let free = !self.0.contains_key(&key);
+        if free {
+            self.0.insert(key, now);
+        }
+        free
+    }
+
+    /// Whether the tab `tab` of `workspace` may be told of now. Finished turns and bells of one workspace make one
+    /// notification; a tab that waits for input yields only to its own.
+    fn take(&mut self, workspace: Option<&Path>, tab: Id, asks: bool, now: Instant) -> bool {
+        let of_workspace = (workspace.map(Path::to_path_buf), None);
+        let of_tab = (of_workspace.0.clone(), Some(tab));
+        let key = if asks { &of_tab } else { &of_workspace };
+        if !self.reserve(key.clone(), now) {
+            return false;
+        }
+        // Both begin again, so that the bell of this tab does not repeat it.
+        for key in [of_workspace, of_tab] {
+            self.0.insert(key, now);
+        }
+        true
+    }
+}
 
 /// The programs that are run for this; others stand in for them in tests.
 pub(super) struct Programs {
@@ -121,11 +153,12 @@ fn changing(
     })
 }
 
-/// What is held while the computer is kept awake.
+/// What is held while the computer is kept awake, and what was told lately.
 #[derive(Default)]
-pub(super) struct Holds {
+pub(super) struct Attention {
     pub(super) sleep: Option<Awake>,
     screen: Option<Awake>,
+    burst: Burst,
 }
 
 /// The program that holds the machine awake; closing its input ends it, also when orcxide dies.
@@ -221,7 +254,7 @@ impl Workbench {
     pub(super) fn keep_awake_segment(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let mode = self.notifications.keep_awake;
         let screen = self.notifications.keep_screen_on;
-        let active = self.awake.sleep.is_some();
+        let active = self.attention.sleep.is_some();
         let tooltip = match mode {
             KeepAwake::On => "Keep computer awake: On",
             KeepAwake::Auto if active => "Keep computer awake: Active",
@@ -370,8 +403,14 @@ impl Workbench {
                     .and_then(Said::body)
             })
             .unwrap_or_else(|| format!("{agent} {state}."));
-        self.note_call(tab);
-        self.show_notification(Some(tab), title, body, window, cx);
+        let asks = status == Status::Waiting;
+        if self
+            .attention
+            .burst
+            .take(workspace, tab, asks, Instant::now())
+        {
+            self.show_notification(Some(tab), title, body, window, cx);
+        }
     }
 
     /// Why a failed turn of the tab `id` failed, when a usage limit ended it: in Orca's words, with when it resets.
@@ -409,13 +448,6 @@ impl Workbench {
         })
     }
 
-    fn note_call(&mut self, id: Id) {
-        let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
-        if let Some(tab) = tabs.into_iter().find(|tab| tab.id == id) {
-            tab.called = Some(Instant::now());
-        }
-    }
-
     /// The program in the pane `pane` rang the bell of its terminal.
     pub(super) fn rung(&mut self, pane: Id, window: &Window, cx: &mut Context<Self>) {
         let looking = window.is_window_active();
@@ -430,9 +462,10 @@ impl Workbench {
             return;
         };
         let seen = looking && self.on_screen(at, index);
+        // Orca keeps quiet for the whole workspace that is shown in the focused window.
+        let in_shown = looking && at == self.active;
         let workspace = self.workspaces[at].path.clone();
         let tab = &mut self.workspaces[at].tabs[index];
-        let lately = tab.called.is_some_and(|at| at.elapsed() < COOLDOWN);
         if !seen {
             tab.unread = true;
             cx.notify();
@@ -441,9 +474,13 @@ impl Workbench {
             tab.id,
             tab.custom_title.clone().or_else(|| tab.name.clone()),
         );
+        // As in Orca, the tray is marked whatever the switches of the notifications say.
+        if !looking {
+            self.tray_waits();
+        }
         let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
-        let shown = seen && self.notifications.suppress_when_focused;
-        if off || lately || shown || self.muted(workspace.as_deref(), self.host_of(id), cx) {
+        let shown = in_shown && self.notifications.suppress_when_focused;
+        if off || shown || self.muted(workspace.as_deref(), self.host_of(id), cx) {
             return;
         }
         let terminal = named.unwrap_or_else(|| {
@@ -470,8 +507,14 @@ impl Workbench {
             Some(repository) => format!("{repository} · {named_by}"),
             None => named_by,
         };
-        self.note_call(id);
-        self.show_notification(Some(id), title, body, window, cx);
+        let shown_at = workspace.as_deref();
+        if self
+            .attention
+            .burst
+            .take(shown_at, id, false, Instant::now())
+        {
+            self.show_notification(Some(id), title, body, window, cx);
+        }
     }
 
     pub(super) fn send_test_notification(&self, window: &Window, cx: &Context<Self>) {
@@ -564,9 +607,9 @@ impl Workbench {
                 .flat_map(|w| &w.tabs)
                 .any(|tab| tab.status == Some(Status::Working)),
         };
-        hold(&mut self.awake.sleep, wanted, &self.programs.inhibit);
+        hold(&mut self.attention.sleep, wanted, &self.programs.inhibit);
         let screen = wanted && self.notifications.keep_screen_on;
-        hold(&mut self.awake.screen, screen, &self.programs.screen);
+        hold(&mut self.attention.screen, screen, &self.programs.screen);
     }
 }
 
@@ -609,32 +652,40 @@ mod tests {
                 workbench.programs.screen = vec!["cat".to_owned()];
                 // Off unless chosen.
                 workbench.keep_awake();
-                assert!(workbench.awake.sleep.is_none());
+                assert!(workbench.attention.sleep.is_none());
                 // On holds with nothing working; the screen only when asked for.
                 let mut wanted = NotificationsConfig {
                     keep_awake: KeepAwake::On,
                     ..NotificationsConfig::default()
                 };
                 workbench.set_notifications(wanted.clone());
-                assert!(workbench.awake.sleep.is_some() && workbench.awake.screen.is_none());
+                assert!(
+                    workbench.attention.sleep.is_some() && workbench.attention.screen.is_none()
+                );
                 wanted.keep_screen_on = true;
                 workbench.set_notifications(wanted.clone());
-                assert!(workbench.awake.screen.is_some());
+                assert!(workbench.attention.screen.is_some());
                 // With no agent at work, the mode of agents holds neither.
                 wanted.keep_awake = KeepAwake::Auto;
                 workbench.set_notifications(wanted.clone());
-                assert!(workbench.awake.sleep.is_none() && workbench.awake.screen.is_none());
+                assert!(
+                    workbench.attention.sleep.is_none() && workbench.attention.screen.is_none()
+                );
                 // It holds exactly while one works.
                 workbench.workspaces[0].tabs[0].status = Some(Status::Working);
                 workbench.keep_awake();
-                assert!(workbench.awake.sleep.is_some() && workbench.awake.screen.is_some());
+                assert!(
+                    workbench.attention.sleep.is_some() && workbench.attention.screen.is_some()
+                );
                 workbench.workspaces[0].tabs[0].status = Some(Status::Done);
                 workbench.keep_awake();
-                assert!(workbench.awake.sleep.is_none() && workbench.awake.screen.is_none());
+                assert!(
+                    workbench.attention.sleep.is_none() && workbench.attention.screen.is_none()
+                );
                 // With keep awake off, the switch of the screen has no effect.
                 wanted.keep_awake = KeepAwake::Off;
                 workbench.set_notifications(wanted);
-                assert!(workbench.awake.screen.is_none());
+                assert!(workbench.attention.screen.is_none());
             });
         });
     }
@@ -759,6 +810,8 @@ mod tests {
                 hook("Stop", r#"{"is_interrupt": true}"#);
                 this.read_statuses(window, cx);
                 told(&said, 1);
+                // As if the time of a burst had passed.
+                this.attention.burst = super::Burst::default();
                 // The limit that ended a turn is said, with when it resets.
                 let record = r#"{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","timestamp":"t","message":{"content":[{"type":"text","text":"You've hit your limit"}]}}"#;
                 std::fs::write(&transcript, record).expect("transcript");
@@ -782,6 +835,65 @@ mod tests {
             told[1].ends_with(" - Claude failed|Claude hit its usage limit."),
             "{told:?}"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_burst_of_a_workspace_is_told_once() {
+        let mut burst = super::Burst::default();
+        let now = std::time::Instant::now();
+        let (one, other) = (std::path::Path::new("/a"), std::path::Path::new("/b"));
+        let later = |seconds| now + std::time::Duration::from_secs(seconds);
+        // Two agents of a workspace finish one after the other.
+        assert!(burst.take(Some(one), 1, false, now));
+        assert!(!burst.take(Some(one), 2, false, later(1)));
+        assert!(burst.take(Some(other), 3, false, later(1)));
+        // One that waits for input is told of all the same, once.
+        assert!(burst.take(Some(one), 2, true, later(2)));
+        assert!(!burst.take(Some(one), 2, true, later(3)));
+        // Its bell does not repeat it, and nor does the end of another turn.
+        assert!(!burst.take(Some(one), 2, false, later(3)));
+        assert!(burst.take(Some(one), 1, false, later(8)));
+    }
+
+    #[gpui_kit::test]
+    fn another_tab_of_the_shown_workspace_is_quiet(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-quiet-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let said = root.join("said");
+        let notify = root.join("notify");
+        let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+        crate::stand_in::write(&notify, &script);
+        let status = root.join("a.status");
+        let (view, cx) = workbench(cx);
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.dispatch_action(crate::workbench::NewTab);
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.programs.notify = notify.clone();
+                // The first tab, behind the new one.
+                let pane = this.workspaces[0].tabs[0].active;
+                this.panes.get_mut(&pane).expect("pane").status_file = Some(status.clone());
+                for told in ["working", "done"] {
+                    std::fs::write(&status, told).expect("status");
+                    this.read_statuses(window, cx);
+                }
+                assert!(window.is_window_active());
+                assert!(this.workspaces[0].tabs[0].unread);
+                // Nothing was told, so the burst has not begun.
+                assert!(
+                    this.attention
+                        .burst
+                        .take(None, 0, false, std::time::Instant::now())
+                );
+                this.rung(pane, window, cx);
+                assert!(!this.tray_marked());
+            });
+        });
+        assert!(!said.exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 

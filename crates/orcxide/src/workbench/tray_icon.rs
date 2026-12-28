@@ -228,11 +228,21 @@ impl Workbench {
                     )
             });
         if waits {
-            self.tray.waiting = true;
-            if let Some(tray) = &self.tray.tray {
-                tray.set_waiting(true);
-            }
+            self.tray_waits();
         }
+    }
+
+    /// Put the mark of attention on the icon.
+    pub(super) fn tray_waits(&mut self) {
+        self.tray.waiting = true;
+        if let Some(tray) = &self.tray.tray {
+            tray.set_waiting(true);
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) const fn tray_marked(&self) -> bool {
+        self.tray.waiting
     }
 }
 
