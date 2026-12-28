@@ -5381,5 +5381,7 @@
   "Rewind chat & files": "Sohbeti ve dosyaları geri sar",
   "Show full output": "Tüm çıktıyı göster",
   "Showing {} of {}.": "{2} içinden {1} gösteriliyor.",
-  "Copy diff": "Diff'i kopyala"
+  "Copy diff": "Diff'i kopyala",
+  "Send all": "Tümünü gönder",
+  "Answer the pending request before sending the queue.": "Kuyruğu göndermeden önce bekleyen isteği yanıtlayın."
 }

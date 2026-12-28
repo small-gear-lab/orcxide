@@ -5354,5 +5354,7 @@
   "Rewind chat & files": "チャットとファイルを巻き戻す",
   "Show full output": "出力をすべて表示",
   "Showing {} of {}.": "{}/{} を表示しています。",
-  "Copy diff": "差分をコピー"
+  "Copy diff": "差分をコピー",
+  "Send all": "すべて送信",
+  "Answer the pending request before sending the queue.": "保留中のリクエストに応答してから、キューを送信してください。"
 }

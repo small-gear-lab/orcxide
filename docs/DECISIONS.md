@@ -2509,7 +2509,13 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
   each time the agent reports that its turn is done; "Steer" sends it at once, "Edit message" takes it back into the
   field. Commands and messages with files are sent at once, as before.
 - Nothing is sent to a pane whose agent ended, and after Stop the queue is paused until "Resume".
-- The queue is kept while the window lives, not after it. Orca also reorders it and sends all of it.
+- The queue is saved with the layout of the window, by the sessions of the panes, and comes back with it; where a new
+  process stands in the place of one that is gone, it comes back paused. Nothing is sent while no window is open: Orca
+  sends from its host, orcxide types into the terminal from the window.
+- "Send all", with two messages or more, types them as one message, numbered and separated as Orca does. It waits for
+  an open permission request.
+- Orca's "Interrupt & send" is for agents whose own transport takes nothing in the middle of a turn; a terminal takes
+  it, so "Steer" is what there is. Orca also reorders the queue; not built.
 
 ## Default agent, workspace directory, branch prefix, interface and "Open in" (#515)
 

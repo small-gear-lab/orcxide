@@ -5355,5 +5355,7 @@
   "Rewind chat & files": "回退聊天和文件",
   "Show full output": "显示完整输出",
   "Showing {} of {}.": "显示 {}，共 {}。",
-  "Copy diff": "复制差异"
+  "Copy diff": "复制差异",
+  "Send all": "全部发送",
+  "Answer the pending request before sending the queue.": "请先回复待处理的请求，再发送队列。"
 }

@@ -1100,6 +1100,7 @@ impl Workbench {
                                 })
                                 .collect(),
                             pane_titles: self.titles_to_save(&tab.layout),
+                            queued: self.queues_to_save(&tab.layout),
                             layout,
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,

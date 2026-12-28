@@ -1,6 +1,7 @@
 //! The layout of a window as the daemon keeps it: the panes are named by their sessions.
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +30,27 @@ pub struct Asleep {
     pub directory: Option<PathBuf>,
 }
 
+/// The messages that wait for the agent of one pane.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Queued {
+    pub messages: Vec<String>,
+    /// The agent they were written for.
+    pub kind: String,
+    /// When the agent had reported as one of them was sent: the next waits for it to report again.
+    pub sent: Option<SystemTime>,
+    /// The user stopped the agent: nothing is sent until they say so.
+    pub paused: bool,
+}
+
+impl Queued {
+    /// Keep a message that could not be sent, first, until the user says to go on.
+    pub fn put_back(&mut self, kind: &str, text: String) {
+        kind.clone_into(&mut self.kind);
+        self.messages.insert(0, text);
+        self.paused = true;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
     /// A name the tab keeps, rather than the title of its terminal.
@@ -52,6 +74,9 @@ pub struct SavedTab {
     /// The titles that were given to panes, by their sessions.
     #[serde(default)]
     pub pane_titles: Vec<(Id, String)>,
+    /// The messages that wait for the agent of each pane, by its session.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub queued: Vec<(Id, Queued)>,
     pub layout: Node,
     pub active: Id,
     pub zoomed: bool,

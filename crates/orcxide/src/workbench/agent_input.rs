@@ -61,6 +61,7 @@ impl Workbench {
                         .entry(pane)
                         .or_default()
                         .put_back(kind, text);
+                    self.remember();
                 }
                 if let Some(chat) = self.chat_mut(pane) {
                     for path in attached {

@@ -5355,5 +5355,7 @@
   "Rewind chat & files": "채팅 및 파일 되감기",
   "Show full output": "전체 출력 표시",
   "Showing {} of {}.": "{2} 중 {1} 표시 중.",
-  "Copy diff": "diff 복사"
+  "Copy diff": "diff 복사",
+  "Send all": "모두 보내기",
+  "Answer the pending request before sending the queue.": "대기 중인 요청에 응답한 후 대기열을 보내세요."
 }

@@ -5459,5 +5459,7 @@
   "Rewind chat & files": "Rebobinar chat y archivos",
   "Show full output": "Mostrar la salida completa",
   "Showing {} of {}.": "Mostrando {} de {}.",
-  "Copy diff": "Copiar diff"
+  "Copy diff": "Copiar diff",
+  "Send all": "Enviar todo",
+  "Answer the pending request before sending the queue.": "Responde a la solicitud pendiente antes de enviar la cola."
 }

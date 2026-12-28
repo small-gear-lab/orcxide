@@ -14572,3 +14572,45 @@ fn an_issue_is_closed_as_a_duplicate_of_another(cx: &mut TestAppContext) {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_new_window_brings_back_the_messages_that_wait(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let path = std::env::temp_dir().join(format!("orcxide-ui-queue-{}", std::process::id()));
+    let directory = RuntimeDirectory::new(path);
+    let served = directory.clone();
+    let places = Places {
+        registry: directory.path().join("registry.json"),
+        worktrees: directory.path().join("workspaces"),
+    };
+    let daemon = std::thread::spawn(move || orcxide_daemon::serve(&served, places));
+    let waiting = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read_entity(view, |workbench, _| {
+            let pane = workbench.workspace().tabs[0].active;
+            workbench.sidebar.queued.get(&pane).cloned()
+        })
+    };
+    {
+        let (view, cx) = connected(&directory, first);
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, _| {
+                let pane = workbench.workspace().tabs[0].active;
+                let queue = workbench.sidebar.queued.entry(pane).or_default();
+                queue.put_back("claude", "later".to_owned());
+                workbench.remember();
+            });
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    let (view, cx) = connected(&directory, second);
+    let kept = waiting(&view, cx).expect("still waiting");
+    assert_eq!(kept.messages, ["later"]);
+    assert_eq!(kept.kind, "claude");
+    assert!(kept.paused);
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(directory.path());
+}

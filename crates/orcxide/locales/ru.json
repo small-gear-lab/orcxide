@@ -5634,5 +5634,7 @@
   "Rewind chat & files": "Перемотать чат и файлы",
   "Show full output": "Показать весь вывод",
   "Showing {} of {}.": "Показано {} из {}.",
-  "Copy diff": "Копировать изменения"
+  "Copy diff": "Копировать изменения",
+  "Send all": "Отправить все",
+  "Answer the pending request before sending the queue.": "Ответьте на ожидающий запрос перед отправкой очереди."
 }

@@ -207,6 +207,7 @@ impl Workbench {
         attached.retain(|session, _| !panes.anew.contains(session));
         let reported = self.restore_reports(saved, &attached, cx);
         self.restore_pane_titles(saved, &panes.shown);
+        self.restore_queues(saved, &panes.shown, &panes.anew);
         let active = panes
             .shown
             .get(&saved.active)

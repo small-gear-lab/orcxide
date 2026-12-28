@@ -2149,3 +2149,33 @@ fn a_long_output_is_cut_until_all_of_it_is_asked_for_and_changes_are_copied(
     let copied = cx.read_from_clipboard().and_then(|item| item.text());
     assert_eq!(copied.as_deref(), Some("-old\n+new"));
 }
+
+#[gpui_kit::test]
+fn all_that_waits_is_sent_as_one_message(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-send-all", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    for text in ["first", "second"] {
+        cx.simulate_input(text);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    }
+    cx.refresh().expect("drawn");
+    click_selector("queued-send-all", cx);
+    let got = place.root.join("bin/claude.got");
+    for _ in 0..500 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        let sent = std::fs::read_to_string(&got).unwrap_or_default();
+        if sent.contains('\r') {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let sent = std::fs::read_to_string(&got).unwrap_or_default();
+    assert!(
+        sent.contains("Queued 1\n\nfirst\n\n---\n\nQueued 2\n\nsecond"),
+        "{sent:?}"
+    );
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_none());
+}

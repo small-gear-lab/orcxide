@@ -5355,5 +5355,7 @@
   "Rewind chat & files": "倒轉聊天與檔案",
   "Show full output": "顯示完整輸出",
   "Showing {} of {}.": "顯示 {}，共 {}。",
-  "Copy diff": "複製差異"
+  "Copy diff": "複製差異",
+  "Send all": "全部傳送",
+  "Answer the pending request before sending the queue.": "請先回覆待處理的要求，再傳送佇列。"
 }

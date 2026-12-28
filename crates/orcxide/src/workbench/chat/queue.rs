@@ -2,44 +2,40 @@
 // (https://github.com/stablyai/orca), commit f1b336028:
 //   src/renderer/src/components/native-chat/queue/NativeChatQueuedMessageList.tsx
 //   src/renderer/src/components/native-chat/queue/NativeChatQueuedMessageRowTools.tsx
+// "Send all" and the one message it makes follow it at commit ac959917b:
+//   src/renderer/src/components/native-chat/queue/NativeChatQueueHeader.tsx
+//   src/main/native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Messages that wait for the turn of the agent to end, and are then sent one for each turn.
 
 use crate::workbench::agent_input::{Kept, MESSAGE_NOT_SENT};
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
 
 use super::Chat;
 use crate::i18n::tr;
+use crate::layout::Node;
+use crate::saved::{Queued, SavedTab};
 use crate::status::Status;
 use crate::workbench::composer::{AFTER_PASTE, Written};
 use crate::workbench::{Id, Workbench};
 
 /// What waits for the agent of one pane.
-#[derive(Default)]
-pub(in crate::workbench) struct Queue {
-    pub(in crate::workbench) messages: Vec<String>,
-    /// The agent they were written for.
-    kind: String,
-    /// When the agent had reported as one of them was sent: the next waits for it to report again.
-    sent: Option<SystemTime>,
-    /// The user stopped the agent: nothing is sent until they say so.
-    paused: bool,
-}
+pub(in crate::workbench) type Queue = Queued;
 
-impl Queue {
-    /// Keep a message that could not be sent, first, until the user says to go on.
-    pub(in crate::workbench) fn put_back(&mut self, kind: &str, text: String) {
-        kind.clone_into(&mut self.kind);
-        self.messages.insert(0, text);
-        self.paused = true;
-    }
+/// One message of all that waited, as Orca joins them.
+fn combined(messages: &[String]) -> String {
+    let numbered = messages.iter().enumerate();
+    let parts = numbered.map(|(at, text)| format!("Queued {}\n\n{text}", at + 1));
+    parts.collect::<Vec<_>>().join("\n\n---\n\n")
 }
 
 fn told(status_file: &Path) -> Option<SystemTime> {
@@ -68,6 +64,7 @@ impl Workbench {
         let queue = self.sidebar.queued.entry(chat.pane).or_default();
         chat.kind().clone_into(&mut queue.kind);
         queue.messages.push(text.to_owned());
+        self.remember();
         true
     }
 
@@ -76,6 +73,36 @@ impl Workbench {
         let pane = self.chat.as_ref().map(|chat| chat.pane);
         if let Some(queue) = pane.and_then(|pane| self.sidebar.queued.get_mut(&pane)) {
             queue.paused = true;
+            self.remember();
+        }
+    }
+
+    /// The messages that wait in the panes of `layout`, by their sessions.
+    pub(in crate::workbench) fn queues_to_save(&self, layout: &Node) -> Vec<(Id, Queued)> {
+        let panes = layout.panes().into_iter();
+        panes
+            .filter_map(|id| {
+                let queue = self.sidebar.queued.get(&id)?;
+                let session = self.panes.get(&id)?.session?;
+                (!queue.messages.is_empty()).then(|| (session, queue.clone()))
+            })
+            .collect()
+    }
+
+    /// Take back what waited when the window was closed. Where a new process stands in the place of the one that is
+    /// gone, nothing is sent to it until the user says so.
+    pub(in crate::workbench) fn restore_queues(
+        &mut self,
+        saved: &SavedTab,
+        panes: &HashMap<Id, Id>,
+        anew: &HashSet<Id>,
+    ) {
+        for (session, queue) in &saved.queued {
+            if let Some(&pane) = panes.get(session) {
+                let mut queue = queue.clone();
+                queue.paused |= anew.contains(session);
+                self.sidebar.queued.insert(pane, queue);
+            }
         }
     }
 
@@ -130,8 +157,34 @@ impl Workbench {
             let text = queue.messages.remove(0);
             let kind = queue.kind.clone();
             self.send_message(pane, &kind, text, cx);
+            self.remember();
             cx.notify();
         }
+    }
+
+    /// Send all that waits for the agent of the chat, as one message.
+    fn send_all_queued(&mut self, cx: &mut Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let (pane, kind) = (chat.pane, chat.kind().to_owned());
+        // Enter would answer the prompt.
+        if Self::asks_permission(chat) {
+            return;
+        }
+        if !self.agent_reads(pane, Some(&kind), cx) {
+            self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
+            return;
+        }
+        let Some(queue) = self.sidebar.queued.get_mut(&pane) else {
+            return;
+        };
+        let text = combined(&queue.messages);
+        queue.messages.clear();
+        queue.paused = false;
+        self.send_message(pane, &kind, text, cx);
+        self.remember();
+        cx.notify();
     }
 
     fn choose_queued(
@@ -175,6 +228,7 @@ impl Workbench {
             }),
             Choice::Delete => {}
         }
+        self.remember();
         cx.notify();
     }
 
@@ -219,11 +273,24 @@ impl Workbench {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(queue) = this.sidebar.queued.get_mut(&pane) {
                             queue.paused = false;
+                            this.remember();
                             cx.notify();
                         }
                     })),
             )
         });
+        let blocked = Self::asks_permission(chat)
+            .then(|| tr("Answer the pending request before sending the queue."));
+        let send_all = (queue.messages.len() > 1).then(|| {
+            Button::new("queued-send-all")
+                .debug_selector(|| "queued-send-all".to_owned())
+                .ghost()
+                .xsmall()
+                .label(tr("Send all"))
+                .disabled(blocked.is_some())
+                .on_click(cx.listener(|this, _, _, cx| this.send_all_queued(cx)))
+        });
+        let why = blocked.filter(|_| send_all.is_some());
         Some(
             div()
                 .flex()
@@ -231,9 +298,13 @@ impl Workbench {
                 .gap_1()
                 .child(
                     div()
+                        .flex()
+                        .justify_between()
                         .text_color(cx.theme().muted_foreground)
-                        .child(tr("Queued messages")),
+                        .child(tr("Queued messages"))
+                        .children(send_all),
                 )
+                .children(why.map(|why| div().text_color(cx.theme().muted_foreground).child(why)))
                 .children(rows)
                 .children(resume),
         )
