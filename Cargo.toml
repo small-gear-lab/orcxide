@@ -4,6 +4,7 @@ members = [
     "crates/orcxide",
     "crates/orcxide-core",
     "crates/orcxide-daemon",
+    "crates/orcxide-media",
     "crates/orcxide-protocol",
     "crates/orcxide-terminal",
 ]

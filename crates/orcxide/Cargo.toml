@@ -19,6 +19,8 @@ orcxide-core = { path = "../orcxide-core", version = "0.1.0" }
 orcxide-daemon = { path = "../orcxide-daemon", version = "0.1.0" }
 orcxide-protocol = { path = "../orcxide-protocol", version = "0.1.0" }
 orcxide-terminal = { path = "../orcxide-terminal", version = "0.1.0" }
+# Sound and video in a tab.
+orcxide-media = { path = "../orcxide-media", version = "0.1.0" }
 # GPUI and its components. Wayland comes first; `x11` is for desktops without it.
 gpui-kit = { version = "1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11", "syntect"] }
 # The ropes of GPUI's editor, to tell at no cost whether one was changed. The same version as it uses.
