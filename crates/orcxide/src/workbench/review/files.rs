@@ -14,8 +14,8 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::diff::{
-    Diff, DiffAnnotation, DiffFile, DiffLinePosition, DiffMode, DiffParseOptions, DiffSide,
-    DiffState,
+    Diff, DiffAnnotation, DiffFile, DiffLinePosition, DiffLineRange, DiffMode, DiffParseOptions,
+    DiffSide, DiffState,
 };
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -28,7 +28,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::super::Workbench;
 use super::super::diff::view_mode;
-use super::super::item_edit::OnLine;
+use super::super::item_edit::{OnLine, reaction_row};
 use super::{Open, Tab, day, untrusted};
 use crate::github::contents::{self, Sides};
 use crate::github::item::{Detail, Entry, EntryKind};
@@ -121,6 +121,37 @@ fn commentable(detail: &Detail, position: &DiffLinePosition) -> Option<OnLine> {
         path: path.to_owned(),
         line: line.try_into().ok()?,
         old,
+        start: None,
+    })
+}
+
+/// The lines from `first` to `last`, in whichever order they were chosen, as a comment takes them.
+fn commentable_range(
+    detail: &Detail,
+    first: &DiffLinePosition,
+    last: &DiffLinePosition,
+) -> Option<OnLine> {
+    let (one, other) = (commentable(detail, first)?, commentable(detail, last)?);
+    // The order of the lines in the patch is what GitHub counts by.
+    let (_, lines) = detail.files.iter().find(|(name, _)| *name == one.path)?;
+    let at = |on: &OnLine| {
+        lines.iter().position(|line| {
+            let number = if on.old { line.old } else { line.new };
+            number == Some(on.line) && (!on.old || line.new.is_none())
+        })
+    };
+    let (from, to) = (at(&one)?, at(&other)?);
+    if from == to {
+        return Some(one);
+    }
+    let (start, end) = if from < to {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    Some(OnLine {
+        start: Some((start.line, start.old)),
+        ..end
     })
 }
 
@@ -245,6 +276,23 @@ impl Workbench {
         }
     }
 
+    /// The "+" of the gutter: a comment on the selected lines, or on the one it stands by.
+    pub(in crate::workbench) fn item_range_chosen(
+        &mut self,
+        range: &DiffLineRange,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let path = range.path().to_string();
+        let first = DiffLinePosition::new(path.clone(), range.side(), range.start());
+        let last = DiffLinePosition::new(path, range.end_side(), range.end());
+        let on = (self.review.open.as_ref())
+            .and_then(|open| commentable_range(open.detail.as_ref()?, &first, &last));
+        if let Some(on) = on {
+            self.comment_on(on, window, cx);
+        }
+    }
+
     /// Fold a file of which the mark was taken by GitHub, and unfold one whose mark was taken off.
     pub(super) fn fold_viewed(&self, path: &str, viewed: bool, cx: &mut Context<Self>) {
         if let Some(open) = &self.review.open {
@@ -334,7 +382,10 @@ impl Workbench {
                 .collect(),
         );
         let url = detail.url.clone();
-        let (replying, commenting, marking) = (this.clone(), this.clone(), this);
+        let (replying, commenting, marking) = (this.clone(), this.clone(), this.clone());
+        let (ranging, reacting) = (this.clone(), this);
+        let target = open.target.clone();
+        let reactions = Rc::new(detail.reactions.clone());
         self.styled_diff(Diff::new(&open.changes.view))
             .size_full()
             .soft_wrap(self.kept.view.diff_wrap)
@@ -342,7 +393,20 @@ impl Workbench {
             .render_annotation(move |annotation, _, cx| {
                 entries.get(annotation.id()).map_or_else(
                     || div().into_any_element(),
-                    |(index, entry)| comment(*index, entry, &replying, cx),
+                    |(index, entry)| {
+                        let given = reactions.get(&entry.subject);
+                        let given = given.map_or(&[][..], Vec::as_slice);
+                        // Apart from those of the conversation.
+                        let row = reaction_row(
+                            10_000 + *index,
+                            &entry.subject,
+                            target.clone(),
+                            given,
+                            reacting.clone(),
+                            cx,
+                        );
+                        comment(*index, entry, &replying, row, cx)
+                    },
                 )
             })
             .render_header_suffix(move |file, _, _| {
@@ -351,6 +415,11 @@ impl Workbench {
             .on_line_click(move |position, _, window, cx| {
                 let _ = commenting.update(cx, |this, cx| {
                     this.item_line_clicked(position, window, cx);
+                });
+            })
+            .on_add_annotation(move |range, window, cx| {
+                let _ = ranging.update(cx, |this, cx| {
+                    this.item_range_chosen(range, window, cx);
                 });
             })
     }
@@ -688,7 +757,13 @@ impl Workbench {
 }
 
 /// A comment on a line, under it.
-fn comment(index: usize, entry: &Entry, workbench: &WeakEntity<Workbench>, cx: &App) -> AnyElement {
+fn comment(
+    index: usize,
+    entry: &Entry,
+    workbench: &WeakEntity<Workbench>,
+    reactions: Option<Div>,
+    cx: &App,
+) -> AnyElement {
     let EntryKind::Line { path, line, thread } = &entry.kind else {
         return div().into_any_element();
     };
@@ -724,6 +799,7 @@ fn comment(index: usize, entry: &Entry, workbench: &WeakEntity<Workbench>, cx: &
                 ),
         )
         .child(untrusted(("pull-comment-body", index), &entry.body))
+        .children(reactions)
         .into_any_element()
 }
 

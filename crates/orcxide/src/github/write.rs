@@ -148,6 +148,8 @@ pub enum Write {
         line: u32,
         /// Of the lines before the change, not of those after it.
         old: bool,
+        /// The first line of a range that ends with `line`, and whether that is of the lines before the change.
+        start: Option<(u32, bool)>,
         body: String,
     },
     NewIssue {
@@ -534,18 +536,24 @@ impl Write {
                 path,
                 line,
                 old,
+                start,
                 body,
                 ..
-            } => Some(
-                json!({
+            } => {
+                let side = |old: bool| if old { "LEFT" } else { "RIGHT" };
+                let mut said = serde_json::json!({
                     "body": body,
                     "commit_id": commit,
                     "path": path,
                     "line": line,
-                    "side": if *old { "LEFT" } else { "RIGHT" },
-                })
-                .to_string(),
-            ),
+                    "side": side(*old),
+                });
+                if let &Some((start, old)) = start {
+                    said["start_line"] = start.into();
+                    said["start_side"] = side(old).into();
+                }
+                Some(said.to_string())
+            }
             Self::Edit { title, body, .. } => {
                 let mut changed = serde_json::Map::new();
                 for (key, value) in [("title", title), ("body", body)] {
@@ -843,6 +851,7 @@ mod tests {
             path: "src/a.rs".to_owned(),
             line: 3,
             old: true,
+            start: None,
             body: "@x".to_owned(),
         };
         assert_eq!(

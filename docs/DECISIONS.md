@@ -622,8 +622,9 @@ reactions to the description, comments and reviews, a comment on a line of the c
 the repository allows). What is replaced is shown whole in its question. Labels,
 assignees and reviewers are chosen from menus and given one at a time with `gh pr edit` or `gh issue edit`; reactions
 and comments on lines go through `gh api`. A menu offers only what GitHub told: the labels (at most 200) and those who
-can be assigned (the first 100), who are also offered as reviewers; teams cannot be asked. A comment is on one line,
-chosen by a click; a range of lines and reactions to the comments on lines are not built.
+can be assigned (the first 100), who are also offered as reviewers; teams cannot be asked. A comment is on the line
+that is clicked, or with the "+" of the gutter on the lines that are selected. A comment under a line has its reactions
+like any other.
 
 Filtering: pull requests and issues or one of them; open, closed, merged or any state; anyone's, created by or
 assigned to the user, or waiting for their review; and a text for the search of GitHub, sent with Enter. `gh` is asked

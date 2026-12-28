@@ -656,8 +656,11 @@ fn explanation(write: &Write) -> Vec<Line> {
             let emoji = REACTIONS.iter().find(|(known, _)| known == content);
             lines.extend(emoji.map(|(_, emoji)| Line::Item((*emoji).to_owned())));
         }
-        Write::LineComment { path, line, .. } => {
-            lines.push(Line::Text(format!("{path}:{line}")));
+        Write::LineComment {
+            path, line, start, ..
+        } => {
+            let range = start.map_or_default(|(start, _)| format!("{start}-"));
+            lines.push(Line::Text(format!("{path}:{range}{line}")));
         }
         _ => {}
     }

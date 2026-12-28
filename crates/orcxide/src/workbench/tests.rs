@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
+use gpui_kit::component::diff::{DiffLinePosition, DiffLineRange, DiffSide};
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext, px, size};
 use orcxide_core::{Details, Naming, Places, Projects, Removal, RepositorySettings, SetupRun};
 use orcxide_protocol::RuntimeDirectory;
@@ -13347,12 +13347,28 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
         this.item_line_clicked(&added, window, cx);
     });
     cx.run_until_parked();
+    let again = target.clone();
     type_into(&view, Field::LineComment(target), "rename this", cx);
     let posted = "--method POST repos/o/n/pulls/7/comments";
     sent_at_once(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
     let given = std::fs::read_to_string(root.join("given")).expect("given");
     assert!(
         given.contains(r#""path":"a","line":1,"side":"RIGHT""#),
+        "{given}"
+    );
+
+    // The lines that are selected, from the one that goes to the one that comes.
+    view.update_in(cx, |this, window, cx| {
+        let range = DiffLineRange::new("a", DiffSide::Original, 1, 1);
+        let range = range.with_end_side(DiffSide::Modified);
+        this.item_range_chosen(&range, window, cx);
+    });
+    cx.run_until_parked();
+    type_into(&view, Field::LineComment(again), "both", cx);
+    sent_at_once(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
+    let given = std::fs::read_to_string(root.join("given")).expect("given");
+    assert!(
+        given.contains(r#""start_line":1,"start_side":"LEFT""#),
         "{given}"
     );
     let _ = std::fs::remove_dir_all(&root);

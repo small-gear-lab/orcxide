@@ -18,7 +18,7 @@ use super::Workbench;
 use super::dialog::button;
 use super::review::Open;
 use super::write::Field;
-use crate::github::item::{Detail, REACTIONS};
+use crate::github::item::{Detail, REACTIONS, Reaction, Target};
 use crate::github::write::{Given, Write};
 use crate::i18n::{tr, trf};
 
@@ -29,6 +29,17 @@ pub(super) struct OnLine {
     pub(super) line: u32,
     /// A line that the change takes away, which has its number before it.
     pub(super) old: bool,
+    /// The first line of a range that ends with this one, and whether that is a line the change takes away.
+    pub(super) start: Option<(u32, bool)>,
+}
+
+impl OnLine {
+    fn said(&self) -> String {
+        match self.start {
+            Some((start, _)) => format!("{}:{start}-{}", self.path, self.line),
+            None => format!("{}:{}", self.path, self.line),
+        }
+    }
 }
 
 impl Workbench {
@@ -244,53 +255,8 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Option<Div> {
         let target = self.review.open.as_ref()?.target.clone();
-        if subject.is_empty() {
-            return None;
-        }
         let given = detail.reactions.get(subject).cloned().unwrap_or_default();
-        let react = {
-            let (target, subject) = (target, subject.to_owned());
-            move |content: &'static str, on: bool| Write::React {
-                target: target.clone(),
-                subject: subject.clone(),
-                content,
-                on,
-            }
-        };
-        let chips = given.iter().enumerate().map(|(at, reaction)| {
-            let emoji = emoji_of(reaction.content);
-            let write = react(reaction.content, !reaction.mine);
-            button(
-                SharedString::from(format!("reaction-{index}-{at}")),
-                format!("{emoji} {}", reaction.count),
-                reaction.mine,
-                cx,
-            )
-            .debug_selector(move || format!("reaction-{index}-{at}"))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.ask_item_write(write.clone(), window, cx);
-            }))
-        });
-        let chips: Vec<_> = chips.collect();
-        let mine: Vec<&str> = given.iter().filter(|r| r.mine).map(|r| r.content).collect();
-        let workbench = cx.weak_entity();
-        let menu = Button::new(("react", index))
-            .label("☺+")
-            .xsmall()
-            .dropdown_menu(move |menu, _, _| {
-                REACTIONS.iter().fold(menu, |menu, &(content, emoji)| {
-                    let had = mine.contains(&content);
-                    let write = react(content, !had);
-                    let workbench = workbench.clone();
-                    let item = PopupMenuItem::new(emoji).checked(had);
-                    menu.item(item.on_click(move |_, window, cx| {
-                        let _ = workbench.update(cx, |this, cx| {
-                            this.ask_item_write(write.clone(), window, cx);
-                        });
-                    }))
-                })
-            });
-        Some(div().flex().flex_wrap().gap_1().children(chips).child(menu))
+        reaction_row(index, subject, target, &given, cx.weak_entity(), cx)
     }
 
     /// Start to write a comment on a line of the change.
@@ -322,6 +288,7 @@ impl Workbench {
             path: on.path.clone(),
             line: on.line,
             old: on.old,
+            start: on.start,
             body,
         };
         self.ask_item_write(write, window, cx);
@@ -343,7 +310,7 @@ impl Workbench {
                 .child(
                     div()
                         .text_color(cx.theme().muted_foreground)
-                        .child(trf("Comment on {}", &[&format!("{}:{}", on.path, on.line)])),
+                        .child(trf("Comment on {}", &[&on.said()])),
                 )
                 .child(Textarea::new(field))
                 .child(
@@ -374,4 +341,64 @@ impl Workbench {
 fn emoji_of(content: &str) -> &'static str {
     let found = REACTIONS.iter().find(|(known, _)| *known == content);
     found.map_or("?", |(_, emoji)| emoji)
+}
+
+/// The reactions to a text with the menu that gives one; none for a text GitHub gave no name to.
+pub(super) fn reaction_row(
+    index: usize,
+    subject: &str,
+    target: Target,
+    given: &[Reaction],
+    workbench: WeakEntity<Workbench>,
+    cx: &App,
+) -> Option<Div> {
+    if subject.is_empty() {
+        return None;
+    }
+    let react = {
+        let subject = subject.to_owned();
+        move |content: &'static str, on: bool| Write::React {
+            target: target.clone(),
+            subject: subject.clone(),
+            content,
+            on,
+        }
+    };
+    let chips = given.iter().enumerate().map(|(at, reaction)| {
+        let emoji = emoji_of(reaction.content);
+        let write = react(reaction.content, !reaction.mine);
+        let workbench = workbench.clone();
+        button(
+            SharedString::from(format!("reaction-{index}-{at}")),
+            format!("{emoji} {}", reaction.count),
+            reaction.mine,
+            cx,
+        )
+        .debug_selector(move || format!("reaction-{index}-{at}"))
+        .on_click(move |_, window, cx| {
+            let _ = workbench.update(cx, |this, cx| {
+                this.ask_item_write(write.clone(), window, cx);
+            });
+        })
+    });
+    let chips: Vec<_> = chips.collect();
+    let mine: Vec<&str> = given.iter().filter(|r| r.mine).map(|r| r.content).collect();
+    let menu = Button::new(("react", index))
+        .debug_selector(move || format!("react-{index}"))
+        .label("☺+")
+        .xsmall()
+        .dropdown_menu(move |menu, _, _| {
+            REACTIONS.iter().fold(menu, |menu, &(content, emoji)| {
+                let had = mine.contains(&content);
+                let write = react(content, !had);
+                let workbench = workbench.clone();
+                let item = PopupMenuItem::new(emoji).checked(had);
+                menu.item(item.on_click(move |_, window, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.ask_item_write(write.clone(), window, cx);
+                    });
+                }))
+            })
+        });
+    Some(div().flex().flex_wrap().gap_1().children(chips).child(menu))
 }
