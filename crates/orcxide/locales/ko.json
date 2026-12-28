@@ -5397,5 +5397,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "폴더 세부 정보는 과거 스캔과 함께 저장되지 않습니다. 이 워크스페이스를 검사하려면 새로고침하세요.",
   "No access": "접근 권한 없음",
   "detached": "분리됨",
-  "folder": "폴더"
+  "folder": "폴더",
+  "Update plugins automatically": "플러그인 자동 업데이트",
+  "Asks again only for new access": "새 접근 권한이 있을 때만 다시 묻습니다",
+  "Update needs review": "업데이트 검토 필요",
+  "{} updated to {}": "{}을(를) {}(으)로 업데이트했습니다",
+  "{} plugins updated": "플러그인 {}개를 업데이트했습니다",
+  "Needs orcxide {}": "orcxide {} 필요",
+  "Asks for more access": "더 많은 접근 권한을 요청합니다",
+  "Its repository moved": "저장소가 이동했습니다",
+  "Update needs review: {}": "업데이트 검토 필요: {}",
+  "The plugin source no longer matches the catalog release commit.": "플러그인 소스가 더 이상 카탈로그 릴리스 커밋과 일치하지 않습니다.",
+  "The plugin bytes do not match the catalog release.": "플러그인 내용이 카탈로그 릴리스와 일치하지 않습니다.",
+  "The manifest version does not match the catalog release.": "매니페스트 버전이 카탈로그 릴리스와 일치하지 않습니다."
 }

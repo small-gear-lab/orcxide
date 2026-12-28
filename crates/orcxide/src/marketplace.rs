@@ -1,6 +1,6 @@
 // Ported from Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/plugins/catalog/plugin-marketplace.ts, src/main/plugins/catalog/plugin-marketplace-store.ts,
-//   plugin-marketplace-fetch.ts, plugin-marketplace-service.ts
+//   plugin-marketplace-fetch.ts, plugin-marketplace-service.ts, plugin-marketplace-installer.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Catalogs of plugins: git repositories with an index, which name the repository of each plugin. Only the index and
@@ -18,6 +18,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::i18n::{tr, trf};
 use crate::plugins::{Manifest, agree};
+
+pub mod images;
+pub mod release;
+
+use images::{Image, Slot};
+use release::{Release, content_hash, offered};
+
+/// The version that releases are held against.
+pub const HOST: &str = env!("CARGO_PKG_VERSION");
 
 /// The index at the root of the repository of a catalog.
 pub const INDEX: &str = "orcxide-marketplace.json";
@@ -64,6 +73,15 @@ pub struct Entry {
     pub description: String,
     #[serde(default)]
     pub categories: Vec<String>,
+    /// The releases the catalog vouches for, the newest first. Without any, the head of `ref` is installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub releases: Vec<Release>,
+}
+
+impl Entry {
+    pub fn release(&self) -> Option<&Release> {
+        offered(&self.releases, HOST)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +108,9 @@ pub struct Catalog {
 pub struct Installed {
     pub catalog: String,
     pub commit: String,
+    /// The repository the files came from.
+    #[serde(default)]
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,6 +118,8 @@ pub struct Installed {
 pub struct Store {
     pub catalogs: Vec<Catalog>,
     pub installed: BTreeMap<String, Installed>,
+    /// By id: the release that was first seen, as `version@commit`, and when.
+    pub seen: BTreeMap<String, (String, u64)>,
 }
 
 /// The files of a plugin that were read and wait for the consent of the user.
@@ -183,7 +206,11 @@ fn checked(index: Index, local: bool) -> Result<Index, String> {
             && ids.insert(&entry.id)
             && allowed(&source.url, local)
             && allowed_ref(&source.git_ref)
-            && source.path.as_deref().is_none_or(inside);
+            && source.path.as_deref().is_none_or(inside)
+            && entry.releases.iter().all(|release| {
+                let mut images = release.images.iter().flat_map(images::Images::all);
+                release.well_formed() && images.all(|(_, image)| inside(&image.path))
+            });
         if !good {
             return Err(trf(
                 "The catalog has a plugin that cannot be used: {}",
@@ -304,10 +331,12 @@ impl Market {
         }
         let bytes = git(&repository, &["cat-file", "blob", &object])?;
         let index = serde_json::from_slice(&bytes).map_err(|error| format!("{INDEX}: {error}"))?;
+        let index = checked(index, source.url.starts_with("file://"))?;
+        self.read_pictures(&repository, &commit, &index)?;
         Ok(Catalog {
             source: source.clone(),
             commit,
-            index: checked(index, source.url.starts_with("file://"))?,
+            index,
             latest: BTreeMap::new(),
         })
     }
@@ -330,6 +359,84 @@ impl Market {
         Ok(found.unwrap_or(&source.git_ref).to_owned())
     }
 
+    fn pictures(&self) -> PathBuf {
+        self.config.join("plugin-images")
+    }
+
+    /// The file of a picture of a catalog that was read and fits.
+    pub fn picture(&self, image: &Image) -> Option<PathBuf> {
+        let formats = ["png", "jpg", "webp"].into_iter();
+        let files = formats.map(|ext| self.pictures().join(format!("{}.{ext}", image.sha256)));
+        { files }.find(|file| file.is_file())
+    }
+
+    /// Keep the pictures that the catalog names: files of its repository at the commit that was read, whose bytes
+    /// are those it vouches for.
+    fn read_pictures(&self, repository: &Path, commit: &str, index: &Index) -> Result<(), String> {
+        for entry in &index.plugins {
+            let Some(images) = entry.release().and_then(|release| release.images.as_ref()) else {
+                continue;
+            };
+            let mut total = 0;
+            for (slot, image) in images.all() {
+                let object = format!("{commit}:{}", image.path);
+                let Ok(size) = git(repository, &["cat-file", "-s", &object]) else {
+                    continue;
+                };
+                let size = line(&size).parse().unwrap_or(u64::MAX);
+                if size > slot.limit() || total + size > images::TOTAL {
+                    continue;
+                }
+                total += size;
+                if self.picture(image).is_none() {
+                    self.keep_picture(repository, &object, slot, image)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn keep_picture(
+        &self,
+        repository: &Path,
+        object: &str,
+        slot: Slot,
+        image: &Image,
+    ) -> Result<(), String> {
+        let bytes = git(repository, &["cat-file", "blob", object])?;
+        let Some(format) = images::fits(slot, &bytes) else {
+            return Ok(());
+        };
+        if release::sha256(&bytes) != image.sha256 {
+            return Ok(());
+        }
+        fs::create_dir_all(self.pictures()).map_err(said)?;
+        let name = format!("{}.{}", image.sha256, format.extension());
+        fs::write(self.pictures().join(name), bytes).map_err(said)
+    }
+
+    /// Remove the pictures that no catalog names any more.
+    fn drop_pictures(&self, store: &Store) {
+        let entries = store.catalogs.iter().flat_map(|c| &c.index.plugins);
+        let images = entries
+            .flat_map(|entry| &entry.releases)
+            .filter_map(|release| release.images.as_ref());
+        let named: std::collections::BTreeSet<&str> = images
+            .flat_map(|images| images.all().map(|(_, image)| image.sha256.as_str()))
+            .collect();
+        for file in fs::read_dir(self.pictures())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = file.file_name();
+            let name = name.to_string_lossy();
+            if !named.contains(name.split('.').next().unwrap_or_default()) {
+                let _ = fs::remove_file(file.path());
+            }
+        }
+    }
+
     /// Read a catalog again, or for the first time, and look for newer versions of what was installed from it.
     pub fn refresh(&self, source: &Source) -> Result<(), String> {
         let mut store = self.load()?;
@@ -341,7 +448,10 @@ impl Market {
         for entry in &catalog.index.plugins {
             let installed = store.installed.get(&entry.id);
             if installed.is_some_and(|i| i.catalog == source.url) {
-                let latest = self.latest(&entry.source)?;
+                let latest = match entry.release() {
+                    Some(release) => release.commit.clone(),
+                    None => self.latest(&entry.source)?,
+                };
                 catalog.latest.insert(entry.id.clone(), latest);
             }
         }
@@ -349,14 +459,18 @@ impl Market {
             Some(at) => store.catalogs[at] = catalog,
             None => store.catalogs.push(catalog),
         }
-        self.save(&store)
+        self.save(&store)?;
+        self.drop_pictures(&store);
+        Ok(())
     }
 
     /// Forget a catalog. What was installed from it stays, and is not updated.
     pub fn remove_catalog(&self, source: &Source) -> Result<(), String> {
         let mut store = self.load()?;
         store.catalogs.retain(|catalog| catalog.source != *source);
-        self.save(&store)
+        self.save(&store)?;
+        self.drop_pictures(&store);
+        Ok(())
     }
 
     /// Write the files of `commit` under `path` into `into`, which holds nothing else.
@@ -421,14 +535,38 @@ impl Market {
                 &[&entry.id],
             ));
         }
+        let release = entry.release();
+        if let Some(minimum) = release
+            .filter(|r| !r.fits(HOST))
+            .and_then(|r| r.minimum.as_ref())
+        {
+            return Err(trf("Needs orcxide {}", &[minimum]));
+        }
+        let wanted = release.map_or(source.git_ref.as_str(), |release| &release.commit);
         let scratch = self.scratch()?;
-        let (repository, commit) = Self::fetch(&scratch, &source.url, &source.git_ref)?;
+        let (repository, commit) = Self::fetch(&scratch, &source.url, wanted)?;
+        if release.is_some_and(|release| release.commit != commit) {
+            return Err(
+                tr("The plugin source no longer matches the catalog release commit.").to_owned(),
+            );
+        }
         let files = scratch.0.join("files");
         fs::create_dir_all(&files).map_err(said)?;
         Self::write_files(&repository, &commit, source.path.as_deref(), &files)?;
         let text = fs::read_to_string(files.join("plugin.toml"))
             .map_err(|_| trf("{} not found", &["plugin.toml"]))?;
-        let manifest = toml::from_str(&text).map_err(|error| format!("plugin.toml: {error}"))?;
+        let manifest: Manifest =
+            toml::from_str(&text).map_err(|error| format!("plugin.toml: {error}"))?;
+        if let Some(release) = release {
+            if content_hash(&files)? != release.content_hash {
+                return Err(tr("The plugin bytes do not match the catalog release.").to_owned());
+            }
+            if manifest.version != release.version {
+                return Err(
+                    tr("The manifest version does not match the catalog release.").to_owned(),
+                );
+            }
+        }
         Ok(Staged {
             id: entry.id.clone(),
             catalog: catalog.to_owned(),
@@ -446,7 +584,7 @@ impl Market {
         let kept = self.load().is_ok_and(|store| {
             let installed = store.installed.get(&staged.id);
             installed.is_some_and(|installed| installed.catalog == staged.catalog)
-        });
+        }) && !self.moved(staged);
         let agreed = crate::plugins::list(&self.plugins()).0;
         let previous = agreed
             .into_iter()
@@ -462,6 +600,14 @@ impl Market {
         runs(&staged.manifest)
             .iter()
             .any(|run| !before.contains(run))
+    }
+
+    /// Whether what was staged comes from another repository than what is installed.
+    fn moved(&self, staged: &Staged) -> bool {
+        self.load().is_ok_and(|store| {
+            let installed = store.installed.get(&staged.id);
+            installed.is_some_and(|i| !i.url.is_empty() && i.url != staged.source.url)
+        })
     }
 
     /// Put what was staged in place and enable it: called once the user agreed to what `plugin.toml` says.
@@ -484,6 +630,7 @@ impl Market {
             Installed {
                 catalog: staged.catalog.clone(),
                 commit: staged.commit.clone(),
+                url: staged.source.url.clone(),
             },
         );
         for catalog in &mut store.catalogs {
@@ -503,6 +650,7 @@ impl Market {
         if !qualified(id) || store.installed.remove(id).is_none() {
             return Err(trf("{} was not installed from a catalog.", &[id]));
         }
+        store.seen.remove(id);
         agree(&self.plugins(), id, None)?;
         match fs::remove_dir_all(self.plugins().join(id)) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(said(error)),
@@ -511,6 +659,10 @@ impl Market {
         self.save(&store)
     }
 }
+
+pub mod update;
+
+pub use update::{Held, Reason, Updates};
 
 #[cfg(test)]
 pub mod tests {
@@ -532,7 +684,11 @@ pub mod tests {
         assert!(done.status.success(), "{arguments:?}");
     }
 
-    fn commit(directory: &Path, files: &[(&str, &str)]) {
+    pub fn head(directory: &Path) -> String {
+        line(&git(directory, &["rev-parse", "HEAD"]).expect("head"))
+    }
+
+    pub fn commit(directory: &Path, files: &[(&str, &str)]) {
         fs::create_dir_all(directory).expect("directory");
         if !directory.join(".git").exists() {
             run(directory, &["init", "--quiet", "-b", "main"]);
@@ -544,7 +700,7 @@ pub mod tests {
         run(directory, &["commit", "--quiet", "-m", "c"]);
     }
 
-    fn url(directory: &Path) -> String {
+    pub fn url(directory: &Path) -> String {
         format!("file://{}", directory.display())
     }
 

@@ -5676,5 +5676,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "Сведения о папках не сохраняются с прошлыми сканированиями. Обновите данные для просмотра этого рабочего пространства.",
   "No access": "Нет доступа",
   "detached": "отсоединено",
-  "folder": "папка"
+  "folder": "папка",
+  "Update plugins automatically": "Обновлять плагины автоматически",
+  "Asks again only for new access": "Повторно спрашивает только о новом доступе",
+  "Update needs review": "Обновление требует проверки",
+  "{} updated to {}": "{} обновлён до {}",
+  "{} plugins updated": "Обновлено плагинов: {}",
+  "Needs orcxide {}": "Требуется orcxide {}",
+  "Asks for more access": "Запрашивает больше доступа",
+  "Its repository moved": "Репозиторий переместился",
+  "Update needs review: {}": "Обновление требует проверки: {}",
+  "The plugin source no longer matches the catalog release commit.": "Источник плагина больше не соответствует коммиту выпуска в каталоге.",
+  "The plugin bytes do not match the catalog release.": "Файлы плагина не соответствуют выпуску в каталоге.",
+  "The manifest version does not match the catalog release.": "Версия в манифесте не соответствует выпуску в каталоге."
 }

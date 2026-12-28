@@ -9988,6 +9988,16 @@ fn a_plugin_of_a_catalog_is_installed_after_a_yes(cx: &mut TestAppContext) {
     assert!(!installed.exists());
     click(cx, "plugin-confirm");
     assert!(installed.join("plugin.toml").exists());
+    // What there is to see of a plugin, with nothing to agree to.
+    click(cx, "plugin-details-t.say");
+    assert!(cx.debug_bounds("plugin-cancel").is_none());
+    click(cx, "plugin-confirm");
+    // Updates that ask for nothing install unasked until that is turned off.
+    let policy = || std::fs::read_to_string(root.join("config/config.toml")).unwrap_or_default();
+    click(cx, "plugin-auto");
+    assert!(policy().contains("plugin_update_policy = \"manual\""));
+    click(cx, "plugin-auto");
+    assert!(policy().contains("plugin_update_policy = \"auto\""));
     // Removing asks first.
     click(cx, "plugin-remove-t.say");
     assert!(installed.exists());

@@ -5397,5 +5397,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "過去的掃描記錄不含資料夾詳細資訊。請重新整理以查看此工作區。",
   "No access": "無存取權限",
   "detached": "分離狀態",
-  "folder": "資料夾"
+  "folder": "資料夾",
+  "Update plugins automatically": "自動更新外掛",
+  "Asks again only for new access": "只有在需要新的存取權限時才會再次詢問",
+  "Update needs review": "更新需要審查",
+  "{} updated to {}": "{} 已更新至 {}",
+  "{} plugins updated": "已更新 {} 個外掛",
+  "Needs orcxide {}": "需要 orcxide {}",
+  "Asks for more access": "要求更多存取權限",
+  "Its repository moved": "其儲存庫已移動",
+  "Update needs review: {}": "更新需要審查：{}",
+  "The plugin source no longer matches the catalog release commit.": "外掛程式來源已不符合目錄版本的提交。",
+  "The plugin bytes do not match the catalog release.": "外掛程式內容與目錄版本不符。",
+  "The manifest version does not match the catalog release.": "資訊清單版本與目錄版本不符。"
 }

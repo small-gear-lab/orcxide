@@ -5397,5 +5397,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "历史扫描不会保存文件夹详情，请刷新以查看此工作区",
   "No access": "无访问权限",
   "detached": "分离状态",
-  "folder": "文件夹"
+  "folder": "文件夹",
+  "Update plugins automatically": "自动更新插件",
+  "Asks again only for new access": "仅在需要新访问权限时再次询问",
+  "Update needs review": "更新需要审查",
+  "{} updated to {}": "{} 已更新到 {}",
+  "{} plugins updated": "已更新 {} 个插件",
+  "Needs orcxide {}": "需要 orcxide {}",
+  "Asks for more access": "要求更多访问权限",
+  "Its repository moved": "其仓库已移动",
+  "Update needs review: {}": "更新需要审核：{}",
+  "The plugin source no longer matches the catalog release commit.": "插件来源已与目录版本的提交不一致。",
+  "The plugin bytes do not match the catalog release.": "插件内容与目录版本不一致。",
+  "The manifest version does not match the catalog release.": "清单版本与目录版本不一致。"
 }

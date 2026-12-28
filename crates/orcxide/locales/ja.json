@@ -5396,5 +5396,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "フォルダーの詳細は過去のスキャンとともに保存されません。このワークスペースを調べるには更新してください。",
   "No access": "アクセス不可",
   "detached": "分離状態",
-  "folder": "フォルダー"
+  "folder": "フォルダー",
+  "Update plugins automatically": "プラグインを自動更新",
+  "Asks again only for new access": "新しいアクセスがあるときだけ確認します",
+  "Update needs review": "アップデートのレビューが必要",
+  "{} updated to {}": "{} を {} にアップデートしました",
+  "{} plugins updated": "{} 件のプラグインをアップデートしました",
+  "Needs orcxide {}": "orcxide {} が必要",
+  "Asks for more access": "より多くのアクセスを求めています",
+  "Its repository moved": "リポジトリが移動しました",
+  "Update needs review: {}": "更新の確認が必要です: {}",
+  "The plugin source no longer matches the catalog release commit.": "プラグインのソースがカタログのリリースのコミットと一致しなくなりました。",
+  "The plugin bytes do not match the catalog release.": "プラグインの内容がカタログのリリースと一致しません。",
+  "The manifest version does not match the catalog release.": "マニフェストのバージョンがカタログのリリースと一致しません。"
 }

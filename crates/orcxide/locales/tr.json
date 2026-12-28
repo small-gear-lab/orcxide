@@ -5423,5 +5423,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "Klasör ayrıntıları geçmiş taramalarla birlikte kaydedilmez. Bu çalışma alanını incelemek için yenileyin.",
   "No access": "Erişim yok",
   "detached": "ayrık",
-  "folder": "klasör"
+  "folder": "klasör",
+  "Update plugins automatically": "Eklentileri otomatik güncelle",
+  "Asks again only for new access": "Yalnızca yeni erişim için yeniden sorar",
+  "Update needs review": "Güncellemenin incelenmesi gerekiyor",
+  "{} updated to {}": "{}, {} sürümüne güncellendi",
+  "{} plugins updated": "{} eklenti güncellendi",
+  "Needs orcxide {}": "orcxide {} gerekli",
+  "Asks for more access": "Daha fazla erişim istiyor",
+  "Its repository moved": "Deposu taşındı",
+  "Update needs review: {}": "Güncellemenin incelenmesi gerekiyor: {}",
+  "The plugin source no longer matches the catalog release commit.": "Eklentinin kaynağı artık katalog sürümünün commit’iyle eşleşmiyor.",
+  "The plugin bytes do not match the catalog release.": "Eklenti dosyaları katalog sürümüyle eşleşmiyor.",
+  "The manifest version does not match the catalog release.": "Bildirim sürümü katalog sürümüyle eşleşmiyor."
 }

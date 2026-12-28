@@ -5501,5 +5501,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "Los escaneos anteriores no incluyen los detalles de la carpeta. Actualiza para inspeccionar este espacio de trabajo.",
   "No access": "Sin acceso",
   "detached": "desacoplado",
-  "folder": "carpeta"
+  "folder": "carpeta",
+  "Update plugins automatically": "Actualizar plugins automáticamente",
+  "Asks again only for new access": "Solo vuelve a preguntar por accesos nuevos",
+  "Update needs review": "La actualización requiere revisión",
+  "{} updated to {}": "{} se actualizó a {}",
+  "{} plugins updated": "{} plugins actualizados",
+  "Needs orcxide {}": "Requiere orcxide {}",
+  "Asks for more access": "Pide más acceso",
+  "Its repository moved": "Su repositorio se ha movido",
+  "Update needs review: {}": "La actualización requiere revisión: {}",
+  "The plugin source no longer matches the catalog release commit.": "El origen del complemento ya no coincide con el commit de la versión del catálogo.",
+  "The plugin bytes do not match the catalog release.": "Los archivos del complemento no coinciden con la versión del catálogo.",
+  "The manifest version does not match the catalog release.": "La versión del manifiesto no coincide con la versión del catálogo."
 }

@@ -5497,5 +5497,17 @@
   "Folder details are not saved with past scans. Refresh to inspect this workspace.": "Os detalhes das pastas não são salvos nas verificações anteriores. Atualize para inspecionar este espaço de trabalho.",
   "No access": "Sem acesso",
   "detached": "desanexado",
-  "folder": "pasta"
+  "folder": "pasta",
+  "Update plugins automatically": "Atualizar plugins automaticamente",
+  "Asks again only for new access": "Só pergunta de novo por novo acesso",
+  "Update needs review": "Atualização precisa de revisão",
+  "{} updated to {}": "{} atualizado para {}",
+  "{} plugins updated": "{} plugins atualizados",
+  "Needs orcxide {}": "Requer orcxide {}",
+  "Asks for more access": "Pede mais acesso",
+  "Its repository moved": "O repositório mudou",
+  "Update needs review: {}": "A atualização precisa de revisão: {}",
+  "The plugin source no longer matches the catalog release commit.": "A origem do plugin não corresponde mais ao commit da versão do catálogo.",
+  "The plugin bytes do not match the catalog release.": "Os arquivos do plugin não correspondem à versão do catálogo.",
+  "The manifest version does not match the catalog release.": "A versão do manifesto não corresponde à versão do catálogo."
 }

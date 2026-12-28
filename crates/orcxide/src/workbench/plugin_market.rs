@@ -1,10 +1,15 @@
 // Ported from Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/plugins/dialogs/PluginMarketplaceSourceDialog.tsx, PluginRemoveDialog.tsx,
-//   PluginInstallTrustDialog.tsx, src/renderer/src/components/plugins/review/PluginInstallConsent.tsx
+//   PluginInstallTrustDialog.tsx, src/renderer/src/components/plugins/review/PluginInstallConsent.tsx,
+//   list/PluginSettingsMenu.tsx, page/PluginPageHero.tsx, src/renderer/src/store/plugins/updates/
+//   plugin-auto-updates.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The catalogs of plugins in the settings: their sources, their plugins, and the questions before a plugin is
 //! installed or anything is removed.
+
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::i18n::{tr, trf};
 
@@ -15,14 +20,21 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::dialog::button;
-use crate::marketplace::{Catalog, Entry, Market, Source, Staged, Store};
-use crate::plugins::{Plugin, list};
+use crate::config::Config;
+use crate::marketplace::images::{Slot, of_package};
+use crate::marketplace::release::{INTERVAL, STARTUP};
+use crate::marketplace::{
+    Catalog, Entry, HOST, Held, Market, Reason, Source, Staged, Store, Updates,
+};
+use crate::plugins::{Mode, Plugin, list};
 
 /// What waits for a yes.
 enum Asked {
     Install(Box<Staged>),
     RemovePlugin(String),
     RemoveCatalog(Source),
+    /// Nothing to agree to: the pictures and words of a plugin.
+    Details(String),
 }
 
 #[derive(Default)]
@@ -35,6 +47,13 @@ pub(super) struct PluginMarket {
     busy: bool,
     error: Option<String>,
     asked: Option<Asked>,
+    /// Whether updates that ask for nothing install on their own.
+    auto: bool,
+    /// The updates that the last look left for the user, and those that were told about.
+    held: Vec<Held>,
+    told: Vec<String>,
+    /// The looks for updates, at the start and then on a clock.
+    updater: Option<Task<()>>,
 }
 
 fn row(id: impl Into<ElementId>) -> Stateful<Div> {
@@ -89,8 +108,95 @@ impl Workbench {
             input
         });
         self.plugin_market.fields = Some((url, git_ref));
+        self.plugin_market.auto = self.plugins_update_unasked();
         self.plugin_market.error = None;
         self.read_plugin_market();
+    }
+
+    fn plugins_update_unasked(&self) -> bool {
+        self.settings_files().is_some_and(|files| {
+            let config = Config::load_from(Some(&files.user), &files.managed);
+            config.is_ok_and(|config| config.updates_plugins_unasked())
+        })
+    }
+
+    /// Look for updates of plugins a while after the start, and then on a clock, as Orca does.
+    pub fn start_plugin_updates(&mut self, cx: &Context<Self>) {
+        self.plugin_market.updater = Some(cx.spawn(async move |this, cx| {
+            let mut wait = STARTUP;
+            loop {
+                cx.background_executor().timer(wait).await;
+                wait = INTERVAL;
+                let Ok(look) = this.update(cx, |this, cx| this.update_plugins(cx)) else {
+                    return;
+                };
+                look.await;
+            }
+        }));
+    }
+
+    /// Install the updates that ask for nothing new, if that is wanted, and say what was done.
+    pub(super) fn update_plugins(&self, cx: &Context<Self>) -> Task<()> {
+        let (Some(market), Some(files)) = (self.market(), self.settings_files()) else {
+            return Task::ready(());
+        };
+        if !self.plugins_update_unasked() || self.plugin_market.busy {
+            return Task::ready(());
+        }
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.map_or(0, |now| now.as_secs());
+        let looked = cx.background_spawn(async move {
+            // Read at each install, so that turning it off stops a look that is under way.
+            let wanted = || {
+                let config = Config::load_from(Some(&files.user), &files.managed);
+                config.is_ok_and(|config| config.updates_plugins_unasked())
+            };
+            market.auto_update(now, &wanted)
+        });
+        cx.spawn(async move |this, cx| match looked.await {
+            Ok(done) => {
+                let _ = this.update(cx, |this, cx| this.take_plugin_updates(done, cx));
+            }
+            Err(error) => eprintln!("orcxide: plugin updates: {error}"),
+        })
+    }
+
+    fn take_plugin_updates(&mut self, done: Updates, cx: &mut Context<Self>) {
+        if self.plugin_market.fields.is_some() {
+            self.read_plugin_market();
+        }
+        // One notification at most for a look, however many it updated.
+        match done.updated.as_slice() {
+            [] => {}
+            [one] => self.say_on_desktop(trf("{} updated to {}", &[&one.id, &one.version]), cx),
+            all => self.say_on_desktop(trf("{} plugins updated", &[&all.len().to_string()]), cx),
+        }
+        // Each held version is told once.
+        let told = &mut self.plugin_market.told;
+        let fresh: Vec<String> = done
+            .held
+            .iter()
+            .map(|held| format!("{}@{}", held.id, held.version))
+            .filter(|held| !told.contains(held))
+            .collect();
+        told.extend(fresh.iter().cloned());
+        if !fresh.is_empty() {
+            let said = trf("Update needs review: {}", &[&fresh.join(", ")]);
+            self.say_on_desktop(said, cx);
+        }
+        self.plugin_market.held = done.held;
+        cx.notify();
+    }
+
+    fn say_on_desktop(&self, said: String, cx: &Context<Self>) {
+        let program = self.programs.notify.clone();
+        cx.background_spawn(async move {
+            let shown = super::attention::notify(&program, "orcxide", &said, true, |_| {});
+            if let Err(error) = shown {
+                eprintln!("orcxide: {said}: {error}");
+            }
+        })
+        .detach();
     }
 
     fn read_plugin_market(&mut self) {
@@ -222,6 +328,7 @@ impl Workbench {
                 Asked::Install(staged) => market.install(&staged),
                 Asked::RemovePlugin(id) => market.remove(&id),
                 Asked::RemoveCatalog(source) => market.remove_catalog(&source),
+                Asked::Details(_) => Ok(()),
             },
             |_, (), _, _| {},
         );
@@ -232,6 +339,7 @@ impl Workbench {
         let asked = self.plugin_market.asked.as_ref()?;
         let muted = cx.theme().muted_foreground;
         let (title, said, confirm) = match asked {
+            Asked::Details(id) => (id.clone(), self.plugin_details(id, cx), "Close"),
             Asked::Install(staged) => {
                 let update = self.plugin_market.store.installed.contains_key(&staged.id);
                 let (title, confirm) = if update {
@@ -278,9 +386,13 @@ impl Workbench {
                     .flex()
                     .justify_end()
                     .gap_2()
-                    .child(act("plugin-cancel".into(), "Cancel", false, cx).on_click(
-                        cx.listener(|this, _, window, cx| this.drop_plugin_question(window, cx)),
-                    ))
+                    .when(!matches!(asked, Asked::Details(_)), |row| {
+                        row.child(act("plugin-cancel".into(), "Cancel", false, cx).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.drop_plugin_question(window, cx);
+                            }),
+                        ))
+                    })
                     .child(act("plugin-confirm".into(), confirm, true, cx).on_click(
                         cx.listener(|this, _, window, cx| this.do_what_was_asked(window, cx)),
                     )),
@@ -328,6 +440,139 @@ impl Workbench {
             )
     }
 
+    fn entry_of(&self, id: &str) -> Option<&Entry> {
+        let catalogs = self.plugin_market.store.catalogs.iter();
+        catalogs
+            .flat_map(|catalog| &catalog.index.plugins)
+            .find(|entry| entry.id == id)
+    }
+
+    /// The icon that the catalog of `entry` gives it.
+    fn icon_of(&self, entry: &Entry) -> Option<PathBuf> {
+        let images = entry.release()?.images.as_ref()?;
+        self.market()?.picture(images.icon.as_ref()?)
+    }
+
+    /// The cover and the screenshots of a plugin with what each shows: those of the catalog, else those of the
+    /// installed files.
+    fn pictures_of(&self, id: &str, dark: bool) -> Vec<(PathBuf, String)> {
+        let Some(market) = self.market() else {
+            return Vec::new();
+        };
+        let listed = self.entry_of(id).and_then(Entry::release);
+        if let Some(images) = listed.and_then(|release| release.images.as_ref()) {
+            let all = images.all().filter(|(slot, _)| *slot != Slot::Icon);
+            return all
+                .filter_map(|(_, image)| Some((market.picture(image)?, image.alt.clone())))
+                .collect();
+        }
+        let found = self.plugin_market.plugins.iter().find(|p| p.name == id);
+        let Some(plugin) = found else {
+            return Vec::new();
+        };
+        let directory = market.plugins().join(id);
+        let cover = plugin
+            .manifest
+            .cover
+            .iter()
+            .map(|image| (Slot::Cover, image));
+        let shots = plugin.manifest.screenshots.iter();
+        let shots = shots.take(crate::marketplace::images::SCREENSHOTS);
+        cover
+            .chain(shots.map(|image| (Slot::Screenshot, image)))
+            // One that names a theme is shown only with it.
+            .filter(|(_, image)| {
+                image
+                    .theme
+                    .is_none_or(|theme| (theme == Mode::Dark) == dark)
+            })
+            .filter_map(|(slot, image)| {
+                let said = image.caption.clone().unwrap_or_else(|| image.alt.clone());
+                Some((of_package(&directory, image, slot)?, said))
+            })
+            .collect()
+    }
+
+    fn plugin_details(&self, id: &str, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let entry = self.entry_of(id);
+        let installed = self.plugin_market.plugins.iter().find(|p| p.name == id);
+        let said = entry.map(|entry| entry.description.clone());
+        let said = said.or_else(|| installed.map(|p| p.manifest.description.clone()));
+        let pictures = self.pictures_of(id, cx.theme().is_dark());
+        let shown = pictures.into_iter().enumerate().map(|(at, (file, said))| {
+            div()
+                .debug_selector(move || format!("plugin-picture-{at}"))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(img(file).w_full().h(px(270.)).flex_none().rounded_md())
+                .child(div().text_xs().text_color(muted).child(said))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .children(said.map(|said| div().child(said)))
+            .child(
+                div()
+                    .id("plugin-pictures")
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .max_h(px(420.))
+                    .overflow_y_scroll()
+                    .children(shown),
+            )
+    }
+
+    /// The name and the words of a plugin, which open what there is to see of it.
+    fn plugin_name(
+        id: &str,
+        said: String,
+        icon: Option<PathBuf>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let name = id.to_owned();
+        let selector = format!("plugin-details-{id}");
+        div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .children(icon.map(|icon| img(icon).size_8().flex_none().rounded_md()))
+            .child(about(id.to_owned(), said, cx))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.ask_about_plugin(Asked::Details(name.clone()), window, cx);
+            }))
+    }
+
+    fn set_auto_updates(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let policy = if on { "auto" } else { "manual" };
+        self.write_setting("plugin_update_policy", Some(policy.into()), window, cx);
+        self.plugin_market.auto = self.plugins_update_unasked();
+    }
+
+    fn auto_row(&self, cx: &Context<Self>) -> Stateful<Div> {
+        let on = self.plugin_market.auto;
+        row("plugin-auto")
+            .debug_selector(|| "plugin-auto".to_owned())
+            .cursor_pointer()
+            .child(about(
+                tr("Update plugins automatically").to_owned(),
+                tr("Asks again only for new access").to_owned(),
+                cx,
+            ))
+            .child(super::settings::switch(on, cx))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.set_auto_updates(!on, window, cx);
+            }))
+    }
+
     fn installed_rows(&self, sought: &str, cx: &Context<Self>) -> Vec<AnyElement> {
         let store = &self.plugin_market.store;
         self.plugin_market
@@ -341,7 +586,19 @@ impl Workbench {
                 } else {
                     "not enabled"
                 };
-                let said = format!("{} · {}", plugin.manifest.description, tr(state));
+                let mut said = format!("{} · {}", plugin.manifest.description, tr(state));
+                if !plugin.manifest.version.is_empty() {
+                    said = format!("{said} · {}", plugin.manifest.version);
+                }
+                let held = self.plugin_market.held.iter().find(|held| held.id == name);
+                if let Some(held) = held {
+                    let why = match held.reason {
+                        Reason::Access => "Asks for more access",
+                        Reason::Repository => "Its repository moved",
+                    };
+                    said = format!("{said} · {} ({})", tr("Update needs review"), tr(why));
+                }
+                let icon = self.entry_of(&name).and_then(|entry| self.icon_of(entry));
                 let remove = store.installed.contains_key(&name).then(|| {
                     let id = name.clone();
                     act(format!("plugin-remove-{name}"), "Remove", false, cx).on_click(cx.listener(
@@ -351,7 +608,7 @@ impl Workbench {
                     ))
                 });
                 row(SharedString::from(format!("plugin-{name}")))
-                    .child(about(name, said, cx))
+                    .child(Self::plugin_name(&name, said, icon, cx))
                     .children(remove)
                     .into_any_element()
             })
@@ -375,6 +632,14 @@ impl Workbench {
         if !entry.categories.is_empty() {
             said = format!("{said} · {}", entry.categories.join(", "));
         }
+        let release = entry.release();
+        if let Some(release) = release {
+            said = format!("{said} · {}", release.version);
+        }
+        // A release for a newer orcxide is listed, and cannot be installed.
+        let newer = release.filter(|release| !release.fits(HOST));
+        let needs = newer.and_then(|release| release.minimum.clone());
+        let label = label.filter(|_| needs.is_none());
         let control = match label {
             Some((selector, label)) => {
                 let (url, entry) = (catalog.source.url.clone(), entry.clone());
@@ -386,11 +651,15 @@ impl Workbench {
             }
             None => div()
                 .text_color(cx.theme().muted_foreground)
-                .child(tr("Installed"))
+                .child(needs.map_or_else(
+                    || tr("Installed").to_owned(),
+                    |minimum| trf("Needs orcxide {}", &[&minimum]),
+                ))
                 .into_any_element(),
         };
+        let icon = self.icon_of(entry);
         row(SharedString::from(format!("entry-{id}")))
-            .child(about(id, said, cx))
+            .child(Self::plugin_name(&id, said, icon, cx))
             .child(control)
             .into_any_element()
     }
@@ -512,6 +781,7 @@ impl Workbench {
                         .clone()
                         .map(|error| div().text_color(cx.theme().danger).child(error)),
                 )
+                .child(card(vec![self.auto_row(cx).into_any_element()], cx))
                 .child(heading("Browse"))
                 .child(card(
                     if entries.is_empty() {

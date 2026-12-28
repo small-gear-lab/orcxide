@@ -9,11 +9,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Config;
 use crate::icon_theme::{self, IconTheme};
+use crate::marketplace::images::PackageImage;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Manifest {
     pub description: String,
+    /// What a release of a catalog names.
+    pub version: String,
+    /// Pictures that are shown for an installed plugin.
+    pub cover: Option<PackageImage>,
+    pub screenshots: Vec<PackageImage>,
     /// Each runs in a new terminal of the workspace.
     pub commands: Vec<Action>,
     /// Each shows what its command prints, as Markdown.

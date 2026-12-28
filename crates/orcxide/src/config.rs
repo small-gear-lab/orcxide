@@ -90,6 +90,8 @@ pub struct Config {
     pub editor_theme_dark: Option<String>,
     /// The pictures of files of an enabled plugin, as `plugin/title`.
     pub icon_theme: Option<String>,
+    /// How plugins of catalogs update: `auto`, which is also without this, or `manual`.
+    pub plugin_update_policy: Option<String>,
     pub files: FilesConfig,
     pub chat: ChatConfig,
 }
@@ -1933,6 +1935,12 @@ impl Config {
     pub fn load() -> Result<Self, String> {
         let user = Self::user_file();
         Self::load_from(user.as_deref(), Path::new(MANAGED))
+    }
+
+    /// Whether updates that ask for nothing new install on their own, as in Orca unless it is turned off. A value
+    /// that is not known is taken as the stricter one.
+    pub fn updates_plugins_unasked(&self) -> bool {
+        matches!(self.plugin_update_policy.as_deref(), None | Some("auto"))
     }
 
     /// Where the settings of the user are.

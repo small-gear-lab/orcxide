@@ -614,6 +614,7 @@ fn apply(
         user,
         managed: config::MANAGED.into(),
     }));
+    workbench.start_plugin_updates(cx);
 }
 
 fn window_options() -> WindowOptions {

@@ -2006,8 +2006,20 @@ searched with the search of the settings, installed, updated and removed.
   from the same repository asks again only for new access, which here is a command or panel that is new or runs another
   line; what such a line runs may have changed.
 - Removing a plugin or a catalog asks first. A plugin that was put in the directory by hand is never replaced.
-- No catalog comes with orcxide: there is no official one. Not built from Orca: the list of blocked plugins (it is a
-  service of Orca's), automatic updates, pinned releases, images and team catalogs.
+- A plugin of an index may list `releases`, the newest first, as in Orca: `version` (that of `plugin.toml`),
+  `commit`, `contentHash`, and optionally `minimumOrcxide` and `images`. Exactly that commit is installed, and only
+  when the hash of its files, computed as Orca computes it, and its version are the listed ones. Without releases the
+  head of `ref` is installed, as before.
+- As in Orca, updates install on their own unless "Update plugins automatically" is turned off: 60 seconds after the
+  start and then every 6 hours, only for enabled plugins, only to a release that has been listed for 12 hours. One
+  that runs something new or comes from another repository waits and is marked. A notification of the desktop says
+  what happened, where Orca shows a toast: the window of orcxide has none.
+- Images have the formats, sizes and limits of Orca and are read from their headers before anything decodes them.
+  Those of a catalog are files of its repository, pinned by hash; an installed plugin without them shows the `cover`
+  and `screenshots` of its `plugin.toml`. They are shown in a dialog where Orca has a page for each plugin.
+- No catalog comes with orcxide: there is no official one, so no release skips the wait. Not built from Orca: the list
+  of blocked plugins (a service of Orca's) and team catalogs and required plugins (both come from the team settings of
+  Orca's cloud).
 
 ## Keeping the window in the tray (#423)
 
