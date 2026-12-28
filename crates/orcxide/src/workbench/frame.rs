@@ -25,7 +25,7 @@ use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
 
 /// A square button with an icon.
-fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
+pub(super) fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
     div()
         .id(id)
         .size_7()
@@ -141,7 +141,11 @@ impl Workbench {
                 cx,
             ))
             .child(div().flex_1())
-            // As on Orca's rail, while the list of workspaces is shown.
+            // As on Orca's rail, while the list of workspaces is in front: Reveal current, then the board.
+            .children(
+                self.reveal_current_in_front()
+                    .then(|| self.reveal_button(cx)),
+            )
             .children(
                 (self.prefs.board.available && !self.sidebar.hidden).then(|| self.board_entry(cx)),
             )
@@ -153,6 +157,23 @@ impl Workbench {
                 Box::new(ShowSettings),
                 cx,
             ))
+    }
+
+    /// Whether the list of workspaces is in front, which a page in the place of the panes takes from it.
+    const fn reveal_current_in_front(&self) -> bool {
+        !self.sidebar.hidden
+            && !matches!(
+                self.overlay,
+                Some(
+                    Overlay::Activity
+                        | Overlay::Tasks
+                        | Overlay::Automations
+                        | Overlay::Skills
+                        | Overlay::Settings
+                        | Overlay::Guide
+                        | Overlay::SetupGuide
+                )
+            )
     }
 
     /// The button that opens the workspace board and closes it.

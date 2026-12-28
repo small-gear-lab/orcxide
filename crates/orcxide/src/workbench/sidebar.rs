@@ -1624,7 +1624,6 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(tr("Projects")),
             )
-            .child(self.reveal_button(cx))
             .child(self.options_button(cx))
             .child(
                 small("cleanup-worktrees", IconName::BrushCleaning)

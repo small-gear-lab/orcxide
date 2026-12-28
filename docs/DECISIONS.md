@@ -703,10 +703,12 @@ thrown away, branches are deleted only when merged, and with a terminal or unsav
 again. Nothing is forced, and an archive script that was not accepted yet keeps its worktree and is reported: removing
 that one alone asks to accept it. There is no rectangle of selection.
 
-"Hide popped-out workspaces" is among the filters of the main window, and "Reveal current" stands beside them (#633). It
+"Hide popped-out workspaces" is among the filters of the main window. "Reveal current" is on the rail, above the board's
+button, while the list of workspaces is in front, as in Orca with its rail on (#633); a page such as Tasks or Settings
+takes it away with the list. It
 unfolds the group of the shown workspace and scrolls to it; filters that leave it out are cleared. For the home of a bot
 it only unfolds the section of the bots, without scrolling in it or lighting the row, and for a workspace of a hidden
-project it opens "Hidden projects" rather than showing the project unasked. Orca's button stands under the list and also
+project it opens "Hidden projects" rather than showing the project unasked. Orca's button also
 says why it is off in cases that do not arise here.
 
 ## Nested workspaces (#634)

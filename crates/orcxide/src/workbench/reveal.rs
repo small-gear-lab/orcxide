@@ -1,26 +1,33 @@
 // "Reveal current" and its words follow Orca (https://github.com/stablyai/orca), commit 2d3012bf3b93:
 //   src/renderer/src/components/sidebar/worktree-list/navigation/ScrollToCurrentWorkspaceToolbarButton.tsx
+//   src/renderer/src/components/app-rail/RevealCurrentRailButton.tsx and AppRail.tsx, commit ac959917bc5a
 //   src/renderer/src/components/sidebar/worktree-list/controls/sidebar-filter-actions.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The button that brings the workspace that is in front into view in the sidebar.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
+use super::frame::button as rail_button;
 use super::listing::lineage_key;
-use super::sidebar::small;
 use crate::i18n::tr;
 
 impl Workbench {
+    /// The button on the rail, above the board's. Off, with its reason, when there is nothing to show.
     pub(super) fn reveal_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let nothing = self.workspace().path.is_none();
-        small("reveal-current", IconName::Crosshair)
+        rail_button("rail-reveal-current", IconName::Crosshair)
             .debug_selector(|| "reveal-current".to_owned())
-            .when(nothing, |button| button.opacity(0.5).cursor_default())
+            .text_color(cx.theme().muted_foreground)
+            .when(nothing, |button| button.opacity(0.4).cursor_default())
+            .when(!nothing, |button| {
+                button.hover(|this| this.bg(cx.theme().sidebar_accent))
+            })
             .tooltip(move |window, cx| {
                 let said = if nothing {
                     format!("{}: {}", tr("Reveal current"), tr("Nothing is open"))

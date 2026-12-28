@@ -376,6 +376,14 @@ fn popped_out_workspaces_are_hidden_and_the_shown_one_is_revealed(cx: &mut TestA
     });
     cx.run_until_parked();
     assert!(!listed(cx).contains(&one));
+    // On the rail, not on the heading; a page in the place of the panes takes it away.
+    let button = cx.debug_bounds("reveal-current").unwrap();
+    assert!(button.right() <= cx.debug_bounds("projects-heading").unwrap().left());
+    cx.dispatch_action(super::super::ShowSettings);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("reveal-current").is_none());
+    cx.dispatch_action(super::super::ShowSettings);
+    cx.run_until_parked();
     click_selector("reveal-current", cx);
     cx.run_until_parked();
     assert!(listed(cx).contains(&one));
