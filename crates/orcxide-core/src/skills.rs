@@ -84,6 +84,7 @@ pub struct Skill {
 }
 
 /// The `name` and `description` that stand before the text of a `SKILL.md`.
+#[must_use]
 pub fn front_matter(text: &str) -> (Option<String>, String) {
     let mut name = None;
     let mut description = String::new();

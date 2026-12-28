@@ -5275,3 +5275,13 @@ narrower than 260 pixels.
   because the set changed. A Codex whose hooks are not trusted yet tells nothing of its subagents.
 - Not built: the subagents of the other agents (Droid, DeepSeek Harness, Muse, Pi, OpenCode and the agents over ACP),
   which Orca each follows in its own way; a waiting state of a child; and what a subagent says.
+
+## Pictures, skills and file names in the chat of an agent on a host (#556)
+
+- The pictures a conversation names are files of the host: each is fetched once over `ssh`, only when it has the
+  extension of a picture, up to 20 MiB, into a directory beside the status that only the user can read, and removed with
+  the pane. No file of this machine is shown for a path of the host.
+- `@` offers the files of the workspace on the host (`git ls-files`, or `find` where there is no checkout), and `/` and
+  `$` the skills that the host has for the user and the workspace. Both are asked for when first typed; a host that does
+  not answer offers none.
+- Not built: the custom commands of a host, and links to files of the host in messages.

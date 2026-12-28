@@ -1,16 +1,19 @@
 //! The chat of an agent on an SSH host. Its conversation is a file of the host, whose path its hooks say through the
 //! terminal; what is new in it is fetched into a file of this machine, which is then read as that of a local agent.
 
+use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, OpenOptions};
+use std::hash::{Hash as _, Hasher as _};
 use std::io::{self, Write as _};
-use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::{AppContext as _, Context, Window};
-use orcxide_core::pasted_path;
+use orcxide_core::{Message, Picture, Reader, Skill, front_matter, pasted_path};
 
 use super::super::Workbench;
+use super::rows::{self, Drawn, Ready};
 use crate::remotes::{Reach, quoted};
 use crate::terminal_view::HostFiles;
 
@@ -19,6 +22,124 @@ const MOST: u64 = 8 * 1024 * 1024;
 
 /// Say how long the file is and from where it is given, then give that: all that is new, or the end of a long one.
 const FETCH: &str = r#"f=$1; h=$2; c=$3; s=$(wc -c < "$f") || exit 1; s=$((s)); [ "$s" -ge "$h" ] || h=0; from=$h; if [ "$h" -eq 0 ] && [ "$s" -gt "$c" ]; then from=$((s - c)); fi; echo "$s $from"; tail -c "+$((from + 1))" "$f" | head -c "$((s - from))""#;
+
+/// The largest picture of a conversation that is fetched, in bytes.
+const LARGEST_PICTURE: u64 = 20 * 1024 * 1024;
+
+/// The files of the workspace `$1`, without what git ignores; all of them where it is no checkout.
+const FILES: &str = r#"cd -- "$1" && { git ls-files -z --cached --others --exclude-standard 2>/dev/null || find . -type f -not -path './.git/*' -print0; } | head -c 4194304"#;
+
+/// The start of every `SKILL.md` of the user and of the workspace `$1`, each after a line with its reader and the name
+/// of its directory.
+const SKILLS: &str = r#"each() { for f in "$2"/*/SKILL.md; do [ -f "$f" ] || continue; d=${f%/SKILL.md}; printf '\036%s\t%s\n' "$1" "${d##*/}"; head -c 4096 "$f"; printf '\n'; done; }; each claude "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"; each codex "${CODEX_HOME:-$HOME/.codex}/skills"; each shared "$HOME/.agents/skills"; if [ -n "$1" ] && [ "$1" != "$HOME" ]; then each claude "$1/.claude/skills"; each codex "$1/.codex/skills"; each shared "$1/.agents/skills"; fi"#;
+
+/// The files of a directory of a host, for `@`; none when the host does not answer.
+pub(in crate::workbench) fn files_there(files: &HostFiles) -> Vec<String> {
+    let Some(directory) = files.directory.as_deref().and_then(Path::to_str) else {
+        return Vec::new();
+    };
+    let command = format!("sh -c {} sh {}", quoted(FILES), quoted(directory));
+    let given = files.reach.run(&files.ssh, &command).unwrap_or_default();
+    let mut found: Vec<String> = given
+        .split(|&b| b == 0)
+        .filter_map(|name| std::str::from_utf8(name).ok())
+        .map(|name| name.strip_prefix("./").unwrap_or(name))
+        .filter(|name| !name.is_empty() && !name.chars().any(char::is_control))
+        .map(str::to_owned)
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// The skills that the agents of a host read.
+pub(in crate::workbench) fn skills_there(files: &HostFiles) -> Vec<Skill> {
+    let directory = files.directory.as_deref().and_then(Path::to_str);
+    let command = format!(
+        "sh -c {} sh {}",
+        quoted(SKILLS),
+        quoted(directory.unwrap_or_default())
+    );
+    let given = files.reach.run(&files.ssh, &command).unwrap_or_default();
+    skills_in(&String::from_utf8_lossy(&given))
+}
+
+/// What [`SKILLS`] printed.
+fn skills_in(given: &str) -> Vec<Skill> {
+    let one = |block: &str| {
+        let (head, text) = block.split_once('\n')?;
+        let (reader, directory) = head.split_once('\t')?;
+        let (name, description) = front_matter(text);
+        Some(Skill {
+            name: crate::remotes::clean(&name.unwrap_or_else(|| directory.to_owned())),
+            description: crate::remotes::clean(&description),
+            path: PathBuf::from(directory),
+            reader: Reader::named(reader)?,
+            of_project: false,
+        })
+    };
+    let mut found: Vec<Skill> = given.split('\u{1e}').filter_map(one).collect();
+    found.sort_by(|a, b| (&a.name, a.reader).cmp(&(&b.name, b.reader)));
+    found
+}
+
+/// Where the copy of the picture at `there` is kept: under its own name, which saving it offers.
+fn picture_copy(status_file: &Path, there: &Path) -> Option<PathBuf> {
+    let extension = there.extension()?.to_str()?.to_ascii_lowercase();
+    if !["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(&extension.as_str())
+        || !there.is_absolute()
+    {
+        return None;
+    }
+    let mut hasher = DefaultHasher::new();
+    there.hash(&mut hasher);
+    let directory = status_file.with_extension("pictures");
+    Some(
+        directory
+            .join(format!("{:016x}", hasher.finish()))
+            .join(there.file_name()?),
+    )
+}
+
+/// Copy the picture at `there` to this machine, once.
+fn fetch_picture(reach: &Reach, ssh: &Path, status_file: &Path, there: &Path) -> Option<PathBuf> {
+    let copy = picture_copy(status_file, there)?;
+    if copy.is_file() {
+        return Some(copy);
+    }
+    let command = format!(
+        "head -c {} -- {}",
+        LARGEST_PICTURE + 1,
+        quoted(there.to_str()?)
+    );
+    let given = reach.run(ssh, &command).ok()?;
+    if given.is_empty() || given.len() as u64 > LARGEST_PICTURE {
+        return None;
+    }
+    let directory = copy.parent()?;
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(directory)
+        .ok()?;
+    fs::write(&copy, given).ok()?;
+    Some(copy)
+}
+
+/// The pictures of a conversation of a host, those of its files fetched.
+pub(super) fn pictures(
+    reach: &Reach,
+    ssh: &Path,
+    status_file: &Path,
+    messages: &[Message],
+) -> Vec<Vec<Drawn>> {
+    let one = |picture: &Picture| match picture {
+        Picture::File(there) => fetch_picture(reach, ssh, status_file, there).map(Ready::File),
+        data @ Picture::Data { .. } => rows::drawn_one(data),
+    };
+    let of = |message: &Message| message.pictures.iter().map(one).collect();
+    messages.iter().map(of).collect()
+}
 
 /// What was fetched of the conversation.
 #[derive(Debug, Default)]
@@ -33,6 +154,8 @@ pub(in crate::workbench) struct Mirror {
 pub(in crate::workbench) struct OnHostChat {
     pub(in crate::workbench) files: HostFiles,
     mirror: Arc<Mutex<Mirror>>,
+    /// The skills of the host; nothing until they were asked for.
+    pub(in crate::workbench) skills: Option<Vec<Skill>>,
 }
 
 impl OnHostChat {
@@ -40,6 +163,7 @@ impl OnHostChat {
         Self {
             files,
             mirror: Arc::default(),
+            skills: None,
         }
     }
 
@@ -68,6 +192,8 @@ pub(in crate::workbench) fn forget(status_file: &Path) {
         // It may never have been there.
         let _ = fs::remove_file(file);
     }
+    // Only copies of pictures are in it.
+    let _ = fs::remove_dir_all(status_file.with_extension("pictures"));
 }
 
 /// Whether what came through the terminal can be the path of a conversation.
@@ -215,7 +341,10 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_conversation, keep};
+    use super::{
+        HostFiles, Reach, Reader, fetch_picture, files_there, is_conversation, keep, picture_copy,
+        skills_in, skills_there,
+    };
 
     #[test]
     fn what_is_new_is_added_and_a_cut_start_is_left_out() {
@@ -240,5 +369,81 @@ mod tests {
         assert!(!is_conversation("s.jsonl"));
         assert!(!is_conversation("/etc/passwd"));
         assert!(!is_conversation("/a/\u{7}.jsonl"));
+    }
+
+    #[test]
+    fn skills_of_a_host_are_read_from_what_it_printed() {
+        let found = skills_in(
+            "\u{1e}claude\tdeploy\n---\nname: ship\ndescription: Ships it\n---\n\u{1e}codex\tlint\nno front matter\n",
+        );
+        let said: Vec<_> = found
+            .iter()
+            .map(|s| (s.name.as_str(), s.description.as_str(), s.reader))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("lint", "", Reader::Codex),
+                ("ship", "Ships it", Reader::Claude)
+            ]
+        );
+    }
+
+    #[test]
+    fn only_pictures_of_an_absolute_path_are_fetched() {
+        let status = std::path::Path::new("/run/s/status");
+        let copy = |there: &str| picture_copy(status, there.as_ref());
+        let kept = copy("/home/u/shot.PNG").expect("a picture");
+        assert!(kept.starts_with("/run/s/status.pictures"));
+        assert_eq!(kept.file_name().expect("name"), "shot.PNG");
+        assert_eq!(copy("/home/u/.ssh/id_ed25519"), None);
+        assert_eq!(copy("shot.png"), None);
+    }
+
+    #[test]
+    fn a_host_is_asked_for_its_files_skills_and_pictures() {
+        let root = std::env::temp_dir().join(format!("orcxide-host-ask-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let project = root.join("home/project");
+        std::fs::create_dir_all(project.join(".claude/skills/ship")).expect("directories");
+        std::fs::write(project.join("main file.rs"), "").expect("file");
+        std::fs::write(
+            project.join(".claude/skills/ship/SKILL.md"),
+            "---\ndescription: Ships it\n---\n",
+        )
+        .expect("skill");
+        std::fs::write(project.join("shot.png"), "png").expect("picture");
+        // It runs here what would run on the host.
+        let ssh = root.join("ssh");
+        crate::stand_in::write(
+            &ssh,
+            &format!(
+                "#!/bin/sh\nfor last; do :; done\nHOME={}/home; export HOME\nunset CLAUDE_CONFIG_DIR CODEX_HOME\neval \"$last\"\n",
+                root.display()
+            ),
+        );
+        let files = HostFiles {
+            reach: Reach {
+                destination: "box".to_owned(),
+                ..Reach::default()
+            },
+            ssh: ssh.clone(),
+            directory: Some(project.clone()),
+        };
+        let found = files_there(&files);
+        assert!(found.contains(&"main file.rs".to_owned()), "{found:?}");
+        let skills = skills_there(&files);
+        assert_eq!(skills.len(), 1, "{skills:?}");
+        assert_eq!(skills[0].name, "ship");
+        assert_eq!(skills[0].description, "Ships it");
+        let status = root.join("status");
+        let shot = project.join("shot.png");
+        let copy = fetch_picture(&files.reach, &ssh, &status, &shot).expect("fetched");
+        assert_eq!(std::fs::read(&copy).expect("copy"), b"png");
+        let missing = project.join("gone.png");
+        assert_eq!(fetch_picture(&files.reach, &ssh, &status, &missing), None);
+        super::forget(&status);
+        assert!(!copy.exists() && shot.exists());
+        std::fs::remove_dir_all(&root).expect("removed");
     }
 }

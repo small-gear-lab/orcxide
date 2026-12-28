@@ -60,17 +60,21 @@ impl From<Ready> for ImageSource {
 /// Nothing for a picture that can not be drawn.
 pub(super) type Drawn = Option<Ready>;
 
-/// The pictures of each message, decoded once.
-pub(super) fn drawn(messages: &[Message]) -> Vec<Vec<Drawn>> {
-    let one = |picture: &Picture| match picture {
+/// One picture, decoded or found.
+pub(super) fn drawn_one(picture: &Picture) -> Drawn {
+    match picture {
         Picture::Data { mime, base64 } => {
             let format = ImageFormat::from_mime_type(mime)?;
             let bytes = STANDARD.decode(base64.as_bytes()).ok()?;
             Some(Ready::Held(Arc::new(Image::from_bytes(format, bytes))))
         }
         Picture::File(path) => path.is_file().then(|| Ready::File(path.clone())),
-    };
-    let of = |message: &Message| message.pictures.iter().map(one).collect();
+    }
+}
+
+/// The pictures of each message, decoded once.
+pub(super) fn drawn(messages: &[Message]) -> Vec<Vec<Drawn>> {
+    let of = |message: &Message| message.pictures.iter().map(drawn_one).collect();
     messages.iter().map(of).collect()
 }
 

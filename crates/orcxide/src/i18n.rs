@@ -505,6 +505,11 @@ mod tests {
         "status in ({})",
         "{} ORDER BY updated DESC",
         "key in ({})",
+        // Parts of the script that lists the skills of a host.
+        "; printf ",
+        "; each codex ",
+        "; each shared ",
+        " ]; then each claude",
         // What "Share on X" posts, in English as Orca posts it.
         "My {said} {provider} usage",
         // What `ssh` says, which is looked for.

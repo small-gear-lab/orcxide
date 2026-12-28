@@ -26,6 +26,7 @@ use crate::config::SendShortcut;
 use crate::i18n::{tr, trf};
 use crate::pictures;
 use crate::workbench::chat::Reply;
+use crate::workbench::chat::host::{files_there, skills_there};
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,6 +210,12 @@ impl Workbench {
             return;
         };
         let (sigil, start, query) = (typed.sigil, typed.start, typed.query.to_owned());
+        if sigil != '@' {
+            self.ask_host_skills(window, cx);
+        }
+        let Some(chat) = &self.chat else {
+            return;
+        };
         let mut names: Vec<(String, SharedString)> = Vec::new();
         // The first of the names are bots.
         let mut bots = 0;
@@ -300,16 +307,21 @@ impl Workbench {
 
     /// The skills `agent` reads, with what each is for.
     fn skill_names(&self, agent: &str) -> Vec<(String, SharedString)> {
-        // The skills of this machine are not those of an agent on a host.
-        let on_host = self.chat.as_ref().is_some_and(|c| c.host.is_some());
-        let Some(roots) = self.skill_roots.as_ref().filter(|_| !on_host) else {
-            return Vec::new();
+        // The skills of this machine are not those of an agent on a host, which reads those of the host.
+        let on_host = self.chat.as_ref().and_then(|c| c.host.as_ref());
+        let read = if let Some(host) = on_host {
+            host.skills.clone().unwrap_or_default()
+        } else {
+            let Some(roots) = self.skill_roots.as_ref() else {
+                return Vec::new();
+            };
+            let directory = self
+                .chat
+                .as_ref()
+                .and_then(|c| c.composer.directory.as_deref());
+            skills(roots, directory)
         };
-        let directory = self
-            .chat
-            .as_ref()
-            .and_then(|c| c.composer.directory.as_deref());
-        let mut found: Vec<(String, SharedString)> = skills(roots, directory)
+        let mut found: Vec<(String, SharedString)> = read
             .into_iter()
             .filter(|skill| (skill.reader == Reader::Claude) == (agent == "claude"))
             .map(|skill| (skill.name, skill.description.into()))
@@ -318,18 +330,50 @@ impl Workbench {
         found
     }
 
+    /// Ask the host of the chat for its skills, once.
+    fn ask_host_skills(&mut self, window: &Window, cx: &Context<Self>) {
+        let Some(chat) = self.chat.as_mut() else {
+            return;
+        };
+        let pane = chat.pane;
+        let Some(host) = chat.host.as_mut().filter(|host| host.skills.is_none()) else {
+            return;
+        };
+        host.skills = Some(Vec::new());
+        let files = host.files.clone();
+        let asking = cx.background_spawn(async move { skills_there(&files) });
+        cx.spawn_in(window, async move |this, cx| {
+            let found = asking.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.with_chat(pane, |this| {
+                    if let Some(host) = this.chat.as_mut().and_then(|c| c.host.as_mut()) {
+                        host.skills = Some(found);
+                    }
+                    this.suggest(window, cx);
+                });
+            });
+        })
+        .detach();
+    }
+
     /// Read the files of the directory of the agent, to complete one.
     fn list_files(&mut self, window: &Window, cx: &Context<Self>) {
         let Some(chat) = self.chat.as_mut() else {
             return;
         };
+        let on_host = chat.host.as_ref().map(|host| host.files.clone());
         let (pane, composer) = (chat.pane, &mut chat.composer);
         composer.listing = true;
-        let Some(directory) = composer.directory.clone() else {
+        let directory = composer.directory.clone();
+        if directory.is_none() && on_host.is_none() {
             return;
-        };
+        }
         let follow = self.prefs.follow_symlinks;
         let listing = cx.background_spawn(async move {
+            if let Some(there) = on_host {
+                return files_there(&there);
+            }
+            let directory = directory.unwrap_or_default();
             let mut found = files(&directory);
             if follow {
                 follow_links(&directory, &mut found);

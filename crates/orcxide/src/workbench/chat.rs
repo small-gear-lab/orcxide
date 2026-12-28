@@ -12,7 +12,7 @@ mod ci;
 mod context_menu;
 mod find;
 pub(super) use find::FindInChat;
-mod host;
+pub(in crate::workbench) mod host;
 pub(super) mod idle;
 mod issue_links;
 mod link_card;
@@ -332,9 +332,9 @@ impl Workbench {
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
             let shown = chat_window(&agent, &file, limit);
-            // The pictures that a host names are not files of this machine.
-            let pictures = if remote.is_some() {
-                Vec::new()
+            // The files that a host names are fetched, not looked for here.
+            let pictures = if let Some((reach, ssh, _)) = &remote {
+                host::pictures(reach, ssh, &status_file, &shown.messages)
             } else {
                 rows::drawn(&shown.messages)
             };
