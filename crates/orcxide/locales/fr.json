@@ -5026,5 +5026,17 @@
   "Worker": "Worker",
   "Orchestration worker": "Worker d’orchestration",
   "Keep open": "Garder ouvert",
-  "Allow Auto-Close": "Autoriser la fermeture automatique"
+  "Allow Auto-Close": "Autoriser la fermeture automatique",
+  "Already stopped": "Déjà arrêté",
+  "Waiting on coordinator": "En attente du coordinateur",
+  "Stopped unexpectedly": "Arrêté de manière inattendue",
+  "Clear failed": "Effacer les échecs",
+  "No failure details available.": "Aucun détail d'erreur.",
+  "Show more": "Afficher plus",
+  "Show less": "Afficher moins",
+  "Untitled chat": "Discussion sans titre",
+  "{} more waiting on you": "Autres questions en attente de votre réponse : {}",
+  "{} · Waiting on you": "{} · En attente de votre réponse",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "Ce qui s’exécute dans son terminal est arrêté : la conversation à l’écran et le travail non signalé. Les fichiers sont conservés.",
+  "The workers that it started are stopped too: {}.": "Les workers qu’il a lancés sont aussi arrêtés : {}."
 }

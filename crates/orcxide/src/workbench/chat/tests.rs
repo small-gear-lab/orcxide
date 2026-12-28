@@ -1089,6 +1089,43 @@ fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn failed_workers_say_why_and_are_cleared_from_the_dock(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-failed-workers", TOOLS, "cat", cx);
+    let store = place.root.join("store");
+    std::fs::create_dir_all(&store).expect("directory");
+    let worker = serde_json::json!({"state": "failed", "agent": "codex"});
+    let state = serde_json::json!({
+        "dispatches": [
+            {"id": "ctx_1", "task_id": "task_1", "status": "failed", "worker": worker},
+            {"id": "ctx_2", "task_id": "task_2", "status": "failed", "worker": worker},
+        ],
+    });
+    let file = store.join("orchestration-state.json");
+    std::fs::write(&file, state.to_string()).expect("state");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.bots.automations = Some(crate::automations::Store::new(store.clone()));
+            workbench.chat_has_failed_workers(cx);
+        });
+    });
+    drawn(cx);
+    click_selector("docked-workers", cx);
+    drawn(cx);
+    // Its terminal is closed: a press says why it failed.
+    click_selector("docked-worker-0", cx);
+    drawn(cx);
+    cx.update(|_, _| {});
+    assert!(cx.debug_bounds("worker-why-0").is_some());
+    click_selector("workers-clear-failed", cx);
+    drawn(cx);
+    let written = std::fs::read_to_string(&file).expect("state");
+    let written: serde_json::Value = serde_json::from_str(&written).expect("json");
+    for at in 0..2 {
+        assert_eq!(written["dispatches"][at]["worker"]["cleared"], true);
+    }
+}
+
+#[gpui_kit::test]
 fn a_worker_of_the_chat_is_allowed_from_it(cx: &mut TestAppContext) {
     let (place, view, cx) = chat("chat-workers", TOOLS, "cat", cx);
     let store = place.root.join("store");

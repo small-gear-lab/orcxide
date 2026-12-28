@@ -5026,5 +5026,17 @@
   "Worker": "워커",
   "Orchestration worker": "오케스트레이션 워커",
   "Keep open": "열어 두기",
-  "Allow Auto-Close": "자동 닫기 허용"
+  "Allow Auto-Close": "자동 닫기 허용",
+  "Already stopped": "이미 중지됨",
+  "Waiting on coordinator": "코디네이터 대기 중",
+  "Stopped unexpectedly": "예기치 않게 중지됨",
+  "Clear failed": "실패한 워커 지우기",
+  "No failure details available.": "실패 세부 정보가 없습니다.",
+  "Show more": "더 보기",
+  "Show less": "간략히 보기",
+  "Untitled chat": "제목 없는 채팅",
+  "{} more waiting on you": "사용자 대기 중 {}개 더",
+  "{} · Waiting on you": "{} · 사용자 대기 중",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "터미널에서 실행 중인 것이 중지됩니다. 화면의 대화와 아직 보고하지 않은 작업이 사라집니다. 파일은 남습니다.",
+  "The workers that it started are stopped too: {}.": "이 워커가 시작한 워커도 중지됩니다: {}."
 }

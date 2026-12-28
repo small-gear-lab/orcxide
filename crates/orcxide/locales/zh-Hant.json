@@ -5026,5 +5026,17 @@
   "Worker": "工作者",
   "Orchestration worker": "編排工作者",
   "Keep open": "保持開啟",
-  "Allow Auto-Close": "允許自動關閉"
+  "Allow Auto-Close": "允許自動關閉",
+  "Already stopped": "已停止",
+  "Waiting on coordinator": "等待協調者",
+  "Stopped unexpectedly": "意外停止",
+  "Clear failed": "清除失敗的項目",
+  "No failure details available.": "無失敗詳情。",
+  "Show more": "顯示更多",
+  "Show less": "收起",
+  "Untitled chat": "未命名聊天",
+  "{} more waiting on you": "還有 {} 個等待你處理",
+  "{} · Waiting on you": "{} · 等待你處理",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "其終端機中執行的內容將被停止：畫面上的對話以及尚未回報的工作。檔案會保留。",
+  "The workers that it started are stopped too: {}.": "它啟動的工作代理也會停止：{}。"
 }

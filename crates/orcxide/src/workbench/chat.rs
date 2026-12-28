@@ -103,7 +103,7 @@ pub(super) struct Chat {
     /// The picture that is enlarged over the chat.
     enlarged: Option<viewer::Place>,
     /// The workers that the agent of the chat started.
-    workers: Vec<crate::cli::Started>,
+    workers: workers::Docked,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -219,7 +219,7 @@ impl Workbench {
             selected: None,
             linked: Vec::new(),
             enlarged: None,
-            workers: Vec::new(),
+            workers: workers::Docked::default(),
             opened: HashSet::new(),
             find: None,
             plan: None,

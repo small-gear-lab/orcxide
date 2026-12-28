@@ -642,6 +642,46 @@ fn a_countdown_waits_for_the_agent_and_a_worker_the_user_keeps_is_not_stopped_or
     assert!(o.stand.closed.lock().expect("closed").is_empty());
 }
 
+#[test]
+fn the_dock_lists_what_runs_and_what_failed_until_it_is_cleared() {
+    let o = Orchestration::new("dock");
+    let first = o.ok(1, "worker-start", &["--spec", "a", "--agent", "claude"]);
+    let second = o.ok(1, "worker-start", &["--spec", "b", "--agent", "claude"]);
+    let store = o.world(1).store;
+    let listed = |terminal| {
+        let dock = dock(&store, "1", terminal);
+        let rows: Vec<(Option<u64>, DockState)> = dock
+            .rows
+            .iter()
+            .map(|row| (row.terminal, row.state))
+            .collect();
+        (rows, dock.elsewhere)
+    };
+    let (rows, _) = listed(1);
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|(_, state)| *state == DockState::Running));
+    assert_eq!(
+        stop_plan(&store, "1", &text(&first["dispatchId"])).map(|p| p.len()),
+        Some(1)
+    );
+    // One whose program ended without a report is listed first, and is cleared.
+    o.stand.ended.lock().expect("ended").push(10);
+    workers::tend(&o.world(1)).expect("tend");
+    let (rows, _) = listed(1);
+    assert_eq!(rows[0], (Some(10), DockState::Unexpected));
+    assert_eq!(stop_plan(&store, "1", &text(&first["dispatchId"])), None);
+    clear_failed(&store, &[text(&first["dispatchId"])]).expect("cleared");
+    assert_eq!(listed(1).0, [(Some(11), DockState::Running)]);
+    // Who coordinates the Run without having started its workers is told where they are.
+    report(
+        &o,
+        11,
+        &text(&second["taskId"]),
+        &text(&second["dispatchId"]),
+    );
+    assert_eq!(listed(1).0, []);
+}
+
 /// Run the permission hook of the worker in `term` while `meanwhile` answers it.
 fn prompted(o: &Orchestration, term: u64, meanwhile: impl FnOnce(&str)) -> Option<String> {
     let input = r#"{"tool_name":"Bash","tool_input":{"command":"rm -r build"}}"#;

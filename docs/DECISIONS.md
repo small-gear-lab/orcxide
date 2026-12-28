@@ -3652,7 +3652,17 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   each is; a press shows its terminal. It opens by itself while one waits for a permission.
 - Allow and Deny answer the permission hook of the worker as the person, whatever "coordinator approvals" says, and
   the coordinator is told. The dialog in the worker's terminal stays: whoever answers first wins.
-- Not built: stopping and clearing workers from the dock, their questions, and the failed ones' details.
+- As in Orca the dock lists what runs and what failed in the last four hours (four failures at most), needs first; a
+  worker that succeeded leaves it. A failed one whose terminal is closed opens on why it failed. "Clear" and "Clear
+  failed" take failures out. Terminals that run workers of a Run this chat coordinates are rows that open them.
+- "Stop" closes the worker's terminal and those of its helpers that are not kept open, also of one that the user chose
+  to keep: it is the user who asks. A Stop or Clear that fails says why, with "Retry" and "Dismiss".
+- The oldest question is a card; the others are lines with "Show".
+- **Not as Orca:** Stop asks first, naming what is lost. Stop and Clear stand on the row, not only under the pointer.
+  Ages are drawn again every 30 seconds unless something runs. A question has no countdown, as here none is denied by
+  itself: after two minutes only the dialog in the worker's terminal is left.
+- Not built: the model of a worker on its row (it is not kept), and receipts of answered questions in the
+  conversation.
 
 ## Explorer and source control: what was missing (#639)
 

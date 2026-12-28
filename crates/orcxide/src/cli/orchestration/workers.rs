@@ -23,7 +23,7 @@ use super::{Call, Failure, Reply, confirmed, dispatch, runs, tasks};
 /// What the worker is called in its own brief: every terminal of orcxide has its handle there.
 const OWN_HANDLE: &str = "\"$ORCXIDE_TERMINAL_HANDLE\"";
 /// How much of the output of a released worker is kept.
-const KEPT_LINES: u64 = 2000;
+pub(super) const KEPT_LINES: u64 = 2000;
 
 const TERMINAL_STATES: [&str; 6] = [
     "active",
@@ -637,7 +637,7 @@ pub fn read(world: &World, call: &Call) -> Result<Reply, Failure> {
 }
 
 /// The Dispatch and those that its terminal started, and theirs.
-fn with_helpers(state: &State, id: &str) -> Vec<Dispatch> {
+pub(super) fn with_helpers(state: &State, id: &str) -> Vec<Dispatch> {
     let mut found: Vec<Dispatch> = state.dispatch(id).cloned().into_iter().collect();
     let mut seen: BTreeSet<String> = found.iter().map(|d| d.id.clone()).collect();
     let mut at = 0;
@@ -657,7 +657,7 @@ fn with_helpers(state: &State, id: &str) -> Vec<Dispatch> {
 }
 
 /// Fence a Dispatch: its worker can no longer report, and the task can be handed out again.
-fn fence(state: &mut State, id: &str, how: &str, released: bool) {
+pub(super) fn fence(state: &mut State, id: &str, how: &str, released: bool) {
     state.fail_dispatch(id, how);
     for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
         if let Some(worker) = &mut found.worker {
@@ -734,7 +734,7 @@ pub fn stop(world: &World, call: &Call) -> Result<Reply, Failure> {
     Ok(reply)
 }
 
-fn keep_output(state: &mut State, outputs: Vec<(String, Option<String>)>) {
+pub(super) fn keep_output(state: &mut State, outputs: Vec<(String, Option<String>)>) {
     for (id, output) in outputs {
         for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
             if let Some(worker) = &mut found.worker {
@@ -889,6 +889,11 @@ fn lost(state: &mut State, id: &str, reason: &str) {
         return;
     };
     fence(state, id, "failed", false);
+    for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
+        if let Some(worker) = &mut found.worker {
+            worker.died = true;
+        }
+    }
     state.post(Message {
         run_id: Some(dispatch.run_id.clone()),
         from_handle: dispatch.address(),

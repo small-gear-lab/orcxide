@@ -5026,5 +5026,17 @@
   "Worker": "Çalışan",
   "Orchestration worker": "Orkestrasyon çalışanı",
   "Keep open": "Açık tut",
-  "Allow Auto-Close": "Otomatik Kapatmaya İzin Ver"
+  "Allow Auto-Close": "Otomatik Kapatmaya İzin Ver",
+  "Already stopped": "Zaten durduruldu",
+  "Waiting on coordinator": "Koordinatör bekleniyor",
+  "Stopped unexpectedly": "Beklenmedik biçimde durdu",
+  "Clear failed": "Başarısızları temizle",
+  "No failure details available.": "Hata ayrıntısı yok.",
+  "Show more": "Daha fazla göster",
+  "Show less": "Daha az göster",
+  "Untitled chat": "Adsız sohbet",
+  "{} more waiting on you": "{} tane daha sizi bekliyor",
+  "{} · Waiting on you": "{} · Sizi bekliyor",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "Terminalinde çalışan her şey durdurulur: ekrandaki konuşma ve henüz bildirmediği işler. Dosyalar kalır.",
+  "The workers that it started are stopped too: {}.": "Başlattığı worker'lar da durdurulur: {}."
 }

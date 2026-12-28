@@ -5025,5 +5025,17 @@
   "Worker": "ワーカー",
   "Orchestration worker": "オーケストレーションワーカー",
   "Keep open": "開いたままにする",
-  "Allow Auto-Close": "自動で閉じるのを許可"
+  "Allow Auto-Close": "自動で閉じるのを許可",
+  "Already stopped": "停止済み",
+  "Waiting on coordinator": "コーディネーターの応答待ち",
+  "Stopped unexpectedly": "予期せず停止しました",
+  "Clear failed": "失敗分をクリア",
+  "No failure details available.": "エラーの詳細がありません。",
+  "Show more": "さらに表示",
+  "Show less": "折りたたむ",
+  "Untitled chat": "無題のチャット",
+  "{} more waiting on you": "ほかに対応待ち {} 件",
+  "{} · Waiting on you": "{} · 対応待ち",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "ターミナルで実行中のものは停止されます。画面の会話と、まだ報告していない作業が失われます。ファイルは残ります。",
+  "The workers that it started are stopped too: {}.": "このワーカーが開始したワーカーも停止されます: {}。"
 }

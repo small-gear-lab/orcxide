@@ -5026,5 +5026,17 @@
   "Worker": "Воркер",
   "Orchestration worker": "Воркер оркестрации",
   "Keep open": "Оставить открытым",
-  "Allow Auto-Close": "Разрешить автоматическое закрытие"
+  "Allow Auto-Close": "Разрешить автоматическое закрытие",
+  "Already stopped": "Уже остановлено",
+  "Waiting on coordinator": "Ждёт координатора",
+  "Stopped unexpectedly": "Неожиданная остановка",
+  "Clear failed": "Очистить с ошибками",
+  "No failure details available.": "Подробностей ошибки нет.",
+  "Show more": "Показать больше",
+  "Show less": "Свернуть",
+  "Untitled chat": "Чат без названия",
+  "{} more waiting on you": "Ещё ждут вашего ответа: {}",
+  "{} · Waiting on you": "{} · Ждёт вашего ответа",
+  "What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.": "Всё, что выполняется в его терминале, будет остановлено: разговор на экране и работа, о которой он не сообщил. Файлы останутся.",
+  "The workers that it started are stopped too: {}.": "Запущенные им воркеры тоже будут остановлены: {}."
 }

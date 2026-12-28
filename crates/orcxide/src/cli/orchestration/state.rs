@@ -122,6 +122,10 @@ pub struct Worker {
     pub release_at: Option<i64>,
     /// That countdown is suspended while its agent works.
     pub held: bool,
+    /// Its program ended without a report.
+    pub died: bool,
+    /// Its failure was cleared from the dock of the chat that started it.
+    pub cleared: bool,
     /// It is kept open because the user chose Keep open: then only the user lets it be closed.
     pub user_kept: bool,
     /// What its terminal showed when it was closed.

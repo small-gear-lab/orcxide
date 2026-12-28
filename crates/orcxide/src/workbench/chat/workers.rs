@@ -1,22 +1,141 @@
 // The dock of the workers of a chat and the answering of their permission requests from it follow Orca
-// (https://github.com/stablyai/orca), commit 2f15851a3:
-//   src/renderer/src/components/native-chat/tools/tasks/dock/WorkerDockRowLine.tsx
+// (https://github.com/stablyai/orca), commit ac959917b:
+//   src/renderer/src/components/native-chat/tools/tasks/dock/ (WorkerDockRow.tsx, worker-dock-row-words.ts,
+//   worker-dock-labels.ts, worker-dock-summary.ts, WorkerDockRowDetail.tsx, WorkerDockHeadActions.tsx,
+//   WorkerDockFailureStrip.tsx, WorkerDockElsewhereRows.tsx, use-worker-dock-owner-actions.ts)
 //   src/renderer/src/components/native-chat/worker-approvals/NativeChatWorkerApprovals.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The workers that the agent of a chat started: how far each is, and what it waits to be allowed.
+//! The workers that the agent of a chat started: what each is doing and waits to be allowed, and the user's Stop
+//! and Clear.
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Chat;
-use crate::cli::Started;
+use crate::cli::{Dock, DockRow, DockState, Started};
 use crate::i18n::{tr, trf};
-use crate::status::Status;
 use crate::workbench::Workbench;
+use crate::workbench::automations::words::relative;
 use crate::workbench::children::descendants;
+use crate::workbench::confirm::{Choice, Confirmation, Line};
 use crate::workbench::dialog::button;
+
+/// A failure reason that is longer than this is folded, with "Show more".
+const FOLDED_LINES: usize = 4;
+
+/// What the dock of a chat shows.
+#[derive(Default, PartialEq, Eq)]
+pub(super) struct Docked {
+    dock: Dock,
+    /// The titles of the chats of `dock.elsewhere`, in its order.
+    titles: Vec<String>,
+    /// The time the ages are counted from.
+    now: i64,
+    /// Why a Stop or Clear failed, and what Retry does again.
+    failure: Option<(String, Option<Action>)>,
+    /// The permission request that "Show" picked, else the oldest is shown.
+    picked: Option<String>,
+}
+
+/// What the user does to workers from the dock.
+#[derive(Clone, PartialEq, Eq)]
+enum Action {
+    Stop(String),
+    Clear(Vec<String>),
+}
+
+/// How long something has run: "45s", "3m 5s", "1h 2m".
+fn elapsed(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    let (hours, minutes, rest) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
+    if hours > 0 {
+        format!("{hours}h {minutes}m")
+    } else if minutes > 0 {
+        format!("{minutes}m {rest}s")
+    } else {
+        format!("{rest}s")
+    }
+}
+
+fn worker_count(count: usize) -> String {
+    if count == 1 {
+        tr("1 worker").to_owned()
+    } else {
+        trf("{} workers", &[&count.to_string()])
+    }
+}
+
+/// What the head of the dock says: what needs the user, what failed, what runs, else how many there are.
+fn chip(rows: &[DockRow]) -> String {
+    let total = rows.len();
+    let of = |wanted: fn(DockState) -> bool| rows.iter().filter(|row| wanted(row.state)).count();
+    let failed = of(DockState::failed);
+    let needs = of(|state| state == DockState::NeedsYou);
+    let running = of(|state| matches!(state, DockState::Running | DockState::Starting));
+    let count = |words: &'static str, count: usize| trf(words, &[&count.to_string()]);
+    if failed > 0 && failed == total {
+        return count("{} failed", failed);
+    }
+    if failed + needs > 0 {
+        let parts = [
+            (needs > 0).then(|| count("{} needs you", needs)),
+            (failed > 0).then(|| count("{} failed", failed)),
+            (failed + needs < total).then(|| worker_count(total)),
+        ];
+        return parts.into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    }
+    if running > 0 {
+        count("{} running", running)
+    } else {
+        worker_count(total)
+    }
+}
+
+/// What follows the title on the line of a worker: why it failed, or the state its mark would not say.
+fn detail(row: &DockRow, now: i64) -> String {
+    match row.state {
+        DockState::Running => row
+            .note
+            .as_ref()
+            .map_or_default(|(note, at)| format!("{note} {}", relative(*at, now))),
+        DockState::Starting => String::new(),
+        DockState::Failed => row
+            .reason
+            .as_deref()
+            .map_or_default(|why| why.split_whitespace().collect::<Vec<_>>().join(" ")),
+        DockState::NeedsYou => tr("Waiting on you").to_owned(),
+        DockState::Coordinator => tr("Waiting on coordinator").to_owned(),
+        DockState::Unexpected => tr("Stopped unexpectedly").to_owned(),
+    }
+}
+
+/// How long running work has run, or how long ago anything else reached its state.
+fn age(row: &DockRow, now: i64) -> String {
+    match (row.state, row.started_at, row.changed_at) {
+        (DockState::Running, Some(at), _) => elapsed(now - at),
+        (_, _, Some(at)) => relative(at, now),
+        _ => String::new(),
+    }
+}
+
+/// A small button of the dock, which a press on does not reach the row under it.
+fn small(
+    id: String,
+    label: &'static str,
+    cx: &Context<Workbench>,
+    press: impl Fn(&mut Workbench, &mut Window, &mut Context<Workbench>) + 'static,
+) -> AnyElement {
+    button(SharedString::from(id.clone()), tr(label), false, cx)
+        .text_xs()
+        .debug_selector(move || id)
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            press(this, window, cx);
+        }))
+        .into_any_element()
+}
 
 impl Workbench {
     /// The workers that the terminal of the chat started, those of their own workers among them.
@@ -36,13 +155,113 @@ impl Workbench {
         let Some(pane) = self.chat.as_ref().map(|chat| chat.pane) else {
             return;
         };
-        let workers = self.chat_workers(pane);
+        let session = self.panes.get(&pane).and_then(|pane| pane.session);
+        let dock = match (&self.backend, &self.bots.automations, session) {
+            (crate::backend::Backend::Daemon(client), Some(store), Some(session)) => {
+                crate::cli::dock(store, &client.since, session)
+            }
+            _ => Dock::default(),
+        };
+        let titles = dock
+            .elsewhere
+            .iter()
+            .map(|(session, _)| self.title_of_session(*session))
+            .collect();
+        let now = jiff::Timestamp::now().as_second();
+        // Ages that are said in minutes need no drawing every second.
+        let running = dock.rows.iter().any(|row| row.state == DockState::Running);
+        let now = if running { now } else { now - now % 30 };
         if let Some(chat) = &mut self.chat
-            && chat.workers != workers
+            && (chat.workers.dock != dock
+                || chat.workers.titles != titles
+                || chat.workers.now != now)
         {
-            chat.workers = workers;
+            chat.workers.dock = dock;
+            chat.workers.titles = titles;
+            chat.workers.now = now;
             cx.notify();
         }
+    }
+
+    /// What the chat of the terminal `session` is called.
+    fn title_of_session(&self, session: u64) -> String {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let held = tabs.into_iter().find(|tab| {
+            let panes = tab.layout.panes();
+            panes
+                .iter()
+                .any(|id| self.panes.get(id).and_then(|p| p.session) == Some(session))
+        });
+        held.and_then(|tab| {
+            let named = tab.custom_title.clone().or_else(|| tab.chat_name.clone());
+            named.or_else(|| tab.name.clone())
+        })
+        .unwrap_or_else(|| tr("Untitled chat").to_owned())
+    }
+
+    /// "Stop" of a worker: it is asked about, naming what is lost.
+    pub(in crate::workbench) fn ask_stop_worker(
+        &mut self,
+        dispatch: String,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (crate::backend::Backend::Daemon(client), Some(store)) =
+            (&self.backend, &self.bots.automations)
+        else {
+            return;
+        };
+        let Some(plan) = crate::cli::stop_plan(store, &client.since, &dispatch) else {
+            self.dock_failed(tr("Already stopped").to_owned(), None, cx);
+            return;
+        };
+        let mut lines = vec![Line::Warning(
+            tr("What runs in its terminal is stopped: the conversation on screen and any work it has not reported. Files stay.")
+                .to_owned(),
+        )];
+        let helpers = plan.iter().filter(|(d, _)| *d != dispatch).count();
+        if helpers > 0 {
+            lines.push(Line::Warning(trf(
+                "The workers that it started are stopped too: {}.",
+                &[&helpers.to_string()],
+            )));
+        }
+        let stop = Choice::new("stop-worker", "Stop", true, move |this, _, cx| {
+            this.act_on_workers(&Action::Stop(dispatch.clone()), cx);
+        });
+        let title = trf("Stop {}?", &[name]);
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(title, lines, vec![stop], ticket, cx);
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    fn dock_failed(&mut self, message: String, retry: Option<Action>, cx: &mut Context<Self>) {
+        if let Some(chat) = &mut self.chat {
+            chat.workers.failure = Some((message, retry));
+            cx.notify();
+        }
+    }
+
+    fn act_on_workers(&mut self, action: &Action, cx: &mut Context<Self>) {
+        let Some(store) = &self.bots.automations else {
+            return;
+        };
+        let done = match (action, &self.backend) {
+            (Action::Stop(dispatch), crate::backend::Backend::Daemon(client)) => {
+                crate::cli::stop_worker(store, client, dispatch)
+            }
+            (Action::Stop(_), _) => return,
+            (Action::Clear(dispatches), _) => crate::cli::clear_failed(store, dispatches),
+        };
+        if let Some(chat) = &mut self.chat {
+            chat.workers.failure = None;
+        }
+        if let Err(problem) = done {
+            self.dock_failed(problem, Some(action.clone()), cx);
+        }
+        self.read_chat_workers(cx);
+        cx.notify();
     }
 
     /// Answer what a worker asks for, as the person who reads the chat.
@@ -58,108 +277,330 @@ impl Workbench {
         cx.notify();
     }
 
-    /// A worker, a press on which shows its terminal, over what it asks to be allowed.
-    fn worker_row(at: usize, worker: &Started, cx: &Context<Self>) -> Div {
-        let state = match worker.status {
-            Status::Working | Status::Running => tr("Running"),
-            Status::Waiting => tr("Waiting on you"),
-            Status::Failed => tr("Failed"),
-            Status::Done => tr("Done"),
-        };
-        let terminal = worker.terminal;
-        let row = div()
+    /// A worker: a press on it shows its terminal, or, where that is closed, why it failed.
+    fn worker_row(chat: &Chat, at: usize, row: &DockRow, cx: &Context<Self>) -> Div {
+        let now = chat.workers.now;
+        let terminal = row.terminal;
+        let key = format!("worker-detail-{}", row.dispatch);
+        let open = terminal.is_none() && row.state.failed() && chat.opened.contains(&key);
+        let line = div()
             .id(("docked-worker", at))
             .debug_selector(move || format!("docked-worker-{at}"))
             .flex()
+            .items_center()
             .gap_2()
             .pl_4()
-            .when(terminal.is_some(), Styled::cursor_pointer)
+            .cursor_pointer()
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(format!("{}: {}", worker.agent, worker.title)),
+                    .child(format!("{}: {}", row.agent, row.title)),
             )
-            .child(div().text_color(cx.theme().muted_foreground).child(state))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if let Some(session) = terminal {
-                    this.show_worker(session, window, cx);
+            .child(
+                div()
+                    .max_w_1_2()
+                    .truncate()
+                    .when(row.state.failed(), |d| d.text_color(cx.theme().danger))
+                    .child(detail(row, now)),
+            )
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(age(row, now)),
+            )
+            .children((!row.state.failed()).then(|| {
+                let (dispatch, name) = (row.dispatch.clone(), row.title.clone());
+                small(
+                    format!("worker-stop-{at}"),
+                    "Stop",
+                    cx,
+                    move |this, window, cx| {
+                        this.ask_stop_worker(dispatch.clone(), &name, window, cx);
+                    },
+                )
+            }))
+            .children(row.state.failed().then(|| {
+                let dispatch = row.dispatch.clone();
+                small(
+                    format!("worker-clear-{at}"),
+                    "Clear",
+                    cx,
+                    move |this, _, cx| {
+                        this.act_on_workers(&Action::Clear(vec![dispatch.clone()]), cx);
+                    },
+                )
+            }))
+            .on_click(cx.listener({
+                let key = key.clone();
+                move |this, _, window, cx| match terminal {
+                    Some(session) => this.show_worker(session, window, cx),
+                    None => this.toggle_row(&key, cx),
                 }
             }));
-        let asked = worker.asked.iter().enumerate().map(|(n, asked)| {
-            let choose = |id: &'static str, label: &str, primary: bool, allow: bool| {
-                let approval = asked.id.clone();
-                button(id, label.to_owned(), primary, cx)
-                    .debug_selector(move || format!("{id}-{at}-{n}"))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.answer_worker(&approval, allow, cx);
-                    }))
-            };
+        let why = open.then(|| {
+            let whole = format!("{key}-whole");
+            let shown = chat.opened.contains(&whole);
+            let text = row
+                .reason
+                .clone()
+                .unwrap_or_else(|| tr("No failure details available.").to_owned());
+            let long = text.lines().count() > FOLDED_LINES || text.len() > FOLDED_LINES * 80;
             div()
-                .ml_4()
+                .debug_selector(move || format!("worker-why-{at}"))
+                .ml_8()
                 .flex()
                 .flex_col()
-                .gap_2()
-                .p_2()
-                .rounded_md()
-                .border_1()
-                .border_color(cx.theme().border)
+                .items_start()
                 .child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(trf("Allow {}?", &[&asked.title])),
+                        .when(!shown, |d| d.line_clamp(FOLDED_LINES))
+                        .child(text),
                 )
-                .child(
-                    div()
-                        .id(("worker-asks", at * 100 + n))
-                        .max_h(px(128.))
-                        .overflow_y_scroll()
-                        .font_family(cx.theme().mono_font_family.clone())
-                        .child(asked.detail.clone()),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(choose("worker-allow", tr("Allow"), true, true))
-                        .child(choose("worker-deny", tr("Deny"), false, false)),
-                )
+                .when(long, |d| {
+                    let label = if shown { "Show less" } else { "Show more" };
+                    d.child(small(
+                        format!("worker-more-{at}"),
+                        label,
+                        cx,
+                        move |this, _, cx| {
+                            this.toggle_row(&whole, cx);
+                        },
+                    ))
+                })
         });
-        div().flex().flex_col().gap_1().child(row).children(asked)
+        div().flex().flex_col().gap_1().child(line).children(why)
+    }
+
+    /// One permission request of a worker, with its buttons.
+    fn worker_question_card(
+        at: usize,
+        n: usize,
+        row: &DockRow,
+        first: &crate::cli::Asked,
+        cx: &Context<Self>,
+    ) -> Div {
+        let choose = |id: &'static str, label: &str, primary: bool, allow: bool| {
+            let approval = first.id.clone();
+            button(id, label.to_owned(), primary, cx)
+                .debug_selector(move || format!("{id}-{at}-{n}"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.answer_worker(&approval, allow, cx);
+                }))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_2()
+            .rounded_md()
+            .border_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(trf("{} · Waiting on you", &[&row.title])),
+            )
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(trf("Allow {}?", &[&first.title])),
+            )
+            .child(
+                div()
+                    .id("worker-asks")
+                    .max_h(px(128.))
+                    .overflow_y_scroll()
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .child(first.detail.clone()),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(choose("worker-allow", tr("Allow"), true, true))
+                    .child(choose("worker-deny", tr("Deny"), false, false)),
+            )
+    }
+
+    /// What the workers wait to be allowed: the oldest, or the one picked, as a card, and the others as lines.
+    fn worker_questions(chat: &Chat, cx: &Context<Self>) -> Option<Div> {
+        let mut asked: Vec<(usize, usize, &DockRow, &crate::cli::Asked)> = chat
+            .workers
+            .dock
+            .rows
+            .iter()
+            .enumerate()
+            .flat_map(|(at, row)| {
+                row.asked
+                    .iter()
+                    .enumerate()
+                    .map(move |(n, asked)| (at, n, row, asked))
+            })
+            .collect();
+        asked.sort_by_key(|(_, _, row, _)| row.changed_at);
+        let picked = chat.workers.picked.as_deref();
+        let shown = asked
+            .iter()
+            .position(|(.., a)| picked == Some(a.id.as_str()))
+            .unwrap_or(0);
+        if asked.is_empty() {
+            return None;
+        }
+        let (at, n, row, first) = asked.remove(shown);
+        let card = Self::worker_question_card(at, n, row, first, cx);
+        let more = (!asked.is_empty()).then(|| {
+            div()
+                .text_xs()
+                .child(trf("{} more waiting on you", &[&asked.len().to_string()]))
+        });
+        let others = asked.iter().enumerate().map(|(i, (_, _, row, asked))| {
+            let id = asked.id.clone();
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(format!("{} · {}", row.title, asked.title)),
+                )
+                .child(small(
+                    format!("worker-show-{i}"),
+                    "Show",
+                    cx,
+                    move |this, _, cx| {
+                        if let Some(chat) = &mut this.chat {
+                            chat.workers.picked = Some(id.clone());
+                            cx.notify();
+                        }
+                    },
+                ))
+        });
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .ml_4()
+                .child(card)
+                .children(more)
+                .children(others),
+        )
+    }
+
+    /// The line under the dock for a Stop or Clear that failed.
+    fn worker_failure(chat: &Chat, cx: &Context<Self>) -> Option<Div> {
+        let (message, retry) = chat.workers.failure.clone()?;
+        Some(
+            div()
+                .debug_selector(|| "worker-failure".to_owned())
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(div().flex_1().min_w_0().child(message))
+                .children(retry.map(|action| {
+                    small(
+                        "worker-retry".to_owned(),
+                        "Retry",
+                        cx,
+                        move |this, _, cx| {
+                            this.act_on_workers(&action, cx);
+                        },
+                    )
+                }))
+                .child(small(
+                    "worker-dismiss".to_owned(),
+                    "Dismiss",
+                    cx,
+                    |this, _, cx| {
+                        if let Some(chat) = &mut this.chat {
+                            chat.workers.failure = None;
+                            cx.notify();
+                        }
+                    },
+                )),
+        )
     }
 
     pub(super) fn workers_dock(chat: &Chat, cx: &Context<Self>) -> Option<Div> {
-        if chat.workers.is_empty() {
-            return None;
+        let dock = &chat.workers.dock;
+        let running: usize = dock.elsewhere.iter().map(|(_, count)| count).sum();
+        if dock.rows.is_empty() && running == 0 {
+            return Self::worker_failure(chat, cx);
         }
-        let count = chat.workers.len();
-        let title = if count == 1 {
-            tr("1 worker").to_owned()
-        } else {
-            trf("{} workers", &[&count.to_string()])
+        let title = match (dock.rows.is_empty(), running) {
+            (false, 0) => chip(&dock.rows),
+            (false, _) => format!("{} · +{running}", chip(&dock.rows)),
+            (true, _) => trf("{} running", &[&running.to_string()]),
         };
         let open = chat.opened.contains("docked-workers")
-            || chat.workers.iter().any(|w| !w.asked.is_empty());
+            || dock.rows.iter().any(|row| !row.asked.is_empty());
+        let clearable: Vec<String> = dock
+            .rows
+            .iter()
+            .filter(|row| row.state.failed())
+            .map(|row| row.dispatch.clone())
+            .collect();
         let head = div()
-            .id("docked-workers")
-            .debug_selector(|| "docked-workers".to_owned())
             .flex()
-            .gap_1()
-            .cursor_pointer()
-            .child(if open { "▾" } else { "▸" })
-            .child(title)
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_row("docked-workers", cx)));
-        let rows = chat.workers.iter().enumerate();
-        let rows = rows.map(|(at, worker)| Self::worker_row(at, worker, cx));
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .id("docked-workers")
+                    .debug_selector(|| "docked-workers".to_owned())
+                    .flex()
+                    .flex_1()
+                    .gap_1()
+                    .cursor_pointer()
+                    .child(if open { "▾" } else { "▸" })
+                    .child(title)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_row("docked-workers", cx))),
+            )
+            .when(open && clearable.len() >= 2, |head| {
+                head.child(small(
+                    "workers-clear-failed".to_owned(),
+                    "Clear failed",
+                    cx,
+                    move |this, _, cx| {
+                        this.act_on_workers(&Action::Clear(clearable.clone()), cx);
+                    },
+                ))
+            });
+        let rows = dock.rows.iter().enumerate();
+        let rows = rows.map(|(at, row)| Self::worker_row(chat, at, row, cx));
+        let elsewhere = dock.elsewhere.iter().zip(&chat.workers.titles).enumerate();
+        let elsewhere = elsewhere.map(|(at, (&(session, count), title))| {
+            div()
+                .id(("docked-elsewhere", at))
+                .debug_selector(move || format!("docked-elsewhere-{at}"))
+                .flex()
+                .gap_2()
+                .pl_4()
+                .cursor_pointer()
+                .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(worker_count(count)),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.show_session(session, window, cx);
+                }))
+        });
         Some(
             div()
                 .flex()
                 .flex_col()
                 .gap_1()
                 .child(head)
-                .when(open, |dock| {
-                    dock.child(
+                .when(open, |shown| {
+                    shown.child(
                         div()
                             .id("docked-worker-list")
                             .flex()
@@ -167,28 +608,55 @@ impl Workbench {
                             .gap_1()
                             .max_h(px(240.))
                             .overflow_y_scroll()
-                            .children(rows),
+                            .children(rows)
+                            .children(elsewhere),
                     )
-                }),
+                })
+                .children(Self::worker_questions(chat, cx))
+                .children(Self::worker_failure(chat, cx)),
         )
+    }
+
+    /// Show the two workers that failed, `ctx_1` and `ctx_2`.
+    #[cfg(test)]
+    pub(in crate::workbench) fn chat_has_failed_workers(&mut self, cx: &mut Context<Self>) {
+        if let Some(chat) = &mut self.chat {
+            let failed = |dispatch: &str| DockRow {
+                dispatch: dispatch.to_owned(),
+                terminal: None,
+                title: "mend the roof".to_owned(),
+                agent: "codex".to_owned(),
+                state: DockState::Failed,
+                started_at: None,
+                changed_at: None,
+                reason: Some("the roof fell in".to_owned()),
+                note: None,
+                asked: Vec::new(),
+            };
+            chat.workers.dock.rows = vec![failed("ctx_1"), failed("ctx_2")];
+        }
+        cx.notify();
     }
 
     /// Show a worker that waits for `apr_1`.
     #[cfg(test)]
     pub(in crate::workbench) fn chat_has_worker(&mut self, cx: &mut Context<Self>) {
         if let Some(chat) = &mut self.chat {
-            chat.workers = vec![Started {
+            chat.workers.dock.rows = vec![DockRow {
+                dispatch: "ctx_1".to_owned(),
+                terminal: None,
+                title: "mend the roof".to_owned(),
+                agent: "codex".to_owned(),
+                state: DockState::NeedsYou,
+                started_at: None,
+                changed_at: None,
+                reason: None,
+                note: None,
                 asked: vec![crate::cli::Asked {
                     id: "apr_1".to_owned(),
                     title: "Bash".to_owned(),
                     detail: "make".to_owned(),
                 }],
-                creator: 0,
-                terminal: None,
-                title: "mend the roof".to_owned(),
-                agent: "codex".to_owned(),
-                directory: String::new(),
-                status: Status::Waiting,
             }];
         }
         cx.notify();

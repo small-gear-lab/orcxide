@@ -17,6 +17,7 @@ use world::World;
 mod approvals;
 mod bots;
 mod dispatch;
+mod dock;
 pub mod handover;
 mod lifetime;
 mod mail;
@@ -215,6 +216,7 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
     made.into_iter().collect()
 }
 
+pub use dock::{Dock, DockRow, DockState, clear_failed, dock, stop_plan, stop_worker};
 pub use lifetime::{Lifetime, keep, lifetimes};
 
 /// Answer what a worker asks for, as the person at its coordinator does.

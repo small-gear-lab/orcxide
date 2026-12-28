@@ -28,13 +28,12 @@ mod tracker;
 
 pub use automation::schedule;
 pub use orca::exit_code;
-#[cfg(test)]
 pub use orchestration::Asked;
 pub use orchestration::handover;
 pub use orchestration::{
-    Lifetime, Started, answer_approval, assignee_of, bot_workers, hold_approval,
-    keep as keep_worker, lifetimes, linked_workers, made_worktrees, running_workers, started,
-    wake_idle, workers_of,
+    Dock, DockRow, DockState, Lifetime, Started, answer_approval, assignee_of, bot_workers,
+    clear_failed, dock, hold_approval, keep as keep_worker, lifetimes, linked_workers,
+    made_worktrees, running_workers, started, stop_plan, stop_worker, wake_idle, workers_of,
 };
 
 use std::ffi::OsStr;

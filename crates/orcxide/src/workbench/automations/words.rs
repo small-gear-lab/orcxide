@@ -83,7 +83,7 @@ pub(super) fn cadence(automation: &Automation) -> String {
 }
 
 /// How far `at` is from `now`, as short as it can be said: "in 5m", "8h ago".
-pub(super) fn relative(at: i64, now: i64) -> String {
+pub(in crate::workbench) fn relative(at: i64, now: i64) -> String {
     let past = at < now;
     let seconds = at.abs_diff(now);
     if seconds < 60 {

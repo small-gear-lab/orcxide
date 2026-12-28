@@ -15,7 +15,7 @@ mod runs;
 mod table;
 #[cfg(test)]
 mod tests;
-mod words;
+pub(super) mod words;
 
 pub(super) use editor::CONTEXT as EDITOR_CONTEXT;
 

@@ -10752,6 +10752,60 @@ fn a_finished_worker_says_when_it_closes_and_is_kept_open_until_allowed(cx: &mut
 }
 
 #[gpui_kit::test]
+fn a_worker_is_stopped_from_the_dock_only_once_what_is_lost_was_confirmed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-stop-worker-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("store")).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("run"));
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+    let worker = unwatched(&directory, &root);
+    let since = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.bots.automations = Some(crate::automations::Store::new(root.join("store")));
+            let Backend::Daemon(client) = &this.backend else {
+                unreachable!()
+            };
+            client.since.clone()
+        })
+    });
+    let file = root.join("store/orchestration-state.json");
+    let state = serde_json::json!({
+        "dispatches": [{
+            "id": "ctx_1", "task_id": "task_1", "daemon": since, "status": "dispatched",
+            "assignee_handle": format!("term_{worker}"),
+            "worker": {"state": "ready", "agent": "codex", "own_terminal": true, "user_kept": true},
+        }],
+    });
+    std::fs::write(&file, state.to_string()).expect("state");
+    let status = || {
+        let text = std::fs::read_to_string(&file).expect("state");
+        let state: serde_json::Value = serde_json::from_str(&text).expect("json");
+        state["dispatches"][0]["worker"]["state"].clone()
+    };
+    let there = || {
+        let client = Client::connect(&directory).expect("connect");
+        client.sessions().expect("sessions").contains(&worker)
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_stop_worker("ctx_1".to_owned(), "mend the roof", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    // Nothing is stopped before it is confirmed.
+    assert!(cx.debug_bounds("stop-worker").is_some());
+    assert_eq!(status(), "ready");
+    assert!(there());
+    press("stop-worker", cx);
+    assert_eq!(status(), "stopped");
+    until(cx, "closed", |_| !there());
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut TestAppContext) {
     use crate::automations::{Cause, Outcome, Run, Store};
 
