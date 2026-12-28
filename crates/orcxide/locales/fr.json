@@ -4897,5 +4897,7 @@
   "Paste exceeds the table. Add rows or columns first.": "Le collage dépasse les limites du tableau. Ajoutez d’abord des lignes ou des colonnes.",
   "Select fewer cells to paste at once.": "Sélectionnez moins de cellules à coller à la fois.",
   "Front Matter": "Front Matter",
-  "No app on this computer opened this file.": "Aucune application de cet ordinateur n'a ouvert ce fichier."
+  "No app on this computer opened this file.": "Aucune application de cet ordinateur n'a ouvert ce fichier.",
+  "Image": "Image",
+  "Diagram": "Diagramme"
 }

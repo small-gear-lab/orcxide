@@ -4897,5 +4897,7 @@
   "Paste exceeds the table. Add rows or columns first.": "Yapıştırılacak içerik tablonun sınırlarını aşıyor. Önce satır veya sütun ekleyin.",
   "Select fewer cells to paste at once.": "Tek seferde yapıştırmak için daha az hücre seçin.",
   "Front Matter": "Front Matter",
-  "No app on this computer opened this file.": "Bu bilgisayardaki hiçbir uygulama dosyayı açamadı."
+  "No app on this computer opened this file.": "Bu bilgisayardaki hiçbir uygulama dosyayı açamadı.",
+  "Image": "Görsel",
+  "Diagram": "Diyagram"
 }

@@ -29,7 +29,11 @@ const PADDING: f32 = 16.0;
 const PICTURE: (f32, f32) = (0.25, 8.0);
 const PAGE: (f32, f32) = (0.25, 5.0);
 
+/// Where the pointer went down and how the place was scrolled then.
+type Drag = (Point<Pixels>, Point<Pixels>);
+
 /// The size that was chosen for the pictures of a tab.
+
 #[derive(Default)]
 pub(in crate::workbench) struct Zoom {
     /// None fits them to their place.
@@ -38,6 +42,8 @@ pub(in crate::workbench) struct Zoom {
     room: Rc<Cell<(f32, f32)>>,
     /// Where the place is scrolled to.
     pub(super) scroll: ScrollHandle,
+    /// Where a drag of the picture started, and how the place was scrolled then.
+    dragged: Rc<Cell<Option<Drag>>>,
 }
 
 impl Zoom {
@@ -67,6 +73,8 @@ impl Zoom {
 pub(in crate::workbench) enum ZoomOf {
     /// The file of the tab that is shown.
     File,
+    /// A picture of the preview of the tab that is shown, shown large.
+    Lightbox,
     /// One side of the diff of a picture.
     Side(usize),
 }
@@ -83,8 +91,15 @@ pub(super) fn dimensions(path: &Path) -> Option<(f32, f32)> {
     Some((length(width), length(height)))
 }
 
+/// The width and height of the picture that `bytes` are, in pixels.
+pub(super) fn dimensions_of(bytes: &[u8]) -> Option<(f32, f32)> {
+    let reader = image::ImageReader::new(std::io::Cursor::new(bytes));
+    let (width, height) = reader.with_guessed_format().ok()?.into_dimensions().ok()?;
+    Some((length(width), length(height)))
+}
+
 /// The value of the attribute `name` in the inside of a start tag.
-fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let mut rest = tag;
     loop {
         let (before, after) = rest.split_once('=')?;
@@ -229,6 +244,13 @@ fn stage(
 ) -> impl IntoElement + use<> {
     let room = zoom.room.clone();
     let view = cx.weak_entity();
+    // What is larger than its place is moved by dragging it.
+    let (grab, held, scroll) = (
+        zoom.dragged.clone(),
+        zoom.dragged.clone(),
+        zoom.scroll.clone(),
+    );
+    let from = zoom.scroll.clone();
     let content = content.on_scroll(cx.listener(move |this, event: &ScrollEvent, window, cx| {
         let turned = f32::from(event.delta.pixel_delta(window.line_height()).y);
         if event.modifiers.control && turned != 0.0 {
@@ -255,6 +277,16 @@ fn stage(
                 .size_full()
                 .overflow_scroll()
                 .track_scroll(&zoom.scroll)
+                .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, _| {
+                    grab.set(Some((event.position, from.offset())));
+                })
+                .on_mouse_move(move |event: &MouseMoveEvent, window, _| {
+                    let dragged = event.pressed_button == Some(MouseButton::Left);
+                    if let Some((at, offset)) = held.get().filter(|_| dragged) {
+                        scroll.set_offset(offset + (event.position - at));
+                        window.refresh();
+                    }
+                })
                 .child(content),
         )
 }
@@ -263,6 +295,10 @@ impl Workbench {
     fn zoom_to(&mut self, of: ZoomOf, scale: Option<f32>, cx: &mut Context<Self>) {
         let zoom = match of {
             ZoomOf::File => self.file_mut().map(|file| &mut file.zoom),
+            ZoomOf::Lightbox => self
+                .file_mut()
+                .and_then(|file| file.lightbox.as_mut())
+                .map(|lightbox| &mut lightbox.zoom),
             ZoomOf::Side(side) => self.diff.zooms.get_mut(side),
         };
         if let Some(zoom) = zoom {

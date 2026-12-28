@@ -99,3 +99,30 @@ fn a_code_block_of_the_preview_can_be_copied(cx: &mut TestAppContext) {
     );
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_picture_of_the_preview_is_shown_large(cx: &mut TestAppContext) {
+    let root = directory("lightbox");
+    image::RgbaImage::new(120, 80)
+        .save(root.join("pixel.png"))
+        .expect("picture");
+    let file = root.join("page.md");
+    std::fs::write(&file, "![A picture](pixel.png)\n").expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    let preview = cx.debug_bounds("markdown-preview").expect("preview");
+    let inside = preview.origin + gpui_kit::point(px(40.), px(40.));
+    cx.simulate_click(inside, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("lightbox").is_some());
+    click_selector("picture-copy", cx);
+    let copied = cx.read_from_clipboard().expect("clipboard");
+    assert!(matches!(
+        copied.entries().first(),
+        Some(gpui_kit::ClipboardEntry::Image(_))
+    ));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("lightbox").is_none());
+    std::fs::remove_dir_all(&root).expect("remove");
+}

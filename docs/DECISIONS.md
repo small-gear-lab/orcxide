@@ -4388,3 +4388,13 @@ what makes a workspace one of an SSH host.
 - A file that cannot be shown, and a document of which only the first pages are shown, have Orca's "Open with default
   app" button. It runs `xdg-open`, whose exit says whether an application took the file, which GPUI's
   `open_with_system` does not; another platform needs its own.
+
+## The editor of files: a picture shown large
+
+- A press on a picture of the preview of Markdown, or on a diagram of a Mermaid file, shows it over the tab, as
+  Orca's pan and zoom dialog does: zoom in and out, fit, drag to move, copy as PNG, close, Escape.
+- It is drawn over the tab of the file, not over the window as Orca's modal is, with the bar of pictures that the
+  editor already has.
+- A picture that is a link is followed, not enlarged. A picture from the network is shown, but cannot be copied: its
+  bytes are not ours.
+- Diagrams inside Markdown are not drawn at all yet, so there is nothing of them to enlarge.

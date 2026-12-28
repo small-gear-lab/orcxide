@@ -62,7 +62,7 @@ impl Preview {
 }
 
 /// The file that a picture of a document in `directory` names, when it is not on the network.
-fn named_file(directory: &Path, url: &str) -> Option<PathBuf> {
+pub(super) fn named_file(directory: &Path, url: &str) -> Option<PathBuf> {
     let path = url.strip_prefix("file://").unwrap_or(url);
     if path.contains("://") || path.starts_with("data:") {
         return None;
@@ -88,7 +88,7 @@ pub(super) fn unescaped(text: &str) -> String {
 }
 
 /// The picture that a `data:` address holds.
-fn held(url: &str) -> Option<Image> {
+pub(super) fn held(url: &str) -> Option<Image> {
     let (kind, data) = url.strip_prefix("data:")?.split_once(";base64,")?;
     let format = ImageFormat::from_mime_type(kind)?;
     let bytes = base64::engine::general_purpose::STANDARD

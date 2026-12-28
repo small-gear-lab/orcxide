@@ -4897,5 +4897,7 @@
   "Paste exceeds the table. Add rows or columns first.": "Вставляемые данные выходят за границы таблицы. Сначала добавьте строки или столбцы.",
   "Select fewer cells to paste at once.": "Выберите меньше ячеек для вставки за раз.",
   "Front Matter": "Метаданные документа",
-  "No app on this computer opened this file.": "Ни одно приложение на этом компьютере не открыло этот файл."
+  "No app on this computer opened this file.": "Ни одно приложение на этом компьютере не открыло этот файл.",
+  "Image": "Изображение",
+  "Diagram": "Диаграмма"
 }

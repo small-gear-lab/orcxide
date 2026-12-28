@@ -17,6 +17,7 @@ mod find;
 mod front_matter;
 mod json_problems;
 mod language;
+mod lightbox;
 pub(super) mod linked;
 #[cfg(test)]
 mod markdown_tests;
@@ -165,6 +166,8 @@ pub(super) struct FileView {
     vim: vim::Vim,
     /// The cells and the kernel, of a notebook.
     notebook: Option<Box<notebook::NotebookView>>,
+    /// The picture of the preview that is shown large.
+    lightbox: Option<Box<lightbox::Lightbox>>,
     /// The grid of a CSV or TSV file.
     table: Option<Box<table::Table>>,
     /// The picture of a diagram, once it was asked for.
@@ -743,6 +746,7 @@ impl Workbench {
             compare: None,
             vim: vim::Vim::default(),
             notebook: None,
+            lightbox: None,
             table: None,
             diagram: None,
             problems: (String::new(), Vec::new()),
@@ -1389,7 +1393,13 @@ impl Workbench {
                 });
             });
         let preview = div()
+            .id(("markdown-preview", id))
             .debug_selector(|| "markdown-preview".to_owned())
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                if event.click_count() == 1 && !event.modifiers().modified() {
+                    this.show_picture_at(id, event.position(), window, cx);
+                }
+            }))
             .flex_1()
             .min_h_0()
             .on_mouse_down(
@@ -1457,7 +1467,7 @@ impl Workbench {
                 let of = (("file-body", file.id).into(), ZoomOf::File);
                 return Self::picture_view(of, &file.zoom, source, size, true, about, cx);
             }
-            Some(Preview::Mermaid) => return Self::diagram(file),
+            Some(Preview::Mermaid) => return Self::diagram(file, cx),
             Some(Preview::Html) => TextView::html(id, text),
             Some(Preview::Markdown | Preview::Notebook | Preview::Table(_)) | None => {
                 TextView::markdown(id, text)
@@ -1536,19 +1546,26 @@ impl Workbench {
     }
 
     /// The picture of a diagram as it was saved last.
-    fn diagram(file: &FileView) -> AnyElement {
-        let shown = div()
-            .id(("file-body", file.id))
-            .size_full()
-            .overflow_scroll();
+    fn diagram(file: &FileView, cx: &Context<Self>) -> AnyElement {
+        let id = file.id;
+        let shown = div().id(("file-body", id)).size_full().overflow_scroll();
         match &file.diagram {
             None => shown.child(tr("Making the pages…")),
             Some(Err(why)) => shown.child(why.clone()),
-            Some(Ok(pictures)) => shown.children(
-                pictures
-                    .iter()
-                    .map(|picture| img(picture.clone()).flex_none()),
-            ),
+            Some(Ok(pictures)) => {
+                shown.children(pictures.iter().enumerate().map(|(number, picture)| {
+                    let large = picture.clone();
+                    div()
+                        .id(("diagram", number))
+                        .debug_selector(|| "diagram".to_owned())
+                        .flex_none()
+                        .cursor_pointer()
+                        .child(img(picture.clone()))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.show_diagram(id, &large, window, cx);
+                        }))
+                }))
+            }
         }
         .into_any_element()
     }
@@ -1739,7 +1756,11 @@ impl Workbench {
         .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
             this.toggle_markdown_preview(window, cx);
         }))
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+            if event.keystroke.key == "escape" && this.close_preview_picture(id, cx) {
+                cx.stop_propagation();
+                return;
+            }
             this.find_in_source(&event.keystroke, window, cx);
         }))
         .size_full()
@@ -1761,7 +1782,8 @@ impl Workbench {
                     external::compared(file, cx)
                         .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
                 )
-                .children(Self::json_problems(file, cx)),
+                .children(Self::json_problems(file, cx))
+                .children(Self::lightbox(file, cx)),
         )
         .children(Self::signature_bar(file, cx))
         .children(self.peek_panel(file, cx))

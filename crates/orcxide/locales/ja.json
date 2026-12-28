@@ -4896,5 +4896,7 @@
   "Paste exceeds the table. Add rows or columns first.": "貼り付け範囲がテーブルを超えています。先に行または列を追加してください。",
   "Select fewer cells to paste at once.": "一度に貼り付けるセルの数を減らしてください。",
   "Front Matter": "フロントマター",
-  "No app on this computer opened this file.": "このコンピュータ上のアプリでこのファイルを開けませんでした。"
+  "No app on this computer opened this file.": "このコンピュータ上のアプリでこのファイルを開けませんでした。",
+  "Image": "画像",
+  "Diagram": "図"
 }

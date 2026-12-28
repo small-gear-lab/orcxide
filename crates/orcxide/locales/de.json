@@ -4897,5 +4897,7 @@
   "Paste exceeds the table. Add rows or columns first.": "Der Einfügebereich geht über die Tabelle hinaus. Zuerst Zeilen oder Spalten hinzufügen.",
   "Select fewer cells to paste at once.": "Zum Einfügen weniger Zellen auf einmal auswählen.",
   "Front Matter": "Metadaten",
-  "No app on this computer opened this file.": "Keine App auf diesem Computer hat diese Datei geöffnet."
+  "No app on this computer opened this file.": "Keine App auf diesem Computer hat diese Datei geöffnet.",
+  "Image": "Bild",
+  "Diagram": "Diagramm"
 }

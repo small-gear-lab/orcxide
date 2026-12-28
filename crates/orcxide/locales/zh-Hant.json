@@ -4897,5 +4897,7 @@
   "Paste exceeds the table. Add rows or columns first.": "貼上範圍超出表格。請先新增列或欄。",
   "Select fewer cells to paste at once.": "請減少一次貼上的儲存格數量。",
   "Front Matter": "前置資料",
-  "No app on this computer opened this file.": "這台電腦上沒有任何應用程式開啟此檔案。"
+  "No app on this computer opened this file.": "這台電腦上沒有任何應用程式開啟此檔案。",
+  "Image": "圖片",
+  "Diagram": "圖表"
 }

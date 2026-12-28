@@ -89,7 +89,7 @@ fn collect(
     }
 }
 
-fn parse(text: &str) -> Option<Node> {
+pub(super) fn parse(text: &str) -> Option<Node> {
     let options = ParseOptions {
         constructs: Constructs {
             frontmatter: true,
