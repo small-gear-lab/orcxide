@@ -4377,3 +4377,8 @@ what makes a workspace one of an SSH host.
   can also be undone.
 - Sorting compares text by its letters and numbers in order, not by the collation of the language as Orca's
   `Intl.Collator` does: there is none without a large dependency.
+
+## The editor of files: front matter
+
+- As in Orca, the preview of Markdown shows the `---` or `+++` block at the head of a file in a box, which a button
+  beside "Table of Contents" hides (Orca has it in its "More actions" menu). The choice is for the open tab.

@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "Zum Kopieren weniger Zellen auf einmal auswählen.",
   "Selected cells are too large to copy safely.": "Die ausgewählten Zellen sind zu groß, um sie sicher zu kopieren.",
   "Paste exceeds the table. Add rows or columns first.": "Der Einfügebereich geht über die Tabelle hinaus. Zuerst Zeilen oder Spalten hinzufügen.",
-  "Select fewer cells to paste at once.": "Zum Einfügen weniger Zellen auf einmal auswählen."
+  "Select fewer cells to paste at once.": "Zum Einfügen weniger Zellen auf einmal auswählen.",
+  "Front Matter": "Metadaten"
 }

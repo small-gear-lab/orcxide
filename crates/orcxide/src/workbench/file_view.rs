@@ -13,6 +13,7 @@ mod export;
 pub(in crate::workbench) use export::browser;
 pub(super) mod external;
 mod find;
+mod front_matter;
 mod json_problems;
 mod language;
 pub(super) mod linked;
@@ -1336,7 +1337,18 @@ impl Workbench {
         let shown = TextView::new(&reading.state)
             .scrollable(true)
             .image_source(move |uri| preview::picture(&directory, uri))
-            .markdown_extensions(math::extensions())
+            .markdown_extensions(
+                math::extensions()
+                    .frontmatter()
+                    .plugin(front_matter::Block {
+                        name: "yaml-front-matter",
+                        shown: !reading.front_matter_hidden,
+                    })
+                    .plugin(front_matter::Block {
+                        name: "toml-front-matter",
+                        shown: !reading.front_matter_hidden,
+                    }),
+            )
             .on_link_click({
                 let this = this.clone();
                 move |url, _, window, cx| {
@@ -1572,7 +1584,10 @@ impl Workbench {
     /// What a Markdown preview has in the bar of its file.
     fn reading_buttons(file: &FileView, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let id = file.id;
-        if file.look != Look::Preview || file.reading.is_none() {
+        let Some(reading) = &file.reading else {
+            return Vec::new();
+        };
+        if file.look != Look::Preview {
             return Vec::new();
         }
         let button = |name: &'static str, label: &'static str| {
@@ -1582,12 +1597,21 @@ impl Workbench {
                 .px_2()
                 .child(tr(label))
         };
-        vec![
+        let front_matter = front_matter::has(&reading.text).then(|| {
+            button("front-matter-button", "Front Matter")
+                .when(!reading.front_matter_hidden, |button| {
+                    button.rounded_sm().bg(cx.theme().accent)
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_front_matter(id, cx)))
+        });
+        let mut buttons = vec![
             button("contents-button", "Table of Contents")
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_contents(id, cx))),
             button("export-pdf", "Export as PDF")
                 .on_click(cx.listener(move |this, _, window, cx| this.export_pdf(id, window, cx))),
-        ]
+        ];
+        buttons.extend(front_matter);
+        buttons
     }
 
     pub(super) fn file_view(&self, cx: &Context<Self>) -> AnyElement {

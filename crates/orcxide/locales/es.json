@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "Selecciona menos celdas para copiar a la vez.",
   "Selected cells are too large to copy safely.": "Las celdas seleccionadas son demasiado grandes para copiarlas de forma segura.",
   "Paste exceeds the table. Add rows or columns first.": "El contenido para pegar excede la tabla. Añade filas o columnas primero.",
-  "Select fewer cells to paste at once.": "Selecciona menos celdas para pegar a la vez."
+  "Select fewer cells to paste at once.": "Selecciona menos celdas para pegar a la vez.",
+  "Front Matter": "Front matter"
 }

@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "请减少一次复制的单元格数量",
   "Selected cells are too large to copy safely.": "所选单元格过大，无法安全复制",
   "Paste exceeds the table. Add rows or columns first.": "粘贴范围超出表格。请先添加行或列",
-  "Select fewer cells to paste at once.": "请减少一次粘贴的单元格数量"
+  "Select fewer cells to paste at once.": "请减少一次粘贴的单元格数量",
+  "Front Matter": "前言"
 }

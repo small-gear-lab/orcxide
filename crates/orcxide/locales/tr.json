@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "Tek seferde kopyalamak için daha az hücre seçin.",
   "Selected cells are too large to copy safely.": "Seçili hücreler güvenle kopyalanamayacak kadar büyük.",
   "Paste exceeds the table. Add rows or columns first.": "Yapıştırılacak içerik tablonun sınırlarını aşıyor. Önce satır veya sütun ekleyin.",
-  "Select fewer cells to paste at once.": "Tek seferde yapıştırmak için daha az hücre seçin."
+  "Select fewer cells to paste at once.": "Tek seferde yapıştırmak için daha az hücre seçin.",
+  "Front Matter": "Front Matter"
 }

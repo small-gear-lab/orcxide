@@ -58,3 +58,17 @@ fn markdown_over_the_limit_of_the_preview_says_so(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("preview-too-large").is_some());
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn front_matter_has_a_box_that_can_be_hidden(cx: &mut TestAppContext) {
+    let root = directory("front-matter");
+    let file = root.join("page.md");
+    std::fs::write(&file, "---\ntitle: A page\ndraft: true\n---\n\n# Body\n").expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert!(cx.debug_bounds("front-matter").is_some());
+    click_selector("front-matter-button", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("front-matter").is_none());
+    std::fs::remove_dir_all(&root).expect("remove");
+}

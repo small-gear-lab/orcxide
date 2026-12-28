@@ -163,6 +163,7 @@ pub(super) struct Reading {
     pub(super) text: String,
     pub(super) headings: Vec<Heading>,
     pub(super) contents_shown: bool,
+    pub(super) front_matter_hidden: bool,
     collapsed: BTreeSet<String>,
     pub(super) editing: Option<Editing>,
     /// What the preview renders: the text with its links between documents written out.
@@ -180,6 +181,7 @@ impl Reading {
             headings: headings(&text),
             text,
             contents_shown: false,
+            front_matter_hidden: false,
             collapsed: BTreeSet::new(),
             editing: None,
             shown,
@@ -249,6 +251,12 @@ impl Workbench {
             change(reading, cx);
             cx.notify();
         }
+    }
+
+    pub(super) fn toggle_front_matter(&mut self, id: Id, cx: &mut Context<Self>) {
+        self.with_reading(id, cx, |reading, _| {
+            reading.front_matter_hidden = !reading.front_matter_hidden;
+        });
     }
 
     pub(super) fn toggle_contents(&mut self, id: Id, cx: &mut Context<Self>) {

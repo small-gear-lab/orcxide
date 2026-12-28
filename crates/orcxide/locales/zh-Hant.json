@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "請減少一次複製的儲存格數量。",
   "Selected cells are too large to copy safely.": "選取的儲存格過大，無法安全複製。",
   "Paste exceeds the table. Add rows or columns first.": "貼上範圍超出表格。請先新增列或欄。",
-  "Select fewer cells to paste at once.": "請減少一次貼上的儲存格數量。"
+  "Select fewer cells to paste at once.": "請減少一次貼上的儲存格數量。",
+  "Front Matter": "前置資料"
 }

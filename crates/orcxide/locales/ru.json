@@ -4895,5 +4895,6 @@
   "Select fewer cells to copy at once.": "Выберите меньше ячеек для копирования за раз.",
   "Selected cells are too large to copy safely.": "Выбранные ячейки слишком велики для безопасного копирования.",
   "Paste exceeds the table. Add rows or columns first.": "Вставляемые данные выходят за границы таблицы. Сначала добавьте строки или столбцы.",
-  "Select fewer cells to paste at once.": "Выберите меньше ячеек для вставки за раз."
+  "Select fewer cells to paste at once.": "Выберите меньше ячеек для вставки за раз.",
+  "Front Matter": "Метаданные документа"
 }
