@@ -13,13 +13,16 @@ use std::time::Duration;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
 use crate::browser::passwords::{Entry, Failure, Summary, Vaults, csv, host_of, key::Keyring};
+use crate::browser::profiles::Profile;
 use crate::i18n::{tr, trf};
 use crate::workbench::browser_import::since;
 use crate::workbench::confirm::{Choice, Confirmation, Line};
@@ -215,6 +218,36 @@ impl Workbench {
         cx.notify();
     }
 
+    /// "Import": from a CSV file, or from another browser.
+    fn password_import_button(profile: &Profile, ready: bool, cx: &Context<Self>) -> Div {
+        let import = Button::new("passwords-import")
+            .debug_selector(|| "passwords-import".to_owned())
+            .outline()
+            .small()
+            .label(tr("Import"))
+            .dropdown_caret(true)
+            .disabled(!ready);
+        let (workbench, into) = (cx.weak_entity(), profile.clone());
+        div().child(import.dropdown_menu(move |menu, _, _| {
+            let (file, browser) = (workbench.clone(), workbench.clone());
+            let (id, into) = (into.id.clone(), into.clone());
+            menu.item(
+                PopupMenuItem::new(tr("From a CSV file…")).on_click(move |_, window, cx| {
+                    let _ = file.update(cx, |_, cx| {
+                        Self::pick_password_file(id.clone(), window, cx);
+                    });
+                }),
+            )
+            .item(
+                PopupMenuItem::new(tr("From another browser…")).on_click(move |_, window, cx| {
+                    let _ = browser.update(cx, |this, cx| {
+                        this.open_password_import(into.clone(), window, cx);
+                    });
+                }),
+            )
+        }))
+    }
+
     pub(super) fn password_card(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let profile = self.used_profile()?;
         self.read_passwords(&profile.id, cx);
@@ -225,15 +258,7 @@ impl Workbench {
             .map(|(_, listed)| listed);
         let muted = cx.theme().muted_foreground;
         let ready = matches!(listed, Some(Ok(_)));
-        let id = profile.id.clone();
-        let csv = button("passwords-csv", tr("From a CSV file…"), false, cx)
-            .debug_selector(|| "passwords-csv".to_owned())
-            .when(!ready, |csv| csv.opacity(0.5))
-            .when(ready, |csv| {
-                csv.on_click(cx.listener(move |_, _, window, cx| {
-                    Self::pick_password_file(id.clone(), window, cx);
-                }))
-            });
+        let import = Self::password_import_button(&profile, ready, cx);
         let id = profile.id.clone();
         let add = button("passwords-add", tr("Add"), false, cx)
             .debug_selector(|| "passwords-add".to_owned())
@@ -263,7 +288,7 @@ impl Workbench {
                         &[&profile.label],
                     ))),
             )
-            .child(div().flex().gap_2().child(csv).child(add));
+            .child(div().flex().gap_2().child(import).child(add));
         let unavailable = match &listed {
             Some(Err(reason)) => Some(
                 div()

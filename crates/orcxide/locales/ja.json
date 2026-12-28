@@ -4996,5 +4996,16 @@
   "Update password": "パスワードを更新",
   "Save password?": "パスワードを保存しますか？",
   "Update password?": "パスワードを更新しますか？",
-  "Never for this site": "このサイトでは保存しない"
+  "Never for this site": "このサイトでは保存しない",
+  "Saved passwords": "保存済みのパスワード",
+  "Chromium browsers only": "Chromium 系ブラウザのみ",
+  "{} password added": "パスワードを {} 件追加",
+  "{} passwords added": "パスワードを {} 件追加",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "保存されたパスワード {} 件を復号できませんでした。インポートするには {} から CSV を書き出してください。",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "{} 件の保存済みパスワードを復号できませんでした。{} から CSV をエクスポートしてインポートしてください。",
+  "Passwords couldn't be imported": "パスワードをインポートできませんでした",
+  "No saved passwords found in {}.": "{} に保存済みパスワードが見つかりませんでした。",
+  "Could not read {} saved passwords.": "{} の保存済みパスワードを読み取れませんでした。",
+  "Passwords can't be imported directly from {}.": "{} からパスワードを直接インポートすることはできません。",
+  "From another browser…": "別のブラウザから…"
 }

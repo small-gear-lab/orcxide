@@ -4464,3 +4464,7 @@ what makes a workspace one of an SSH host.
   is shown; Down goes into it, as in Orca.
 - What a page shows of a filled field can be read by a script that runs in the page, so also by
   `orcxide browser eval`, as in Orca. The snapshot leaves the values of password fields out.
+- The saved passwords of a Chromium browser are read from copies of `Login Data` and `Login Data For Account`, decrypted
+  with the key that its cookies use (`v10`, `v11`, `v12`), and go straight into the vault; `v20` values and others
+  that cannot be opened are counted. On Linux a key that the keyring does not give shows as such a count, not as an
+  error of its own. The import dialog has "Saved passwords" on by default, as Orca, for Chromium browsers only.

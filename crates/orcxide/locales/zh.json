@@ -4997,5 +4997,16 @@
   "Update password": "更新密码",
   "Save password?": "保存密码？",
   "Update password?": "更新密码？",
-  "Never for this site": "永不保存此网站的密码"
+  "Never for this site": "永不保存此网站的密码",
+  "Saved passwords": "已保存的密码",
+  "Chromium browsers only": "仅限基于 Chromium 的浏览器",
+  "{} password added": "已添加 {} 个密码",
+  "{} passwords added": "已添加 {} 个密码",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "{} 条已保存的密码无法解密。请从 {} 导出 CSV 文件后再导入。",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "{} 条已保存的密码无法解密。请从 {} 导出 CSV 文件后再导入。",
+  "Passwords couldn't be imported": "无法导入密码",
+  "No saved passwords found in {}.": "未在 {} 中找到已保存的密码。",
+  "Could not read {} saved passwords.": "无法读取 {} 中保存的密码。",
+  "Passwords can't be imported directly from {}.": "无法直接从 {} 导入密码。",
+  "From another browser…": "从其他浏览器导入…"
 }

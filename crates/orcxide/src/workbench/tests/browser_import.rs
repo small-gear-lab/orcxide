@@ -4,11 +4,14 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::browser::import::chromium::tests::{PASSWORD, cookie_database};
+use crate::browser::import::decrypt::seal;
 use crate::browser::import::refresh::{Site, Source, Written, record};
 use crate::browser::import::secrets::Bus;
 use crate::browser::import::secrets::tests::Keyring;
 use crate::browser::import::sources::Places;
 use crate::browser::import::sources::tests::scratch;
+use crate::browser::passwords::chromium::tests::database as login_database;
+use crate::browser::passwords::vault::tests::vaults;
 use gpui_kit::Modifiers;
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {
@@ -186,4 +189,62 @@ fn a_refresh_says_when_what_was_imported_from_is_gone(cx: &mut TestAppContext) {
     // "Choose source…" opens the import dialog of that profile.
     click(cx, "refresh-choose");
     assert!(cx.debug_bounds("browser-import").is_some());
+}
+
+#[gpui_kit::test]
+fn saved_passwords_of_a_chromium_browser_are_brought_into_the_vault(cx: &mut TestAppContext) {
+    let keyring = Keyring::default().with(&[("application", "chrome")], PASSWORD, false);
+    let (bus, _server) = keyring.bus();
+    let (view, root, cx) = imports("import-passwords", bus, cx);
+    let login = |url, sealed| (url, "marta", sealed, false, 0);
+    login_database(
+        &root.join("home/.config/google-chrome/Default/Login Data"),
+        &[
+            login(
+                "https://example.com/login",
+                seal::cbc("v11", PASSWORD, b"made-up"),
+            ),
+            login("https://bound.test/", b"v20 sealed".to_vec()),
+        ],
+    );
+    let (vaults, _) = vaults("import-passwords-vault");
+    let held = vaults.clone();
+    cx.update(|_, cx| view.update(cx, |this, _| this.passwords_in(held)));
+    // "From another browser…" of the saved passwords: only those are switched on.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let profile = this.used_profile().expect("a profile");
+            this.open_password_import(profile, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-passwords-result").is_some());
+    assert!(cx.debug_bounds("import-cookies-result").is_none());
+    assert!(cx.debug_bounds("import-history-result").is_none());
+    // One was added and one could not be opened, which is nothing to try again.
+    assert!(cx.debug_bounds("import-retry").is_none());
+    let (entries, _) = vaults.list("default").expect("listed");
+    let said: Vec<_> = entries
+        .iter()
+        .map(|entry| (&*entry.origin, &*entry.username))
+        .collect();
+    assert_eq!(said, [("https://example.com", "marta")]);
+    let password = vaults.password("default", &entries[0].id);
+    assert_eq!(password.expect("opened"), "made-up");
+}
+
+#[gpui_kit::test]
+fn a_browser_without_saved_passwords_says_so_and_no_key_is_made(cx: &mut TestAppContext) {
+    let (view, _root, cx) = imports("import-no-passwords", Bus::None, cx);
+    let (vaults, root) = vaults("import-no-passwords-vault");
+    let held = vaults.clone();
+    cx.update(|_, cx| view.update(cx, |this, _| this.passwords_in(held)));
+    click(cx, "profile-import-0");
+    click(cx, "import-cookies-switch");
+    click(cx, "import-history-switch");
+    click(cx, "import-submit");
+    assert!(cx.debug_bounds("import-passwords-result").is_some());
+    assert!(cx.debug_bounds("import-retry").is_some());
+    assert!(!vaults.has_vault("default") && !root.join("kept").exists());
 }

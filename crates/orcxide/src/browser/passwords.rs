@@ -5,6 +5,7 @@
 //! `src/shared/browser/passwords/browser-passwords-types.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod chromium;
 pub mod csv;
 pub mod key;
 pub mod login;

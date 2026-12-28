@@ -4997,5 +4997,16 @@
   "Update password": "更新密碼",
   "Save password?": "儲存密碼？",
   "Update password?": "更新密碼？",
-  "Never for this site": "永不儲存此網站的密碼"
+  "Never for this site": "永不儲存此網站的密碼",
+  "Saved passwords": "已儲存的密碼",
+  "Chromium browsers only": "僅限以 Chromium 為基礎的瀏覽器",
+  "{} password added": "已新增 {} 組密碼",
+  "{} passwords added": "已新增 {} 組密碼",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "有 {} 筆已儲存的密碼無法解密。請從 {} 匯出 CSV 後再匯入。",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "有 {} 筆已儲存的密碼無法解密。請從 {} 匯出 CSV 後再匯入。",
+  "Passwords couldn't be imported": "無法匯入密碼",
+  "No saved passwords found in {}.": "在 {} 中找不到已儲存的密碼。",
+  "Could not read {} saved passwords.": "無法讀取 {} 已儲存的密碼。",
+  "Passwords can't be imported directly from {}.": "無法直接從 {} 匯入密碼。",
+  "From another browser…": "從其他瀏覽器…"
 }

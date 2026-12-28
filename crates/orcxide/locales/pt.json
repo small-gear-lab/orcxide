@@ -4997,5 +4997,16 @@
   "Update password": "Atualizar senha",
   "Save password?": "Salvar senha?",
   "Update password?": "Atualizar senha?",
-  "Never for this site": "Nunca para este site"
+  "Never for this site": "Nunca para este site",
+  "Saved passwords": "Senhas salvas",
+  "Chromium browsers only": "Somente navegadores baseados no Chromium",
+  "{} password added": "{} senha adicionada",
+  "{} passwords added": "{} senhas adicionadas",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "{} senha salva não pôde ser descriptografada. Exporte um CSV de {} para importá-la.",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "{} senhas salvas não puderam ser descriptografadas. Exporte um CSV de {} para importá-las.",
+  "Passwords couldn't be imported": "Não foi possível importar as senhas",
+  "No saved passwords found in {}.": "Nenhuma senha salva encontrada em {}.",
+  "Could not read {} saved passwords.": "Não foi possível ler as senhas salvas de {}.",
+  "Passwords can't be imported directly from {}.": "Não é possível importar senhas diretamente de {}.",
+  "From another browser…": "De outro navegador…"
 }

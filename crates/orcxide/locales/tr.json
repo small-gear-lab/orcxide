@@ -4997,5 +4997,16 @@
   "Update password": "Parolayı güncelle",
   "Save password?": "Parola kaydedilsin mi?",
   "Update password?": "Parola güncellensin mi?",
-  "Never for this site": "Bu site için asla"
+  "Never for this site": "Bu site için asla",
+  "Saved passwords": "Kayıtlı parolalar",
+  "Chromium browsers only": "Yalnızca Chromium tabanlı tarayıcılar",
+  "{} password added": "{} parola eklendi",
+  "{} passwords added": "{} parola eklendi",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "{} kayıtlı parolanın şifresi çözülemedi. İçe aktarmak için {} üzerinden bir CSV dışa aktarın.",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "{} kayıtlı parolanın şifresi çözülemedi. İçe aktarmak için {} üzerinden bir CSV dışa aktarın.",
+  "Passwords couldn't be imported": "Parolalar içe aktarılamadı",
+  "No saved passwords found in {}.": "{} içinde kayıtlı parola bulunamadı.",
+  "Could not read {} saved passwords.": "{} kayıtlı parolaları okunamadı.",
+  "Passwords can't be imported directly from {}.": "{} tarayıcısından doğrudan parola içe aktarılamıyor.",
+  "From another browser…": "Başka bir tarayıcıdan…"
 }

@@ -33,6 +33,7 @@ use crate::browser::import::refresh::{self as record, Site, Source, Written};
 use crate::browser::import::secrets::Bus;
 use crate::browser::import::sources::{self, Browser, Places};
 use crate::browser::import::{history, sign_in, sites};
+use crate::browser::passwords::{Summary, Vaults, chromium as logins};
 use crate::browser::profiles::{self, DEFAULT, Profile};
 use crate::browser::{owner, profile_directory, session};
 use crate::i18n::{tr, trf};
@@ -127,13 +128,48 @@ pub(super) enum Scope {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Categories {
+    pub(super) passwords: bool,
     pub(super) cookies: bool,
     pub(super) history: bool,
 }
 
 impl Categories {
     const fn any(self) -> bool {
-        self.cookies || self.history
+        self.passwords || self.cookies || self.history
+    }
+}
+
+/// Only the passwords of a Chromium browser can be read.
+fn has_passwords(family: &str) -> bool {
+    sources::chromium(family).is_some()
+}
+
+/// What came of the passwords.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Passwords {
+    pub(super) added: Summary,
+    undecryptable: usize,
+}
+
+impl Passwords {
+    /// Every one that was found could not be decrypted.
+    const fn none_opened(&self) -> bool {
+        let opened = self.added.imported + self.added.duplicates + self.added.conflicts;
+        opened == 0 && self.undecryptable > 0
+    }
+
+    fn warning(&self, browser: &str) -> Option<String> {
+        let count = self.undecryptable.to_string();
+        (self.undecryptable > 0).then(|| {
+            trf(
+                if self.undecryptable == 1 {
+                    "{} saved password couldn't be decrypted. Export a CSV from {} to import it."
+                } else {
+                    "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them."
+                },
+                &[&count, browser],
+            )
+        })
     }
 }
 
@@ -193,6 +229,7 @@ fn counted(count: usize, one: &'static str, more: &'static str) -> String {
 /// What came of a run, by category; none of a category that was not asked for.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Results {
+    pub(super) passwords: Option<Result<Passwords, String>>,
     pub(super) cookies: Option<Result<Cookies, String>>,
     pub(super) history: Option<Result<usize, String>>,
 }
@@ -204,7 +241,13 @@ impl Results {
             Some(Err(_)) => true,
             None => false,
         };
+        let passwords = match &self.passwords {
+            Some(Ok(done)) => done.none_opened(),
+            Some(Err(_)) => true,
+            None => false,
+        };
         Categories {
+            passwords,
             cookies,
             history: matches!(self.history, Some(Err(_))),
         }
@@ -322,9 +365,19 @@ impl Dialog {
         }
     }
 
+    /// What is switched on of what the source has.
+    fn effective(&self) -> Categories {
+        let passwords =
+            self.wanted.passwords && self.source().is_some_and(|(b, _)| has_passwords(b.family));
+        Categories {
+            passwords,
+            ..self.wanted
+        }
+    }
+
     fn can_import(&self) -> bool {
         self.source().is_some()
-            && self.wanted.any()
+            && self.effective().any()
             && self.sites().is_none_or(|sites| !sites.is_empty())
     }
 }
@@ -403,6 +456,38 @@ impl Run {
             }
         }
         Ok(done)
+    }
+
+    /// Read the saved passwords of the source into the vault of the profile `id`.
+    fn passwords(&self, vaults: &Vaults, id: &str) -> Result<Passwords, String> {
+        let target = self.target.clone()?;
+        let scratch = target.parent().unwrap_or(&target);
+        let browser = sources::chromium(self.family).ok_or_else(|| {
+            trf(
+                "Passwords can't be imported directly from {}.",
+                &[self.label],
+            )
+        })?;
+        let read = logins::read(&self.folder, scratch, || Keys::new(&self.bus.read(browser)))
+            .map_err(|why| match why {
+                logins::Refused::NotFound => trf("No saved passwords found in {}.", &[self.label]),
+                logins::Refused::CopyFailed => trf("Make sure {} is fully closed", &[self.label]),
+                logins::Refused::ReadFailed => {
+                    trf("Could not read {} saved passwords.", &[self.label])
+                }
+            })?;
+        // With nothing to keep, no key is made.
+        let added = if read.rows.is_empty() {
+            Summary::default()
+        } else {
+            vaults
+                .import(id, &read.rows)
+                .map_err(|_| tr("Passwords couldn't be imported").to_owned())?
+        };
+        Ok(Passwords {
+            added,
+            undecryptable: read.undecryptable,
+        })
     }
 
     fn source_record(&self) -> Source {
@@ -509,6 +594,7 @@ impl Workbench {
             source: None,
             choosing: false,
             wanted: Categories {
+                passwords: true,
                 cookies: true,
                 history: true,
             },
@@ -522,6 +608,7 @@ impl Workbench {
             phase: Phase::Configure,
             run: (
                 Categories {
+                    passwords: false,
                     cookies: false,
                     history: false,
                 },
@@ -551,6 +638,23 @@ impl Workbench {
         })
         .detach();
         cx.notify();
+    }
+
+    /// "From another browser…" of the saved passwords: the dialog with only those switched on.
+    pub(super) fn open_password_import(
+        &mut self,
+        profile: Profile,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_browser_import(profile, None, window, cx);
+        if let Some(dialog) = &mut self.browser.imports.dialog {
+            dialog.wanted = Categories {
+                passwords: true,
+                cookies: false,
+                history: false,
+            };
+        }
     }
 
     /// Close the dialog, unless it is importing.
@@ -716,20 +820,26 @@ impl Workbench {
             program: super::settings::browser_program(),
             sites: chosen,
         };
+        let vaults = self.settings.passwords.vaults.clone();
+        let of = id.clone();
         let done = cx.background_spawn(async move {
             (
+                wanted.passwords.then(|| run.passwords(&vaults, &of)),
                 wanted.cookies.then(|| run.cookies()),
                 wanted.history.then(|| run.history()),
             )
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (cookies, visits) = done.await;
+            let (passwords, cookies, visits) = done.await;
             let _ = this.update(cx, |this, cx| {
                 let history = visits.map(|visits| {
                     let visits = visits?;
                     this.read_history();
                     this.merge_history(visits)
                 });
+                if passwords.is_some() {
+                    this.settings.passwords.changed();
+                }
                 if let Some(Ok(done)) = &cookies
                     && done.imported > 0
                 {
@@ -746,6 +856,9 @@ impl Workbench {
                     .as_mut()
                     .filter(|d| d.ticket == ticket)
                 {
+                    if let Some(passwords) = passwords {
+                        dialog.results.passwords = Some(passwords);
+                    }
                     if let Some(cookies) = cookies {
                         dialog.results.cookies = Some(cookies);
                     }
@@ -944,7 +1057,7 @@ impl Workbench {
                                 let Some(dialog) = &this.browser.imports.dialog else {
                                     return;
                                 };
-                                let (wanted, chosen) = (dialog.wanted, dialog.sites());
+                                let (wanted, chosen) = (dialog.effective(), dialog.sites());
                                 this.run_import(wanted, chosen, window, cx);
                             }))
                         }),
@@ -1059,45 +1172,60 @@ impl Workbench {
             .children(options)
     }
 
+    fn category_row(
+        selector: &'static str,
+        icon: IconName,
+        label: &'static str,
+        muted: Hsla,
+    ) -> Div {
+        div()
+            .debug_selector(move || selector.to_owned())
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py_2()
+            .child(Icon::new(icon).size_4().text_color(muted))
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr(label)))
+    }
+
+    /// The switch of a category, or what turns while it is imported.
+    fn category_switch(
+        dialog: &Dialog,
+        (id, on, blocked): (&'static str, bool, bool),
+        running: bool,
+        toggle: fn(&mut Categories, bool),
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let importing = matches!(dialog.phase, Phase::Importing);
+        if importing && running {
+            return Icon::new(IconName::LoaderCircle)
+                .size_4()
+                .text_color(cx.theme().muted_foreground)
+                .into_any_element();
+        }
+        div()
+            .debug_selector(move || id.to_owned())
+            .child(
+                Switch::new(id)
+                    .checked(on)
+                    .disabled(importing || dialog.source().is_none() || blocked)
+                    .small()
+                    .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                        let checked = *checked;
+                        this.change_import(|dialog| toggle(&mut dialog.wanted, checked), cx);
+                    })),
+            )
+            .into_any_element()
+    }
+
     fn import_categories(dialog: &Dialog, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let has_source = dialog.source().is_some();
-        let importing = matches!(dialog.phase, Phase::Importing);
-        let row = |selector: &'static str, icon: IconName, label: &'static str| {
-            div()
-                .debug_selector(move || selector.to_owned())
-                .flex()
-                .items_center()
-                .gap_2()
-                .px_3()
-                .py_2()
-                .child(Icon::new(icon).size_4().text_color(muted))
-                .child(div().font_weight(FontWeight::MEDIUM).child(tr(label)))
-        };
-        let switch = |id: &'static str,
-                      on: bool,
-                      running: bool,
-                      toggle: fn(&mut Categories, bool)| {
-            if importing && running {
-                return Icon::new(IconName::LoaderCircle)
-                    .size_4()
-                    .text_color(muted)
-                    .into_any_element();
-            }
-            div()
-                .debug_selector(move || id.to_owned())
-                .child(
-                    Switch::new(id)
-                        .checked(on)
-                        .disabled(importing || !has_source)
-                        .small()
-                        .on_click(cx.listener(move |this, checked: &bool, _, cx| {
-                            let checked = *checked;
-                            this.change_import(|dialog| toggle(&mut dialog.wanted, checked), cx);
-                        })),
-                )
-                .into_any_element()
+        let row = |selector, icon, label| Self::category_row(selector, icon, label, muted);
+        let switch = |id, on, blocked, running, toggle| {
+            Self::category_switch(dialog, (id, on, blocked), running, toggle, cx)
         };
         let summary = (dialog.wanted.cookies && has_source).then(|| {
             let summary = match &dialog.scope {
@@ -1126,12 +1254,30 @@ impl Workbench {
                     this.change_import(|dialog| dialog.sites_open = !dialog.sites_open, cx);
                 }))
         });
+        let chromium = dialog.source().is_none_or(|(b, _)| has_passwords(b.family));
+        let note = (!chromium).then(|| {
+            div()
+                .text_xs()
+                .text_color(muted)
+                .child(tr("Chromium browsers only"))
+        });
+        let passwords = row("import-passwords", IconName::KeyRound, "Saved passwords")
+            .children(note)
+            .child(div().flex_1())
+            .child(switch(
+                "import-passwords-switch",
+                dialog.wanted.passwords && chromium,
+                !chromium,
+                dialog.run.0.passwords,
+                |wanted, on| wanted.passwords = on,
+            ));
         let cookies = row("import-cookies", IconName::Cookie, "Cookies")
             .children(summary)
             .child(div().flex_1())
             .child(switch(
                 "import-cookies-switch",
                 dialog.wanted.cookies,
+                false,
                 dialog.run.0.cookies,
                 |wanted, on| wanted.cookies = on,
             ));
@@ -1144,6 +1290,7 @@ impl Workbench {
         .child(switch(
             "import-history-switch",
             dialog.wanted.history,
+            false,
             dialog.run.0.history,
             |wanted, on| wanted.history = on,
         ));
@@ -1153,7 +1300,8 @@ impl Workbench {
             .rounded_lg()
             .border_1()
             .border_color(theme.border)
-            .child(cookies)
+            .child(passwords)
+            .child(cookies.border_t_1().border_color(theme.border))
             .children(sites)
             .child(history.border_t_1().border_color(theme.border))
     }
@@ -1322,7 +1470,35 @@ impl Workbench {
     }
 
     /// What came of the cookies and of the history, one row for each that was asked for.
-    fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> (Option<Div>, Option<Div>) {
+    fn import_result_rows(dialog: &Dialog, cx: &Context<Self>) -> [Option<Div>; 3] {
+        let browser = dialog.source().map_or("", |(browser, _)| browser.label);
+        let passwords = dialog
+            .results
+            .passwords
+            .as_ref()
+            .map(|result| match result {
+                Ok(done) => {
+                    let warning = done.warning(browser);
+                    let failed = done.none_opened();
+                    let summary = (!failed).then(|| {
+                        counted(
+                            done.added.imported,
+                            "{} password added",
+                            "{} passwords added",
+                        )
+                    });
+                    let error = warning.clone().filter(|_| failed);
+                    Outcome {
+                        error,
+                        warning: warning.filter(|_| !failed),
+                        summary,
+                    }
+                }
+                Err(problem) => Outcome {
+                    error: Some(problem.clone()),
+                    ..Outcome::default()
+                },
+            });
         let cookies = dialog.results.cookies.as_ref().map(|result| match result {
             Ok(done) => {
                 let warning = done.warning();
@@ -1352,7 +1528,15 @@ impl Workbench {
                 ..Outcome::default()
             },
         });
-        (
+        [
+            passwords.map(|said| {
+                said.row(
+                    "import-passwords-result",
+                    IconName::KeyRound,
+                    "Saved passwords",
+                    cx,
+                )
+            }),
             cookies.map(|said| said.row("import-cookies-result", IconName::Cookie, "Cookies", cx)),
             history.map(|said| {
                 said.row(
@@ -1362,13 +1546,13 @@ impl Workbench {
                     cx,
                 )
             }),
-        )
+        ]
     }
 
     fn import_results(dialog: &Dialog, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let (cookies, history) = Self::import_result_rows(dialog, cx);
+        let rows = Self::import_result_rows(dialog, cx);
         let subtitle = dialog.source().map_or_else(
             || tr("Review the import results below").to_owned(),
             |(browser, _)| trf("Summary for {}", &[browser.label]),
@@ -1384,8 +1568,7 @@ impl Workbench {
                     .rounded_lg()
                     .border_1()
                     .border_color(theme.border)
-                    .children(cookies)
-                    .children(history),
+                    .children(rows.into_iter().flatten()),
             )
             .child(
                 div()

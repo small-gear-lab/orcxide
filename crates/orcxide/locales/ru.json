@@ -4997,5 +4997,16 @@
   "Update password": "Обновить пароль",
   "Save password?": "Сохранить пароль?",
   "Update password?": "Обновить пароль?",
-  "Never for this site": "Никогда для этого сайта"
+  "Never for this site": "Никогда для этого сайта",
+  "Saved passwords": "Сохранённые пароли",
+  "Chromium browsers only": "Только браузеры на базе Chromium",
+  "{} password added": "Добавлен {} пароль",
+  "{} passwords added": "Добавлено {} пароля",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "Не удалось расшифровать {} сохранённый пароль. Экспортируйте CSV из {}, чтобы выполнить импорт.",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "Не удалось расшифровать сохранённые пароли ({}). Экспортируйте их в CSV из {}, чтобы импортировать.",
+  "Passwords couldn't be imported": "Не удалось импортировать пароли",
+  "No saved passwords found in {}.": "В {} не найдено сохранённых паролей.",
+  "Could not read {} saved passwords.": "Не удалось прочитать сохранённые пароли из {}.",
+  "Passwords can't be imported directly from {}.": "Пароли нельзя импортировать напрямую из {}.",
+  "From another browser…": "Из другого браузера…"
 }

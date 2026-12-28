@@ -4997,5 +4997,16 @@
   "Update password": "Passwort aktualisieren",
   "Save password?": "Passwort speichern?",
   "Update password?": "Passwort aktualisieren?",
-  "Never for this site": "Nie für diese Website"
+  "Never for this site": "Nie für diese Website",
+  "Saved passwords": "Gespeicherte Passwörter",
+  "Chromium browsers only": "Nur Chromium-Browser",
+  "{} password added": "{} Passwort hinzugefügt",
+  "{} passwords added": "{} Passwörter hinzugefügt",
+  "{} saved password couldn't be decrypted. Export a CSV from {} to import it.": "{} gespeichertes Passwort konnte nicht entschlüsselt werden. Exportiere eine CSV-Datei aus {}, um es zu importieren.",
+  "{} saved passwords couldn't be decrypted. Export a CSV from {} to import them.": "{} gespeicherte Passwörter konnten nicht entschlüsselt werden. Exportiere eine CSV-Datei aus {}, um sie zu importieren.",
+  "Passwords couldn't be imported": "Passwörter konnten nicht importiert werden",
+  "No saved passwords found in {}.": "Keine gespeicherten Passwörter in {} gefunden.",
+  "Could not read {} saved passwords.": "Gespeicherte Passwörter aus {} konnten nicht gelesen werden.",
+  "Passwords can't be imported directly from {}.": "Passwörter können nicht direkt aus {} importiert werden.",
+  "From another browser…": "Aus einem anderen Browser…"
 }
