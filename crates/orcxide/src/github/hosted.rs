@@ -280,6 +280,7 @@ pub fn read(place: &Place) -> Result<Option<Pull>, String> {
         draft: found.draft,
         url: found.url.clone(),
         head_commit: String::new(),
+        stack: None,
         node: String::new(),
         base: String::new(),
         standing: None,

@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
 use super::merge_state::{self, Standing};
+use super::stack;
 use super::{Gh, check_log};
 use crate::i18n::tr;
 
@@ -84,6 +85,8 @@ pub struct Pull {
     pub conflicts: Option<Conflicts>,
     /// The commit that was read, which a merge is held to.
     pub head_commit: String,
+    /// The stack it is in, on github.com.
+    pub stack: Option<stack::Stack>,
     /// The ways the repository allows to merge, as `gh` names them; empty when that is not known.
     pub merge_methods: Vec<&'static str>,
     /// The worst first.
@@ -295,6 +298,7 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         standing: Some(standing(&view)),
         conflicts: None,
         head_commit: detail.head_commit,
+        stack: None,
         merge_methods: Vec::new(),
         checks,
         threads: Vec::new(),
@@ -306,6 +310,7 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         && let Some(standing) = &mut pull.standing
     {
         pull.merge_methods = merging_into(gh, &pull.target, &pull.base, standing);
+        pull.stack = stack::read(gh, &pull.target);
         if standing.conflicting() {
             pull.conflicts = merge_preview::conflicts(
                 &gh.directory,

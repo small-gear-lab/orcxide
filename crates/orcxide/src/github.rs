@@ -15,6 +15,7 @@ pub mod merge_state;
 pub mod new_ticket;
 pub mod projects;
 pub mod query;
+pub mod stack;
 pub mod tickets;
 pub mod timeline;
 pub mod trackers;

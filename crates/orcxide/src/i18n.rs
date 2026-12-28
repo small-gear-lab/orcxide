@@ -520,6 +520,9 @@ mod tests {
         "no Antigravity build for ",
         // What is sent to an agent of the messages that waited.
         "Queued {}",
+        // What `gh` says, which is looked for.
+        "feature not supported",
+        "rate limit",
         // Commands for the shell of an SSH host.
         " ]; then echo +; head -c",
         "exec bash -e -c",

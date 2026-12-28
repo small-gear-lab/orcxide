@@ -77,6 +77,10 @@ pub(super) struct NewPull {
     /// How many commits are not pushed; nothing when the branch has no remote one to follow.
     pub(super) unpushed: Option<usize>,
     pub(super) draft: bool,
+    /// The branch that pull requests go into unless another is named.
+    pub(super) default_base: String,
+    /// The pull request above which this one is to be stacked, when that was ticked.
+    pub(super) stacked: Option<u64>,
 }
 
 impl Form {
@@ -135,6 +139,11 @@ fn fields_of(write: &Write) -> Vec<Field> {
 /// What the button that makes it says.
 pub(super) fn create_label(form: &Form) -> &'static str {
     match &form.pull {
+        Some(pull) if pull.stacked.is_some() && pull.unpushed != Some(0) => {
+            tr("Push & Create PR in stack")
+        }
+        Some(pull) if pull.stacked.is_some() && pull.draft => tr("Create draft PR in stack"),
+        Some(pull) if pull.stacked.is_some() => tr("Create PR in stack"),
         Some(pull) if pull.unpushed != Some(0) && pull.provider == Provider::GitLab => {
             tr("Push & Create MR")
         }
@@ -238,6 +247,8 @@ fn branch_of(
         head,
         unpushed,
         draft: wanted.draft,
+        default_base: prepared.base.clone(),
+        stacked: None,
     });
     Ok(())
 }
@@ -366,7 +377,10 @@ const REOPEN_TITLE: &str = "Reopen PR #{}?";
 /// Whether `write` is asked about before it is sent: what Orca asks about, and what replaces or removes something.
 const fn asks(write: &Write) -> bool {
     match write {
-        Write::Merge { .. } | Write::AutoMerge { .. } | Write::Edit { .. } => true,
+        Write::Merge { .. }
+        | Write::StackMerge { .. }
+        | Write::AutoMerge { .. }
+        | Write::Edit { .. } => true,
         Write::Close { target, .. } | Write::Reopen { target } => target.pull,
         Write::Assign { remove, .. } => !remove.is_empty(),
         _ => false,
@@ -390,6 +404,8 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
             ..
         } => (tr("Approve this pull request?"), "Approve", false),
         Write::Review { .. } => (tr("Request changes?"), "Request changes", false),
+        Write::StackMerge { queue: true, .. } => (tr("Queue through #{}?"), "Queue", true),
+        Write::StackMerge { .. } => (tr("Merge through #{}?"), "Merge", true),
         Write::Merge {
             auto: false,
             method,
@@ -444,6 +460,7 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
             target,
             ..
         }
+        | Write::StackMerge { target, .. }
         | Write::Close { target, .. }
         | Write::Reopen { target } => trf(title, &[&target.number.to_string()]),
         _ => title.to_owned(),
@@ -482,37 +499,112 @@ fn said_of_state(write: &Write) -> Option<&'static str> {
     }
 }
 
+/// What Orca says of merging through a stack.
+fn stack_said(method: &str, queue: bool, count: u64, numbers: &[u64]) -> Vec<String> {
+    let listed = (numbers.iter())
+        .map(|number| format!("#{number}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let included = if listed.is_empty() {
+        String::new()
+    } else {
+        trf("Included: {}. ", &[&listed])
+    };
+    let counted = count.to_string();
+    let method = method.to_lowercase();
+    let said = match (queue, count) {
+        (true, 1) => trf(
+            "{}GitHub will add {} pull request to the merge queue together. The queue chooses the merge method and may merge them in separate groups.",
+            &[&included, &counted],
+        ),
+        (true, _) => trf(
+            "{}GitHub will add {} pull requests to the merge queue together. The queue chooses the merge method and may merge them in separate groups.",
+            &[&included, &counted],
+        ),
+        (false, 1) => trf(
+            "{}GitHub will merge {} pull request atomically using {}. If it cannot merge, nothing will be merged.",
+            &[&included, &counted, &method],
+        ),
+        (false, _) => trf(
+            "{}GitHub will merge {} pull requests atomically using {}. If any cannot merge, none will.",
+            &[&included, &counted, &method],
+        ),
+    };
+    vec![said]
+}
+
+/// What the button of the question says, where that names how many pull requests land.
+fn counted(write: &Write) -> Option<String> {
+    let Write::StackMerge { queue, count, .. } = write else {
+        return None;
+    };
+    let said = match (queue, count) {
+        (true, 1) => "Queue {} PR",
+        (true, _) => "Queue {} PRs",
+        (false, 1) => "Merge {} PR",
+        (false, _) => "Merge {} PRs",
+    };
+    Some(trf(said, &[&count.to_string()]))
+}
+
+/// What the question about a new pull request says.
+fn new_pull_said(write: &Write) -> Vec<Line> {
+    let mut lines = Vec::new();
+    if let Write::NewPull {
+        repository,
+        title,
+        base,
+        head,
+        draft,
+        push,
+        ..
+    } = write
+    {
+        lines.push(Line::Text(repository.clone()));
+        lines.push(Line::Text(trf("Title: {}", &[title])));
+        lines.push(Line::Text(format!("{base} ← {head}")));
+        if let Write::NewPull {
+            stack: Some(parent),
+            ..
+        } = write
+        {
+            let said = trf("Stack this PR above #{}", &[&parent.to_string()]);
+            lines.push(Line::Text(said));
+        }
+        if *draft {
+            lines.push(Line::Text(tr("As a draft").to_owned()));
+        }
+        if *push {
+            lines.push(Line::Text(
+                tr("The branch is pushed first. It is not forced.").to_owned(),
+            ));
+        }
+    }
+    lines
+}
+
 /// What the question for `write` says: where it goes, what runs, and the text that goes with it.
 fn explanation(write: &Write) -> Vec<Line> {
     let mut lines = Vec::new();
     match write {
+        Write::StackMerge {
+            method,
+            queue,
+            count,
+            numbers,
+            ..
+        } => lines.extend(
+            stack_said(method, *queue, *count, numbers)
+                .into_iter()
+                .map(Line::Text),
+        ),
         Write::NewIssue {
             repository, title, ..
         } => {
             lines.push(Line::Text(repository.clone()));
             lines.push(Line::Text(trf("Title: {}", &[title])));
         }
-        Write::NewPull {
-            repository,
-            title,
-            base,
-            head,
-            draft,
-            push,
-            ..
-        } => {
-            lines.push(Line::Text(repository.clone()));
-            lines.push(Line::Text(trf("Title: {}", &[title])));
-            lines.push(Line::Text(format!("{base} ← {head}")));
-            if *draft {
-                lines.push(Line::Text(tr("As a draft").to_owned()));
-            }
-            if *push {
-                lines.push(Line::Text(
-                    tr("The branch is pushed first. It is not forced.").to_owned(),
-                ));
-            }
-        }
+        Write::NewPull { .. } => lines = new_pull_said(write),
         Write::Comment { target, .. }
         | Write::Reply { target, .. }
         | Write::Close { target, .. }
@@ -647,9 +739,11 @@ impl Workbench {
         }
         let (title, confirm, destructive) = headline(&write);
         let lines = explanation(&write);
+        let said = counted(&write);
         let send = Choice::new("send", confirm, destructive, move |this, window, cx| {
             this.send_write(write.clone(), directory.clone(), window, cx);
-        });
+        })
+        .saying(said);
         let ticket = self.next_id();
         let mut confirmation = Confirmation::new(title, lines, vec![send], ticket, cx);
         if let Some(focus) = window.focused(cx) {
@@ -1217,6 +1311,7 @@ impl Workbench {
                     self.tell(tr("Choose a base other than the branch itself"), cx);
                     return;
                 }
+                let stack = self.stacked_on(&form, &base);
                 Write::NewPull {
                     provider: pull.provider,
                     repository: form.repository.clone(),
@@ -1226,6 +1321,7 @@ impl Workbench {
                     body,
                     draft: pull.draft,
                     push: pull.unpushed != Some(0),
+                    stack,
                 }
             }
         };

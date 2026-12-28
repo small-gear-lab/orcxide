@@ -100,5 +100,8 @@
   "Merged {} repeated lines#one": "Merged {} repeated line",
   "Moved {} old lines to memory/archive.md#one": "Moved {} old line to memory/archive.md",
   "Open {} Workspaces in New Window#one": "Open {} Workspace in New Window",
-  "{} CLI updates#one": "{} CLI update"
+  "{} CLI updates#one": "{} CLI update",
+  "orcxide could not verify the parent pull request. Retry in a moment.": "Orca could not verify the parent pull request. Retry in a moment.",
+  "orcxide found multiple open pull requests for the parent branch {}.": "Orca found multiple open pull requests for the parent branch {}.",
+  "orcxide found multiple open pull requests for the current branch {}.": "Orca found multiple open pull requests for the current branch {}."
 }

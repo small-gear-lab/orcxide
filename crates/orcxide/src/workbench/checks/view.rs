@@ -300,7 +300,10 @@ impl Workbench {
     fn merge_actions(&self, pull: &Pull, cx: &Context<Self>) -> Option<Div> {
         match pull.state.as_str() {
             "OPEN" if pull.draft => Some(Self::draft_actions(pull, cx)),
-            "OPEN" => Some(Self::open_actions(pull, cx)),
+            "OPEN" => Some(pull.stack.as_ref().map_or_else(
+                || Self::open_actions(pull, cx),
+                |stack| Self::stack_actions(pull, stack, cx),
+            )),
             "CLOSED" => {
                 let reopen = Write::Reopen {
                     target: pull.target.clone(),
@@ -332,7 +335,7 @@ impl Workbench {
     }
 
     /// The menu item that asks about closing the pull request.
-    fn closing_item(target: Target, workbench: WeakEntity<Self>) -> PopupMenuItem {
+    pub(super) fn closing_item(target: Target, workbench: WeakEntity<Self>) -> PopupMenuItem {
         PopupMenuItem::new(tr("Close PR")).on_click(move |_, window, cx| {
             let write = Write::Close {
                 target: target.clone(),
@@ -651,6 +654,7 @@ impl Workbench {
                     .child(open)
                     .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
             )
+            .children(self.stack_map(pull, cx))
             .children(
                 (pull.provider == Provider::GitHub)
                     .then(|| self.merge_actions(pull, cx))

@@ -62,6 +62,7 @@ impl Workbench {
             .child(div().font_weight(FontWeight::SEMIBOLD).child(heading))
             .child(trf("From {} into:", &[&pull.head]))
             .children(self.review.lines.get(&form.base_field()).map(Input::new))
+            .children(self.stack_choice(form, cx))
             .children(unpushed.map(|said| div().text_color(cx.theme().danger).child(said)))
             .child(tr("Title"))
             .children(self.review.lines.get(&form.title_field()).map(Input::new))

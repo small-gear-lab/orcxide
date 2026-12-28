@@ -2411,8 +2411,7 @@ off where that is offered. A merged pull request offers to delete its workspace,
   once a minute for a base) and merged with `git merge-tree`, whose objects go to a directory that is thrown away, so
   the work tree and the repository keep what they had. "Resolve" hands the files to the agent of "Conflict resolution".
 - A skipped check counts as passed, a stale one as failed and one that waits to be approved as pending.
-- Not built from Orca: stacked pull requests (their map and merging through them), and the same for merge requests of
-  GitLab, whose panel still has no merge button.
+- Not built from Orca: merging for a merge request of GitLab in the panel.
 
 ## Marking the files of a pull request as viewed
 
@@ -2420,6 +2419,19 @@ The page of a pull request has the tick "Viewed" of Orca on each changed file, a
 the marks (`markFileAsViewed`), so they are those of its website. As in Orca, the tick is shown at once, sent without
 a question, and taken back when GitHub refuses; the marks of at most three hundred files are read, and a file that
 changed since it was marked counts as not viewed. A file beyond those has no tick.
+
+## Stacked pull requests (ported from Orca)
+
+github.com only. The Checks panel shows the stack of a pull request as a map that unfolds, the top first. Its merge
+button merges "through" the pull request: it and everything below it, at once, by `merge-async`, which is polled for at
+most three minutes. It is held by the lowest of those that is a draft, closed, in conflict, not approved, behind or
+blocked, and says which. It asks first and names the pull requests that land. Where the base has a merge queue they are
+queued together, without a choice of method. When the base that is typed for a new pull request is a branch other than
+the default one and has an open pull request, the new one can be stacked on it: it is made and then put on the stack
+(a retry only does the second step).
+
+Not built: merging through a stack from the page of a pull request or the list (Orca's page does not either), and
+stacking from the form of the Tasks view.
 
 ## The files of a pull request (ported from Orca)
 

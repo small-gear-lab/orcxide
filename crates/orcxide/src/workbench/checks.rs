@@ -8,6 +8,7 @@
 mod actions;
 mod ai;
 mod form;
+mod stacks;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -64,6 +65,13 @@ pub(super) struct Checks {
     queued: std::collections::BTreeSet<ai::Queued>,
     /// The logs of the broken checks are being read for an agent.
     fixing: bool,
+    /// The stack whose map is unfolded.
+    stack_open: Option<u64>,
+    /// The open pull request of the base of the one that is written, by that base.
+    parent: Option<(String, u64)>,
+    /// Watches the field of the base, and the question about it that waits to be asked.
+    base_watch: Option<Subscription>,
+    parent_lookup: Option<Task<()>>,
 }
 
 impl Workbench {
@@ -347,7 +355,9 @@ impl Workbench {
                 match found {
                     Ok(prepared) => {
                         this.review.said = None;
-                        this.checks.form = Some(this.fill_form(prepared, window, cx));
+                        let form = this.fill_form(prepared, window, cx);
+                        this.watch_base(&form, window, cx);
+                        this.checks.form = Some(form);
                         cx.notify();
                     }
                     Err(error) => this.tell(clean(&error), cx),

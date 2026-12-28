@@ -45,6 +45,8 @@ type Run = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
 pub(super) struct Choice {
     id: &'static str,
     label: &'static str,
+    /// What the button says in place of `label`, where that names a number.
+    said: Option<String>,
     /// Something is lost by it.
     destructive: bool,
     run: Run,
@@ -70,9 +72,15 @@ impl Choice {
         Self {
             id,
             label,
+            said: None,
             destructive,
             run: Rc::new(run),
         }
+    }
+
+    pub(super) fn saying(mut self, said: Option<String>) -> Self {
+        self.said = said;
+        self
     }
 }
 
@@ -275,7 +283,7 @@ impl Workbench {
                 .text_color(theme.muted_foreground)
                 .child(text.clone()),
         });
-        let button = |at: usize, id: &'static str, label: &'static str, destructive: bool| {
+        let button = |at: usize, id: &'static str, label: String, destructive: bool| {
             let waiting = at > 0 && confirmation.waiting;
             div()
                 .id(id)
@@ -300,17 +308,17 @@ impl Workbench {
                     button.border_color(theme.foreground)
                 })
                 .when(waiting, |button| button.opacity(0.4))
-                .child(tr(label))
+                .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.answer_confirmation(at, window, cx);
                 }))
         };
-        let buttons = std::iter::once(button(0, "cancel", confirmation.cancel, false)).chain(
-            confirmation
-                .choices
-                .iter()
-                .enumerate()
-                .map(|(at, c)| button(at + 1, c.id, c.label, c.destructive)),
+        let cancel = tr(confirmation.cancel).to_owned();
+        let buttons = std::iter::once(button(0, "cancel", cancel, false)).chain(
+            confirmation.choices.iter().enumerate().map(|(at, c)| {
+                let label = c.said.clone().unwrap_or_else(|| tr(c.label).to_owned());
+                button(at + 1, c.id, label, c.destructive)
+            }),
         );
         let content = div()
             .key_context(CONTEXT)

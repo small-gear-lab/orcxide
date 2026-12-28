@@ -10,7 +10,8 @@ use serde_json::json;
 use super::Gh;
 use super::hosted::{self, NewReview, Provider};
 use super::item::Target;
-use crate::i18n::trf;
+use super::stack;
+use crate::i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
@@ -165,6 +166,19 @@ pub enum Write {
         draft: bool,
         /// Push the branch first.
         push: bool,
+        /// Put it on the stack above this pull request, which its base is the branch of.
+        stack: Option<u64>,
+    },
+    /// Merge a pull request of a stack together with those below it.
+    StackMerge {
+        target: Target,
+        method: String,
+        /// By the merge queue, which chooses the method itself.
+        queue: bool,
+        head: String,
+        /// How many pull requests land, and which, when all of them were told.
+        count: u64,
+        numbers: Vec<u64>,
     },
 }
 
@@ -474,6 +488,13 @@ impl Write {
                 words.extend(["--input".to_owned(), "-".to_owned()]);
                 words
             }
+            Self::StackMerge {
+                target,
+                method,
+                queue,
+                head,
+                ..
+            } => stack::merging(target, method, *queue, head),
             Self::NewIssue {
                 repository, title, ..
             } => creation("issue", repository, title, &[]),
@@ -538,6 +559,7 @@ impl Write {
             | Self::Reopen { .. }
             | Self::Ready { .. }
             | Self::Merge { .. }
+            | Self::StackMerge { .. }
             | Self::AutoMerge { .. }
             | Self::Rerun { .. }
             | Self::Assign { .. }
@@ -594,6 +616,30 @@ impl Write {
         shell(program, arguments)
     }
 
+    /// Make the pull request, unless the branch has one already, and put it on the stack. Its address is answered.
+    fn stacked(&self, gh: &Gh, repository: &str, base: &str, head: &str) -> Result<String, String> {
+        let place = stack::Place::of(repository)
+            .ok_or_else(|| tr("GitHub stacked pull requests are available only on GitHub.com."))?;
+        let plan = stack::prepare(gh, &place, base, head)?;
+        let current = if let Some(current) = plan.current {
+            current
+        } else {
+            let words = self.arguments();
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let answer = gh.run(&words, self.input().as_deref())?;
+            let answer = String::from_utf8_lossy(&answer);
+            let made = answer
+                .lines()
+                .rev()
+                .find_map(|line| Target::of(line.trim()));
+            made.map(|made| made.number).ok_or_else(|| {
+                tr("Pull request creation may have completed. Retry to finish stack registration.")
+            })?
+        };
+        stack::register(gh, &place, plan.parent, current)?;
+        Ok(format!("https://{repository}/pull/{current}"))
+    }
+
     /// Send it. What `gh` answers is given back: for something new, its address.
     pub fn send(&self, gh: &Gh) -> Result<String, String> {
         let run = |arguments: Vec<String>, input: Option<String>| {
@@ -601,6 +647,26 @@ impl Write {
             let answer = gh.run(&arguments, input.as_deref())?;
             Ok::<_, String>(String::from_utf8_lossy(&answer).trim().to_owned())
         };
+        match self {
+            Self::StackMerge {
+                target,
+                method,
+                queue,
+                head,
+                ..
+            } => {
+                stack::merge(gh, target, method, *queue, head)?;
+                return Ok(String::new());
+            }
+            Self::NewPull {
+                stack: Some(_),
+                repository,
+                base,
+                head,
+                ..
+            } => return self.stacked(gh, repository, base, head),
+            _ => {}
+        }
         let Self::Rerun {
             target,
             runs,
@@ -841,6 +907,7 @@ mod tests {
         );
         assert_eq!(reply.input().as_deref(), Some(r#"{"body":"@x"}"#));
         let new = Write::NewPull {
+            stack: None,
             provider: Provider::GitHub,
             repository: "github.com/o/n".to_owned(),
             base: "main".to_owned(),

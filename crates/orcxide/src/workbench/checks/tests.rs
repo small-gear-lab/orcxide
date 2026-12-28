@@ -508,3 +508,97 @@ fn auto_merge_is_turned_on_once_it_is_agreed_to(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Answers for a pull request on top of another one, and for a branch that can be stacked on one. Other questions go
+/// to the script of `GH`.
+const STACK: &str = r#"
+here=$(dirname "$0")
+case "$*" in
+  *"stack { number"*)
+    printf '%s\n' "$*" >> "$here/asked"
+    echo '{"data":{"repository":{"pullRequest":{"stack":{"number":4,"size":2,"baseRefName":"main","entries":{"nodes":[
+      {"position":1,"pullRequest":{"number":6,"title":"First","state":"OPEN","url":"https://github.com/o/n/pull/6"}},
+      {"position":2,"pullRequest":{"number":7,"title":"Greet the world","state":"OPEN","url":"https://github.com/o/n/pull/7"}}
+    ]}}}}}}'; exit 0 ;;
+  *merge-async*) printf '%s\n' "$*" >> "$here/asked"; echo '{"status":"merged"}'; exit 0 ;;
+  *"pulls?head=o%3Aone"*) printf '%s\n' "$*" >> "$here/asked"; echo '[{"number":5}]'; exit 0 ;;
+  *"pulls?head=o%3Atopic&base=one"*) printf '%s\n' "$*" >> "$here/asked"; echo '[]'; exit 0 ;;
+  *"stacks?pull_request="*) printf '%s\n' "$*" >> "$here/asked"; echo '[]'; exit 0 ;;
+  *"repos/o/n/stacks "*) printf '%s\n' "$*" >> "$here/asked"; echo '{"number":9}'; exit 0 ;;
+esac
+. "$here/gh"
+"#;
+
+/// The panel of `root`, answered by `STACK`.
+fn stacked<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    std::fs::write(root.join("stack"), STACK).expect("script");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let script = root.join("stack").to_string_lossy().into_owned();
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn a_stack_is_shown_and_merged_through_once_agreed(cx: &mut TestAppContext) {
+    let root = scratch("stack");
+    std::fs::write(root.join("made"), "").expect("write");
+    let (view, cx) = stacked(cx, &root);
+    click("checks-stack", cx);
+    wait(cx, "the map", |cx| {
+        cx.debug_bounds("checks-stack-entry-6").is_some()
+    });
+    click("checks-merge", cx);
+    wait(cx, "a question", |cx| {
+        view.read_with(cx, |this, _| this.asked().is_some())
+    });
+    let said = view.read_with(cx, |this, _| this.asked().unwrap_or_default());
+    assert!(said.contains("Merge through #7?"), "{said}");
+    assert!(said.contains("Included: #6, #7."), "{said}");
+    assert!(!asked(&root).contains("merge-async"));
+    click("send", cx);
+    wait(cx, "merged", |_| {
+        asked(&root)
+            .contains("repos/o/n/pulls/7/merge-async -f merge_action=direct_merge -f merge_method=")
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_new_pull_request_is_stacked_on_the_one_of_its_base(cx: &mut TestAppContext) {
+    let root = scratch("stacking");
+    let (view, cx) = stacked(cx, &root);
+    click("checks-new", cx);
+    wait(cx, "the form", |cx| {
+        cx.debug_bounds("checks-create").is_some()
+    });
+    assert!(cx.debug_bounds("checks-stacked").is_none());
+    cx.update(|window, cx| {
+        let field = view.update(cx, |this, cx| {
+            let form = this.checks.form.clone().expect("a form");
+            this.line_field(form.base_field(), window, cx)
+        });
+        field.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+    });
+    cx.simulate_input("one");
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(400));
+    click("checks-stacked", cx);
+    click("checks-create", cx);
+    wait(cx, "registered", |_| {
+        asked(&root)
+            .contains("--method POST repos/o/n/stacks -F pull_requests[]=5 -F pull_requests[]=7")
+    });
+    assert!(asked(&root).contains("pr create --repo=github.com/o/n"));
+    let _ = std::fs::remove_dir_all(&root);
+}
