@@ -5865,5 +5865,10 @@
   "Scroll tabs left": "Rolar abas para a esquerda",
   "Scroll tabs right": "Rolar abas para a direita",
   "Search quick commands...": "Buscar comandos rápidos...",
-  "All commands": "Todos os comandos"
+  "All commands": "Todos os comandos",
+  "Show the Skills button at the top of the left sidebar.": "Mostrar o botão Skills no topo da barra lateral esquerda.",
+  "Hide rail": "Ocultar barra",
+  "Keep rail open": "Manter barra aberta",
+  "Auto-hide rail": "Ocultar barra automaticamente",
+  "Show Skills button": "Mostrar botão Skills"
 }

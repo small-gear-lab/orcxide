@@ -181,6 +181,7 @@ mod projects;
 mod question;
 mod quick;
 mod quit;
+mod rail;
 mod rates;
 mod recent_files;
 mod removal;
@@ -1948,7 +1949,7 @@ impl Render for Workbench {
                     },
                 ),
             )
-            .child(self.body(shown, cx))
+            .child(self.body(shown, window, cx))
             .children(self.foot(cx))
             .children(self.pet_overlay(window, cx))
             .children(self.floating_layer(window, cx))

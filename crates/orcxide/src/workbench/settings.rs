@@ -938,6 +938,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.show_automations_button),
     },
     Setting {
+        key: "appearance.show_skills_button",
+        section: Section::Appearance,
+        title: "Show Skills button",
+        said: "Show the Skills button at the top of the left sidebar.",
+        control: Control::Switch(|c| c.appearance.show_skills_button),
+    },
+    Setting {
         key: "appearance.show_status_bar",
         section: Section::Appearance,
         title: "Show Status Bar",
@@ -2147,6 +2154,8 @@ impl Setting {
 const DRAWN: &[&str] = &[
     "source_control_ai.custom_command",
     "source_control_ai.actions",
+    // In the menu of the rail, as in Orca.
+    "appearance.app_rail_auto_hide",
 ];
 
 /// The key of the one value that is a secret.

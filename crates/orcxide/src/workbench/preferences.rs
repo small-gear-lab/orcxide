@@ -59,6 +59,7 @@ pub(super) struct Prefs {
     pub(super) new_tab_menu: NewTabMenuConfig,
     /// The buttons of the rail that are left out.
     pub(super) hidden: Hidden,
+    pub(super) rail: super::rail::Rail,
     /// The pictures of files and folders of a plugin, when one is chosen.
     pub(super) icons: Option<Rc<IconTheme>>,
     pub(super) chat: ChatConfig,
@@ -74,6 +75,8 @@ pub(super) struct Prefs {
 pub(super) struct Hidden {
     pub(super) tasks: bool,
     pub(super) automations: bool,
+    /// The other way around than its neighbours: the button of Skills is off until it is asked for.
+    pub(super) skills_shown: bool,
     pub(super) status_bar: bool,
     pub(super) app_name: bool,
     pub(super) status_ssh: bool,
@@ -166,12 +169,14 @@ impl Workbench {
         self.prefs.hidden = Hidden {
             tasks: !config.appearance.show_tasks_button,
             automations: !config.appearance.show_automations_button,
+            skills_shown: config.appearance.show_skills_button,
             status_bar: !config.appearance.show_status_bar,
             app_name: !config.appearance.show_titlebar_app_name,
             status_ssh: !config.appearance.status_bar_ssh,
             status_resources: !config.appearance.status_bar_resources,
             status_ports: !config.appearance.status_bar_ports,
         };
+        self.prefs.rail.auto_hide = config.appearance.app_rail_auto_hide;
         self.prefs.tint = config.appearance.sidebar_tint();
         self.prefs.board = config.board.clone();
         self.prefs.pet = config.appearance.pet;

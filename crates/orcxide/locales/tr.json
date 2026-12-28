@@ -5791,5 +5791,10 @@
   "Scroll tabs left": "Sekmeleri sola kaydır",
   "Scroll tabs right": "Sekmeleri sağa kaydır",
   "Search quick commands...": "Hızlı komutlarda ara...",
-  "All commands": "Tüm komutlar"
+  "All commands": "Tüm komutlar",
+  "Show the Skills button at the top of the left sidebar.": "Sol kenar çubuğunun üstünde Beceriler düğmesini göster.",
+  "Hide rail": "Çubuğu gizle",
+  "Keep rail open": "Çubuğu açık tut",
+  "Auto-hide rail": "Çubuğu otomatik gizle",
+  "Show Skills button": "Beceriler düğmesini göster"
 }

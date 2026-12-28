@@ -11868,6 +11868,82 @@ fn the_general_settings_change_what_the_window_shows(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_rail_is_customized_hidden_and_comes_out_at_the_edge(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-rail-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("a folder");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    let press = |cx: &mut VisualTestContext, what: &'static str| {
+        cx.run_until_parked();
+        let shown = cx.debug_bounds(what).expect(what);
+        cx.simulate_click(shown.center(), gpui_kit::Modifiers::default());
+        cx.run_until_parked();
+    };
+    let written = || std::fs::read_to_string(&user).unwrap_or_default();
+
+    // As in Orca, Skills is not on the rail until it is asked for.
+    assert!(cx.debug_bounds("rail-skills").is_none());
+    press(cx, "rail-customize");
+    press(cx, "rail-show-rail-skills");
+    assert!(written().contains("show_skills_button = true"));
+    assert!(cx.debug_bounds("rail-skills").is_some());
+
+    // A window too low for every page folds them into "More", from the bottom up.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(300.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("rail-more").is_some());
+    assert!(cx.debug_bounds("rail-automations").is_none());
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(800.)));
+
+    // A press beside the menu closes it, which may lie over the handle.
+    let beside = gpui_kit::point(gpui_kit::px(900.), gpui_kit::px(100.));
+    cx.simulate_click(beside, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    // The handle is seen, and takes a press, while the pointer is on the rail.
+    let handle = cx.debug_bounds("rail-hide").expect("the handle").center();
+    cx.simulate_mouse_move(handle, None, gpui_kit::Modifiers::default());
+    press(cx, "rail-hide");
+    assert!(written().contains("app_rail_auto_hide = true"));
+    // It stays under the pointer, and goes a while after the pointer left.
+    let away = gpui_kit::point(gpui_kit::px(600.), gpui_kit::px(400.));
+    let wait = |cx: &mut VisualTestContext, millis| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(millis));
+        cx.run_until_parked();
+    };
+    cx.simulate_mouse_move(away, None, gpui_kit::Modifiers::default());
+    wait(cx, 400);
+    assert!(cx.debug_bounds("rail-settings").is_none());
+    let edge = gpui_kit::point(gpui_kit::px(2.), gpui_kit::px(400.));
+    cx.simulate_mouse_move(edge, None, gpui_kit::Modifiers::default());
+    wait(cx, 100);
+    assert!(cx.debug_bounds("rail-settings").is_some());
+    cx.simulate_mouse_move(away, None, gpui_kit::Modifiers::default());
+    wait(cx, 100);
+    assert!(cx.debug_bounds("rail-settings").is_some());
+    wait(cx, 300);
+    assert!(cx.debug_bounds("rail-settings").is_none());
+
+    // Turned off and on again from the menu, it goes without the pointer having been on it.
+    cx.simulate_mouse_move(edge, None, gpui_kit::Modifiers::default());
+    wait(cx, 100);
+    press(cx, "rail-customize");
+    press(cx, "rail-auto-hide");
+    assert!(written().contains("app_rail_auto_hide = false"));
+    press(cx, "rail-customize");
+    press(cx, "rail-auto-hide");
+    wait(cx, 400);
+    assert!(cx.debug_bounds("rail-settings").is_none());
+}
+
+#[gpui_kit::test]
 fn a_worktree_made_outside_can_be_left_out(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

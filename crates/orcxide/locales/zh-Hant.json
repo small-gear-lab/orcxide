@@ -5765,5 +5765,10 @@
   "Scroll tabs left": "向左捲動分頁",
   "Scroll tabs right": "向右捲動分頁",
   "Search quick commands...": "搜尋快速命令...",
-  "All commands": "所有命令"
+  "All commands": "所有命令",
+  "Show the Skills button at the top of the left sidebar.": "在左側邊欄頂端顯示技能按鈕。",
+  "Hide rail": "隱藏導覽列",
+  "Keep rail open": "保持導覽列開啟",
+  "Auto-hide rail": "自動隱藏導覽列",
+  "Show Skills button": "顯示技能按鈕"
 }

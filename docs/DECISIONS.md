@@ -5192,3 +5192,15 @@ When the tabs of a group do not fit, the strip has a button at each end and a th
 on while a dragged tab rests on a button. Not as in Orca: the thumb is seen while the pointer is on the tabs, not also
 for a moment after the wheel; it is centred under the pointer while it is dragged; and the buttons stay in a strip
 narrower than 260 pixels.
+
+## The rail is customized and hidden
+
+- As on Orca's app rail, "Customize" below the pages takes the buttons of Tasks, Automations and Skills off it and
+  turns "Auto-hide rail" on; when the window is too low for all of them it is "More", which holds those that left.
+  Orca has no order to choose either.
+- A hidden rail takes no width. It comes out after the pointer rested 90 ms at the left edge and goes 320 ms after it
+  left, not while its menu or the help menu is open. The handle at its edge hides it and keeps it open.
+- As in Orca, Skills is not on the rail until it is chosen. The browser is a button of orcxide's own, which cannot be
+  taken off.
+- Not built: Orca's Artifacts and Mobile pages, its account menu and the tour of the rail; moving along the rail with
+  the keys.

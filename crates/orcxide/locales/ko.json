@@ -5765,5 +5765,10 @@
   "Scroll tabs left": "탭을 왼쪽으로 스크롤",
   "Scroll tabs right": "탭을 오른쪽으로 스크롤",
   "Search quick commands...": "빠른 명령 검색...",
-  "All commands": "모든 명령"
+  "All commands": "모든 명령",
+  "Show the Skills button at the top of the left sidebar.": "왼쪽 사이드바 상단에 Skills 버튼을 표시합니다.",
+  "Hide rail": "레일 숨기기",
+  "Keep rail open": "레일 열어 두기",
+  "Auto-hide rail": "레일 자동 숨기기",
+  "Show Skills button": "스킬 버튼 표시"
 }

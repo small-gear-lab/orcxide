@@ -5862,5 +5862,10 @@
   "Scroll tabs left": "Tabs nach links scrollen",
   "Scroll tabs right": "Tabs nach rechts scrollen",
   "Search quick commands...": "Schnellbefehle suchen…",
-  "All commands": "Alle Befehle"
+  "All commands": "Alle Befehle",
+  "Show the Skills button at the top of the left sidebar.": "Die Skills-Schaltfläche oben in der linken Seitenleiste anzeigen.",
+  "Hide rail": "Leiste ausblenden",
+  "Keep rail open": "Leiste geöffnet lassen",
+  "Auto-hide rail": "Leiste automatisch ausblenden",
+  "Show Skills button": "Skills-Schaltfläche anzeigen"
 }

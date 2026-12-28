@@ -5862,5 +5862,10 @@
   "Scroll tabs left": "Faire défiler les onglets vers la gauche",
   "Scroll tabs right": "Faire défiler les onglets vers la droite",
   "Search quick commands...": "Rechercher des commandes rapides...",
-  "All commands": "Toutes les commandes"
+  "All commands": "Toutes les commandes",
+  "Show the Skills button at the top of the left sidebar.": "Afficher le bouton Skills en haut de la barre latérale gauche.",
+  "Hide rail": "Masquer le rail",
+  "Keep rail open": "Garder le rail ouvert",
+  "Auto-hide rail": "Masquer automatiquement le rail",
+  "Show Skills button": "Afficher le bouton Skills"
 }

@@ -5765,5 +5765,10 @@
   "Scroll tabs left": "向左滚动标签页",
   "Scroll tabs right": "向右滚动标签页",
   "Search quick commands...": "搜索快捷命令...",
-  "All commands": "所有命令"
+  "All commands": "所有命令",
+  "Show the Skills button at the top of the left sidebar.": "在左侧边栏顶部显示技能按钮。",
+  "Hide rail": "隐藏导航栏",
+  "Keep rail open": "保持导航栏展开",
+  "Auto-hide rail": "自动隐藏导航栏",
+  "Show Skills button": "显示“技能”按钮"
 }

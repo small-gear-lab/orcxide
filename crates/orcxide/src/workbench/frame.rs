@@ -1,4 +1,4 @@
-//! What is around the panes: the rail of icons, the row above the sidebar, the status bar and the tabs.
+//! What is around the panes: the row above the sidebar, the status bar and the tabs.
 //!
 //! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running; no code of it is here.
 
@@ -18,10 +18,7 @@ use super::side::Side;
 use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
-use super::{
-    Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks, Tab,
-    ToggleBoard, ToggleSidebar, Workbench,
-};
+use super::{Overlay, ShowActivity, Tab, Workbench};
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
 
@@ -37,26 +34,6 @@ pub(super) fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> 
         .rounded_md()
         .cursor_pointer()
         .child(Icon::new(icon).size_4())
-}
-
-/// An entry of the rail, filled while what it shows is shown.
-fn entry(
-    id: &'static str,
-    icon: IconName,
-    shown: bool,
-    action: Box<dyn Action>,
-    cx: &App,
-) -> Stateful<Div> {
-    let filled = cx.theme().sidebar_accent;
-    button(id, icon)
-        .debug_selector(move || id.to_owned())
-        .text_color(cx.theme().muted_foreground)
-        .hover(|this| this.bg(filled))
-        .when(shown, |this| {
-            this.bg(filled)
-                .text_color(cx.theme().sidebar_accent_foreground)
-        })
-        .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
 }
 
 /// The shape of a tab.
@@ -80,121 +57,6 @@ pub(super) fn title_bar(decorations: Decorations, named: bool) -> Option<TitleBa
 }
 
 impl Workbench {
-    /// The icons at the left edge, and the sidebar toggle above them.
-    pub(super) fn rail(&self, cx: &Context<Self>) -> Div {
-        let shown = |overlay| self.overlay == Some(overlay);
-        div()
-            .w_10()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap_2()
-            .py_1()
-            .border_r_1()
-            .border_color(cx.theme().sidebar_border)
-            // Also where the compositor draws the title bar, so that it is always in one place.
-            .child(Self::app_menu_button(cx))
-            .child(entry(
-                "rail-sidebar",
-                IconName::PanelLeft,
-                false,
-                Box::new(ToggleSidebar),
-                cx,
-            ))
-            .child(entry(
-                "rail-activity",
-                IconName::Bell,
-                shown(Overlay::Activity),
-                Box::new(ShowActivity),
-                cx,
-            ))
-            .children((!self.prefs.hidden.tasks).then(|| {
-                entry(
-                    "rail-tasks",
-                    IconName::ListTodo,
-                    shown(Overlay::Tasks),
-                    Box::new(ShowTasks),
-                    cx,
-                )
-            }))
-            .children((!self.prefs.hidden.automations).then(|| {
-                entry(
-                    "rail-automations",
-                    IconName::CalendarClock,
-                    shown(Overlay::Automations),
-                    Box::new(ShowAutomations),
-                    cx,
-                )
-            }))
-            .child(entry(
-                "rail-browser",
-                IconName::Globe,
-                shown(Overlay::Browser),
-                Box::new(ShowBrowser),
-                cx,
-            ))
-            .child(entry(
-                "rail-skills",
-                IconName::Blocks,
-                shown(Overlay::Skills),
-                Box::new(ShowSkills),
-                cx,
-            ))
-            .child(div().flex_1())
-            // As on Orca's rail, while the list of workspaces is in front: Reveal current, then the board.
-            .children(
-                self.reveal_current_in_front()
-                    .then(|| self.reveal_button(cx)),
-            )
-            .children(
-                (self.prefs.board.available && !self.sidebar.hidden).then(|| self.board_entry(cx)),
-            )
-            .child(Self::help_menu(cx))
-            .child(entry(
-                "rail-settings",
-                IconName::Settings,
-                shown(Overlay::Settings),
-                Box::new(ShowSettings),
-                cx,
-            ))
-    }
-
-    /// Whether the list of workspaces is in front, which a page in the place of the panes takes from it.
-    const fn reveal_current_in_front(&self) -> bool {
-        !self.sidebar.hidden
-            && !matches!(
-                self.overlay,
-                Some(
-                    Overlay::Activity
-                        | Overlay::Tasks
-                        | Overlay::Automations
-                        | Overlay::Skills
-                        | Overlay::Settings
-                        | Overlay::Guide
-                        | Overlay::SetupGuide
-                )
-            )
-    }
-
-    /// The button that opens the workspace board and closes it.
-    fn board_entry(&self, cx: &Context<Self>) -> Stateful<Div> {
-        let open = self.overlay == Some(Overlay::Board);
-        let said = if open {
-            "Close workspace board"
-        } else {
-            "Workspace board"
-        };
-        entry(
-            "rail-board",
-            IconName::Kanban,
-            open,
-            Box::new(ToggleBoard),
-            cx,
-        )
-        .tooltip(move |window, cx| Tooltip::new(crate::i18n::tr(said)).build(window, cx))
-    }
-
     /// The menu of help, as at the foot of Orca's sidebar.
     fn help_link(label: &'static str, url: &'static str) -> PopupMenuItem {
         PopupMenuItem::new(crate::i18n::tr(label)).on_click(move |_, _, cx| cx.open_url(url))
@@ -219,7 +81,7 @@ impl Workbench {
         cx.restart();
     }
 
-    fn help_menu(cx: &Context<Self>) -> impl IntoElement {
+    pub(super) fn help_menu(cx: &Context<Self>) -> impl IntoElement {
         let workbench = cx.weak_entity();
         gpui_kit::component::button::Button::new("rail-help")
             .debug_selector(|| "rail-help".to_owned())
@@ -286,12 +148,18 @@ impl Workbench {
     }
 
     /// The rail, the sidebar, and the panes floating as a card on the color of the sidebar.
-    pub(super) fn body(&self, shown: Option<AnyElement>, cx: &Context<Self>) -> Div {
+    pub(super) fn body(
+        &self,
+        shown: Option<AnyElement>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
         div()
             .flex_1()
             .min_h_0()
             .flex()
-            .child(self.rail(cx))
+            .relative()
+            .child(self.rail(window, cx))
             .map(|body| {
                 let card = div()
                     .flex_1()

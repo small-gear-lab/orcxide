@@ -5764,5 +5764,10 @@
   "Scroll tabs left": "タブを左にスクロール",
   "Scroll tabs right": "タブを右にスクロール",
   "Search quick commands...": "クイックコマンドを検索…",
-  "All commands": "すべてのコマンド"
+  "All commands": "すべてのコマンド",
+  "Show the Skills button at the top of the left sidebar.": "左サイドバーの上部にスキルボタンを表示します。",
+  "Hide rail": "レールを隠す",
+  "Keep rail open": "レールを常に表示",
+  "Auto-hide rail": "レールを自動で隠す",
+  "Show Skills button": "スキルボタンを表示"
 }

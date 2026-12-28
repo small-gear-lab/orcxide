@@ -5869,5 +5869,10 @@
   "Scroll tabs left": "Desplazar pestañas a la izquierda",
   "Scroll tabs right": "Desplazar pestañas a la derecha",
   "Search quick commands...": "Buscar comandos rápidos...",
-  "All commands": "Todos los comandos"
+  "All commands": "Todos los comandos",
+  "Show the Skills button at the top of the left sidebar.": "Mostrar el botón Skills en la parte superior de la barra lateral izquierda.",
+  "Hide rail": "Ocultar barra",
+  "Keep rail open": "Mantener barra abierta",
+  "Auto-hide rail": "Ocultar barra automáticamente",
+  "Show Skills button": "Botón Mostrar habilidades"
 }

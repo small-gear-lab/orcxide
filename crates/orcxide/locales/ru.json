@@ -6044,5 +6044,10 @@
   "Scroll tabs left": "Прокрутить вкладки влево",
   "Scroll tabs right": "Прокрутить вкладки вправо",
   "Search quick commands...": "Поиск быстрых команд…",
-  "All commands": "Все команды"
+  "All commands": "Все команды",
+  "Show the Skills button at the top of the left sidebar.": "Показывать кнопку «Навыки» в верхней части левой боковой панели.",
+  "Hide rail": "Скрыть панель приложения",
+  "Keep rail open": "Оставлять панель приложения открытой",
+  "Auto-hide rail": "Автоматически скрывать панель приложения",
+  "Show Skills button": "Показывать кнопку навыков"
 }
