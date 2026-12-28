@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "Descarregue abas inativas para liberar memória. Elas recarregam ao serem reabertas.",
   "Unviewed for": "Sem visualização há",
   "Unload tabs after this much time out of view.": "Descarregue abas após este tempo fora de vista.",
-  "hours": "horas"
+  "hours": "horas",
+  "Profile": "Perfil",
+  "New Profile…": "Novo Perfil…",
+  "Switch Profile": "Mudar de Perfil",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "Mudar de perfil vai recarregar esta página. Quaisquer dados de formulário não salvos serão perdidos.",
+  "Switched to {} profile": "Mudado para o perfil {}",
+  "New Browser Profile": "Novo Perfil de Navegador",
+  "Created and switched to {} profile": "Perfil {} criado e ativado"
 }

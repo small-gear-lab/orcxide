@@ -132,6 +132,9 @@ pub struct SavedBrowser {
     /// The places of the pages that their workspaces showed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fronts: Vec<usize>,
+    /// The profile of each page; none for the pages of a file that says none, which are of the usual one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub profiles: Vec<String>,
 }
 
 /// Tab groups that stand side by side.

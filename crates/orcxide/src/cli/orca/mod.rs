@@ -33,7 +33,7 @@ mod repo;
 pub(super) mod terminal;
 mod worktree;
 
-pub use browser::workspace_key;
+pub use browser::{places_of, workspace_key};
 
 pub use worktree::offered as offered_worktree;
 

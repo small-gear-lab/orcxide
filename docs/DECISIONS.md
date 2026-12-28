@@ -4488,3 +4488,18 @@ when it is shown or an agent speaks to it.
   form was submitted, so any such page stays. Allowed camera, microphone and notifications are those of the site, not
   of the document.
 - The window keeps the time; a browser that only `orcxide browser` started is looked after while a window runs.
+
+## Profile of a tab of the browser
+
+As Orca: the "Profile" submenu of the menu of the toolbar chooses the profile of the tab that is shown, or makes one;
+the profile of the settings is that of new tabs. A switch is asked first, as it loads the page again.
+
+- Each profile is a user data directory, so each has a browser of its own. The window keeps the tabs of each and shows
+  those of a workspace in one row; a switch opens the page in the other browser and closes the old tab, so the tab has
+  another id afterwards and no history, as the new web view of Orca has none.
+- Which profile the tab is of that a workspace shows is in `orcxide-fronts.json` beside the profiles.
+  `orcxide browser` speaks to that browser, or to the one that has the tab of `--page`; `tab list` lists the tabs of the
+  workspace in every profile whose browser runs, with `profileId`; `tab create` uses the profile of the settings.
+- The saved layout names the profile of each page. The pages of all profiles are opened again on the first turn to the
+  browser.
+- What differs: the submenu says "Profile" without the name of the chosen one beside it, which is marked in the list.

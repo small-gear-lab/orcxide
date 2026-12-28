@@ -42,22 +42,47 @@ impl Workbench {
     /// "Import browser data…": into the profile of the page.
     fn import_into_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let page = self.browser.place.url.clone();
-        if let Some(profile) = self.used_profile() {
+        if let Some(profile) = self.tab_profile() {
             self.open_browser_import(profile, Some(&page), window, cx);
         }
+    }
+
+    /// The profiles as the "Profile" submenu lists them.
+    fn menu_profiles(&self) -> Vec<Listed> {
+        let roots = self.profile_roots_shown();
+        let listed = self.profile_list().into_iter().map(|profile| {
+            let source = roots.as_ref().and_then(|(root, _)| {
+                let source = crate::browser::profiles::source(root, &profile.id)?;
+                // The browser it was imported from, without the name of its profile.
+                Some(source.split(" (").next().unwrap_or_default().to_owned())
+            });
+            let label = match source {
+                Some(source) => format!("{} · {source}", profile.label),
+                None => profile.label,
+            };
+            Listed {
+                id: profile.id,
+                label,
+            }
+        });
+        listed.collect()
     }
 
     pub(super) fn browser_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
         // Nothing is imported into the browser of an SSH host.
-        let routed = self.browser.at.is_some();
+        let routed = self.browser.at.host.is_some();
         let screen = self.browser.viewport();
         let shown = self.browser.display;
         // What the system browser can be given: a file of this machine stays in the page that is shut in.
         let url = &self.browser.place.url;
         let outside = web(url) && self.outside_url(url).is_some();
         // "Refresh from {source}" of the profile of the page, where its cookies were imported.
-        let used = self.used_profile().filter(|_| !routed).map(|used| used.id);
+        let used = self.tab_profile().filter(|_| !routed).map(|used| used.id);
+        // "Profile": which the tab is of, and the others it can be switched to.
+        let own = self.browser.at.profile.clone();
+        let profiles = self.menu_profiles();
+        let busy = self.browser.busy;
         let refresh = used.and_then(|id| {
             let label = self.refresh_entry(&id)?;
             Some((self.refreshing(&id), id, label))
@@ -110,6 +135,7 @@ impl Workbench {
                         .checked(fitted)
                         .disabled(shown.is_none()),
                     );
+                let menu = profile_menu(menu, &workbench, (&own, &profiles, busy), window, cx);
                 let monitor = Some(Icon::new(IconName::Monitor));
                 let label = tr("Viewport Size");
                 let menu = menu.submenu_with_icon(monitor, label, window, cx, move |menu, _, _| {
@@ -149,6 +175,44 @@ impl Workbench {
                 of_the_page(menu, &workbench, outside)
             })
     }
+}
+
+#[derive(Clone)]
+struct Listed {
+    id: String,
+    /// What it is called, and the browser its cookies are of.
+    label: String,
+}
+
+/// Orca's "Profile" submenu: the profiles, that of the tab marked, and a new one.
+fn profile_menu(
+    menu: PopupMenu,
+    workbench: &WeakEntity<Workbench>,
+    (own, profiles, busy): (&str, &[Listed], bool),
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
+) -> PopupMenu {
+    let workbench = workbench.clone();
+    let (own, profiles) = (own.to_owned(), profiles.to_vec());
+    let icon = Some(Icon::new(IconName::UserRound));
+    menu.submenu_with_icon(icon, tr("Profile"), window, cx, move |menu, _, _| {
+        let menu = profiles.iter().fold(menu, |menu, listed| {
+            let to = listed.id.clone();
+            menu.item(
+                entry(&workbench, listed.label.clone(), move |this, _, cx| {
+                    this.ask_switch_profile(to.clone(), cx);
+                })
+                .checked(listed.id == own)
+                // As Orca while a switch is made.
+                .disabled(busy),
+            )
+        });
+        menu.separator().item(
+            entry(&workbench, tr("New Profile…"), Workbench::ask_new_profile)
+                .icon(IconName::Plus)
+                .disabled(busy),
+        )
+    })
 }
 
 /// Orca's one row of the zoom: out, what it is (a press resets it), in, and reset. It stays open while it is pressed.

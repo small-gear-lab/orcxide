@@ -198,7 +198,7 @@ impl Workbench {
             }
             Event::Filled(entry) => {
                 let vaults = self.settings.passwords.vaults.clone();
-                let Some(profile) = self.used_profile() else {
+                let Some(profile) = self.profile_of_tab(&tab) else {
                     return;
                 };
                 cx.background_spawn(async move {
@@ -220,7 +220,7 @@ impl Workbench {
         if field.role == Role::NewPassword {
             return;
         }
-        let Some(profile) = self.used_profile() else {
+        let Some(profile) = self.profile_of_tab(&tab) else {
             return;
         };
         let vaults = self.settings.passwords.vaults.clone();
@@ -259,7 +259,9 @@ impl Workbench {
         let Some(picker) = self.browser.passwords.picker.take() else {
             return;
         };
-        let (Some((entry, _)), Some(profile)) = (picker.logins.get(at), self.used_profile()) else {
+        let (Some((entry, _)), Some(profile)) =
+            (picker.logins.get(at), self.profile_of_tab(&picker.tab))
+        else {
             return;
         };
         let vaults = self.settings.passwords.vaults.clone();
@@ -320,7 +322,7 @@ impl Workbench {
         let off = self
             .browser_config()
             .is_ok_and(|config| config.passwords_offer_to_save == Some(false));
-        let Some(profile) = self.used_profile() else {
+        let Some(profile) = self.profile_of_tab(&tab) else {
             return;
         };
         if off {

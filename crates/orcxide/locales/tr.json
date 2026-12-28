@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "Bellekte yer açmak için etkin olmayan sekmeleri boşaltın. Yeniden açıldıklarında yüklenirler.",
   "Unviewed for": "Görüntülenmeme süresi",
   "Unload tabs after this much time out of view.": "Bu süre boyunca görüntülenmeyen sekmeleri bellekten boşaltın.",
-  "hours": "saat"
+  "hours": "saat",
+  "Profile": "Profil",
+  "New Profile…": "Yeni Profil…",
+  "Switch Profile": "Profil Değiştir",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "Profil değiştirmek bu sayfayı yeniden yükleyecek. Kaydedilmemiş form verileri kaybolacak.",
+  "Switched to {} profile": "{} profiline geçildi",
+  "New Browser Profile": "Yeni Tarayıcı Profili",
+  "Created and switched to {} profile": "{} profili oluşturuldu ve bu profile geçildi"
 }

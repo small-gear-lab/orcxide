@@ -955,7 +955,7 @@ impl Workbench {
             .debug_selector(|| "import-hint".to_owned())
             .bg(theme.background)
             .on_click(cx.listener(|this, _, window, cx| {
-                if let Some(profile) = this.used_profile() {
+                if let Some(profile) = this.tab_profile() {
                     this.open_browser_import(profile, None, window, cx);
                 }
             }));

@@ -177,7 +177,7 @@ impl Workbench {
             return None;
         }
         let places = imports.places.clone()?;
-        let profile = self.used_profile()?.id;
+        let profile = self.tab_profile()?.id;
         if imports.memory.answered(&profile, site) {
             return None;
         }

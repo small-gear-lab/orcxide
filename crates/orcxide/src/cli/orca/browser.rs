@@ -16,10 +16,11 @@ use serde_json::{Value, json};
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::browser::address::address;
 use crate::browser::kagi;
+use crate::browser::memory;
 use crate::browser::owner;
 use crate::browser::tabs;
 use crate::browser::view;
-use crate::browser::{Key, SNAPSHOT, Session, profile_directory, session};
+use crate::browser::{Key, SNAPSHOT, Session, profile_directory, profile_roots, session};
 use crate::config::Config;
 
 macro_rules! element_command {
@@ -279,13 +280,55 @@ fn failed(error: String) -> Failure {
     Failure::new("browser_error", error)
 }
 
-fn places() -> Result<(PathBuf, Option<String>), Failure> {
-    let config = Config::load().map_err(failed)?.browser;
-    let profile =
-        profile_directory(config.profile.as_deref(), config.program.as_deref()).map_err(failed)?;
-    owner::held_by_command_line(&profile).map_err(failed)?;
+/// The profile of the browser that a command given in `here` speaks to: that of the tab `page`, when one is named, or
+/// else that of the tab its workspace showed last. With the browser program of the settings.
+pub fn places_of(
+    here: Option<&str>,
+    page: Option<&str>,
+) -> Result<(PathBuf, Option<String>), String> {
+    let config = Config::load()?.browser;
+    let program = config.program.as_deref();
+    let root = profile_roots(program)?.0;
+    // Each profile has a browser of its own, and the tabs of a workspace may be of several.
+    let front = here
+        .and_then(|workspace| tabs::front_profile(&root, workspace))
+        .filter(|profile| root.join(profile).is_dir());
+    let name = front.as_deref().or(config.profile.as_deref());
+    let mut profile = profile_directory(name, program)?;
+    if let Some(page) = page
+        && !has_page(&profile, page)
+        && let Some(other) = others(&profile)
+            .into_iter()
+            .find(|other| has_page(other, page))
+    {
+        profile = other;
+    }
+    owner::held_by_command_line(&profile)?;
     crate::browser::mark_driven(&profile);
     Ok((profile, config.program))
+}
+
+fn has_page(profile: &Path, page: &str) -> bool {
+    let pages = Session::connect(profile).and_then(|session| {
+        let mut session = session;
+        session.pages()
+    });
+    pages.is_ok_and(|pages| pages.iter().any(|tab| tab.id == page))
+}
+
+/// The other profiles beside `profile` whose browser runs. Those of SSH hosts, which are further down, are the
+/// window's.
+fn others(profile: &Path) -> Vec<PathBuf> {
+    let Some(root) = profile.parent() else {
+        return Vec::new();
+    };
+    let mut found = memory::running(root);
+    found.retain(|other| other != profile && other.parent() == Some(root));
+    found
+}
+
+fn places(call: &Call) -> Result<(PathBuf, Option<String>), Failure> {
+    places_of(workspace(call)?.as_deref(), call.optional("page")).map_err(failed)
 }
 
 /// The workspace whose tabs are spoken to: that of `--worktree`, or else the one the command is given in. None for
@@ -321,7 +364,7 @@ fn in_workspace(call: &Call, mut session: Session) -> Result<Session, Failure> {
 
 /// The running browser, on the tab of `--page` or else the one that is shown.
 fn browser(call: &Call) -> Result<Session, Failure> {
-    let (profile, _) = places()?;
+    let (profile, _) = places(call)?;
     let session = Session::connect(&profile).map_err(|error| {
         failed(error).next("Run `orcxide browser goto --url <url>` to start the browser.")
     })?;
@@ -746,7 +789,7 @@ fn arrived(session: &mut Session, said: &str) -> Result<Reply, Failure> {
 
 fn goto(call: &Call) -> Result<Reply, Failure> {
     let url = call.required("url")?;
-    let (profile, program) = places()?;
+    let (profile, program) = places(call)?;
     let session = session(&profile, program.as_deref()).map_err(failed)?;
     let mut session = in_workspace(call, session)?;
     session.attach().map_err(failed)?;
@@ -935,19 +978,56 @@ fn text_of<'a>(tab: &'a Value, name: &str) -> &'a str {
     tab[name].as_str().unwrap_or_default()
 }
 
-/// The browser without a tab chosen anew: what `--page` names is looked at, not switched to.
-fn running(call: &Call) -> Result<Session, Failure> {
-    let (profile, _) = places()?;
-    in_workspace(call, Session::connect(&profile).map_err(failed)?)
+/// Keep that the workspace of the command shows a tab of `profile`.
+fn keep_front(call: &Call, profile: &Path) -> Result<(), Failure> {
+    if let (Some(workspace), Some(root), Some(name)) =
+        (workspace(call)?, profile.parent(), profile.file_name())
+    {
+        tabs::keep_front_profile(root, &workspace, &name.to_string_lossy());
+    }
+    Ok(())
+}
+
+/// The tabs of the workspace of the command in the browsers of every profile, that of the tab it shows first, each with
+/// the profile it is of. All tabs for `--worktree all`, or with `all`.
+fn every_tab(call: &Call, all: bool) -> Result<Vec<(PathBuf, Value)>, Failure> {
+    let workspace = workspace(call)?;
+    let (front, _) = places_of(workspace.as_deref(), None).map_err(failed)?;
+    let mut found = Vec::new();
+    let profiles = std::iter::once(front.clone()).chain(others(&front));
+    for profile in profiles {
+        // No browser has no tabs.
+        let Ok(session) = Session::connect(&profile) else {
+            continue;
+        };
+        let mut session = in_workspace(call, session)?;
+        let tabs = if profile == front || all || workspace.is_none() {
+            tabs_of(&mut session, all)?
+        } else {
+            // A tab of no workspace in a browser that is not looked at is not one to offer.
+            let owners = tabs::Tabs::read(&profile);
+            let mut tabs = tabs_of(&mut session, false)?;
+            tabs.retain(|tab| owners.owner(text_of(tab, "browserPageId")) == workspace.as_deref());
+            tabs
+        };
+        let name = profile.file_name().unwrap_or_default().to_string_lossy();
+        for mut tab in tabs {
+            tab["index"] = json!(found.len());
+            tab["profileId"] = json!(name);
+            if profile != front {
+                tab["active"] = json!(false);
+            }
+            found.push((profile.clone(), tab));
+        }
+    }
+    Ok(found)
 }
 
 fn tab_list(call: &Call) -> Result<Reply, Failure> {
-    let (profile, _) = places()?;
-    // No browser has no tabs.
-    let tabs = match Session::connect(&profile) {
-        Ok(session) => tabs_of(&mut in_workspace(call, session)?, false)?,
-        Err(_) => Vec::new(),
-    };
+    let tabs: Vec<Value> = every_tab(call, false)?
+        .into_iter()
+        .map(|(_, tab)| tab)
+        .collect();
     let mut text = String::new();
     for tab in &tabs {
         let marker = if tab["active"] == true { "* " } else { "  " };
@@ -968,8 +1048,8 @@ fn tab_list(call: &Call) -> Result<Reply, Failure> {
     Ok(reply(json!({ "tabs": tabs }), text))
 }
 
-/// The tab that `--page` or `--index` names, or else the one that is shown.
-fn chosen(call: &Call, session: &mut Session) -> Result<Value, Failure> {
+/// The tab that `--page` or `--index` names, or else the one that is shown, with the profile it is of.
+fn chosen(call: &Call) -> Result<(PathBuf, Value), Failure> {
     let index = call
         .allowing_empty("index")
         .map(|index| {
@@ -980,9 +1060,9 @@ fn chosen(call: &Call, session: &mut Session) -> Result<Value, Failure> {
         .transpose()?;
     let page = call.optional("page");
     // A page that is named is found wherever it is.
-    tabs_of(session, page.is_some())?
+    every_tab(call, page.is_some())?
         .into_iter()
-        .find(|tab| match (page, index) {
+        .find(|(_, tab)| match (page, index) {
             (Some(page), _) => tab["browserPageId"] == page,
             (None, Some(index)) => tab["index"] == index,
             (None, None) => tab["active"] == true,
@@ -993,8 +1073,14 @@ fn chosen(call: &Call, session: &mut Session) -> Result<Value, Failure> {
         })
 }
 
+/// The browser of `profile`, without a tab chosen anew: what `--page` names is looked at, not switched to.
+fn running(call: &Call, profile: &Path) -> Result<Session, Failure> {
+    owner::held_by_command_line(profile).map_err(failed)?;
+    in_workspace(call, Session::connect(profile).map_err(failed)?)
+}
+
 fn tab_show(call: &Call) -> Result<Reply, Failure> {
-    let tab = chosen(call, &mut running(call)?)?;
+    let (_, tab) = chosen(call)?;
     let text = format!(
         "page: {}\ntitle: {}\nurl: {}\nactive: {}",
         text_of(&tab, "browserPageId"),
@@ -1009,10 +1095,11 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
     if call.has("index") == call.has("page") {
         return Err(Failure::argument("Pass --index or --page."));
     }
-    let mut session = running(call)?;
-    let tab = chosen(call, &mut session)?;
+    let (profile, tab) = chosen(call)?;
+    let mut session = running(call, &profile)?;
     let id = text_of(&tab, "browserPageId");
     session.show(id).map_err(failed)?;
+    keep_front(call, &profile)?;
     Ok(reply(
         json!({"switched": tab["index"], "browserPageId": id}),
         format!("Switched to tab {} ({id})", tab["index"]),
@@ -1020,10 +1107,12 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
 }
 
 fn tab_create(call: &Call) -> Result<Reply, Failure> {
-    let (profile, program) = places()?;
+    // A new tab is of the usual profile, wherever the one that is shown is.
+    let (profile, program) = places_of(None, None).map_err(failed)?;
     let session = session(&profile, program.as_deref()).map_err(failed)?;
     let mut session = in_workspace(call, session)?;
     session.open_page().map_err(failed)?;
+    keep_front(call, &profile)?;
     if let Some(url) = call.optional("url") {
         session.navigate(url).map_err(failed)?;
     }
@@ -1044,8 +1133,8 @@ fn keep_tab(call: &Call, tab: &Value) -> Result<(), Failure> {
 }
 
 fn tab_close(call: &Call) -> Result<Reply, Failure> {
-    let mut session = running(call)?;
-    let tab = chosen(call, &mut session)?;
+    let (profile, tab) = chosen(call)?;
+    let mut session = running(call, &profile)?;
     keep_tab(call, &tab)?;
     session
         .close_page(text_of(&tab, "browserPageId"), None)

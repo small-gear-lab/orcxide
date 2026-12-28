@@ -13,6 +13,35 @@ use super::BrowserTab;
 /// The file of the profile that holds it.
 const KEPT: &str = "orcxide-tabs.json";
 
+/// The file beside the profiles that says which of them the tab is of that each workspace shows: each profile has a
+/// browser of its own, so this is where the window and the commands of an agent look first.
+const FRONTS: &str = "orcxide-fronts.json";
+
+fn fronts(root: &Path) -> BTreeMap<String, String> {
+    fs::read(root.join(FRONTS))
+        .ok()
+        .and_then(|read| serde_json::from_slice(&read).ok())
+        .unwrap_or_default()
+}
+
+/// The profile of the tab that `workspace` showed last, among the profiles under `root`.
+pub fn front_profile(root: &Path, workspace: &str) -> Option<String> {
+    fronts(root).remove(workspace)
+}
+
+/// Keep that `workspace` shows a tab of `profile`.
+pub fn keep_front_profile(root: &Path, workspace: &str, profile: &str) {
+    let mut kept = fronts(root);
+    if kept.get(workspace).is_some_and(|kept| kept == profile) {
+        return;
+    }
+    kept.insert(workspace.to_owned(), profile.to_owned());
+    // It only says where to look first.
+    if let Ok(written) = serde_json::to_vec(&kept) {
+        let _ = fs::create_dir_all(root).and_then(|()| fs::write(root.join(FRONTS), written));
+    }
+}
+
 /// What the keys of the workspaces on SSH hosts begin with.
 pub const SSH: &str = "ssh:";
 
@@ -162,5 +191,20 @@ mod tests {
         tabs.keep(&profile).expect("kept");
         assert_eq!(Tabs::read(&profile), tabs);
         fs::remove_dir_all(&profile).expect("remove");
+    }
+}
+
+#[cfg(test)]
+mod front_tests {
+    use super::*;
+
+    #[test]
+    fn the_profile_a_workspace_shows_is_kept_beside_the_profiles() {
+        let root = crate::browser::import::sources::tests::scratch("fronts");
+        assert_eq!(front_profile(&root, "/w"), None);
+        keep_front_profile(&root, "/w", "profile-1");
+        keep_front_profile(&root, "", "default");
+        assert_eq!(front_profile(&root, "/w").as_deref(), Some("profile-1"));
+        assert_eq!(front_profile(&root, "").as_deref(), Some("default"));
     }
 }

@@ -5012,5 +5012,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "非アクティブなタブのメモリを解放します。タブを開き直すと再読み込みします。",
   "Unviewed for": "未表示の期間",
   "Unload tabs after this much time out of view.": "タブが表示されなくなってからメモリを解放するまでの時間。",
-  "hours": "時間"
+  "hours": "時間",
+  "Profile": "プロファイル",
+  "New Profile…": "新規プロファイル…",
+  "Switch Profile": "プロファイルの切り替え",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "プロファイルを切り替えると、このページがリロードされます。保存されていないフォームデータは失われます。",
+  "Switched to {} profile": "{} プロファイルに切り替えました",
+  "New Browser Profile": "新規ブラウザプロファイル",
+  "Created and switched to {} profile": "{} プロファイルを作成して切り替えました"
 }

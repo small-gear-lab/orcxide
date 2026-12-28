@@ -10,10 +10,8 @@ use serde_json::json;
 use super::{orca, usage};
 use crate::browser::address::address;
 use crate::browser::kagi;
-use crate::browser::owner;
 use crate::browser::view;
-use crate::browser::{SNAPSHOT, Session, profile_directory, session};
-use crate::config::Config;
+use crate::browser::{SNAPSHOT, Session, session};
 
 /// Speak to the tab of the workspace that the command is given in.
 fn in_workspace(here: &Path, session: &mut Session) -> Result<(), String> {
@@ -22,9 +20,8 @@ fn in_workspace(here: &Path, session: &mut Session) -> Result<(), String> {
 }
 
 pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), String> {
-    let config = Config::load()?.browser;
-    let profile = profile_directory(config.profile.as_deref(), config.program.as_deref())?;
-    owner::held_by_command_line(&profile)?;
+    let workspace = orca::workspace_key(here)?;
+    let (profile, program) = orca::places_of(Some(&workspace), None)?;
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let said = |error: std::io::Error| error.to_string();
     // The last word, where it confirms that something is lost.
@@ -34,7 +31,6 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         }
         _ => (false, &words[..]),
     };
-    crate::browser::mark_driven(&profile);
     if let ["open", url] = words {
         // A file of the directory the command is given in may be named without a scheme.
         let file = here.join(url);
@@ -43,7 +39,7 @@ pub fn run(here: &Path, words: &[String], out: &mut impl Write) -> Result<(), St
         } else {
             address(url)
         };
-        let mut session = session(&profile, config.program.as_deref())?;
+        let mut session = session(&profile, program.as_deref())?;
         in_workspace(here, &mut session)?;
         orca::older::leave_page(here, force, &mut session)?;
         return session.navigate(&url);

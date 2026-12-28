@@ -415,6 +415,7 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
         viewports: Vec::new(),
         workspaces: Vec::new(),
         fronts: Vec::new(),
+        profiles: Vec::new(),
     };
     let strips_then = ["0! clean!* 1", ">edited!* 2 3 web diff"];
     {

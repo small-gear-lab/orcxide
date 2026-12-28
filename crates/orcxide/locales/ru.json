@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "Выгружать неактивные вкладки для освобождения памяти. При повторном открытии они перезагрузятся.",
   "Unviewed for": "Без просмотра в течение",
   "Unload tabs after this much time out of view.": "Выгружать вкладки, если они не просматривались в течение этого времени.",
-  "hours": "ч"
+  "hours": "ч",
+  "Profile": "Профиль",
+  "New Profile…": "Новый профиль…",
+  "Switch Profile": "Сменить профиль",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "Смена профиля перезагрузит страницу. Несохранённые данные форм будут потеряны.",
+  "Switched to {} profile": "Выбран профиль {}",
+  "New Browser Profile": "Новый профиль браузера",
+  "Created and switched to {} profile": "Создан и выбран профиль {}"
 }

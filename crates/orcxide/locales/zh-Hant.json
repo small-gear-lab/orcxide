@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "卸載非使用中的分頁以釋放記憶體。重新開啟時會再載入。",
   "Unviewed for": "未檢視超過",
   "Unload tabs after this much time out of view.": "分頁未被檢視達此時長後卸載。",
-  "hours": "小時"
+  "hours": "小時",
+  "Profile": "設定檔",
+  "New Profile…": "新增設定檔…",
+  "Switch Profile": "切換設定檔",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "切換設定檔將重新載入此頁面。任何未儲存的表單資料都將遺失。",
+  "Switched to {} profile": "切換到 {} 設定檔",
+  "New Browser Profile": "新的瀏覽器設定檔",
+  "Created and switched to {} profile": "建立並切換到 {} 設定檔"
 }

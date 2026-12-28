@@ -8,6 +8,7 @@
 //! `src/renderer/src/components/settings/browser/routing/BrowserSshWorkspaceRoutingSetting.tsx`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
@@ -17,7 +18,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Ask, Browser, Shown};
+use super::{Ask, Browser, Shown, slots};
 use crate::browser::route::{self as egress, Problem, Route};
 use crate::browser::tabs::{self, SSH, Tabs};
 use crate::browser::{
@@ -124,11 +125,9 @@ pub(super) fn same_kind(kept: &SavedBrowser, owner: &str) -> bool {
     }
 }
 
-/// The pages of `saved` whose workspace is `wanted`, as they were; nothing when there is none.
-fn part(saved: &SavedBrowser, wanted: impl Fn(&str) -> bool) -> Option<SavedBrowser> {
-    let taken: Vec<usize> = (0..saved.pages.len())
-        .filter(|&at| wanted(saved.workspaces.get(at).map_or("", String::as_str)))
-        .collect();
+/// The pages of `saved` at the places that are `wanted`, as they were; nothing when there is none.
+pub(super) fn part(saved: &SavedBrowser, wanted: impl Fn(usize) -> bool) -> Option<SavedBrowser> {
+    let taken: Vec<usize> = (0..saved.pages.len()).filter(|&at| wanted(at)).collect();
     if taken.is_empty() {
         return None;
     }
@@ -145,42 +144,14 @@ fn part(saved: &SavedBrowser, wanted: impl Fn(&str) -> bool) -> Option<SavedBrow
             .filter_map(|&at| saved.workspaces.get(at).cloned())
             .collect(),
         fronts: saved.fronts.iter().filter_map(place).collect(),
+        profiles: taken
+            .iter()
+            .filter_map(|&at| saved.profiles.get(at).cloned())
+            .collect(),
     })
 }
 
 impl Browser {
-    /// Keep the tabs of the browser that was looked at, and take up those of the browser that goes through `host`.
-    pub(super) fn park(&mut self, host: Option<&str>) {
-        if self.at.as_deref() == host {
-            return;
-        }
-        let left = std::mem::replace(&mut self.at, host.map(str::to_owned));
-        let (tabs, owners) = self.parked.remove(&self.at).unwrap_or_default();
-        let tabs = std::mem::replace(&mut self.tabs, tabs);
-        let owners = std::mem::replace(&mut self.owners, owners);
-        self.parked.insert(left, (tabs, owners));
-    }
-
-    /// No browser of this window has a tab.
-    pub(super) fn has_no_tabs(&self) -> bool {
-        self.tabs.is_empty() && self.parked.values().all(|(tabs, _)| tabs.is_empty())
-    }
-
-    /// The tab that the workspace of `key` shows in the browser that goes through `host`.
-    pub(super) fn front_in<'a>(
-        &'a self,
-        host: Option<&str>,
-        key: &'a str,
-    ) -> Option<&'a BrowserTab> {
-        if self.at.as_deref() == host {
-            return self.front_of(key);
-        }
-        let (tabs, owners) = self.parked.get(&host.map(str::to_owned))?;
-        let front = owners.shown(key);
-        let mut of = owners.of(key, tabs);
-        of.find(|tab| Some(tab.id.as_str()) == front)
-    }
-
     /// The sizes of the tabs of one browser, `of_shown`, with those of the tabs of the others.
     pub(super) fn with_parked(&self, mut of_shown: super::Viewports) -> super::Viewports {
         let others = self.parked.values().flat_map(|(tabs, _)| tabs);
@@ -204,36 +175,47 @@ impl Browser {
 
     /// The pages to open again after a restart: those of every browser, and those of before that are not back.
     pub(in crate::workbench) fn pages_to_keep(&self, longest: usize) -> Option<SavedBrowser> {
-        let current = (&self.tabs, &self.owners);
-        let others = self.parked.values().map(|(tabs, owners)| (tabs, owners));
+        let current = (&self.at, &self.tabs, &self.owners);
+        let others = self.parked.iter();
+        let others = others.map(|(slot, (tabs, owners))| (slot, tabs, owners));
+        let mut all = Vec::new();
+        for (slot, tabs, owners) in std::iter::once(current).chain(others) {
+            for tab in tabs {
+                // A browser that is not looked at may hold an empty tab of no workspace, which nobody opened.
+                if *slot != self.at && owners.owner(&tab.id).is_none() && tab.url == "about:blank" {
+                    continue;
+                }
+                all.push((slot, tab, owners));
+            }
+        }
+        all.sort_by_key(|(_, tab, _)| self.ranks.get(&tab.id).copied().unwrap_or(usize::MAX));
         let mut saved = SavedBrowser {
             pages: Vec::new(),
             shown: 0,
             viewports: Vec::new(),
             workspaces: Vec::new(),
             fronts: Vec::new(),
+            profiles: Vec::new(),
         };
-        for (tabs, owners) in std::iter::once(current).chain(others) {
-            for tab in tabs {
-                let at = saved.pages.len();
-                if tab.id == self.shown {
-                    saved.shown = at;
-                }
-                let owner = owners.owner(&tab.id);
-                if owner.and_then(|owner| owners.shown(owner)) == Some(tab.id.as_str()) {
-                    saved.fronts.push(at);
-                }
-                saved.pages.push(if tab.url.len() > longest {
-                    "about:blank".to_owned()
-                } else {
-                    tab.url.clone()
-                });
-                let screen = self.viewports.get(&tab.id);
-                saved
-                    .viewports
-                    .push(screen.map(|screen| screen.id.to_owned()));
-                saved.workspaces.push(owner.unwrap_or_default().to_owned());
+        for (at, (slot, tab, owners)) in all.into_iter().enumerate() {
+            if tab.id == self.shown {
+                saved.shown = at;
             }
+            let owner = owners.owner(&tab.id);
+            if owner.and_then(|owner| owners.shown(owner)) == Some(tab.id.as_str()) {
+                saved.fronts.push(at);
+            }
+            saved.pages.push(if tab.url.len() > longest {
+                "about:blank".to_owned()
+            } else {
+                tab.url.clone()
+            });
+            let screen = self.viewports.get(&tab.id);
+            saved
+                .viewports
+                .push(screen.map(|screen| screen.id.to_owned()));
+            saved.workspaces.push(owner.unwrap_or_default().to_owned());
+            saved.profiles.push(slot.profile.clone());
         }
         if let Some(kept) = &self.kept {
             let before = saved.pages.len();
@@ -245,6 +227,8 @@ impl Browser {
             saved.viewports.extend((0..kept.pages.len()).map(of));
             let of = |at| kept.workspaces.get(at).cloned().unwrap_or_default();
             saved.workspaces.extend((0..kept.pages.len()).map(of));
+            let of = |at| kept.profiles.get(at).cloned().unwrap_or_default();
+            saved.profiles.extend((0..kept.pages.len()).map(of));
             saved
                 .fronts
                 .extend(kept.fronts.iter().map(|at| at + before));
@@ -257,6 +241,9 @@ impl Browser {
         }
         if saved.workspaces.iter().all(String::is_empty) {
             saved.workspaces.clear();
+        }
+        if saved.profiles.iter().all(String::is_empty) {
+            saved.profiles.clear();
         }
         Some(saved)
     }
@@ -340,20 +327,31 @@ impl Workbench {
         Ok(Some(Route::new(host, ssh, self.reach(host))))
     }
 
-    /// The pages of before the restart that are to be brought back in the browser that is turned to.
-    pub(super) fn kept_here(&self) -> Option<SavedBrowser> {
-        let kept = self.browser.kept.as_ref()?;
+    /// The pages of before the restart that go the way the workspace in front does, by the profile they are of.
+    pub(super) fn kept_by_profile(&self) -> BTreeMap<String, slots::Kept> {
+        let Some(kept) = &self.browser.kept else {
+            return BTreeMap::new();
+        };
         let spot = &self.browser.spot;
-        part(kept, |owner| match &spot.host {
+        let here = |owner: &str| match &spot.host {
             Some(_) => owner == spot.key,
             None => !owner.starts_with(SSH),
-        })
+        };
+        slots::by_profile(kept, here, &self.usual_profile())
     }
 
-    /// The pages of `restored` are back.
-    pub(super) fn forget_kept(&mut self, restored: &SavedBrowser) {
+    /// The pages of `restored`, which were of `profile`, are back.
+    pub(super) fn forget_kept(&mut self, restored: &SavedBrowser, profile: &str) {
+        let usual = self.usual_profile();
         let kept = self.browser.kept.take();
-        self.browser.kept = kept.and_then(|kept| part(&kept, |owner| !same_kind(restored, owner)));
+        self.browser.kept = kept.and_then(|kept| {
+            part(&kept, |at| {
+                let owner = kept.workspaces.get(at).map_or("", String::as_str);
+                let of = kept.profiles.get(at).map_or("", String::as_str);
+                let of = if of.is_empty() { &usual } else { of };
+                !same_kind(restored, owner) || of != profile
+            })
+        });
     }
 
     /// Say why the pages of `spot` cannot be shown, when it is still in front.
@@ -711,6 +709,7 @@ mod tests {
             viewports: Vec::new(),
             workspaces: pages.iter().map(|(_, owner)| (*owner).to_owned()).collect(),
             fronts: Vec::new(),
+            profiles: Vec::new(),
         }
     }
 
@@ -722,9 +721,10 @@ mod tests {
             ("http://localhost:2/", "ssh:b\n/r"),
         ]);
         all.fronts = vec![0, 2];
-        let local = part(&all, |owner| !owner.starts_with(SSH)).expect("local");
+        let owners = all.workspaces.clone();
+        let local = part(&all, |at| !owners[at].starts_with(SSH)).expect("local");
         assert_eq!(local.pages, ["http://here/"]);
-        let b = part(&all, |owner| owner == "ssh:b\n/r").expect("b");
+        let b = part(&all, |at| owners[at] == "ssh:b\n/r").expect("b");
         assert_eq!(
             (b.pages.clone(), b.fronts.clone()),
             (vec!["http://localhost:2/".to_owned()], vec![0])

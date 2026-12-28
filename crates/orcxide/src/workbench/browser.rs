@@ -29,6 +29,7 @@ mod menu;
 mod passwords;
 mod route;
 mod scrollbars;
+mod slots;
 
 use find::Find;
 use history::Visits;
@@ -169,7 +170,9 @@ const LINE: Pixels = px(40.);
 
 impl Browser {
     pub(super) fn tab_ids(&self) -> Vec<String> {
-        self.tabs.iter().map(|tab| tab.id.clone()).collect()
+        let parked = self.parked.values().flat_map(|(tabs, _)| tabs);
+        let all = self.tabs.iter().chain(parked);
+        all.map(|tab| tab.id.clone()).collect()
     }
 }
 
@@ -205,10 +208,17 @@ pub(super) struct Browser {
     owners: Tabs,
     /// The workspace whose tab the picture is of, or is being asked for, and through what it reaches the network.
     spot: Spot,
-    /// The SSH host through which the browser goes that `tabs` and `owners` are of; none for that of this computer.
-    at: Option<String>,
-    /// The tabs of the other browsers: of this computer, or of an SSH host.
-    parked: BTreeMap<Option<String>, TabsOf>,
+    /// The browser that `tabs` and `owners` are of.
+    at: slots::Slot,
+    /// The tabs of the other browsers: of the other profiles, and of those that go through SSH hosts.
+    parked: BTreeMap<slots::Slot, TabsOf>,
+    /// The place of each tab in the row, among those of all the browsers.
+    ranks: BTreeMap<String, usize>,
+    next_rank: usize,
+    /// What is asked about the profile of the tab.
+    profile_asked: Option<slots::Asked>,
+    /// The tab that is switched to another profile: it goes when the new one is there.
+    replacing: Option<(slots::Slot, String)>,
     /// The hosts that were seen to be reached and to forward.
     verified: BTreeSet<String>,
     /// Why the pages of the workspace cannot be shown, and what was asked of them.
@@ -282,18 +292,6 @@ impl Browser {
                 .w(pixels(size.0))
                 .h(pixels(size.1))
         })
-    }
-
-    /// The tabs of `workspace`, in their order.
-    fn tabs_of<'a>(&'a self, workspace: &'a str) -> impl Iterator<Item = &'a BrowserTab> {
-        self.owners.of(workspace, &self.tabs)
-    }
-
-    /// The tab that `workspace` shows.
-    fn front_of<'a>(&'a self, workspace: &'a str) -> Option<&'a BrowserTab> {
-        let front = self.owners.shown(workspace);
-        let mut of = self.tabs_of(workspace);
-        of.find(|tab| Some(tab.id.as_str()) == front)
     }
 
     /// The "Viewport Size" of the tab that is shown.
@@ -500,8 +498,15 @@ struct Shown {
     tabs: Vec<BrowserTab>,
     owners: Tabs,
     spot: Spot,
+    /// The browser that it was asked of.
+    slot: slots::Slot,
     /// The pages of before the restart that were brought back.
     restored: Option<SavedBrowser>,
+    /// Those of other profiles that were brought back with them.
+    elsewhere: Vec<Elsewhere>,
+    /// The places of the tabs that `restored` opened.
+    ranks: Option<Vec<usize>>,
+    order: Vec<String>,
     current: String,
     zoom: u16,
     own_zoom: Option<u16>,
@@ -513,7 +518,144 @@ struct Shown {
     image: Option<Vec<u8>>,
 }
 
+/// The pages of before the restart of a browser that is not looked at, as it has them again.
+struct Elsewhere {
+    slot: slots::Slot,
+    tabs: Vec<BrowserTab>,
+    owners: Tabs,
+    restored: SavedBrowser,
+    /// The tabs that were opened, in the order of `ranks`.
+    order: Vec<String>,
+    ranks: Vec<usize>,
+}
+
+/// Open the pages `kept` of the browser of `at`, without looking at them.
+fn reopen_elsewhere(
+    at: &At<'_>,
+    program: Option<&str>,
+    kept: &SavedBrowser,
+) -> Result<(Vec<BrowserTab>, Tabs, Vec<String>), String> {
+    let mut page = session(at.profile, program)?;
+    page.in_workspace(at.workspace.to_owned());
+    page.attach()?;
+    make_ready(&mut page, at)?;
+    at.listening.to(&mut page, at.profile);
+    let order = reopen(&mut page, kept, at)?;
+    Ok((page.pages()?, Tabs::read(at.profile), order))
+}
+
+/// What is done in the background for what was asked.
+struct Job {
+    config: crate::config::BrowserConfig,
+    route: Option<crate::browser::route::Route>,
+    check: bool,
+    unchecked: bool,
+    spot: Spot,
+    /// The browser that it is asked of.
+    asked_of: slots::Slot,
+    asked: Vec<Ask>,
+    /// The pages of before the restart of the other browsers.
+    kept: BTreeMap<String, slots::Kept>,
+    size: (u32, u32),
+    listening: Listening,
+    zoom: u16,
+    viewports: Viewports,
+    scheme: Scheme,
+    /// Where the picture goes.
+    into: PathBuf,
+}
+
+impl Job {
+    /// Do it; with it comes what was cut.
+    fn run(self) -> (Result<route::Done, String>, Option<String>) {
+        let mut came = Came::default();
+        let route = self.route.as_ref();
+        let done =
+            route::ready(&self.config, route, self.check, self.unchecked).and_then(|profile| {
+                match profile {
+                    Ok(profile) => {
+                        let at = At {
+                            size: self.size,
+                            profile: &profile,
+                            workspace: &self.spot.key,
+                            listening: &self.listening,
+                            zoom: self.zoom,
+                            home: &self.config.home_page,
+                            viewports: &RefCell::new(self.viewports),
+                            scheme: self.scheme,
+                        };
+                        let program = self.config.program.as_deref();
+                        ask(self.asked, &at, program, &self.into, &mut came)
+                            .map(|mut shown| {
+                                shown.spot = self.spot.clone();
+                                shown.slot = self.asked_of;
+                                let elsewhere = Elsewheres {
+                                    config: &self.config,
+                                    route,
+                                    unchecked: self.unchecked,
+                                    at,
+                                };
+                                shown.elsewhere = elsewhere.restore(self.kept);
+                                route::Done::Shown(Box::new(shown))
+                            })
+                            .map_err(|error| route::hinted(route, error))
+                    }
+                    Err(problem) => {
+                        let gate = Gate {
+                            problem,
+                            asked: self.asked,
+                        };
+                        Ok(route::Done::Gated(self.spot.clone(), gate))
+                    }
+                }
+            });
+        (done, came.copied)
+    }
+}
+
+/// What it takes to open the pages of the browsers that are not looked at.
+struct Elsewheres<'a> {
+    config: &'a crate::config::BrowserConfig,
+    route: Option<&'a crate::browser::route::Route>,
+    unchecked: bool,
+    /// Where what was asked is done: the others are done as there, each in its own browser.
+    at: At<'a>,
+}
+
+impl Elsewheres<'_> {
+    fn restore(&self, kept: BTreeMap<String, slots::Kept>) -> Vec<Elsewhere> {
+        let host = self.route.map(|route| route.host.clone());
+        let restored = kept.into_iter().filter_map(|(name, part)| {
+            let mut of = self.config.clone();
+            of.profile = Some(name.clone());
+            // One that cannot be started now keeps its pages for the next turn to it.
+            let Ok(Ok(profile)) = route::ready(&of, self.route, false, self.unchecked) else {
+                return None;
+            };
+            let at = At {
+                profile: &profile,
+                ..self.at
+            };
+            let (tabs, owners, order) =
+                reopen_elsewhere(&at, of.program.as_deref(), &part.pages).ok()?;
+            Some(Elsewhere {
+                slot: slots::Slot {
+                    host: host.clone(),
+                    profile: name,
+                },
+                tabs,
+                owners,
+                restored: part.pages,
+                order,
+                ranks: part.ranks,
+            })
+        });
+        restored.collect()
+    }
+}
+
 /// Where what is asked is done.
+#[derive(Clone, Copy)]
 struct At<'a> {
     size: (u32, u32),
     profile: &'a Path,
@@ -906,7 +1048,11 @@ fn ask(
             owners
         },
         spot: Spot::default(),
+        slot: slots::Slot::default(),
         restored,
+        elsewhere: Vec::new(),
+        ranks: None,
+        order,
         current: page.shown(),
         tabs,
     })
@@ -1101,9 +1247,9 @@ impl Workbench {
             _events: [opened, typing, entered, answered, sought, listed],
         });
         let spot = self.browser_spot();
-        self.browser.park(spot.through());
+        self.browser.park(self.slot_of(&spot));
         self.browser.spot = spot;
-        if self.kept_here().is_some() {
+        if !self.kept_by_profile().is_empty() {
             self.browse(Ask::Turn, window, cx);
         }
     }
@@ -1248,13 +1394,13 @@ impl Workbench {
         if self.browser.spot == spot {
             return;
         }
-        self.browser.park(spot.through());
+        self.browser.park(self.slot_of(&spot));
         self.browser.spot = spot;
         self.browser.gate = None;
         // What was asked and what is seen is of the other workspace.
         self.browser.waiting.clear();
         // Nothing has been asked of the browser: showing the view does not start it.
-        if self.browser.has_no_tabs() && !self.browser.busy && self.kept_here().is_none() {
+        if self.browser.has_no_tabs() && !self.browser.busy && self.kept_by_profile().is_empty() {
             return;
         }
         self.browser.picture = None;
@@ -1272,14 +1418,18 @@ impl Workbench {
 
     /// Ask something of the page, after what was asked before.
     fn browse(&mut self, what: Ask, window: &Window, cx: &mut Context<Self>) {
-        // What is asked is asked of the workspace that is in front now.
+        // What is asked is asked of the workspace that is in front now, and of the browser that has what it is about.
         let spot = self.browser_spot();
-        if self.browser.spot != spot {
-            self.browser.park(spot.through());
-            self.browser.spot = spot;
+        let moved = self.browser.spot != spot;
+        if moved {
+            self.browser.spot = spot.clone();
             self.browser.waiting.clear();
             self.browser.picture = None;
             self.browser.place = Place::default();
+        }
+        let what = self.turn_to_the_browser_of(what, &spot, moved);
+        if matches!(what, Ask::ShowTab(_) | Ask::NewTab) {
+            self.keep_front(&spot.key, &self.browser.at.profile);
         }
         self.browser.gate = None;
         // What the person asks of the page takes it back from an agent.
@@ -1295,6 +1445,47 @@ impl Workbench {
         self.close_page_menu(cx);
         queue(&mut self.browser.waiting, what);
         self.do_waiting(window, cx);
+    }
+
+    /// Turn to the browser that has what `what` is about, asked in the workspace of `spot`, which was just turned to
+    /// when `moved`. Gives what is to be asked of it.
+    fn turn_to_the_browser_of(&mut self, what: Ask, spot: &Spot, moved: bool) -> Ask {
+        let mut what = what;
+        let named = match &what {
+            Ask::ShowTab(id) => self.browser.slot_holding(id),
+            Ask::NewTab => Some(slots::Slot {
+                host: spot.through().map(str::to_owned),
+                profile: self.usual_profile(),
+            }),
+            _ => None,
+        };
+        let wanted = named.unwrap_or_else(|| {
+            let kept = &self.browser.at;
+            let turned = moved || matches!(what, Ask::Turn | Ask::Restore(_));
+            if turned || kept.profile.is_empty() {
+                self.slot_of(spot)
+            } else {
+                kept.clone()
+            }
+        });
+        if wanted == self.browser.at {
+            return what;
+        }
+        // A browser that has no tab of this workspace starts with an empty one, which is the new tab.
+        let row = self.browser.row_of(wanted.host.as_deref(), &spot.key);
+        let none = !row
+            .iter()
+            .any(|tab| self.browser.slot_holding(&tab.id).as_ref() == Some(&wanted));
+        if what == Ask::NewTab && none {
+            let home = self.browser_config().unwrap_or_default().home_page;
+            what = Ask::Link(if home.is_empty() {
+                "about:blank".to_owned()
+            } else {
+                address(&home)
+            });
+        }
+        self.enter(wanted);
+        what
     }
 
     /// The size the page is given: that of the room it has, one pixel of the picture for one of the window.
@@ -1327,6 +1518,11 @@ impl Workbench {
         };
         let into = pages::next_directory(&runtime.path().join("browser-pictures"));
         let spot = self.browser.spot.clone();
+        let asked_of = self.browser.at.clone();
+        let mut config = config;
+        if !asked_of.profile.is_empty() {
+            config.profile = Some(asked_of.profile.clone());
+        }
         let route = match self.route_of(&spot, &config) {
             Ok(route) => route,
             Err(problem) => {
@@ -1335,9 +1531,12 @@ impl Workbench {
                 return cx.notify();
             }
         };
-        // The pages of before the restart are brought back first, each kind in its own browser.
-        if let Some(kept) = self.kept_here() {
-            self.browser.waiting.push_front(Ask::Restore(kept));
+        // The pages of before the restart are brought back first, those of each profile in its own browser.
+        let mut kept = self.kept_by_profile();
+        let here = kept.remove(&asked_of.profile);
+        let ranks = here.as_ref().map(|here| here.ranks.clone());
+        if let Some(here) = here {
+            self.browser.waiting.push_front(Ask::Restore(here.pages));
         }
         self.browser.busy = true;
         self.browser.said = None;
@@ -1355,36 +1554,24 @@ impl Workbench {
             .as_ref()
             .is_some_and(|route| config.ssh_workspaces_unchecked.contains(&route.host));
         let host = route.as_ref().map(|route| route.host.clone());
-        let doing = cx.background_spawn(async move {
-            let mut came = Came::default();
-            let done =
-                route::ready(&config, route.as_ref(), check, unchecked).and_then(|profile| {
-                    match profile {
-                        Ok(profile) => {
-                            let at = At {
-                                size,
-                                profile: &profile,
-                                workspace: &spot.key,
-                                listening: &listening,
-                                zoom: usual,
-                                home: &config.home_page,
-                                viewports: &RefCell::new(viewports),
-                                scheme,
-                            };
-                            ask(asked, &at, config.program.as_deref(), &into, &mut came)
-                                .map(|mut shown| {
-                                    shown.spot = spot.clone();
-                                    route::Done::Shown(Box::new(shown))
-                                })
-                                .map_err(|error| route::hinted(route.as_ref(), error))
-                        }
-                        Err(problem) => {
-                            Ok(route::Done::Gated(spot.clone(), Gate { problem, asked }))
-                        }
-                    }
-                });
-            (done, came.copied)
-        });
+        let failed = asked_of.clone();
+        let job = Job {
+            config,
+            route,
+            check,
+            unchecked,
+            spot,
+            asked_of,
+            asked,
+            kept,
+            size,
+            listening,
+            zoom: usual,
+            viewports,
+            scheme,
+            into,
+        };
+        let doing = cx.background_spawn(async move { job.run() });
         cx.spawn_in(window, async move |this, cx| {
             let (done, copied) = doing.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -1394,14 +1581,21 @@ impl Workbench {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                 }
                 match done {
-                    Ok(route::Done::Shown(shown)) => this.take_shown(*shown, window, cx),
-                    Ok(route::Done::Gated(spot, gate)) => this.take_gate(&spot, gate),
+                    Ok(route::Done::Shown(mut shown)) => {
+                        shown.ranks = ranks;
+                        this.take_shown(*shown, window, cx);
+                    }
+                    Ok(route::Done::Gated(spot, gate)) => {
+                        this.give_up_switch(&failed, window, cx);
+                        this.take_gate(&spot, gate);
+                    }
                     Err(problem) => {
                         if let Some(host) = &host {
                             this.check_again(host, window, cx);
                         }
                         // What was asked after it was asked of a page that is not as was seen.
                         this.browser.waiting.clear();
+                        this.give_up_switch(&failed, window, cx);
                         this.browser.said = Some(problem.into());
                     }
                 }
@@ -1415,21 +1609,36 @@ impl Workbench {
     /// Show what the page is after what was asked of it.
     fn take_shown(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(restored) = &shown.restored {
-            self.forget_kept(restored);
+            self.forget_kept(restored, &shown.slot.profile);
+        }
+        for (id, rank) in shown.order.iter().zip(shown.ranks.iter().flatten()) {
+            self.browser.place_at(id, *rank);
+        }
+        let front = self.browser.at.clone();
+        for other in shown.elsewhere {
+            self.forget_kept(&other.restored, &other.slot.profile);
+            for (id, rank) in other.order.iter().zip(&other.ranks) {
+                self.browser.place_at(id, *rank);
+            }
+            self.browser.park(other.slot);
+            self.browser.tabs = other.tabs;
+            self.browser.owners = other.owners;
         }
         if let Some(host) = &shown.spot.host
             && shown.spot.routed
         {
             self.browser.verified.insert(host.clone());
         }
-        self.browser.park(shown.spot.through());
+        let slot = shown.slot;
+        self.browser.park(slot.clone());
         self.browser.tabs = in_order(&self.browser.tabs, shown.tabs);
         self.browser.owners = shown.owners;
-        // The workspace was left while its page was looked at: the next ask shows that of the other.
-        if shown.spot != self.browser.spot {
+        let ids: Vec<String> = self.browser.tabs.iter().map(|tab| tab.id.clone()).collect();
+        self.browser.rank(ids.iter().map(String::as_str));
+        // The workspace or the profile was left while its page was looked at: the next ask shows that of the other.
+        if shown.spot != self.browser.spot || slot != front {
             // The tabs that are shown are those of the browser of the workspace in front.
-            let front = self.browser.spot.clone();
-            self.browser.park(front.through());
+            self.browser.park(front);
             return;
         }
         self.browser.picture = Some((shown.picture, shown.size));
@@ -1453,6 +1662,7 @@ impl Workbench {
             .iter()
             .find(|tab| tab.id == self.browser.shown);
         let title = title.map_or_else(String::new, |tab| tab.title.clone());
+        self.keep_front(&self.browser.spot.key, &self.browser.at.profile);
         self.visited(&shown.place.url, &title, cx);
         self.show_place(shown.place, other, window, cx);
         self.consider_sign_in(cx);
@@ -1462,6 +1672,7 @@ impl Workbench {
         if let Some(image) = shown.image {
             self.copy_page_image(image, cx);
         }
+        self.replace_switched(window, cx);
         if let Some((element, picture)) = shown.picked {
             if self.browser.annotations.on {
                 self.open_card(element, None, window, cx);
@@ -1520,7 +1731,7 @@ impl Workbench {
     }
 
     pub(super) const fn browser_is_routed(&self) -> bool {
-        self.browser.at.is_some()
+        self.browser.at.host.is_some()
     }
 
     /// Load the page again with what was imported, and say what was.
@@ -1613,6 +1824,7 @@ impl Workbench {
                     .children(self.find_bar(cx))
                     .children(self.suggestion_list(cx))
                     .children(self.history_view(cx))
+                    .children(self.profile_dialog(cx))
                     // What is typed into a dialog is not typed into the page.
                     .children(self.dialog_view(cx)),
             )
@@ -1667,18 +1879,36 @@ impl Workbench {
     }
 
     fn close_browser_tab(&mut self, id: String, window: &Window, cx: &mut Context<Self>) {
-        let tabs: Vec<&BrowserTab> = self.browser.tabs_of(&self.browser.spot.key).collect();
+        let tabs = self.browser.tabs_of(&self.browser.spot.key);
         let next = tabs.iter().position(|tab| tab.id == id).and_then(|at| {
             let beside = tabs.get(at + 1).or_else(|| tabs.get(at.checked_sub(1)?));
             beside.map(|tab| tab.id.clone())
         });
-        self.browse(Ask::CloseTab { id, next }, window, cx);
+        let of = self.browser.slot_holding(&id);
+        let at = self.browser.at.clone();
+        if let Some(slot) = of.as_ref().filter(|slot| **slot != at) {
+            return self.close_elsewhere(slot, id, cx);
+        }
+        // What is shown after it is of another profile: the close is done, and that one turned to.
+        let elsewhere = next.as_ref().filter(|next| {
+            id == self.browser.shown
+                && self
+                    .browser
+                    .slot_holding(next)
+                    .is_some_and(|slot| slot != at)
+        });
+        if let Some(next) = elsewhere.cloned() {
+            self.close_elsewhere(&at, id, cx);
+            self.browse(Ask::ShowTab(next), window, cx);
+        } else {
+            self.browse(Ask::CloseTab { id, next }, window, cx);
+        }
     }
 
     /// The row of the tabs, and the button that opens one.
     fn browser_tabs(&self, cx: &Context<Self>) -> Div {
         let own = self.browser.tabs_of(&self.browser.spot.key);
-        let tabs = own.enumerate().map(|(at, tab)| {
+        let tabs = own.into_iter().enumerate().map(|(at, tab)| {
             let (show, close) = (tab.id.clone(), tab.id.clone());
             div()
                 .id(("browser-tab", at))

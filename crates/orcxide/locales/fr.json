@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "Déchargez les onglets inactifs pour libérer de la mémoire. Ils se rechargent à leur réouverture.",
   "Unviewed for": "Non consulté depuis",
   "Unload tabs after this much time out of view.": "Déchargez les onglets après cette durée sans consultation.",
-  "hours": "heures"
+  "hours": "heures",
+  "Profile": "Profil",
+  "New Profile…": "Nouveau profil…",
+  "Switch Profile": "Changer de profil",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "Changer de profil rechargera cette page. Toutes les données de formulaire non enregistrées seront perdues.",
+  "Switched to {} profile": "Profil {} activé",
+  "New Browser Profile": "Nouveau profil de navigateur",
+  "Created and switched to {} profile": "Profil {} créé et activé"
 }

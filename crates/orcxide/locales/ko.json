@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "비활성 탭의 메모리를 해제합니다. 다시 열면 탭을 다시 불러옵니다.",
   "Unviewed for": "보지 않은 기간",
   "Unload tabs after this much time out of view.": "탭이 보이지 않은 채로 이 시간이 지나면 메모리를 해제합니다.",
-  "hours": "시간"
+  "hours": "시간",
+  "Profile": "프로필",
+  "New Profile…": "새 프로필…",
+  "Switch Profile": "프로필 전환",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "프로필을 전환하면 이 페이지가 다시 로드됩니다. 저장하지 않은 양식 데이터는 모두 손실됩니다.",
+  "Switched to {} profile": "{} 프로필로 전환됨",
+  "New Browser Profile": "새 브라우저 프로필",
+  "Created and switched to {} profile": "{} 프로필을 만들고 전환했습니다."
 }

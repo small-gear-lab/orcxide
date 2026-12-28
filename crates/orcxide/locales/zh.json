@@ -5013,5 +5013,12 @@
   "Unload inactive tabs to free memory. Tabs reload when reopened.": "卸载不活跃的标签页以释放内存。再次打开时会重新加载。",
   "Unviewed for": "未查看时长",
   "Unload tabs after this much time out of view.": "标签页离开视野达到此时长后卸载。",
-  "hours": "小时"
+  "hours": "小时",
+  "Profile": "配置文件",
+  "New Profile…": "新建配置文件…",
+  "Switch Profile": "切换配置文件",
+  "Switching profiles will reload this page. Any unsaved form data will be lost.": "切换配置文件将重新加载此页面，任何未保存的表单数据都将丢失",
+  "Switched to {} profile": "切换到 {} 配置文件",
+  "New Browser Profile": "新的浏览器配置文件",
+  "Created and switched to {} profile": "创建并切换到 {} 配置文件"
 }
