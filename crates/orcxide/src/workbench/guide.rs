@@ -394,6 +394,7 @@ impl Workbench {
                 let text = path.to_string_lossy().into_owned();
                 this.guide.sound = Some(path);
                 this.put_setting("notifications.sound", Some(text.into()), window, cx);
+                this.change_setting("notifications.sound_id", Some("custom"), window, cx);
                 this.overlay_focus.focus(window, cx);
             });
         })

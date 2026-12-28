@@ -4586,3 +4586,6 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - As Orca, a notification is closed once its tab is looked at, read, answered (the agent works again) or closed. The
   number comes from `notify-send --print-id`, and `gdbus` closes it (`org.freedesktop.Notifications`). A
   `notify-send` that knows no `--print-id` shows the notification all the same, which then stays.
+- The sound and its volume are set as in Orca: a file of one's own is picked in a file dialog and kept while another
+  sound is chosen, a chosen sound is played, and the volume is a slider in steps of 5 for the sounds that orcxide
+  plays. The file dialog of GPUI takes no filter, so it does not narrow to audio files as Orca's does.

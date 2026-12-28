@@ -5069,5 +5069,7 @@
   "Update from {}": "Güncelleme gönderen: {}",
   "The agent has not read this message, and will not get it: {}": "Aracı bu mesajı okumadı ve almayacak: {}",
   "stopped": "durduruldu",
-  "It resets at {}.": "Sıfırlanma zamanı: {}."
+  "It resets at {}.": "Sıfırlanma zamanı: {}.",
+  "Custom:": "Özel:",
+  "Notification sound could not be played": "Bildirim sesi çalınamadı"
 }

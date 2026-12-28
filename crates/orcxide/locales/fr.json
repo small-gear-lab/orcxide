@@ -5069,5 +5069,7 @@
   "Update from {}": "Mise à jour de {}",
   "The agent has not read this message, and will not get it: {}": "L’agent n’a pas lu ce message et ne le recevra pas : {}",
   "stopped": "arrêté",
-  "It resets at {}.": "Elle se réinitialise à {}."
+  "It resets at {}.": "Elle se réinitialise à {}.",
+  "Custom:": "Personnalisé :",
+  "Notification sound could not be played": "Impossible de lire le son de notification"
 }

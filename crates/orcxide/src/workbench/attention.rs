@@ -606,19 +606,26 @@ impl Workbench {
     }
 
     fn play_sound(&self) {
-        let Some(runtime) = orcxide_protocol::runtime_directory() else {
-            return;
-        };
-        match sounds::file(&self.notifications, &runtime.path().join("sounds")) {
-            Ok(Some(sound)) => {
-                let volume = f32::from(self.notifications.sound_volume.min(100)) / 100.0;
-                let mut play = Command::new(&self.programs.play);
-                play.arg(format!("--volume={volume}")).arg(sound);
-                run(play);
-            }
+        match self.sound_command() {
+            Ok(Some((play, _))) => run(play),
             Ok(None) => {}
             Err(error) => eprintln!("orcxide: the sound of notifications: {error}"),
         }
+    }
+
+    /// The program that plays the chosen sound at its volume, and the file it plays; none for a sound that is left
+    /// to the desktop, or for none.
+    pub(super) fn sound_command(&self) -> io::Result<Option<(Command, PathBuf)>> {
+        let Some(runtime) = orcxide_protocol::runtime_directory() else {
+            return Ok(None);
+        };
+        let sound = sounds::file(&self.notifications, &runtime.path().join("sounds"))?;
+        Ok(sound.map(|sound| {
+            let volume = f32::from(self.notifications.sound_volume.min(100)) / 100.0;
+            let mut play = Command::new(&self.programs.play);
+            play.arg(format!("--volume={volume}")).arg(&sound);
+            (play, sound)
+        }))
     }
 
     /// Bring the window and the tab `id` to the front, when that tab is still there.

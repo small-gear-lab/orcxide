@@ -1313,7 +1313,7 @@ impl Default for NotificationsConfig {
             enabled: true,
             kinds: NotificationKinds::default(),
             suppress_when_focused: true,
-            sound_id: "system".to_owned(),
+            sound_id: String::new(),
             sound: None,
             sound_volume: 100,
             unread_badge: UnreadBadge::Off,

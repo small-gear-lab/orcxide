@@ -5069,5 +5069,7 @@
   "Update from {}": "업데이트 보낸 사람: {}",
   "The agent has not read this message, and will not get it: {}": "에이전트가 이 메시지를 읽지 않았으며 받지 못하게 됩니다: {}",
   "stopped": "중지됨",
-  "It resets at {}.": "{}에 초기화됩니다."
+  "It resets at {}.": "{}에 초기화됩니다.",
+  "Custom:": "사용자 지정:",
+  "Notification sound could not be played": "알림음을 재생할 수 없습니다."
 }

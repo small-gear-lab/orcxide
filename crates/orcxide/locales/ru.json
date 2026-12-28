@@ -5069,5 +5069,7 @@
   "Update from {}": "Обновление от: {}",
   "The agent has not read this message, and will not get it: {}": "Агент не прочитал это сообщение и не получит его: {}",
   "stopped": "остановлено",
-  "It resets at {}.": "Сброс: {}."
+  "It resets at {}.": "Сброс: {}.",
+  "Custom:": "Свой звук:",
+  "Notification sound could not be played": "Не удалось воспроизвести звук уведомления"
 }

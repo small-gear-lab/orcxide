@@ -2040,11 +2040,18 @@ impl Setting {
         }
     }
 
-    /// Whether there is anything to set: the link of Kagi belongs to its searches.
+    /// Whether there is anything to set: the link of Kagi belongs to its searches, and the volume to a sound that
+    /// orcxide plays itself.
     fn applies(&self, config: &Config) -> bool {
         let unviewed =
             self.key != "browser.memory_saver_hours" || config.browser.memory_saver.unwrap_or(true);
-        unviewed && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
+        let played = !matches!(
+            crate::sounds::chosen(&config.notifications),
+            "system" | "none"
+        );
+        unviewed
+            && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
+            && (!matches!(self.control, Control::Volume) || played)
     }
 
     /// Whether a press anywhere on its row changes it.
@@ -2193,6 +2200,7 @@ pub(super) struct Settings {
     pub(super) files: Option<SettingsFiles>,
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
     custom_app: Option<general::App>,
+    volume: Option<notifications::Volume>,
     recipes: source_ai::Editors,
     /// A field for each of [`VALUES`], while the settings are shown.
     values: Vec<(&'static str, Entity<InputState>, Subscription)>,
@@ -2360,6 +2368,7 @@ impl Workbench {
         self.project_form = None;
         self.settings.values.clear();
         self.settings.numbers.clear();
+        self.settings.volume = None;
         self.settings.recipes = source_ai::Editors::default();
         self.settings.custom_rows = false;
         self.settings.custom_app = None;
@@ -2380,6 +2389,7 @@ impl Workbench {
             self.settings.search = Some((input, typed));
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
+            self.settings.volume = Some(self.volume_field(window, cx));
             self.settings.recipes = self.recipe_fields(window, cx);
             self.open_plugin_market(window, cx);
             self.password_search(window, cx);
@@ -2726,6 +2736,7 @@ impl Workbench {
             input.update(cx, |input, cx| input.set_value(value, window, cx));
         }
         self.refresh_numbers(config, window, cx);
+        self.refresh_volume(window, cx);
         self.refresh_colors(config, window, cx);
     }
 
@@ -2902,7 +2913,7 @@ impl Workbench {
             Control::Font(_) => self.font_control(key, fixed, cx),
             Control::AppIcon => Self::app_icon_control(config, fixed, cx),
             Control::Sound => Self::sound_control(config, fixed, cx),
-            Control::Volume => Self::volume_control(config, fixed, cx),
+            Control::Volume => self.volume_control(config, fixed, cx),
             Control::Test => Self::test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
             Control::Encoding => Self::encoding_control(config, fixed, cx),

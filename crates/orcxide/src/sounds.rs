@@ -36,12 +36,12 @@ macro_rules! built_in {
 const BUILT_IN: &[(&str, &[u8])] =
     built_in!("two-tone" "bong" "thump" "blip" "sonar" "blop" "ding" "clack" "beep");
 
-/// The choice that holds: a file that was named before there was a choice still sounds.
+/// The choice that holds: while none was made, a file that is named sounds, and else the desktop's own.
 pub fn chosen(settings: &NotificationsConfig) -> &str {
-    if settings.sound_id == "system" && settings.sound.is_some() {
-        "custom"
-    } else {
-        &settings.sound_id
+    match settings.sound_id.as_str() {
+        "" if settings.sound.is_some() => "custom",
+        "" => "system",
+        chosen => chosen,
     }
 }
 
@@ -79,11 +79,14 @@ mod tests {
             let comes = BUILT_IN.iter().any(|(name, _)| *name == id);
             assert_eq!(found.as_ref().is_some_and(|f| f.is_file()), comes, "{id}");
         }
-        "system".clone_into(&mut settings.sound_id);
+        settings.sound_id.clear();
         settings.sound = Some("/own.oga".into());
         assert_eq!(chosen(&settings), "custom");
         let own = file(&settings, &directory).expect("own");
         assert_eq!(own, Some("/own.oga".into()));
+        // The file is kept for later, while another is chosen.
+        "system".clone_into(&mut settings.sound_id);
+        assert_eq!(chosen(&settings), "system");
         let _ = std::fs::remove_dir_all(&directory);
     }
 }

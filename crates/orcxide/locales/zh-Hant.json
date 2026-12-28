@@ -5069,5 +5069,7 @@
   "Update from {}": "更新來自 {}",
   "The agent has not read this message, and will not get it: {}": "代理尚未讀取此訊息，且將不會收到它：{}",
   "stopped": "已停止",
-  "It resets at {}.": "將於 {} 重設。"
+  "It resets at {}.": "將於 {} 重設。",
+  "Custom:": "自訂：",
+  "Notification sound could not be played": "無法播放通知聲音"
 }
