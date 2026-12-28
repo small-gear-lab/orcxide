@@ -27,6 +27,7 @@ use super::file_view::FileView;
 use super::{Pane, Tab, Workbench, sidebar_menu::entry};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
+use crate::requests::Claim;
 use crate::saved::{Asleep, Saved, SavedFile, SavedWindow};
 use crate::status::Status;
 
@@ -971,6 +972,31 @@ impl Workbench {
                 self.bring_back(other.number, path, cx);
             }
         }
+    }
+
+    /// What `orcxide open --new-window` names: the window that already holds it comes to the front, else it gets one.
+    pub(super) fn open_claimed(
+        &mut self,
+        claim: Claim,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let path = match claim {
+            Claim::Project(repository) => {
+                window.activate_window();
+                self.open_project_window(&repository, window, cx);
+                return;
+            }
+            Claim::Workspace(path) | Claim::Bot(path) => path,
+        };
+        if let Some(other) = self.elsewhere(&path, cx) {
+            let _ = other
+                .window
+                .update(cx, |_, window, _| window.activate_window());
+            return;
+        }
+        window.activate_window();
+        self.move_to_window(Moved::Workspace(Some(path)), Destination::New, cx);
     }
 
     /// The entries of the menu of a tab that move it to another window.

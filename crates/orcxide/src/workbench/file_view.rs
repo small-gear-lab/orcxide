@@ -379,6 +379,7 @@ impl Workbench {
                     window.activate_window();
                 }
                 Asked::Rename { session, title } => self.name_session(session, &title),
+                Asked::NewWindow(claim) => self.open_claimed(claim, window, cx),
                 Asked::Activate(path) => {
                     self.show_workspace(Some(path), window, cx);
                     window.activate_window();

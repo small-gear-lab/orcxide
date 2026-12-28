@@ -31,6 +31,7 @@ mod reference;
 pub use worktree::path_of_user as worktree_path;
 mod repo;
 pub(super) mod terminal;
+pub mod window_target;
 mod worktree;
 
 pub use browser::{places_of, workspace_key};

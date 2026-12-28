@@ -4311,6 +4311,13 @@ and its entry stays in the keyring.
   written.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 
+## `open --new-window`
+
+As in Orca, `orcxide open --new-window <project|workspace>` (or `--project`, `--worktree`, `--bot`) starts the program
+when needed and gives what is named a window of its own, or brings forward the window that already holds it. It asks
+the open window over its socket, which has no answer back, so the command says that it asked, not which window it got.
+`--host` takes only `local`: terminals of SSH hosts stay in the main window.
+
 ## Chat: one pane of a tab, several at once, and its menu (#638)
 
 As in Orca, a tab in chat view has one chat, which covers one pane; the other panes of a split tab stay terminals

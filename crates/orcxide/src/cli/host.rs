@@ -19,11 +19,12 @@ use orcxide_protocol::{connect, runtime_directory};
 use serde_json::{Value, json};
 use toml_edit::{DocumentMut, Item, Table, value};
 
+use super::orca::window_target::{self, Target};
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
 use crate::agent_hooks::{self, Places};
 use crate::config::{Account, Config};
-use crate::requests;
+use crate::requests::{self, Asked};
 
 /// How long `open` waits for the window.
 const OPENING: Duration = Duration::from_secs(30);
@@ -38,10 +39,20 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "open",
-        summary: "Launch orcxide, unless a window is open",
-        usage: "open [--json]",
+        summary: "Launch orcxide, or open a project, workspace, or bot in a new window",
+        usage: "open [--new-window [<project|workspace> | --bot <bot>]] [--host <host>] [--json]",
+        flags: "new-window target project worktree bot host",
+        switches: "new-window",
+        positional: &["target"],
         notes: &[
-            "Agents should run it only when the user asks or `orcxide status` says it is not running.",
+            "Without --new-window, starts orcxide without taking the foreground and does nothing when a window is already open. Agents should run it only when the user asks or `orcxide status` says it is not running.",
+            "With --new-window <project|workspace> or --new-window --bot <bot>, opens that project, workspace, or bot in its own window (starting orcxide first if needed). Pass --project, --worktree, or --bot to disambiguate.",
+        ],
+        examples: &[
+            "orcxide open",
+            "orcxide open --new-window acme-api",
+            "orcxide open --new-window branch:fix-login",
+            "orcxide open --new-window --bot layout-owner",
         ],
         run: open,
         ..SPEC
@@ -132,11 +143,36 @@ fn readiness(app: bool, daemon: bool) -> Reply {
     }
 }
 
-fn open(_: &Call) -> Result<Reply, Failure> {
+fn open(call: &Call) -> Result<Reply, Failure> {
+    // What is named is found before anything is started, so that a mistake opens no window.
+    let target = if call.has("new-window") {
+        let repositories = crate::cli::repositories().map_err(Failure::runtime)?;
+        Some(window_target::of(call, &repositories)?)
+    } else if ["target", "project", "worktree", "bot", "host"]
+        .iter()
+        .any(|flag| call.has(flag))
+    {
+        return Err(Failure::argument(
+            "Pass --new-window to open a project, workspace, or bot in a new window. Usage: orcxide open --new-window [<project|workspace> | --bot <bot>]",
+        ));
+    } else {
+        None
+    };
     let socket =
         requests::socket().ok_or_else(|| Failure::runtime("there is no runtime directory"))?;
     let program = std::env::current_exe().map_err(Failure::runtime)?;
-    open_with(&socket, &program, OPENING)
+    let opened = open_with(&socket, &program, OPENING)?;
+    target.map_or_else(|| Ok(opened), |target| claim(&socket, target))
+}
+
+/// Ask the window to give what is named a window of its own.
+fn claim(socket: &Path, target: Target) -> Result<Reply, Failure> {
+    let (kind, label) = (target.kind(), target.label);
+    requests::tell(socket, &Asked::NewWindow(target.claim)).map_err(Failure::runtime)?;
+    Ok(Reply {
+        result: json!({"ok": true, "kind": kind, "label": label}),
+        text: format!("Asked orcxide to open {kind} \"{label}\" in a new window."),
+    })
 }
 
 /// Start `program`, which is to listen on `socket`, unless something does already.

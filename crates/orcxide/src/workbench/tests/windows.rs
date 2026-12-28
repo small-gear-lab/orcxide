@@ -301,3 +301,22 @@ fn a_window_beside_the_main_one_lists_what_is_in_it(cx: &mut TestAppContext) {
         });
     });
 }
+
+#[gpui_kit::test]
+fn what_open_new_window_names_gets_a_window_once(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-claimed-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = workbench(cx);
+    let claim = |cx: &mut VisualTestContext| {
+        let claim = crate::requests::Claim::Workspace(root.clone());
+        cx.update(|window, cx| view.update(cx, |this, cx| this.open_claimed(claim, window, cx)));
+        cx.run_until_parked();
+    };
+    claim(cx);
+    let other = beside(&view, cx).expect("a second window");
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+    // Asked again, the window that holds it comes to the front; there is no third one.
+    claim(cx);
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+}

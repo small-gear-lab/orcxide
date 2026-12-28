@@ -16,6 +16,8 @@ pub enum Asked {
     Front,
     /// Show a file.
     File(PathBuf),
+    /// Move what is named to a window of its own, or come to the window that holds it.
+    NewWindow(Claim),
     /// Show the terminal of `session` in a new pane beside that of `beside`.
     Split {
         beside: u64,
@@ -46,6 +48,17 @@ pub enum Asked {
         path: String,
         focus: bool,
     },
+}
+
+/// What `open --new-window` names.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Claim {
+    /// A project, by the directory of its repository.
+    Project(PathBuf),
+    /// A workspace, by its directory.
+    Workspace(PathBuf),
+    /// A bot, by its home.
+    Bot(PathBuf),
 }
 
 /// Where the window listens.

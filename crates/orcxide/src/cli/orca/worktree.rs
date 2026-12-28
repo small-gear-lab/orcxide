@@ -134,7 +134,7 @@ fn status_of(id: &str) -> Option<Status> {
 }
 
 /// A worktree with the project it is of.
-struct Found {
+pub(super) struct Found {
     repository: PathBuf,
     worktree: Worktree,
     details: Details,
@@ -155,7 +155,7 @@ impl Found {
         )
     }
 
-    fn name(&self) -> String {
+    pub(super) fn name(&self) -> String {
         let automatic = || {
             self.worktree.branch.clone().unwrap_or_else(|| {
                 let name = self.worktree.path.file_name().unwrap_or_default();
@@ -238,7 +238,7 @@ fn of(project: Project) -> impl Iterator<Item = Found> {
 }
 
 /// Every worktree of every project, with how they are nested.
-fn listed(repositories: &Repositories) -> Vec<Found> {
+pub(super) fn listed(repositories: &Repositories) -> Vec<Found> {
     let mut found: Vec<Found> = repositories.list().into_iter().flat_map(of).collect();
     let said = found
         .iter()
@@ -287,6 +287,35 @@ fn around(found: impl Iterator<Item = Found>, here: &Path) -> Option<Found> {
     found
         .filter(|found| here.starts_with(found.root()))
         .max_by_key(|found| found.root().as_os_str().len())
+}
+
+impl Found {
+    pub(super) fn path(&self) -> &Path {
+        &self.worktree.path
+    }
+
+    /// Whether this is the primary checkout of its project.
+    pub(super) const fn is_main(&self) -> bool {
+        self.main
+    }
+
+    /// Whether `selector` names this worktree: by `id:`, `path:`, `branch:` or `name:`, or by any of them without a
+    /// prefix.
+    pub(super) fn answers_to(&self, here: &Path, selector: &str) -> bool {
+        let (form, value) = selector
+            .split_once(':')
+            .filter(|(form, _)| ["id", "path", "branch", "name"].contains(form))
+            .unwrap_or(("", selector));
+        let by_path = || here.join(value).canonicalize().ok().as_ref() == Some(&self.worktree.path);
+        let by_branch = || self.worktree.branch.as_deref() == Some(value);
+        match form {
+            "id" => self.id() == value,
+            "path" => by_path(),
+            "branch" => by_branch(),
+            "name" => self.name() == value,
+            _ => self.id() == value || self.name() == value || by_branch() || by_path(),
+        }
+    }
 }
 
 fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Found, Failure> {
