@@ -184,7 +184,8 @@ pub use details::{Details, Link, LinkSource, Naming};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
-    old_text, patch_files, patch_lines, top_of,
+    old_text, patch_ends, patch_files, patch_lines, patch_of_text, patch_parts, texts_patch,
+    top_of,
 };
 pub use discard::{Discard, discard, discard_plan, discard_unstaged_plan, restores_submodules};
 pub use disk::disk_space;

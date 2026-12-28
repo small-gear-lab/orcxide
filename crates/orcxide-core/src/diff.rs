@@ -641,6 +641,122 @@ fn utf16_patch(
     }))
 }
 
+/// The patch between two texts of a file that is not in a repository here, such as one of a pull request.
+///
+/// It has all of the file around the changes where that is not too long. `None` is a side on which the file is not.
+/// Without `whitespace`, changes of the amount of white space are left out, unless the file has no other, as for the files of
+/// a workspace.
+#[must_use]
+pub fn texts_patch(
+    old_path: &str,
+    path: &str,
+    old: Option<&str>,
+    new: Option<&str>,
+    whitespace: bool,
+) -> String {
+    fn lines(text: Option<&str>) -> Vec<&str> {
+        text.map_or_else(Vec::new, |text| text.split_inclusive('\n').collect())
+    }
+    /// What `git diff --ignore-space-change` compares of a line.
+    fn spaced(line: &str) -> String {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let indented = line.starts_with([' ', '\t']) && !words.is_empty();
+        format!("{}{}", if indented { " " } else { "" }, words.join(" "))
+    }
+    let (before, after) = (lines(old), lines(new));
+    let compare = |spaces: bool| {
+        let key = |line: &&str| {
+            if spaces {
+                (*line).to_owned()
+            } else {
+                spaced(line)
+            }
+        };
+        let old: Vec<String> = before.iter().map(key).collect();
+        let new: Vec<String> = after.iter().map(key).collect();
+        similar::capture_diff_slices(similar::Algorithm::Myers, &old, &new)
+    };
+    let changed = |ops: &[similar::DiffOp]| {
+        ops.iter()
+            .any(|op| !matches!(op, similar::DiffOp::Equal { .. }))
+    };
+    let mut ops = compare(whitespace);
+    if !whitespace && !changed(&ops) {
+        ops = compare(true);
+    }
+    let (a, b) = (
+        in_patch(&format!("a/{old_path}")),
+        in_patch(&format!("b/{path}")),
+    );
+    let mut out = format!("diff --git {a} {b}\n");
+    if old.is_none() {
+        out.push_str("new file mode 100644\n");
+    } else if new.is_none() {
+        out.push_str("deleted file mode 100644\n");
+    } else if old_path != path {
+        let _ = writeln!(out, "rename from {old_path}\nrename to {path}");
+    }
+    if !changed(&ops) {
+        return out;
+    }
+    let side = |held: Option<&str>, named: &str| {
+        held.map_or_else(|| "/dev/null".to_owned(), |_| named.to_owned())
+    };
+    let _ = writeln!(out, "--- {}\n+++ {}", side(old, &a), side(new, &b));
+    let around = |radius| {
+        let mut hunks = String::new();
+        for hunk in similar::group_diff_ops(ops.clone(), radius) {
+            write_hunk(&mut hunks, &hunk, &before, &after);
+        }
+        hunks
+    };
+    let mut hunks = around(LINES * 2);
+    if hunks.lines().count() > LINES {
+        hunks = cut(&around(3));
+    }
+    out.push_str(&hunks);
+    out
+}
+
+fn write_hunk(out: &mut String, hunk: &[similar::DiffOp], before: &[&str], after: &[&str]) {
+    let (Some(first), Some(last)) = (hunk.first(), hunk.last()) else {
+        return;
+    };
+    // A side without lines is named by the line before it.
+    let at = |from: usize, to: usize| {
+        let length = to - from;
+        format!("{},{length}", from + usize::from(length > 0))
+    };
+    let _ = writeln!(
+        out,
+        "@@ -{} +{} @@",
+        at(first.old_range().start, last.old_range().end),
+        at(first.new_range().start, last.new_range().end)
+    );
+    let mut write = |mark: char, line: &str| {
+        out.push(mark);
+        out.push_str(line);
+        if !line.ends_with('\n') {
+            out.push_str("\n\\ No newline at end of file\n");
+        }
+    };
+    for op in hunk {
+        if let similar::DiffOp::Equal { .. } = op {
+            // As `git`, the line of the new side stands for both.
+            after[op.new_range()]
+                .iter()
+                .for_each(|line| write(' ', line));
+        } else {
+            before[op.old_range()]
+                .iter()
+                .for_each(|line| write('-', line));
+            after[op.new_range()]
+                .iter()
+                .for_each(|line| write('+', line));
+        }
+    }
+}
+
 /// The first lines of a patch that is too long.
 fn cut(patch: &str) -> String {
     patch.split_inclusive('\n').take(LINES).collect()
@@ -765,6 +881,15 @@ fn parse(diff: &str) -> Vec<DiffLine> {
 /// text has no lines.
 #[must_use]
 pub fn patch_files(patch: &str) -> Vec<(String, Vec<DiffLine>)> {
+    patch_parts(patch)
+        .into_iter()
+        .map(|part| (name_in(part), parse(part)))
+        .collect()
+}
+
+/// The part of each file of a patch that holds several.
+#[must_use]
+pub fn patch_parts(patch: &str) -> Vec<&str> {
     let mut starts: Vec<usize> = patch
         .match_indices("diff --git ")
         .map(|(at, _)| at)
@@ -773,14 +898,71 @@ pub fn patch_files(patch: &str) -> Vec<(String, Vec<DiffLine>)> {
     starts.push(patch.len());
     starts
         .windows(2)
-        .map(|part| {
-            let part = &patch[part[0]..part[1]];
-            (name_in(part), parse(part))
-        })
+        .map(|part| &patch[part[0]..part[1]])
         .collect()
 }
 
-/// The path that the head of one part of a patch is about: the new one, unless the file is gone.
+/// The names of a file of a patch before and after its change; `None` on the side where it is not.
+#[must_use]
+pub fn patch_ends(part: &str) -> (Option<String>, Option<String>) {
+    let name = name_in(part);
+    let head = || part.lines().take_while(|line| !line.starts_with("@@ "));
+    let old = head()
+        .find_map(|line| line.strip_prefix("rename from "))
+        .map_or_else(|| name.clone(), unquoted);
+    let added = head().any(|line| line.starts_with("new file mode "));
+    let removed = head().any(|line| line.starts_with("deleted file mode "));
+    ((!added).then_some(old), (!removed).then_some(name))
+}
+
+/// Whether the part of a patch of a file is of text whose two sides can be had as they are.
+///
+/// Not of a binary file, a link or a submodule, which a host answers for with something else than what `git`
+/// compares.
+#[must_use]
+pub fn patch_of_text(part: &str) -> bool {
+    !(part.lines())
+        .take_while(|line| !line.starts_with("@@ "))
+        .any(|line| {
+            line.starts_with("Binary files ")
+                || (line.starts_with("index ") || line.contains(" mode "))
+                    && (line.ends_with("120000") || line.ends_with("160000"))
+        })
+}
+
+/// A path as it is, from how `git` writes one in a patch.
+fn unquoted(path: &str) -> String {
+    let path = path.trim_end_matches('\t');
+    let Some(inner) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else {
+        return path.to_owned();
+    };
+    let mut bytes = Vec::new();
+    let mut rest = inner.bytes();
+    while let Some(byte) = rest.next() {
+        if byte != b'\\' {
+            bytes.push(byte);
+            continue;
+        }
+        match rest.next() {
+            Some(b't') => bytes.push(b'\t'),
+            Some(b'n') => bytes.push(b'\n'),
+            Some(b'r') => bytes.push(b'\r'),
+            // Bytes outside of ASCII are written as three digits of eight.
+            Some(digit @ b'0'..=b'7') => {
+                let digits = [Some(digit), rest.next(), rest.next()];
+                let value = digits.into_iter().flatten().fold(0_u32, |value, digit| {
+                    value * 8 + u32::from(digit.wrapping_sub(b'0'))
+                });
+                bytes.extend(u8::try_from(value));
+            }
+            Some(other) => bytes.push(other),
+            None => {}
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// The name of the file of one part of a patch.
 fn name_in(part: &str) -> String {
     let head = part.lines().take_while(|line| !line.starts_with("@@ "));
     let mut name = None;
@@ -791,13 +973,13 @@ fn name_in(part: &str) -> String {
         let Some((mark, path)) = found else {
             continue;
         };
-        let path = path.trim_end_matches('\t').trim_matches('"');
-        if path == "/dev/null" {
+        if path.trim_end_matches('\t') == "/dev/null" {
             continue;
         }
+        let path = unquoted(path);
         let path = match mark {
             "rename to " => path,
-            _ => path.get(2..).unwrap_or(path),
+            _ => path.get(2..).map(str::to_owned).unwrap_or(path),
         };
         name = Some(path);
         if mark != "--- " {
@@ -806,10 +988,10 @@ fn name_in(part: &str) -> String {
     }
     let first = part.lines().next().unwrap_or_default();
     // A file that is not text, or whose mode alone changed, is named only on the first line.
-    let fallback = || first.rsplit_once(" b/").map_or(first, |(_, path)| path);
-    name.unwrap_or_else(fallback)
-        .trim_end_matches('"')
-        .to_owned()
+    name.unwrap_or_else(|| {
+        let named = first.rsplit_once(" b/").map_or(first, |(_, path)| path);
+        named.trim_end_matches('"').to_owned()
+    })
 }
 
 #[cfg(test)]
@@ -1095,5 +1277,71 @@ mod tests {
         inside(&["branch", "-q", "--set-upstream-to=followed"]);
         assert_eq!(changed_files(&other, Scope::Upstream).expect("files"), []);
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn two_texts_are_compared_into_a_patch_with_all_of_the_file() {
+        let old = "a\nb\nc\nd\ne\nf\ng\nh\n";
+        let new = "a\nb\nc\nd\ne\nf\nG\nh";
+        let patch = texts_patch("x", "x", Some(old), Some(new), true);
+        assert_eq!(
+            patch,
+            "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,8 +1,8 @@\n a\n b\n c\n d\n e\n f\n-g\n-h\n+G\n+h\n\
+             \\ No newline at end of file\n"
+        );
+        let added = texts_patch("x", "x", None, Some("one\n"), true);
+        assert_eq!(
+            added,
+            "diff --git a/x b/x\nnew file mode 100644\n--- /dev/null\n+++ b/x\n@@ -0,0 +1,1 @@\n+one\n"
+        );
+        let moved = texts_patch("x", "y", Some("one\n"), Some("one\n"), true);
+        assert_eq!(moved, "diff --git a/x b/y\nrename from x\nrename to y\n");
+    }
+
+    #[test]
+    fn changes_of_white_space_are_left_out_of_two_texts_unless_there_are_no_other() {
+        let patch = texts_patch("x", "x", Some("a  b\nc\n"), Some("a b \nd\n"), false);
+        assert!(patch.contains("\n a b \n-c\n+d\n"), "{patch}");
+        // Indentation that was not there is a change.
+        let patch = texts_patch("x", "x", Some("a\n"), Some("  a\n"), false);
+        assert!(patch.contains("-a\n+  a\n"), "{patch}");
+        let patch = texts_patch("x", "x", Some("a  b\n"), Some("a b\n"), false);
+        assert!(patch.contains("-a  b\n+a b\n"), "{patch}");
+    }
+
+    #[test]
+    fn the_names_of_each_side_of_a_part_are_read() {
+        let named = |part: &str| patch_ends(part);
+        let some = |name: &str| Some(name.to_owned());
+        assert_eq!(
+            named("diff --git a/a b/b\nsimilarity index 100%\nrename from a\nrename to b\n"),
+            (some("a"), some("b"))
+        );
+        assert_eq!(
+            named("diff --git a/a b/a\nnew file mode 100644\n--- /dev/null\n+++ b/a\n"),
+            (None, some("a"))
+        );
+        assert_eq!(
+            named("diff --git a/a b/a\ndeleted file mode 100644\n--- a/a\n+++ /dev/null\n"),
+            (some("a"), None)
+        );
+        assert_eq!(
+            named(
+                "diff --git \"a/\\303\\251\" \"b/\\303\\251\"\n--- \"a/\\303\\251\"\n+++ \"b/\\303\\251\"\n"
+            ),
+            (some("é"), some("é"))
+        );
+    }
+
+    #[test]
+    fn links_submodules_and_binary_files_are_not_of_text() {
+        assert!(patch_of_text(
+            "diff --git a/a b/a\nindex 1..2 100644\n@@ -1 +1 @@\n-160000\n+120000\n"
+        ));
+        assert!(!patch_of_text("diff --git a/a b/a\nindex 1..2 160000\n"));
+        assert!(!patch_of_text("diff --git a/a b/a\nnew file mode 120000\n"));
+        assert!(!patch_of_text(
+            "diff --git a/a b/a\nBinary files a/a and b/a differ\n"
+        ));
     }
 }
