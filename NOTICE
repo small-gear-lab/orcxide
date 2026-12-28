@@ -40,3 +40,6 @@ https://github.com/CosmicHorrorDev/two-face/blob/main/generated/acknowledgements
 vendor/gpui_platform_linux is gpui_platform_linux 0.3.0 (https://github.com/zed-industries/gpui), by the Zed
 authors, under the Apache License 2.0: see the LICENSE-APACHE in it. It is modified: see docs/DECISIONS.md. So are, at commit
 7873f6ff7468, those of the texts of the import from another browser.
+
+vendor/rust-i18n-support is rust-i18n-support 4.2.4 (https://github.com/longbridge/rust-i18n), by the authors of
+rust-i18n, under the MIT License: see the LICENSE-MIT in it. It is modified: see docs/DECISIONS.md.

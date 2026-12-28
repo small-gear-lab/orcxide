@@ -116,7 +116,10 @@ impl Language {
             Self::Russian => "ru",
             Self::Chinese => "zh-CN",
             Self::TraditionalChinese => "zh-TW",
-            Self::System | Self::English | Self::German | Self::Turkish => "en",
+            // Ours: see `vendor/rust-i18n-support`.
+            Self::German => "de",
+            Self::Turkish => "tr",
+            Self::System | Self::English => "en",
         }
     }
 }
@@ -357,6 +360,18 @@ mod tests {
             }
         }
         assert!(asked > 60, "{asked}");
+    }
+
+    #[test]
+    fn the_components_have_their_texts_in_german_and_turkish() {
+        for (language, close) in [
+            (Language::German, "Schließen"),
+            (Language::Turkish, "Kapat"),
+        ] {
+            let code = language.of_components();
+            let said = gpui_kit::component::_rust_i18n_try_translate(code, "Dock.Close");
+            assert_eq!(said.as_deref(), Some(close), "{code}");
+        }
     }
 
     #[test]
@@ -650,7 +665,7 @@ mod tests {
     fn the_components_are_told_the_language_by_their_names() {
         assert_eq!(Language::Japanese.of_components(), "ja");
         assert_eq!(Language::TraditionalChinese.of_components(), "zh-TW");
-        assert_eq!(Language::German.of_components(), "en");
+        assert_eq!(Language::German.of_components(), "de");
     }
 
     #[test]

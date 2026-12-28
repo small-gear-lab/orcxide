@@ -35,6 +35,8 @@ wildcard_imports = "allow"
 # A fix that is not in a release yet: see "The patched Wayland platform layer" in docs/DECISIONS.md.
 [patch.crates-io]
 gpui_platform_linux = { path = "vendor/gpui_platform_linux" }
+# German and Turkish for the components: see "German and Turkish texts of the components" in docs/DECISIONS.md.
+rust-i18n-support = { path = "vendor/rust-i18n-support" }
 
 # Pictures are decoded and drawn by these, many times slower without optimization: a page of mascots, each a picture
 # with a sheet of clothes in it, took a test more than five minutes (see "Slow tests" in docs/DECISIONS.md).

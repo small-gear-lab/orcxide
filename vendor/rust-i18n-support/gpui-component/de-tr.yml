@@ -1,0 +1,466 @@
+# German and Turkish for the texts of gpui-component 1.1.0, which has neither.
+_version: 2
+"Attachment":
+  "Remove":
+    de: "Entfernen"
+    tr: "Kaldır"
+  "Retry":
+    de: "Erneut versuchen"
+    tr: "Yeniden dene"
+"Calendar":
+  "week.0":
+    de: "So"
+    tr: "Pz"
+  "week.1":
+    de: "Mo"
+    tr: "Pt"
+  "week.2":
+    de: "Di"
+    tr: "Sa"
+  "week.3":
+    de: "Mi"
+    tr: "Ça"
+  "week.4":
+    de: "Do"
+    tr: "Pe"
+  "week.5":
+    de: "Fr"
+    tr: "Cu"
+  "week.6":
+    de: "Sa"
+    tr: "Ct"
+  "month.January":
+    de: "Januar"
+    tr: "Ocak"
+  "month.February":
+    de: "Februar"
+    tr: "Şubat"
+  "month.March":
+    de: "März"
+    tr: "Mart"
+  "month.April":
+    de: "April"
+    tr: "Nisan"
+  "month.May":
+    de: "Mai"
+    tr: "Mayıs"
+  "month.June":
+    de: "Juni"
+    tr: "Haziran"
+  "month.July":
+    de: "Juli"
+    tr: "Temmuz"
+  "month.August":
+    de: "August"
+    tr: "Ağustos"
+  "month.September":
+    de: "September"
+    tr: "Eylül"
+  "month.October":
+    de: "Oktober"
+    tr: "Ekim"
+  "month.November":
+    de: "November"
+    tr: "Kasım"
+  "month.December":
+    de: "Dezember"
+    tr: "Aralık"
+  "year_first":
+    de: "false"
+    tr: "false"
+"DatePicker":
+  "placeholder":
+    de: "Datum wählen"
+    tr: "Tarih seçin"
+  "time":
+    de: "Uhrzeit"
+    tr: "Saat"
+"Select":
+  "placeholder":
+    de: "Bitte wählen"
+    tr: "Lütfen seçin"
+"ComboBox":
+  "placeholder":
+    de: "Bitte wählen"
+    tr: "Lütfen seçin"
+  "search_placeholder":
+    de: "Suchen …"
+    tr: "Ara..."
+  "empty":
+    de: "Keine Ergebnisse"
+    tr: "Sonuç yok"
+"DropdownButton":
+  "more_options":
+    de: "Weitere Optionen"
+    tr: "Diğer seçenekler"
+"Dock":
+  "Unnamed":
+    de: "Unbenannt"
+    tr: "Adsız"
+  "Close":
+    de: "Schließen"
+    tr: "Kapat"
+  "Zoom In":
+    de: "Vergrößern"
+    tr: "Yakınlaştır"
+  "Zoom Out":
+    de: "Verkleinern"
+    tr: "Uzaklaştır"
+  "Collapse":
+    de: "Einklappen"
+    tr: "Daralt"
+  "Expand":
+    de: "Ausklappen"
+    tr: "Genişlet"
+  "Unavailable Panel":
+    de: "Dieser Bereich ist in dieser Version nicht verfügbar."
+    tr: "Bu panel bu sürümde kullanılamıyor."
+"ColorPicker":
+  "Palette":
+    de: "Palette"
+    tr: "Palet"
+  "HSLA":
+    de: "HSLA"
+    tr: "HSLA"
+  "Hue":
+    de: "Farbton"
+    tr: "Renk tonu"
+  "Saturation":
+    de: "Sättigung"
+    tr: "Doygunluk"
+  "Lightness":
+    de: "Helligkeit"
+    tr: "Açıklık"
+  "Alpha":
+    de: "Alpha"
+    tr: "Alfa"
+"Dialog":
+  "ok":
+    de: "OK"
+    tr: "Tamam"
+  "cancel":
+    de: "Abbrechen"
+    tr: "İptal"
+"Command":
+  "placeholder":
+    de: "Befehl eingeben oder suchen …"
+    tr: "Bir komut yazın veya arayın..."
+  "empty":
+    de: "Keine Ergebnisse gefunden."
+    tr: "Sonuç bulunamadı."
+"List":
+  "search_placeholder":
+    de: "Suchen …"
+    tr: "Ara..."
+"Copy":
+  de: "Kopieren"
+  tr: "Kopyala"
+"Input":
+  "Decrement":
+    de: "Verringern"
+    tr: "Azalt"
+  "Increment":
+    de: "Erhöhen"
+    tr: "Artır"
+  "Replace":
+    de: "Ersetzen"
+    tr: "Değiştir"
+  "Replace All":
+    de: "Alle ersetzen"
+    tr: "Tümünü değiştir"
+  "Whole Word":
+    de: "Ganzes Wort"
+    tr: "Tam sözcük"
+  "Clear":
+    de: "Leeren"
+    tr: "Temizle"
+  "Cut":
+    de: "Ausschneiden"
+    tr: "Kes"
+  "Copy":
+    de: "Kopieren"
+    tr: "Kopyala"
+  "Paste":
+    de: "Einfügen"
+    tr: "Yapıştır"
+  "Select All":
+    de: "Alles auswählen"
+    tr: "Tümünü seç"
+  "No Guesses Found":
+    de: "Keine Vorschläge"
+    tr: "Öneri bulunamadı"
+  "Learn Spelling":
+    de: "Schreibweise lernen"
+    tr: "Yazımı öğren"
+  "Go to Definition":
+    de: "Zur Definition gehen"
+    tr: "Tanıma git"
+  "Show Code Actions":
+    de: "Codeaktionen anzeigen"
+    tr: "Kod eylemlerini göster"
+  "Show Password":
+    de: "Passwort anzeigen"
+    tr: "Parolayı göster"
+  "Hide Password":
+    de: "Passwort verbergen"
+    tr: "Parolayı gizle"
+  "Fold":
+    de: "Einklappen"
+    tr: "Katla"
+  "Unfold":
+    de: "Ausklappen"
+    tr: "Aç"
+"Settings":
+  "search_placeholder":
+    de: "Suchen …"
+    tr: "Ara..."
+  "no_results":
+    de: "Keine passenden Einstellungen"
+    tr: "Eşleşen ayar yok"
+  "no_results_description":
+    de: "Versuchen Sie einen anderen Begriff."
+    tr: "Başka bir anahtar sözcük deneyin."
+  "Reset All":
+    de: "Alle zurücksetzen"
+    tr: "Tümünü sıfırla"
+"Pagination":
+  "previous":
+    de: "Zurück"
+    tr: "Önceki"
+  "next":
+    de: "Weiter"
+    tr: "Sonraki"
+  "more_pages":
+    de: "Weitere Seiten"
+    tr: "Diğer sayfalar"
+"Rating":
+  "Star":
+    de: "Mit %{value} von %{max} bewerten"
+    tr: "%{max} üzerinden %{value} puan ver"
+"Carousel":
+  "label":
+    de: "Karussell"
+    tr: "Döngü"
+  "previous":
+    de: "Vorherige Folie"
+    tr: "Önceki slayt"
+  "next":
+    de: "Nächste Folie"
+    tr: "Sonraki slayt"
+  "slide":
+    de: "Folie %{current} von %{total}"
+    tr: "Slayt %{current}/%{total}"
+  "pagination":
+    de: "Karussell-Seitenwahl"
+    tr: "Döngü sayfalandırması"
+  "go_to_slide":
+    de: "Zu Folie %{current} gehen"
+    tr: "%{current}. slayta git"
+"Table":
+  "SortBy":
+    de: "Nach %{column} sortieren"
+    tr: "%{column} sütununa göre sırala"
+  "SortPriority":
+    de: "Nach %{column} sortieren, Priorität %{priority}"
+    tr: "%{column} sütununa göre sırala, öncelik %{priority}"
+"Chart":
+  "open":
+    de: "Eröffnung"
+    tr: "Açılış"
+  "high":
+    de: "Hoch"
+    tr: "En yüksek"
+  "low":
+    de: "Tief"
+    tr: "En düşük"
+  "close":
+    de: "Schluss"
+    tr: "Kapanış"
+"Questionnaire":
+  "progress":
+    de: "Frage %{current} von %{total}"
+    tr: "Soru %{current}/%{total}"
+  "previous":
+    de: "Zurück"
+    tr: "Önceki"
+  "next":
+    de: "Weiter"
+    tr: "Sonraki"
+  "skip":
+    de: "Überspringen"
+    tr: "Atla"
+  "submit":
+    de: "Absenden"
+    tr: "Gönder"
+  "error.required":
+    de: "Wählen Sie eine Antwort, um fortzufahren."
+    tr: "Devam etmek için bir yanıt seçin."
+  "error.optional":
+    de: "Wählen Sie eine Antwort oder überspringen Sie die Frage."
+    tr: "Bir yanıt seçin veya bu soruyu atlayın."
+"Speech":
+  "Start":
+    de: "Diktieren"
+    tr: "Dikte et"
+  "Stop":
+    de: "Diktat beenden"
+    tr: "Dikteyi durdur"
+  "Unavailable":
+    de: "Diktat nicht verfügbar"
+    tr: "Dikte kullanılamıyor"
+"Diff":
+  "BinaryChanges":
+    de: "Binärdatei geändert"
+    tr: "İkili dosya değişti"
+  "NoTextChanges":
+    de: "Keine Textänderungen in diesem Patch"
+    tr: "Bu yamada metin değişikliği yok"
+  "NoChanges":
+    de: "Keine Änderungen"
+    tr: "Değişiklik yok"
+  "EmptyFile":
+    de: "Leere Datei"
+    tr: "Boş dosya"
+  "AddedFile":
+    de: "Hinzugefügte Datei"
+    tr: "Eklenen dosya"
+  "DeletedFile":
+    de: "Gelöschte Datei"
+    tr: "Silinen dosya"
+  "RenamedFile":
+    de: "Umbenannt"
+    tr: "Yeniden adlandırıldı"
+  "CopiedFile":
+    de: "Kopiert"
+    tr: "Kopyalandı"
+  "HiddenLines":
+    de: "%{count} Zeilen nicht im Patch"
+    tr: "%{count} satır yamada yok"
+  "ExpandAbove":
+    de: "%{count} Zeilen darüber anzeigen"
+    tr: "Üstteki %{count} satırı göster"
+  "ExpandBelow":
+    de: "%{count} Zeilen darunter anzeigen"
+    tr: "Alttaki %{count} satırı göster"
+  "CollapseFile":
+    de: "%{name} einklappen"
+    tr: "%{name} dosyasını daralt"
+  "ExpandFile":
+    de: "%{name} ausklappen"
+    tr: "%{name} dosyasını genişlet"
+  "AddAnnotation":
+    de: "Anmerkung zu Zeile %{line} hinzufügen"
+    tr: "%{line}. satıra not ekle"
+  "ConflictedFile":
+    de: "Konflikte"
+    tr: "Çakışmalar"
+  "CurrentChange":
+    de: "Aktuelle Änderung"
+    tr: "Geçerli değişiklik"
+  "IncomingChange":
+    de: "Eingehende Änderung"
+    tr: "Gelen değişiklik"
+  "BaseChange":
+    de: "Gemeinsamer Vorfahr"
+    tr: "Ortak ata"
+  "AcceptCurrent":
+    de: "Aktuelle übernehmen"
+    tr: "Geçerliyi kabul et"
+  "AcceptIncoming":
+    de: "Eingehende übernehmen"
+    tr: "Geleni kabul et"
+  "AcceptBoth":
+    de: "Beide übernehmen"
+    tr: "İkisini de kabul et"
+  "AcceptedCurrent":
+    de: "Aktuelle Änderung übernommen"
+    tr: "Geçerli değişiklik kabul edildi"
+  "AcceptedIncoming":
+    de: "Eingehende Änderung übernommen"
+    tr: "Gelen değişiklik kabul edildi"
+  "AcceptedBoth":
+    de: "Beide Änderungen übernommen"
+    tr: "İki değişiklik de kabul edildi"
+  "UndoResolution":
+    de: "Rückgängig"
+    tr: "Geri al"
+  "Original":
+    de: "Original"
+    tr: "Özgün"
+  "Modified":
+    de: "Geändert"
+    tr: "Değiştirilmiş"
+  "ExpandLines":
+    de: "%{count} unveränderte Zeilen ausklappen"
+    tr: "Değişmeyen %{count} satırı genişlet"
+  "SourceLine":
+    de: "%{side}, Zeile %{line}"
+    tr: "%{side}, %{line}. satır"
+  "AddedLine":
+    de: "%{side}, Zeile %{line}, hinzugefügt"
+    tr: "%{side}, %{line}. satır, eklendi"
+  "RemovedLine":
+    de: "%{side}, Zeile %{line}, entfernt"
+    tr: "%{side}, %{line}. satır, silindi"
+  "UnchangedLines":
+    de: "%{count} unveränderte Zeilen"
+    tr: "%{count} değişmeyen satır"
+  "SelectLine":
+    de: "%{side}, Zeile %{line} auswählen"
+    tr: "%{side}, %{line}. satırı seç"
+  "NoNewline":
+    de: "Kein Zeilenumbruch am Dateiende"
+    tr: "Dosya sonunda yeni satır yok"
+  "Viewer":
+    de: "Diff für %{name}"
+    tr: "%{name} için diff"
+  "ViewerFiles":
+    de: "Diff für %{count} Dateien"
+    tr: "%{count} dosya için diff"
+"TitleBar":
+  "minimize":
+    de: "Minimieren"
+    tr: "Simge durumuna küçült"
+  "maximize":
+    de: "Maximieren"
+    tr: "Ekranı kapla"
+  "restore":
+    de: "Wiederherstellen"
+    tr: "Geri yükle"
+  "close":
+    de: "Schließen"
+    tr: "Kapat"
+"Inspector":
+  "styles":
+    de: "Stile"
+    tr: "Stiller"
+  "accessibility":
+    de: "Barrierefreiheit"
+    tr: "Erişilebilirlik"
+  "role":
+    de: "Rolle"
+    tr: "Rol"
+  "name":
+    de: "Name"
+    tr: "Ad"
+  "unlabeled":
+    de: "Keine ausdrückliche Beschriftung"
+    tr: "Açık etiket yok"
+  "focusable":
+    de: "Fokussierbar"
+    tr: "Odaklanabilir"
+  "focused":
+    de: "Fokussiert"
+    tr: "Odakta"
+  "yes":
+    de: "Ja"
+    tr: "Evet"
+  "no":
+    de: "Nein"
+    tr: "Hayır"
+  "inactive":
+    de: "Verbinden Sie eine Hilfstechnik, um den Barrierefreiheitsbaum zu prüfen."
+    tr: "Erişilebilirlik ağacını incelemek için bir yardımcı teknoloji bağlayın."
+  "unmatched":
+    de: "Kein Barrierefreiheitsknoten passt zu diesem Element."
+    tr: "Bu öğeyle eşleşen erişilebilirlik düğümü yok."

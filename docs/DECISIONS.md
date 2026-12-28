@@ -1108,8 +1108,7 @@ and replacing one or all. In a view other than the source the same keys show the
 follow the chosen language. A replacement is only an edit, so saving it is refused like any other when the file
 changed on disk.
 
-Missing: Orca's regular expressions and search within a selection, search inside the rendered views, and the texts of
-the search fields in German and Turkish, which gpui-component does not have.
+Missing: Orca's regular expressions and search within a selection, and search inside the rendered views.
 
 ## Keeping the source control view true (#356)
 
@@ -4638,3 +4637,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   chosen by the rules of CLDR for the first number that is put in. So Russian takes its three forms, French and
   Portuguese the singular for none, and English says "1 automation" where only the plural was written.
 - Orca's forms are taken only for the texts that orcxide has as Orca writes them; the others stay as they were.
+
+## German and Turkish texts of the components
+
+- `gpui-component` has no German and no Turkish, and its texts are compiled into it. `vendor/rust-i18n-support` is
+  the 4.2.4 release of the crate that reads them while it is built, with one change: for `gpui-component` it adds
+  `gpui-component/de-tr.yml`. The alternative was a copy of the whole component library.
+- A release of `gpui-component` with new texts needs them added there; until then they show in English.

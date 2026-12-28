@@ -6817,8 +6817,6 @@ dependencies = [
 [[package]]
 name = "rust-i18n-support"
 version = "4.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e806c2a9701cbd6043992cd935c30cb1fdb128fa15e7b506f3b46f97045737c0"
 dependencies = [
  "arc-swap",
  "base62",
