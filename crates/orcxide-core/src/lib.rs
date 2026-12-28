@@ -54,6 +54,7 @@ mod limits;
 mod lineage;
 mod localhost_labels;
 mod mascots;
+pub mod merge_preview;
 mod models;
 mod navigation;
 mod nested;
@@ -174,7 +175,7 @@ pub use composer::{
 pub use config::{CONFIG_LIMIT, DefaultTab, RepositoryConfig, carried};
 pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
-    conflict_prompt, paused, proceed, resolve,
+    conflict_prompt, paused, proceed, resolve, review_conflict_prompt,
 };
 pub use custom_commands::{CustomCommand, custom_commands};
 pub use details::{Details, Link, LinkSource, Naming};

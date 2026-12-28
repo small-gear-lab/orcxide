@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use crate::git::{self, Error};
 
 mod prompt;
-pub use prompt::conflict_prompt;
+pub use prompt::{conflict_prompt, review_conflict_prompt};
 
 /// How the two sides disagree.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
