@@ -5,7 +5,7 @@ mod frame;
 mod message;
 mod paths;
 
-pub use connection::{ConnectError, connect};
+pub use connection::{ConnectError, connect, connect_any};
 pub use frame::{Frame, MAX_FRAME, read_frame, write_frame};
 pub use message::{
     ClientMessage, Conversation, Lost, ScreenWipe, ServerMessage, SessionId, SessionInfo,
