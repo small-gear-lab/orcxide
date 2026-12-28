@@ -68,6 +68,7 @@ mod result_places;
 mod said;
 mod saved;
 mod screen_awake;
+mod service;
 mod shell_history;
 mod sounds;
 mod speech;
@@ -613,6 +614,7 @@ fn apply(
     cx: &mut Context<Workbench>,
 ) {
     workbench.set_general(&config);
+    workbench.set_daemon_service(service::Service::of_user(), cx);
     workbench.set_terminal(config.font, config.terminal, cx);
     workbench.set_cleanup(config.cleanup, log, window, cx);
     workbench.set_agent_updates(&config.agents.cli_updates, cx);

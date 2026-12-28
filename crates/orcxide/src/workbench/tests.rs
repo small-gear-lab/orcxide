@@ -8,6 +8,7 @@ mod browser_import;
 mod code;
 mod codex_server;
 mod command_line;
+mod daemon_service;
 mod dashboard;
 mod diagrams;
 mod editing;

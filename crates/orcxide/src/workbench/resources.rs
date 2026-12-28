@@ -12,7 +12,6 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
@@ -26,7 +25,6 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line, listed};
 use super::dialog::button;
 use super::ports::action;
-use crate::backend::{Backend, Client};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 
@@ -44,6 +42,8 @@ pub(super) struct Resources {
     sort: Sort,
     /// The memory of each terminal, by its first process.
     memory: HashMap<u32, u64>,
+    /// Every terminal of the daemon, once it was asked.
+    pub(super) sessions: Option<Vec<SessionInfo>>,
     /// The terminals of the daemon that no tab and nobody else shows.
     pub(super) orphans: Vec<SessionInfo>,
 }
@@ -102,13 +102,6 @@ fn called(session: &SessionInfo) -> String {
 }
 
 impl Workbench {
-    fn daemon(&self) -> Option<Arc<Client>> {
-        match &self.backend {
-            Backend::Daemon(client) => Some(client.clone()),
-            Backend::Local(_) => None,
-        }
-    }
-
     /// The sessions that the tabs of this window show.
     pub(super) fn own_sessions_here(&self) -> HashSet<SessionId> {
         self.panes
@@ -132,7 +125,7 @@ impl Workbench {
 
     /// Read what terminals there are, aside; their memory only while it is shown.
     pub(super) fn read_terminals(&self, window: &Window, cx: &Context<Self>) {
-        let daemon = self.daemon();
+        let daemon = self.daemon_client();
         let shown = self.usage.resources.card;
         let mut leaders: Vec<u32> = if shown {
             self.panes
@@ -150,11 +143,13 @@ impl Workbench {
             } else {
                 HashMap::new()
             };
-            (sessions.unwrap_or_default(), memory)
+            (sessions, memory)
         });
         cx.spawn_in(window, async move |this, cx| {
             let (sessions, memory) = reading.await;
             let _ = this.update(cx, |this, cx| {
+                this.usage.resources.sessions.clone_from(&sessions);
+                let sessions = sessions.unwrap_or_default();
                 let mut mine = this.own_sessions(cx);
                 mine.extend(this.working_sessions());
                 this.usage.resources.orphans = left_over(sessions, &mine);
@@ -232,7 +227,7 @@ impl Workbench {
     }
 
     /// Show the terminal of `pane`.
-    fn go_to_terminal(&mut self, pane: Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn go_to_terminal(&mut self, pane: Id, window: &mut Window, cx: &mut Context<Self>) {
         let found = self.workspaces.iter().find_map(|w| {
             let index = w
                 .tabs
@@ -255,7 +250,7 @@ impl Workbench {
 
     /// End these panes and these sessions of no tab, as was agreed to. The window stays with a new shell when they
     /// were all it had.
-    fn end_terminals(
+    pub(super) fn end_terminals(
         &mut self,
         panes: &[Id],
         orphans: Vec<SessionId>,
@@ -269,7 +264,7 @@ impl Workbench {
         if !panes.is_empty() {
             self.close_panes(panes, window, cx);
         }
-        let Some(daemon) = self.daemon().filter(|_| !orphans.is_empty()) else {
+        let Some(daemon) = self.daemon_client().filter(|_| !orphans.is_empty()) else {
             return;
         };
         let mut mine = self.own_sessions(cx);
@@ -303,19 +298,9 @@ impl Workbench {
             "Running programs that will be stopped: {}",
             &self.running_in(&panes, cx),
         );
-        let named: Vec<String> = orphans
-            .iter()
-            .map(|session| {
-                let program = session.process.map(running);
-                match program {
-                    Some(Running::Program(name)) => format!("{} ({name})", called(session)),
-                    _ => called(session),
-                }
-            })
-            .collect();
         lines.extend(listed(
             "Terminals with no tab that will be ended: {}",
-            &named,
+            &Self::named_orphans(orphans),
         ));
         lines.push(Line::Warning(
             tr("Force-quits the terminals named. Any unsaved work in them is lost. This can't be undone.")
@@ -361,7 +346,8 @@ impl Workbench {
         self.ask_end((title, "End all"), Vec::new(), &orphans, window, cx);
     }
 
-    fn ask_end_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Ask before every session is ended, also those of the other windows and of no tab.
+    pub(super) fn ask_end_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let panes: Vec<Id> = self
             .workspaces
             .iter()
@@ -369,41 +355,57 @@ impl Workbench {
             .flat_map(|tab| tab.layout.panes())
             .collect();
         let orphans = self.usage.resources.orphans.clone();
-        let title = tr("Kill all sessions?").to_owned();
-        self.ask_end((title, "Kill all sessions"), panes, &orphans, window, cx);
+        let elsewhere: Vec<SessionId> = self.sessions_elsewhere(cx).into_iter().collect();
+        let title = tr("Kill all terminal sessions?").to_owned();
+        let mut lines = vec![Line::Text(
+            tr("Ends every terminal session and its agents, including ones with no open tab. Unsaved work is lost.")
+                .to_owned(),
+        )];
+        lines.extend(listed(
+            "Running programs that will be stopped: {}",
+            &self.running_in(&panes, cx),
+        ));
+        lines.extend(listed(
+            "Terminals with no tab that will be ended: {}",
+            &Self::named_orphans(&orphans),
+        ));
+        if !elsewhere.is_empty() {
+            let count = elsewhere.len().to_string();
+            lines.push(Line::Warning(trf(
+                "Terminals of other windows that will be ended: {}",
+                &[&count],
+            )));
+        }
+        let orphans: Vec<SessionId> = orphans.iter().map(|s| s.session).collect();
+        self.usage.resources.card = false;
+        let end = Choice::new(
+            "end-terminals",
+            "Kill all sessions",
+            true,
+            move |this, window, cx| {
+                // Those of another window end there when the daemon says so.
+                if let Some(daemon) = this.daemon_client() {
+                    for &session in &elsewhere {
+                        daemon.close(session);
+                    }
+                }
+                this.end_terminals(&panes, orphans.clone(), window, cx);
+            },
+        );
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![end], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
     }
 
-    /// What runs, as the settings list it, and the button that ends it all after asking.
-    pub(super) fn sessions_control(&self, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let mut running: Vec<String> = self
-            .resource_groups(cx)
-            .into_iter()
-            .flat_map(|group| {
-                let name = group.name;
-                let terminals = group.terminals.into_iter();
-                terminals.map(move |terminal| format!("{name}: {}", terminal.title))
+    /// The terminals of no tab, each with what runs in it.
+    fn named_orphans(orphans: &[SessionInfo]) -> Vec<String> {
+        orphans
+            .iter()
+            .map(|session| match session.process.map(running) {
+                Some(Running::Program(name)) => format!("{} ({name})", called(session)),
+                _ => called(session),
             })
-            .collect();
-        running.extend(self.usage.resources.orphans.iter().map(called));
-        let count = trf("{} running", &[&running.len().to_string()]);
-        div()
-            .flex()
-            .flex_col()
-            .items_end()
-            .gap_1()
-            .max_w_96()
-            .child(count)
-            .children(
-                running
-                    .into_iter()
-                    .map(|line| div().max_w_full().truncate().text_color(muted).child(line)),
-            )
-            .child(
-                button("sessions-end-all", tr("Kill all sessions…"), false, cx)
-                    .debug_selector(|| "sessions-end-all".to_owned())
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_end_all(window, cx))),
-            )
+            .collect()
     }
 
     /// A row for each workspace, and under it its terminals.
@@ -595,6 +597,37 @@ impl Workbench {
             )
     }
 
+    /// Said over the list while the daemon does not answer.
+    fn unreachable_banner(cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .gap_2()
+            .px_3()
+            .py_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .flex_1()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr("Daemon is not responding")),
+                    )
+                    .child(div().text_color(cx.theme().muted_foreground).child(tr(
+                        "Resource snapshots and terminal sessions are unavailable.",
+                    ))),
+            )
+            .child(
+                button("resources-unreachable-restart", tr("Restart"), false, cx).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.usage.resources.card = false;
+                        this.ask_restart_daemon(window, cx);
+                    }),
+                ),
+            )
+    }
+
     /// The Resource Manager, while it is shown.
     pub(super) fn resources_card(&self, cx: &Context<Self>) -> Option<Deferred> {
         if !self.usage.resources.card {
@@ -635,6 +668,7 @@ impl Workbench {
             .text_xs()
             .shadow_lg()
             .child(self.resource_header(cx))
+            .children(self.daemon_stalled().then(|| Self::unreachable_banner(cx)))
             .children(rows)
             .children(idle)
             .children(self.orphan_rows(cx))
@@ -657,6 +691,14 @@ impl Workbench {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.usage.resources.card = false;
                                 this.show_space(window, cx);
+                            })),
+                    )
+                    .child(
+                        button("resources-restart", tr("Restart local daemon…"), false, cx)
+                            .debug_selector(|| "resources-restart".to_owned())
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.usage.resources.card = false;
+                                this.ask_restart_daemon(window, cx);
                             })),
                     )
                     .child(

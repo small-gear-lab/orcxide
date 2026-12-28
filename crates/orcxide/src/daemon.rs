@@ -3,15 +3,13 @@
 use std::io::Write as _;
 use std::process::ExitCode;
 use std::thread;
-use std::time::{Duration, Instant};
 
 use orcxide_core::Places;
-use orcxide_protocol::{
-    ClientMessage, ConnectError, Frame, RuntimeDirectory, connect, runtime_directory, write_frame,
-};
+
+use crate::service::Service;
 
 pub fn command(action: Option<&str>) -> ExitCode {
-    let Some(directory) = runtime_directory() else {
+    let Some(service) = Service::of_user() else {
         eprintln!("orcxide: no directory for the daemon: set XDG_RUNTIME_DIR");
         return ExitCode::FAILURE;
     };
@@ -22,15 +20,15 @@ pub fn command(action: Option<&str>) -> ExitCode {
                 // Ends with the process, when the daemon does.
                 thread::spawn(crate::cli::schedule);
                 thread::spawn(crate::cli::wake_idle);
-                orcxide_daemon::serve(&directory, places).map_err(|error| error.to_string())
+                orcxide_daemon::serve(&service.directory, places).map_err(|error| error.to_string())
             })
             .map(|served| {
                 if !served {
                     eprintln!("orcxide: a daemon runs already");
                 }
             }),
-        Some("stop") => stop(&directory),
-        Some("restart") => restart(&directory),
+        Some("stop") => service.stop(),
+        Some("restart") => restart(&service),
         Some(other) => Err(format!(
             "unknown daemon command {other:?}: expected `stop` or `restart`"
         )),
@@ -46,23 +44,7 @@ pub fn command(action: Option<&str>) -> ExitCode {
 }
 
 /// Stop the daemon, which ends every session, and start a new one.
-fn restart(directory: &RuntimeDirectory) -> Result<(), String> {
-    stop(directory)?;
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while !matches!(connect(directory), Err(ConnectError::Absent(_))) {
-        if Instant::now() > deadline {
-            return Err("the daemon did not stop".to_owned());
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    crate::backend::Backend::daemon().map(drop)
-}
-
-fn stop(directory: &RuntimeDirectory) -> Result<(), String> {
-    match connect(directory) {
-        Ok(mut stream) => write_frame(&mut stream, &Frame::message(&ClientMessage::Stop))
-            .map_err(|error| error.to_string()),
-        Err(ConnectError::Absent(_)) => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
+fn restart(service: &Service) -> Result<(), String> {
+    service.stop()?;
+    service.connect().map(drop)
 }

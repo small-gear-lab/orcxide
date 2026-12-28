@@ -1310,7 +1310,7 @@ const SETTINGS: &[Setting] = &[
         key: "terminal.sessions",
         section: Section::Terminal,
         title: "Manage sessions",
-        said: "Stop sessions to recover frozen terminals.",
+        said: "Stop sessions or restart the daemon to recover frozen terminals.",
         control: Control::Sessions,
     },
     Setting {
@@ -2422,6 +2422,8 @@ impl Workbench {
         self.settings.shortcuts.stop();
         self.settings.agents.close();
         if self.overlay == Some(Overlay::Settings) {
+            // For the table of the sessions.
+            self.read_terminals(window, cx);
             self.detect_for_page();
             if self.settings.section == Section::McpServers {
                 self.read_mcp();

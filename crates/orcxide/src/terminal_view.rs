@@ -466,6 +466,12 @@ impl TerminalView {
         ))
     }
 
+    /// Stop hearing the session, which is about to be taken from under the view: what it says of its end is not for
+    /// this view any more.
+    pub fn detach(&mut self) {
+        self.listening = None;
+    }
+
     /// End the program, wherever it runs.
     pub fn close(&mut self) {
         if let Some(session) = &mut self.session {

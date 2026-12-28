@@ -304,6 +304,25 @@ impl Client {
         Ok(opened)
     }
 
+    /// Whether the daemon leaves a question unanswered for longer than `patience`; `None` when it cannot be asked.
+    pub fn stalled(&self, patience: Duration) -> Option<bool> {
+        let request = self.last_request.fetch_add(1, Ordering::Relaxed) + 1;
+        let (sender, answer) = mpsc::channel();
+        {
+            let mut waiting = locked(&self.waiting);
+            if waiting.lost {
+                return None;
+            }
+            waiting.requests.insert(request, Pending::Sessions(sender));
+        }
+        self.send(&ClientMessage::List { request });
+        match answer.recv_timeout(patience) {
+            Ok(_) => Some(false),
+            Err(mpsc::RecvTimeoutError::Timeout) => Some(true),
+            Err(mpsc::RecvTimeoutError::Disconnected) => None,
+        }
+    }
+
     /// The sessions that run. The daemon answers in order, so what was sent before has arrived too.
     pub fn sessions(&self) -> io::Result<Vec<SessionId>> {
         let terminals = self.terminals()?;

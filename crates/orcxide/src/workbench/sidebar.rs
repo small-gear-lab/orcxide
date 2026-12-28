@@ -117,6 +117,8 @@ pub(super) struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// What is known of the daemon, which the bars at the foot say.
+    pub(super) daemon: super::daemon_service::DaemonCare,
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
     /// What is said of the base of a workspace that was just made.
@@ -1534,6 +1536,7 @@ impl Workbench {
                 .children(self.upgrade_notice(cx))
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
+                .children(self.daemon_banners(cx))
                 .children(self.sidebar_notes(cx).into_iter().flatten())
                 .child(super::view::left_handle(cx)),
         )

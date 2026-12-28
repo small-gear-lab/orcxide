@@ -2,31 +2,24 @@
 
 mod remote;
 
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 use std::io;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::thread;
-use std::time::{Duration, Instant};
 
 use orcxide_core::words;
 use orcxide_core::{
     Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
 };
-use orcxide_protocol::{
-    ClientMessage, ConnectError, Lost, RuntimeDirectory, SessionId, runtime_directory,
-};
+use orcxide_protocol::{ClientMessage, Lost, SessionId};
 use orcxide_terminal::{Session, SpawnOptions};
 
 use remote::LostSession;
 pub use remote::{Client, Made, daemon_since};
 
 use crate::saved::Saved;
+use crate::service::Service;
 use crate::terminal_view::{FIRST_SIZE, Opened};
-
-/// How long a daemon that was just started may take to answer.
-const START: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
 pub enum Backend {
@@ -238,23 +231,9 @@ impl Backend {
 
     /// The daemon, started when none runs.
     pub fn daemon() -> Result<Client, String> {
-        let directory =
-            runtime_directory().ok_or_else(|| tr("there is no directory for the daemon"))?;
-        match Client::connect(&directory) {
-            Err(ConnectError::Absent(_)) => {}
-            other => return other.map_err(|error| error.to_string()),
-        }
-        start(&directory)
-            .map_err(|error| trf("the daemon could not be started: {}", &[&error.to_string()]))?;
-        let deadline = Instant::now() + START;
-        loop {
-            match Client::connect(&directory) {
-                Err(ConnectError::Absent(_)) if Instant::now() < deadline => {
-                    thread::sleep(Duration::from_millis(10));
-                }
-                other => return other.map_err(|error| error.to_string()),
-            }
-        }
+        Service::of_user()
+            .ok_or_else(|| tr("there is no directory for the daemon"))?
+            .connect()
     }
 
     /// Start a program, and name its session when it has one in the daemon.
@@ -309,30 +288,4 @@ impl Backend {
             client.set_layout(layout);
         }
     }
-}
-
-/// Run `orcxide daemon` apart from this process, so that it stays when the window is closed.
-fn start(directory: &RuntimeDirectory) -> io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt as _;
-    use std::os::unix::process::CommandExt as _;
-
-    std::fs::DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(directory.path())?;
-    let log = std::fs::File::options()
-        .create(true)
-        .append(true)
-        .open(directory.path().join("daemon.log"))?;
-    let mut child = Command::new(std::env::current_exe()?)
-        .arg("daemon")
-        .current_dir("/")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(log)
-        // Signals for the terminal this window was started from do not reach it.
-        .process_group(0)
-        .spawn()?;
-    thread::spawn(move || child.wait());
-    Ok(())
 }

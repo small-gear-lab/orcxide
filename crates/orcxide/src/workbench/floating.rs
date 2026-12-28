@@ -177,7 +177,7 @@ impl Workbench {
         cx.notify();
     }
 
-    fn floating_shell(&self) -> SpawnOptions {
+    pub(super) fn floating_shell(&self) -> SpawnOptions {
         let directory = self.prefs.floating.config.directory.trim();
         let directory = if directory.is_empty() {
             "~/"
@@ -239,6 +239,11 @@ impl Workbench {
         self.remember();
         cx.notify();
         true
+    }
+
+    /// The terminals of the panel, by their panes.
+    pub(super) fn floating_panes(&self) -> &[Id] {
+        &self.prefs.floating.tabs
     }
 
     /// Bring the tabs back: those whose programs still run, and a new shell for one that went with the daemon.

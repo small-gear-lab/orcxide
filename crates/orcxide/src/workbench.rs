@@ -109,6 +109,7 @@ mod commands;
 mod composer;
 mod confirm;
 mod create_menu;
+mod daemon_service;
 mod dashboard;
 mod design;
 mod details;
@@ -1062,6 +1063,44 @@ impl Workbench {
         Some(age(now().saturating_sub(used)))
     }
 
+    /// A tab as the layout keeps it: by the sessions of its panes. Nothing for one that has none. `splits` numbers
+    /// the splits of all the tabs.
+    fn saved_tab(&self, tab: &Tab, splits: &mut Id) -> Option<SavedTab> {
+        let session = |pane: Id| self.panes.get(&pane).and_then(|pane| pane.session);
+        let layout = tab.layout.renumbered(&mut |pane| session(pane), &mut || {
+            *splits += 1;
+            *splits
+        })?;
+        Some(SavedTab {
+            title: tab.name.clone(),
+            custom_title: tab.custom_title.clone(),
+            host: tab.host.clone(),
+            status_file: tab.status_file.clone(),
+            agent: tab.agent.clone(),
+            pane_status: tab
+                .layout
+                .panes()
+                .into_iter()
+                .filter_map(|pane| {
+                    let file = self.panes.get(&pane)?.status_file.clone()?;
+                    Some((session(pane)?, file))
+                })
+                .collect(),
+            pane_titles: self.titles_to_save(&tab.layout),
+            queued: self.queues_to_save(&tab.layout),
+            layout,
+            active: session(tab.active).unwrap_or_default(),
+            zoomed: tab.zoomed,
+            pinned: tab.pinned,
+            color: tab.color.clone(),
+            cleared: tab.cleared,
+            working: tab.status == Some(Status::Working),
+            chat: self.chat_pane_of(tab).and_then(session),
+            resting: tab.resting.clone(),
+            chat_name: tab.chat_name.clone(),
+        })
+    }
+
     /// Tell the daemon what the window looks like now.
     fn remember(&self) {
         let session = |pane: Id| self.panes.get(&pane).and_then(|pane| pane.session);
@@ -1082,41 +1121,7 @@ impl Workbench {
                 tabs: workspace
                     .tabs
                     .iter()
-                    .filter_map(|tab| {
-                        let layout =
-                            tab.layout.renumbered(&mut |pane| session(pane), &mut || {
-                                splits += 1;
-                                splits
-                            })?;
-                        Some(SavedTab {
-                            title: tab.name.clone(),
-                            custom_title: tab.custom_title.clone(),
-                            host: tab.host.clone(),
-                            status_file: tab.status_file.clone(),
-                            agent: tab.agent.clone(),
-                            pane_status: tab
-                                .layout
-                                .panes()
-                                .into_iter()
-                                .filter_map(|pane| {
-                                    let file = self.panes.get(&pane)?.status_file.clone()?;
-                                    Some((session(pane)?, file))
-                                })
-                                .collect(),
-                            pane_titles: self.titles_to_save(&tab.layout),
-                            queued: self.queues_to_save(&tab.layout),
-                            layout,
-                            active: session(tab.active).unwrap_or_default(),
-                            zoomed: tab.zoomed,
-                            pinned: tab.pinned,
-                            color: tab.color.clone(),
-                            cleared: tab.cleared,
-                            working: tab.status == Some(Status::Working),
-                            chat: self.chat_pane_of(tab).and_then(session),
-                            resting: tab.resting.clone(),
-                            chat_name: tab.chat_name.clone(),
-                        })
-                    })
+                    .filter_map(|tab| self.saved_tab(tab, &mut splits))
                     .collect(),
             })
             .collect();

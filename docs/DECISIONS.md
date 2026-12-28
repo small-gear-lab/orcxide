@@ -5073,3 +5073,21 @@ and "Workspace created from a local base" says so; without one either, nothing i
 same as a warning. `branch.<name>.base` records what a branch was made from, as Orca records it. Different from Orca:
 the fetch has no time limit (so there is no "timed out" card), only `origin` is fetched from, a host's workspace has
 no "Try again", and the repositories of a task folder say nothing.
+
+## A terminal service that needs a restart (ported from Orca)
+
+"Restart daemon" (the table of *Manage sessions*, the Resource Manager, the bars of the sidebar) asks first, names
+every terminal that ends with it and what runs in it, and then does what `orcxide daemon restart` does while the window
+stays: it stops the daemon, starts one and brings the tabs back as a window that is opened does, agents in their
+conversations. The window stops hearing its terminals before that, so that their end does not close their tabs.
+
+- The daemon is stopped in the version it speaks (hello, list and stop are the same in all of them), so one of an older
+  version can be listed and ended; `orcxide daemon stop` does that too. One that does not end within 5 seconds is killed:
+  the process that listens on the socket, which the kernel names.
+- "New terminals end when orcxide quits" is shown when the window runs its terminals itself: the daemon could not be
+  started, or one of another version runs. **Not as Orca:** the terminals the window already runs itself stay as they
+  are; only new ones go to the daemon. What an older daemon kept of the layout is brought back beside them.
+- "Terminal service may need a restart": Orca asks its daemon to probe its file system; here the daemon is asked what it
+  runs every 30 seconds, and 10 seconds without an answer count as stuck.
+- **Not as Orca:** there are no "older terminal hosts" kept beside the current one, so the table has no such group, and
+  its sessions are called `term_N`. Orca's bar for a daemon whose AppImage is gone does not apply.

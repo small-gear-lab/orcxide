@@ -164,6 +164,113 @@ impl Workbench {
         }
     }
 
+    /// Bring back what a daemon keeps into a window that ran its terminals itself until now. What it has stays,
+    /// and stays in front.
+    pub(super) fn take_up_kept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(mut saved) = self.backend.load_layout() else {
+            return;
+        };
+        if self.is_secondary() {
+            return;
+        }
+        for workspace in &mut saved.workspaces {
+            let here = self.workspaces.iter().find(|w| w.path == workspace.path);
+            if here.is_some_and(|here| !here.tabs.is_empty()) {
+                // The groups of the tabs that are here stay as they are.
+                workspace.groups = None;
+            }
+            let open = self.saved_files(workspace.path.as_deref());
+            workspace
+                .files
+                .retain(|file| !open.iter().any(|open| open.path == file.path));
+        }
+        let front = self.workspace().path.clone();
+        let current: Vec<(Option<PathBuf>, usize)> = self
+            .workspaces
+            .iter()
+            .filter(|w| !w.tabs.is_empty())
+            .map(|w| (w.path.clone(), w.current))
+            .collect();
+        self.restore(&saved, window, cx);
+        for (path, current) in current {
+            let at = self.workspace_of(path);
+            self.workspaces[at].current = current;
+        }
+        self.show_workspace(front, window, cx);
+        self.reopen_windows(&saved, cx);
+    }
+
+    /// Attach the tab `id` again, or start anew what was lost of it, as a window that is opened does.
+    pub(super) fn bring_back_tab(
+        &mut self,
+        id: Id,
+        workspace: Option<&Path>,
+        saved: &SavedTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let find = |this: &Self| {
+            this.workspaces
+                .iter()
+                .enumerate()
+                .find_map(|(at, w)| Some((at, w.tabs.iter().position(|tab| tab.id == id)?)))
+        };
+        if find(self).is_none() {
+            return;
+        }
+        let Some(mut tab) = self.restore_tab(saved, workspace, window, cx) else {
+            return;
+        };
+        // Restoring a tab touches no other.
+        let Some((at, index)) = find(self) else {
+            return;
+        };
+        let old = &self.workspaces[at].tabs[index];
+        tab.id = id;
+        tab.unread = old.unread;
+        tab.idle_since = old.idle_since;
+        let was = old.layout.panes();
+        let now = tab.layout.panes();
+        let chat = self.chat_pane_of(old);
+        for (number, pane) in was.iter().enumerate() {
+            self.close_chat_of(*pane, cx);
+            if let Some(draft) = self.sidebar.unsent.remove(pane)
+                && let Some(new) = now.get(number)
+            {
+                self.sidebar.unsent.insert(*new, draft);
+            }
+            self.panes.remove(pane);
+        }
+        self.workspaces[at].tabs[index] = tab;
+        let chat = chat.and_then(|chat| now.get(was.iter().position(|&p| p == chat)?));
+        if let Some(&pane) = chat {
+            self.restore_chat(id, pane, window, cx);
+        }
+    }
+
+    /// The same for a terminal of the floating panel, which keeps its pane.
+    pub(super) fn bring_back_floating(
+        &mut self,
+        pane: Id,
+        session: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (opened, number) = match self.backend.attach(session) {
+            Ok(opened) => (Ok(opened), Some(session)),
+            Err(Missing::Lost(lost)) => {
+                let mut options = self.floating_shell();
+                if let Some(directory) = lost.directory.filter(|d| d.is_dir()) {
+                    options.working_directory = Some(directory);
+                }
+                self.refuse_pictures(&mut options);
+                self.backend.restore(options, session)
+            }
+            Err(Missing::Gone) => return,
+        };
+        self.put_pane(pane, opened, number, window, cx);
+    }
+
     fn restore_tab(
         &mut self,
         saved: &SavedTab,
