@@ -2356,7 +2356,7 @@ The status bar card and the Ports panel follow Orca, except:
 - "Stop Process" acts at once, as in Orca. The process is looked at again behind a `pidfd`, so one that took over its
   number is not signalled, and it gets `SIGTERM` as in Orca.
 - A port is opened in the built-in browser. Orca's address as a terminal advertised it, the titles and icons of pages,
-  the labels on `localhost` and "Copy Details" are not taken.
+  and "Copy Details" are not taken. For the labels on `localhost`, see "Localhost worktree labels".
 - **SSH hosts.** What listens on a host is read from its `/proc/net/tcp`, so a port has no program name there and only
   Linux hosts are read. A forward is an `ssh -N -L` of its own, bound to `127.0.0.1`; it is held by the window and
   ends with it. Orca saves forwards and restores them; here the lasting ones are `forward` of a repository in the
@@ -3051,8 +3051,8 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   its own. They are deleted only after a removal that was asked for in the window named them, also when questions are
   turned off. The cleanup rules and the command line keep them. Other agents keep theirs.
 - The cache timer counts from when a Claude Code was first told to be idle, on the row of its workspace.
-- Not built from Orca's chat settings: what belongs to its own chat runtime (background compaction, artifacts and the
-  like).
+- Not built from Orca's chat settings: what belongs to its own chat runtime (artifacts and the like). Compaction of
+  idle chats and the other settings of #649 are described further down.
 
 ## The Agent Dashboard (#574)
 
@@ -3638,7 +3638,7 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   are read. Not as Orca: no button on the line that turns the setting off; several are not folded away; a command's
   here-documents and quotes are read more simply; no GitLab (Orca shows none either) and none for the commands of
   sub-agents.
-- Not built: the lines saying how CI went ("CI results"), which in Orca come from a host that watches the checks.
+- The lines saying how CI went ("CI results") are described under "CI results in chats".
 
 ## Pictures in the chat (ported from Orca)
 
@@ -3912,8 +3912,8 @@ one session. Arguments of the user that name a model or an effort stand, and the
   (`browser.open_links_in_app_placement`, "Split" by default) is as in Orca: a link that opens in the browser while
   the browser has no tab puts it in a group to the right of the one in use, which keeps what it shows; "Tab" adds it
   to that group. Not as Orca: orcxide has one view of the browser, so once it has a tab, links open there, wherever it
-  stands, and "Split" goes by the group in use, not by the pane of the link. Labels for localhost per worktree are not
-  built.
+  stands, and "Split" goes by the group in use, not by the pane of the link. Labels for localhost per worktree are
+  described below.
 - The chat has Orca's code text size (12), line height (1.5) and contrast (100, where the text is 88% of its color over
   the background, so it is a little softer than before), "Match terminal interface" (the terminal's font, size and
   colors for the messages; buttons keep the colors of the app) and "Scroll to latest when sending".
