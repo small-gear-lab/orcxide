@@ -5860,5 +5860,7 @@
   "Cloning...": "Wird geklont…",
   "{} already exists in this folder, so this clone needs its own folder.": "{} existiert in diesem Ordner bereits, daher braucht dieser Klon einen eigenen Ordner.",
   "Scroll tabs left": "Tabs nach links scrollen",
-  "Scroll tabs right": "Tabs nach rechts scrollen"
+  "Scroll tabs right": "Tabs nach rechts scrollen",
+  "Search quick commands...": "Schnellbefehle suchen…",
+  "All commands": "Alle Befehle"
 }

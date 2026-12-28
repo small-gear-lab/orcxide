@@ -730,7 +730,7 @@ impl Workbench {
                     .child(Self::new_tab_menu(cx))
                     .child(self.tour_anchor(TourTarget::NewTab)),
             )
-            .child(Self::quick_button(cx))
+            .child(self.quick_button(id, cx))
             // What is let go past the last tab goes to the end.
             .child(
                 div()

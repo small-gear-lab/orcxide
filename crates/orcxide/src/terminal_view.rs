@@ -451,6 +451,11 @@ impl TerminalView {
         )
     }
 
+    /// Whether what runs asked for pastes to be marked, as a shell does once it reads its line.
+    pub fn takes_paste(&self) -> bool {
+        self.session.as_ref().is_some_and(Session::takes_paste)
+    }
+
     /// What the terminal still holds: its history and its screen.
     pub fn retained_text(&self) -> String {
         self.session.as_ref().map_or_default(Session::retained_text)

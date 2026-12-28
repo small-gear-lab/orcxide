@@ -3,7 +3,6 @@
 use orcxide_core::{Scope, changed_files};
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::*;
 
 use super::listing::Filter;
@@ -196,39 +195,33 @@ impl Workbench {
     }
 
     fn toggle_quick_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.quick.menu.take().is_some() {
-            self.focus_active(window, cx);
-            cx.notify();
-            return;
+        if self.quick.menu.is_none() {
+            self.open_quick_menu(None, window, cx);
+        } else {
+            self.close_quick_menu(window, cx);
         }
-        let commands = self.quick_here();
-        let workbench = cx.weak_entity();
-        let menu = PopupMenu::build(window, cx, move |menu, _, _| {
-            Self::quick_entries(&workbench, commands, menu)
-        });
-        let dismissed = cx.subscribe_in(&menu, window, |this, _, _: &DismissEvent, window, cx| {
-            this.quick.menu = None;
-            // The form of a new command keeps the keyboard it was given.
-            if this.quick.form.is_none() {
-                this.focus_active(window, cx);
-            }
-            cx.notify();
-        });
-        menu.focus_handle(cx).focus(window, cx);
-        self.quick.menu = Some((menu, dismissed));
-        cx.notify();
     }
 
     /// The menu of the saved commands that a key opened, under the tab bar.
-    pub(super) fn quick_menu(&self) -> Option<impl IntoElement + use<>> {
-        let (menu, _) = self.quick.menu.as_ref()?;
+    pub(super) fn quick_menu(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
+        let menu = self.quick.menu.as_ref().filter(|menu| menu.at.is_none())?;
+        let theme = cx.theme();
         Some(deferred(
             div()
                 .debug_selector(|| "quick-menu".to_owned())
                 .absolute()
                 .top(px(72.))
                 .right(px(8.))
-                .child(menu.clone()),
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .shadow_md()
+                .occlude()
+                .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+                    this.close_quick_menu(window, cx);
+                }))
+                .child(menu.panel.clone()),
         ))
     }
 }

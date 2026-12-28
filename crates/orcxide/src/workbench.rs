@@ -1940,7 +1940,7 @@ impl Render for Workbench {
             .children(self.automation_dialog(cx))
             .children(self.dialog(cx))
             .children(self.palette(cx))
-            .children(self.quick_menu())
+            .children(self.quick_menu(cx))
             .children(self.switcher(cx))
             .children(self.corner_cards(cx))
             .children(self.dictation_pill(cx))

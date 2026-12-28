@@ -5763,5 +5763,7 @@
   "Cloning...": "複製中...",
   "{} already exists in this folder, so this clone needs its own folder.": "此資料夾中已存在{}，因此這次複製需要使用獨立的資料夾。",
   "Scroll tabs left": "向左捲動分頁",
-  "Scroll tabs right": "向右捲動分頁"
+  "Scroll tabs right": "向右捲動分頁",
+  "Search quick commands...": "搜尋快速命令...",
+  "All commands": "所有命令"
 }

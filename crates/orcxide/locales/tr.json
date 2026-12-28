@@ -5789,5 +5789,7 @@
   "Cloning...": "Klonlanıyor...",
   "{} already exists in this folder, so this clone needs its own folder.": "Bu klasörde {} zaten var, bu yüzden bu klonun kendi klasörü olmalı.",
   "Scroll tabs left": "Sekmeleri sola kaydır",
-  "Scroll tabs right": "Sekmeleri sağa kaydır"
+  "Scroll tabs right": "Sekmeleri sağa kaydır",
+  "Search quick commands...": "Hızlı komutlarda ara...",
+  "All commands": "Tüm komutlar"
 }

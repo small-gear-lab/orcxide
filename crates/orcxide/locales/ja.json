@@ -5762,5 +5762,7 @@
   "Cloning...": "クローン作成中…",
   "{} already exists in this folder, so this clone needs its own folder.": "このフォルダーには{}がすでに存在するため、このクローンには専用のフォルダーが必要です。",
   "Scroll tabs left": "タブを左にスクロール",
-  "Scroll tabs right": "タブを右にスクロール"
+  "Scroll tabs right": "タブを右にスクロール",
+  "Search quick commands...": "クイックコマンドを検索…",
+  "All commands": "すべてのコマンド"
 }

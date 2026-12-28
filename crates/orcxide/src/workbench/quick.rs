@@ -11,26 +11,32 @@
 //! Quick commands in the window: their list in the settings, the dialog that writes one, the menu in the tab bar and
 //! the one of a terminal.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{QuickAction, QuickCommand};
 use toml_edit::{ArrayOfTables, DocumentMut, Item, Table, value};
 
+use self::panel::QuickPanel;
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::settings::{managed, read_document, save_document, switch};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::terminal_view::Extra;
+use crate::layout::Id;
+use crate::reader::Reader;
+use crate::terminal_view::{Extra, TerminalView};
 
 /// The key of the list in the file.
 pub(super) const KEY: &str = "quick_commands";
@@ -39,11 +45,43 @@ pub(super) const KEY: &str = "quick_commands";
 pub(super) struct Quick {
     /// The dialog that starts an agent with choices of its own.
     pub(super) picker: Option<super::launch_picker::Picker>,
-    /// The menu that a key opened.
-    pub(super) menu: Option<(Entity<PopupMenu>, Subscription)>,
+    /// The menu of the commands, while it is open.
+    pub(super) menu: Option<Menu>,
     pub(super) commands: Vec<QuickCommand>,
     pub(super) form: Option<Form>,
     said: Option<SharedString>,
+    /// The projects, and with `None` the commands of every project, that the settings list; all without it, so that a
+    /// project that is added is listed too.
+    pub(super) scope: Option<Scopes>,
+}
+
+pub(super) type Scopes = BTreeSet<Option<PathBuf>>;
+
+/// The selection after `key` was ticked or unticked, out of `all`. One stays ticked, and all of them are "all".
+fn toggled(scope: Option<&Scopes>, all: &Scopes, key: Option<&PathBuf>) -> Option<Scopes> {
+    let mut chosen = scope.unwrap_or(all).clone();
+    let key = key.cloned();
+    // Ticked again when it was not there, and when nothing would be left.
+    if !chosen.remove(&key) || chosen.is_empty() {
+        chosen.insert(key);
+    }
+    (chosen != *all).then_some(chosen)
+}
+
+/// Where a new command goes: into the one scope that is listed, or else to the project that is shown.
+fn new_in(scope: Option<&Scopes>, shown: Option<PathBuf>) -> Option<PathBuf> {
+    match scope {
+        Some(chosen) if chosen.len() == 1 => chosen.iter().next().cloned().flatten(),
+        _ => shown,
+    }
+}
+
+/// The menu of the commands.
+pub(super) struct Menu {
+    pub(super) panel: Entity<QuickPanel>,
+    /// The group under whose button it is; under the tab bar when a key opened it.
+    pub(super) at: Option<Id>,
+    _dismissed: Subscription,
 }
 
 /// The dialog, while it is open.
@@ -56,6 +94,54 @@ pub(super) struct Form {
     /// The command, or the prompt.
     pub(super) text: Entity<TextareaState>,
     _events: [Subscription; 2],
+}
+
+/// How long a new shell is waited for, as long as Orca waits.
+const SHELL_WAIT: Duration = Duration::from_secs(15);
+/// How often it is looked at.
+const SHELL_LOOK: Duration = Duration::from_millis(50);
+/// For how many looks a screen that says something stays as it is, of a shell that does not say it is ready.
+const SHELL_SETTLED: u32 = 20;
+
+/// Enter `text` into the shell of a new terminal once it takes it: when its line editor asks for marked pastes, or
+/// else when what it drew stays. Text that is sent earlier is echoed ahead of the prompt, and can be taken by what the
+/// start of the shell asks.
+fn enter_when_shell_ready(
+    view: WeakEntity<TerminalView>,
+    text: String,
+    agents: Reader,
+    window: &Window,
+    cx: &Context<Workbench>,
+) {
+    cx.spawn_in(window, async move |_, cx| {
+        let (mut screen, mut still, mut waited) = (String::new(), 0, Duration::ZERO);
+        loop {
+            cx.background_executor().timer(SHELL_LOOK).await;
+            waited += SHELL_LOOK;
+            // The terminal was closed.
+            let Ok((ready, now)) =
+                view.read_with(cx, |view, _| (view.takes_paste(), view.retained_text()))
+            else {
+                return;
+            };
+            still = if !now.trim().is_empty() && now == screen {
+                still + 1
+            } else {
+                0
+            };
+            screen = now;
+            if ready || still >= SHELL_SETTLED || waited >= SHELL_WAIT {
+                break;
+            }
+        }
+        // An agent that was started there meanwhile is not given a line that was meant for the shell.
+        let _ = view.update(cx, |view, _| {
+            if !view.read_by(&agents) {
+                view.send_bytes(text.into_bytes());
+            }
+        });
+    })
+    .detach();
 }
 
 /// Put `new` where `old` stands in the file, or at the end; without `new`, take `old` out. The rest of the file stays.
@@ -164,7 +250,14 @@ impl Workbench {
             QuickAction::TerminalCommand => {
                 self.open_shell_tab(window, cx);
                 if let Some(view) = self.active_view() {
-                    view.read(cx).send_bytes(command.input(true).into_bytes());
+                    let agents = self.reader(None);
+                    enter_when_shell_ready(
+                        view.downgrade(),
+                        command.input(true),
+                        agents,
+                        window,
+                        cx,
+                    );
                 }
             }
             QuickAction::AgentPrompt => {
@@ -201,47 +294,70 @@ impl Workbench {
         self.focus_active(window, cx);
     }
 
-    /// The button of the tab bar with the saved commands.
-    pub(super) fn quick_button(cx: &Context<Self>) -> impl IntoElement + use<> {
+    /// The button of the tab bar of `group` with the saved commands, and their menu while it is open there.
+    pub(super) fn quick_button(&self, group: Id, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let panel = self
+            .quick
+            .menu
+            .as_ref()
+            .filter(|menu| menu.at == Some(group))
+            .map(|menu| menu.panel.clone());
         let workbench = cx.weak_entity();
-        Button::new("quick-commands")
+        let trigger = Button::new("quick-commands")
             .debug_selector(|| "quick-commands".to_owned())
             .ghost()
             .small()
             .icon(IconName::Zap)
-            .tooltip(tr("Quick Commands"))
-            .dropdown_menu(move |menu, _, cx| {
-                let this = workbench.upgrade();
-                let commands = this.map(|this| this.read(cx).quick_here());
-                Self::quick_entries(&workbench, commands.unwrap_or_default(), menu)
+            .tooltip(tr("Quick Commands"));
+        Popover::new(("quick-commands-menu", group))
+            .open(panel.is_some())
+            .on_open_change(move |open, window, cx| {
+                let _ = workbench.update(cx, |this, cx| {
+                    if *open {
+                        this.open_quick_menu(Some(group), window, cx);
+                    } else {
+                        this.close_quick_menu(window, cx);
+                    }
+                });
+            })
+            .trigger(trigger)
+            .when_some(panel, |popover, panel| {
+                popover
+                    .track_focus(&panel.focus_handle(cx))
+                    .content(move |_, _, _| panel.clone())
             })
     }
 
-    pub(super) fn quick_entries(
-        workbench: &WeakEntity<Self>,
-        commands: Vec<QuickCommand>,
-        menu: PopupMenu,
-    ) -> PopupMenu {
-        let menu = if commands.is_empty() {
-            menu.label(tr("No commands"))
-        } else {
-            commands.into_iter().fold(menu, |menu, command| {
-                let workbench = workbench.clone();
-                let label = command.label.clone();
-                menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
-                    let _ = workbench.update(cx, |this, cx| {
-                        this.run_quick_command(&command, window, cx);
-                    });
-                }))
-            })
-        };
-        let add = workbench.clone();
-        menu.separator()
-            .item(
-                PopupMenuItem::new(tr("Add command…")).on_click(move |_, window, cx| {
-                    let _ = add.update(cx, |this, cx| this.open_quick_form(None, window, cx));
-                }),
-            )
+    pub(super) fn close_quick_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.quick.menu.take().is_some() {
+            // The form of a new command keeps the keyboard it was given.
+            if self.quick.form.is_none() {
+                self.focus_active(window, cx);
+            }
+            cx.notify();
+        }
+    }
+
+    /// Open the menu under the button of the group `at`, or without one under the tab bar.
+    pub(super) fn open_quick_menu(
+        &mut self,
+        at: Option<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let commands = self.quick_here();
+        let workbench = cx.weak_entity();
+        let panel = cx.new(|cx| QuickPanel::new(commands, workbench, window, cx));
+        let dismissed = cx.subscribe_in(&panel, window, |this, _, _: &DismissEvent, window, cx| {
+            this.close_quick_menu(window, cx);
+        });
+        panel.focus_handle(cx).focus(window, cx);
+        self.quick.menu = Some(Menu {
+            panel,
+            at,
+            _dismissed: dismissed,
+        });
+        cx.notify();
     }
 
     /// The submenu of a right click on a terminal.
@@ -575,6 +691,10 @@ impl Workbench {
 
     /// The list of the section of the settings, of the commands that have `sought`.
     pub(super) fn quick_card(&self, sought: &str, cx: &Context<Self>) -> Option<Div> {
+        let listed = |command: &QuickCommand| {
+            let scope = self.quick.scope.as_ref();
+            scope.is_none_or(|scope| scope.contains(&command.repository))
+        };
         let matches = |command: &QuickCommand| {
             sought.is_empty()
                 || command.label.to_lowercase().contains(sought)
@@ -585,7 +705,7 @@ impl Workbench {
             .commands
             .iter()
             .enumerate()
-            .filter(|(_, command)| matches(command))
+            .filter(|(_, command)| listed(command) && matches(command))
             .map(|(at, command)| self.quick_row(at, command, cx))
             .collect();
         let title_matches = tr("Quick Commands").to_lowercase().contains(sought);
@@ -605,7 +725,7 @@ impl Workbench {
         });
         let add = button("quick-add", tr("Add Command"), false, cx)
             .debug_selector(|| "quick-add".to_owned())
-            .on_click(cx.listener(|this, _, window, cx| this.open_quick_form(None, window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.add_listed_quick(window, cx)));
         Some(
             div()
                 .flex()
@@ -627,6 +747,7 @@ impl Workbench {
                     "Run them from the Quick Commands button in the tab bar, or right-click inside any terminal.",
                 )))
                 .children(self.quick.said.clone())
+                .child(self.quick_scope_filter(cx))
                 .child(
                     div()
                         .flex()
@@ -638,6 +759,131 @@ impl Workbench {
                         .children(empty),
                 ),
         )
+    }
+
+    /// The dialog of a new command, for what the settings list.
+    fn add_listed_quick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let repository = new_in(self.quick.scope.as_ref(), self.quick_project());
+        self.open_quick_form(None, window, cx);
+        if let Some(form) = &mut self.quick.form {
+            form.draft.repository = repository;
+        }
+    }
+
+    /// Every scope that can be listed, with its name: the commands of every project first.
+    fn listable_scopes(&self) -> Vec<(Option<PathBuf>, String)> {
+        let projects = self.sidebar.projects.iter().map(|project| {
+            let repository = &project.repository;
+            (Some(repository.path.clone()), repository.name.clone())
+        });
+        std::iter::once((None, tr("Global").to_owned()))
+            .chain(projects)
+            .collect()
+    }
+
+    /// The button that says what is listed, and the list to tick.
+    fn quick_scope_filter(&self, cx: &Context<Self>) -> Div {
+        let said = self.quick.scope.as_ref().map_or_else(
+            || tr("All commands").to_owned(),
+            |chosen| {
+                let scopes = self.listable_scopes();
+                let mut projects = scopes
+                    .iter()
+                    .filter(|(key, _)| key.is_some() && chosen.contains(key))
+                    .map(|(_, name)| name.clone());
+                let mut parts = Vec::new();
+                if chosen.contains(&None) {
+                    parts.push(tr("Global").to_owned());
+                }
+                if let Some(first) = projects.next() {
+                    let more = projects.count();
+                    parts.push(if more > 0 {
+                        format!("{first} +{more}")
+                    } else {
+                        first
+                    });
+                }
+                if parts.is_empty() {
+                    tr("None").to_owned()
+                } else {
+                    parts.join(", ")
+                }
+            },
+        );
+        let workbench = cx.weak_entity();
+        let trigger = Button::new("quick-scope")
+            .debug_selector(|| "quick-scope".to_owned())
+            .label(said)
+            .outline()
+            .small();
+        div()
+            .flex()
+            .child(
+                Popover::new("quick-scope-menu")
+                    .trigger(trigger)
+                    .content(move |_, _, cx| {
+                        let rows = workbench
+                            .upgrade()
+                            .map(|this| this.update(cx, |this, cx| this.quick_scope_rows(cx)));
+                        div().children(rows)
+                    }),
+            )
+    }
+
+    fn quick_scope_rows(&self, cx: &Context<Self>) -> Div {
+        let scope = self.quick.scope.as_ref();
+        let row = |id: usize, ticked: bool, name: String| {
+            div()
+                .id(("quick-scope-row", id))
+                .debug_selector(move || format!("quick-scope-{id}"))
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .hover(|row| row.bg(cx.theme().muted))
+                .child(
+                    div()
+                        .w_3()
+                        .children(ticked.then(|| Icon::new(IconName::Check).size_3())),
+                )
+                .child(name)
+        };
+        let all = row(0, scope.is_none(), tr("All commands").to_owned()).on_click(cx.listener(
+            |this, _, _, cx| {
+                // Ticked already, it leaves those of every project rather than nothing.
+                this.quick.scope = match this.quick.scope {
+                    None => Some(Scopes::from([None])),
+                    Some(_) => None,
+                };
+                cx.notify();
+            },
+        ));
+        let each = self
+            .listable_scopes()
+            .into_iter()
+            .enumerate()
+            .map(|(at, (key, name))| {
+                let ticked = scope.is_none_or(|scope| scope.contains(&key));
+                row(at + 1, ticked, name).on_click(cx.listener(move |this, _, _, cx| {
+                    let all = this
+                        .listable_scopes()
+                        .into_iter()
+                        .map(|(key, _)| key)
+                        .collect();
+                    this.quick.scope = toggled(this.quick.scope.as_ref(), &all, key.as_ref());
+                    cx.notify();
+                }))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .min_w(px(220.))
+            .text_sm()
+            .child(all)
+            .children(each)
     }
 
     fn quick_row(&self, at: usize, command: &QuickCommand, cx: &Context<Self>) -> Div {
@@ -789,3 +1035,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+mod panel;
+#[cfg(test)]
+mod scope_tests;

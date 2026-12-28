@@ -5763,5 +5763,7 @@
   "Cloning...": "복제 중...",
   "{} already exists in this folder, so this clone needs its own folder.": "이 폴더에 {}이(가) 이미 있으므로 이 복제에는 별도의 폴더가 필요합니다.",
   "Scroll tabs left": "탭을 왼쪽으로 스크롤",
-  "Scroll tabs right": "탭을 오른쪽으로 스크롤"
+  "Scroll tabs right": "탭을 오른쪽으로 스크롤",
+  "Search quick commands...": "빠른 명령 검색...",
+  "All commands": "모든 명령"
 }

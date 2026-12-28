@@ -8239,6 +8239,12 @@ fn a_quick_command_is_saved_run_in_a_tab_and_deleted(cx: &mut TestAppContext) {
         });
     });
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
+    // The line is entered once the new shell takes it, which is looked at on a timer.
+    for _ in 0..100 {
+        cx.executor().advance_clock(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(20));
+        cx.run_until_parked();
+    }
     wait_for(&view, "quick-42", cx);
 
     // Deleting asks first, and names the command.

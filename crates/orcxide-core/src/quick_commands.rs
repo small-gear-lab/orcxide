@@ -3,6 +3,7 @@
 //   src/shared/terminal/quick-commands/terminal-quick-command-types.ts
 //   src/shared/terminal/quick-commands/terminal-quick-commands.ts
 //   src/shared/terminal/quick-commands/terminal-quick-command-project-scope.ts
+//   src/shared/terminal/quick-commands/terminal-quick-command-search.ts (commit ac959917b)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Quick commands: a command for the shell, or a prompt for an agent, saved to be run with one click.
@@ -129,6 +130,57 @@ impl QuickCommand {
     }
 }
 
+/// How long a search may be; a longer one finds nothing.
+const QUERY_LIMIT: usize = 2 * 1024;
+
+/// The places in `commands` of those that `query` finds, the best first. The label counts before the agent, and
+/// that before what is entered.
+#[must_use]
+pub fn search_quick_commands(commands: &[QuickCommand], query: &str) -> Vec<usize> {
+    if query.len() > QUERY_LIMIT {
+        return Vec::new();
+    }
+    let query = searched(query);
+    if query.is_empty() {
+        return (0..commands.len()).collect();
+    }
+    let mut found: Vec<(usize, usize)> = commands
+        .iter()
+        .enumerate()
+        .filter_map(|(at, command)| {
+            let label = score(&query, &command.label, 0);
+            let agent = (command.action == QuickAction::AgentPrompt)
+                .then(|| score(&query, command.agent.as_deref().unwrap_or_default(), 200))
+                .flatten();
+            let body = score(&query, command.body(), 400);
+            let best = [label, agent, body].into_iter().flatten().min()?;
+            Some((best, at))
+        })
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, at)| at).collect()
+}
+
+/// In lower case, with one space where there is white space and none around.
+fn searched(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.join(" ").to_lowercase()
+}
+
+fn score(query: &str, candidate: &str, base: usize) -> Option<usize> {
+    let candidate = searched(candidate);
+    if candidate == query {
+        return Some(base);
+    }
+    if candidate.starts_with(query) {
+        return Some(base + 50);
+    }
+    if let Some(at) = candidate.find(&format!(" {query}")) {
+        return Some(base + 100 + at);
+    }
+    candidate.find(query).map(|at| base + 200 + at)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +234,24 @@ mod tests {
             ..command("")
         };
         assert!(!asked.complete());
+    }
+
+    #[test]
+    fn a_search_finds_the_label_before_what_is_entered() {
+        let command = |label: &str, command: &str| QuickCommand {
+            label: label.to_owned(),
+            command: command.to_owned(),
+            ..QuickCommand::default()
+        };
+        let commands = [
+            command("Serve", "cargo test"),
+            command("Run the Tests", "make"),
+            command("Test", "true"),
+        ];
+        assert_eq!(search_quick_commands(&commands, "  "), [0, 1, 2]);
+        assert_eq!(search_quick_commands(&commands, "TEST"), [2, 1, 0]);
+        assert_eq!(search_quick_commands(&commands, "the   tests"), [1]);
+        assert_eq!(search_quick_commands(&commands, "nothing").len(), 0);
+        assert_eq!(search_quick_commands(&commands, &"t".repeat(3000)).len(), 0);
     }
 }

@@ -6042,5 +6042,7 @@
   "Cloning...": "Клонирование…",
   "{} already exists in this folder, so this clone needs its own folder.": "{} уже существует в этой папке, поэтому для этого клона нужна отдельная папка.",
   "Scroll tabs left": "Прокрутить вкладки влево",
-  "Scroll tabs right": "Прокрутить вкладки вправо"
+  "Scroll tabs right": "Прокрутить вкладки вправо",
+  "Search quick commands...": "Поиск быстрых команд…",
+  "All commands": "Все команды"
 }

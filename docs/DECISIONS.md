@@ -1501,8 +1501,11 @@ sections of their own below.
 Orca keeps quick commands in its settings with an id each. orcxide keeps them as `[[quick_commands]]` of
 `config.toml`, where they can be written by hand, and has no id: an entry that is edited is found by what it holds, so
 a file that changed meanwhile is not written over. Their scope is every project or one, named by the path of its
-primary checkout. Orca's search field in the menu of the tab bar and its filter by scope in the settings are not there
-yet. A command for a new tab is entered at once rather than when the shell says it is ready.
+primary checkout. The menu of the tab bar has Orca's search when there is more than one command,
+and the settings its filter by scope. A command for a new tab waits until the shell asks for marked pastes, or its
+screen stays for a second, or fifteen seconds passed; Orca waits for a marker that its shell integration prints, which
+orcxide does not inject. The settings have no search field of their own beside the one of all settings, and no command
+is edited or deleted from the menu.
 
 ## Settings of a repository (#384)
 

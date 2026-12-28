@@ -231,7 +231,9 @@ pub use nested::{Folder, scan_folder};
 pub use project_icon::{MAX_PICTURE_BYTES, ProjectIcon, favicon_url, github_avatar_url, monogram};
 pub use projects::{BOUND_PROJECT_VARIABLE, Places, Project, Projects, SECRET_GRANTS_VARIABLE};
 pub use prompt::{add_prompt, clean_prompt, prompt_is_argument};
-pub use quick_commands::{COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand};
+pub use quick_commands::{
+    COMMAND_LIMIT, LABEL_LIMIT, QuickAction, QuickCommand, search_quick_commands,
+};
 pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use references::{ReferenceQuery, is_issue_key, parse_reference, reference_identity};
