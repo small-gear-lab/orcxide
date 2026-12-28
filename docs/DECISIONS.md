@@ -4318,6 +4318,13 @@ when needed and gives what is named a window of its own, or brings forward the w
 the open window over its socket, which has no answer back, so the command says that it asked, not which window it got.
 `--host` takes only `local`: terminals of SSH hosts stay in the main window.
 
+## `browser screenshot --annotate`, `--if-changed`, and `tab create --focus`, `--split`
+
+Orca hands `--annotate` and `--if-changed` to `agent-browser`; here they are done over the DevTools protocol. The labels
+are drawn on the page for the moment of the capture, with the numbers of `browser snapshot`. `--if-changed` keeps a
+digest of the last capture it made of the page. As in Orca, a new tab opens behind the visible one unless `--focus`
+or `--split` is given.
+
 ## Chat: one pane of a tab, several at once, and its menu (#638)
 
 As in Orca, a tab in chat view has one chat, which covers one pane; the other panes of a split tab stay terminals

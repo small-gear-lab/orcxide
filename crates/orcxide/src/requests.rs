@@ -7,6 +7,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::groups::Side;
 use serde::{Deserialize, Serialize};
 
 /// What is asked of the window.
@@ -16,6 +17,13 @@ pub enum Asked {
     Front,
     /// Show a file.
     File(PathBuf),
+    /// Show the browser of a workspace, without going to it; with `split`, in a pane on that side of the terminal of
+    /// the session `beside`.
+    Browser {
+        workspace: Option<PathBuf>,
+        beside: Option<u64>,
+        split: Option<Side>,
+    },
     /// Move what is named to a window of its own, or come to the window that holds it.
     NewWindow(Claim),
     /// Show the terminal of `session` in a new pane beside that of `beside`.

@@ -320,3 +320,32 @@ fn what_open_new_window_names_gets_a_window_once(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
     assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
 }
+
+#[gpui_kit::test]
+fn the_browser_that_a_split_asks_for_stands_beside_the_terminal(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let workspace = this.workspace().path.clone();
+            this.browser_asked(
+                workspace,
+                None,
+                Some(crate::groups::Side::Right),
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        let groups = &this.workspace().groups;
+        assert!(groups.is_split());
+        let browser = groups.of(crate::groups::Item::Browser).expect("a group");
+        // The keys stay with the terminal.
+        assert_ne!(groups.focused_id(), browser);
+        assert_eq!(
+            groups.get(browser).and_then(|group| group.shown),
+            Some(crate::groups::Item::Browser)
+        );
+    });
+}

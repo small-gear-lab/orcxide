@@ -70,6 +70,48 @@ pub const SNAPSHOT: &str = r"(() => {
   return lines.join('\n');
 })()";
 
+/// Draws a box with its number over everything `SNAPSHOT` numbered, which has to have run, and says what each one is.
+/// With `whole`, those out of sight too.
+pub const ANNOTATE: &str = r"((whole) => {
+  const layer = document.createElement('div');
+  layer.setAttribute('data-orcxide-annotations', '');
+  layer.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;z-index:2147483647;pointer-events:none';
+  const found = [];
+  const roles = { a: 'link', button: 'button', summary: 'button', select: 'combobox', textarea: 'textbox' };
+  const inputs = { checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button', reset: 'button',
+    range: 'slider', search: 'searchbox' };
+  for (const element of document.querySelectorAll('[data-orcxide-ref]')) {
+    const box = element.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    if (!whole && (box.bottom < 0 || box.right < 0 || box.top > innerHeight || box.left > innerWidth)) continue;
+    const number = Number(element.getAttribute('data-orcxide-ref'));
+    const tag = element.tagName.toLowerCase();
+    const role = element.getAttribute('role') || (tag === 'input' ? inputs[element.type] || 'textbox' : roles[tag] || tag);
+    const own = tag === 'input' || tag === 'textarea' || tag === 'select' ? '' : element.innerText;
+    const said = element.getAttribute('aria-label') || own || (element.labels && element.labels[0]
+      && element.labels[0].innerText) || element.placeholder || element.name || '';
+    const name = String(said).replace(/\s+/g, ' ').trim().slice(0, 100);
+    const left = box.left + scrollX, top = box.top + scrollY;
+    const outline = document.createElement('div');
+    outline.style.cssText = `position:absolute;left:${left}px;top:${top}px;width:${box.width}px;`
+      + `height:${box.height}px;box-sizing:border-box;border:2px solid #e5484d`;
+    const label = document.createElement('div');
+    label.textContent = '[' + number + ']';
+    label.style.cssText = `position:absolute;left:${left}px;top:${Math.max(0, top - 14)}px;`
+      + 'font:bold 11px/14px monospace;color:#fff;background:#e5484d;padding:0 2px';
+    layer.append(outline, label);
+    found.push({ ref: 'e' + number, number, role, name,
+      box: { x: left, y: top, width: box.width, height: box.height } });
+  }
+  document.documentElement.append(layer);
+  return found;
+})";
+
+/// Takes away what `ANNOTATE` drew.
+pub const UNANNOTATE: &str = r"(() => {
+  for (const layer of document.querySelectorAll('[data-orcxide-annotations]')) layer.remove();
+})()";
+
 /// How long the page is given to begin what an input asked of it, before it is waited for and looked at.
 const SETTLE: Duration = Duration::from_millis(200);
 

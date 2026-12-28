@@ -1205,6 +1205,74 @@ impl Workbench {
         true
     }
 
+    /// What `orcxide browser tab create --focus` and `--split` ask: the browser of the workspace is shown, or stands
+    /// in a pane beside the terminal of the session `beside`. A workspace that is not looked at gets it for when it is.
+    pub(super) fn browser_asked(
+        &mut self,
+        workspace: Option<PathBuf>,
+        beside: Option<u64>,
+        split: Option<Side>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The window that has the workspace shows it.
+        if let Some(other) = workspace
+            .as_deref()
+            .and_then(|path| self.elsewhere(path, cx))
+        {
+            let _ = other.window.update(cx, |_, window, cx| {
+                other.workbench.update(cx, |this, cx| {
+                    this.browser_asked(workspace, beside, split, window, cx);
+                });
+            });
+            return;
+        }
+        let Some(at) = self.workspaces.iter().position(|w| w.path == workspace) else {
+            return;
+        };
+        let here = at == self.active;
+        if here {
+            self.sync_groups();
+        }
+        let terminal = beside
+            .and_then(|session| self.pane_of_session(session))
+            .filter(|(of, ..)| *of == at)
+            .map(|(_, index, _)| Item::Terminal(self.workspaces[at].tabs[index].id));
+        let groups = &mut self.workspaces[at].groups;
+        let target = terminal
+            .and_then(|terminal| groups.of(terminal))
+            .unwrap_or_else(|| groups.focused_id());
+        let shown = groups.focused().and_then(|group| group.shown);
+        groups.add(Item::Browser);
+        match split {
+            Some(side) => {
+                groups.split(Item::Browser, target, side);
+                // The keys stay where they were.
+                if let Some(shown) = shown.filter(|&shown| shown != Item::Browser) {
+                    let browser = groups.of(Item::Browser);
+                    if let Some(browser) = browser {
+                        groups.focus(browser);
+                    }
+                    groups.show(Item::Browser);
+                    groups.show(shown);
+                }
+            }
+            None => groups.show(Item::Browser),
+        }
+        if here {
+            if self.browser.fields.is_none() {
+                self.make_browser(window, cx);
+            }
+            self.pins_first();
+            self.order_tabs();
+            self.bring_focused_forward();
+            self.note_browser_used();
+            self.browse(Ask::Turn, window, cx);
+            self.focus_active(window, cx);
+        }
+        cx.notify();
+    }
+
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Browser);
         self.cleanup = None;

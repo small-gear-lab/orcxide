@@ -8,7 +8,7 @@ use crate::layout::Direction;
 
 impl Workbench {
     /// The workspace, the tab and the pane of a session.
-    fn pane_of_session(&self, session: u64) -> Option<(usize, usize, u64)> {
+    pub(super) fn pane_of_session(&self, session: u64) -> Option<(usize, usize, u64)> {
         let shown = |pane: &u64| {
             let of = self.panes.get(pane).and_then(|pane| pane.session);
             of == Some(session)

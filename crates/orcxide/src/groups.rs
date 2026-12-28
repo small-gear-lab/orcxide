@@ -10,6 +10,7 @@
 //! The groups of tabs that stand side by side: which tabs each has, which it shows, and how they share the space.
 //! A workspace has at least one group, which may be empty when it is the only one.
 
+use serde::{Deserialize, Serialize};
 use std::cell::Cell;
 
 use gpui_kit::ScrollHandle;
@@ -51,7 +52,7 @@ impl Item {
 }
 
 /// Where a new group goes, seen from the one it is made beside.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Side {
     Right,
     Left,

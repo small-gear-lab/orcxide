@@ -12,6 +12,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+use std::io::IsTerminal as _;
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::browser::address::address;
@@ -20,8 +22,12 @@ use crate::browser::memory;
 use crate::browser::owner;
 use crate::browser::tabs;
 use crate::browser::view;
-use crate::browser::{Key, SNAPSHOT, Session, profile_directory, profile_roots, session};
+use crate::browser::{
+    ANNOTATE, Key, SNAPSHOT, Session, UNANNOTATE, profile_directory, profile_roots, session,
+};
 use crate::config::Config;
+use crate::groups::Side;
+use crate::requests::Asked;
 
 macro_rules! element_command {
     ($path:literal, $summary:literal, $usage:expr, $run:expr) => {
@@ -49,8 +55,13 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser screenshot",
         summary: "Save a viewport screenshot of the active browser tab and print its path",
-        usage: "browser screenshot [--format <png|jpeg>] [--page <id>] [--worktree <selector>] [--json]",
-        flags: "format page worktree",
+        usage: "browser screenshot [--format <png|jpeg>] [--if-changed] [--annotate] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "format if-changed annotate page worktree",
+        switches: "if-changed annotate",
+        notes: &[
+            "--annotate labels interactive elements; label [N] is ref @eN.",
+            "--if-changed saves nothing when the page looks the same as last time.",
+        ],
         run: |call| picture(call, false),
         ..SPEC
     },
@@ -119,10 +130,13 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser fill",
         summary: "Clear and fill a browser input by ref or CSS/XPath selector",
-        usage: "browser fill (--element <ref|selector> | --selector <css|xpath>) --value <text> [--force] [--page <id>] [--worktree <selector>] [--json]",
-        flags: "element selector value page force worktree",
-        switches: "force",
-        notes: &["Text that the field already holds is replaced only with --force."],
+        usage: "browser fill (--element <ref|selector> | --selector <css|xpath>) (--value <text> | --value-stdin) [--force] [--page <id>] [--worktree <selector>] [--json]",
+        flags: "element selector value value-stdin page force worktree",
+        switches: "value-stdin force",
+        notes: &[
+            "--value-stdin drops one trailing newline and rejects empty input.",
+            "Text that the field already holds is replaced only with --force.",
+        ],
         run: fill,
         ..SPEC
     },
@@ -256,9 +270,13 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "browser tab create",
-        summary: "Create a new browser tab",
-        usage: "browser tab create [--url <url>] [--worktree <selector>] [--json]",
-        flags: "url worktree",
+        summary: "Create a new browser tab in the current worktree",
+        usage: "browser tab create [--url <url>] [--worktree <selector>] [--split <right|left|down|up>] [--focus] [--json]",
+        flags: "url worktree split focus",
+        switches: "focus",
+        notes: &[
+            "The tab opens behind the visible one; --focus shows it in its worktree without switching worktrees. --split puts the browser in a pane beside the terminal that ran the command; without an open window the tab opens plain.",
+        ],
         run: tab_create,
         ..SPEC
     },
@@ -606,9 +624,7 @@ fn clear(call: &Call) -> Result<Reply, Failure> {
 
 fn fill(call: &Call) -> Result<Reply, Failure> {
     let target = wanted(call)?;
-    let value = call
-        .allowing_empty("value")
-        .ok_or_else(|| Failure::argument("Missing required --value"))?;
+    let value = &filled_with(call, std::io::stdin().is_terminal(), std::io::stdin())?;
     let mut session = browser(call)?;
     let held = on(&mut session, target, HELD)?;
     keep_field(call, target, &held, value)?;
@@ -627,6 +643,40 @@ fn fill(call: &Call) -> Result<Reply, Failure> {
         json!({ "filled": target }),
         format!("Filled {target}"),
     ))
+}
+
+/// The text of `--value`, or of the standard input with `--value-stdin`, which keeps a secret out of the arguments.
+fn filled_with(call: &Call, terminal: bool, input: impl std::io::Read) -> Result<String, Failure> {
+    if !call.has("value-stdin") {
+        return call
+            .allowing_empty("value")
+            .map(str::to_owned)
+            .ok_or_else(|| Failure::argument("Missing required --value"));
+    }
+    if call.has("value") {
+        return Err(Failure::argument(
+            "Use either --value or --value-stdin, not both",
+        ));
+    }
+    if terminal {
+        return Err(Failure::argument(
+            "stdin payload requested but stdin is a TTY",
+        ));
+    }
+    let mut said =
+        std::io::read_to_string(input).map_err(|error| Failure::argument(error.to_string()))?;
+    // Secret readers (`pass`, `op read`, `echo`) end with a newline that breaks number and date inputs.
+    if said.ends_with('\n') {
+        said.pop();
+        if said.ends_with('\r') {
+            said.pop();
+        }
+    }
+    // An empty pipe usually means that the reader of the secret failed: the field is not cleared for it.
+    if said.is_empty() {
+        return Err(Failure::argument("Missing value from stdin"));
+    }
+    Ok(said)
 }
 
 fn select(call: &Call) -> Result<Reply, Failure> {
@@ -905,15 +955,20 @@ fn snapshot(call: &Call) -> Result<Reply, Failure> {
     ))
 }
 
+/// Where what is captured is kept, which only the user can read.
+fn screenshots() -> Result<PathBuf, Failure> {
+    std::env::var_os("ORCXIDE_BROWSER_SCREENSHOT_TMPDIR")
+        .map(PathBuf::from)
+        .or_else(|| orcxide_protocol::runtime_directory().map(|at| at.path().join("screenshots")))
+        .ok_or_else(|| failed("there is no directory for the file".to_owned()))
+}
+
 /// Keep what was captured where only the user can read it, and say where.
 fn saved(data: &Value, extension: &str) -> Result<PathBuf, Failure> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data.as_str().unwrap_or_default())
         .map_err(|error| failed(error.to_string()))?;
-    let directory = std::env::var_os("ORCXIDE_BROWSER_SCREENSHOT_TMPDIR")
-        .map(PathBuf::from)
-        .or_else(|| orcxide_protocol::runtime_directory().map(|at| at.path().join("screenshots")))
-        .ok_or_else(|| failed("there is no directory for the file".to_owned()))?;
+    let directory = screenshots()?;
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());
@@ -931,17 +986,96 @@ fn picture(call: &Call, whole: bool) -> Result<Reply, Failure> {
         "jpeg" => "jpg",
         _ => return Err(Failure::argument("--format must be png or jpeg")),
     };
-    let taken = browser(call)?
-        .call(
-            "Page.captureScreenshot",
-            &json!({"format": format, "captureBeyondViewport": whole}),
-        )
-        .map_err(failed)?;
+    let mut session = browser(call)?;
+    let annotations = if call.has("annotate") {
+        session.evaluate(SNAPSHOT).map_err(failed)?;
+        let found = session
+            .evaluate(&format!("{ANNOTATE}({whole})"))
+            .map_err(failed)?;
+        Some(found)
+    } else {
+        None
+    };
+    let taken = session.call(
+        "Page.captureScreenshot",
+        &json!({"format": format, "captureBeyondViewport": whole}),
+    );
+    // What was drawn on the page goes again, however the capture went.
+    if annotations.is_some() {
+        session.evaluate(UNANNOTATE).map_err(failed)?;
+    }
+    let taken = taken.map_err(failed)?;
+    let if_changed = call.has("if-changed");
+    if if_changed {
+        let page = session.shown();
+        let shot = taken["data"].as_str().unwrap_or_default();
+        if !changed(&screenshots()?, &format!("{page} {whole} {format}"), shot)? {
+            return Ok(reply(
+                json!({"format": format, "changed": false}),
+                "Screenshot unchanged since the last --if-changed capture; nothing saved",
+            ));
+        }
+    }
     let file = saved(&taken["data"], extension)?;
-    Ok(reply(
-        json!({"path": file, "format": format}),
-        format!("Screenshot saved to {} ({format})", file.display()),
-    ))
+    let mut said = format!("Screenshot saved to {} ({format})", file.display());
+    let mut result = json!({"path": file, "format": format});
+    if if_changed {
+        result["changed"] = json!(true);
+    }
+    if let Some(annotations) = annotations {
+        let annotations = redacted(annotations);
+        for line in legend(&annotations) {
+            said.push('\n');
+            said.push_str(&line);
+        }
+        result["annotations"] = annotations;
+    }
+    Ok(reply(result, said))
+}
+
+/// The names in what was labelled, without what an address in one of them gives away.
+fn redacted(mut annotations: Value) -> Value {
+    for one in annotations.as_array_mut().into_iter().flatten() {
+        let name = kagi::redacted_snapshot(text_of(one, "name"));
+        one["name"] = json!(name);
+    }
+    annotations
+}
+
+fn legend(annotations: &Value) -> Vec<String> {
+    let each = annotations.as_array().into_iter().flatten();
+    each.map(|one| {
+        let name = text_of(one, "name");
+        let name = if name.is_empty() {
+            String::new()
+        } else {
+            format!(" \"{name}\"")
+        };
+        format!(
+            "[{}] @{} {}{name}",
+            one["number"],
+            text_of(one, "ref"),
+            text_of(one, "role")
+        )
+    })
+    .collect()
+}
+
+fn digest(said: &str) -> String {
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(said.as_bytes()))
+}
+
+/// Whether `shot` differs from the one kept for `what` in `directory`, keeping it in its place.
+fn changed(directory: &Path, what: &str, shot: &str) -> Result<bool, Failure> {
+    let file = directory.join("seen").join(digest(what));
+    let new = digest(shot);
+    if fs::read_to_string(&file).is_ok_and(|old| old == new) {
+        return Ok(false);
+    }
+    fs::create_dir_all(directory.join("seen"))
+        .and_then(|()| fs::write(&file, new))
+        .map_err(|error| Failure::runtime(format!("{}: {error}", file.display())))?;
+    Ok(true)
 }
 
 fn pdf(call: &Call) -> Result<Reply, Failure> {
@@ -1106,21 +1240,84 @@ fn tab_switch(call: &Call) -> Result<Reply, Failure> {
     ))
 }
 
+/// The side of `--split`.
+fn split_side(call: &Call) -> Result<Option<Side>, Failure> {
+    if !call.has("split") {
+        return Ok(None);
+    }
+    match call.allowing_empty("split") {
+        Some("right") => Ok(Some(Side::Right)),
+        Some("left") => Ok(Some(Side::Left)),
+        Some("down") => Ok(Some(Side::Down)),
+        Some("up") => Ok(Some(Side::Up)),
+        _ => Err(Failure::argument(
+            "--split must be right, left, down, or up",
+        )),
+    }
+}
+
+/// The directory of the workspace whose tabs the command speaks of; none for the terminals of no project.
+fn workspace_directory(call: &Call) -> Result<Option<PathBuf>, Failure> {
+    let here = match call.optional("worktree") {
+        Some("all") | None => call.here.to_path_buf(),
+        Some(selector) => return worktree::path_of_user(call.here, selector).map(Some),
+    };
+    let here = here.canonicalize().map_err(Failure::runtime)?;
+    let projects = crate::cli::repositories().map_err(Failure::runtime)?.list();
+    let worktrees = projects.into_iter().flat_map(|project| project.worktrees);
+    Ok(worktrees
+        .filter(|worktree| here.starts_with(&worktree.path))
+        .max_by_key(|worktree| worktree.path.as_os_str().len())
+        .map(|worktree| worktree.path))
+}
+
 fn tab_create(call: &Call) -> Result<Reply, Failure> {
+    let split = split_side(call)?;
+    let focus = call.has("focus");
     // A new tab is of the usual profile, wherever the one that is shown is.
     let (profile, program) = places_of(None, None).map_err(failed)?;
     let session = session(&profile, program.as_deref()).map_err(failed)?;
     let mut session = in_workspace(call, session)?;
+    let before = session.front();
     session.open_page().map_err(failed)?;
-    keep_front(call, &profile)?;
     if let Some(url) = call.optional("url") {
         session.navigate(url).map_err(failed)?;
     }
     let id = session.shown();
+    if focus || split.is_some() {
+        keep_front(call, &profile)?;
+        tell_window(call, split)?;
+    } else if session
+        .pages()
+        .map_err(failed)?
+        .iter()
+        .any(|page| page.id == before)
+    {
+        // It opens behind the one that was in front.
+        session.show(&before).map_err(failed)?;
+    }
     Ok(reply(
         json!({ "browserPageId": id }),
         format!("Created browser tab {id}"),
     ))
+}
+
+/// Have the window show the browser of the workspace, beside the terminal that ran the command with `split`. Without
+/// a window there is nothing to show it in, and the tab opens plain.
+fn tell_window(call: &Call, split: Option<Side>) -> Result<(), Failure> {
+    let workspace = workspace_directory(call)?;
+    let beside = std::env::var("ORCXIDE_TERMINAL_HANDLE")
+        .ok()
+        .and_then(|handle| handle.strip_prefix("term_")?.parse().ok());
+    if let Some(socket) = crate::requests::socket() {
+        let asked = Asked::Browser {
+            workspace,
+            beside,
+            split,
+        };
+        let _ = crate::requests::tell(&socket, &asked);
+    }
+    Ok(())
 }
 
 fn keep_tab(call: &Call, tab: &Value) -> Result<(), Failure> {
@@ -1200,5 +1397,51 @@ mod tests {
         assert!(refused.contains("into comment"), "{refused}");
         assert_eq!(said(keep_typed(&forced, &json!(["comment"]))), Ok(()));
         assert_eq!(said(keep_typed(&plain, &json!([]))), Ok(()));
+    }
+
+    #[test]
+    fn a_value_from_stdin_loses_one_newline_and_is_never_empty() {
+        fn read(words: &[&str], said: &str) -> Result<String, String> {
+            let call = super::super::test_call("browser fill", std::path::Path::new("/"), words);
+            filled_with(&call, false, said.as_bytes()).map_err(|failure| failure.message)
+        }
+        assert_eq!(read(&["--value-stdin"], "a b\n\n"), Ok("a b\n".to_owned()));
+        assert_eq!(read(&["--value-stdin"], "pin\r\n"), Ok("pin".to_owned()));
+        assert_eq!(read(&["--value", "x"], "not read"), Ok("x".to_owned()));
+        let empty = read(&["--value-stdin"], "\n").expect_err("refused");
+        assert_eq!(empty, "Missing value from stdin");
+        let both = read(&["--value-stdin", "--value", "x"], "y").expect_err("refused");
+        assert!(both.contains("not both"), "{both}");
+    }
+
+    #[test]
+    fn a_picture_is_new_only_when_it_differs_and_labels_are_listed() {
+        let directory = std::env::temp_dir().join(format!("orcxide-seen-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        let say = |what, shot| changed(&directory, what, shot).map_err(|failure| failure.message);
+        assert_eq!(say("page false png", "one"), Ok(true));
+        assert_eq!(say("page false png", "one"), Ok(false));
+        assert_eq!(say("other false png", "one"), Ok(true));
+        assert_eq!(say("page false png", "two"), Ok(true));
+        let labelled = json!([
+            {"number": 1, "ref": "e1", "role": "link", "name": "Docs"},
+            {"number": 2, "ref": "e2", "role": "textbox", "name": ""},
+        ]);
+        assert_eq!(
+            legend(&labelled),
+            ["[1] @e1 link \"Docs\"", "[2] @e2 textbox"]
+        );
+
+        let here = std::path::Path::new("/");
+        let side = |words| {
+            split_side(&super::super::test_call("browser tab create", here, words))
+                .map_err(|failure| failure.message)
+        };
+        assert_eq!(side(&["--split", "up"]), Ok(Some(Side::Up)));
+        assert_eq!(side(&[]), Ok(None));
+        assert_eq!(
+            side(&["--split", "over"]),
+            Err("--split must be right, left, down, or up".to_owned())
+        );
     }
 }
