@@ -15,6 +15,7 @@ mod export;
 pub(in crate::workbench) use export::browser;
 pub(super) mod external;
 mod find;
+mod formatting;
 mod front_matter;
 mod json_problems;
 mod language;
@@ -55,7 +56,6 @@ pub(in crate::workbench) use external::Outside;
 use preview::Preview;
 use reading::Reading;
 use std::fs;
-use std::io;
 use std::ops::Range;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
@@ -984,8 +984,7 @@ impl Workbench {
         }));
     }
 
-    /// Save what has not changed for as long as the settings say. The formatter is left to an asked for
-    /// save, as reading its work back would move the cursor under the typing.
+    /// Save what has not changed for as long as the settings say, and format it as an asked for save does.
     pub(super) fn save_when_quiet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.autosave {
             return;
@@ -1016,7 +1015,9 @@ impl Workbench {
             }
         }
         for id in quiet_ones {
-            self.write_file(id, window, cx);
+            if self.write_file(id, window, cx) {
+                self.format_file(id, window, cx);
+            }
         }
     }
 
@@ -1092,57 +1093,6 @@ impl Workbench {
         inside(path, self.workspace().path.as_deref())
             .display()
             .to_string()
-    }
-
-    /// Run the formatter of the user for this kind of file, and read what it made of it.
-    fn format_file(&self, id: Id, window: &Window, cx: &Context<Self>) {
-        let Some(path) = self
-            .files
-            .iter()
-            .find(|file| file.id == id)
-            .map(|file| file.path.clone())
-        else {
-            return;
-        };
-        let Some((program, arguments)) = self
-            .formatters
-            .get(&kind(&path))
-            .and_then(|command| command.split_first())
-        else {
-            return;
-        };
-        let mut command = Command::new(program);
-        command.args(arguments).arg(&path).stdin(Stdio::null());
-        if let Some(directory) = path.parent() {
-            command.current_dir(directory);
-        }
-        let program = program.clone();
-        let formatting = cx.background_spawn(async move {
-            match command.output() {
-                Ok(done) if done.status.success() => Ok(()),
-                Ok(done) => Err(String::from_utf8_lossy(&done.stderr).into_owned()),
-                Err(error) => Err(error.to_string()),
-            }
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let done: Result<(), io::Error> = formatting.await.map_err(io::Error::other);
-            let _ = this.update_in(cx, |this, window, cx| {
-                // What was typed while it ran stays.
-                let kept = |file: &FileView| file.id == id && !file.unsaved(cx);
-                if !this.files.iter().any(kept) {
-                    return;
-                }
-                this.reload_file(id, window, cx);
-                if let Some(file) = this.files.iter_mut().find(|file| file.id == id) {
-                    file.said = Some(match done {
-                        Ok(()) => tr("Saved and formatted").into(),
-                        Err(error) => trf("Saved; {}: {}", &[&program, &error.to_string()]).into(),
-                    });
-                }
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     #[cfg(test)]

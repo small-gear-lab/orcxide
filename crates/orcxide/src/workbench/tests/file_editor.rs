@@ -160,3 +160,38 @@ fn a_carousel_of_the_preview_steps_through_its_pictures(cx: &mut TestAppContext)
     assert!(cx.debug_bounds("carousel").is_some());
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn autosave_formats_and_what_is_typed_meanwhile_stays(cx: &mut TestAppContext) {
+    let root = directory("format");
+    let file = root.join("a.txt");
+    std::fs::write(&file, "one\n").expect("write");
+    let (view, cx) = workbench(cx);
+    let format = ["sed", "-i", "$aformatted"];
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_formatters([("txt".to_owned(), format.map(str::to_owned).into())].into());
+            workbench.set_autosave(true);
+        });
+    });
+    show(&view, &file, cx);
+    cx.simulate_input("two ");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read"),
+        "two one\nformatted\n"
+    );
+    // The cursor stays where it was, and the copy that was formatted is gone.
+    cx.simulate_input("x");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read"),
+        "two xone\nformatted\nformatted\n"
+    );
+    assert_eq!(std::fs::read_dir(&root).expect("list").count(), 1);
+    std::fs::remove_dir_all(&root).expect("remove");
+}

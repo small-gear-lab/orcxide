@@ -4413,3 +4413,11 @@ what makes a workspace one of an SSH host.
 - A slide is read with the Markdown parser rather than with Orca's own, so a picture written in a way that the two
   read differently may differ. The button that expands is always shown, not only under the pointer.
 - The exported HTML and PDF keep such a block as code. Orca draws the carousel there too: that is not built.
+
+## The editor of files: format on save
+
+- A save by autosave runs the formatter as an asked for save does, as Orca's "Format on save" does.
+- The formatter works on a copy of what was saved, in a folder `.orcxide-format-*` beside the file that is removed
+  when it is done. What it made is written only when the editor and the file still hold what was saved, so neither
+  what was typed meanwhile nor what something else wrote is lost. A formatter that picks its settings by the exact
+  path of a file, not by its folder and name, sees another path than the file's.
