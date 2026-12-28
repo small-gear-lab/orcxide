@@ -2614,6 +2614,60 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn the_work_of_agents_is_counted(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(gpui_kit::init);
+    let root = std::env::temp_dir().join(format!("orcxide-tally-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    crate::stand_in::write(root.join("claude"), "#!/bin/sh\necho started\nexec cat\n");
+    let counts = root.join("stats.json");
+    cx.update(|cx| cx.set_global(super::StatsFile(counts.clone())));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.clone().into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", cx);
+    let file = cx.read_entity(&view, |workbench, _| {
+        workbench.tab().and_then(|tab| tab.status_file.clone())
+    });
+    let file = file.expect("status file");
+    let mut told = |status: &str| {
+        std::fs::write(&file, status).expect("status");
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.read_statuses(window, cx));
+        });
+        orcxide_core::agent_stats::Totals::read(&counts)
+    };
+    assert_eq!(told("working").total_agents_spawned, 1);
+    std::thread::sleep(Duration::from_millis(20));
+    let rested = told("done");
+    assert!(rested.total_agent_time_ms >= 20, "{rested:?}");
+    // Each turn counts, as each start of work does in Orca.
+    assert_eq!(told("working").total_agents_spawned, 2);
+    let waiting = told("waiting");
+    assert_eq!(waiting.total_agents_spawned, 2);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn what_is_not_installed_is_offered_to_be_installed(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(gpui_kit::init);

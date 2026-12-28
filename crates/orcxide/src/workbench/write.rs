@@ -909,6 +909,9 @@ impl Workbench {
         }
         self.tell(tr("Done"), cx);
         if matches!(write, Write::NewPull { .. }) {
+            let made = answer.lines().rev().map(str::trim);
+            let address = made.filter(|line| line.starts_with("https://")).take(1);
+            Self::count_pulls(address, cx);
             self.pulls_changed(cx);
         }
         self.open_made_pull(write, answer, cx);

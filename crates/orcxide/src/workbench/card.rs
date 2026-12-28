@@ -334,6 +334,7 @@ impl Workbench {
             .flat_map(|project| project.worktrees.iter().skip(1))
             .filter_map(|worktree| worktree.branch.clone())
             .collect();
+        let branches = shown.clone();
         let answer = cx.background_spawn(async move {
             if let Some(place) = hosted::place(&glab, &vars) {
                 return hosted_pulls(&place, &shown);
@@ -356,6 +357,9 @@ impl Workbench {
                 return;
             };
             let _ = this.update(cx, |this, cx| {
+                // As in Orca, a pull request of a workspace counts as made however it was.
+                let of_workspaces = found.iter().filter(|(branch, _)| branches.contains(branch));
+                Self::count_pulls(of_workspaces.map(|(_, pull)| pull.url.as_str()), cx);
                 this.pulls.of.insert(repository, found);
                 cx.notify();
             });

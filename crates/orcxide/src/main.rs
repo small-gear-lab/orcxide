@@ -103,7 +103,9 @@ use orcxide_terminal::SpawnOptions;
 
 use crate::backend::Backend;
 use crate::config::Config;
-use crate::workbench::{SettingsFiles, UsageSource, Workbench, follow_desktop, set_theme};
+use crate::workbench::{
+    SettingsFiles, StatsFile, UsageSource, Workbench, follow_desktop, set_theme,
+};
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
 fn codex_turn_ended(words: &[String]) -> ExitCode {
@@ -568,6 +570,9 @@ fn prepare(config: &Config, cx: &mut gpui_kit::App) {
     terminal_view::bind_keys(cx);
     workbench::bind_fixed_keys(cx);
     workbench::bind_dashboard_keys(cx);
+    if let Some(places) = Places::of_user() {
+        cx.set_global(StatsFile(places.registry.with_file_name("stats.json")));
+    }
     workbench::bind_keys_with(cx, &config.keybindings, config.shortcut_priority);
     cx.on_window_closed(|cx, _| {
         if cx.windows().is_empty() {

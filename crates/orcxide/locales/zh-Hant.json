@@ -5770,5 +5770,13 @@
   "Hide rail": "隱藏導覽列",
   "Keep rail open": "保持導覽列開啟",
   "Auto-hide rail": "自動隱藏導覽列",
-  "Show Skills button": "顯示技能按鈕"
+  "Show Skills button": "顯示技能按鈕",
+  "Agents spawned": "已啟動代理程式",
+  "Time agents worked": "代理程式工作時間",
+  "PRs created": "已建立 PR",
+  "Tracking since {}": "自 {} 開始追蹤",
+  "Start your first agent to begin tracking": "啟動第一個代理程式以開始統計",
+  "{}d {}h": "{} 天 {} 小時",
+  "{}h {}m": "{} 小時 {} 分鐘",
+  "{}m": "{} 分鐘"
 }

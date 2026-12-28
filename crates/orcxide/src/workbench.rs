@@ -15,6 +15,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
+pub use tally::StatsFile;
 pub use windows::Setup as WindowSetup;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -215,6 +216,7 @@ mod tab_color;
 mod tab_groups;
 mod tab_scroll;
 mod tabs;
+mod tally;
 mod task_folders;
 mod tasks;
 mod teams;
@@ -802,6 +804,12 @@ impl Workbench {
         Self::ask_before_closing(window, cx);
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
+        cx.on_app_quit(|this, cx| {
+            this.count_all_rest(cx);
+            async {}
+        })
+        .detach();
+        cx.on_release(|this, cx| this.count_all_rest(cx)).detach();
     }
 
     /// The window stays while something in it would be lost.

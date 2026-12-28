@@ -5770,5 +5770,13 @@
   "Hide rail": "隐藏导航栏",
   "Keep rail open": "保持导航栏展开",
   "Auto-hide rail": "自动隐藏导航栏",
-  "Show Skills button": "显示“技能”按钮"
+  "Show Skills button": "显示“技能”按钮",
+  "Agents spawned": "已启动智能体",
+  "Time agents worked": "智能体工作时间",
+  "PRs created": "已创建 PR",
+  "Tracking since {}": "自 {} 起跟踪",
+  "Start your first agent to begin tracking": "启动第一个智能体以开始统计",
+  "{}d {}h": "{}天{}小时",
+  "{}h {}m": "{}小时{}分钟",
+  "{}m": "{}分钟"
 }

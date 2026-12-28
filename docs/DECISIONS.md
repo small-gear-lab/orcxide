@@ -5204,3 +5204,14 @@ narrower than 260 pixels.
   taken off.
 - Not built: Orca's Artifacts and Mobile pages, its account menu and the tour of the rail; moving along the rail with
   the keys.
+
+## Agents spawned, time worked and pull requests made (ported from Orca)
+
+- "Stats & Usage" begins with Orca's three figures. An agent counts as spawned each time it starts to work, and its
+  time is that from then until it rests or asks, as Orca's transition recorder counts it. A status that is brought back
+  with a window does not count as starting. The agents still working when the window closes are counted up to then.
+- A pull request counts when it is made on a page of orcxide, or is first seen on the branch of a workspace, by its
+  address. Orca also sees it from its Checks panel; here the list of pull requests of the cards is what sees it, so
+  nothing is counted while neither the cards nor the grouping show pull requests.
+- The figures are of the windows of this computer, in `stats.json` beside the registry. Agents on an SSH host count
+  as those here do; a remote host has no page of its own.

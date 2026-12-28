@@ -1,5 +1,6 @@
 //! What orcxide knows besides its terminals: the repositories of the user and their worktrees.
 
+pub mod agent_stats;
 mod agents;
 mod ask;
 mod base_fetch;

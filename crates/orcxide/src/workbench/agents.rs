@@ -680,6 +680,8 @@ impl Workbench {
         let mut rested = Vec::new();
         // The chats whose turn ended, by where they report.
         let mut ended = Vec::new();
+        // The panes whose agent began to work, or left that.
+        let mut edges = Vec::new();
         let looking = window.is_window_active();
         let active = self.active;
         let quiet_when_focused = self.notifications.suppress_when_focused;
@@ -695,7 +697,7 @@ impl Workbench {
                     }
                 }
                 let seen = looking && at == active && index == workspace.current;
-                let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, cx);
+                let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, &mut edges, cx);
                 if self.agents.name_tabs {
                     let of_agent = tab.agent.is_some() || typed.is_some();
                     let file = spoke.as_deref().filter(|_| of_agent);
@@ -756,6 +758,7 @@ impl Workbench {
                 }
             }
         }
+        self.count_work(edges, cx);
         changed |= self.turns_moved(began, rested, ended, window, cx);
         self.call_all(looking, calls, window, cx);
         self.watch_codex_servers(Instant::now(), cx);

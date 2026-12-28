@@ -7,6 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_core::agent_stats::Totals;
 use orcxide_core::usage_history::{Range, Report, Row, Scope, SessionRow, Source, Tokens};
 
 use super::Tab;
@@ -354,6 +355,64 @@ fn figures(source: Source, report: &Report, cx: &Context<Workbench>) -> Vec<Div>
     ]
 }
 
+/// How long agents worked: days and hours, hours and minutes, or minutes.
+fn duration(milliseconds: u64) -> String {
+    let minutes = milliseconds / 60_000;
+    let (hours, days) = (minutes / 60, minutes / 1440);
+    if days > 0 {
+        trf("{}d {}h", &[&days.to_string(), &(hours % 24).to_string()])
+    } else if hours > 0 {
+        trf(
+            "{}h {}m",
+            &[&hours.to_string(), &(minutes % 60).to_string()],
+        )
+    } else {
+        trf("{}m", &[&minutes.to_string()])
+    }
+}
+
+fn since(milliseconds: i64) -> Option<String> {
+    let at = jiff::Timestamp::from_millisecond(milliseconds).ok()?;
+    let at = jiff::tz::TimeZone::system().to_datetime(at);
+    Some(trf("Tracking since {}", &[&crate::dates::day_year(at)]))
+}
+
+/// What the agents of orcxide did, above what they used.
+fn totals(totals: &Totals, cx: &Context<Workbench>) -> Div {
+    let shown = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .debug_selector(|| "stats-totals".to_owned());
+    if totals.total_agents_spawned == 0 && totals.total_prs_created == 0 {
+        return shown.child(
+            div()
+                .p_8()
+                .flex()
+                .justify_center()
+                .rounded_lg()
+                .border_1()
+                .border_dashed()
+                .border_color(cx.theme().border)
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("Start your first agent to begin tracking")),
+        );
+    }
+    let values = vec![
+        ("Agents spawned", totals.total_agents_spawned.to_string()),
+        ("Time agents worked", duration(totals.total_agent_time_ms)),
+        ("PRs created", totals.total_prs_created.to_string()),
+    ];
+    shown
+        .child(cards(values, cx))
+        .children(totals.first_event_at.and_then(since).map(|since| {
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(since)
+        }))
+}
+
 impl Workbench {
     fn tracking_header(&self, source: Source, cx: &Context<Self>) -> Div {
         let on = self.tracked(source);
@@ -546,6 +605,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_3()
+            .children(Self::totals(cx).map(|totals| self::totals(&totals, cx)))
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
@@ -573,7 +633,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{money, share, tokens};
+    use super::{duration, money, share, tokens};
 
     #[test]
     fn counts_and_costs_are_written_as_orca_writes_them() {
@@ -585,5 +645,8 @@ mod tests {
         assert_eq!(money(Some(12.5)), "$12.50");
         assert_eq!(share(1, 4), "25%");
         assert_eq!(share(0, 0), "n/a");
+        assert_eq!(duration(0), "0m");
+        assert_eq!(duration(3 * 3_600_000 + 120_000), "3h 2m");
+        assert_eq!(duration(49 * 3_600_000), "2d 1h");
     }
 }

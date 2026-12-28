@@ -20,6 +20,7 @@ pub(super) fn speaking(
     panes: &mut HashMap<Id, Pane>,
     tab: &mut Tab,
     seen: bool,
+    edges: &mut Vec<(Id, bool)>,
     cx: &App,
 ) -> (Option<Status>, Option<&'static str>, Option<PathBuf>) {
     let mut found = (None, None, None);
@@ -32,6 +33,10 @@ pub(super) fn speaking(
         settle(pane, tab.agent.as_deref(), seen);
         if pane.status != before {
             pane.since = Some(super::now());
+            let works = |status| status == Some(Status::Working);
+            if works(before) != works(pane.status) {
+                edges.push((id, works(pane.status)));
+            }
         }
         if pane.status > found.0 {
             found = (pane.status, pane.recognised, pane.status_file.clone());

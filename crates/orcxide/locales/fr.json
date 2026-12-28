@@ -5867,5 +5867,13 @@
   "Hide rail": "Masquer le rail",
   "Keep rail open": "Garder le rail ouvert",
   "Auto-hide rail": "Masquer automatiquement le rail",
-  "Show Skills button": "Afficher le bouton Skills"
+  "Show Skills button": "Afficher le bouton Skills",
+  "Agents spawned": "Agents lancés",
+  "Time agents worked": "Temps de travail des agents",
+  "PRs created": "PRs créées",
+  "Tracking since {}": "Suivi depuis {}",
+  "Start your first agent to begin tracking": "Lancez votre premier agent pour commencer le suivi",
+  "{}d {}h": "{} j {} h",
+  "{}h {}m": "{} h {} min",
+  "{}m": "{} min"
 }

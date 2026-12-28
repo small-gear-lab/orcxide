@@ -5867,5 +5867,13 @@
   "Hide rail": "Leiste ausblenden",
   "Keep rail open": "Leiste geöffnet lassen",
   "Auto-hide rail": "Leiste automatisch ausblenden",
-  "Show Skills button": "Skills-Schaltfläche anzeigen"
+  "Show Skills button": "Skills-Schaltfläche anzeigen",
+  "Agents spawned": "Gestartete Agenten",
+  "Time agents worked": "Arbeitszeit der Agenten",
+  "PRs created": "Erstellte PRs",
+  "Tracking since {}": "Erfassung seit {}",
+  "Start your first agent to begin tracking": "Ersten Agenten starten, um die Erfassung zu beginnen",
+  "{}d {}h": "{} T {} Std.",
+  "{}h {}m": "{} Std. {} Min.",
+  "{}m": "{} Min."
 }

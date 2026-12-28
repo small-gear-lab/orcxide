@@ -5770,5 +5770,13 @@
   "Hide rail": "레일 숨기기",
   "Keep rail open": "레일 열어 두기",
   "Auto-hide rail": "레일 자동 숨기기",
-  "Show Skills button": "스킬 버튼 표시"
+  "Show Skills button": "스킬 버튼 표시",
+  "Agents spawned": "시작된 에이전트",
+  "Time agents worked": "에이전트 작업 시간",
+  "PRs created": "생성된 PR",
+  "Tracking since {}": "{}부터 추적 중",
+  "Start your first agent to begin tracking": "추적을 시작하려면 첫 에이전트를 실행하세요",
+  "{}d {}h": "{}일 {}시간",
+  "{}h {}m": "{}시간 {}분",
+  "{}m": "{}분"
 }

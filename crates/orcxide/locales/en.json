@@ -103,5 +103,13 @@
   "{} CLI updates#one": "{} CLI update",
   "orcxide could not verify the parent pull request. Retry in a moment.": "Orca could not verify the parent pull request. Retry in a moment.",
   "orcxide found multiple open pull requests for the parent branch {}.": "Orca found multiple open pull requests for the parent branch {}.",
-  "orcxide found multiple open pull requests for the current branch {}.": "Orca found multiple open pull requests for the current branch {}."
+  "orcxide found multiple open pull requests for the current branch {}.": "Orca found multiple open pull requests for the current branch {}.",
+  "Agents spawned": "Agents spawned",
+  "Time agents worked": "Time agents worked",
+  "PRs created": "PRs created",
+  "Tracking since {}": "Tracking since {}",
+  "Start your first agent to begin tracking": "Start your first agent to begin tracking",
+  "{}d {}h": "{}d {}h",
+  "{}h {}m": "{}h {}m",
+  "{}m": "{}m"
 }

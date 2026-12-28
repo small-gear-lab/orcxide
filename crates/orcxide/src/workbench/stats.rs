@@ -39,6 +39,8 @@ pub(super) struct Stats {
     scanning: bool,
     /// Something was asked for while the transcripts were being read.
     again: bool,
+    /// What counts the work of the agents.
+    pub(super) tally: super::tally::Tally,
 }
 
 const fn provider(source: Source) -> Provider {

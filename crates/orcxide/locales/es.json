@@ -5874,5 +5874,13 @@
   "Hide rail": "Ocultar barra",
   "Keep rail open": "Mantener barra abierta",
   "Auto-hide rail": "Ocultar barra automáticamente",
-  "Show Skills button": "Botón Mostrar habilidades"
+  "Show Skills button": "Botón Mostrar habilidades",
+  "Agents spawned": "Agentes iniciados",
+  "Time agents worked": "Tiempo trabajado por agentes",
+  "PRs created": "PRs creados",
+  "Tracking since {}": "Seguimiento desde {}",
+  "Start your first agent to begin tracking": "Inicia tu primer agente para empezar a rastrear",
+  "{}d {}h": "{} d {} h",
+  "{}h {}m": "{} h {} min",
+  "{}m": "{} min"
 }

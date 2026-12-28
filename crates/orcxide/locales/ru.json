@@ -6049,5 +6049,13 @@
   "Hide rail": "Скрыть панель приложения",
   "Keep rail open": "Оставлять панель приложения открытой",
   "Auto-hide rail": "Автоматически скрывать панель приложения",
-  "Show Skills button": "Показывать кнопку навыков"
+  "Show Skills button": "Показывать кнопку навыков",
+  "Agents spawned": "Запущено агентов",
+  "Time agents worked": "Время работы агентов",
+  "PRs created": "Создано PR",
+  "Tracking since {}": "Учёт с {}",
+  "Start your first agent to begin tracking": "Запустите первого агента для начала учёта",
+  "{}d {}h": "{} д {} ч",
+  "{}h {}m": "{} ч {} мин",
+  "{}m": "{} мин"
 }

@@ -5769,5 +5769,13 @@
   "Hide rail": "レールを隠す",
   "Keep rail open": "レールを常に表示",
   "Auto-hide rail": "レールを自動で隠す",
-  "Show Skills button": "スキルボタンを表示"
+  "Show Skills button": "スキルボタンを表示",
+  "Agents spawned": "起動した Agent",
+  "Time agents worked": "Agent 作業時間",
+  "PRs created": "作成された PR",
+  "Tracking since {}": "{} から追跡中",
+  "Start your first agent to begin tracking": "最初の Agent を起動して追跡を開始します",
+  "{}d {}h": "{}日{}時間",
+  "{}h {}m": "{}時間{}分",
+  "{}m": "{}分"
 }

@@ -5796,5 +5796,13 @@
   "Hide rail": "Çubuğu gizle",
   "Keep rail open": "Çubuğu açık tut",
   "Auto-hide rail": "Çubuğu otomatik gizle",
-  "Show Skills button": "Beceriler düğmesini göster"
+  "Show Skills button": "Beceriler düğmesini göster",
+  "Agents spawned": "Başlatılan ajanlar",
+  "Time agents worked": "Ajanların çalıştığı süre",
+  "PRs created": "Oluşturulan PR'lar",
+  "Tracking since {}": "{} tarihinden beri takip ediliyor",
+  "Start your first agent to begin tracking": "Takibe başlamak için ilk ajanınızı başlatın",
+  "{}d {}h": "{} g {} sa",
+  "{}h {}m": "{} sa {} dk",
+  "{}m": "{} dk"
 }
