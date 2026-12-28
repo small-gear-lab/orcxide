@@ -29,6 +29,7 @@ mod predict;
 pub(super) mod queue;
 mod rail;
 mod reply;
+mod rewind;
 mod viewer;
 pub(in crate::workbench) mod visuals;
 mod workers;

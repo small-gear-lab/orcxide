@@ -80,6 +80,7 @@ impl Workbench {
     }
 
     fn send_message(&mut self, pane: Id, kind: &str, text: String, cx: &Context<Self>) {
+        self.snapshot_before(pane, kind, &text, cx);
         let writes = vec![
             (Duration::ZERO, Written::Paste(text.clone())),
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),

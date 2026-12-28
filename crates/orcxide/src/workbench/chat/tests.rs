@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use orcxide_terminal::SpawnOptions;
 
-use super::{click_selector, wait_for, workbench};
+use super::{click_selector, git, wait_for, workbench};
 use crate::backend::Backend;
 use crate::config::{ChatConfig, ChatWidth, FontConfig, SendShortcut};
 use crate::groups::{Item, Side};
@@ -36,7 +36,7 @@ pub(super) fn chat<'a>(
     script: &str,
     cx: &'a mut TestAppContext,
 ) -> (Place, Entity<Workbench>, &'a mut VisualTestContext) {
-    chat_in(name, said, script, workbench, cx)
+    chat_in(name, said, script, (workbench, None), cx)
 }
 
 /// Opens the window of a test.
@@ -46,7 +46,7 @@ fn chat_in<'a>(
     name: &str,
     said: &str,
     script: &str,
-    window: Window,
+    (window, directory): (Window, Option<PathBuf>),
     cx: &'a mut TestAppContext,
 ) -> (Place, Entity<Workbench>, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
@@ -66,7 +66,8 @@ fn chat_in<'a>(
             workbench.agent_path = Some(root.join("bin").into_os_string());
             workbench.status_directory = Some(root.join("status"));
             workbench.session_roots = Some(orcxide_core::Roots::under(&root));
-            let launch = workbench.launches().remove(0);
+            let mut launch = workbench.launches().remove(0);
+            launch.directory = directory.or(launch.directory);
             workbench.start_agent(launch, window, cx);
         });
     });
@@ -794,10 +795,16 @@ fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppCon
         asked.contains("2 messages leave the conversation."),
         "{asked}"
     );
+    let asked = cx.read_entity(&view, |workbench, _| {
+        let confirmation = workbench.confirmation.as_ref().expect("asked");
+        format!("{:?}", confirmation.lines)
+    });
+    // The messages have no time, so no snapshot is theirs.
     assert!(
-        asked.contains("Files the agent changed stay as they are."),
+        asked.contains("No file snapshot was saved for this message."),
         "{asked}"
     );
+    assert!(cx.debug_bounds("rewind-files").is_none());
     assert_eq!(conversations(), before);
     click_selector("rewind-confirm", cx);
     cx.run_until_parked();
@@ -810,6 +817,75 @@ fn a_rewind_asks_first_and_leaves_the_conversation_as_it_was(cx: &mut TestAppCon
     let made = std::fs::read_to_string(made).expect("written");
     assert!(made.contains("first") && !made.contains("two"), "{made}");
     assert_eq!(std::fs::read_to_string(&before[0]).expect("kept"), said);
+}
+
+#[gpui_kit::test]
+fn a_rewind_puts_the_files_back_after_saying_which_are_lost(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"user","uuid":"1","sessionId":"s-9","message":{"content":"one"}}"#,
+        "\n",
+        r#"{"type":"assistant","uuid":"2","sessionId":"s-9","message":{"content":"first"}}"#,
+        "\n",
+    );
+    let repository = std::env::temp_dir().join(format!("orcxide-rewound-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&repository);
+    std::fs::create_dir_all(&repository).expect("directory");
+    git(&repository, &["init", "--quiet"]);
+    std::fs::write(repository.join("kept"), "before\n").expect("write");
+    let started = (workbench as Window, Some(repository.clone()));
+    let (place, view, cx) = chat_in("chat-rewind-files", said, "cat", started, cx);
+    cx.simulate_input("write it");
+    cx.simulate_keystrokes("enter");
+    // The snapshot is taken aside before the words are typed.
+    wait_for(&view, "write it^[[201~", cx);
+    std::fs::write(repository.join("kept"), "after\n").expect("write");
+    std::fs::write(repository.join("made"), "new\n").expect("write");
+    let now = std::process::Command::new("date")
+        .args(["-u", "+%Y-%m-%dT%H:%M:%S.000Z"])
+        .output()
+        .expect("date");
+    let now = String::from_utf8_lossy(&now.stdout).trim().to_owned();
+    let asked = format!(
+        r#"{{"type":"user","uuid":"3","sessionId":"s-9","timestamp":"{now}","message":{{"content":"write it"}}}}"#,
+    );
+    let transcript = place.root.join("claude/projects/p/s-9.jsonl");
+    std::fs::write(&transcript, format!("{said}{asked}\n")).expect("write");
+    let shown = |selector: &'static str, cx: &mut VisualTestContext| {
+        for _ in 0..500 {
+            cx.executor().advance_clock(Duration::from_secs(1));
+            cx.run_until_parked();
+            cx.refresh().expect("drawn");
+            if cx.debug_bounds(selector).is_some() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("{selector} is not shown");
+    };
+    shown("rewind-2", cx);
+    click_selector("rewind-2", cx);
+    shown("rewind-files", cx);
+    let lines = cx.read_entity(&view, |workbench, _| {
+        let confirmation = workbench.confirmation.as_ref().expect("asked");
+        format!("{:?}", confirmation.lines)
+    });
+    assert!(lines.contains("Files that are deleted: 1"), "{lines}");
+    assert!(lines.contains("\"made\""), "{lines}");
+    assert!(lines.contains("Files whose changes are lost: 1"), "{lines}");
+    // Asking changes nothing.
+    assert!(repository.join("made").exists());
+    click_selector("rewind-files", cx);
+    for _ in 0..500 {
+        cx.run_until_parked();
+        if !repository.join("made").exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!repository.join("made").exists());
+    let kept = std::fs::read_to_string(repository.join("kept")).expect("read");
+    assert_eq!(kept, "before\n");
+    let _ = std::fs::remove_dir_all(&repository);
 }
 
 #[gpui_kit::test]
@@ -1430,7 +1506,7 @@ fn rooted(cx: &mut TestAppContext) -> (Entity<Workbench>, &mut VisualTestContext
 
 #[gpui_kit::test]
 fn a_selection_is_offered_where_it_was_pressed_and_dropped_elsewhere(cx: &mut TestAppContext) {
-    let (_place, view, cx) = chat_in("chat-menu-selection", BLOCK, "cat", rooted, cx);
+    let (_place, view, cx) = chat_in("chat-menu-selection", BLOCK, "cat", (rooted, None), cx);
     let words = cx.debug_bounds("words-0").expect("words");
     let start = point(words.left() + px(1.), words.center().y);
     let end = point(words.left() + px(60.), words.center().y);

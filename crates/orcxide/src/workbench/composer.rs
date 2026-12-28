@@ -631,6 +631,7 @@ impl Workbench {
                 text.push_str(&pasted);
             }
             if !text.is_empty() {
+                self.snapshot_before(pane, &agent, &text, cx);
                 writes.push((wait, Written::Paste(text)));
             }
             writes.push((AFTER_PASTE, Written::Keys(b"\r".to_vec())));

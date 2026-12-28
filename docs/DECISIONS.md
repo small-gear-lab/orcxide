@@ -3218,26 +3218,23 @@ Not as in Orca yet:
   new session id, and start the agent on it in a new tab (`claude --resume`). The conversation it is made from is only
   read, so it stays in Past Sessions.
 - A rewind ends before a message of the user, puts its words back into the field and ends the agent it was, after a
-  question that says how many messages leave and that changed files stay. A fork takes the whole turn of a response, as
+  question that says how many messages leave. A fork takes the whole turn of a response, as
   Orca's does, and leaves the agent running.
 - Orca rewinds through its own transport. A terminal agent has `/rewind`, whose list the chat cannot drive, hence the
   copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
 - Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
   did are not copied, so their rows in the new conversation have no steps.
 
-## Rewind and fork in the chat
-
-- Both write a conversation of their own beside the one of Claude Code, with its records up to the chosen point and a
-  new session id, and start the agent on it in a new tab (`claude --resume`). The conversation it is made from is only
-  read, so it stays in Past Sessions.
-- A rewind ends before a message of the user, puts its words back into the field and ends the agent it was, after a
-  question that says how many messages leave and that changed files stay. A fork takes the whole turn of a response, as
-  Orca's does, and leaves the agent running.
-- Orca rewinds through its own transport. A terminal agent has `/rewind`, whose list the chat cannot drive, hence the
-  copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
-- Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
-  did are not copied, so their rows in the new conversation have no steps.
-
+- As in Orca, the files of the workspace can go back with the chat. Before a message of the chat is typed (also one
+  that waited), the worktree is kept as a commit under `refs/orcxide/rewind/`, made with an index of its own; the
+  message waits at most five seconds for it. Ignored files are neither kept nor put back, and submodules are left.
+  The newest 100 are kept.
+- The question names the files that are deleted, lose their changes or come back, and offers "Rewind chat & files" (in
+  place of Orca's ticked box) or "Rewind". Before anything is replaced, the files as they are go to
+  `refs/orcxide/rewind-backup/`. It refuses, changing nothing, when the files changed in another way since the question,
+  when the index is locked, or while another agent of the window works in the workspace.
+- A snapshot belongs to a message by its words and time. A message typed into the terminal, or sent with pictures that
+  the record words otherwise, has none, and the question says so.
 ## Copy and paste keys of a terminal (#630)
 
 Orca's keys on Linux. Ctrl+C copies while something is selected and interrupts otherwise; the selection stays after the

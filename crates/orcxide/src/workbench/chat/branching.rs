@@ -12,7 +12,6 @@ use orcxide_core::{Message, Until, branch_conversation};
 
 use super::Chat;
 use crate::i18n::{tr, trf};
-use crate::workbench::confirm::{Choice, Confirmation, Line};
 use crate::workbench::{Id, Workbench};
 
 /// Whether this is the last words of the agent in a turn that is over.
@@ -100,34 +99,36 @@ impl Workbench {
         } else {
             trf("{} messages leave the conversation.", &[&lost.to_string()])
         };
-        let lines = vec![
-            Line::Warning(lost),
-            Line::Text(tr("Files the agent changed stay as they are.").to_owned()),
-            Line::Text(
-                tr("The agent is ended and started again without them. The conversation as it is now stays in Past Sessions.")
-                    .to_owned(),
-            ),
-        ];
-        let rewind = Choice::new("rewind-confirm", "Rewind", true, move |this, window, cx| {
-            this.branch(index, Until::Before, window, cx);
-        });
-        let ticket = self.next_id();
-        let title = tr("Rewind to this message?").to_owned();
-        let confirmation = Confirmation::new(title, lines, vec![rewind], ticket, cx);
-        self.ask_confirmation(confirmation, window, cx);
+        self.ask_rewind_with_files(index, lost, window, cx);
+    }
+
+    /// Go back to before the message at `index`; whether it was done.
+    pub(super) fn rewind(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.branch(index, Until::Before, window, cx)
     }
 
     /// Start the agent of the chat on its conversation up to the message at `index`, in a new tab. A rewind ends the
     /// agent it was, and puts the words it went back to into the field.
-    fn branch(&mut self, index: usize, until: Until, window: &mut Window, cx: &mut Context<Self>) {
+    fn branch(
+        &mut self,
+        index: usize,
+        until: Until,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(chat) = &self.chat else {
-            return;
+            return false;
         };
         let Some((message, (file, _))) = chat.messages.get(index).zip(chat.read.as_ref()) else {
-            return;
+            return false;
         };
         let Some(record) = &message.record else {
-            return;
+            return false;
         };
         let (agent, pane): (String, Id) = (chat.agent.clone(), chat.pane);
         let words = message.text.clone();
@@ -140,7 +141,7 @@ impl Workbench {
                 );
                 self.sidebar.report(said);
                 cx.notify();
-                return;
+                return false;
             }
         };
         let directory = self
@@ -149,7 +150,7 @@ impl Workbench {
             .and_then(|pane| pane.view.read(cx).working_directory());
         self.leave_chat(window, cx);
         if !self.resume(&agent, &session, directory, window, cx) {
-            return;
+            return false;
         }
         if until == Until::Before {
             self.close_pane(pane, window, cx);
@@ -161,6 +162,7 @@ impl Workbench {
             let input = chat.composer.input.clone();
             input.update(cx, |input, cx| input.set_value(words, window, cx));
         }
+        true
     }
 }
 

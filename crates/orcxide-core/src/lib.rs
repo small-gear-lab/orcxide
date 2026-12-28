@@ -29,6 +29,7 @@ mod bot_tidy;
 mod bots;
 mod branch_prefix;
 mod chat_visuals;
+pub mod checkpoints;
 mod composer;
 mod config;
 mod conflict;
