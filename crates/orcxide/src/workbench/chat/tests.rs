@@ -1625,6 +1625,14 @@ fn a_chat_left_idle_is_stopped_and_the_next_message_starts_it_again(cx: &mut Tes
 
     cx.simulate_input("go on");
     cx.simulate_keystrokes("enter");
+    // The message waits for the agent to read, which is counted on the clock of the test. That clock runs ahead of
+    // the real one, so it is let go on only once the stand-in was started, which takes real time under load.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while started().lines().count() < 2 {
+        assert!(Instant::now() < deadline, "not started again");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
     comes(&view, "go on", cx);
     assert!(
         started()
