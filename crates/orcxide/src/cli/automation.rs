@@ -370,19 +370,30 @@ fn own_login(gh: &[String], repository: &Path) -> Result<String, String> {
     Ok(login.to_owned())
 }
 
-/// New mail or a coming meeting, of the account that the bot of `automation` is signed in to.
+/// New mail or a coming meeting, of the account that the bot of `automation` uses.
 fn google_events(trigger: Trigger, automation: &Automation) -> Result<Vec<github::Event>, String> {
-    let google = google::Google::of_user(&automation.directory);
-    if google.account().is_none() {
-        return Err("Google is not signed in: `orcxide bot google connect --bot <bot>`".to_owned());
-    }
+    let bot = bots_of_user()
+        .and_then(|bots| bots.of_home(&automation.directory))
+        .ok_or("Gmail and Calendar events start the automations of bots only")?;
+    let host = google::Host::of_user()?;
+    let access = host
+        .bot_access(&bot.folder)?
+        .ok_or_else(|| google::off_for(&bot.name))?;
+    let computer = host.store.default_account()?;
+    let account = match &access.accounts {
+        Some(_) => access.default_among(computer.as_deref()),
+        None => computer,
+    };
+    let account = account
+        .ok_or("No Google account is connected on this computer: `orcxide google connect`")?;
+    let api = google::api::Api::new(&host, Some(&account))?;
     let places = &automation.places;
     if trigger == Trigger::MeetingSoon {
         let calendar = places.within.first().map_or("primary", String::as_str);
         let now = Timestamp::now().as_second();
-        return google.coming(calendar, places.minutes.unwrap_or(10), now);
+        return api.coming(calendar, places.minutes.unwrap_or(10), now);
     }
-    google.mail(&google::Mail {
+    api.new_mail(&google::triggers::Mail {
         from: &automation.from,
         to: &places.to,
         label: automation.label.as_deref(),
@@ -1029,7 +1040,7 @@ fn fits_google(automation: &Automation) -> Result<(), String> {
     }
     if places
         .minutes
-        .is_some_and(|minutes| minutes > google::MOST_MINUTES)
+        .is_some_and(|minutes| minutes > google::triggers::MOST_MINUTES)
     {
         return Err("minutes= is at most a day".to_owned());
     }

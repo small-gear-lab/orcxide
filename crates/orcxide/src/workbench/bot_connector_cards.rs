@@ -19,7 +19,8 @@ use super::Workbench;
 use super::bot_cards::Card;
 use super::bot_page::PageView;
 use super::dialog::button;
-use crate::google::Google;
+use crate::google::Host;
+use crate::google::store::Access;
 use crate::i18n::{tr, trf};
 
 /// A sign-in to Google that was started from a card.
@@ -53,7 +54,7 @@ impl Workbench {
             _ => return None,
         };
         let standing = if google {
-            Self::google_standing(bot)
+            self.google_standing(bot)
         } else {
             self.github_standing(bot, workspace)
         };
@@ -91,7 +92,7 @@ impl Workbench {
             .debug_selector(move || format!("card-connect-{id}"))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if google {
-                    Self::pick_google_client(&bot, &asked, window, cx);
+                    this.connect_google(&bot, &asked, window, cx);
                 } else {
                     this.go_to_bot_page(&bot.folder, window, cx);
                     this.show_page(PageView::GitHub, window, cx);
@@ -135,14 +136,29 @@ impl Workbench {
         })
     }
 
-    fn google_standing(bot: &Bot) -> Standing {
-        let account = Google::of_user(&bot.home).account();
+    fn google_standing(&self, bot: &Bot) -> Standing {
+        let account = Host::of_user()
+            .ok()
+            .and_then(|host| host.used_by(&bot.folder));
+        // Connecting lets everyone who can ask the bot use it, which is said before.
+        let askers = self
+            .bots
+            .shown()
+            .and_then(|store| store.github().get(&bot.folder).ok())
+            .filter(|record| record.on)
+            .map_or_default(|record| record.people);
+        let warning = (account.is_none() && !askers.is_empty()).then(|| {
+            trf(
+                "{} will be able to have {} read and send your email, calendar and files.",
+                &[&askers.join(", "), &bot.name],
+            )
+        });
         Standing {
             connected: account.is_some(),
             title: account
                 .as_ref()
                 .map_or_else(|| "Google".to_owned(), |a| format!("Google · {a}")),
-            places: None,
+            places: warning,
             action: account.is_none().then_some("Connect {}"),
         }
     }
@@ -170,7 +186,52 @@ impl Workbench {
         }
     }
 
-    /// Ask for the OAuth client of the owner, then sign the bot in with it.
+    /// Turn Google on for the bot, with an account of this computer; sign one in first when there is none, with the
+    /// OAuth client of the owner, which is asked for when there is none either.
+    fn connect_google(
+        &mut self,
+        bot: &Bot,
+        card: &ChatCard,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ready = Host::of_user().and_then(|host| {
+            let signed = !host.store.accounts()?.is_empty();
+            Ok((signed, host.store.client()?.is_some()))
+        });
+        match ready {
+            Ok((true, _)) => self.turn_google_on(bot, card, cx),
+            Ok((false, true)) => self.sign_in_to_google(bot.clone(), card.clone(), None, cx),
+            Ok((false, false)) => Self::pick_google_client(bot, card, window, cx),
+            Err(why) => {
+                let failed = SignIn::Failed(why);
+                self.bots.sign_ins.insert(bot.folder.clone(), failed);
+                cx.notify();
+            }
+        }
+    }
+
+    fn turn_google_on(&mut self, bot: &Bot, card: &ChatCard, cx: &mut Context<Self>) {
+        let turned = Host::of_user().and_then(|host| {
+            host.store
+                .set_bot(&bot.folder, Some(Access { accounts: None }))?;
+            Ok(host.used_by(&bot.folder))
+        });
+        match turned {
+            Ok(account) => {
+                self.bots.sign_ins.remove(&bot.folder);
+                let account = account.unwrap_or_default();
+                self.answer_card(card, &trf("Use {} for Google.", &[&account]), cx);
+            }
+            Err(why) => {
+                let failed = SignIn::Failed(why);
+                self.bots.sign_ins.insert(bot.folder.clone(), failed);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Ask for the OAuth client of the owner, then sign in with it.
     fn pick_google_client(bot: &Bot, card: &ChatCard, window: &Window, cx: &Context<Self>) {
         let picked = cx.prompt_for_paths(PathPromptOptions {
             files: true,
@@ -185,7 +246,9 @@ impl Workbench {
                 _ => None,
             };
             if let Some(file) = file {
-                let _ = this.update(cx, |this, cx| this.sign_in_to_google(bot, card, file, cx));
+                let _ = this.update(cx, |this, cx| {
+                    this.sign_in_to_google(bot, card, Some(file), cx);
+                });
             }
         })
         .detach();
@@ -195,40 +258,38 @@ impl Workbench {
         &mut self,
         bot: Bot,
         card: ChatCard,
-        client: PathBuf,
+        client: Option<PathBuf>,
         cx: &mut Context<Self>,
     ) {
         self.bots
             .sign_ins
             .insert(bot.folder.clone(), SignIn::Waiting);
         cx.notify();
-        let google = Google::of_user(&bot.home);
-        let begun = cx.background_spawn(async move {
-            let client = std::fs::read_to_string(client).map_err(|error| error.to_string())?;
-            google.begin(&client)
+        let (send, address) = async_channel::bounded::<String>(1);
+        let done = cx.background_spawn(async move {
+            let host = Host::of_user()?;
+            if let Some(client) = client {
+                let client = std::fs::read_to_string(client).map_err(|error| error.to_string())?;
+                host.import_client(&client)?;
+            }
+            let signing = host.sign_in(None, None)?;
+            let _ = send.send_blocking(signing.page.clone());
+            // Nothing is pasted here: the browser of this computer comes back to it.
+            let (_pasted, lines) = std::sync::mpsc::channel();
+            signing.finish(&lines, &mut |_| {})
         });
         cx.spawn(async move |this, cx| {
-            let outcome = match begun.await {
-                Ok(attempt) => {
-                    let address = attempt.authorization.clone();
-                    let _ = this.update(cx, |_, cx| cx.open_url(&address));
-                    cx.background_spawn(async move { attempt.wait() }).await
+            if let Ok(address) = address.recv().await {
+                let _ = this.update(cx, |_, cx| cx.open_url(&address));
+            }
+            let outcome = done.await;
+            let _ = this.update(cx, |this, cx| match outcome {
+                Ok(_) => this.turn_google_on(&bot, &card, cx),
+                Err(why) => {
+                    let failed = SignIn::Failed(why);
+                    this.bots.sign_ins.insert(bot.folder.clone(), failed);
+                    cx.notify();
                 }
-                Err(why) => Err(why),
-            };
-            let _ = this.update(cx, |this, cx| {
-                match outcome {
-                    Ok(account) => {
-                        this.bots.sign_ins.remove(&bot.folder);
-                        this.answer_card(&card, &trf("Use {} for Google.", &[&account]), cx);
-                    }
-                    Err(why) => {
-                        this.bots
-                            .sign_ins
-                            .insert(bot.folder.clone(), SignIn::Failed(why));
-                    }
-                }
-                cx.notify();
             });
         })
         .detach();

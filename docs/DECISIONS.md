@@ -4274,12 +4274,27 @@ deleted, after the question says so.
 passed), `to=`, the subject (`contains=`), `label=`, and `minutes=` and the calendar (`in=`, the primary one by
 default). The prompt gets the address of the mail or meeting only (D11).
 
-orcxide has no OAuth client of Google, so the owner makes one (a "Desktop app" client in Google Cloud) and signs a bot
-in with `orcxide bot google connect --bot X --client <file>`. Only reading is asked for; the refresh token and the
-client are in the keyring. Only the owner can sign in; deleting the bot signs it out.
+The mail and meetings are those of the account that the bot uses (see "Google").
 
-- **Not as Orca:** nothing writes mail or meetings, there is one account for a bot, signing in is from the command line
-  only, and Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
+- **Not as Orca:** Gmail is asked for the last day's mail at each look (at most 25) rather than for its history.
+
+## Google
+
+As Orca, the Google of a computer is one: the OAuth client of the owner (a "Desktop app" client; orcxide has none of its
+own), each account signed in with it, the default account, and the bots that may use them (`orcxide google …`). It
+takes the place of the sign-in of each bot (`orcxide bot google`), which only read; such a sign-in is not moved over,
+and its entry stays in the keyring.
+
+- The client's secret and each account's tokens are in the keyring, and nowhere when there is none: Orca then writes an
+  owner-only file. The files in `<data>/google/`, which only the owner reads, hold addresses, scopes and the list of
+  bots. The files are locked while they change.
+- Tokens go only to Google: nothing outside the program changes the addresses that are called.
+- A bot is refused every change of the set-up (client, sign-in, disconnect, which bots). The terminal of a bot is told
+  by `ORCXIDE_BOT`, else by its folder, as for the other commands of bots.
+- **More than Orca asks** (as orcxide does elsewhere): `disconnect` needs `--force`, and so do a client that replaces
+  another and an export over a file.
+- **Not built:** Orca's guided set-up of the client in the Google Cloud Console (its cards and watchers), the pages of
+  Google in the settings, sign-in from a paired phone.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 
 ## Chat: one pane of a tab, several at once, and its menu (#638)

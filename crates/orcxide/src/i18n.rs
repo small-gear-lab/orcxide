@@ -436,7 +436,7 @@ mod tests {
         const ELSEWHERE: [&str; 15] = [
             "specs.rs",
             "avatar_generation.rs",
-            "google.rs",
+            "google",
             "http.rs",
             "mcp_bridge.rs",
             "bot_tool_agents.rs",

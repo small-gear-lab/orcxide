@@ -856,9 +856,10 @@ impl Workbench {
         lines.extend(listed("Its tools are signed out: {}", &signed));
         let channels = crate::result_places::Channels::of_user(&bot.home).names();
         lines.extend(listed("Its channels are forgotten: {}", &channels));
-        let google = crate::google::Google::of_user(&bot.home).account();
+        let google = crate::google::Host::of_user().ok();
+        let google = google.and_then(|host| host.used_by(&bot.folder));
         let google: Vec<String> = google.into_iter().collect();
-        lines.extend(listed("It is signed out of Google: {}", &google));
+        lines.extend(listed("It can no longer use Google as {}", &google));
         Some((bot, lines, automations))
     }
 
@@ -948,14 +949,12 @@ impl Workbench {
                 let channels = crate::result_places::Channels::of_user(&bot.home);
                 cx.background_spawn(async move { channels.forget() })
                     .detach();
-                let google = crate::google::Google::of_user(&bot.home);
-                let name = bot.name.clone();
-                cx.background_spawn(async move {
-                    if let Err(error) = google.disconnect() {
-                        eprintln!("orcxide: the Google sign-in of {name}: {error}");
-                    }
-                })
-                .detach();
+                // A bot that is made later with the same folder does not get its use of Google.
+                if let Ok(google) = crate::google::Host::of_user()
+                    && let Err(error) = google.store.set_bot(&bot.folder, None)
+                {
+                    eprintln!("orcxide: the use of Google by {}: {error}", bot.name);
+                }
                 self.drop_workspace(&home, window, cx);
             }
             Err(error) => self.sidebar.report(said(&error)),

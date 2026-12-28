@@ -3,7 +3,6 @@
 mod channel;
 mod connectors;
 pub mod github;
-mod google;
 mod group;
 mod import;
 mod item;
@@ -167,23 +166,15 @@ fn start_told(
     )
 }
 
-/// `channel` and `google`: where a bot's results go, and what it may read, are for the owner to say.
+/// `channel`: where a bot's results go is for the owner to say.
 fn owners_only(
     bots: &Bots,
     here: &Path,
-    verb: &str,
     rest: &[&str],
     as_json: bool,
     out: &mut impl Write,
 ) -> Result<(), String> {
-    let by_bot = item::Caller::here(bots, here).bot.is_some();
-    if verb == "google" {
-        if by_bot {
-            return Err("only the owner signs a bot in to Google".to_owned());
-        }
-        return google::run(bots, rest, out);
-    }
-    if by_bot {
+    if item::Caller::here(bots, here).bot.is_some() {
         return Err("only the owner sets the channels of a bot".to_owned());
     }
     channel::run(bots, rest, as_json, &mut std::io::stdin().lock(), out)
@@ -225,9 +216,7 @@ fn act(
             let caller = item::Caller::here(bots, here).bot;
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
         }
-        [verb @ ("channel" | "google"), ref rest @ ..] => {
-            owners_only(bots, here, verb, rest, as_json, out)
-        }
+        ["channel", ref rest @ ..] => owners_only(bots, here, rest, as_json, out),
         ["connectors", ref rest @ ..] => {
             connectors::run(bots, &item::Caller::here(bots, here), rest, out)
         }

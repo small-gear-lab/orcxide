@@ -12,6 +12,7 @@ mod cleanup;
 mod computer;
 mod files;
 mod github;
+pub mod google;
 mod host;
 mod inspect;
 mod machine;
@@ -54,7 +55,8 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 37] = [
+pub const COMMANDS: [&str; 38] = [
+    "google",
     "agent-context",
     "jira",
     "linear",
@@ -131,6 +133,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide search --query TEXT      conversations that say the words of TEXT: --scope, --limit, --cursor, --agent,
                                    --path, --since, --sort relevance|newest, --index-status, as `orca search`
 
+  orcxide google status|client|connect|disconnect|default|bot
+                                   the Google accounts of this computer, as Orca has them; `orcxide help google`
   orcxide terminal list|show|read|send|wait|create|close
                                                as Orca has them; `orcxide help terminal`
   orcxide terminal create [--cwd DIR] [-- PROGRAM ARGS...]

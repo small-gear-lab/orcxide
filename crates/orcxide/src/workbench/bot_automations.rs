@@ -1292,7 +1292,7 @@ impl Workbench {
             .gap_1()
             .children(once)
             .child(note(
-                "The Google that this bot is signed in to with `orcxide bot google connect`.",
+                "The Google account that this bot uses; `orcxide google bot` turns it on.",
             ))
             .children(fields)
     }

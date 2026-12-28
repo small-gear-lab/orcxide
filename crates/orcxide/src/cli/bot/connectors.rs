@@ -12,7 +12,7 @@ use orcxide_core::{Bots, CardKind};
 use super::item::Caller;
 use super::keep_card;
 use crate::cli::usage;
-use crate::google::Google;
+use crate::google::Host;
 
 /// What Orca connects through its cloud, of which orcxide has none.
 const WITHOUT: [&str; 7] = [
@@ -47,7 +47,7 @@ pub fn run(bots: &Bots, from: &Caller, words: &[&str], out: &mut impl Write) -> 
             (said, workspace.map(str::to_owned))
         }
         "google" => {
-            let said = if Google::of_user(&bot.home).account().is_some() {
+            let said = if Host::of_user()?.used_by(&bot.folder).is_some() {
                 "Google is already on for you. Your owner now sees Google's Connected card in this chat.".to_owned()
             } else {
                 format!(

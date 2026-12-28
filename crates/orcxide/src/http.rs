@@ -1,7 +1,9 @@
 //! A request over HTTP through `curl`. All that it sends, the address too, is handed to `curl` on its input, so that
 //! no key is put on a command line. Redirects are not followed, so that nothing is sent to another place.
 
+use std::fmt::Write as _;
 use std::io::{self, BufRead as _, BufReader, Read, Write as _};
+use std::path::Path;
 use std::process::{Child, ChildStdout, Command, Stdio};
 
 /// What is asked.
@@ -111,6 +113,15 @@ fn head(reader: &mut BufReader<ChildStdout>) -> io::Result<(u16, Vec<(String, St
 /// Ask `request` with `curl`, a command and the arguments before those of orcxide. It waits for the head of the
 /// answer.
 pub fn send(curl: &[&str], request: &Request) -> io::Result<Response> {
+    run(curl, request, None)
+}
+
+/// As [`send`], with the bytes of `file` as the body of the request.
+pub fn send_file(curl: &[&str], request: &Request, file: &Path) -> io::Result<Response> {
+    run(curl, request, Some(file))
+}
+
+fn run(curl: &[&str], request: &Request, file: Option<&Path>) -> io::Result<Response> {
     let (program, before) = curl
         .split_first()
         .ok_or_else(|| io::Error::other("no curl"))?;
@@ -136,10 +147,14 @@ pub fn send(curl: &[&str], request: &Request) -> io::Result<Response> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
-    let sent = child
-        .stdin
-        .take()
-        .map(|mut input| input.write_all(configuration(request).as_bytes()));
+    let sent = child.stdin.take().map(|mut input| {
+        let mut told = configuration(request);
+        if let Some(file) = file {
+            let file = quoted(&file.to_string_lossy());
+            let _ = writeln!(told, "data-binary = \"@{file}\"");
+        }
+        input.write_all(told.as_bytes())
+    });
     let Some(output) = child.stdout.take() else {
         let _ = child.kill();
         let _ = child.wait();

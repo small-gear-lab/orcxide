@@ -87,6 +87,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::plugin::SPECS,
     crate::cli::cleanup::SPECS,
     crate::cli::files::SPECS,
+    crate::cli::google::SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,
