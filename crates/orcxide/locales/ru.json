@@ -5507,5 +5507,15 @@
   "Expand diagram": "Развернуть диаграмму",
   "Diagram error:": "Ошибка диаграммы:",
   "Invalid mermaid syntax": "Некорректный синтаксис Mermaid",
-  "Claude denies it on its own in {} if nobody answers.": "Если никто не ответит, Claude сам отклонит запрос через {}."
+  "Claude denies it on its own in {} if nobody answers.": "Если никто не ответит, Claude сам отклонит запрос через {}.",
+  "You allowed {} for {}": "Вы разрешили: {1} (задача: {2})",
+  "You denied {} for {}": "Вы отклонили: {1} (задача: {2})",
+  "Coordinator allowed {} for {}": "Координатор разрешил: {1} (задача: {2})",
+  "Coordinator denied {} for {}": "Координатор отклонил: {1} (задача: {2})",
+  "{} for {} closed without a recorded answer": "Закрыто без записанного ответа: {1} (задача: {2})",
+  "{} for {} denied automatically after 2:00": "Автоматически отклонено через 2:00: {1} (задача: {2})",
+  "{} for {} waits in its terminal": "Ожидает ответа в его терминале: {1} (задача: {2})",
+  "{} for {} closed: the worker ended": "Закрыто, исполнитель завершил работу: {1} (задача: {2})",
+  "Coordinator's reason": "Причина координатора",
+  "Reason, sent as a message": "Причина (отправляется сообщением)"
 }

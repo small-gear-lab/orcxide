@@ -5329,5 +5329,15 @@
   "Expand diagram": "Expandir diagrama",
   "Diagram error:": "Erro no diagrama:",
   "Invalid mermaid syntax": "Sintaxe Mermaid inválida",
-  "Claude denies it on its own in {} if nobody answers.": "O Claude nega por conta própria em {} se ninguém responder."
+  "Claude denies it on its own in {} if nobody answers.": "O Claude nega por conta própria em {} se ninguém responder.",
+  "You allowed {} for {}": "Você permitiu {1} para {2}",
+  "You denied {} for {}": "Você negou {1} para {2}",
+  "Coordinator allowed {} for {}": "O coordenador permitiu {1} para {2}",
+  "Coordinator denied {} for {}": "O coordenador negou {1} para {2}",
+  "{} for {} closed without a recorded answer": "{1} para {2} fechado sem uma resposta registrada",
+  "{} for {} denied automatically after 2:00": "{1} para {2} negado automaticamente após 2:00",
+  "{} for {} waits in its terminal": "{1} para {2} aguarda no terminal dele",
+  "{} for {} closed: the worker ended": "{1} para {2} fechado: o worker foi encerrado",
+  "Coordinator's reason": "Motivo do coordenador",
+  "Reason, sent as a message": "Motivo, enviado como mensagem"
 }

@@ -5231,5 +5231,15 @@
   "Expand diagram": "다이어그램 확대",
   "Diagram error:": "다이어그램 오류:",
   "Invalid mermaid syntax": "유효하지 않은 Mermaid 구문",
-  "Claude denies it on its own in {} if nobody answers.": "아무도 응답하지 않으면 {} 후 Claude가 자동으로 거부합니다."
+  "Claude denies it on its own in {} if nobody answers.": "아무도 응답하지 않으면 {} 후 Claude가 자동으로 거부합니다.",
+  "You allowed {} for {}": "{2}의 {1}을(를) 허용했습니다",
+  "You denied {} for {}": "{2}의 {1}을(를) 거부했습니다",
+  "Coordinator allowed {} for {}": "코디네이터가 {2}의 {1}을(를) 허용했습니다",
+  "Coordinator denied {} for {}": "코디네이터가 {2}의 {1}을(를) 거부했습니다",
+  "{} for {} closed without a recorded answer": "{2}의 {1}이(가) 기록된 답변 없이 닫혔습니다",
+  "{} for {} denied automatically after 2:00": "{2}의 {1}을(를) 2:00 후 자동으로 거부했습니다",
+  "{} for {} waits in its terminal": "{2}의 {1}이(가) 해당 터미널에서 대기 중입니다",
+  "{} for {} closed: the worker ended": "{2}의 {1} 닫힘: 워커가 종료되었습니다",
+  "Coordinator's reason": "코디네이터의 사유",
+  "Reason, sent as a message": "사유 (메시지로 전송)"
 }

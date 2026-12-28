@@ -820,6 +820,22 @@ fn a_coordinator_denies_or_when_allowed_approves_a_prompt() {
     })
     .expect("answered");
     assert!(answer.contains(r#""behavior":"allow""#), "{answer}");
+    // Both stay in the chat of the coordinator, each with who answered and why.
+    let records = super::dock(&o.world(1).store, "1", 1).answered;
+    let how: Vec<_> = records.iter().map(|r| (r.how, r.reason.clone())).collect();
+    assert_eq!(
+        how,
+        [
+            (
+                super::How::Coordinator(false),
+                Some(("keep it".to_owned(), false))
+            ),
+            (
+                super::How::Coordinator(true),
+                Some(("fine".to_owned(), true))
+            ),
+        ]
+    );
 }
 
 #[test]
@@ -842,9 +858,19 @@ fn a_prompt_answered_in_the_terminal_or_of_no_worker_says_nothing() {
         o.world(1).read().expect("state").approvals[1].by,
         "terminal-only"
     );
+    // A countdown that has run out means the agent blocked it itself.
+    "\nClaude Code will automatically block this request in 0:00."
+        .clone_into(&mut o.stand.dialog.lock().expect("dialog"));
+    assert!(hold(10, input).is_none());
+    let records = super::dock(&o.world(1).store, "1", 1).answered;
+    assert!(
+        records.iter().any(|r| r.how == super::How::Lapsed),
+        "{records:?}"
+    );
+    o.stand.dialog.lock().expect("dialog").clear();
     let question = r#"{"tool_name":"AskUserQuestion","tool_input":{}}"#;
     assert!(hold(10, question).is_none());
-    assert_eq!(o.world(1).read().expect("state").approvals.len(), 2);
+    assert_eq!(o.world(1).read().expect("state").approvals.len(), 3);
 }
 
 #[test]

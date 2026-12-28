@@ -188,6 +188,8 @@ pub struct Approval {
     pub reason: Option<String>,
     /// When the agent's dialog blocks it on its own, in seconds since 1970, once its screen says.
     pub expires_at: Option<i64>,
+    /// When it was asked, in seconds since 1970.
+    pub asked_at: Option<i64>,
 }
 
 impl Approval {

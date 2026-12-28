@@ -5230,5 +5230,15 @@
   "Expand diagram": "図を拡大",
   "Diagram error:": "図のエラー:",
   "Invalid mermaid syntax": "無効な Mermaid 構文",
-  "Claude denies it on its own in {} if nobody answers.": "誰も回答しない場合、Claude は {} 後に自動的に拒否します。"
+  "Claude denies it on its own in {} if nobody answers.": "誰も回答しない場合、Claude は {} 後に自動的に拒否します。",
+  "You allowed {} for {}": "あなたが {2} の {1} を許可しました",
+  "You denied {} for {}": "あなたが {2} の {1} を拒否しました",
+  "Coordinator allowed {} for {}": "コーディネーターが {2} の {1} を許可しました",
+  "Coordinator denied {} for {}": "コーディネーターが {2} の {1} を拒否しました",
+  "{} for {} closed without a recorded answer": "{2} の {1} は回答が記録されないまま閉じられました",
+  "{} for {} denied automatically after 2:00": "{2} の {1} は 2:00 経過後に自動的に拒否されました",
+  "{} for {} waits in its terminal": "{2} の {1} はワーカーのターミナルで回答を待っています",
+  "{} for {} closed: the worker ended": "{2} の {1} は閉じられました: ワーカーが終了しました",
+  "Coordinator's reason": "コーディネーターの理由",
+  "Reason, sent as a message": "理由（メッセージとして送信）"
 }

@@ -64,9 +64,72 @@ pub struct DockRow {
     pub asked: Vec<Asked>,
 }
 
+/// A permission prompt of a worker that is closed: who answered it, and how.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answered {
+    pub id: String,
+    /// When the worker asked, in seconds since 1970.
+    pub at: i64,
+    pub tool: String,
+    /// The title of the task of the worker.
+    pub task: String,
+    pub detail: String,
+    pub how: How,
+    /// Why the coordinator answered as it did, and whether that was sent as a message of its own.
+    pub reason: Option<(String, bool)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// The user, on the card in the chat.
+    You(bool),
+    Coordinator(bool),
+    /// In the worker's terminal, and what was answered there is not known.
+    Unnamed,
+    /// The agent blocked it when its countdown ran out.
+    Lapsed,
+    WaitsInTerminal,
+    WorkerEnded,
+}
+
+fn answered(state: &State, own: &[&Dispatch]) -> Vec<Answered> {
+    let mut found: Vec<Answered> = state
+        .approvals
+        .iter()
+        .filter(|a| !a.is_open())
+        .filter_map(|a| {
+            let dispatch = own.iter().find(|d| d.id == a.dispatch_id)?;
+            let allowed = a.decision.as_deref() == Some("allow");
+            let how = match a.by.as_str() {
+                "person" => How::You(allowed),
+                "coordinator" => How::Coordinator(allowed),
+                "auto-denied" => How::Lapsed,
+                "worker-ended" => How::WorkerEnded,
+                "terminal-only" if dispatch.is_active() => How::WaitsInTerminal,
+                _ => How::Unnamed,
+            };
+            let reason = a.reason.clone().filter(|_| a.by == "coordinator");
+            Some(Answered {
+                id: a.id.clone(),
+                at: a.asked_at?,
+                tool: a.title.clone(),
+                task: state
+                    .task(&dispatch.task_id)
+                    .map_or_default(super::state::Task::title),
+                detail: a.detail.clone(),
+                how,
+                reason: reason.map(|reason| (reason, allowed)),
+            })
+        })
+        .collect();
+    found.sort_by_key(|record| record.at);
+    found
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Dock {
     pub rows: Vec<DockRow>,
+    pub answered: Vec<Answered>,
     /// The other terminals that run workers on a Run this one coordinates, with how many.
     pub elsewhere: Vec<(u64, usize)>,
 }
@@ -213,6 +276,7 @@ pub fn dock(store: &Store, daemon: &str, terminal: u64) -> Dock {
     }
     Dock {
         rows,
+        answered: answered(&state, &own),
         elsewhere: elsewhere.into_iter().collect(),
     }
 }

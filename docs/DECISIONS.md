@@ -2122,6 +2122,10 @@ and the card in the chat of the coordinator counts it down, as Orca's does. Wher
 A row of the dock says the model its worker was started with when it is pointed at (Orca: in the card of the row). The
 model is the one `--model` named; what an agent picks by itself is not known.
 
+A closed prompt stays in the chat of the coordinator as one line where the worker asked, which opens to what it was for,
+as Orca's record does. orcxide does not read the conversation of the worker for it, so an answer given in the worker's
+terminal is "closed without a recorded answer" (Orca says whether it was allowed or denied).
+
 ## Tab groups (#483)
 
 The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.

@@ -5256,5 +5256,15 @@
   "Expand diagram": "Diyagramı genişlet",
   "Diagram error:": "Diyagram hatası:",
   "Invalid mermaid syntax": "Geçersiz Mermaid sözdizimi",
-  "Claude denies it on its own in {} if nobody answers.": "Kimse yanıt vermezse Claude, {} sonra isteği otomatik olarak reddeder."
+  "Claude denies it on its own in {} if nobody answers.": "Kimse yanıt vermezse Claude, {} sonra isteği otomatik olarak reddeder.",
+  "You allowed {} for {}": "{2} görevinde {1} için izin verdiniz",
+  "You denied {} for {}": "{2} görevinde {1} için izin vermediniz",
+  "Coordinator allowed {} for {}": "Koordinatör, {2} görevinde {1} için izin verdi",
+  "Coordinator denied {} for {}": "Koordinatör, {2} görevinde {1} için izin vermedi",
+  "{} for {} closed without a recorded answer": "{2} görevinde {1} isteği yanıt kaydedilmeden kapatıldı",
+  "{} for {} denied automatically after 2:00": "{2} görevinde {1} isteği 2:00 sonunda otomatik olarak reddedildi",
+  "{} for {} waits in its terminal": "{2} görevinde {1} için terminalde yanıt bekleniyor",
+  "{} for {} closed: the worker ended": "{2} görevinde {1} isteği kapatıldı: Alt ajan sona erdi",
+  "Coordinator's reason": "Koordinatörün gerekçesi",
+  "Reason, sent as a message": "Mesaj olarak gönderilen gerekçe"
 }

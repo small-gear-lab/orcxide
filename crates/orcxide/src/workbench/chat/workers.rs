@@ -16,7 +16,7 @@ use gpui_kit::*;
 use super::Chat;
 use gpui_kit::component::tooltip::Tooltip;
 
-use crate::cli::{Dock, DockRow, DockState, Mail, Started};
+use crate::cli::{Answered, Dock, DockRow, DockState, How, Mail, Started};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::automations::words::relative;
@@ -553,6 +553,76 @@ impl Workbench {
                 .children(more)
                 .children(others),
         )
+    }
+
+    /// The record of each permission that was answered, where in the conversation the worker asked, by its time.
+    pub(super) fn answered_notes(chat: &Chat, cx: &Context<Self>) -> Vec<(usize, AnyElement)> {
+        let records = &chat.workers.dock.answered;
+        if records.is_empty() {
+            return Vec::new();
+        }
+        let starts = super::row_times(&chat.messages, Self::works(chat));
+        records
+            .iter()
+            .enumerate()
+            .map(|(at, record)| {
+                let place = crate::workbench::bot_results::place(&starts, record.at);
+                (place, Self::answered_row(chat, at, record, cx))
+            })
+            .collect()
+    }
+
+    fn answered_row(chat: &Chat, at: usize, record: &Answered, cx: &Context<Self>) -> AnyElement {
+        let parts: [&str; 2] = [&record.tool, &record.task];
+        let said = match record.how {
+            How::You(true) => trf("You allowed {} for {}", &parts),
+            How::You(false) => trf("You denied {} for {}", &parts),
+            How::Coordinator(true) => trf("Coordinator allowed {} for {}", &parts),
+            How::Coordinator(false) => trf("Coordinator denied {} for {}", &parts),
+            How::Unnamed => trf("{} for {} closed without a recorded answer", &parts),
+            How::Lapsed => trf("{} for {} denied automatically after 2:00", &parts),
+            How::WaitsInTerminal => trf("{} for {} waits in its terminal", &parts),
+            How::WorkerEnded => trf("{} for {} closed: the worker ended", &parts),
+        };
+        let key = format!("answered-{}", record.id);
+        let open = chat.opened.contains(&key);
+        let reason = record.reason.as_ref().map(|(text, sent)| {
+            let label = if *sent {
+                tr("Reason, sent as a message")
+            } else {
+                tr("Coordinator's reason")
+            };
+            div().child(label).child(div().child(text.clone()))
+        });
+        let under = open.then(|| {
+            div()
+                .debug_selector(move || format!("answered-detail-{at}"))
+                .ml_4()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .child(record.detail.clone()),
+                )
+                .children(reason)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(
+                div()
+                    .id(("answered", at))
+                    .debug_selector(move || format!("answered-{at}"))
+                    .cursor_pointer()
+                    .child(said)
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
+            )
+            .children(under)
+            .into_any_element()
     }
 
     /// The line under the dock for a Stop or Clear that failed.

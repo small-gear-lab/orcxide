@@ -134,6 +134,16 @@ fn close(world: &World, id: &str, by: &str, said: &str) -> Result<(), Failure> {
             return Ok(());
         };
         "closed".clone_into(&mut state.approvals[at].state);
+        // Once its countdown has run out, the agent has blocked it itself.
+        let now = jiff::Timestamp::now().as_second();
+        let lapsed = state.approvals[at]
+            .expires_at
+            .is_some_and(|expires| now + 1 >= expires);
+        let by = if lapsed && by != "worker-ended" {
+            "auto-denied"
+        } else {
+            by
+        };
         by.clone_into(&mut state.approvals[at].by);
         let approval = state.approvals[at].clone();
         if let Some(dispatch) = state.dispatch(&approval.dispatch_id).cloned() {
@@ -191,6 +201,7 @@ pub fn hold(world: &World, input: &str, held: Duration) -> Result<Option<String>
             title: tool.to_owned(),
             detail: detail(&asked_for["tool_input"]),
             state: "open".to_owned(),
+            asked_at: Some(jiff::Timestamp::now().as_second()),
             ..Approval::default()
         };
         state.approvals.push(approval.clone());

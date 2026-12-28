@@ -685,6 +685,7 @@ impl Workbench {
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
         let mut notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
         notes.extend(self.ci_notes(chat, cx));
+        notes.extend(Self::answered_notes(chat, cx));
         notes.sort_by_key(|(place, _)| *place);
         for (added, (place, note)) in notes.into_iter().enumerate() {
             rows.insert(place + added, note);

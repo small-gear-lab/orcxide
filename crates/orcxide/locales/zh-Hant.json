@@ -5231,5 +5231,15 @@
   "Expand diagram": "展開圖表",
   "Diagram error:": "圖表錯誤：",
   "Invalid mermaid syntax": "無效的 Mermaid 語法",
-  "Claude denies it on its own in {} if nobody answers.": "若無人回應，Claude 將在 {} 後自動拒絕。"
+  "Claude denies it on its own in {} if nobody answers.": "若無人回應，Claude 將在 {} 後自動拒絕。",
+  "You allowed {} for {}": "你已允許 {1} 用於 {2}",
+  "You denied {} for {}": "你已拒絕 {1} 用於 {2}",
+  "Coordinator allowed {} for {}": "協調者已允許 {1} 用於 {2}",
+  "Coordinator denied {} for {}": "協調者已拒絕 {1} 用於 {2}",
+  "{} for {} closed without a recorded answer": "{1} 用於 {2}，已關閉且無記錄的回應",
+  "{} for {} denied automatically after 2:00": "{1} 用於 {2}，已在 2:00 後自動拒絕",
+  "{} for {} waits in its terminal": "{1} 用於 {2}，正在其終端機中等待",
+  "{} for {} closed: the worker ended": "{1} 用於 {2}，已關閉：工作者已結束",
+  "Coordinator's reason": "協調者的原因",
+  "Reason, sent as a message": "原因，將以訊息傳送"
 }
