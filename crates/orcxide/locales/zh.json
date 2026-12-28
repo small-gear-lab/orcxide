@@ -5481,5 +5481,9 @@
   "<actor/> moved this in <project/>": "<actor/> 在 <project/> 中移动了此项",
   "<actor/> moved this": "<actor/> 移动了此项",
   "someone": "某人",
-  "issue #{}": "议题 #{}"
+  "issue #{}": "议题 #{}",
+  "Merged into {}": "已合并到 {}",
+  "{} check failing": "{} 项检查失败",
+  "{} checks failing": "{} 项检查失败",
+  "Open GitHub merge box": "打开 GitHub 合并框"
 }

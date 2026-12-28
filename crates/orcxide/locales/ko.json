@@ -5481,5 +5481,9 @@
   "<actor/> moved this in <project/>": "<actor/> 님이 <project/>에서 이 이슈를 이동했습니다",
   "<actor/> moved this": "<actor/> 님이 이 이슈를 이동했습니다",
   "someone": "누군가",
-  "issue #{}": "이슈 #{}"
+  "issue #{}": "이슈 #{}",
+  "Merged into {}": "{}에 병합됨",
+  "{} check failing": "체크 {}개 실패 중",
+  "{} checks failing": "체크 {}개 실패",
+  "Open GitHub merge box": "GitHub에서 PR 열기"
 }

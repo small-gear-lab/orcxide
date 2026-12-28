@@ -132,7 +132,7 @@ fn run_of(url: &str, target: &Target) -> Option<u64> {
     rest.split(['/', '?', '#']).next()?.parse().ok()
 }
 
-fn check(value: &Value, target: &Target) -> Check {
+pub(super) fn check(value: &Value, target: &Target) -> Check {
     let named = |one: &str, other: &str| {
         line(if value[one].is_string() {
             &value[one]
@@ -195,7 +195,7 @@ fn threads(answer: &Value) -> (Vec<Thread>, bool) {
 }
 
 /// What `pr view` tells about merging.
-fn standing(view: &Value) -> Standing {
+pub(super) fn standing(view: &Value) -> Standing {
     let said = |key: &str| line(&view[key]);
     Standing {
         mergeable: said("mergeable"),

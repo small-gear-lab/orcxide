@@ -2437,6 +2437,16 @@ changed since it was marked counts as not viewed. A file beyond those has no tic
   on lines stand under them.
 - Not built: selecting several lines for one comment, resizing the tree, restoring where the list was scrolled to.
 
+## Whether a pull request can be merged, on its page (ported from Orca)
+
+Under the tabs of the page a strip says where the pull request stands, with the words and colours of the Checks panel,
+or how many checks are failing or were cancelled. It holds the one action that moves it on: "Reopen", "Ready for
+review", or the merge button with its menu (auto-merge first where that is what can be done), and "Open on GitHub"
+where there are conflicts. These buttons are no longer under the conversation. Merging asks first, as before.
+
+Not built from that strip of Orca: "Fix checks", which starts an agent (the Checks panel of the workspace has it), and
+its own "Approve" (the one under the conversation stays).
+
 ## The activity of an issue (ported from Orca)
 
 The page of an issue puts what happened to it among the comments, each at its time: assigning and unassigning, being

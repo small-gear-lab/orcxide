@@ -30,6 +30,7 @@ use crate::i18n::{tr, trf};
 mod activity;
 mod duplicate;
 mod files;
+mod strip;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Tab {
@@ -268,6 +269,7 @@ impl Workbench {
         page.child(Self::about(detail, cx))
             .child(Self::item_changes(open, detail, cx))
             .children(open.target.pull.then(|| Self::tabs_of(open, detail, cx)))
+            .children(open.target.pull.then(|| strip::strip(open, detail, cx)))
             .children(
                 detail
                     .problems

@@ -14799,3 +14799,40 @@ fn the_page_of_an_issue_tells_what_happened_among_what_was_said(cx: &mut TestApp
     assert!(assigned < comment && comment < closed);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+const STRIP_ANSWERS: &str = r#"
+"pr view 7 "*) printf '%s' '{"id":"PR_7","title":"Greet","state":"OPEN","url":"https://github.com/o/n/pull/7","baseRefName":"main","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","headRefOid":"abc","statusCheckRollup":[{"name":"build","conclusion":"SUCCESS"}]}';;
+"pr diff 7 "*) printf '';;
+*"reactionGroups"*) echo '{}';;
+*graphql*) printf '%s' '{"data":{"repository":{"squashMergeAllowed":true,"mergeCommitAllowed":false,"rebaseMergeAllowed":false,"viewerPermission":"WRITE"}}}';;
+"repo view "*) echo '{}';;
+"api "*) echo '[]';;
+"#;
+
+#[gpui_kit::test]
+fn the_strip_of_a_pull_request_says_where_it_stands_and_offers_the_merge(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "strip-pull", STRIP_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+
+    let detail = view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        open.detail.clone().expect("read")
+    });
+    assert_eq!(detail.broken, 0);
+    assert_eq!(detail.standing.status, "CLEAN");
+    assert_eq!(detail.merge_methods, ["SQUASH"]);
+    assert!(cx.debug_bounds("item-strip").is_some());
+    // Merging is asked about first.
+    click_on(cx, "item-merge");
+    cx.run_until_parked();
+    assert!(asked(&view, cx).is_some(), "{}", calls(&root));
+    assert!(!calls(&root).contains("pr merge"), "{}", calls(&root));
+    let _ = std::fs::remove_dir_all(&root);
+}

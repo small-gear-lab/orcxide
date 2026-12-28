@@ -77,6 +77,27 @@ impl Kind {
         }
     }
 
+    pub const fn tone(self) -> Tone {
+        match self {
+            Self::Merged
+            | Self::Draft
+            | Self::StatusUnavailable
+            | Self::ChecksCancelled
+            | Self::Checking => Tone::Neutral,
+            Self::Closed
+            | Self::ChangesRequested
+            | Self::Conflicts
+            | Self::Blocked
+            | Self::MergeableChecksFailed => Tone::Danger,
+            Self::ReviewRequired
+            | Self::MergeQueue
+            | Self::MergeQueueAutoMergeOn
+            | Self::Behind
+            | Self::MergeableChecksPending => Tone::Warning,
+            Self::MergeableChecksPassed | Self::Mergeable | Self::ChecksPassed => Tone::Success,
+        }
+    }
+
     pub const fn tooltip(self) -> &'static str {
         match self {
             Self::Merged => "This pull request is already merged",
@@ -108,6 +129,15 @@ impl Kind {
     }
 }
 
+/// The colour that stands for where a pull request is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Neutral,
+    Success,
+    Warning,
+    Danger,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AutoMerge {
     Disable,
@@ -122,6 +152,15 @@ impl AutoMerge {
             Self::MergeWhenReady => "Merge when ready",
             Self::Enable => "Enable auto-merge",
         }
+    }
+}
+
+/// What the button of a way to merge says.
+pub fn method_label(method: &str) -> &'static str {
+    match method {
+        "SQUASH" => "Squash and merge",
+        "REBASE" => "Rebase and merge",
+        _ => "Create merge commit",
     }
 }
 

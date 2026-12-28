@@ -15,7 +15,9 @@ use orcxide_core::{DiffLine, patch_files, patch_parts};
 use serde_json::Value;
 
 use super::Gh;
+use super::branch::{self, State};
 use super::items::Checks;
+use super::merge_state::{self, Standing};
 use super::timeline;
 use super::viewed::{self, Mark};
 use crate::i18n::trf;
@@ -166,6 +168,10 @@ pub struct Detail {
     /// What the reviews come to.
     pub decision: String,
     pub entries: Vec<Entry>,
+    /// Of a pull request: whether it can be merged, what its checks come to and how many of them are broken.
+    pub standing: Standing,
+    pub outcome: Option<merge_state::Outcome>,
+    pub broken: usize,
     /// What else happened to an issue.
     pub events: Vec<timeline::Event>,
     pub checks: Vec<Check>,
@@ -386,7 +392,7 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     let fields = if target.pull {
         format!(
             "{shared},isDraft,baseRefName,headRefName,headRefOid,baseRefOid,reviewDecision,reviews,reviewRequests,\
-             statusCheckRollup"
+             statusCheckRollup,mergeable,mergeStateStatus,autoMergeRequest"
         )
     } else {
         shared.to_owned()
@@ -402,6 +408,14 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     ])?;
     let mut detail = viewed(&view);
     if target.pull {
+        let states: Vec<State> = list(&view["statusCheckRollup"])
+            .map(|check| branch::check(check, target).state)
+            .collect();
+        detail.broken = (states.iter())
+            .filter(|state| matches!(state, State::Failed | State::Cancelled))
+            .count();
+        detail.outcome = merge_state::outcome(states);
+        detail.standing = branch::standing(&view);
         let comments = target.api(&format!("pulls/{number}/comments?per_page={LINE_COMMENTS}"));
         match gh.json(&["api", "--hostname", &target.host, &comments]) {
             Ok(answer) => {
@@ -442,6 +456,13 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     }
     detail.entries.sort_by(|a, b| a.when.cmp(&b.when));
     offered(gh, target, &mut detail);
+    if target.pull && detail.state == "OPEN" {
+        // What the rules of the base branch leave of the ways to merge is what counts, where GitHub says it.
+        let allowed = branch::merging_into(gh, target, &detail.base, &mut detail.standing);
+        if !allowed.is_empty() {
+            detail.merge_methods = allowed;
+        }
+    }
     Ok(detail)
 }
 

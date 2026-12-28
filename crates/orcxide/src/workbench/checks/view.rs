@@ -24,7 +24,7 @@ use crate::github::branch::{Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
 use crate::github::item::{Target, clean};
 use crate::github::items::Act;
-use crate::github::merge_state::{self, Standing};
+use crate::github::merge_state::{self, Standing, method_label};
 use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -32,14 +32,6 @@ use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
 use crate::workbench::review::untrusted;
 use crate::workbench::write::Field;
-
-fn method_label(method: &str) -> &'static str {
-    match method {
-        "SQUASH" => "Squash and merge",
-        "REBASE" => "Rebase and merge",
-        _ => "Create merge commit",
-    }
-}
 
 /// How many checks `gh` gives at once.
 const CHECKS: usize = 100;

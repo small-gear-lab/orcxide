@@ -5581,5 +5581,9 @@
   "<actor/> moved this in <project/>": "<actor/> moveu isto em <project/>",
   "<actor/> moved this": "<actor/> moveu isto",
   "someone": "alguém",
-  "issue #{}": "issue #{}"
+  "issue #{}": "issue #{}",
+  "Merged into {}": "Mergeado em {}",
+  "{} check failing": "{} verificação falhando",
+  "{} checks failing": "{} verificações falhando",
+  "Open GitHub merge box": "Abrir a caixa de merge do GitHub"
 }

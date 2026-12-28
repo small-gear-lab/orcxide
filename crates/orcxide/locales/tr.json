@@ -5507,5 +5507,9 @@
   "<actor/> moved this in <project/>": "<actor/>, bunu <project/> projesinde taşıdı",
   "<actor/> moved this": "<actor/>, bunu taşıdı",
   "someone": "biri",
-  "issue #{}": "sorun #{}"
+  "issue #{}": "sorun #{}",
+  "Merged into {}": "{} branch'ine merge edildi",
+  "{} check failing": "{} kontrol başarısız",
+  "{} checks failing": "{} kontrol başarısız",
+  "Open GitHub merge box": "GitHub merge kutusunu aç"
 }

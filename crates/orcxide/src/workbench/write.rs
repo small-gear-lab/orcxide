@@ -9,10 +9,7 @@ use crate::config::SourceControlConfig;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use super::confirm::{Choice, Confirmation, Line};
@@ -847,47 +844,6 @@ impl Workbench {
         }
     }
 
-    /// The button whose menu merges with one of the ways the repository allows.
-    pub(super) fn merge_menu(
-        id: &'static str,
-        target: Target,
-        directory: Option<PathBuf>,
-        methods: &[&'static str],
-        cx: &Context<Self>,
-    ) -> Div {
-        let methods = if methods.is_empty() {
-            vec!["MERGE", "SQUASH", "REBASE"]
-        } else {
-            methods.to_vec()
-        };
-        let workbench = cx.weak_entity();
-        let menu = Button::new(id)
-            .debug_selector(move || id.to_owned())
-            .label(tr("Merge"))
-            .xsmall()
-            .dropdown_menu(move |menu, _, _| {
-                methods.iter().fold(menu, |menu, &method| {
-                    let label = match method {
-                        "SQUASH" => tr("Squash and merge"),
-                        "REBASE" => tr("Rebase and merge"),
-                        _ => tr("Create merge commit"),
-                    };
-                    let (workbench, target) = (workbench.clone(), target.clone());
-                    let directory = directory.clone();
-                    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
-                        let _ = workbench.update(cx, |this, cx| {
-                            let directory = directory
-                                .clone()
-                                .unwrap_or_else(|| this.checks.directory.clone());
-                            let how = Act::Merge(Some(method));
-                            this.act_on_pull(&target, how, directory, window, cx);
-                        });
-                    }))
-                })
-            });
-        div().child(menu)
-    }
-
     /// Approve or merge a pull request of the list or the one that is shown, once that is agreed to.
     pub(super) fn act_on_pull(
         &mut self,
@@ -1089,35 +1045,21 @@ impl Workbench {
             target: target.clone(),
         };
         match detail.state.as_str() {
+            // Merging, marking as ready and reopening are in the strip under the tabs.
             "OPEN" if target.pull => {
-                let ready = Write::Ready {
+                let draft = Write::Ready {
                     target: target.clone(),
-                    draft: !detail.draft,
+                    draft: true,
                 };
-                let ready_label = if detail.draft {
-                    tr("Ready for review")
-                } else {
-                    tr("Convert to draft")
-                };
-                let mut buttons = vec![
-                    asks("item-close", tr("Close pull request"), close(None)),
-                    asks("item-ready", ready_label, ready),
+                let mut buttons = vec![asks("item-close", tr("Close pull request"), close(None))];
+                if !detail.draft {
+                    buttons.push(asks("item-draft", tr("Convert to draft"), draft));
+                }
+                buttons.push(
                     button("item-changes", tr("Request changes"), false, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.ask_changes(window, cx))),
-                    acts("item-approve", tr("Approve"), Act::Approve),
-                ];
-                // A draft is not merged.
-                if !detail.draft {
-                    let merge = Self::merge_menu(
-                        "item-merge",
-                        target.clone(),
-                        Some(directory.clone()),
-                        &detail.merge_methods,
-                        cx,
-                    );
-                    buttons.push(div().id("item-merge-menu").child(merge));
-                    buttons.push(acts("item-auto", tr("Auto-merge"), Act::AutoMerge));
-                }
+                );
+                buttons.push(acts("item-approve", tr("Approve"), Act::Approve));
                 buttons
             }
             "OPEN" if open.duplicate.is_some() => Vec::new(),
@@ -1136,7 +1078,7 @@ impl Workbench {
                     .debug_selector(|| "item-close-duplicate".to_owned())
                     .on_click(cx.listener(|this, _, window, cx| this.pick_duplicate(window, cx))),
             ],
-            "CLOSED" => vec![asks("item-reopen", tr("Reopen"), reopen)],
+            "CLOSED" if !target.pull => vec![asks("item-reopen", tr("Reopen"), reopen)],
             _ => Vec::new(),
         }
     }

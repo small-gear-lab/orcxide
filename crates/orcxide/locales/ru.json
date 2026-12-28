@@ -5760,5 +5760,9 @@
   "<actor/> moved this in <project/>": "<actor/> переместил это в проекте <project/>",
   "<actor/> moved this": "<actor/> переместил это",
   "someone": "кто-то",
-  "issue #{}": "задача #{}"
+  "issue #{}": "задача #{}",
+  "Merged into {}": "Слит в {}",
+  "{} check failing": "{} проверка не пройдена",
+  "{} checks failing": "{} проверки не пройдено",
+  "Open GitHub merge box": "Открыть блок слияния на GitHub"
 }

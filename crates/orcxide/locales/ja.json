@@ -5480,5 +5480,9 @@
   "<actor/> moved this in <project/>": "<actor/> が <project/> でこの Issue を移動しました",
   "<actor/> moved this": "<actor/> がこの Issue を移動しました",
   "someone": "誰か",
-  "issue #{}": "Issue #{}"
+  "issue #{}": "Issue #{}",
+  "Merged into {}": "{} にマージ済み",
+  "{} check failing": "{} 件のチェックが失敗",
+  "{} checks failing": "{} 件のチェックが失敗",
+  "Open GitHub merge box": "GitHub マージボックスを開く"
 }
