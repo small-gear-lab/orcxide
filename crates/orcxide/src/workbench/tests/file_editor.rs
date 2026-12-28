@@ -83,3 +83,19 @@ fn a_file_that_cannot_be_shown_offers_the_default_app(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("open-default-app").is_some());
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_code_block_of_the_preview_can_be_copied(cx: &mut TestAppContext) {
+    let root = directory("copy-code");
+    let file = root.join("page.md");
+    std::fs::write(&file, "```sh\nmake\n```\n").expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    click_selector("copy-code", cx);
+    cx.run_until_parked();
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()),
+        Some("make".to_owned())
+    );
+    std::fs::remove_dir_all(&root).expect("remove");
+}

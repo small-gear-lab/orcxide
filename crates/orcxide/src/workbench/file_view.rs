@@ -63,6 +63,7 @@ use std::time::Instant;
 
 use crate::json_schemas::{self, Problem};
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_context_menu};
 use gpui_kit::component::text::TextView;
@@ -1355,6 +1356,14 @@ impl Workbench {
         let shown = TextView::new(&reading.state)
             .scrollable(true)
             .image_source(move |uri| preview::picture(&directory, uri))
+            .code_block_actions(move |block, _, _| {
+                let start = block.span.map_or(0, |span| span.start);
+                div().debug_selector(|| "copy-code".to_owned()).child(
+                    Clipboard::new(ElementId::Name(format!("file-code-{id}-{start}").into()))
+                        .value(block.code())
+                        .tooltip(tr("Copy code")),
+                )
+            })
             .markdown_extensions(
                 math::extensions()
                     .frontmatter()
