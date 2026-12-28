@@ -113,6 +113,8 @@ pub(super) struct Prompt {
     pub(super) purpose: Purpose,
     /// Set when the repository is on an SSH host.
     pub(super) host: Option<HostAsked>,
+    /// An agent that waits for the setup, which is what is asked about.
+    pub(super) agent: Option<Box<Launch>>,
 }
 
 #[derive(Default)]
@@ -121,6 +123,8 @@ pub(super) struct Sidebar {
     pub(super) daemon: super::daemon_service::DaemonCare,
     /// The setup scripts that are offered to projects without one.
     pub(super) setup: super::setup_prompt::SetupPrompt,
+    /// Where the setup that is about to run says how it ended, for the agent that waits for it.
+    pub(super) after_setup: Option<PathBuf>,
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
     /// What is said of the base of a workspace that was just made.
@@ -645,6 +649,10 @@ impl Workbench {
             let work = self.sidebar.field.as_ref()?.work.as_ref()?;
             work.setup.as_ref()?.run
         });
+        let waiting = asking.as_ref().and_then(|_| {
+            let work = self.sidebar.field.as_ref()?.work.as_ref()?;
+            work.setup.as_ref()?.wait_changed()
+        });
         let parent = asking.as_ref().and_then(|_| self.sidebar.child_of.clone());
         let link = asking.as_ref().and_then(|_| self.picked_link());
         let comment = asking.as_ref().and_then(|_| self.note(cx));
@@ -709,6 +717,9 @@ impl Workbench {
             this.describe_new(path.clone(), details, window, cx);
             match created {
                 Some(repository) => {
+                    if let Some(wait) = waiting {
+                        this.keep_wait(&repository, wait, window, cx);
+                    }
                     this.start_worktree(repository, path, launch, decision, window, cx);
                 }
                 None => this.show_workspace(Some(path), window, cx),
@@ -935,6 +946,7 @@ impl Workbench {
         };
         // Without a choice the policy of the project decides, and one that asks has the question below.
         let setup = setup.or_else(|| usual(self.setup_policy(&repository)));
+        let mut agent = agent;
         self.with_hooks(
             repository.clone(),
             path.clone(),
@@ -949,12 +961,17 @@ impl Workbench {
                         this.run_hooks(&repository, path, &hooks, window, cx);
                     }
                     Ok(hooks) if hooks.trusted && setup == Some(true) => {
+                        if agent.is_some() && hooks.agent_waits_for_setup && hooks.setup.is_some() {
+                            this.sidebar.after_setup = this.setup_marker();
+                        }
                         this.run_hooks(&repository, path, &hooks, window, cx);
                     }
                     Ok(hooks) => {
                         this.show_workspace(Some(path.clone()), window, cx);
                         if !hooks.commands().is_empty() {
+                            let waits = hooks.agent_waits_for_setup && hooks.setup.is_some();
                             this.sidebar.prompt = Some(Prompt {
+                                agent: agent.take_if(|_| waits).map(Box::new),
                                 repository,
                                 path,
                                 hooks,
@@ -971,6 +988,7 @@ impl Workbench {
                 if let Some(agent) = agent {
                     this.start_agent(agent, window, cx);
                 }
+                this.sidebar.after_setup = None;
                 // What could not be done when its task folder was made.
                 if let Some(warning) = this.task_folder(&made).and_then(|f| f.warning.clone()) {
                     this.sidebar.problem = Some(warning.into());
@@ -989,19 +1007,34 @@ impl Workbench {
         flags: &str,
         script: &str,
     ) -> SpawnOptions {
+        self.marked_script_tab(repository, path, flags, script, None)
+    }
+
+    /// [`Self::script_tab`], saying in `marker` how the script ended.
+    fn marked_script_tab(
+        &self,
+        repository: &Path,
+        path: &Path,
+        flags: &str,
+        script: &str,
+        marker: Option<&Path>,
+    ) -> SpawnOptions {
         let shell = self.shell.clone().unwrap_or_else(|| {
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned());
             (shell, vec!["-l".to_owned()])
         });
         let wrapper = format!(
-            "script=$1; shift; bash {flags} -c \"$script\"; echo \"[exited with $?]\"; exec \"$@\""
+            "script=$1; marker=$2; shift 2; bash {flags} -c \"$script\"; status=$?; \
+             [ -z \"$marker\" ] || {{ printf %s \"$status\" > \"$marker.tmp\" && mv \"$marker.tmp\" \"$marker\"; }}; \
+             echo \"[exited with $status]\"; exec \"$@\""
         );
         let mut arguments: Vec<String> = environment(repository, path)
             .iter()
             .map(|(name, value)| format!("{name}={}", value.to_string_lossy()))
             .collect();
         arguments.extend(["bash".to_owned(), "-c".to_owned(), wrapper]);
-        arguments.extend(["orcxide".to_owned(), script.to_owned(), shell.0]);
+        let marker = marker.map_or_default(|m| m.to_string_lossy().into_owned());
+        arguments.extend(["orcxide".to_owned(), script.to_owned(), marker, shell.0]);
         arguments.extend(shell.1);
         SpawnOptions {
             environment: Vec::new(),
@@ -1052,6 +1085,7 @@ impl Workbench {
                 Ok(hooks) if hooks.script(step).is_some() => {
                     this.sidebar.prompt = Some(Prompt {
                         repository,
+                        agent: None,
                         path,
                         hooks,
                         purpose: Purpose::Environment(step),
@@ -1077,7 +1111,9 @@ impl Workbench {
         let run = |flags: &str, script: &str| self.script_tab(repository, &path, flags, script);
         let mut tabs = Vec::new();
         if let Some(setup) = &hooks.setup {
-            tabs.push((Some(tr("Setup").to_owned()), run("-e", setup), None));
+            let marker = self.sidebar.after_setup.as_deref();
+            let options = self.marked_script_tab(repository, &path, "-e", setup, marker);
+            tabs.push((Some(tr("Setup").to_owned()), options, None));
         }
         for tab in &hooks.tabs {
             let options = tab.command.as_ref().map_or_else(
@@ -1122,6 +1158,7 @@ impl Workbench {
         host: HostAsked,
     ) {
         self.sidebar.prompt = Some(Prompt {
+            agent: None,
             repository: key,
             path,
             hooks,
@@ -1147,12 +1184,18 @@ impl Workbench {
             hooks,
             purpose,
             host,
+            agent,
         } = prompt;
         if let Some(host) = host {
             self.answer_host_commands(host, path, hooks, run, window, cx);
             return;
         }
         if !run {
+            // There is no setup to wait for.
+            if let Some(agent) = agent {
+                self.show_workspace(Some(path.clone()), window, cx);
+                self.start_agent(*agent, window, cx);
+            }
             if matches!(purpose, Purpose::Companion { .. }) {
                 self.next_companion(window, cx);
             }
@@ -1175,7 +1218,14 @@ impl Workbench {
             }
             match purpose {
                 Purpose::Start => {
+                    if agent.is_some() {
+                        this.sidebar.after_setup = this.setup_marker();
+                    }
                     this.run_hooks(&repository, path, &hooks, window, cx);
+                    if let Some(agent) = agent {
+                        this.start_agent(*agent, window, cx);
+                        this.sidebar.after_setup = None;
+                    }
                     this.next_companion(window, cx);
                 }
                 Purpose::Companion { workspace, setup } => {
@@ -1211,6 +1261,7 @@ impl Workbench {
                 Ok(hooks) if hooks.archive.is_some() && !hooks.trusted => {
                     this.sidebar.prompt = Some(Prompt {
                         repository,
+                        agent: None,
                         path,
                         hooks,
                         purpose: Purpose::Removal(how),

@@ -194,6 +194,7 @@ mod settings;
 mod setup_choice;
 mod setup_guide;
 mod setup_prompt;
+mod setup_wait;
 mod shared_paths;
 mod shortcuts;
 mod side;

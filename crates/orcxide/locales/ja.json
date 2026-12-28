@@ -5736,5 +5736,7 @@
   "Save local setup": "ローカルセットアップを保存",
   "Runs when orcxide creates a new worktree.": "orcxide が新規ワークツリーを作成するときに実行されます。",
   "Saved the setup command.": "セットアップコマンドを保存しました。",
-  "Saved in this project's settings": "このプロジェクトの設定に保存済み"
+  "Saved in this project's settings": "このプロジェクトの設定に保存済み",
+  "Wait before agent": "Agent 開始前に待機",
+  "Wait for setup to complete before starting agent": "セットアップが完了するまで待ってから Agent を開始する"
 }

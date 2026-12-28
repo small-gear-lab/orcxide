@@ -511,7 +511,7 @@ impl Workbench {
 
     /// Type `draft` into the chat that is shown once it takes input, and leave it for the user to send.
     pub(super) fn draft_when_ready(&self, draft: String, window: &Window, cx: &Context<Self>) {
-        self.enter_when_ready(draft, String::new(), false, window, cx);
+        self.enter_when_ready(draft, String::new(), false, None, window, cx);
     }
 
     /// Enter a prompt into the agent of the tab just opened, once it takes input and has stopped drawing.
@@ -522,7 +522,19 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
-        self.enter_when_ready(prompt, agent, true, window, cx);
+        self.enter_when_ready(prompt, agent, true, None, window, cx);
+    }
+
+    /// [`Self::paste_when_ready`], of an agent that starts once the setup that writes `after` succeeded.
+    pub(super) fn paste_after(
+        &self,
+        prompt: String,
+        agent: String,
+        after: Option<PathBuf>,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        self.enter_when_ready(prompt, agent, true, after, window, cx);
     }
 
     fn enter_when_ready(
@@ -530,6 +542,7 @@ impl Workbench {
         prompt: String,
         agent: String,
         send: bool,
+        after: Option<PathBuf>,
         window: &Window,
         cx: &Context<Self>,
     ) {
@@ -541,7 +554,13 @@ impl Workbench {
         let reader = self.reader(None);
         cx.spawn_in(window, async move |this, cx| {
             let (mut screen, mut still) = (None, 0);
-            for _ in 0..LOOKS {
+            let started = match &after {
+                Some(marker) => {
+                    super::setup_wait::succeeded(marker, cx.background_executor()).await
+                }
+                None => true,
+            };
+            for _ in 0..if started { LOOKS } else { 0 } {
                 cx.background_executor().timer(LOOK).await;
                 // The terminal was closed.
                 let Ok(now) = view.read_with(cx, |view, _| view.prompting(&reader)) else {

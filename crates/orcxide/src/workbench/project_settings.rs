@@ -20,9 +20,10 @@ mod source_ai;
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
-use orcxide_core::{Project, ProjectIcon, RepositorySettings, SetupRun};
+use orcxide_core::{AgentStart, Project, ProjectIcon, RepositorySettings, SetupRun};
 
 use super::Workbench;
 use super::dialog::button;
@@ -45,6 +46,7 @@ pub(super) struct Form {
     pub(super) setup: Entity<TextareaState>,
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
+    agent_waits: bool,
     pub(super) color: Option<String>,
     pub(super) icon: Option<ProjectIcon>,
     pub(super) picker: IconPicker,
@@ -206,6 +208,7 @@ impl Workbench {
             setup,
             archive,
             setup_run: settings.setup_run,
+            agent_waits: settings.agent_start == AgentStart::WaitForSetup,
             color: settings.color,
             icon: settings.icon,
             picker,
@@ -285,6 +288,11 @@ impl Workbench {
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
+            agent_start: if form.agent_waits {
+                AgentStart::WaitForSetup
+            } else {
+                AgentStart::StartImmediately
+            },
             env,
             // They are saved as they are made, not with this form.
             sparse_presets: form_presets,
@@ -402,6 +410,18 @@ impl Workbench {
                     ))),
             )
             .children(form.map(|form| self.project_fields_of(form, project, cx)))
+    }
+
+    fn agent_waits_choice(chosen: bool, cx: &Context<Self>) -> Checkbox {
+        Checkbox::new("agent-waits")
+            .label(tr("Wait for setup to complete before starting agent"))
+            .checked(chosen)
+            .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                if let Some(form) = &mut this.project_form {
+                    form.agent_waits = *checked;
+                    cx.notify();
+                }
+            }))
     }
 
     fn setup_run_choice(chosen: SetupRun, cx: &Context<Self>) -> Div {
@@ -545,6 +565,7 @@ impl Workbench {
                 .child(titled("Setup script", "Run when a worktree is created."))
                 .child(Textarea::new(&form.setup))
                 .child(Self::setup_run_choice(form.setup_run, cx))
+                .child(Self::agent_waits_choice(form.agent_waits, cx))
                 .child(titled("Archive script", "Run before a worktree is removed."))
                 .child(Textarea::new(&form.archive))
         });

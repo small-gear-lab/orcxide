@@ -259,6 +259,7 @@ impl Workbench {
                     Ok((primary, hooks)) if hooks.archive.is_some() => {
                         // Only what runs now is asked about.
                         let hooks = Hooks {
+                            agent_waits_for_setup: false,
                             archive: hooks.archive,
                             ..Hooks::default()
                         };

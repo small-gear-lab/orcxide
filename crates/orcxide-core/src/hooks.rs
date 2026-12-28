@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{DefaultTab, RepositoryConfig};
 use crate::git::Error;
-use crate::registry::RepositorySettings;
+use crate::registry::{AgentStart, RepositorySettings};
 
 /// What applies to a worktree.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +25,9 @@ pub struct Hooks {
     pub suspend: Option<String>,
     #[serde(default)]
     pub resume: Option<String>,
+    /// An agent of the new worktree starts once `setup` has succeeded.
+    #[serde(default)]
+    pub agent_waits_for_setup: bool,
     /// The user accepted exactly these commands.
     pub trusted: bool,
 }
@@ -68,6 +71,7 @@ impl Hooks {
         if self.archive.is_none() {
             self.archive.clone_from(&settings.archive);
         }
+        self.agent_waits_for_setup |= settings.agent_start == AgentStart::WaitForSetup;
     }
 
     pub(crate) fn load(primary: &Path, worktree: &Path) -> Result<Self, Error> {
@@ -82,6 +86,7 @@ impl Hooks {
     pub fn of(own: RepositoryConfig, primary: RepositoryConfig) -> Self {
         Self {
             setup: own.setup,
+            agent_waits_for_setup: own.agent_waits_for_setup || primary.agent_waits_for_setup,
             tabs: own.tabs,
             archive: primary.archive,
             suspend: primary.suspend,

@@ -27,6 +27,8 @@ pub struct DefaultTab {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RepositoryConfig {
     pub setup: Option<String>,
+    /// `setupAgentStartupPolicy: wait-for-setup`.
+    pub agent_waits_for_setup: bool,
     pub archive: Option<String>,
     /// Stop and start again what `setup` made for a worktree.
     pub suspend: Option<String>,
@@ -120,6 +122,8 @@ impl RepositoryConfig {
             .collect();
         Ok(Self {
             include,
+            agent_waits_for_setup: root.get("setupAgentStartupPolicy").and_then(Value::as_str)
+                == Some("wait-for-setup"),
             setup: text(scripts.and_then(|s| s.get("setup"))),
             archive: text(scripts.and_then(|s| s.get("archive"))),
             suspend: text(scripts.and_then(|s| s.get("suspend"))),

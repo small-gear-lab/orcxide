@@ -5127,3 +5127,14 @@ script of the project, and the files are only read. Dismissing is kept with the 
 
 **Not as Orca:** there is no policy to ignore the scripts of `orca.yaml`, so no card for that. The named commands of a
 dev container run in the order of their names. A project on a host over SSH is not looked into.
+
+## An agent waits for the setup of its workspace (ported from Orca)
+
+Off unless the project says so, in its settings, with "Wait before agent" where a workspace is made (which the project
+keeps), or with `setupAgentStartupPolicy: wait-for-setup` in `orca.yaml`. The setup terminal writes its exit status
+into a marker beside the status files of agents; the agent's terminal waits up to two hours for it, says what Orca
+says, and leaves a shell when the setup failed. A prompt that is typed to the agent is typed after that. Both ends are
+terminals, so a closed window changes nothing.
+
+**Not as Orca:** the workspaces that the command line makes without a window, such as those of automations, start
+their agent at once.

@@ -222,6 +222,7 @@ impl Workbench {
                     }
                     Ok(hooks) => {
                         this.sidebar.prompt = Some(Prompt {
+                            agent: None,
                             repository: source,
                             path: checkout,
                             hooks,

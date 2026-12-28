@@ -5737,5 +5737,7 @@
   "Save local setup": "保存本地设置",
   "Runs when orcxide creates a new worktree.": "当 orcxide 创建新工作树时运行",
   "Saved the setup command.": "已保存设置命令",
-  "Saved in this project's settings": "已保存在此项目的设置中"
+  "Saved in this project's settings": "已保存在此项目的设置中",
+  "Wait before agent": "等待设置完成后再启动智能体",
+  "Wait for setup to complete before starting agent": "等待设置完成后再启动智能体"
 }

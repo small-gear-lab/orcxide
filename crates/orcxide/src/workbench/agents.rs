@@ -445,7 +445,11 @@ impl Workbench {
             self.trust_folder(&launch, directory.as_deref());
         }
         self.trust_hooks(&launch);
-        let (options, status) = self.launch_options(&launch, directory, cx);
+        let (mut options, status) = self.launch_options(&launch, directory, cx);
+        let after = self.sidebar.after_setup.take();
+        if let Some(marker) = &after {
+            options = super::setup_wait::gated(options, marker);
+        }
         // That the tab is such a chat is known before the chat is. Written before the client runs: it names its
         // record in this file, which must not be emptied after that.
         if over_protocol && let Some(file) = &status {
@@ -461,7 +465,7 @@ impl Workbench {
         if let Some(prompt) = &launch.prompt
             && !prompt_is_argument(launch.id, prompt)
         {
-            self.paste_when_ready(prompt.clone(), launch.name.clone(), window, cx);
+            self.paste_after(prompt.clone(), launch.name.clone(), after, window, cx);
         }
         if let Some(tab) = self.tab_mut() {
             tab.name = Some(launch.name);

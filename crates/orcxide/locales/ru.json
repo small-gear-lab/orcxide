@@ -6016,5 +6016,7 @@
   "Save local setup": "Сохранить локальную настройку",
   "Runs when orcxide creates a new worktree.": "Выполняется при создании нового рабочего дерева в orcxide.",
   "Saved the setup command.": "Команда настройки сохранена.",
-  "Saved in this project's settings": "Сохранено в настройках этого проекта"
+  "Saved in this project's settings": "Сохранено в настройках этого проекта",
+  "Wait before agent": "Дождаться завершения настройки перед запуском агента",
+  "Wait for setup to complete before starting agent": "Дождаться завершения настройки перед запуском агента"
 }

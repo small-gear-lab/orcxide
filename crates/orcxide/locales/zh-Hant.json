@@ -5737,5 +5737,7 @@
   "Save local setup": "儲存本機設定",
   "Runs when orcxide creates a new worktree.": "當 orcxide 建立新工作樹時執行。",
   "Saved the setup command.": "已儲存設定命令。",
-  "Saved in this project's settings": "已儲存於此專案的設定中"
+  "Saved in this project's settings": "已儲存於此專案的設定中",
+  "Wait before agent": "啟動代理程式前等待",
+  "Wait for setup to complete before starting agent": "等待設定完成後再啟動代理程式"
 }

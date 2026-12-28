@@ -5834,5 +5834,7 @@
   "Save local setup": "Enregistrer le setup local",
   "Runs when orcxide creates a new worktree.": "S'exécute quand orcxide crée un nouveau worktree.",
   "Saved the setup command.": "Commande de setup enregistrée.",
-  "Saved in this project's settings": "Enregistré dans les paramètres de ce projet"
+  "Saved in this project's settings": "Enregistré dans les paramètres de ce projet",
+  "Wait before agent": "Attendre la fin du setup avant de démarrer l'agent",
+  "Wait for setup to complete before starting agent": "Attendre la fin du setup avant de démarrer l'agent"
 }

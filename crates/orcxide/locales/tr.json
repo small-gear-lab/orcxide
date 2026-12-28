@@ -5763,5 +5763,7 @@
   "Save local setup": "Yerel kurulumu kaydet",
   "Runs when orcxide creates a new worktree.": "orcxide yeni bir worktree oluşturduğunda çalışır.",
   "Saved the setup command.": "Kurulum komutu kaydedildi.",
-  "Saved in this project's settings": "Bu projenin ayarlarında kayıtlı"
+  "Saved in this project's settings": "Bu projenin ayarlarında kayıtlı",
+  "Wait before agent": "Ajanı başlatmadan önce kurulumun tamamlanmasını bekle",
+  "Wait for setup to complete before starting agent": "Ajanı başlatmadan önce kurulumun tamamlanmasını bekle"
 }

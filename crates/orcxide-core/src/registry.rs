@@ -41,6 +41,15 @@ pub enum SetupRun {
     SkipByDefault,
 }
 
+/// Whether an agent of a new worktree starts beside its setup script or after it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentStart {
+    #[default]
+    StartImmediately,
+    WaitForSetup,
+}
+
 /// The settings of one repository. They stay on this computer; what a team shares is in `orca.yaml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -60,6 +69,7 @@ pub struct RepositorySettings {
     pub sparse_presets: Vec<SparsePreset>,
     /// Paths of the primary checkout that new worktrees link to, over those of `orca.yaml`.
     pub shared_paths: Vec<String>,
+    pub agent_start: AgentStart,
     /// The card that offers a setup script was dismissed.
     pub setup_prompt_dismissed: bool,
     /// Also given to them; only the names and where the values are.
@@ -138,6 +148,7 @@ impl RepositorySettings {
                 .collect(),
             sparse_presets: self.sparse_presets,
             shared_paths: tidied_paths(self.shared_paths),
+            agent_start: self.agent_start,
             setup_prompt_dismissed: self.setup_prompt_dismissed,
             secrets: tidied_secrets(self.secrets),
             agents_ask: self.agents_ask,

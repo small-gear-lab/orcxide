@@ -11,11 +11,12 @@ use std::path::{Path, PathBuf};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::*;
-use orcxide_core::{Hooks, SetupRun};
+use orcxide_core::{AgentStart, Hooks, SetupRun};
 
 use super::Workbench;
 use super::dialog::button;
 use super::sidebar::Field;
+use crate::backend::Change;
 use crate::i18n::tr;
 
 /// What would run, and whether it shall.
@@ -27,6 +28,17 @@ pub(super) struct SetupChoice {
     ask: bool,
     /// Nothing until it is chosen, when the project asks every time.
     pub(super) run: Option<bool>,
+    /// With a setup script: whether the agent starts once it has succeeded, and what the project and its `orca.yaml`
+    /// say of that.
+    wait: Option<(bool, bool)>,
+}
+
+impl SetupChoice {
+    /// What the user changed about waiting, which the project keeps.
+    pub(super) fn wait_changed(&self) -> Option<bool> {
+        self.wait
+            .and_then(|(now, before)| (now != before).then_some(now))
+    }
 }
 
 /// The title, the choice that is preset and the question, for what there is to run.
@@ -69,6 +81,10 @@ impl SetupChoice {
             words,
             ask: policy == SetupRun::Ask,
             run: usual(policy),
+            wait: hooks
+                .setup
+                .is_some()
+                .then_some((hooks.agent_waits_for_setup, hooks.agent_waits_for_setup)),
         })
     }
 }
@@ -117,6 +133,41 @@ impl Workbench {
         }
     }
 
+    fn choose_wait(&mut self, wait: bool, cx: &mut Context<Self>) {
+        let field = self.sidebar.field.as_mut();
+        if let Some(setup) = field.and_then(|f| f.work.as_mut()?.setup.as_mut())
+            && let Some((now, _)) = &mut setup.wait
+        {
+            *now = wait;
+            cx.notify();
+        }
+    }
+
+    /// Keep what was chosen about waiting with the project, before its new workspace is started.
+    pub(super) fn keep_wait(
+        &mut self,
+        repository: &Path,
+        wait: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut projects = self.sidebar.projects.iter_mut();
+        let Some(project) = projects.find(|p| p.repository.path == repository) else {
+            return;
+        };
+        project.repository.settings.agent_start = if wait {
+            AgentStart::WaitForSetup
+        } else {
+            AgentStart::StartImmediately
+        };
+        let change = Change::Configure {
+            repository: repository.to_owned(),
+            name: project.repository.name.clone(),
+            settings: Box::new(project.repository.settings.clone()),
+        };
+        self.change(change, window, cx, |_, _, _, _| {});
+    }
+
     pub(super) fn setup_section(field: &Field, cx: &Context<Self>) -> Option<Div> {
         let setup = field.work.as_ref()?.setup.as_ref()?;
         let muted = cx.theme().muted_foreground;
@@ -132,22 +183,34 @@ impl Workbench {
                     .iter()
                     .map(|command| div().text_color(muted).child(command.clone())),
             );
+        let wait = setup
+            .wait
+            .filter(|_| setup.run != Some(false))
+            .map(|(now, _)| {
+                div().debug_selector(|| "setup-wait".to_owned()).child(
+                    Checkbox::new("setup-wait")
+                        .label(tr("Wait before agent"))
+                        .checked(now)
+                        .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                            this.choose_wait(*checked, cx);
+                        })),
+                )
+            });
         if !setup.ask {
             let run = setup.run == Some(true);
-            return Some(
-                section.child(
-                    div()
-                        .debug_selector(|| "setup-run-toggle".to_owned())
-                        .child(
-                            Checkbox::new("setup-run-toggle")
-                                .label(tr(preset))
-                                .checked(run)
-                                .on_click(cx.listener(|this, checked: &bool, _, cx| {
-                                    this.choose_setup(*checked, cx);
-                                })),
-                        ),
-                ),
+            let section = section.child(
+                div()
+                    .debug_selector(|| "setup-run-toggle".to_owned())
+                    .child(
+                        Checkbox::new("setup-run-toggle")
+                            .label(tr(preset))
+                            .checked(run)
+                            .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                this.choose_setup(*checked, cx);
+                            })),
+                    ),
             );
+            return Some(section.children(wait));
         }
         let (now, later) = if title == "Default tab commands" {
             ("Run commands now", "Skip commands")
@@ -160,13 +223,16 @@ impl Workbench {
                 .on_click(cx.listener(move |this, _, _, cx| this.choose_setup(run, cx)))
         };
         Some(
-            section.child(tr(question)).child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .child(choice("setup-now", now, true))
-                    .child(choice("setup-later", later, false)),
-            ),
+            section
+                .child(tr(question))
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(choice("setup-now", now, true))
+                        .child(choice("setup-later", later, false)),
+                )
+                .children(wait),
         )
     }
 }

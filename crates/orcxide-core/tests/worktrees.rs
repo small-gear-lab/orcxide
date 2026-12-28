@@ -257,6 +257,20 @@ fn an_archive_script_runs_only_when_accepted_and_can_stop_the_removal() {
     let hooks = projects.hooks(&repository, &made.path).expect("hooks");
     assert_eq!(hooks.setup.as_deref(), Some("echo hi"));
     assert!(!hooks.trusted);
+    assert!(!hooks.agent_waits_for_setup);
+    // The `orca.yaml` of either checkout can ask an agent to wait for the setup.
+    fs::write(
+        made.path.join("orca.yaml"),
+        "setupAgentStartupPolicy: wait-for-setup\n",
+    )
+    .expect("write");
+    assert!(
+        projects
+            .hooks(&repository, &made.path)
+            .expect("hooks")
+            .agent_waits_for_setup
+    );
+    git(&made.path, &["checkout", "-q", "orca.yaml"]);
     let how = Removal::default();
     assert!(projects.remove(&repository, &made.path, how).is_err());
     assert!(made.path.exists() && !repository.join("archived").exists());
