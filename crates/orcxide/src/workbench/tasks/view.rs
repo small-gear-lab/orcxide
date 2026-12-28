@@ -36,6 +36,7 @@ struct Kept {
     whose: Whose,
     author: Option<String>,
     labels: Vec<String>,
+    jira: super::jira::Kept,
 }
 
 impl Workbench {
@@ -46,10 +47,17 @@ impl Workbench {
         let filter = &mut self.review.filter;
         (filter.kinds, filter.state, filter.whose) = (kept.kinds, kept.state, kept.whose);
         (filter.author, filter.labels) = (kept.author, kept.labels);
+        self.review.jira.kept = kept.jira;
         self.review.view_file = Some(file);
     }
 
     /// Change what the file keeps, and say when it cannot be written.
+    /// Keep how the list of Jira is narrowed.
+    pub(super) fn keep_jira(&mut self, cx: &mut Context<Self>) {
+        let jira = self.review.jira.kept.clone();
+        self.keep_view(|kept| kept.jira = jira, cx);
+    }
+
     fn keep_view(&mut self, change: impl FnOnce(&mut Kept), cx: &mut Context<Self>) -> bool {
         let Some(file) = &self.review.view_file else {
             return false;
@@ -92,8 +100,15 @@ impl Workbench {
         self.filter_tasks(|_| {}, window, cx);
     }
 
-    fn choose_tracker_preset(&mut self, preset: Preset, window: &Window, cx: &mut Context<Self>) {
+    fn choose_tracker_preset(
+        &mut self,
+        preset: Preset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.review.preset = preset;
+        // A view takes the place of what was searched for.
+        self.leave_jira_search(window, cx);
         self.tasks.tickets.clear();
         self.ask_trackers(window, cx);
         cx.notify();
@@ -242,7 +257,9 @@ impl Workbench {
 
     /// The presets of the trackers, when one of them is set up.
     pub(super) fn tracker_presets(&self, cx: &Context<Self>) -> Option<Div> {
-        let offered = !self.tasks.tickets.is_empty()
+        let jira = self.jira_listed();
+        let offered = jira
+            || !self.tasks.tickets.is_empty()
             || self.tasks.tickets_said.is_some()
             || self.review.preset != Preset::default();
         let presets = [
@@ -252,6 +269,8 @@ impl Workbench {
             ("preset-done", tr("Done"), Preset::Done),
         ];
         let chosen = self.review.preset;
+        // While Jira is searched, or shows what has a workspace, no view is chosen.
+        let elsewhere = self.jira_narrowed();
         offered.then(|| {
             div()
                 .flex()
@@ -260,12 +279,13 @@ impl Workbench {
                 .gap_1()
                 .child("Linear / Jira")
                 .children(presets.map(|(id, label, preset)| {
-                    button(id, label, preset == chosen, cx)
+                    button(id, label, preset == chosen && !elsewhere, cx)
                         .debug_selector(move || id.to_owned())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.choose_tracker_preset(preset, window, cx);
                         }))
                 }))
+                .children(jira.then(|| self.linked_button(cx)))
         })
     }
 

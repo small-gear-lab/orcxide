@@ -24,6 +24,7 @@ use crate::github::item::clean;
 use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list};
 use crate::github::trackers::{self, Ticket, Tracker};
 
+pub(super) mod jira;
 mod view;
 
 /// The list that is shown.
@@ -185,6 +186,7 @@ impl Workbench {
         if self.overlay != Some(Overlay::Tasks) {
             return;
         }
+        self.jira_field(window, cx);
         let Some(directory) = self.workspace().path.clone() else {
             self.tasks = Tasks {
                 said: Some(tr("Choose a workspace of a repository first").into()),
@@ -456,28 +458,6 @@ impl Workbench {
                     self.tasks.more.then_some(page + 1),
                 ))
         })
-    }
-
-    pub(super) fn ask_trackers(&self, window: &Window, cx: &Context<Self>) {
-        let env = self.tracker_variables();
-        let preset = self.review.preset;
-        let sources = self.settings.integrations.sources;
-        // A source that is not to be listed is asked nothing: it looks as if it had no token.
-        let shown = move |name: &str| {
-            let hidden = (!sources.linear && name == "ORCXIDE_LINEAR_API_KEY")
-                || (!sources.jira && name == "ORCXIDE_JIRA_API_TOKEN");
-            (!hidden).then(|| env(name)).flatten()
-        };
-        let asking = cx.background_spawn(async move { trackers::list(&shown, preset) });
-        cx.spawn_in(window, async move |this, cx| {
-            let (tickets, errors) = asking.await;
-            let _ = this.update(cx, |this, cx| {
-                this.tasks.tickets = tickets;
-                this.tasks.tickets_said = (!errors.is_empty()).then(|| errors.join("\n").into());
-                cx.notify();
-            });
-        })
-        .detach();
     }
 
     /// Ask where an issue can be moved to.
@@ -931,6 +911,7 @@ impl Workbench {
                 self.tracker_presets(cx)
                     .filter(|_| self.tasks.todos.is_none()),
             )
+            .children(self.jira_bar(cx).filter(|_| self.tasks.todos.is_none()))
             .child(self.new_buttons(cx))
             .children(self.review.said.clone())
             .children(self.tasks.said.clone().map(|said| {

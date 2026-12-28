@@ -216,7 +216,13 @@ impl Workbench {
     }
 
     /// Forget a comment that was sent, and ask the list how things are now.
-    fn ticket_changed(&self, key: &str, edit: &Edit, window: &mut Window, cx: &mut Context<Self>) {
+    fn ticket_changed(
+        &mut self,
+        key: &str,
+        edit: &Edit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Edit::Comment(sent) = edit
             && let Some(input) = self.review.texts.get(&Field::TicketComment(key.to_owned()))
             // What was typed since then stays.
@@ -455,6 +461,7 @@ impl Workbench {
             title: detail.title.clone(),
             url: url.clone(),
             state: detail.state.clone(),
+            category: String::new(),
         };
         heading
             .child(copy("ticket-copy-url", tr("Copy URL"), url.clone()))

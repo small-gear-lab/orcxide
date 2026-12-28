@@ -14978,3 +14978,75 @@ fn the_tabs_of_the_right_sidebar_are_dragged_and_stand_beside_the_panel(cx: &mut
     );
     assert!(ports.x > at(cx, "ports-panel").x);
 }
+
+#[gpui_kit::test]
+fn the_list_of_jira_is_searched_narrowed_and_keeps_named_filters(cx: &mut TestAppContext) {
+    const PROJECTS: &str = r#"{"values":[{"id":"10","key":"AB","name":"Alpha"}]}"#;
+    const ISSUES: &str = r#"{"issues":[{"key":"AB-1","fields":{"summary":"Fix it",
+        "status":{"name":"To Do","statusCategory":{"key":"new"}}}}]}"#;
+    let (view, cx) = workbench(cx);
+    let (url, served) =
+        crate::github::trackers::tests::answering(&[PROJECTS, ISSUES, ISSUES, ISSUES]);
+    view.update_in(cx, |this, _, _| {
+        this.review.variables = vec![
+            ("ORCXIDE_JIRA_URL".to_owned(), url.clone()),
+            ("ORCXIDE_JIRA_EMAIL".to_owned(), "a@b.example".to_owned()),
+            ("ORCXIDE_JIRA_API_TOKEN".to_owned(), "t".to_owned()),
+        ];
+    });
+    let settle = |cx: &mut VisualTestContext, shown: &dyn Fn(&Workbench) -> bool| {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if view.read_with(cx, |this, _| shown(this)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("nothing came");
+    };
+    cx.dispatch_action(super::ShowTasks);
+    settle(cx, &|this| this.tasks.tickets.len() == 1);
+    view.read_with(cx, |this, _| {
+        assert_eq!(this.review.jira.statuses, ["To Do"]);
+    });
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.tickets.clear();
+        this.search_jira("project = AB", window, cx);
+    });
+    settle(cx, &|this| this.tasks.tickets.len() == 1);
+    // What is searched for is given a name, and applied again.
+    view.update_in(cx, |this, window, cx| {
+        this.edit_saved_filter(None, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Mine");
+    view.update_in(cx, Workbench::save_filter);
+    let id = view.read_with(cx, |this, _| {
+        assert_eq!(this.review.jira.kept.saved[0].name, "Mine");
+        assert_eq!(this.review.jira.kept.saved[0].jql, "project = AB");
+        this.review.jira.kept.saved[0].id.clone()
+    });
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.tickets.clear();
+        this.apply_saved_filter(&id, window, cx);
+    });
+    settle(cx, &|this| this.tasks.tickets.len() == 1);
+    // Deleting it asks first, and keeps it until that is answered.
+    view.update_in(cx, |this, window, cx| {
+        this.ask_to_delete_filter(id.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |this, _| {
+        let asked = this.confirmation.as_ref().expect("asked");
+        assert!(asked.title.contains("Mine"), "{}", asked.title);
+        assert_eq!(this.review.jira.kept.saved.len(), 1);
+    });
+    let asked = served.join().expect("served");
+    assert!(
+        asked[1].contains("jql=assignee%20%3D%20currentUser%28%29"),
+        "{}",
+        asked[1]
+    );
+    assert!(asked[2].contains("jql=project%20%3D%20AB&"), "{}", asked[2]);
+    assert!(asked[3].contains("jql=project%20%3D%20AB&"), "{}", asked[3]);
+}

@@ -189,6 +189,18 @@ As for the other forges, a token is read from the environment (`ORCXIDE_LINEAR_A
 listed, 50 of each. The window lists them, moves them and makes a workspace; comments and titles are changed from
 the command line.
 
+## The list of the issues of Jira
+
+- As in Orca: "Assigned", "Reported", "All Open", "Done" and "Has Workspace"; a search by key, text or JQL, which
+  shows the issues that have the words when Jira refuses it as JQL; a project; "Current sprint"; the statuses of the
+  view; saved filters of the user's own; and the favourite filters of Jira.
+- The views and the search stand in the list that also holds the issues of Linear and GitHub, not on a tab of Jira.
+  What is searched for, the narrowing and the saved filters are kept in the file of the view of the tasks. Deleting a
+  saved filter asks first.
+- Orca keeps which Jira issue a workspace was made for; this does not, so "Has Workspace" takes the keys that the
+  names of the branches of the workspaces begin with.
+- The list of the projects and of the statuses are dropdown menus without a search field.
+
 ## Viewers of #105
 
 What another program can turn into pictures is shown as pictures, when the program is installed; none of it is linked

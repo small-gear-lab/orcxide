@@ -44,6 +44,8 @@ pub struct Ticket {
     pub title: String,
     pub url: String,
     pub state: String,
+    /// The key of the category of the state in Jira: `new`, `indeterminate` or `done`.
+    pub category: String,
 }
 
 impl Ticket {
@@ -131,7 +133,13 @@ pub fn ask(
     }
     let failed = |error: std::io::Error| format!("curl: {error}");
     let mut curl = Command::new("curl")
-        .args(["-q", "--silent", "--show-error", "--fail", "--globoff"])
+        .args([
+            "-q",
+            "--silent",
+            "--show-error",
+            "--fail-with-body",
+            "--globoff",
+        ])
         .args([
             "--max-time",
             "20",
@@ -150,7 +158,15 @@ pub fn ask(
     }
     let output = curl.wait_with_output().map_err(failed)?;
     if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+        let mut said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+        // Jira says in the body why it refused.
+        let body: Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
+        let reasons = body["errorMessages"].as_array().into_iter().flatten();
+        let reasons: Vec<&str> = reasons.filter_map(Value::as_str).collect();
+        if !reasons.is_empty() {
+            let _ = write!(said, ": {}", reasons.join(" "));
+        }
+        return Err(said);
     }
     if output.stdout.is_empty() {
         return Ok(Value::Null);
@@ -381,6 +397,10 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
                 title: title.to_owned(),
                 url,
                 state: state.as_str().unwrap_or_default().to_owned(),
+                category: issue["fields"]["status"]["statusCategory"]["key"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
             })
         })
         .collect())

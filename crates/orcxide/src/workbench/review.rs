@@ -68,6 +68,8 @@ pub(super) struct Review {
     pub(super) repositories: Vec<PathBuf>,
     /// Which issues of the trackers are listed.
     pub(super) preset: Preset,
+    /// How the list of the issues of Jira is narrowed.
+    pub(super) jira: super::tasks::jira::Jira,
     /// The file that keeps the chosen repositories and the default view.
     pub(super) view_file: Option<PathBuf>,
     pub(super) open: Option<Open>,
