@@ -5565,5 +5565,11 @@
   "This pull request is closed": "Этот пул-реквест закрыт",
   "This pull request is still a draft": "Этот пул-реквест ещё в черновике",
   "Update the branch before merging": "Обновите ветку перед слиянием",
-  "Your GitHub account can't merge into this repository": "Ваша учётная запись GitHub не может выполнять слияние в этот репозиторий"
+  "Your GitHub account can't merge into this repository": "Ваша учётная запись GitHub не может выполнять слияние в этот репозиторий",
+  "Viewed": "Просмотрено",
+  "Mark viewed": "Отметить просмотренным",
+  "Unmark viewed": "Снять отметку о просмотре",
+  "{} / {} files viewed": "Просмотрено файлов: {} / {}",
+  "{} / {} file viewed": "Просмотрено файлов: {} / {}",
+  "Failed to sync viewed state with GitHub.": "Не удалось синхронизировать отметки о просмотре файлов с GitHub."
 }

@@ -5391,5 +5391,11 @@
   "This pull request is closed": "Este pull request está cerrado",
   "This pull request is still a draft": "Este pull request sigue en borrador",
   "Update the branch before merging": "Actualiza la rama antes de fusionar",
-  "Your GitHub account can't merge into this repository": "Tu cuenta de GitHub no puede fusionar pull requests en este repositorio"
+  "Your GitHub account can't merge into this repository": "Tu cuenta de GitHub no puede fusionar pull requests en este repositorio",
+  "Viewed": "Visto",
+  "Mark viewed": "Marcar visto",
+  "Unmark viewed": "Desmarcar visto",
+  "{} / {} files viewed": "{} / {} archivos vistos",
+  "{} / {} file viewed": "{} / {} archivo visto",
+  "Failed to sync viewed state with GitHub.": "No se pudo sincronizar el estado visto con GitHub."
 }

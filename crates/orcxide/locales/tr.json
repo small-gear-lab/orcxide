@@ -5314,5 +5314,11 @@
   "This pull request is closed": "Bu pull request kapatıldı",
   "This pull request is still a draft": "Bu pull request hala taslak",
   "Update the branch before merging": "Merge etmeden önce branch'i güncelleyin",
-  "Your GitHub account can't merge into this repository": "GitHub hesabınız bu repository'ye merge edemez"
+  "Your GitHub account can't merge into this repository": "GitHub hesabınız bu repository'ye merge edemez",
+  "Viewed": "Görüldü",
+  "Mark viewed": "Görüldü olarak işaretle",
+  "Unmark viewed": "Görüldü işaretini kaldır",
+  "{} / {} files viewed": "{} / {} dosya görüntülendi",
+  "{} / {} file viewed": "{} / {} dosya görüntülendi",
+  "Failed to sync viewed state with GitHub.": "Görülme durumu GitHub ile eşitlenemedi."
 }

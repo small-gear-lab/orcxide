@@ -13219,6 +13219,65 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
     let _ = std::fs::remove_dir_all(&root);
 }
 
+const VIEWED_ANSWERS: &str = r#"
+"pr view 7 "*) printf '%s' '{"id":"PR_1","title":"Fix it","state":"OPEN","url":"https://github.com/o/n/pull/7"}';;
+"pr diff 7 --repo github.com/o/n") printf 'diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two\ndiff --git a/b b/b\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n-one\n+two\n';;
+*viewerViewedState*) printf '%s' '{"data":{"repository":{"viewedPullRequest":{"files":{"pageInfo":{"hasNextPage":false},"nodes":[{"path":"a","viewerViewedState":"UNVIEWED"},{"path":"b","viewerViewedState":"VIEWED"}]}}}}}';;
+*unmarkFileAsViewed*) echo boom >&2; exit 1;;
+*markFileAsViewed*) ;;
+*) echo '{}';;
+"#;
+
+#[gpui_kit::test]
+fn a_file_of_a_pull_request_is_marked_as_viewed_and_unmarked_again_when_github_refuses(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "viewed-files", VIEWED_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        this.review.open.as_mut().expect("shown").tab = review::Tab::Files;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    let marked = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let open = this.review.open.as_ref().expect("shown");
+            let marks = &open.detail.as_ref().expect("read").marks;
+            marks.values().map(|mark| mark.viewed).collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(marked(cx), [false, true]);
+
+    // It is sent without a question, as in Orca.
+    sent_at_once(&view, &root, "markFileAsViewed", cx, |cx| {
+        click_on(cx, "item-viewed-0");
+    });
+    assert!(calls(&root).contains("-f pullRequestId=PR_1 -f path=a"));
+    assert_eq!(marked(cx), [true, true]);
+
+    // What GitHub refuses is shown as it was.
+    click_on(cx, "item-viewed-1");
+    assert!(
+        calls(&root).contains("unmarkFileAsViewed"),
+        "{}",
+        calls(&root)
+    );
+    assert_eq!(marked(cx), [true, true]);
+    let said = view.read_with(cx, |this, _| this.review.said.clone());
+    assert_eq!(
+        said.as_deref(),
+        Some("Failed to sync viewed state with GitHub.")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 const FILTER_ANSWERS: &str = r#"
 "pr list "*) printf '%s' '[{"number":3,"title":"Fix","url":"https://github.com/o/n/pull/3","state":"OPEN","author":{"login":"zed"}}]';;
 "issue list "*) printf '%s' '[]';;

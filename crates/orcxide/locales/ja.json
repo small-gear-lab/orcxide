@@ -5288,5 +5288,11 @@
   "This pull request is closed": "この PR はクローズされています",
   "This pull request is still a draft": "この PR はまだ下書きです",
   "Update the branch before merging": "マージする前にブランチを更新してください",
-  "Your GitHub account can't merge into this repository": "お使いの GitHub アカウントはこのリポジトリにマージできません"
+  "Your GitHub account can't merge into this repository": "お使いの GitHub アカウントはこのリポジトリにマージできません",
+  "Viewed": "閲覧済み",
+  "Mark viewed": "閲覧済みとしてマークする",
+  "Unmark viewed": "閲覧済みのマークを外す",
+  "{} / {} files viewed": "{} / {} ファイルを閲覧済み",
+  "{} / {} file viewed": "{} / {} 個のファイルを確認済み",
+  "Failed to sync viewed state with GitHub.": "閲覧済み状態を GitHub と同期できませんでした。"
 }

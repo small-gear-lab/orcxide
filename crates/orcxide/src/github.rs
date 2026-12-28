@@ -16,6 +16,7 @@ pub mod projects;
 pub mod query;
 pub mod tickets;
 pub mod trackers;
+pub mod viewed;
 pub mod write;
 
 use std::io::Write as _;

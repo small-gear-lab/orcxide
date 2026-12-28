@@ -4,12 +4,14 @@
 //! src/renderer/src/components/github-item-dialog/.
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::text::TextView;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -25,6 +27,7 @@ use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
 use crate::github::query::Filter;
 use crate::github::trackers::Preset;
+use crate::github::viewed;
 use crate::i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -79,6 +82,8 @@ pub(super) struct Review {
     /// What was last said about writing to GitHub.
     pub(super) said: Option<SharedString>,
     pub(super) sending: bool,
+    /// The files whose mark is on its way to GitHub.
+    marking: HashSet<(Target, String)>,
     /// What the list shows; kept while the window lives.
     pub(super) filter: Filter,
     /// The field that the list is searched with, made when the list is first shown.
@@ -476,9 +481,10 @@ impl Workbench {
             return nothing(tr("No changes"), cx).into_any_element();
         };
         let names = detail.files.iter().enumerate().map(|(index, (path, _))| {
-            div()
+            let name = div()
                 .id(("item-file", index))
-                .flex_none()
+                .flex_1()
+                .min_w_0()
                 .px_2()
                 .rounded_sm()
                 .cursor_pointer()
@@ -489,7 +495,14 @@ impl Workbench {
                         open.file = index;
                         cx.notify();
                     }
-                }))
+                }));
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_2()
+                .child(name)
+                .children(self.viewed_box(open, detail, (index, path), cx))
         });
         let changes = lines.iter().enumerate().map(|(index, line)| {
             // A line that is there after the change is commented on by its number there.
@@ -531,6 +544,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_2()
+            .children(Self::viewed_count(detail, cx))
             .child(
                 div()
                     .id("item-file-list")
@@ -559,6 +573,101 @@ impl Workbench {
                     ),
             )
             .into_any_element()
+    }
+
+    /// How many of the files are marked as viewed.
+    fn viewed_count(detail: &Detail, cx: &Context<Self>) -> Option<Div> {
+        if detail.marks.is_empty() {
+            return None;
+        }
+        let seen = detail
+            .files
+            .iter()
+            .filter(|(path, _)| detail.marks.get(path).is_some_and(|mark| mark.viewed))
+            .count();
+        let said = if detail.files.len() == 1 {
+            trf("{} / {} file viewed", &[&seen.to_string(), "1"])
+        } else {
+            let all = detail.files.len().to_string();
+            trf("{} / {} files viewed", &[&seen.to_string(), &all])
+        };
+        Some(div().text_color(cx.theme().muted_foreground).child(said))
+    }
+
+    /// The tick that marks a file as viewed, for one that GitHub takes a mark of.
+    fn viewed_box(
+        &self,
+        open: &Open,
+        detail: &Detail,
+        (index, shown): (usize, &str),
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        let mark = detail.marks.get(shown)?;
+        let pending = (self.review.marking).contains(&(open.target.clone(), mark.path.clone()));
+        let (viewed, path) = (mark.viewed, shown.to_owned());
+        let tip = if viewed {
+            "Unmark viewed"
+        } else {
+            "Mark viewed"
+        };
+        let tick = Checkbox::new(("item-viewed", index))
+            .label(tr("Viewed"))
+            .checked(viewed)
+            .disabled(pending)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.mark_viewed(&path, !viewed, window, cx);
+            }));
+        Some(
+            div()
+                .id(("item-viewed-tip", index))
+                .debug_selector(move || format!("item-viewed-{index}"))
+                .flex_none()
+                .tooltip(move |window, cx| Tooltip::new(tr(tip)).build(window, cx))
+                .child(tick),
+        )
+    }
+
+    /// Show the mark at once and send it, as Orca does, taking it back when GitHub refuses.
+    fn mark_viewed(&mut self, shown: &str, viewed: bool, window: &Window, cx: &mut Context<Self>) {
+        let Some(open) = &mut self.review.open else {
+            return;
+        };
+        let Some(detail) = &mut open.detail else {
+            return;
+        };
+        let subject = detail.subject.clone();
+        let Some(mark) = detail.marks.get_mut(shown) else {
+            return;
+        };
+        let key = (open.target.clone(), mark.path.clone());
+        if !self.review.marking.insert(key.clone()) {
+            return;
+        }
+        mark.viewed = viewed;
+        let directory = open.directory.clone();
+        let gh = self.gh_at(directory);
+        let shown = shown.to_owned();
+        cx.notify();
+        let sending = cx.background_spawn({
+            let (target, path) = key.clone();
+            async move { viewed::set(&gh, &target, &subject, &path, viewed) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let sent = sending.await;
+            let _ = this.update(cx, |this, cx| {
+                this.review.marking.remove(&key);
+                if sent.is_err() {
+                    let open = this.review.open.as_mut().filter(|o| o.target == key.0);
+                    let detail = open.and_then(|open| open.detail.as_mut());
+                    if let Some(mark) = detail.and_then(|d| d.marks.get_mut(&shown)) {
+                        mark.viewed = !viewed;
+                    }
+                    this.tell(tr("Failed to sync viewed state with GitHub."), cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Where the item of a row of the list is, when it can be shown in the window.

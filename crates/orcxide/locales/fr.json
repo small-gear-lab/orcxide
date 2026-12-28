@@ -5384,5 +5384,11 @@
   "This pull request is closed": "Cette pull request est fermée",
   "This pull request is still a draft": "Cette pull request est toujours en brouillon",
   "Update the branch before merging": "Mettez à jour la branche avant de merger",
-  "Your GitHub account can't merge into this repository": "Votre compte GitHub ne peut pas merger dans ce dépôt"
+  "Your GitHub account can't merge into this repository": "Votre compte GitHub ne peut pas merger dans ce dépôt",
+  "Viewed": "Consulté",
+  "Mark viewed": "Marquer comme consulté",
+  "Unmark viewed": "Ne plus marquer comme consulté",
+  "{} / {} files viewed": "{} / {} fichiers consultés",
+  "{} / {} file viewed": "{} / {} fichier consulté",
+  "Failed to sync viewed state with GitHub.": "Échec de la synchronisation de l'état consulté avec GitHub."
 }

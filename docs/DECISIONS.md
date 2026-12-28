@@ -2324,6 +2324,16 @@ off where that is offered. A merged pull request offers to delete its workspace,
 - Not built from Orca: stacked pull requests (their map and merging through them), and the same for merge requests of
   GitLab, whose panel still has no merge button.
 
+## Marking the files of a pull request as viewed
+
+The page of a pull request has the tick "Viewed" of Orca on each changed file, and says how many are. GitHub keeps
+the marks (`markFileAsViewed`), so they are those of its website. As in Orca, the tick is shown at once, sent without
+a question, and taken back when GitHub refuses; the marks of at most three hundred files are read, and a file that
+changed since it was marked counts as not viewed. A file beyond those has no tick.
+
+Not built from that page of Orca: the tree of the files, hiding changes of white space, showing the unchanged lines
+around a change, the changes side by side and the changes of all files under each other.
+
 ## Words that are not understood
 
 A first word that is no command of orcxide, and no program that can be run, is an error with the help, as in Orca's

@@ -5289,5 +5289,11 @@
   "This pull request is closed": "此 PR 已關閉",
   "This pull request is still a draft": "這個 PR 仍然是一個草稿",
   "Update the branch before merging": "合併前更新分支",
-  "Your GitHub account can't merge into this repository": "你的 GitHub 帳戶無法合併到此存放庫"
+  "Your GitHub account can't merge into this repository": "你的 GitHub 帳戶無法合併到此存放庫",
+  "Viewed": "已檢視",
+  "Mark viewed": "標記已檢視",
+  "Unmark viewed": "取消標記已檢視",
+  "{} / {} files viewed": "已檢視 {} / {} 個檔案",
+  "{} / {} file viewed": "已檢視 {} / {} 個檔案",
+  "Failed to sync viewed state with GitHub.": "無法與 GitHub 同步已檢視狀態。"
 }

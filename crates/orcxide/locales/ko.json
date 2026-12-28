@@ -5289,5 +5289,11 @@
   "This pull request is closed": "이 PR이 닫혔습니다",
   "This pull request is still a draft": "이 PR은 아직 초안입니다.",
   "Update the branch before merging": "병합하기 전에 브랜치 업데이트",
-  "Your GitHub account can't merge into this repository": "GitHub 계정으로 이 저장소에 병합할 수 없습니다"
+  "Your GitHub account can't merge into this repository": "GitHub 계정으로 이 저장소에 병합할 수 없습니다",
+  "Viewed": "확인함",
+  "Mark viewed": "본 것으로 표시",
+  "Unmark viewed": "본 것으로 표시 해제",
+  "{} / {} files viewed": "파일 {}개 중 {}개 확인함",
+  "{} / {} file viewed": "파일 {}개 중 {}개 확인함",
+  "Failed to sync viewed state with GitHub.": "본 상태를 GitHub와 동기화하지 못했습니다."
 }

@@ -9,13 +9,14 @@
 //! and what can be given as labels, assignees and reviewers src/main/github/client/update/ (commit 9e2ada721b08).
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use orcxide_core::{DiffLine, patch_files};
 use serde_json::Value;
 
 use super::Gh;
 use super::items::Checks;
+use super::viewed::{self, Mark};
 use crate::i18n::trf;
 
 /// How many review comments on lines are asked for at once, the most GitHub gives.
@@ -168,6 +169,8 @@ pub struct Detail {
     /// The changed files, or why they are not there.
     pub files: Vec<(String, Vec<DiffLine>)>,
     pub files_problem: Option<String>,
+    /// Which of those files can be marked as viewed, and are.
+    pub marks: BTreeMap<String, Mark>,
     /// What else could not be read.
     pub problems: Vec<String>,
 }
@@ -417,6 +420,9 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
                     .collect();
             }
             Err(error) => detail.files_problem = Some(clean(&error)),
+        }
+        if !detail.files.is_empty() {
+            detail.marks = viewed::read(gh, target);
         }
     }
     detail.entries.sort_by(|a, b| a.when.cmp(&b.when));
