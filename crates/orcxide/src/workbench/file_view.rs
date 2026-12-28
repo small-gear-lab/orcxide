@@ -1273,7 +1273,17 @@ impl Workbench {
             }
             // The way out of a file that cannot be shown; not of one whose pages are on their way.
             (Content::Other(why), _) => scrolled()
-                .child(why.clone())
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .text_color(cx.theme().muted_foreground)
+                .child(
+                    div()
+                        .debug_selector(|| "cannot-show".to_owned())
+                        .px_2()
+                        .child(why.clone()),
+                )
                 .when(*why != tr("Making the pages…"), |view| {
                     view.child(Self::default_app_button(file.id, cx))
                 })

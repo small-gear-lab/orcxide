@@ -80,7 +80,12 @@ fn a_file_that_cannot_be_shown_offers_the_default_app(cx: &mut TestAppContext) {
     std::fs::write(&file, [0_u8, 1, 2, 0, 255, 254]).expect("write");
     let (view, cx) = workbench(cx);
     show(&view, &file, cx);
-    assert!(cx.debug_bounds("open-default-app").is_some());
+    // The words, and under them the button, in the middle of the view, as in Orca.
+    let said = cx.debug_bounds("cannot-show").expect("said");
+    let button = cx.debug_bounds("open-default-app").expect("offered");
+    assert!(said.bottom() <= button.top(), "{said:?} {button:?}");
+    let off = said.center().x - button.center().x;
+    assert!(off.abs() < gpui_kit::px(1.0), "{said:?} {button:?}");
     std::fs::remove_dir_all(&root).expect("remove");
 }
 

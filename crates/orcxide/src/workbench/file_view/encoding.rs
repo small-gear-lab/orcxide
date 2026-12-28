@@ -1,3 +1,7 @@
+// The words for a binary file are those of Orca (https://github.com/stablyai/orca), commit ac959917b:
+//   src/renderer/src/components/editor/panel/EditorEditFileSurface.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The encoding of the file of a tab: how it is read, the one the user picks, and what stops a save.
 
 use std::fs;
@@ -52,7 +56,7 @@ pub(super) fn read_text(path: &Path, how: How) -> Result<(String, Form), String>
             .ok_or_else(|| trf("not a text in {}", &[text_encoding::label(encoding)])),
         How::Read(reading) => text_encoding::decode(&bytes, reading).ok_or_else(|| {
             if bytes.contains(&0) {
-                tr("not a text").to_owned()
+                tr("Binary file — cannot display").to_owned()
             } else {
                 tr("not a text in UTF-8").to_owned()
             }
