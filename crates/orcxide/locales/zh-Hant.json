@@ -1014,7 +1014,6 @@
   "Show activity": "顯示活動",
   "Open in external editor": "在外部編輯器中開啟",
   "Pick a number key 1–9 with a modifier.": "請選擇搭配修飾鍵的 1–9 數字鍵。",
-  "Press a shortcut. Esc cancels.": "按下快速鍵。按 Esc 取消。",
   "Customize shortcuts visually or edit {} directly.": "在此自訂快速鍵，或直接編輯 {}。",
   "Zoom In": "放大",
   "Zoom Out": "縮小",
@@ -5097,5 +5096,6 @@
   "Back to items": "返回項目清單",
   "Previous item": "上一個項目",
   "Next item": "下一個項目",
-  "Toggle Child Workspaces": "切換子工作區"
+  "Toggle Child Workspaces": "切換子工作區",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "按下快速鍵，或雙擊修飾鍵（例如 {}）。Esc 取消。"
 }

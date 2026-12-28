@@ -1014,7 +1014,6 @@
   "Show activity": "Afficher l'activité",
   "Open in external editor": "Ouvrir dans un éditeur externe",
   "Pick a number key 1–9 with a modifier.": "Choisissez une touche numérique de 1 à 9 avec une touche de modification.",
-  "Press a shortcut. Esc cancels.": "Appuyez sur un raccourci. Échap annule.",
   "Customize shortcuts visually or edit {} directly.": "Personnalisez les raccourcis ici ou modifiez {} directement.",
   "Zoom In": "Zoom avant",
   "Zoom Out": "Zoom arrière",
@@ -5097,5 +5096,6 @@
   "Back to items": "Retour aux éléments",
   "Previous item": "Élément précédent",
   "Next item": "Élément suivant",
-  "Toggle Child Workspaces": "Afficher/masquer les espaces de travail enfants"
+  "Toggle Child Workspaces": "Afficher/masquer les espaces de travail enfants",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "Appuyez sur un raccourci, ou appuyez deux fois sur une touche modificatrice (ex. {}). Échap annule."
 }

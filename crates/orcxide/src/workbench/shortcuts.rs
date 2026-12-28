@@ -17,6 +17,7 @@ use std::collections::BTreeMap;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+use super::double_tap::Tapped;
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
 use super::{CONTEXT, bot_items, browser, diff, file_view, settings};
@@ -85,6 +86,17 @@ macro_rules! shortcuts {
                 if name == stringify!($action) {
                     use shortcut_names::$action;
                     return load(key, Box::new(<$action>::default()), $context, cx);
+                }
+            )+)+
+            None
+        }
+
+        /// The action of a name, to do it without its key.
+        pub(super) fn action_of(name: &str) -> Option<Box<dyn Action>> {
+            $($(
+                if name == stringify!($action) {
+                    use shortcut_names::$action;
+                    return Some(Box::new(<$action>::default()));
                 }
             )+)+
             None
@@ -209,6 +221,9 @@ const EDITOR_INPUT: &str = "FileView > Input";
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.
 fn strokes(name: &str, key: &str) -> Vec<Vec<String>> {
+    if Tapped::of_key(key).is_some() {
+        return vec![vec![key.to_owned()]];
+    }
     let strokes: Vec<String> = key
         .split_whitespace()
         .filter_map(|k| Keystroke::parse_with_os(k, OperatingSystem::Linux).ok())
@@ -231,6 +246,10 @@ fn strokes(name: &str, key: &str) -> Vec<Vec<String>> {
 
 /// The bindings of one key of an action.
 fn bindings(name: &str, key: &str, cx: &App) -> Vec<KeyBinding> {
+    // No keystroke does it: the window watches the modifiers.
+    if Tapped::of_key(key).is_some() {
+        return Vec::new();
+    }
     if !DIGITS.contains(&name) {
         return binding(name, key, cx).into_iter().collect();
     }
@@ -454,6 +473,18 @@ shortcuts! {
     }
 }
 
+/// The actions that `chosen` gives the modifier pressed twice to.
+pub(super) fn tapped_actions(
+    tapped: Tapped,
+    chosen: &BTreeMap<String, Keys>,
+) -> Vec<Box<dyn Action>> {
+    effective(chosen)
+        .into_iter()
+        .filter(|&(_, key)| key == tapped.key())
+        .filter_map(|(name, _)| action_of(name))
+        .collect()
+}
+
 /// The keys of every action: those of `chosen` in place of the usual ones.
 fn effective(chosen: &BTreeMap<String, Keys>) -> Vec<(&'static str, &str)> {
     SHORTCUTS
@@ -552,6 +583,14 @@ pub(super) fn yielded_to(
 
 /// Whether `key`, a single stroke, can be given to the action.
 pub(super) fn check_key(name: &str, key: &str) -> Result<(), Refused> {
+    if Tapped::of_key(key).is_some() {
+        let row = DIGITS.contains(&name);
+        return if row {
+            Err(Refused::NeedsDigit)
+        } else {
+            Ok(())
+        };
+    }
     let stroke =
         Keystroke::parse_with_os(key, OperatingSystem::Linux).map_err(|_| Refused::NotAKey)?;
     let held = stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
@@ -622,6 +661,9 @@ pub fn check_keys(chosen: &BTreeMap<String, Keys>) -> Result<(), String> {
 
 /// The keys of a binding as they are on the caps of a keyboard.
 pub(super) fn caps(name: &str, key: &str) -> Vec<String> {
+    if let Some(tapped) = Tapped::of_key(key) {
+        return vec![tapped.cap().to_owned(); 2];
+    }
     let strokes = key
         .split_whitespace()
         .filter_map(|k| Keystroke::parse_with_os(k, OperatingSystem::Linux).ok());
@@ -660,7 +702,12 @@ pub(super) fn caps(name: &str, key: &str) -> Vec<String> {
 
 /// A binding in one text, as `Ctrl+⇧+T`.
 pub(super) fn formatted(name: &str, key: &str) -> String {
-    caps(name, key).join("+")
+    let between = if Tapped::of_key(key).is_some() {
+        " "
+    } else {
+        "+"
+    };
+    caps(name, key).join(between)
 }
 
 /// The key that `action` is bound to now, as a text; empty when it has none.

@@ -1014,7 +1014,6 @@
   "Show activity": "Показать активность",
   "Open in external editor": "Открыть во внешнем редакторе",
   "Pick a number key 1–9 with a modifier.": "Выберите цифровую клавишу 1–9 с модификатором.",
-  "Press a shortcut. Esc cancels.": "Нажмите сочетание клавиш. Esc отменяет.",
   "Customize shortcuts visually or edit {} directly.": "Настройте сочетания здесь или отредактируйте {} напрямую.",
   "Zoom In": "Увеличить",
   "Zoom Out": "Уменьшить",
@@ -5097,5 +5096,6 @@
   "Back to items": "Назад к задачам",
   "Previous item": "Предыдущая задача",
   "Next item": "Следующая задача",
-  "Toggle Child Workspaces": "Показать/скрыть дочерние рабочие пространства"
+  "Toggle Child Workspaces": "Показать/скрыть дочерние рабочие пространства",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "Нажмите сочетание клавиш или дважды нажмите модификатор, например {}. Esc отменяет ввод."
 }

@@ -6620,6 +6620,48 @@ fn keys_go_through_the_workspaces_of_the_sidebar(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_modifier_pressed_twice_is_recorded_and_does_its_action(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-taps-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    std::fs::write(&user, "").expect("settings");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
+    });
+    let twice = |cx: &mut VisualTestContext| {
+        for _ in 0..2 {
+            cx.simulate_modifiers_change(gpui_kit::Modifiers::shift());
+            cx.simulate_modifiers_change(gpui_kit::Modifiers::default());
+        }
+        cx.run_until_parked();
+    };
+    cx.dispatch_action(super::ShowSettings);
+    cx.run_until_parked();
+    let found = cx.debug_bounds("section-Shortcuts").expect("section");
+    cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    let found = cx.debug_bounds("add-ShowSettings").expect("add");
+    cx.simulate_click(found.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    twice(cx);
+    let written = std::fs::read_to_string(&user).expect("read");
+    assert!(written.contains("\"doubletap-shift\""), "{written}");
+
+    // It closes the settings and opens them again, as their key does.
+    cx.dispatch_action(super::ShowSettings);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("section-Shortcuts").is_none());
+    twice(cx);
+    assert!(cx.debug_bounds("section-Shortcuts").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_shortcut_is_recorded_refused_disabled_and_reset_in_the_window(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     let root = std::env::temp_dir().join(format!("orcxide-keys-{}", std::process::id()));

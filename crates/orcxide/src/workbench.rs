@@ -113,6 +113,7 @@ mod details;
 mod dialog;
 mod dictation;
 mod diff;
+mod double_tap;
 mod draft;
 mod editing;
 mod emoji_field;

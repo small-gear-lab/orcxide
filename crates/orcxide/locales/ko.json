@@ -1014,7 +1014,6 @@
   "Show activity": "활동 표시",
   "Open in external editor": "외부 편집기에서 열기",
   "Pick a number key 1–9 with a modifier.": "보조 키와 함께 1–9 숫자 키를 선택하세요.",
-  "Press a shortcut. Esc cancels.": "단축키를 누르세요. Esc로 취소합니다.",
   "Customize shortcuts visually or edit {} directly.": "여기에서 단축키를 바꾸거나 {}을(를) 직접 편집하세요.",
   "Zoom In": "확대",
   "Zoom Out": "축소",
@@ -5097,5 +5096,6 @@
   "Back to items": "항목 목록으로",
   "Previous item": "이전 항목",
   "Next item": "다음 항목",
-  "Toggle Child Workspaces": "하위 워크스페이스 표시 전환"
+  "Toggle Child Workspaces": "하위 워크스페이스 표시 전환",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "단축키를 누르거나 보조 키를 두 번 탭하세요(예: {}). Esc 키로 취소합니다."
 }

@@ -1014,7 +1014,6 @@
   "Show activity": "Etkinliği göster",
   "Open in external editor": "Harici düzenleyicide aç",
   "Pick a number key 1–9 with a modifier.": "Bir değiştirici tuşla 1–9 arası bir sayı tuşu seçin.",
-  "Press a shortcut. Esc cancels.": "Bir kısayola basın. Esc iptal eder.",
   "Customize shortcuts visually or edit {} directly.": "Kısayolları buradan özelleştirin veya {} dosyasını doğrudan düzenleyin.",
   "Zoom In": "Yakınlaştır",
   "Zoom Out": "Uzaklaştır",
@@ -5097,5 +5096,6 @@
   "Back to items": "Öğelere dön",
   "Previous item": "Önceki öğe",
   "Next item": "Sonraki öğe",
-  "Toggle Child Workspaces": "Alt çalışma alanlarını aç/kapat"
+  "Toggle Child Workspaces": "Alt çalışma alanlarını aç/kapat",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "Bir kısayola basın veya bir değiştirici tuşa iki kez dokunun (ör. {}). Esc iptal eder."
 }

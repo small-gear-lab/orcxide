@@ -4615,3 +4615,11 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   pasted address, with the item linked. Nothing is created before the dialog is confirmed.
 - A task that was found shows the workspace that has it, else its page among the tasks. Ctrl+Enter opens the dialog
   of a new workspace for it instead. A GitLab item takes the page that orcxide has for it.
+
+## A modifier pressed twice as a shortcut (ported from Orca)
+
+- A key of the configuration may be `doubletap-shift`, `doubletap-ctrl`, `doubletap-alt` or `doubletap-super`, which
+  Settings > Shortcuts records as Orca does: two presses of the modifier alone, the second within 300 ms of letting go.
+- GPUI tells which modifiers are held rather than which key went up or down, so a tap is one modifier that comes while
+  none is held and goes again, with no other key between. The left and right keys count as one, as in Orca.
+- A row of numbered keys cannot be given to it. The first of its actions that the focused place has is done.

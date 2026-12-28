@@ -1079,7 +1079,6 @@
   "Show activity": "アクティビティを表示",
   "Open in external editor": "外部エディタで開く",
   "Pick a number key 1–9 with a modifier.": "修飾キーと 1〜9 の数字キーを選んでください。",
-  "Press a shortcut. Esc cancels.": "ショートカットを押してください。Esc でキャンセルします。",
   "Customize shortcuts visually or edit {} directly.": "ここでショートカットを変更するか、{} を直接編集してください。",
   "Zoom In": "拡大",
   "Zoom Out": "縮小",
@@ -5096,5 +5095,6 @@
   "Back to items": "項目一覧に戻る",
   "Previous item": "前の項目",
   "Next item": "次の項目",
-  "Toggle Child Workspaces": "子ワークスペースの表示を切り替え"
+  "Toggle Child Workspaces": "子ワークスペースの表示を切り替え",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "ショートカットを押すか、修飾キーを 2 回続けて押してください（例: {}）。Esc でキャンセルします。"
 }

@@ -22,6 +22,7 @@ use gpui_kit::*;
 use super::{SettingsFiles, managed};
 use crate::config::{Config, ShortcutPriority};
 use crate::i18n::{tr, trf};
+use crate::workbench::double_tap::modifier_alone;
 use crate::workbench::shortcuts::{
     self, DIGITS, Keys, Refused, SHORTCUTS, Shortcut, caps, formatted,
 };
@@ -198,7 +199,7 @@ impl Workbench {
         error.map(|(_, text)| text.as_str())
     }
 
-    fn chosen_keys(&self) -> BTreeMap<String, Keys> {
+    pub(in crate::workbench) fn chosen_keys(&self) -> BTreeMap<String, Keys> {
         let files = self.settings.files.as_ref();
         files
             .and_then(|files| Config::load_from(Some(&files.user), &files.managed).ok())
@@ -233,12 +234,8 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(Recording { name, at, .. }) = self.settings.shortcuts.recording else {
-            return false;
-        };
-        // The settings were left with the mouse.
-        if self.overlay != Some(Overlay::Settings) {
-            self.settings.shortcuts.stop();
+        // A modifier by itself is not a shortcut, but may be the first of a double tap.
+        if self.recording_for(cx).is_none() || modifier_alone(stroke) {
             return false;
         }
         if stroke.key == "escape" && !stroke.modifiers.modified() {
@@ -246,12 +243,33 @@ impl Workbench {
             cx.notify();
             return true;
         }
-        match recorded(
-            &self.chosen_keys(),
-            name,
-            at,
-            &stroke.unparse(OperatingSystem::Linux),
-        ) {
+        self.take_recorded(&stroke.unparse(OperatingSystem::Linux), window, cx);
+        true
+    }
+
+    /// The action and its key that the next press is for, while the settings show.
+    fn recording_for(&mut self, cx: &mut Context<Self>) -> Option<(&'static str, usize)> {
+        let Recording { name, at, .. } = *self.settings.shortcuts.recording.as_ref()?;
+        // The settings were left with the mouse.
+        if self.overlay != Some(Overlay::Settings) {
+            self.settings.shortcuts.stop();
+            cx.notify();
+            return None;
+        }
+        Some((name, at))
+    }
+
+    /// Give the action that is recorded `key`, or say why not.
+    pub(in crate::workbench) fn take_recorded(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((name, at)) = self.recording_for(cx) else {
+            return false;
+        };
+        match recorded(&self.chosen_keys(), name, at, key) {
             Ok(keys) => {
                 self.settings.shortcuts.recording = None;
                 self.settings.shortcuts.error = None;

@@ -17,6 +17,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::double_tap::Taps;
 use super::{CONTEXT as WINDOW, Overlay, Workbench, around};
 use crate::groups::Item;
 
@@ -72,6 +73,8 @@ pub(super) struct Switching {
     /// The tabs that were shown, the last first.
     recent: RefCell<Vec<Item>>,
     switcher: Option<Switcher>,
+    /// A modifier that is pressed twice does what it is bound to.
+    pub(super) taps: Taps,
     /// A pinned tab is closed without a question.
     pub(super) close_pinned_unasked: bool,
     /// No file has a tab that the next one takes over.
@@ -319,6 +322,7 @@ impl Workbench {
         }))
         .on_modifiers_changed(cx.listener(
             |this, event: &ModifiersChangedEvent, window, cx| {
+                this.watch_taps(event.modifiers, window, cx);
                 if !held(event.modifiers) {
                     this.choose_recent(window, cx);
                 }

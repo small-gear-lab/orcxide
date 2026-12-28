@@ -1014,7 +1014,6 @@
   "Show activity": "Aktivität anzeigen",
   "Open in external editor": "In externem Editor öffnen",
   "Pick a number key 1–9 with a modifier.": "Wählen Sie eine Zifferntaste 1–9 mit einer Zusatztaste.",
-  "Press a shortcut. Esc cancels.": "Drücken Sie eine Tastenkombination. Esc bricht ab.",
   "Customize shortcuts visually or edit {} directly.": "Passen Sie Tastenkombinationen hier an oder bearbeiten Sie {} direkt.",
   "Zoom In": "Vergrößern",
   "Zoom Out": "Verkleinern",
@@ -5097,5 +5096,6 @@
   "Back to items": "Zurück zu den Einträgen",
   "Previous item": "Vorheriger Eintrag",
   "Next item": "Nächster Eintrag",
-  "Toggle Child Workspaces": "Untergeordnete Arbeitsbereiche ein-/ausblenden"
+  "Toggle Child Workspaces": "Untergeordnete Arbeitsbereiche ein-/ausblenden",
+  "Press a shortcut, or double-tap a modifier (e.g. {}). Esc cancels.": "Ein Tastenkürzel drücken oder eine Zusatztaste zweimal antippen (z. B. {}). Esc bricht ab."
 }
