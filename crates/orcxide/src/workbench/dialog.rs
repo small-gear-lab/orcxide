@@ -278,7 +278,7 @@ impl Workbench {
             })
             .children(self.name_sources(cx))
             .children(self.folder_choice(&field.question, cx))
-            .children(field.project.as_ref().and_then(Self::project_fields))
+            .children(Self::project_fields(field, cx))
             .children(
                 field
                     .work

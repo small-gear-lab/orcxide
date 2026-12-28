@@ -13,6 +13,7 @@ use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -86,6 +87,31 @@ fn free(target: &Path) -> Result<bool, Error> {
     )))
 }
 
+/// How far a clone is, as `git` says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CloneProgress {
+    pub phase: String,
+    pub percent: u8,
+}
+
+/// Where the latest progress of a clone is left for whoever shows it.
+pub type Progress = Arc<Mutex<Option<CloneProgress>>>;
+
+/// `Receiving objects:  45% (9/20)`, also when the server says it.
+fn progress_of(line: &str) -> Option<CloneProgress> {
+    let line = line.strip_prefix("remote: ").unwrap_or(line);
+    let (phase, rest) = line.split_once(':')?;
+    let worded = |c: char| c.is_alphanumeric() || c == '_' || c.is_whitespace();
+    if phase.is_empty() || !phase.chars().all(worded) {
+        return None;
+    }
+    let (percent, _) = rest.trim_start().split_once('%')?;
+    Some(CloneProgress {
+        phase: phase.trim().to_owned(),
+        percent: percent.parse().ok().filter(|percent| *percent <= 100)?,
+    })
+}
+
 /// Clone `url` into a directory of `parent`, and say where. Setting `cancel` stops it.
 ///
 /// The clone is made beside its place and moved there when it is complete, so that one that fails leaves nothing.
@@ -100,10 +126,11 @@ pub fn clone_repository(
     name: Option<&str>,
     cancel: &AtomicBool,
 ) -> Result<PathBuf, Error> {
-    clone_repository_asking(url, parent, name, cancel, &[])
+    clone_repository_asking(url, parent, name, cancel, &[], &Progress::default())
 }
 
-/// [`clone_repository`] where someone can answer what `ssh` asks: `ask` are the variables that make it ask them.
+/// [`clone_repository`] where someone watches: `ask` are the variables that make `ssh` ask them what it asks, and
+/// `progress` is where how far the clone is can be read.
 ///
 /// # Errors
 ///
@@ -114,6 +141,7 @@ pub fn clone_repository_asking(
     name: Option<&str>,
     cancel: &AtomicBool,
     ask: &[(&str, String)],
+    progress: &Progress,
 ) -> Result<PathBuf, Error> {
     let url = url.trim();
     if url.is_empty() || url.starts_with('-') || url.chars().any(char::is_control) {
@@ -133,7 +161,7 @@ pub fn clone_repository_asking(
     let number = CLONES.fetch_add(1, Ordering::Relaxed);
     let staging = parent.join(format!(".orcxide-clone-{}-{number}", std::process::id()));
     fs::create_dir(&staging)?;
-    let done = run_clone(url, parent, &staging, cancel, ask).and_then(|()| {
+    let done = run_clone(url, parent, &staging, cancel, ask, progress).and_then(|()| {
         // Fails when something came there meanwhile, unless that is an empty directory.
         fs::rename(&staging, &target).map_err(Error::from)
     });
@@ -150,11 +178,13 @@ fn run_clone(
     into: &Path,
     cancel: &AtomicBool,
     ask: &[(&str, String)],
+    progress: &Progress,
 ) -> Result<(), Error> {
     let mut command = git::command(parent);
     command
         // `--`: the URL is never an option.
-        .args(["clone", "--quiet", "--"])
+        // `--progress`: said also where nothing is a terminal.
+        .args(["clone", "--progress", "--"])
         .arg(url)
         .arg(into)
         .stdout(Stdio::null())
@@ -175,11 +205,26 @@ fn run_clone(
         command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
     }
     let mut child = command.spawn()?;
+    let progress = Arc::clone(progress);
     let said = child.stderr.take().map(|mut errors| {
         thread::spawn(move || {
             let mut kept = Vec::new();
             let mut buffer = [0; 1024];
+            let mut line = Vec::new();
             while let Ok(read @ 1..) = errors.read(&mut buffer) {
+                for &byte in &buffer[..read] {
+                    if byte != b'\r' && byte != b'\n' {
+                        line.push(byte);
+                        continue;
+                    }
+                    if let Some(now) = progress_of(&String::from_utf8_lossy(&line))
+                        && let Ok(mut latest) = progress.lock()
+                    {
+                        *latest = Some(now);
+                    }
+                    line.clear();
+                }
+                line.truncate(SAID);
                 kept.extend_from_slice(&buffer[..read]);
                 kept.drain(..kept.len().saturating_sub(SAID));
             }

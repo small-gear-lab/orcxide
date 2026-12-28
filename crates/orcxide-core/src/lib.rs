@@ -242,7 +242,10 @@ pub use remote_url::{
     address_of as remote_address, commit_url, origin_remote, parts as remote_parts,
 };
 pub use reply::{Quoted, quoted_reply, reply_excerpt, with_reply};
-pub use repository::{clone_repository, clone_repository_asking, create_repository, folder_of_url};
+pub use repository::{
+    CloneProgress, Progress, clone_repository, clone_repository_asking, create_repository,
+    folder_of_url,
+};
 pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
 pub use search::{HITS, Hit, Query, search, search_with};
 pub use secrets::{

@@ -613,7 +613,8 @@ never written into, and a new repository gets an empty first commit, without whi
 starts with `-` is refused, and `git clone` is given `--`. Nobody can answer a question of the clone: `git` does not ask,
 and `ssh` is run with `BatchMode=yes` unless the user says how it is run (`GIT_SSH_COMMAND`, `GIT_SSH`,
 `core.sshCommand`). Closing the dialog stops the clone, with what it started. The window does both itself and then asks
-for the repository to be added, so the protocol of the daemon stays as it is. Progress of a clone is not shown.
+for the repository to be added, so the protocol of the daemon stays as it is. The phase and percent that
+`git clone --progress` says are shown with a bar, as in Orca.
 
 ## Links of the terminal and its menu (#276)
 

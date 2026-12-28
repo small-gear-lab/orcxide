@@ -2,12 +2,13 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{clone_repository_asking, create_repository};
+use orcxide_core::{Progress, clone_repository_asking, create_repository};
 
 use super::Workbench;
 use super::sidebar::{Field, expanded};
@@ -33,6 +34,8 @@ pub(super) struct NewProject {
     folder: Entity<InputState>,
     /// Set to stop a clone, or the look for the repositories under a folder.
     pub(super) stop: Arc<AtomicBool>,
+    /// How far the clone is, while there is one.
+    pub(super) progress: Progress,
     _events: [Subscription; 2],
 }
 
@@ -97,6 +100,7 @@ impl Workbench {
             parent,
             folder,
             stop: Arc::default(),
+            progress: Progress::default(),
             _events: [parent_events, folder_events],
         });
     }
@@ -194,6 +198,8 @@ impl Workbench {
         let kind = project.kind;
         project.stop = Arc::default();
         let stop = project.stop.clone();
+        project.progress = Progress::default();
+        let progress = project.progress.clone();
         field.waiting = true;
         field.error = None;
         field.completions.clear();
@@ -208,12 +214,15 @@ impl Workbench {
         let making = cx.background_spawn(async move {
             match kind {
                 Kind::Clone => {
-                    clone_repository_asking(&answer, &parent, Some(&folder), &stop, &ask)
+                    clone_repository_asking(&answer, &parent, Some(&folder), &stop, &ask, &progress)
                 }
                 _ => create_repository(&parent, &answer),
             }
             .map_err(|error| error.to_string())
         });
+        if kind == Kind::Clone {
+            Self::redraw_while_cloning(asking.clone(), cx);
+        }
         cx.spawn_in(window, async move |this, cx| {
             let made = making.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -235,6 +244,61 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Draw what `git` says while the dialog of `asking` waits for its clone.
+    fn redraw_while_cloning(asking: Entity<InputState>, cx: &Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let every = Duration::from_millis(200);
+            let mut waiting = true;
+            while waiting {
+                cx.background_executor().timer(every).await;
+                waiting = this
+                    .update(cx, |this, cx| {
+                        cx.notify();
+                        let field = this.sidebar.field.as_ref();
+                        field.is_some_and(|field| field.input == asking && field.waiting)
+                    })
+                    .unwrap_or(false);
+            }
+        })
+        .detach();
+    }
+
+    /// The phase of the clone and how far it is.
+    fn clone_progress(project: &NewProject, cx: &App) -> Option<Div> {
+        let now = project.progress.lock().ok()?.clone()?;
+        let theme = cx.theme();
+        Some(
+            div()
+                .debug_selector(|| "clone-progress".to_owned())
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(now.phase)
+                        .child(format!("{}%", now.percent)),
+                )
+                .child(
+                    div()
+                        .h_1p5()
+                        .w_full()
+                        .rounded_full()
+                        .bg(theme.secondary)
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .bg(theme.foreground)
+                                .w(relative(f32::from(now.percent) / 100.)),
+                        ),
+                ),
+        )
     }
 
     /// What the button that confirms says, and what it says while that is done.
@@ -276,7 +340,8 @@ impl Workbench {
     }
 
     /// Where a clone or a new repository goes.
-    pub(super) fn project_fields(project: &NewProject) -> Option<Div> {
+    pub(super) fn project_fields(field: &Field, cx: &App) -> Option<Div> {
+        let project = field.project.as_ref()?;
         (project.kind != Kind::Folder).then(|| {
             div()
                 .flex()
@@ -284,6 +349,12 @@ impl Workbench {
                 .gap_3()
                 .child(Input::new(&project.parent))
                 .children((project.kind == Kind::Clone).then(|| Input::new(&project.folder)))
+                .children(
+                    field
+                        .waiting
+                        .then(|| Self::clone_progress(project, cx))
+                        .flatten(),
+                )
         })
     }
 }
