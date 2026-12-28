@@ -4,6 +4,7 @@
 //   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerDragDrop.ts
 //   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerMoveDrop.ts
 //   src/renderer/src/components/right-sidebar/file-explorer/mutations/useFileExplorerImport.ts
+//   and, at commit ac959917b, useFileExplorerDragEdgeScroll.ts beside them
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What is dropped on the tree: rows of it are moved, or copied with Ctrl, and files of other programs are copied in.
@@ -37,6 +38,27 @@ pub(super) struct Drag {
     over: Option<String>,
     /// The closed folder that unfolds when the pointer stays on it.
     unfolding: Option<(String, Task<()>)>,
+    /// How far the list moves at each step while the pointer is near an edge of it, and where the pointer is.
+    edge: Option<(f32, Point<Pixels>)>,
+    /// Moving the list.
+    scrolling: Option<Task<()>>,
+}
+
+/// How near an edge of the list the pointer moves it, as in Orca.
+const EDGE_ZONE: f32 = 48.;
+/// Orca moves the list at each frame of the screen.
+const EDGE_EVERY: Duration = Duration::from_millis(16);
+
+/// How far the list moves in one step with the pointer `y` below the top of a list `height` high.
+fn edge_step(y: f32, height: f32) -> Option<f32> {
+    let step = |into: f32| (into / EDGE_ZONE).mul_add(9., 1.25);
+    if y < EDGE_ZONE {
+        Some(-step(EDGE_ZONE - y))
+    } else if y > height - EDGE_ZONE {
+        Some(step(y - (height - EDGE_ZONE)))
+    } else {
+        None
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,15 +180,20 @@ fn carry(
 /// finds nothing under it, and the drop would be lost. A move of the pointer puts that right.
 fn wake_pointer(position: Point<Pixels>, window: &Window, cx: &mut App) {
     if window.last_input_was_keyboard() {
-        window.defer(cx, move |window, cx| {
-            let moved = MouseMoveEvent {
-                position,
-                pressed_button: Some(MouseButton::Left),
-                modifiers: window.modifiers(),
-            };
-            window.dispatch_event(PlatformInput::MouseMove(moved), cx);
-        });
+        move_pointer(position, window, cx);
     }
+}
+
+/// Tell the window that the pointer, with the button held, is at `position`.
+fn move_pointer(position: Point<Pixels>, window: &Window, cx: &mut App) {
+    window.defer(cx, move |window, cx| {
+        let moved = MouseMoveEvent {
+            position,
+            pressed_button: Some(MouseButton::Left),
+            modifiers: window.modifiers(),
+        };
+        window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+    });
 }
 
 impl Workbench {
@@ -208,7 +235,58 @@ impl Workbench {
         });
     }
 
+    /// The pointer moved with something: forget the target when it left the list, and move the list near its edges.
+    fn drag_over_list(
+        &mut self,
+        list: Bounds<Pixels>,
+        pointer: Point<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !list.contains(&pointer) {
+            self.drag_left(cx);
+            return;
+        }
+        let step = edge_step(
+            f32::from(pointer.y - list.top()),
+            f32::from(list.size.height),
+        );
+        self.explorer.drag.edge = step.map(|step| (step, pointer));
+        if step.is_none() || self.explorer.drag.scrolling.is_some() {
+            return;
+        }
+        self.explorer.drag.scrolling = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(EDGE_EVERY).await;
+                let goes_on = this.update_in(cx, Self::scroll_at_edge);
+                if !goes_on.unwrap_or(false) {
+                    break;
+                }
+            }
+            let _ = this.update(cx, |this, _| this.explorer.drag.scrolling = None);
+        }));
+    }
+
+    /// One step of the list, and whether there are more to come.
+    fn scroll_at_edge(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some((step, pointer)) = self.explorer.drag.edge.filter(|_| cx.has_active_drag()) else {
+            return false;
+        };
+        let scroll = &self.explorer.scroll;
+        let offset = scroll.offset();
+        let y = (offset.y - px(step)).clamp(-scroll.max_offset().y, px(0.));
+        if y == offset.y {
+            return false;
+        }
+        scroll.set_offset(point(offset.x, y));
+        cx.notify();
+        // Another row is under the pointer now.
+        move_pointer(pointer, window, cx);
+        true
+    }
+
     fn drag_left(&mut self, cx: &mut Context<Self>) {
+        self.explorer.drag.edge = None;
         if self.explorer.drag.over.take().is_some() {
             self.explorer.drag.unfolding = None;
             cx.notify();
@@ -241,7 +319,7 @@ impl Workbench {
             )
             .on_drop(cx.listener(move |this, dragged: &DraggedFile, window, cx| {
                 let copy = window.modifiers().control;
-                this.drop_from_tree(&dragged.0, folder.clone(), copy, window, cx);
+                this.drop_from_tree(&dragged.path, folder.clone(), copy, window, cx);
             }))
             .on_drop(cx.listener(move |this, paths: &ExternalPaths, window, cx| {
                 this.drop_from_outside(paths.paths(), dropped.clone(), window, cx);
@@ -257,23 +335,19 @@ impl Workbench {
         let top = cx.has_active_drag() && self.explorer.drag.over.as_deref() == Some("");
         list.when(top, |list| list.bg(cx.theme().drop_target))
             .on_drag_move(
-                cx.listener(|this, event: &DragMoveEvent<DraggedFile>, _, cx| {
-                    if !event.bounds.contains(&event.event.position) {
-                        this.drag_left(cx);
-                    }
+                cx.listener(|this, event: &DragMoveEvent<DraggedFile>, window, cx| {
+                    this.drag_over_list(event.bounds, event.event.position, window, cx);
                 }),
             )
             .on_drag_move(
                 cx.listener(|this, event: &DragMoveEvent<ExternalPaths>, window, cx| {
                     wake_pointer(event.event.position, window, cx);
-                    if !event.bounds.contains(&event.event.position) {
-                        this.drag_left(cx);
-                    }
+                    this.drag_over_list(event.bounds, event.event.position, window, cx);
                 }),
             )
             .on_drop(cx.listener(|this, dragged: &DraggedFile, window, cx| {
                 let copy = window.modifiers().control;
-                this.drop_from_tree(&dragged.0, String::new(), copy, window, cx);
+                this.drop_from_tree(&dragged.path, String::new(), copy, window, cx);
             }))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 this.drop_from_outside(paths.paths(), String::new(), window, cx);

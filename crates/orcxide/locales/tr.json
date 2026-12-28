@@ -5393,5 +5393,6 @@
   "Copy first prompt": "İlk istemi kopyala",
   "Copy recent prompt": "Son istemi kopyala",
   "Copied as PNG": "PNG olarak kopyalandı",
-  "This picture cannot be read": "Bu görsel okunamıyor"
+  "This picture cannot be read": "Bu görsel okunamıyor",
+  "+{} more": "+{} tane daha"
 }

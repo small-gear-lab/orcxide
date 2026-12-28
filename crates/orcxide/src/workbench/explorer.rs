@@ -13,6 +13,7 @@ mod view;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
@@ -365,7 +366,29 @@ impl Workbench {
             }))
     }
 
-    fn explorer_row(&self, index: usize, row: Row, cx: &Context<Self>) -> AnyElement {
+    /// What is dragged when the row of `path` is taken hold of.
+    fn dragged(&self, path: &str, together: Option<&Rc<[PathBuf]>>) -> DraggedFile {
+        let chosen = together.filter(|_| self.explorer.chosen.paths.contains(path));
+        DraggedFile {
+            path: self.explorer.root.join(path),
+            chosen: chosen.cloned(),
+        }
+    }
+
+    /// The chosen rows, when there are several: they are dragged together.
+    fn chosen_together(&self) -> Option<Rc<[PathBuf]>> {
+        let chosen = &self.explorer.chosen.paths;
+        let paths = chosen.iter().map(|path| self.explorer.root.join(path));
+        (chosen.len() > 1).then(|| paths.collect())
+    }
+
+    fn explorer_row(
+        &self,
+        index: usize,
+        row: Row,
+        chosen_together: Option<&Rc<[PathBuf]>>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         let open = self.explorer.open.contains(&row.path);
         // In a shared row the chosen folder is marked, not the row.
@@ -384,7 +407,7 @@ impl Workbench {
         let color = mark.map(|mark| crate::look::git_color(mark, cx));
         let outside = (!self.prefs.editor.is_empty())
             .then(|| Self::outside_button(index, self.explorer.root.join(&row.path), cx));
-        let dragged = DraggedFile(self.explorer.root.join(&row.path));
+        let dragged = self.dragged(&row.path, chosen_together);
         let directory = row.directory;
         let path_of_row = row.path.clone();
         let closed = (directory && !open).then(|| row.path.clone());
@@ -416,8 +439,12 @@ impl Workbench {
                         if row.chain.is_empty() {
                             name.child(row.name)
                         } else {
-                            name.flex()
-                                .children(self.chain_names(index, &row.chain, cx))
+                            name.flex().children(self.chain_names(
+                                index,
+                                &row.chain,
+                                chosen_together,
+                                cx,
+                            ))
                         }
                     }),
             )
@@ -431,6 +458,7 @@ impl Workbench {
             }))
             // Onto a terminal, the chat, or a folder of the tree.
             .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| dragged.clone()))
+            .external_drag_payload(|dragged: &DraggedFile, _, _| dragged.outside())
             .on_click(cx.listener({
                 let path = path.clone();
                 move |this, event: &ClickEvent, window, cx| {
@@ -477,12 +505,18 @@ impl Workbench {
     }
 
     /// The names of the folders that share a row, each pressed, dragged and dropped on by itself.
-    fn chain_names(&self, index: usize, chain: &[String], cx: &Context<Self>) -> Vec<AnyElement> {
+    fn chain_names(
+        &self,
+        index: usize,
+        chain: &[String],
+        together: Option<&Rc<[PathBuf]>>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
         let names = chain.iter().enumerate().map(|(at, path)| {
             let name = path.rsplit('/').next().unwrap_or_default().to_owned();
             let chosen = self.explorer.chosen.paths.contains(path);
             let target = self.drop_target(path, cx);
-            let dragged = DraggedFile(self.explorer.root.join(path));
+            let dragged = self.dragged(path, together);
             let (clicked, menu) = (path.clone(), path.clone());
             let selector = format!("entry-{index}-{at}");
             let part = div()
@@ -553,7 +587,8 @@ impl Workbench {
     /// The rows of the tree, with the field for a name where it is being typed.
     fn explorer_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let rows = self.explorer.rows().into_iter().enumerate();
-        let rows = rows.map(|(index, row)| self.explorer_row(index, row, cx));
+        let together = self.chosen_together();
+        let rows = rows.map(|(index, row)| self.explorer_row(index, row, together.as_ref(), cx));
         let mut rows: Vec<AnyElement> = rows.collect();
         let naming = self.explorer.naming.as_ref();
         if let Some(naming) = naming {

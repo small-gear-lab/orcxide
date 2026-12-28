@@ -10,6 +10,7 @@ use orcxide_terminal::SpawnOptions;
 use super::Workbench;
 use crate::backend::Backend;
 use crate::config::FontConfig;
+use crate::terminal_view::DraggedFile;
 use crate::workbench::bind_keys;
 
 /// A trash that keeps what goes into it beside the workspace.
@@ -350,4 +351,29 @@ fn a_folder_that_is_dragged_over_unfolds(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(folder, MouseButton::Left, Modifiers::default());
     cx.run_until_parked();
     assert_eq!(places.read("workspace/folder/z").as_deref(), Some("z"));
+}
+
+#[test]
+fn the_list_moves_faster_the_nearer_the_pointer_is_to_an_edge() {
+    use super::edge_step;
+    assert_eq!(edge_step(100., 400.), None);
+    assert_eq!(edge_step(0., 400.), Some(-10.25));
+    assert_eq!(edge_step(376., 400.), Some(5.75));
+}
+
+#[test]
+fn one_file_can_be_dragged_out_and_neither_a_folder_nor_several() {
+    let root = std::env::temp_dir().join(format!("orcxide-drag-out-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("a.txt");
+    std::fs::write(&file, "a").expect("write");
+    let dragged = |path: &Path, chosen: Option<&[PathBuf]>| {
+        let chosen = chosen.map(Into::into);
+        let path = path.to_owned();
+        DraggedFile { path, chosen }.outside().is_some()
+    };
+    assert!(dragged(&file, None));
+    assert!(!dragged(&root, None));
+    assert!(!dragged(&file, Some(&[file.clone(), root.clone()])));
+    std::fs::remove_dir_all(&root).expect("remove");
 }

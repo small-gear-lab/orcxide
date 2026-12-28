@@ -7,6 +7,9 @@
 //   src/main/window/clipboard/clipboard-image-temp-file.ts
 // and, at commit 482c3f76, where files dropped for a host go:
 //   src/shared/file-import/drop-staging-ignore.ts
+// and, at commit ac959917b, what is dragged out of the explorer and what stands beside the pointer:
+//   src/renderer/src/components/right-sidebar/file-explorer/mutations/file-explorer-drag-out.ts
+//   src/renderer/src/components/right-sidebar/file-explorer/mutations/file-explorer-multi-drag-image.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What a terminal is given that is not text: files that are dropped onto it, and pictures of the clipboard.
@@ -14,6 +17,7 @@
 use std::fmt::Write as _;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
@@ -74,21 +78,62 @@ impl HostFiles {
     }
 }
 
-/// A file of the explorer while it is dragged.
+/// How many of the dragged files are named beside the pointer.
+const SHOWN: usize = 5;
+
+/// The files of the explorer while they are dragged.
 #[derive(Clone)]
-pub struct DraggedFile(pub PathBuf);
+pub struct DraggedFile {
+    /// The one that was taken hold of.
+    pub path: PathBuf,
+    /// All the chosen ones, when it is one of several.
+    pub chosen: Option<Rc<[PathBuf]>>,
+}
+
+impl DraggedFile {
+    pub fn paths(&self) -> &[PathBuf] {
+        self.chosen
+            .as_deref()
+            .unwrap_or_else(|| std::slice::from_ref(&self.path))
+    }
+
+    /// What another program is given when they are dragged out of the window: a single file, as in Orca.
+    pub fn outside(&self) -> Option<ExternalDragPayload> {
+        let one = self.paths().len() == 1 && self.path.is_file();
+        one.then(|| ExternalDragPayload::Files(FileDragPaths::new([(self.path.clone(), false)])))
+    }
+}
 
 impl Render for DraggedFile {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let name = self.0.file_name().unwrap_or(self.0.as_os_str());
+        let named = |path: &PathBuf| {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            div()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .bg(cx.theme().muted)
+                .text_color(cx.theme().foreground)
+                .child(name.to_string_lossy().into_owned())
+        };
+        let paths = self.paths();
+        let more = paths.len().saturating_sub(SHOWN);
         div()
-            .px_2()
-            .py_1()
-            .rounded_md()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(1.))
             .text_sm()
-            .bg(cx.theme().muted)
-            .text_color(cx.theme().foreground)
-            .child(name.to_string_lossy().into_owned())
+            .children(paths.iter().take(SHOWN).map(named))
+            .children((more > 0).then(|| {
+                div()
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .bg(cx.theme().muted)
+                    .text_color(cx.theme().muted_foreground)
+                    .child(trf("+{} more", &[&more.to_string()]))
+            }))
     }
 }
 

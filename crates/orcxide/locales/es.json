@@ -5471,5 +5471,6 @@
   "Copy first prompt": "Copiar primer prompt",
   "Copy recent prompt": "Copiar prompt reciente",
   "Copied as PNG": "Copiado como PNG",
-  "This picture cannot be read": "No se puede leer esta imagen"
+  "This picture cannot be read": "No se puede leer esta imagen",
+  "+{} more": "+{} más"
 }

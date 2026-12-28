@@ -5646,5 +5646,6 @@
   "Copy first prompt": "Скопировать первый запрос",
   "Copy recent prompt": "Скопировать последний запрос",
   "Copied as PNG": "Скопировано как PNG",
-  "This picture cannot be read": "Не удаётся прочитать это изображение"
+  "This picture cannot be read": "Не удаётся прочитать это изображение",
+  "+{} more": "+{} ещё"
 }

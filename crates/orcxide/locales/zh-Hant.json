@@ -5367,5 +5367,6 @@
   "Copy first prompt": "複製首次提示詞",
   "Copy recent prompt": "複製最近提示詞",
   "Copied as PNG": "已複製為 PNG",
-  "This picture cannot be read": "無法讀取此圖片"
+  "This picture cannot be read": "無法讀取此圖片",
+  "+{} more": "+{} 個"
 }

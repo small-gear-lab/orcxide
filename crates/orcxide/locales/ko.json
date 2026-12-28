@@ -5367,5 +5367,6 @@
   "Copy first prompt": "첫 프롬프트 복사",
   "Copy recent prompt": "최근 프롬프트 복사",
   "Copied as PNG": "PNG로 복사했습니다",
-  "This picture cannot be read": "이 이미지를 읽을 수 없습니다"
+  "This picture cannot be read": "이 이미지를 읽을 수 없습니다",
+  "+{} more": "+{}개 더"
 }

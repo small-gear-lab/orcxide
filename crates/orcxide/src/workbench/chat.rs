@@ -522,9 +522,7 @@ impl Workbench {
             // A file of the explorer.
             .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &DraggedFile, _, cx| {
-                this.with_chat(pane, |this| {
-                    this.attach(std::slice::from_ref(&dragged.0), cx);
-                });
+                this.with_chat(pane, |this| this.attach(dragged.paths(), cx));
             }))
             // What is shown is as wide as the setting says, in the middle.
             .child(

@@ -1261,7 +1261,7 @@ impl Render for TerminalView {
                 this.drop_files(dropped.paths(), window, cx);
             }))
             .on_drop(cx.listener(|this, dragged: &DraggedFile, window, cx| {
-                this.drop_files(std::slice::from_ref(&dragged.0), window, cx);
+                this.drop_files(dragged.paths(), window, cx);
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))

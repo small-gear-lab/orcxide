@@ -5366,5 +5366,6 @@
   "Copy first prompt": "最初のプロンプトをコピー",
   "Copy recent prompt": "最近のプロンプトをコピー",
   "Copied as PNG": "PNG としてコピーしました",
-  "This picture cannot be read": "この画像は読み込めません"
+  "This picture cannot be read": "この画像は読み込めません",
+  "+{} more": "他 {} 件"
 }

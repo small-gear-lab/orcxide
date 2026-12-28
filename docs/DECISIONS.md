@@ -861,10 +861,10 @@ here. Showing or hiding the right sidebar therefore no longer closes the chat.
 
 ## The patched Wayland platform layer (#284)
 
-`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with three changes, one in
+`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with four changes, one in
 `src/linux/wayland/client.rs`, one that hides windows (see "Keeping the window in the tray") and one that offers copied
 files to file managers (`src/linux/wayland/clipboard.rs`, #639), and `[patch.crates-io]` puts it in place of the
-release.
+release. The fourth, in `client.rs` too, offers a drag out of the window as a copy and not also as a move.
 
 A seat can have the keyboard capability and no current keyboard: in wlroots, when a virtual keyboard (that of `wtype`,
 for one) typed last and is gone. A client then gets no `wl_keyboard.keymap`, but still `enter` and `modifiers` when
@@ -2924,8 +2924,13 @@ than that of the repository (that of a to-do) can be read too.
 - `gpui-pre` does not count a file dragged in from another program as the pointer, so after a key press the drop finds
   nothing under it. The explorer sends the window a move of the pointer then. The drops onto a terminal and the chat
   have the same fault of the library and are not changed here.
-- Not built from Orca: scrolling while dragging at an edge, the picture of several dragged rows (and a terminal or
-  the chat takes only the row that was dragged), and dragging out of the window to another program.
+- As in Orca, the list moves while something is dragged within 48 points of its top or bottom, faster nearer the
+  edge; several chosen rows are dragged together, five of them named beside the pointer, and a terminal or the chat
+  takes them all.
+- As in Orca, one file (not a folder, not several) can be dragged out of the window to another program; dragged back
+  in, it is still a drag of the tree. It is offered as a copy only: a file manager that may move takes the file out of
+  the workspace. Orca's way (Chromium's `DownloadURL`) cannot take a name with a colon; here it can. X11 has no
+  drag out in `gpui-pre`.
 
 ## Editing in the diff, and conflict markers (#560)
 
