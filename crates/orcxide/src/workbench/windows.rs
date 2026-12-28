@@ -382,7 +382,12 @@ impl Workbench {
     }
 
     /// Why what is asked to move stays.
-    fn refuses_to_move(&self, moved: &Moved, to: Destination, cx: &App) -> Option<String> {
+    pub(super) fn refuses_to_move(
+        &self,
+        moved: &Moved,
+        to: Destination,
+        cx: &App,
+    ) -> Option<String> {
         // Wherever it goes: what is typed and not saved stays with its editor.
         let unsaved = match moved {
             Moved::Workspace(of) => self
@@ -751,12 +756,32 @@ impl Workbench {
         true
     }
 
+    pub(super) const fn number(&self) -> u32 {
+        self.windows.number
+    }
+
+    /// Bring the window of the number to the front.
+    pub(super) fn show_window(&self, number: u32, cx: &mut Context<Self>) {
+        let Some(other) = self.window_of(number, cx) else {
+            return;
+        };
+        cx.defer(move |cx| {
+            let _ = other
+                .window
+                .update(cx, |_, window, _| window.activate_window());
+        });
+    }
+
     /// The names of the workspaces of another window, by which it is told apart.
     fn window_name(&self, other: &Other, cx: &App) -> String {
         if other.number == MAIN {
             return tr("Main Window").to_owned();
         }
-        let held = other.workbench.read(cx);
+        self.name_of_held(other.workbench.read(cx))
+    }
+
+    /// What a window is called by what `held` shows.
+    pub(super) fn name_of_held(&self, held: &Self) -> String {
         let mut names = held
             .workspaces
             .iter()

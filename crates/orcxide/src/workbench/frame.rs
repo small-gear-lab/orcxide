@@ -73,8 +73,9 @@ pub(super) fn pill() -> Div {
 
 /// The title bar of the window, where the compositor draws none (GNOME): it moves the window, and has the buttons
 /// that close, maximize and minimize it.
-pub(super) fn title_bar(decorations: Decorations) -> Option<TitleBar> {
-    matches!(decorations, Decorations::Client { .. }).then(|| TitleBar::new().child("orcxide"))
+pub(super) fn title_bar(decorations: Decorations, named: bool) -> Option<TitleBar> {
+    matches!(decorations, Decorations::Client { .. })
+        .then(|| TitleBar::new().children(named.then_some("orcxide")))
 }
 
 impl Workbench {
@@ -91,6 +92,8 @@ impl Workbench {
             .py_1()
             .border_r_1()
             .border_color(cx.theme().sidebar_border)
+            // Also where the compositor draws the title bar, so that it is always in one place.
+            .child(Self::app_menu_button(cx))
             .child(entry(
                 "rail-sidebar",
                 IconName::PanelLeft,
@@ -769,7 +772,7 @@ mod tests {
         let client = gpui_kit::Decorations::Client {
             tiling: gpui_kit::Tiling::default(),
         };
-        assert!(super::title_bar(client).is_some());
-        assert!(super::title_bar(gpui_kit::Decorations::Server).is_none());
+        assert!(super::title_bar(client, true).is_some());
+        assert!(super::title_bar(gpui_kit::Decorations::Server, true).is_none());
     }
 }

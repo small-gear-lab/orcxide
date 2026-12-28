@@ -4592,3 +4592,7 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - Ctrl+Q quits, as Exit does in Orca's menu: it asks what a close of the window asks (files that are not saved), also
   where the close would only hide the window to the tray, and the Quit of the tray does the same. Terminals go on in
   the daemon; without one they end with the program, as they do when the window is closed.
+- The application menu of Orca (File, Edit, View, Window, Help) opens from a button at the top of the rail, in one
+  place whether orcxide or the compositor draws the title bar. Its File menu has Quit Completely, which stops every
+  terminal session before quitting and keeps their tabs from coming back, as does the tray. Not in it: reload and the
+  developer tools, the button of Orca Mobile, Report Crash, and Explore Orca, whose tour of features is not built.

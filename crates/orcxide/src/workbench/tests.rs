@@ -4088,7 +4088,7 @@ fn ctrl_q_quits_after_the_same_question_even_where_closing_hides(cx: &mut TestAp
     });
     let left = |cx: &mut VisualTestContext| {
         cx.read_entity(&view, |this, _| {
-            this.tray.leaving == super::tray_icon::Leaving::Gone
+            this.tray.leaving == super::tray_icon::Leaving::Gone { stop: false }
         })
     };
     edit(&view, &file, cx);
@@ -4112,6 +4112,32 @@ fn ctrl_q_quits_after_the_same_question_even_where_closing_hides(cx: &mut TestAp
     assert!(left(cx));
     assert_eq!(std::fs::read_to_string(&file).expect("read"), "text");
     let _ = std::fs::remove_file(&file);
+}
+
+#[gpui_kit::test]
+fn the_application_menu_opens_and_quit_completely_names_what_it_stops(cx: &mut TestAppContext) {
+    use super::tray_icon::Leaving;
+    let (view, cx) = workbench(cx);
+    let button = cx.debug_bounds("app-menu").expect("the button");
+    cx.simulate_click(button.center(), gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.dispatch_action(super::quit::QuitCompletely);
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked");
+    assert!(
+        said.starts_with("Quit Completely\nStop all terminal sessions"),
+        "{said:?}"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.read_entity(&view, |this, _| assert_eq!(this.tray.leaving, Leaving::No));
+    cx.dispatch_action(super::quit::QuitCompletely);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.tray.leaving, Leaving::Gone { stop: true });
+    });
 }
 
 /// The names of the tabs of files, with `*` on the one that is shown, `?` on a preview and `+` on unsaved ones.

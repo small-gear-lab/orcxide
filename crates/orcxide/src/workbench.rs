@@ -44,6 +44,7 @@ mod agents;
 mod annotate;
 mod announced;
 mod app_actions;
+mod app_menu;
 mod artifacts;
 mod attention;
 mod automations;
@@ -1117,7 +1118,11 @@ impl Workbench {
             floating: self.prefs.floating.saved(session),
             windows: Vec::new(),
         };
-        if let Some(whole) = self.with_the_others(mine) {
+        if let Some(mut whole) = self.with_the_others(mine) {
+            // After Quit Completely the terminals that were ended do not come back.
+            if self.tray.leaving == (tray_icon::Leaving::Gone { stop: true }) {
+                whole.forget_terminals();
+            }
             self.backend.save_layout(&whole);
         }
     }
@@ -1890,16 +1895,21 @@ impl Render for Workbench {
             .map(|root| Self::on_commands(root, cx))
             .map(|root| Self::floating_actions(root, cx))
             .map(|root| Self::on_keybound(root, cx))
-            .on_action(cx.listener(|this, _: &quit::Quit, window, cx| this.quit(window, cx)))
+            .map(|root| Self::on_quit(root, cx))
             .flex_col()
-            .children(frame::title_bar(window.window_decorations()).map(|bar| {
-                bar.on_close_window(cx.listener(|this, _, window, cx| {
-                    this.tray.leaving = tray_icon::Leaving::No;
-                    if !this.close_to_tray(window, cx) && this.may_close_window(window, cx) {
-                        window.remove_window();
-                    }
-                }))
-            }))
+            .children(
+                frame::title_bar(window.window_decorations(), !self.prefs.hidden.app_name).map(
+                    |bar| {
+                        bar.on_close_window(cx.listener(|this, _, window, cx| {
+                            this.tray.leaving = tray_icon::Leaving::No;
+                            if !this.close_to_tray(window, cx) && this.may_close_window(window, cx)
+                            {
+                                window.remove_window();
+                            }
+                        }))
+                    },
+                ),
+            )
             .child(self.body(shown, cx))
             .children(self.foot(cx))
             .children(self.pet_overlay(window, cx))

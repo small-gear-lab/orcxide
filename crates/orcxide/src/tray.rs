@@ -39,8 +39,9 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const OPEN: i32 = 1;
 const LINE: i32 = 2;
 const QUIT: i32 = 3;
+const COMPLETELY: i32 = 4;
 /// The entries as they are listed.
-const ENTRIES: [i32; 3] = [OPEN, LINE, QUIT];
+const ENTRIES: [i32; 4] = [OPEN, LINE, COMPLETELY, QUIT];
 /// The width and height of the icon.
 const SIZE: i32 = 22;
 
@@ -49,6 +50,7 @@ const SIZE: i32 = 22;
 pub enum Asked {
     Open,
     Quit,
+    QuitCompletely,
 }
 
 type Asking = async_channel::Sender<Asked>;
@@ -263,6 +265,7 @@ fn properties(id: i32) -> Properties {
         OPEN => vec![("label", Value::from(tr("Open orcxide")))],
         LINE => vec![("type", Value::from("separator"))],
         QUIT => vec![("label", Value::from(tr("Quit")))],
+        COMPLETELY => vec![("label", Value::from(tr("Quit Completely...")))],
         _ => vec![("children-display", Value::from("submenu"))],
     };
     entries
@@ -283,6 +286,7 @@ impl Menu {
         let asked = match id {
             OPEN => Asked::Open,
             QUIT => Asked::Quit,
+            COMPLETELY => Asked::QuitCompletely,
             _ => return,
         };
         let _ = self.asking.try_send(asked);
@@ -525,13 +529,14 @@ pub mod tests {
         let layout: (u32, Entry) = menu
             .call("GetLayout", &(0, -1, Vec::<&str>::new()))
             .expect("layout");
-        assert_eq!(layout.1.2.len(), 3);
-        for id in [OPEN, QUIT] {
+        assert_eq!(layout.1.2.len(), 4);
+        for id in [OPEN, COMPLETELY, QUIT] {
             let _: () = menu
                 .call("Event", &(id, "clicked", Value::from(0), 0_u32))
                 .expect("event");
         }
         assert_eq!(asked.recv_blocking(), Ok(Asked::Open));
+        assert_eq!(asked.recv_blocking(), Ok(Asked::QuitCompletely));
         assert_eq!(asked.recv_blocking(), Ok(Asked::Quit));
 
         let proxy =

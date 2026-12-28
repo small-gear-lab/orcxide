@@ -301,6 +301,8 @@ pub struct AppearanceConfig {
     pub show_automations_button: bool,
     /// The line at the foot of the window.
     pub show_status_bar: bool,
+    /// Orca's "Show Titlebar App Name".
+    pub show_titlebar_app_name: bool,
     /// Whether the left sidebar has a tint of its own.
     pub sidebar_appearance: SidebarAppearance,
     /// The color that is mixed into the background of a tinted sidebar, as `#rrggbb`.
@@ -328,6 +330,7 @@ impl Default for AppearanceConfig {
             show_tasks_button: true,
             show_automations_button: true,
             show_status_bar: true,
+            show_titlebar_app_name: true,
             sidebar_appearance: SidebarAppearance::default(),
             sidebar_tint_color: SIDEBAR_TINT.0.to_owned(),
             sidebar_tint_strength: SIDEBAR_TINT.1,

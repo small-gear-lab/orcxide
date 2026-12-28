@@ -93,7 +93,7 @@ impl Workbench {
             for pane in panes {
                 self.close_pane(pane, window, cx);
             }
-            if self.tray.leaving == super::tray_icon::Leaving::Asking {
+            if matches!(self.tray.leaving, super::tray_icon::Leaving::Asking { .. }) {
                 self.leave_program(cx);
             } else {
                 window.remove_window();

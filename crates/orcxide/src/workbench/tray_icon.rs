@@ -23,9 +23,13 @@ use crate::tray::{Art, Asked, Tray};
 pub(super) enum Leaving {
     #[default]
     No,
-    /// What would be lost is being asked about.
-    Asking,
-    Gone,
+    /// What would be lost is being asked about. `stop`: every terminal session is stopped on the way out.
+    Asking {
+        stop: bool,
+    },
+    Gone {
+        stop: bool,
+    },
 }
 
 #[derive(Default)]
@@ -93,6 +97,7 @@ impl Workbench {
                     Asked::Open => window.activate_window(),
                     // What is not saved is asked about first, as at the close of the window.
                     Asked::Quit => this.quit(window, cx),
+                    Asked::QuitCompletely => this.ask_quit_completely(window, cx),
                 });
                 if done.is_err() {
                     break;

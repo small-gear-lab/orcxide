@@ -176,6 +176,19 @@ pub struct Saved {
     pub windows: Vec<SavedWindow>,
 }
 
+impl Saved {
+    /// Leave out every terminal: its session was stopped, and it is not to come back.
+    pub fn forget_terminals(&mut self) {
+        let windows = self.windows.iter_mut().flat_map(|w| &mut w.workspaces);
+        for workspace in self.workspaces.iter_mut().chain(windows) {
+            workspace.tabs.clear();
+            workspace.current = 0;
+            workspace.groups = None;
+        }
+        self.floating = None;
+    }
+}
+
 /// A window beside the main one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedWindow {
@@ -196,6 +209,17 @@ pub struct SavedFloating {
 #[cfg(test)]
 mod tests {
     use super::Saved;
+
+    #[test]
+    fn terminals_that_were_stopped_are_left_out() {
+        let text = r#"{"workspaces":[{"path":"/a","tabs":[{"layout":{"Pane":3},"active":3,"zoomed":false}],
+            "current":0}],"active":0,"windows":[{"workspaces":[{"path":"/b","tabs":[{"layout":{"Pane":4},
+            "active":4,"zoomed":false}],"current":0}],"active":0}]}"#;
+        let mut saved: Saved = serde_json::from_str(text).expect("read");
+        saved.forget_terminals();
+        assert_eq!(saved.workspaces[0].tabs.len(), 0);
+        assert_eq!(saved.windows[0].workspaces[0].tabs.len(), 0);
+    }
 
     #[test]
     fn a_layout_from_before_the_tab_groups_is_read() {

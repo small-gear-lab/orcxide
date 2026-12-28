@@ -913,6 +913,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.show_status_bar),
     },
     Setting {
+        key: "appearance.show_titlebar_app_name",
+        section: Section::Appearance,
+        title: "Show Titlebar App Name",
+        said: "Show Orcxide in the titlebar.",
+        control: Control::Switch(|c| c.appearance.show_titlebar_app_name),
+    },
+    Setting {
         key: "appearance.sidebar_appearance",
         section: Section::Appearance,
         title: "Sidebar appearance",
