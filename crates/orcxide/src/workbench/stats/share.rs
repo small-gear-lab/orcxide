@@ -113,7 +113,7 @@ fn card(source: Source, report: &Report, range: Range, today: Date) -> String {
     };
     let summary = &report.summary;
     let mut card = Card(format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="Helvetica Neue, Arial, sans-serif"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111111"/><stop offset="0.5" stop-color="#0a0a0a"/><stop offset="1" stop-color="#0d0d1a"/></linearGradient></defs><rect width="{WIDTH}" height="{HEIGHT}" rx="16" fill="url(#g)"/>"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="Helvetica Neue, Arial, Liberation Sans, DejaVu Sans, Noto Sans, sans-serif"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111111"/><stop offset="0.5" stop-color="#0a0a0a"/><stop offset="1" stop-color="#0d0d1a"/></linearGradient></defs><rect width="{WIDTH}" height="{HEIGHT}" rx="16" fill="url(#g)"/>"##
     ));
     card.text(28., 42., 14, "#fafafa", r#"font-weight="600""#, "orcxide");
     card.text(28., 56., 10, "#777777", "", &trf("{} Usage", &[provider]));
@@ -275,6 +275,18 @@ impl Workbench {
                     share.copied = true;
                 }
                 cx.notify();
+                // "Copied" is said for two seconds, as in Orca.
+                cx.spawn(async move |this, cx| {
+                    let two = std::time::Duration::from_secs(2);
+                    cx.background_executor().timer(two).await;
+                    let _ = this.update(cx, |this, cx| {
+                        if let Some(share) = &mut this.stats.share {
+                            share.copied = false;
+                            cx.notify();
+                        }
+                    });
+                })
+                .detach();
             });
         })
         .detach();
