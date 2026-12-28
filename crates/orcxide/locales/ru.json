@@ -5987,5 +5987,15 @@
   "This link is already attached.": "Эта ссылка уже прикреплена.",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "Эта задача относится к другому репозиторию. Добавляйте задачи из репозитория этого рабочего пространства.",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "Это ревью относится к другому репозиторию. Добавляйте ревью из репозитория этого рабочего пространства.",
-  "No matching references. Try a title, number, or URL.": "Подходящих ссылок нет. Попробуйте название, номер или URL."
+  "No matching references. Try a title, number, or URL.": "Подходящих ссылок нет. Попробуйте название, номер или URL.",
+  "Worktree shared paths": "Общие пути рабочих деревьев",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "В macOS новые рабочие деревья по возможности копируют эти пути с помощью клонов APFS. В остальных случаях создаются ссылки на основную копию репозитория.",
+  "Add path": "Добавить путь",
+  "Type a path (e.g. .env or node_modules)…": "Введите путь (например, .env или node_modules)…",
+  "No matches. Keep typing to add a custom path.": "Совпадений нет. Продолжайте ввод, чтобы добавить свой путь.",
+  "added": "добавлено",
+  "No shared paths configured for this repository.": "Общие пути для этого репозитория не настроены.",
+  "Linked paths": "Связанные пути",
+  "1 path": "Путей: 1",
+  "{} paths": "Путей: {}"
 }

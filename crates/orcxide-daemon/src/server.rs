@@ -240,7 +240,7 @@ impl State {
                 name,
                 settings,
             } => self.in_background(outbox, move |projects| {
-                let done = projects.configure(&repository, &name, settings);
+                let done = projects.configure(&repository, &name, *settings);
                 changed(request, done.map(|()| repository))
             }),
             ClientMessage::CreateWorktree {

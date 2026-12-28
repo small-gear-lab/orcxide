@@ -5707,5 +5707,15 @@
   "This link is already attached.": "このリンクはすでに添付されています。",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "この Issue は別のリポジトリに属しています。このワークスペースのリポジトリの Issue を追加してください。",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "このレビューは別のリポジトリに属しています。このワークスペースのリポジトリのレビューを追加してください。",
-  "No matching references. Try a title, number, or URL.": "一致する参照がありません。タイトル、番号、または URL を試してください。"
+  "No matching references. Try a title, number, or URL.": "一致する参照がありません。タイトル、番号、または URL を試してください。",
+  "Worktree shared paths": "ワークツリー共有パス",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "macOS では、新規ワークツリーは可能な場合に APFS クローンでこれらのパスをコピーします。それ以外はメインのチェックアウトにリンクします。",
+  "Add path": "パスを追加",
+  "Type a path (e.g. .env or node_modules)…": "パスを入力 (例: .env または node_modules)…",
+  "No matches. Keep typing to add a custom path.": "一致はありません。入力を続けてカスタムパスを追加できます。",
+  "added": "追加済み",
+  "No shared paths configured for this repository.": "このリポジトリには共有パスが設定されていません。",
+  "Linked paths": "リンクされたパス",
+  "1 path": "1 件のパス",
+  "{} paths": "{} 件のパス"
 }

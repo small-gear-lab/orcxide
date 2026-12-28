@@ -228,7 +228,7 @@ fn marker(checkout: &Path) -> (Option<PathBuf>, Option<u64>) {
 
 /// What the repository names to be in its new worktrees; its links and copies are never written over what is there.
 fn carry(source: &Path, checkout: &Path) {
-    for problem in config::carry_over(source, checkout) {
+    for problem in config::carry_over(source, checkout, &[]) {
         eprintln!("orcxide: {problem}");
     }
     let Ok(said) = RepositoryConfig::load(source) else {

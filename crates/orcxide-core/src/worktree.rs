@@ -272,10 +272,10 @@ pub fn create_in(
     wanted: &NewWorktree,
     directory: &Path,
 ) -> Result<Worktree, Error> {
-    create_in_noting(repository, wanted, directory).map(|(made, _)| made)
+    create_in_noting(repository, wanted, directory, &[]).map(|(made, _)| made)
 }
 
-/// [`create_in`], with what is to be said of the base it started from.
+/// [`create_in`], with the paths the project shares with it, and what is to be said of the base it started from.
 /// # Errors
 ///
 /// As [`create`].
@@ -283,6 +283,7 @@ pub fn create_in_noting(
     repository: &Path,
     wanted: &NewWorktree,
     directory: &Path,
+    shared: &[String],
 ) -> Result<(Worktree, Option<BaseNotice>), Error> {
     let path = directory.join(named(wanted)?);
     if path.exists() {
@@ -293,7 +294,7 @@ pub fn create_in_noting(
     }
     let (branch, notice) = add(&Local, repository, wanted, &path)?;
     // The worktree is made; what could not be carried into it does not undo that.
-    for problem in crate::config::carry_over(repository, &path) {
+    for problem in crate::config::carry_over(repository, &path, shared) {
         eprintln!("orcxide: {problem}");
     }
     Ok((of_branch(&Local, repository, &branch)?, notice))
@@ -309,7 +310,7 @@ pub fn create_at(repository: &Path, wanted: &NewWorktree, path: &Path) -> Result
         return Err(Error::Invalid(format!("{} exists already", path.display())));
     }
     let (branch, _) = add(&Local, repository, wanted, path)?;
-    for problem in crate::config::carry_over(repository, path) {
+    for problem in crate::config::carry_over(repository, path, &[]) {
         eprintln!("orcxide: {problem}");
     }
     of_branch(&Local, repository, &branch)
@@ -556,7 +557,14 @@ pub struct Loss {
 ///
 /// When `git` cannot say, as for a directory that is gone.
 pub fn loss(path: &Path) -> Result<Loss, Error> {
-    loss_with(&Local, path)
+    let mut loss = loss_with(&Local, path)?;
+    // A link to the same path of another checkout loses nothing but itself: it is how a path is shared.
+    loss.ignored.retain(|entry| {
+        let entry = entry.trim_end_matches('/');
+        !std::fs::read_link(path.join(entry))
+            .is_ok_and(|target| target.ends_with(entry) && !target.starts_with(path))
+    });
+    Ok(loss)
 }
 
 /// [`loss`], asked of `git`.

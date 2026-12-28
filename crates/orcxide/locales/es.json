@@ -5812,5 +5812,15 @@
   "This link is already attached.": "Este enlace ya está adjunto.",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "Este issue pertenece a otro repositorio. Agrega issues del repositorio de este espacio de trabajo.",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "Esta revisión pertenece a otro repositorio. Agrega revisiones del repositorio de este espacio de trabajo.",
-  "No matching references. Try a title, number, or URL.": "No hay referencias coincidentes. Prueba con un título, un número o una URL."
+  "No matching references. Try a title, number, or URL.": "No hay referencias coincidentes. Prueba con un título, un número o una URL.",
+  "Worktree shared paths": "Rutas compartidas de worktree",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "En macOS, los worktrees nuevos copian estas rutas mediante clones APFS cuando es posible. De lo contrario, las enlazan al checkout principal.",
+  "Add path": "Agregar ruta",
+  "Type a path (e.g. .env or node_modules)…": "Escribe una ruta (por ejemplo, .env o node_modules)…",
+  "No matches. Keep typing to add a custom path.": "No hay coincidencias. Sigue escribiendo para agregar una ruta personalizada.",
+  "added": "agregada",
+  "No shared paths configured for this repository.": "No hay rutas compartidas configuradas para este repositorio.",
+  "Linked paths": "Rutas vinculadas",
+  "1 path": "1 ruta",
+  "{} paths": "{} rutas"
 }

@@ -58,6 +58,8 @@ pub struct RepositorySettings {
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
     pub env: BTreeMap<String, String>,
     pub sparse_presets: Vec<SparsePreset>,
+    /// Paths of the primary checkout that new worktrees link to, over those of `orca.yaml`.
+    pub shared_paths: Vec<String>,
     /// Also given to them; only the names and where the values are.
     pub secrets: Vec<ProjectSecret>,
     /// Let agents ask whether its workspaces are trusted, rather than saying so before they start.
@@ -133,6 +135,7 @@ impl RepositorySettings {
                 .filter(|(name, value)| env_name_is_valid(name) && !value.contains('\0'))
                 .collect(),
             sparse_presets: self.sparse_presets,
+            shared_paths: tidied_paths(self.shared_paths),
             secrets: tidied_secrets(self.secrets),
             agents_ask: self.agents_ask,
             color: self.color.filter(|color| {
@@ -147,6 +150,19 @@ impl RepositorySettings {
             members: tidied_members(self.members),
         }
     }
+}
+
+/// One of each path inside the project, as it is written there.
+fn tidied_paths(paths: Vec<String>) -> Vec<String> {
+    let mut seen = BTreeSet::new();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let path = path.trim().trim_start_matches('/').to_owned();
+            crate::config::inside(&path)?;
+            (!path.contains('\0') && seen.insert(path.clone())).then_some(path)
+        })
+        .collect()
 }
 
 /// One of each path, with a name, and nothing that git could take for an option.

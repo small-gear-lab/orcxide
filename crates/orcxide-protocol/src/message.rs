@@ -135,7 +135,7 @@ pub enum ClientMessage {
         request: u64,
         repository: PathBuf,
         name: String,
-        settings: RepositorySettings,
+        settings: Box<RepositorySettings>,
     },
     CreateWorktree {
         request: u64,

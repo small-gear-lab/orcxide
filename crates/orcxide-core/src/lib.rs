@@ -80,6 +80,7 @@ mod review_notes;
 mod search;
 mod secrets;
 mod sessions;
+mod shared_links;
 pub mod side_by_side;
 mod skills;
 mod source;

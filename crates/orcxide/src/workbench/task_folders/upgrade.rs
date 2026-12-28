@@ -78,7 +78,7 @@ fn ungroup(repositories: &Repositories, id: &str, failed: &mut Vec<String>) {
         let change = Change::Configure {
             repository: path,
             name: project.name,
-            settings: project.settings,
+            settings: Box::new(project.settings),
         };
         if let Err(problem) = repositories.change(change) {
             failed.push(problem);

@@ -131,7 +131,7 @@ impl RepositoryConfig {
 }
 
 /// A path that stays inside the checkout and outside of git's own files.
-fn inside(entry: &str) -> Option<PathBuf> {
+pub fn inside(entry: &str) -> Option<PathBuf> {
     let entry = entry.trim_start_matches("./").trim_end_matches('/');
     let path = Path::new(entry);
     let plain = path.components().all(|component| match component {
@@ -152,14 +152,7 @@ fn wanted(primary: &Path, worktree: &Path, entry: &str) -> Option<(PathBuf, Path
     }
     let text = relative.to_str()?;
     crate::git::run(primary, &["check-ignore", "--quiet", "--", text]).ok()?;
-    // A link that is part of the checkout must not lead the writing out of it.
-    let parent = target.parent()?;
-    let existing = parent.ancestors().find(|a| a.exists())?;
-    existing
-        .canonicalize()
-        .ok()?
-        .starts_with(worktree.canonicalize().ok()?)
-        .then_some((source, target))
+    crate::shared_links::contained(worktree, &target).then_some((source, target))
 }
 
 fn copy(source: &Path, target: &Path) -> io::Result<()> {
@@ -202,9 +195,10 @@ pub fn carried(config: &RepositoryConfig, include: Option<&str>) -> Vec<(bool, S
         .collect()
 }
 
-/// Give a new worktree the shared directories and the copies the primary checkout asks for. Returns what failed.
-pub fn carry_over(primary: &Path, worktree: &Path) -> Vec<String> {
-    let mut problems = Vec::new();
+/// Give a new worktree the paths the project shares (`own`), the shared directories and the copies the primary
+/// checkout asks for. Returns what failed.
+pub fn carry_over(primary: &Path, worktree: &Path, own: &[String]) -> Vec<String> {
+    let (mut directories, mut problems) = crate::shared_links::link(primary, worktree, own);
     let mut failed = |target: &Path, error: &dyn std::fmt::Display| {
         problems.push(format!("{}: {error}", target.display()));
     };
@@ -233,9 +227,14 @@ pub fn carry_over(primary: &Path, worktree: &Path) -> Vec<String> {
                     copy(&source, &target)
                 }
             });
-        if let Err(error) = done {
-            failed(&target, &error);
+        match done {
+            Ok(()) if link => directories.push(entry),
+            Ok(()) => {}
+            Err(error) => failed(&target, &error),
         }
+    }
+    if let Err(error) = crate::shared_links::exclude(primary, worktree, &directories) {
+        failed(worktree, &error);
     }
     problems
 }

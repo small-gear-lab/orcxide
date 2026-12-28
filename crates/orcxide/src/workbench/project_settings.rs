@@ -30,6 +30,7 @@ use super::project_env::EnvRows;
 use super::project_icon::IconPicker;
 use super::project_secrets::Secrets;
 use super::settings::Section;
+use super::shared_paths::SharedPaths;
 use super::task_folders::members::{MemberCards, listed_members};
 use crate::backend::Change;
 use crate::i18n::tr;
@@ -51,6 +52,7 @@ pub(super) struct Form {
     pub(super) env: EnvRows,
     pub(super) secrets: Secrets,
     pub(super) members: MemberCards,
+    pub(super) shared: SharedPaths,
     pub(super) agents_ask: bool,
     /// The days of the project's own cleanup rules: unchanged and inactive.
     pub(super) days: [Entity<InputState>; 2],
@@ -100,6 +102,8 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
     let secrets = settings.secrets.iter().map(|s| s.name.as_str());
     let secrets: Vec<&str> = secrets.collect();
     let secrets = (!secrets.is_empty()).then(|| secrets.join(", "));
+    let shared = &settings.shared_paths;
+    let shared = (!shared.is_empty()).then(|| shared.join(", "));
     let members = settings.members.iter().map(|m| m.name.as_str());
     let members: Vec<&str> = members.collect();
     let members = (!members.is_empty()).then(|| members.join(", "));
@@ -114,6 +118,7 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
         ("When to run", run.map(|r| tr(r.1).to_owned())),
         ("Environment variables", env),
         ("Sparse checkout presets", presets),
+        ("Worktree shared paths", shared),
         ("Secrets", secrets),
         ("Repositories & folders", members),
         (
@@ -190,6 +195,7 @@ impl Workbench {
         let picker = IconPicker::new(settings.icon.as_ref(), window, cx);
         let recipes = self.recipe_fields(Some(&repository), window, cx);
         self.keep_recipe_fields(recipes);
+        let shared = SharedPaths::new(&repository, window, cx);
         let edited = repository.clone();
         self.project_form = Some(Form {
             repository,
@@ -207,6 +213,7 @@ impl Workbench {
             env,
             secrets: Secrets::default(),
             members: MemberCards::default(),
+            shared,
             agents_ask: settings.agents_ask,
             days,
             _days: entered,
@@ -250,6 +257,7 @@ impl Workbench {
         let listed = self.listed(&form.repository);
         let form_presets = listed.map_or_default(|p| p.repository.settings.sparse_presets.clone());
         let secrets = listed.map_or_default(|p| p.repository.settings.secrets.clone());
+        let shared_paths = listed.map_or_default(|p| p.repository.settings.shared_paths.clone());
         let group = listed.and_then(|p| p.repository.settings.group.clone());
         let outside = listed.map_or_default(|p| p.repository.settings.outside.clone());
         let members = listed.map_or_default(|p| {
@@ -279,6 +287,7 @@ impl Workbench {
             // They are saved as they are made, not with this form.
             sparse_presets: form_presets,
             secrets,
+            shared_paths,
             agents_ask: form.agents_ask,
             icon: form.icon,
             color: form.color,
@@ -291,7 +300,7 @@ impl Workbench {
         let change = Change::Configure {
             repository: form.repository,
             name: text(&form.name),
-            settings,
+            settings: Box::new(settings),
         };
         self.change(change, window, cx, |_, _, _, _| {});
     }
@@ -548,6 +557,7 @@ impl Workbench {
             .child(self.appearance_choices(form, &project.repository.name, cx))
             .child(self.members_section(&form.members, project, cx))
             .children(worktrees)
+            .children(git.then(|| Self::shared_section(&form.shared, project, cx)))
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))
             .child(Self::secrets_section(&form.secrets, project, cx))

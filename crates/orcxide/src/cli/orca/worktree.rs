@@ -1074,7 +1074,7 @@ mod tests {
             .change(Change::Configure {
                 repository: web.clone(),
                 name: "web".to_owned(),
-                settings,
+                settings: Box::new(settings),
             })
             .expect("configured");
         let wanted = NewWorktree {

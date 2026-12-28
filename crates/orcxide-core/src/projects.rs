@@ -340,18 +340,19 @@ impl Projects {
         let mut wanted = wanted.clone();
         wanted.start = wanted.start.or(settings.base);
         let shared = wanted.directory.clone();
+        let links = settings.shared_paths;
         let made = match (settings.location, shared) {
             (Some(location), _) => {
-                worktree::create_in_noting(repository, &wanted, &repository.join(location))
+                worktree::create_in_noting(repository, &wanted, &repository.join(location), &links)
             }
             // A directory of the repository itself; an absolute one is shared by all of them.
             (None, Some(directory)) if directory.is_relative() => {
-                worktree::create_in_noting(repository, &wanted, &repository.join(directory))
+                worktree::create_in_noting(repository, &wanted, &repository.join(directory), &links)
             }
             (None, directory) => {
                 let root = directory.as_deref().unwrap_or(&self.root);
                 let name = repository.file_name().unwrap_or_default();
-                worktree::create_in_noting(repository, &wanted, &root.join(name))
+                worktree::create_in_noting(repository, &wanted, &root.join(name), &links)
             }
         }?;
         // A workspace that was there before may have had children, which are not this one's.
@@ -523,6 +524,10 @@ impl Projects {
             self.remove_beside(folder, path, how)?;
         }
         let removed = worktree::remove(repository, path, how)?;
+        // The rules for links that only this worktree had.
+        if let Err(error) = crate::shared_links::drop_unused(repository) {
+            eprintln!("orcxide: {error}");
+        }
         if let Some(folder) = folder {
             remove::finish(folder);
             self.registry().set_task_folder(path, None)?;

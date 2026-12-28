@@ -457,7 +457,7 @@ fn import_each(
                     let change = Change::Configure {
                         repository: added.clone(),
                         name: project.name,
-                        settings: project.settings,
+                        settings: Box::new(project.settings),
                     };
                     if let Err(problem) = repositories.change(change) {
                         imported.failed.push(problem);
@@ -535,7 +535,7 @@ pub(super) fn import_project(
         } else {
             name.to_owned()
         },
-        settings: project.settings,
+        settings: Box::new(project.settings),
     };
     match repositories.change(change) {
         Ok(_) => imported.first = Some(anchor),

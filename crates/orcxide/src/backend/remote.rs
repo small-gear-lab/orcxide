@@ -44,6 +44,7 @@ enum Wanted {
     Parent(PathBuf, PathBuf),
     Group(PathBuf, ProjectGroup),
     Members(PathBuf),
+    SharedPaths(PathBuf, Vec<String>),
 }
 
 impl Wanted {
@@ -65,7 +66,9 @@ impl Wanted {
                 let group = group.map(|group| Self::Group(repository.clone(), group));
                 let members =
                     (!settings.members.is_empty()).then(|| Self::Members(repository.clone()));
-                group.into_iter().chain(members).collect()
+                let shared = (!settings.shared_paths.is_empty())
+                    .then(|| Self::SharedPaths(repository.clone(), settings.shared_paths.clone()));
+                group.into_iter().chain(members).chain(shared).collect()
             }
             _ => Vec::new(),
         }
@@ -80,6 +83,10 @@ impl Wanted {
             Self::Group(repository, group) => projects.iter().any(|project| {
                 project.repository.path == *repository
                     && project.repository.settings.group.as_ref() == Some(group)
+            }),
+            Self::SharedPaths(repository, paths) => projects.iter().any(|project| {
+                project.repository.path == *repository
+                    && project.repository.settings.shared_paths == *paths
             }),
             Self::Members(repository) => projects.iter().any(|project| {
                 project.repository.path == *repository

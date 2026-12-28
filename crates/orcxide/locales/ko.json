@@ -5708,5 +5708,15 @@
   "This link is already attached.": "이 링크는 이미 첨부되어 있습니다.",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "이 이슈는 다른 저장소에 속합니다. 이 워크스페이스의 저장소에서 이슈를 추가하세요.",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "이 리뷰는 다른 저장소에 속합니다. 이 워크스페이스의 저장소에서 리뷰를 추가하세요.",
-  "No matching references. Try a title, number, or URL.": "일치하는 참조가 없습니다. 제목, 번호 또는 URL을 입력해 보세요."
+  "No matching references. Try a title, number, or URL.": "일치하는 참조가 없습니다. 제목, 번호 또는 URL을 입력해 보세요.",
+  "Worktree shared paths": "워크트리 공유 경로",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "macOS의 새 워크트리는 가능한 경우 APFS 복제로 이 경로들을 복사합니다. 그 외에는 기본 체크아웃에 연결합니다.",
+  "Add path": "경로 추가",
+  "Type a path (e.g. .env or node_modules)…": "경로를 입력하세요(예: .env 또는 node_modules)…",
+  "No matches. Keep typing to add a custom path.": "일치하는 항목이 없습니다. 사용자 지정 경로를 추가하려면 계속 입력하세요.",
+  "added": "추가됨",
+  "No shared paths configured for this repository.": "이 저장소에 구성된 공유 경로가 없습니다.",
+  "Linked paths": "연결된 경로",
+  "1 path": "경로 1개",
+  "{} paths": "경로 {}개"
 }

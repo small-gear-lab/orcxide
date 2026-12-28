@@ -5734,5 +5734,15 @@
   "This link is already attached.": "Bu bağlantı zaten eklenmiş.",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "Bu sorun başka bir repo'ya ait. Bu çalışma alanının repo'sundaki sorunları ekleyin.",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "Bu inceleme başka bir repo'ya ait. Bu çalışma alanının repo'sundaki incelemeleri ekleyin.",
-  "No matching references. Try a title, number, or URL.": "Eşleşen referans yok. Başlık, numara veya URL deneyin."
+  "No matching references. Try a title, number, or URL.": "Eşleşen referans yok. Başlık, numara veya URL deneyin.",
+  "Worktree shared paths": "Worktree Paylaşılan Yolları",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "macOS'ta yeni worktree'ler, mümkünse bu yolları APFS klonlarıyla kopyalar. Aksi halde birincil checkout'a bağlar.",
+  "Add path": "Yol Ekle",
+  "Type a path (e.g. .env or node_modules)…": "Bir yol yazın (ör. .env veya node_modules)…",
+  "No matches. Keep typing to add a custom path.": "Eşleşme yok. Özel bir yol eklemek için yazmaya devam edin.",
+  "added": "eklendi",
+  "No shared paths configured for this repository.": "Bu repository için paylaşılan yol yapılandırılmamış.",
+  "Linked paths": "Bağlı yollar",
+  "1 path": "1 yol",
+  "{} paths": "{} yol"
 }

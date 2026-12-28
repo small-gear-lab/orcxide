@@ -21,6 +21,7 @@ mod nesting;
 mod passwords;
 mod pdf_forms;
 mod profiles;
+mod shared_paths;
 mod sidebar;
 mod source_ai;
 mod tabs;
@@ -1403,7 +1404,7 @@ fn worktrees_made_outside_are_spoken_of_and_shown_on_demand(cx: &mut TestAppCont
             let change = crate::backend::Change::Configure {
                 repository: repository.clone(),
                 name: "repo".to_owned(),
-                settings,
+                settings: Box::new(settings),
             };
             workbench.change(change, window, cx, |_, _, _, _| {});
         });

@@ -225,7 +225,7 @@ impl Workbench {
         let change = Change::Configure {
             repository: project.repository.path.clone(),
             name: project.repository.name.clone(),
-            settings,
+            settings: Box::new(settings),
         };
         self.change(change, window, cx, |_, _, _, _| {});
     }

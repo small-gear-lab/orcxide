@@ -818,3 +818,63 @@ fn the_local_base_is_brought_up_only_without_work_of_its_own() {
     make("apart", true);
     assert_eq!(at("main"), old);
 }
+
+#[test]
+fn the_shared_paths_of_a_project_are_linked_kept_out_of_commits_and_go_with_the_worktree() {
+    let scratch = Scratch::new("shared");
+    let repository = scratch.repository();
+    fs::write(repository.join(".gitignore"), "deps/\n.env\n").expect("write");
+    git(&repository, &["add", ".gitignore"]);
+    git(
+        &repository,
+        &["commit", "-q", "-m", "ignore", "--no-verify"],
+    );
+    fs::create_dir(repository.join("deps")).expect("directory");
+    fs::write(repository.join("deps/lib"), "lib").expect("write");
+    fs::write(repository.join(".env"), "A=1").expect("write");
+    let projects = Projects::open(Places {
+        registry: scratch.0.join("data/registry.json"),
+        worktrees: scratch.root(),
+    })
+    .expect("open");
+    let listed = projects.add(&repository).expect("add");
+    let settings = RepositorySettings {
+        shared_paths: ["/deps", ".env", "missing", "../outside", "deps"]
+            .map(str::to_owned)
+            .into(),
+        ..RepositorySettings::default()
+    };
+    projects
+        .configure(&listed.path, "", settings)
+        .expect("configure");
+    let kept = projects.list().remove(0).repository.settings.shared_paths;
+    assert_eq!(kept, ["deps", ".env", "missing"]);
+
+    let made = projects
+        .create(&listed.path, &named("work"))
+        .expect("create");
+    let link = |name: &str| fs::read_link(made.path.join(name)).ok();
+    assert_eq!(link("deps"), Some(listed.path.join("deps")));
+    assert_eq!(link(".env"), Some(listed.path.join(".env")));
+    assert!(made.path.join("missing").symlink_metadata().is_err());
+    let exclude = listed.path.join(".git/info/exclude");
+    let rules = || fs::read_to_string(&exclude).expect("exclude");
+    assert!(rules().contains("\n/deps\n!/deps/\n"), "{}", rules());
+    // Neither link is new to git, and neither is named as lost.
+    let lost = loss(&made.path).expect("loss");
+    assert_eq!(lost.untracked, Vec::<String>::new());
+    assert_eq!(lost.ignored, Vec::<String>::new());
+
+    let how = Removal {
+        force: false,
+        delete_branch: true,
+        skip_archive: false,
+        changes: Changes::Keep,
+    };
+    projects
+        .remove(&listed.path, &made.path, how)
+        .expect("remove");
+    assert!(!rules().contains("orcxide"), "{}", rules());
+    assert!(listed.path.join("deps/lib").exists());
+    assert!(listed.path.join(".env").exists());
+}

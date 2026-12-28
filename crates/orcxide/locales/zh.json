@@ -5708,5 +5708,15 @@
   "This link is already attached.": "此链接已关联",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "此议题属于其他仓库，请添加此工作区所属仓库的议题",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "此评审属于其他仓库，请添加此工作区所属仓库的评审",
-  "No matching references. Try a title, number, or URL.": "没有匹配的引用，试试标题、编号或 URL"
+  "No matching references. Try a title, number, or URL.": "没有匹配的引用，试试标题、编号或 URL",
+  "Worktree shared paths": "工作树共享路径",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "在 macOS 上，新工作树会尽可能使用 APFS 克隆复制这些路径。否则，将它们链接到主检出目录。",
+  "Add path": "添加路径",
+  "Type a path (e.g. .env or node_modules)…": "输入路径(例如 .env 或 node_modules)...",
+  "No matches. Keep typing to add a custom path.": "没有匹配项，继续输入以添加自定义路径",
+  "added": "已添加",
+  "No shared paths configured for this repository.": "此存储库未配置共享路径",
+  "Linked paths": "链接路径",
+  "1 path": "1 条路径",
+  "{} paths": "{} 路径"
 }

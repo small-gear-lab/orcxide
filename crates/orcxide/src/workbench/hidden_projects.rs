@@ -94,7 +94,7 @@ impl Workbench {
         let change = Change::Configure {
             repository: repository.to_owned(),
             name: name.clone(),
-            settings,
+            settings: Box::new(settings),
         };
         let repository = repository.to_owned();
         self.change(change, window, cx, move |this, result, _, _| {

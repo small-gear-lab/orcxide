@@ -327,7 +327,7 @@ mod tests {
         let away = root.join("away");
         std::fs::rename(&origin, &away).expect("away");
         let (made, notice) =
-            create_in_noting(&clone, &wanted("work"), &root.join("trees")).expect("made");
+            create_in_noting(&clone, &wanted("work"), &root.join("trees"), &[]).expect("made");
         assert!(
             matches!(notice, Some(BaseNotice::Stale { .. })),
             "{notice:?}"
@@ -366,7 +366,7 @@ mod tests {
         let (root, _, clone) = cloned("base-local");
         run(&clone, &["update-ref", "-d", "refs/remotes/origin/main"]).expect("delete");
         let (_, notice) =
-            create_in_noting(&clone, &wanted("work"), &root.join("trees")).expect("made");
+            create_in_noting(&clone, &wanted("work"), &root.join("trees"), &[]).expect("made");
         assert_eq!(
             notice,
             Some(BaseNotice::Local {
@@ -377,7 +377,7 @@ mod tests {
         // With neither, and nothing to fetch it from, nothing is made.
         let mut other = wanted("other");
         other.start = Some("origin/gone".to_owned());
-        assert!(create_in_noting(&clone, &other, &root.join("trees")).is_err());
+        assert!(create_in_noting(&clone, &other, &root.join("trees"), &[]).is_err());
         assert!(!root.join("trees/other").exists());
         let _ = std::fs::remove_dir_all(&root);
     }

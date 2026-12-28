@@ -5105,3 +5105,14 @@ command line while the form was open stays.
 - A link keeps no title: the row shows its address.
 - Words search the tasks of Linear and Jira that are assigned to you, not all of them.
 - **Not built:** the "Sessions & terminals" in which a link was seen.
+
+## Worktree shared paths (ported from Orca)
+
+A project keeps paths of its primary checkout that new worktrees link to, set in its settings and saved at once. They
+are linked before the `sharedDirectories` of `orca.yaml`, files as well as directories, whether git ignores them or
+not; what is missing in the primary checkout is left. A link to a directory that a rule `name/` ignores is excluded in
+`.git/info/exclude`, in a block of its own that loses its rules with the last worktree that has the link. This also
+covers the directories of `orca.yaml`. A removal does not name these links as lost.
+
+**Not as Orca:** nothing is copied in their place where the file system could (Orca does so on macOS only), and the
+worktrees of hosts over SSH and of task folders take only what `orca.yaml` and `.worktreeinclude` say.

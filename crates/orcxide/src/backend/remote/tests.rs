@@ -95,7 +95,7 @@ fn set_group(client: &Client) -> Result<Made, String> {
         request,
         repository: PathBuf::from("/repo"),
         name: "repo".to_owned(),
-        settings: grouped(),
+        settings: Box::new(grouped()),
     })
 }
 
@@ -113,7 +113,7 @@ fn set_members(client: &Client) -> Result<Made, String> {
         request,
         repository: PathBuf::from("/repo"),
         name: "repo".to_owned(),
-        settings: with_members(),
+        settings: Box::new(with_members()),
     })
 }
 

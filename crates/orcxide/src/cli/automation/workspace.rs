@@ -354,7 +354,7 @@ mod tests {
         let change = Change::Configure {
             repository: repository.clone(),
             name: "shop".to_owned(),
-            settings,
+            settings: Box::new(settings),
         };
         repositories.change(change).expect("configured");
         let hooks = repositories

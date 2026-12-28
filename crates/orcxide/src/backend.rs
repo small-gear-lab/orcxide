@@ -58,7 +58,7 @@ pub enum Change {
     Configure {
         repository: PathBuf,
         name: String,
-        settings: RepositorySettings,
+        settings: Box<RepositorySettings>,
     },
     Create {
         repository: PathBuf,
@@ -127,7 +127,7 @@ impl Repositories {
                         name,
                         settings,
                     } => projects
-                        .configure(&repository, &name, settings)
+                        .configure(&repository, &name, *settings)
                         .map(|()| repository),
                     Change::Create { repository, wanted } => projects
                         .create_noting(&repository, &wanted)

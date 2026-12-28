@@ -5805,5 +5805,15 @@
   "This link is already attached.": "Dieser Link ist bereits verknüpft.",
   "This issue belongs to another repository. Add issues from this workspace’s repository.": "Dieses Issue gehört zu einem anderen Repository. Issues aus dem Repository dieses Arbeitsbereichs hinzufügen.",
   "This review belongs to another repository. Add reviews from this workspace’s repository.": "Dieses Review gehört zu einem anderen Repository. Reviews aus dem Repository dieses Arbeitsbereichs hinzufügen.",
-  "No matching references. Try a title, number, or URL.": "Keine passenden Referenzen. Einen Titel, eine Nummer oder eine URL versuchen."
+  "No matching references. Try a title, number, or URL.": "Keine passenden Referenzen. Einen Titel, eine Nummer oder eine URL versuchen.",
+  "Worktree shared paths": "Gemeinsam genutzte Worktree-Pfade",
+  "On macOS, new worktrees copy these paths using APFS clones when possible. Otherwise, they link to the primary checkout.": "Unter macOS kopieren neue Worktrees diese Pfade nach Möglichkeit mit APFS-Klonen. Andernfalls verknüpfen sie sie mit dem primären Checkout.",
+  "Add path": "Pfad hinzufügen",
+  "Type a path (e.g. .env or node_modules)…": "Einen Pfad eingeben (z. B. .env oder node_modules)…",
+  "No matches. Keep typing to add a custom path.": "Keine Treffer. Weitertippen, um einen eigenen Pfad hinzuzufügen.",
+  "added": "hinzugefügt",
+  "No shared paths configured for this repository.": "Für dieses Repository sind keine gemeinsam genutzten Pfade konfiguriert.",
+  "Linked paths": "Verknüpfte Pfade",
+  "1 path": "1 Pfad",
+  "{} paths": "{} Pfade"
 }
