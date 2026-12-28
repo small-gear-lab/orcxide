@@ -7,6 +7,7 @@ mod carousel;
 mod commands;
 mod conflicts;
 mod default_app;
+pub(super) mod diagrams;
 mod drafts;
 mod edit;
 mod editing;
@@ -74,7 +75,7 @@ use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{
     Editor, EditorState, Position, Replace, Rope, Search, Undo, default_context_menu,
 };
-use gpui_kit::component::text::TextView;
+use gpui_kit::component::text::{MarkdownExtensions, TextView};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::text_encoding::{self, Form};
@@ -1352,6 +1353,36 @@ impl Workbench {
         }
     }
 
+    /// What the preview draws besides Markdown itself.
+    fn extensions(
+        file: &FileView,
+        reading: &Reading,
+        this: WeakEntity<Self>,
+    ) -> MarkdownExtensions {
+        let id = file.id;
+        math::extensions()
+            .frontmatter()
+            .plugin(carousel::Carousel {
+                directory: file.path.parent().map_or_default(Path::to_path_buf),
+                view: this.clone(),
+                id,
+                shown: reading.slides.clone(),
+            })
+            .plugin(diagrams::Diagrams {
+                view: this,
+                id,
+                drawn: reading.diagrams.clone(),
+            })
+            .plugin(front_matter::Block {
+                name: "yaml-front-matter",
+                shown: !reading.front_matter_hidden,
+            })
+            .plugin(front_matter::Block {
+                name: "toml-front-matter",
+                shown: !reading.front_matter_hidden,
+            })
+    }
+
     /// The Markdown preview, with its table of contents when that is shown, and the block that is being edited.
     fn markdown_body(file: &FileView, reading: &Reading, cx: &Context<Self>) -> AnyElement {
         let id = file.id;
@@ -1368,24 +1399,7 @@ impl Workbench {
                         .tooltip(tr("Copy code")),
                 )
             })
-            .markdown_extensions(
-                math::extensions()
-                    .frontmatter()
-                    .plugin(carousel::Carousel {
-                        directory: file.path.parent().map_or_default(Path::to_path_buf),
-                        view: this.clone(),
-                        id,
-                        shown: reading.slides.clone(),
-                    })
-                    .plugin(front_matter::Block {
-                        name: "yaml-front-matter",
-                        shown: !reading.front_matter_hidden,
-                    })
-                    .plugin(front_matter::Block {
-                        name: "toml-front-matter",
-                        shown: !reading.front_matter_hidden,
-                    }),
-            )
+            .markdown_extensions(Self::extensions(file, reading, this.clone()))
             .on_link_click({
                 let this = this.clone();
                 move |url, _, window, cx| {

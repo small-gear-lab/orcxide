@@ -5325,5 +5325,8 @@
   "“{}” has notes on it that were not sent. Closing it discards them.": "“{}” tem notas que não foram enviadas. Fechar descarta as notas.",
   "A video of this kind is shown with ffmpeg, which is not installed": "Um vídeo deste tipo é mostrado com o ffmpeg, que não está instalado",
   "Unsent notes on {} will be lost": "As notas não enviadas de {} serão perdidas",
-  "Send or remove the notes on the video before moving it": "Envie ou remova as notas do vídeo antes de movê-lo"
+  "Send or remove the notes on the video before moving it": "Envie ou remova as notas do vídeo antes de movê-lo",
+  "Expand diagram": "Expandir diagrama",
+  "Diagram error:": "Erro no diagrama:",
+  "Invalid mermaid syntax": "Sintaxe Mermaid inválida"
 }

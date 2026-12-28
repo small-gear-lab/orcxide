@@ -17,7 +17,7 @@ use markdown::{CompileOptions, Constructs, Options, ParseOptions};
 
 use super::super::Workbench;
 use super::super::confirm::{Choice, Confirmation, Line};
-use super::{linked, math};
+use super::{diagrams, linked, math};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
@@ -50,6 +50,8 @@ table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #d0d7de; padding: 6px 12px; text-align: left; }
 th { background: #f6f8fa; }
 img, svg { max-width: 100%; height: auto; }
+.mermaid-block { text-align: center; margin-bottom: 1em; }
+.mermaid-error { color: #cf222e; margin-bottom: 0.5em; white-space: pre-wrap; }
 ul, ol { padding-left: 2em; } li { margin: 0.25em 0; }
 input[type=\"checkbox\"] { margin-right: 0.4em; }
 hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.5em 0; }
@@ -301,7 +303,9 @@ impl Workbench {
             .path()
             .join(format!("export-{}-{number}", std::process::id()));
         self.say_in_file(id, tr("Exporting…").to_owned(), cx);
+        let mmdc = diagrams::program(cx);
         let printing = cx.background_spawn(async move {
+            let page = diagrams::drawn_into(&page, &mmdc, &work);
             let printed = print(&program, &page, &work, &to);
             let _ = fs::remove_dir_all(&work);
             printed.map(|()| to)

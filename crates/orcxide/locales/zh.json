@@ -5227,5 +5227,8 @@
   "“{}” has notes on it that were not sent. Closing it discards them.": "“{}”中有尚未发送的备注。关闭后将丢弃。",
   "A video of this kind is shown with ffmpeg, which is not installed": "此类视频通过 ffmpeg 显示，但尚未安装",
   "Unsent notes on {} will be lost": "{} 上未发送的备注将丢失",
-  "Send or remove the notes on the video before moving it": "移动前请先发送或删除视频上的备注"
+  "Send or remove the notes on the video before moving it": "移动前请先发送或删除视频上的备注",
+  "Expand diagram": "展开图表",
+  "Diagram error:": "图表错误：",
+  "Invalid mermaid syntax": "Mermaid 语法无效"
 }

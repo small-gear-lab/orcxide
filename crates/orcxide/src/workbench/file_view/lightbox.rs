@@ -15,6 +15,7 @@ use gpui_kit::*;
 use markdown::mdast::Node;
 
 use super::carousel::Gallery;
+use super::diagrams;
 use super::viewer::{self, Zoom, ZoomOf};
 use super::{FileView, preview, reading};
 use crate::i18n::tr;
@@ -238,6 +239,25 @@ impl Workbench {
             vector,
             title,
         )));
+        self.overlay_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    /// Show large a diagram of the preview of Markdown.
+    pub(super) fn show_drawn_diagram(
+        &mut self,
+        id: Id,
+        picture: &diagrams::Picture,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
+            return;
+        };
+        let source = ImageSource::Image(picture.image.clone());
+        let read = Some(picture.image.bytes.clone());
+        let title = tr("Diagram").to_owned();
+        file.lightbox = Some(Box::new(shown(source, read, false, title)));
         self.overlay_focus.focus(window, cx);
         cx.notify();
     }

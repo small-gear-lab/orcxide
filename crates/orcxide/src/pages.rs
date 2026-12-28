@@ -94,10 +94,22 @@ pub fn render(
     file: &Path,
     into: &Path,
 ) -> Result<Vec<PathBuf>, String> {
+    render_with(what, program, file, into, &[])
+}
+
+/// The same, with the words `extra` for the program after those it is always given.
+pub fn render_with(
+    what: What,
+    program: &OsStr,
+    file: &Path,
+    into: &Path,
+    extra: &[OsString],
+) -> Result<Vec<PathBuf>, String> {
     let _ = fs::remove_dir_all(into);
     fs::create_dir_all(into).map_err(|error| error.to_string())?;
     let output = Command::new(program)
         .args(what.arguments(file, into))
+        .args(extra)
         .stdin(Stdio::null())
         .output()
         .map_err(|error| match error.kind() {

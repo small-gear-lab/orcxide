@@ -8,6 +8,7 @@ mod code;
 mod codex_server;
 mod command_line;
 mod dashboard;
+mod diagrams;
 mod editing;
 mod file_editor;
 mod history;

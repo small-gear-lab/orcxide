@@ -5227,5 +5227,8 @@
   "“{}” has notes on it that were not sent. Closing it discards them.": "“{}”에 보내지 않은 메모가 있습니다. 닫으면 버려집니다.",
   "A video of this kind is shown with ffmpeg, which is not installed": "이 종류의 동영상은 ffmpeg로 표시하는데 설치되어 있지 않습니다",
   "Unsent notes on {} will be lost": "{}의 보내지 않은 메모가 사라집니다",
-  "Send or remove the notes on the video before moving it": "옮기기 전에 동영상의 메모를 보내거나 삭제하세요"
+  "Send or remove the notes on the video before moving it": "옮기기 전에 동영상의 메모를 보내거나 삭제하세요",
+  "Expand diagram": "다이어그램 확대",
+  "Diagram error:": "다이어그램 오류:",
+  "Invalid mermaid syntax": "유효하지 않은 Mermaid 구문"
 }

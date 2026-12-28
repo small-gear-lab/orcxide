@@ -211,6 +211,9 @@ impl Workbench {
             return;
         };
         file.stamp = stamp(&file.path);
+        if let Some(reading) = &file.reading {
+            reading.diagrams.forget_failed();
+        }
         match (&file.content, read_text(&file.path, how)) {
             (Content::Text { .. }, Ok((now, read))) => {
                 self.take_in(id, now, read, window, cx);

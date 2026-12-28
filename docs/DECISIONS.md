@@ -1091,6 +1091,11 @@ pictures that a Markdown file names are looked for beside it.
 Missing: Orca's rich editor (the rendered view here is only read), the setting for the view that Markdown opens in,
 search within the preview (Ctrl-F shows the source), and diagrams without mermaid-cli.
 
+- A `mermaid` block of the preview is drawn as a Mermaid file is, by `mmdc` of mermaid-cli, where Orca draws it with a
+  renderer of its own inside the page. Its source is shown until it is drawn; a source that cannot be drawn is shown
+  below "Diagram error:" and what `mmdc` says. A press, or "Expand diagram", shows it large. Two are drawn at once.
+  The diagrams are pictures with the colours `mmdc` gives them, whatever the theme. Those of a chat are not drawn.
+
 ## Pictures and PDFs are zoomed (#352)
 
 A picture is fitted to its tab and shown with its name, width, height and size, and buttons to make it smaller or
@@ -2850,7 +2855,8 @@ than that of the repository (that of a to-do) can be read too.
 - "Export as PDF" prints with an installed Chromium (`browser.program`, or one that is found), without a window and
   with a profile of its own that is removed afterwards; Orca prints with Electron. The page runs no script: HTML that
   is written in the document stays text. A PDF that is there is replaced only when agreed, and only by a whole one.
-- Not built from Orca: Mermaid diagrams and the colours of code in the PDF, and the rich editor (#400).
+- Mermaid diagrams are in the PDF as the preview shows them.
+- Not built from Orca: the colours of code in the PDF, and the rich editor (#400).
 
 ## Usage of Kimi and Grok (#372)
 
@@ -4413,7 +4419,7 @@ what makes a workspace one of an SSH host.
   editor already has.
 - A picture that is a link is followed, not enlarged. A picture from the network is shown, but cannot be copied: its
   bytes are not ours.
-- Diagrams inside Markdown are not drawn at all yet, so there is nothing of them to enlarge.
+- A diagram inside Markdown is enlarged the same way.
 
 ## The explorer: finding by name from the keyboard
 

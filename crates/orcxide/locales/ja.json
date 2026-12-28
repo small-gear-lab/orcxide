@@ -5226,5 +5226,8 @@
   "“{}” has notes on it that were not sent. Closing it discards them.": "「{}」には未送信のメモがあります。閉じると破棄されます。",
   "A video of this kind is shown with ffmpeg, which is not installed": "この種類の動画は ffmpeg で表示しますが、インストールされていません",
   "Unsent notes on {} will be lost": "{} の未送信のメモは失われます",
-  "Send or remove the notes on the video before moving it": "移動する前に、動画のメモを送信するか削除してください"
+  "Send or remove the notes on the video before moving it": "移動する前に、動画のメモを送信するか削除してください",
+  "Expand diagram": "図を拡大",
+  "Diagram error:": "図のエラー:",
+  "Invalid mermaid syntax": "無効な Mermaid 構文"
 }

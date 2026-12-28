@@ -5252,5 +5252,8 @@
   "“{}” has notes on it that were not sent. Closing it discards them.": "“{}” içinde gönderilmemiş notlar var. Kapatmak bunları siler.",
   "A video of this kind is shown with ffmpeg, which is not installed": "Bu türdeki video, yüklü olmayan ffmpeg ile gösterilir",
   "Unsent notes on {} will be lost": "{} üzerindeki gönderilmemiş notlar kaybolacak",
-  "Send or remove the notes on the video before moving it": "Taşımadan önce videodaki notları gönderin veya kaldırın"
+  "Send or remove the notes on the video before moving it": "Taşımadan önce videodaki notları gönderin veya kaldırın",
+  "Expand diagram": "Diyagramı genişlet",
+  "Diagram error:": "Diyagram hatası:",
+  "Invalid mermaid syntax": "Geçersiz Mermaid sözdizimi"
 }
