@@ -1,4 +1,4 @@
-//! What Claude Code and Codex used, read from the transcripts they keep on this computer.
+//! What Claude Code, Codex, `OpenCode` and Muse used, read from what they keep on this computer.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>, commit f1b336028):
 //! `src/main/claude-usage/{transcript-record-parser,claude-usage-dedupe-key,usage-aggregation,claude-usage-report-aggregation,claude-usage-session-rows,worktree-attribution}.ts`,
@@ -6,6 +6,7 @@
 //! `src/main/usage/{rollups,reporting,worktree-attribution}`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod opencode;
 mod parse;
 mod pricing;
 mod report;
@@ -23,6 +24,8 @@ pub use report::{Query, Range, Report, Row, Scope, SessionRow, Summary, Worktree
 pub enum Source {
     Claude,
     Codex,
+    OpenCode,
+    Muse,
 }
 
 /// Tokens of one request, or of many. For Claude `input` leaves out what the cache held; for Codex it includes it.
@@ -62,6 +65,8 @@ struct Event {
     tokens: Tokens,
     /// The same answer can be in several transcripts, as a fork copies what was before it.
     key: Option<String>,
+    /// The cost in dollars that the agent itself recorded.
+    cost: Option<f64>,
 }
 
 #[derive(Debug)]
@@ -80,15 +85,24 @@ pub struct Log {
 impl Log {
     /// Reads the transcripts in the homes of an agent: `~/.claude` or `~/.codex`, and those of added accounts.
     pub fn scan(&mut self, source: Source, homes: &[PathBuf]) {
-        let folders = match source {
-            Source::Claude => ["projects", "transcripts"],
-            Source::Codex => ["sessions", "archived_sessions"],
-        };
         let mut found = Vec::new();
         for home in homes {
-            for folder in folders {
-                walk(&home.join(folder), &mut found);
+            match source {
+                Source::Claude => {
+                    walk(&home.join("projects"), &mut found);
+                    walk(&home.join("transcripts"), &mut found);
+                }
+                Source::Codex => {
+                    walk(&home.join("sessions"), &mut found);
+                    walk(&home.join("archived_sessions"), &mut found);
+                }
+                // The data directory, or the one database that is named.
+                Source::OpenCode => found.extend(opencode::databases(home)),
+                Source::Muse => walk(home, &mut found),
             }
+        }
+        if source == Source::Muse {
+            found.retain(|path| path.ends_with("session.jsonl"));
         }
         self.files
             .retain(|(of, path), _| *of != source || found.contains(path));
@@ -102,19 +116,32 @@ impl Log {
         let Ok(metadata) = std::fs::metadata(&path) else {
             return;
         };
-        let (length, modified) = (metadata.len(), metadata.modified().ok());
+        let (mut length, mut modified) = (metadata.len(), metadata.modified().ok());
+        if source == Source::OpenCode {
+            // It writes ahead of the database: new turns can change only that file.
+            let mut ahead = path.clone().into_os_string();
+            ahead.push("-wal");
+            if let Ok(ahead) = std::fs::metadata(ahead)
+                && ahead.len() > 0
+            {
+                length += ahead.len();
+                modified = modified.max(ahead.modified().ok());
+            }
+        }
         let key = (source, path);
         let same = self.files.get(&key);
         if same.is_some_and(|f| f.length == length && f.modified == modified) {
             return;
         }
-        let Ok(text) = std::fs::read(&key.1) else {
-            return;
-        };
-        let text = String::from_utf8_lossy(&text);
+        let text = || Some(String::from_utf8_lossy(&std::fs::read(&key.1).ok()?).into_owned());
         let events = match source {
-            Source::Claude => parse::claude(&text, &session_of(&key.1)),
-            Source::Codex => parse::codex(&text, &session_of(&key.1)),
+            Source::Claude => text().map(|text| parse::claude(&text, &session_of(&key.1))),
+            Source::Codex => text().map(|text| parse::codex(&text, &session_of(&key.1))),
+            Source::OpenCode => Some(opencode::read(&key.1)),
+            Source::Muse => text().map(|text| parse::muse(&text, &muse_session_of(&key.1))),
+        };
+        let Some(events) = events else {
+            return;
         };
         let file = File {
             length,
@@ -128,8 +155,14 @@ impl Log {
     fn events(&self, source: Source) -> Vec<Event> {
         let mut events: Vec<Event> = Vec::new();
         let mut known = std::collections::HashMap::<&str, usize>::new();
-        let files = self.files.iter().filter(|((of, _), _)| *of == source);
-        for event in files.flat_map(|(_, file)| &file.events) {
+        let mut files: Vec<_> = self
+            .files
+            .iter()
+            .filter(|((of, _), _)| *of == source)
+            .collect();
+        // The live database of OpenCode claims what a copy of it also holds.
+        files.sort_by_key(|((_, path), _)| !path.ends_with("opencode.db"));
+        for event in files.into_iter().flat_map(|(_, file)| &file.events) {
             let Some(key) = &event.key else {
                 events.push(event.clone());
                 continue;
@@ -182,6 +215,29 @@ pub fn spent(source: Source, transcript: &Path, since: i64) -> Option<(u64, Opti
 
 fn session_of(path: &Path) -> String {
     path.file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The session of a log of Muse is the directory under its day; logs of subagents count for it.
+fn muse_session_of(path: &Path) -> String {
+    let above = |path: &Path| path.parent().map(Path::to_owned);
+    let mut directory = above(path);
+    while let Some(found) = directory.as_deref() {
+        let parent = found.parent();
+        if parent
+            .and_then(Path::file_name)
+            .is_some_and(|n| n == "subagent")
+        {
+            directory = parent.and_then(above);
+            continue;
+        }
+        break;
+    }
+    directory
+        .as_deref()
+        .and_then(Path::file_name)
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned()

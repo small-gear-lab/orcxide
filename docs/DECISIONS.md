@@ -1373,8 +1373,7 @@ As in Orca: an overview and a page for Claude and for Codex, each off until it i
 figures, the last ten days, the models, the projects and the latest twelve sessions. The transcripts are read when the
 page is opened or asked to refresh. The scope and the range are not kept between starts.
 
-Missing: Orca's counts of agents started, time worked and pull requests made; the pages of OpenCode, Muse and Grok;
-the picture to share; the tooltips and the hiding of series in the chart; choosing another host.
+Missing: the picture to share; the tooltips and the hiding of series in the chart; choosing another host.
 
 ## Bots: secrets in the history of the memory (#328)
 
@@ -5215,3 +5214,12 @@ narrower than 260 pixels.
   nothing is counted while neither the cards nor the grouping show pull requests.
 - The figures are of the windows of this computer, in `stats.json` beside the registry. Agents on an SSH host count
   as those here do; a remote host has no page of its own.
+
+## The usage of OpenCode, Muse and Grok (ported from Orca)
+
+- "Stats & Usage" reads OpenCode's databases and Muse's logs as Orca does, each off until turned on, and counts them in
+  the overview. The cost of OpenCode is what its database recorded; Muse records none, so none is shown.
+- Muse and OpenCode are read for the usual place of each only (`OPENCODE_DB` as Orca takes it). Added accounts of them
+  do not exist in orcxide.
+- The page of Grok shows the week's credits that the status bar asks for, and no button to set up an account: Grok has
+  no accounts in orcxide's settings.

@@ -196,7 +196,7 @@ fn session_row(source: Source, id: &str, events: &Session<'_>, scope: Scope) -> 
         .iter()
         .filter_map(|(e, _)| e.model.as_deref())
         .collect();
-    let mixed = source == Source::Codex && models.len() > 1;
+    let mixed = source != Source::Claude && models.len() > 1;
     let latest = events.iter().rev().find_map(|(e, _)| e.model.clone());
     let mut tokens = Tokens::default();
     for (event, _) in &shown {
@@ -234,7 +234,7 @@ fn count_sessions<'a>(
             }
             let model = match source {
                 Source::Claude => latest,
-                Source::Codex => event.model.as_deref(),
+                Source::Codex | Source::OpenCode | Source::Muse => event.model.as_deref(),
             };
             if let Some(row) = models.get_mut(model.unwrap_or_default()) {
                 row.sessions.insert(id);
@@ -301,7 +301,9 @@ impl Log {
             if !in_range(date) || (query.scope == Scope::Worktrees && !place.ours) {
                 continue;
             }
-            let cost = pricing::cost(source, event.model.as_deref(), &event.tokens);
+            let cost = event
+                .cost
+                .or_else(|| pricing::cost(source, event.model.as_deref(), &event.tokens));
             summary.turns += 1;
             summary.turns_without_cache_read += usize::from(event.tokens.cache_read == 0);
             summary.tokens.add(&event.tokens);

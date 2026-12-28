@@ -1149,6 +1149,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.usage_history.codex),
     },
     Setting {
+        key: "usage_history.opencode",
+        section: Section::Usage,
+        title: "Enable OpenCode usage analytics",
+        said: "Reads local OpenCode usage logs to show token, model, and session stats.",
+        control: Control::Switch(|c| c.usage_history.opencode),
+    },
+    Setting {
+        key: "usage_history.muse",
+        section: Section::Usage,
+        title: "Enable Muse usage analytics",
+        said: "Reads local Muse session logs to show token, model, and session stats.",
+        control: Control::Switch(|c| c.usage_history.muse),
+    },
+    Setting {
         key: "font.size",
         section: Section::Terminal,
         title: "Font size",

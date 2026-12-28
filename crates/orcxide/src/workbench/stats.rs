@@ -24,6 +24,9 @@ pub(super) enum Tab {
     Overview,
     Claude,
     Codex,
+    OpenCode,
+    Muse,
+    Grok,
 }
 
 #[derive(Default)]
@@ -43,12 +46,12 @@ pub(super) struct Stats {
     pub(super) tally: super::tally::Tally,
 }
 
-const fn provider(source: Source) -> Provider {
-    match source {
-        Source::Claude => Provider::Claude,
-        Source::Codex => Provider::Codex,
-    }
-}
+const SOURCES: [Source; 4] = [
+    Source::Claude,
+    Source::Codex,
+    Source::OpenCode,
+    Source::Muse,
+];
 
 impl Workbench {
     pub const fn set_usage_history(&mut self, tracked: UsageHistoryConfig) {
@@ -59,6 +62,8 @@ impl Workbench {
         match source {
             Source::Claude => self.stats.tracked.claude,
             Source::Codex => self.stats.tracked.codex,
+            Source::OpenCode => self.stats.tracked.opencode,
+            Source::Muse => self.stats.tracked.muse,
         }
     }
 
@@ -75,19 +80,38 @@ impl Workbench {
             .collect()
     }
 
+    /// Where what a provider used is kept.
+    fn usage_folders(&self, source: Source) -> Vec<PathBuf> {
+        let provider = match source {
+            Source::Claude => Provider::Claude,
+            Source::Codex => Provider::Codex,
+            Source::OpenCode => {
+                let roots = self.session_roots.as_ref();
+                // A database that `OPENCODE_DB` names stands for the directory, as in Orca.
+                return roots
+                    .map(|r| r.opencode_db.clone().unwrap_or_else(|| r.opencode.clone()))
+                    .into_iter()
+                    .collect();
+            }
+            Source::Muse => {
+                let roots = self.session_roots.as_ref();
+                return roots.map(|r| r.muse.clone()).into_iter().collect();
+            }
+        };
+        let folders = self.account_folders(provider);
+        folders.into_iter().map(|(_, folder)| folder).collect()
+    }
+
     /// Reads the transcripts of the providers that are tracked, away from the window.
     pub(super) fn refresh_stats(&mut self, cx: &mut Context<Self>) {
         if self.stats.scanning {
             self.stats.again = true;
             return;
         }
-        let tracked: Vec<(Source, Vec<PathBuf>)> = [Source::Claude, Source::Codex]
+        let tracked: Vec<(Source, Vec<PathBuf>)> = SOURCES
             .into_iter()
             .filter(|&source| self.tracked(source))
-            .map(|source| {
-                let folders = self.account_folders(provider(source));
-                (source, folders.into_iter().map(|(_, f)| f).collect())
-            })
+            .map(|source| (source, self.usage_folders(source)))
             .collect();
         if tracked.is_empty() {
             self.stats.reports.clear();
@@ -155,6 +179,8 @@ impl Workbench {
         let key = match source {
             Source::Claude => "usage_history.claude",
             Source::Codex => "usage_history.codex",
+            Source::OpenCode => "usage_history.opencode",
+            Source::Muse => "usage_history.muse",
         };
         self.put_setting(key, Some(on.into()), window, cx);
         self.refresh_stats(cx);

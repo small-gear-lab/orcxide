@@ -2,7 +2,8 @@
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>, commit f1b336028):
 //! `src/main/claude-usage/{transcript-record-parser,claude-usage-dedupe-key}.ts` and
-//! `src/main/codex-usage/{codex-usage-record-parser,codex-usage-token-delta}.ts`.
+//! `src/main/codex-usage/{codex-usage-record-parser,codex-usage-token-delta}.ts` and
+//! `src/main/muse-usage/muse-usage-record-parser.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use serde_json::Value;
@@ -62,6 +63,7 @@ pub(super) fn claude(transcript: &str, file_session: &str) -> Vec<Event> {
                 branch: text(&record["gitBranch"]),
                 tokens,
                 key,
+                cost: None,
             })
         })
         .collect()
@@ -235,7 +237,91 @@ pub(super) fn codex(transcript: &str, file_session: &str) -> Vec<Event> {
                 total: added.total,
             },
             key: Some(format!("{identity}|{}|{}", tuple(total), tuple(last))),
+            cost: None,
         });
+    }
+    events
+}
+
+/// A log of Muse. Its records can be batched into frames that hold them as texts.
+pub(super) fn muse(log: &str, session: &str) -> Vec<Event> {
+    const MARKERS: [&str; 5] = [
+        "model_completed",
+        "runtime.session.metadata",
+        "runtime.session.route_facts",
+        "run.model.configured",
+        "runtime.model_reconfigure.completed",
+    ];
+    let (mut cwd, mut current) = (None, None);
+    let mut events = Vec::new();
+    let lines = log
+        .lines()
+        .filter(|line| MARKERS.iter().any(|marker| line.contains(marker)))
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok());
+    for line in lines {
+        let records = line["children"].as_array().map_or_else(
+            || vec![line.clone()],
+            |children| {
+                let framed = children.iter();
+                framed
+                    .filter_map(|child| serde_json::from_str(child["record_json"].as_str()?).ok())
+                    .collect()
+            },
+        );
+        for entry in records {
+            let kind = entry["payload_type"].as_str().unwrap_or_default();
+            let inner = &entry["payload"]["record"];
+            match kind {
+                "runtime.session.metadata" => {
+                    cwd = text(&inner["workspace_root"]).or(cwd);
+                    current = current.or_else(|| text(&inner["model_id"]));
+                }
+                "runtime.session.route_facts" => cwd = cwd.or_else(|| text(&inner["cwd"])),
+                "run.model.configured" => current = text(&inner["model_id"]).or(current),
+                "runtime.model_reconfigure.completed" => {
+                    current = text(&inner["effective"]["model_id"]).or(current);
+                }
+                _ => {}
+            }
+            let event = &entry["payload"]["event"];
+            if kind != "runtime.session" || event["kind"] != "model_completed" {
+                continue;
+            }
+            // Microseconds since 1970.
+            let Some(recorded) = entry["recorded_at"].as_i64().filter(|&at| at > 0) else {
+                continue;
+            };
+            let usage = &event["usage"];
+            let input = number(&usage["input_tokens"]);
+            let output = number(&usage["output_tokens"]);
+            let cached = match number(&usage["cached_tokens"]) {
+                0 => number(&usage["cache_read_tokens"]),
+                cached => cached,
+            }
+            .min(input);
+            let reasoning = number(&usage["reasoning_tokens"]).min(output);
+            if input + output == 0 {
+                continue;
+            }
+            events.push(Event {
+                session: session.to_owned(),
+                at: recorded / 1_000_000,
+                model: text(&event["model"]).or_else(|| current.clone()),
+                cwd: cwd.clone(),
+                branch: None,
+                tokens: Tokens {
+                    input,
+                    output,
+                    cache_read: cached,
+                    reasoning,
+                    total: input + output,
+                    ..Tokens::default()
+                },
+                // By what it says, as a fork copies records under new ids.
+                key: Some(format!("{recorded}:{input}:{cached}:{output}:{reasoning}")),
+                cost: None,
+            });
+        }
     }
     events
 }

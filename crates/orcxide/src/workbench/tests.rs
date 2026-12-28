@@ -7553,7 +7553,8 @@ fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContex
     click_selector("section-Stats & Usage", cx);
     cx.run_until_parked();
     let tabs = cx.debug_bounds("stats-tabs").expect("tabs");
-    let claude = gpui_kit::point(tabs.center().x, tabs.center().y);
+    // The second of the six.
+    let claude = gpui_kit::point(tabs.left() + tabs.size.width * (1.5 / 6.), tabs.center().y);
     cx.simulate_click(claude, gpui_kit::Modifiers::none());
     cx.run_until_parked();
     let scope = cx.debug_bounds("stats-scope").expect("scope");

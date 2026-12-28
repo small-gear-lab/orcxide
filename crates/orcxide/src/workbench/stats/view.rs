@@ -8,11 +8,13 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::agent_stats::Totals;
+use orcxide_core::rate_limits::Status;
 use orcxide_core::usage_history::{Range, Report, Row, Scope, SessionRow, Source, Tokens};
 
-use super::Tab;
+use super::{SOURCES, Tab};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use crate::workbench::rates::Provider;
 use crate::workbench::settings::segments_of;
 
 /// A count of tokens: `999`, `12.3k`, `4.0M`, `1.2B`.
@@ -140,7 +142,7 @@ fn chart(source: Source, report: &Report, cx: &Context<Workbench>) -> Div {
     // Codex's input holds what was cached, so that the two are shown apart.
     let parts = |t: &Tokens| {
         let mut values = PARTS.map(|(_, part)| part(t));
-        if source == Source::Codex {
+        if source != Source::Claude {
             values[0] = t.input.saturating_sub(t.cache_read);
         }
         values
@@ -170,8 +172,10 @@ fn chart(source: Source, report: &Report, cx: &Context<Workbench>) -> Div {
     let names = PARTS.map(|(name, _)| name);
     let names = match source {
         Source::Claude => names.to_vec(),
-        // Codex has no writing to the cache, and calls what it read from it cached input.
-        Source::Codex => vec![names[0], names[1], "Cached input"],
+        // The others have no writing to the cache, and call what they read from it cached input.
+        Source::Codex | Source::OpenCode | Source::Muse => {
+            vec![names[0], names[1], "Cached input"]
+        }
     };
     let legend = names.into_iter().zip(colors).map(|(name, color)| {
         div()
@@ -183,7 +187,9 @@ fn chart(source: Source, report: &Report, cx: &Context<Workbench>) -> Div {
     });
     let said = tr(match source {
         Source::Claude => "Input, output, cache read, and cache write totals by day.",
-        Source::Codex => "Input, cached input, and output totals by day.",
+        Source::Codex | Source::OpenCode | Source::Muse => {
+            "Input, cached input, and output totals by day."
+        }
     });
     section(tr("Daily usage").to_owned(), said.to_owned(), cx)
         .child(div().flex().items_end().gap_2().h(px(164.)).children(bars))
@@ -205,7 +211,9 @@ fn breakdown(
     let lines = rows.iter().take(5).map(|row| {
         let turns = match source {
             Source::Claude => counted(row.turns, "{} turn", "{} turns"),
-            Source::Codex => counted(row.turns, "{} event", "{} events"),
+            Source::Codex | Source::OpenCode | Source::Muse => {
+                counted(row.turns, "{} event", "{} events")
+            }
         };
         let mut counts = format!(
             "{} • {turns}",
@@ -246,11 +254,11 @@ fn session_line(cells: [String; 7]) -> Div {
 fn recent(source: Source, sessions: &[SessionRow], cx: &Context<Workbench>) -> Div {
     let activity = match source {
         Source::Claude => "Turns",
-        Source::Codex => "Events",
+        Source::Codex | Source::OpenCode | Source::Muse => "Events",
     };
     let trailing = match source {
         Source::Claude => "Cache",
-        Source::Codex => "Total",
+        Source::Codex | Source::OpenCode | Source::Muse => "Total",
     };
     let headings = [
         "Last active",
@@ -283,7 +291,7 @@ fn recent(source: Source, sessions: &[SessionRow], cx: &Context<Workbench>) -> D
             tokens(s.tokens.output),
             tokens(match source {
                 Source::Claude => s.tokens.cache_read + s.tokens.cache_write,
-                Source::Codex => s.tokens.total,
+                Source::Codex | Source::OpenCode | Source::Muse => s.tokens.total,
             }),
         ])
     });
@@ -325,13 +333,30 @@ fn figures(source: Source, report: &Report, cx: &Context<Workbench>) -> Vec<Div>
             ]);
             "Reasoning tokens are shown for visibility, but cost is calculated from uncached input, cached input, and output only."
         }
+        Source::OpenCode | Source::Muse => {
+            values.extend([
+                ("Cached input", tokens(t.cache_read)),
+                ("Reasoning output", tokens(t.reasoning)),
+                ("Sessions / Events", format!("{} / {}", s.sessions, s.turns)),
+            ]);
+            if source == Source::OpenCode {
+                "Cost comes from the local OpenCode database when the assistant message recorded one."
+            } else {
+                "Muse session logs record tokens but not cost, so no cost estimate is shown."
+            }
+        }
     };
-    let cost = if s.unpriced {
+    let cost = if source == Source::OpenCode {
+        "Recorded cost"
+    } else if s.unpriced {
         "Est. API-equivalent cost • excludes unpriced models"
     } else {
         "Est. API-equivalent cost"
     };
-    values.push((cost, money(s.cost)));
+    match source {
+        Source::Muse => values.push(("Total tokens", tokens(t.total))),
+        _ => values.push((cost, money(s.cost))),
+    }
     let muted = cx.theme().muted_foreground;
     vec![
         cards(values, cx),
@@ -427,6 +452,16 @@ impl Workbench {
                 "Enable Codex usage analytics",
                 "track-codex",
             ),
+            Source::OpenCode => (
+                "OpenCode Usage Tracking",
+                "Enable OpenCode usage analytics",
+                "track-opencode",
+            ),
+            Source::Muse => (
+                "Muse Usage Tracking",
+                "Enable Muse usage analytics",
+                "track-muse",
+            ),
         };
         let status = if !on {
             tr(match source {
@@ -435,6 +470,12 @@ impl Workbench {
                 }
                 Source::Codex => {
                     "Reads local Codex usage logs to show token, model, and session stats."
+                }
+                Source::OpenCode => {
+                    "Reads local OpenCode usage logs to show token, model, and session stats."
+                }
+                Source::Muse => {
+                    "Reads local Muse session logs to show token, model, and session stats."
                 }
             })
             .to_owned()
@@ -477,6 +518,8 @@ impl Workbench {
         let all = match source {
             Some(Source::Claude) => "All local Claude usage",
             Some(Source::Codex) => "All local Codex usage",
+            Some(Source::OpenCode) => "All local OpenCode usage",
+            Some(Source::Muse) => "All local Muse usage",
             None => "All local usage",
         };
         let scopes = [
@@ -518,6 +561,8 @@ impl Workbench {
         let empty = match source {
             Source::Claude => "No local Claude usage found yet for this scope.",
             Source::Codex => "No local Codex usage found yet for this scope.",
+            Source::OpenCode => "No local OpenCode usage found yet for this scope.",
+            Source::Muse => "No local Muse usage found yet for this scope.",
         };
         match self.stats.reports.get(&source) {
             Some(report) if report.summary.turns > 0 || !report.sessions.is_empty() => {
@@ -530,15 +575,17 @@ impl Workbench {
     }
 
     fn overview_pane(&self, cx: &Context<Self>) -> Vec<Div> {
-        let tracked: Vec<_> = [Source::Claude, Source::Codex]
+        let tracked: Vec<_> = SOURCES
             .into_iter()
             .filter(|&source| self.tracked(source))
             .collect();
         if tracked.is_empty() {
-            let enable = [Source::Claude, Source::Codex].map(|source| {
+            let enable = SOURCES.map(|source| {
                 let (id, label) = match source {
                     Source::Claude => ("overview-claude", "Enable Claude"),
                     Source::Codex => ("overview-codex", "Enable Codex"),
+                    Source::OpenCode => ("overview-opencode", "Enable OpenCode"),
+                    Source::Muse => ("overview-muse", "Enable Muse"),
                 };
                 button(id, label, cx).on_click(cx.listener(move |this, _, window, cx| {
                     this.track_usage(source, true, window, cx);
@@ -570,7 +617,7 @@ impl Workbench {
                     fresh += t.input;
                     cached += t.cache_read + t.cache_write;
                 }
-                Source::Codex => {
+                Source::Codex | Source::OpenCode | Source::Muse => {
                     fresh += t.input.saturating_sub(t.cache_read);
                     cached += t.cache_read;
                 }
@@ -589,17 +636,59 @@ impl Workbench {
         vec![self.stats_filters(None, cx), cards(values, cx)]
     }
 
+    /// The week's credits of Grok, as the status bar has them.
+    fn grok_pane(&self, cx: &Context<Self>) -> Vec<Div> {
+        let account = self.rates.account(Provider::Grok, None);
+        let reading = account.and_then(|a| a.reading.as_ref());
+        let title = div()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(tr("Grok usage"));
+        let muted = cx.theme().muted_foreground;
+        let said = |text: &'static str| div().text_xs().text_color(muted).child(tr(text));
+        if reading.is_none_or(|r| r.status == Status::Unavailable && !r.has_data()) {
+            let from = "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.";
+            return vec![title, said(from)];
+        }
+        let weekly = reading.and_then(|r| r.weekly);
+        let used = weekly.map_or_else(
+            || "—".to_owned(),
+            |w| format!("{}%", w.used_percent.round()),
+        );
+        let reset = weekly.and_then(|w| w.resets).and_then(|at| {
+            let at = jiff::Timestamp::from_second(i64::try_from(at).ok()?).ok()?;
+            let at = jiff::tz::TimeZone::system().to_datetime(at);
+            Some(crate::dates::day_time(at))
+        });
+        let values = vec![
+            ("Weekly credits used", used),
+            (
+                "Billing period reset",
+                reset.unwrap_or_else(|| "—".to_owned()),
+            ),
+        ];
+        let refresh = button("stats-grok-refresh", "Refresh", cx).on_click(
+            cx.listener(|this, _, window, cx| this.refresh_usage(Provider::Grok, true, window, cx)),
+        );
+        vec![title, cards(values, cx), div().flex().child(refresh)]
+    }
+
     /// The page under "Stats & Usage".
     pub(in crate::workbench) fn stats_view(&self, cx: &Context<Self>) -> Div {
         let tabs = [
             (Tab::Overview, tr("Overview")),
             (Tab::Claude, "Claude"),
             (Tab::Codex, "Codex"),
+            (Tab::OpenCode, "OpenCode"),
+            (Tab::Muse, "Muse"),
+            (Tab::Grok, "Grok"),
         ];
         let shown = match self.stats.tab {
             Tab::Overview => self.overview_pane(cx),
             Tab::Claude => self.provider_pane(Source::Claude, cx),
             Tab::Codex => self.provider_pane(Source::Codex, cx),
+            Tab::OpenCode => self.provider_pane(Source::OpenCode, cx),
+            Tab::Muse => self.provider_pane(Source::Muse, cx),
+            Tab::Grok => self.grok_pane(cx),
         };
         div()
             .flex()

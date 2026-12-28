@@ -923,9 +923,12 @@ impl Default for TabsConfig {
 /// Whose transcripts are read for "Stats & Usage"; nobody's until it is turned on there, as in Orca.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[expect(clippy::struct_excessive_bools, reason = "a switch for each provider")]
 pub struct UsageHistoryConfig {
     pub claude: bool,
     pub codex: bool,
+    pub opencode: bool,
+    pub muse: bool,
 }
 
 /// Whether a usage is told by what is used of it or by what is left.

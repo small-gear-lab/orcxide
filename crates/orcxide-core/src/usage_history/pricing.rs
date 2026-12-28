@@ -210,5 +210,7 @@ pub(super) fn cost(source: Source, model: Option<&str>, tokens: &Tokens) -> Opti
             let cached = t.cache_read.min(t.input);
             Some(priced([t.input - cached, cached, t.output], rates))
         }
+        // OpenCode records its own cost; Muse records none.
+        Source::OpenCode | Source::Muse => None,
     }
 }

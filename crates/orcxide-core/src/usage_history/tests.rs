@@ -209,3 +209,75 @@ fn what_one_session_used_counts_its_subagents_and_starts_at_a_time() {
         None
     );
 }
+
+#[test]
+fn what_muse_used_counts_for_its_session_with_those_of_its_subagents() {
+    let home = Home::new("muse");
+    let completed = |at: i64, input: u64| {
+        json!({"payload_type": "runtime.session", "recorded_at": at, "payload": {"event": {
+            "kind": "model_completed", "usage": {"input_tokens": input, "output_tokens": 10,
+                "cached_tokens": 999_999, "reasoning_tokens": 3}}}})
+    };
+    let at = 1_781_949_600_000_000;
+    let context = json!({"payload_type": "runtime.session.metadata",
+        "payload": {"record": {"workspace_root": "/w/made/up", "model_id": "muse-1"}}});
+    home.write(
+        "2026/06/20/s-1/session.jsonl",
+        &[context.clone(), completed(at, 100)],
+    );
+    // Framed, and a copy of what the parent has.
+    let framed = json!({"children": [{"record_json": completed(at, 100).to_string()},
+        {"record_json": completed(at + 1, 40).to_string()}]});
+    home.write(
+        "2026/06/20/s-1/subagent/c-1/session.jsonl",
+        &[context, framed],
+    );
+    let mut log = Log::default();
+    log.scan(Source::Muse, std::slice::from_ref(&home.0));
+    let report = log.report(
+        Source::Muse,
+        &query(Range::All, Scope::All, Path::new("/w/made/up")),
+    );
+    assert_eq!(report.summary.sessions, 1);
+    assert_eq!(report.summary.turns, 2);
+    // What the cache held is at most the input.
+    assert_eq!(report.summary.tokens.cache_read, 140);
+    assert_eq!(report.summary.tokens.total, 160);
+    assert_eq!(report.summary.cost, None);
+    assert_eq!(report.summary.top_model.as_deref(), Some("muse-1"));
+}
+
+#[test]
+fn what_opencode_used_is_split_over_its_messages_and_keeps_its_cost() {
+    let home = Home::new("opencode");
+    std::fs::create_dir_all(&home.0).expect("directory");
+    let file = home.0.join("opencode.db");
+    let db = rusqlite::Connection::open(&file).expect("database");
+    db.execute_batch(
+        "CREATE TABLE session (id TEXT, directory TEXT, title TEXT, model TEXT, project_id TEXT,
+             time_created INTEGER, time_updated INTEGER, cost REAL, tokens_input INTEGER, tokens_output INTEGER,
+             tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER);
+         CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT);
+         INSERT INTO session VALUES ('s', '/w/made/up', 't', NULL, NULL, 1781949600000, 1781949600000,
+             0.5, 100, 20, 0, 30, 10);
+         INSERT INTO message VALUES ('m', 's', 1781949700000,
+             '{\"role\":\"assistant\",\"modelID\":\"big\",\"providerID\":\"acme\",\"cost\":0.3,
+               \"tokens\":{\"input\":60,\"output\":15,\"reasoning\":0,\"cache\":{\"read\":30,\"write\":10}}}');",
+    )
+    .expect("made");
+    drop(db);
+    let mut log = Log::default();
+    log.scan(Source::OpenCode, std::slice::from_ref(&home.0));
+    let report = log.report(
+        Source::OpenCode,
+        &query(Range::All, Scope::All, Path::new("/w/made/up")),
+    );
+    // The message, and what of the session no message holds.
+    assert_eq!(report.summary.turns, 2);
+    assert_eq!(report.summary.sessions, 1);
+    assert_eq!(report.summary.tokens.input, 140);
+    assert_eq!(report.summary.tokens.output, 20);
+    assert_eq!(report.summary.tokens.cache_read, 40);
+    assert!((report.summary.cost.expect("recorded") - 0.5).abs() < 1e-9);
+    assert!(report.models.iter().any(|row| row.label == "acme/big"));
+}
