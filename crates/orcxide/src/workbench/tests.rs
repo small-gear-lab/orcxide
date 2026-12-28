@@ -14492,3 +14492,33 @@ fn the_settings_of_orchestration_say_which_agents_have_the_skill_and_install_it(
     assert!(cx.debug_bounds("orchestration-example-4").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_row_of_the_search_gives_its_path_and_a_match_its_line(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-search-menu-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.workspaces[this.active].path = Some(root.clone());
+            this.toggle_search(window, cx);
+            let shown = this.search.as_mut().expect("opened");
+            shown.hits = vec![orcxide_core::Hit {
+                path: "src/a.rs".to_owned(),
+                line: 7,
+                column: 1,
+                text: "needle".to_owned(),
+                found: 0..6,
+            }];
+            cx.notify();
+        });
+    });
+    let copied = |cx: &mut VisualTestContext| cx.read_from_clipboard().and_then(|item| item.text());
+    menu_of("result-0", "down enter", cx);
+    assert_eq!(copied(cx).as_deref(), Some("src/a.rs"));
+    menu_of("result-1", "down enter", cx);
+    assert_eq!(copied(cx).as_deref(), Some("src/a.rs#L7"));
+    let _ = std::fs::remove_dir_all(&root);
+}

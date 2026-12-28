@@ -5299,5 +5299,6 @@
   "Stage folder": "暫存資料夾",
   "Unstage folder": "取消暫存資料夾",
   "Discard folder": "放棄資料夾中的變更",
-  "Delete untracked in folder": "刪除資料夾中未追蹤的內容"
+  "Delete untracked in folder": "刪除資料夾中未追蹤的內容",
+  "Copy Line Path": "複製含行號的路徑"
 }

@@ -5324,5 +5324,6 @@
   "Stage folder": "Klasörü stage'e ekle",
   "Unstage folder": "Klasörü stage'den çıkar",
   "Discard folder": "Klasörü at",
-  "Delete untracked in folder": "Klasördeki izlenmeyenleri sil"
+  "Delete untracked in folder": "Klasördeki izlenmeyenleri sil",
+  "Copy Line Path": "Satır Yolunu Kopyala"
 }

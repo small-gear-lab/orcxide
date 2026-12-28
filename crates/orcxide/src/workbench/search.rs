@@ -14,6 +14,7 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -83,6 +84,13 @@ pub(super) fn rows(hits: &[Hit], folded: &BTreeSet<String>) -> Vec<Row> {
         at += file.len();
     }
     rows
+}
+
+/// The menu of a row, as in Orca's `CombinedSearchRowView.tsx`: a file gives its path, a match its path and line.
+fn copying(label: &'static str, text: String, menu: PopupMenu) -> PopupMenu {
+    menu.item(PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
+        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+    }))
 }
 
 impl Search {
@@ -368,7 +376,9 @@ impl Workbench {
                     IconName::ChevronDown
                 };
                 let path = path.clone();
-                line.child(Icon::new(chevron).size_3())
+                let copied = path.clone();
+                line.debug_selector(move || format!("result-{at}"))
+                    .child(Icon::new(chevron).size_3())
                     .child(div().font_weight(FontWeight::MEDIUM).child(path.clone()))
                     .child(div().opacity(0.6).child(count.to_string()))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -379,6 +389,7 @@ impl Workbench {
                             cx.notify();
                         }
                     }))
+                    .context_menu(move |menu, _, _| copying("Copy Path", copied.clone(), menu))
                     .into_any_element()
             }
             &Row::Hit(index) => {
@@ -390,12 +401,15 @@ impl Workbench {
                     ..HighlightStyle::default()
                 };
                 let found = (!hit.found.is_empty()).then(|| (hit.found.clone(), marked));
-                line.pl_5()
+                let place = format!("{}#L{}", hit.path, hit.line);
+                line.debug_selector(move || format!("result-{at}"))
+                    .pl_5()
                     .child(div().opacity(0.6).child(hit.line.to_string()))
                     .child(StyledText::new(hit.text.clone()).with_highlights(found))
                     .on_click(
                         cx.listener(move |this, _, window, cx| this.open_hit(index, window, cx)),
                     )
+                    .context_menu(move |menu, _, _| copying("Copy Line Path", place.clone(), menu))
                     .into_any_element()
             }
         }

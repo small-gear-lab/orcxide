@@ -5299,5 +5299,6 @@
   "Stage folder": "暂存文件夹",
   "Unstage folder": "取消暂存文件夹",
   "Discard folder": "丢弃文件夹",
-  "Delete untracked in folder": "删除文件夹中未跟踪的内容"
+  "Delete untracked in folder": "删除文件夹中未跟踪的内容",
+  "Copy Line Path": "复制行路径"
 }

@@ -5575,5 +5575,6 @@
   "Stage folder": "Добавить папку в индекс",
   "Unstage folder": "Убрать папку из индекса",
   "Discard folder": "Отменить изменения в папке",
-  "Delete untracked in folder": "Удалить неотслеживаемые файлы в папке"
+  "Delete untracked in folder": "Удалить неотслеживаемые файлы в папке",
+  "Copy Line Path": "Скопировать путь со строкой"
 }

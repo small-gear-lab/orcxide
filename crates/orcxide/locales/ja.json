@@ -5298,5 +5298,6 @@
   "Stage folder": "フォルダーをステージ",
   "Unstage folder": "フォルダーのステージを解除",
   "Discard folder": "フォルダー内の変更を破棄",
-  "Delete untracked in folder": "フォルダー内の未追跡ファイルを削除"
+  "Delete untracked in folder": "フォルダー内の未追跡ファイルを削除",
+  "Copy Line Path": "行番号付きパスをコピー"
 }

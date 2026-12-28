@@ -5397,5 +5397,6 @@
   "Stage folder": "Adicionar pasta ao stage",
   "Unstage folder": "Remover pasta do stage",
   "Discard folder": "Descartar pasta",
-  "Delete untracked in folder": "Excluir não rastreados na pasta"
+  "Delete untracked in folder": "Excluir não rastreados na pasta",
+  "Copy Line Path": "Copiar Caminho da Linha"
 }

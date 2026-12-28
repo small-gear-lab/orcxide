@@ -5395,5 +5395,6 @@
   "Stage folder": "Ordner vormerken",
   "Unstage folder": "Vormerkung für Ordner aufheben",
   "Discard folder": "Änderungen im Ordner verwerfen",
-  "Delete untracked in folder": "Nicht versionierte Dateien im Ordner löschen"
+  "Delete untracked in folder": "Nicht versionierte Dateien im Ordner löschen",
+  "Copy Line Path": "Pfad mit Zeilennummer kopieren"
 }

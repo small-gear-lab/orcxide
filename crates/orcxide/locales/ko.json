@@ -5299,5 +5299,6 @@
   "Stage folder": "폴더 스테이징",
   "Unstage folder": "폴더 언스테이징",
   "Discard folder": "폴더 변경 사항 버리기",
-  "Delete untracked in folder": "폴더의 추적되지 않은 파일 삭제"
+  "Delete untracked in folder": "폴더의 추적되지 않은 파일 삭제",
+  "Copy Line Path": "줄 경로 복사"
 }

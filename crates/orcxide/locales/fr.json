@@ -5394,5 +5394,6 @@
   "Stage folder": "Stager le dossier",
   "Unstage folder": "Déstager le dossier",
   "Discard folder": "Abandonner le dossier",
-  "Delete untracked in folder": "Supprimer les non suivis du dossier"
+  "Delete untracked in folder": "Supprimer les non suivis du dossier",
+  "Copy Line Path": "Copier le chemin de la ligne"
 }

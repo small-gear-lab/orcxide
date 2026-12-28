@@ -5401,5 +5401,6 @@
   "Stage folder": "Agregar carpeta al stage",
   "Unstage folder": "Quitar carpeta del stage",
   "Discard folder": "Descartar carpeta",
-  "Delete untracked in folder": "Eliminar sin seguimiento en la carpeta"
+  "Delete untracked in folder": "Eliminar sin seguimiento en la carpeta",
+  "Copy Line Path": "Copiar ruta con número de línea"
 }
