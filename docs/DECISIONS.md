@@ -4778,3 +4778,8 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   once and read at its next step. The chats of other agents keep their own setting of the chat.
 - "Ask before switching a bot's agent" is on; the question has "Don't ask again".
 - "Ask before removing access" belongs to sharing, which needs Orca's accounts; not built.
+
+## Copying a prompt of a past session
+
+- The menu of a session has "Copy first prompt" and "Copy recent prompt". Orca offers one of the two in the card of a
+  session's details; orcxide has no such card. The prompt is read from the conversation when it is asked for.

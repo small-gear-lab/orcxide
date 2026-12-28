@@ -5360,5 +5360,7 @@
   "Ask before switching a bot’s agent": "ボットの Agent を切り替える前に確認する",
   "Queue follow-ups while a bot works": "ボットの作業中は追加メッセージをキューに入れる",
   "Switching agents in Home Chat also changes the bot’s default agent.": "ホームチャットで Agent を切り替えると、ボットのデフォルト Agent も変わります。",
-  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "ボットの作業完了まで待ちます。オフの場合は次のステップで追加のメッセージを読みます。Slack には影響しません。"
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "ボットの作業完了まで待ちます。オフの場合は次のステップで追加のメッセージを読みます。Slack には影響しません。",
+  "Copy first prompt": "最初のプロンプトをコピー",
+  "Copy recent prompt": "最近のプロンプトをコピー"
 }

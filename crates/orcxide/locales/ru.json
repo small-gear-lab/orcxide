@@ -5640,5 +5640,7 @@
   "Ask before switching a bot’s agent": "Спрашивать перед переключением агента бота",
   "Queue follow-ups while a bot works": "Ставить сообщения в очередь, пока бот работает",
   "Switching agents in Home Chat also changes the bot’s default agent.": "Смена агента в главном чате также меняет агента бота по умолчанию.",
-  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Ждать завершения работы бота. Если выключено, бот читает новые сообщения на следующем шаге. На Slack не влияет."
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Ждать завершения работы бота. Если выключено, бот читает новые сообщения на следующем шаге. На Slack не влияет.",
+  "Copy first prompt": "Скопировать первый запрос",
+  "Copy recent prompt": "Скопировать последний запрос"
 }

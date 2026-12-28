@@ -9,6 +9,8 @@
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-deletability.ts
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-tabs.ts
 //   src/renderer/src/components/right-sidebar/ai-vault/session-actions/ai-vault-session-delete-action.ts
+// "Copy first prompt" and "Copy recent prompt" follow commit ac959917b:
+//   src/renderer/src/components/right-sidebar/ai-vault/session-list/ai-vault-first-prompt-card.tsx
 // The scopes, the view options, the sub-agents, the menu and the resume command follow commit 7873f6ff7:
 //   src/renderer/src/components/right-sidebar/ai-vault/panel/AiVaultPanelControls.tsx
 //   src/renderer/src/components/right-sidebar/ai-vault/scope/ai-vault-view-defaults.ts
@@ -450,6 +452,35 @@ fn resume_command(program: &str, environment: &[(String, String)], session: &Ses
     }
 }
 
+/// The first thing the user said in the conversation in `file`, or the `last`.
+fn prompt_of(agent: &str, file: &Path, last: bool) -> Option<String> {
+    let said = orcxide_core::conversation(agent, file);
+    let mut prompts = said
+        .into_iter()
+        .filter(|m| m.from_user && !m.tool && m.aside.is_none() && !m.text.trim().is_empty());
+    let prompt = if last {
+        prompts.next_back()
+    } else {
+        prompts.next()
+    };
+    prompt.map(|m| m.text)
+}
+
+/// Read the conversation aside and put one of its prompts on the clipboard.
+fn copy_prompt(label: &'static str, session: &Session, last: bool) -> PopupMenuItem {
+    let (agent, file) = (session.agent, session.file.clone());
+    PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| {
+        let file = file.clone();
+        let read = cx.background_spawn(async move { prompt_of(agent, &file, last) });
+        cx.spawn(async move |cx| {
+            if let Some(prompt) = read.await {
+                cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(prompt)));
+            }
+        })
+        .detach();
+    })
+}
+
 /// The menu of a session.
 fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
     let Handed {
@@ -491,8 +522,11 @@ fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
                 .on_click(move |_, _, cx| cx.open_with_system(&directory)),
         );
     }
+    menu = menu.separator();
+    // A session that is a row of a database is read by the same name.
     menu = menu
-        .separator()
+        .item(copy_prompt("Copy first prompt", &session, false))
+        .item(copy_prompt("Copy recent prompt", &session, true))
         .item(copy("Copy Session ID", session.id.clone()));
     if let Some(log) = log {
         menu = menu.item(copy("Copy Log Path", log.to_string_lossy().into_owned()));
@@ -1443,5 +1477,28 @@ mod tests {
         assert_eq!(ago(86_400 * 29), "29d ago");
         assert_eq!(ago(86_400 * 30), "1mo ago");
         assert_eq!(ago(86_400 * 360), "1y ago");
+    }
+
+    #[test]
+    fn the_first_and_the_recent_prompt_are_what_the_user_said() {
+        let directory =
+            std::env::temp_dir().join(format!("orcxide-prompts-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("directory");
+        let file = directory.join("s.jsonl");
+        let said = concat!(
+            r#"{"type":"user","message":{"content":"one"}}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":"first"}}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":"two"}}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":"second"}}"#,
+            "\n",
+        );
+        std::fs::write(&file, said).expect("write");
+        let prompt = |last| super::prompt_of("claude", &file, last);
+        assert_eq!(prompt(false).as_deref(), Some("one"));
+        assert_eq!(prompt(true).as_deref(), Some("two"));
+        let _ = std::fs::remove_dir_all(&directory);
     }
 }

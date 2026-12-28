@@ -5458,5 +5458,7 @@
   "Ask before switching a bot’s agent": "Demander avant de changer l’agent d’un bot",
   "Queue follow-ups while a bot works": "Mettre les messages en attente pendant le travail du bot",
   "Switching agents in Home Chat also changes the bot’s default agent.": "Changer d’agent dans Home Chat modifie aussi l’agent par défaut du bot.",
-  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Attendez que le bot ait terminé. Sinon, il lit les messages suivants à sa prochaine étape. Slack n’est pas concerné."
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Attendez que le bot ait terminé. Sinon, il lit les messages suivants à sa prochaine étape. Slack n’est pas concerné.",
+  "Copy first prompt": "Copier le premier prompt",
+  "Copy recent prompt": "Copier le prompt récent"
 }
