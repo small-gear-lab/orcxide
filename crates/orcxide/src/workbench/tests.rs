@@ -11164,6 +11164,9 @@ fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut Te
     });
 
     cx.update(|window, cx| view.update(cx, |this, cx| this.show_space(window, cx)));
+    // Nothing is scanned until it is asked for.
+    assert!(cx.debug_bounds("space-mark-0").is_none());
+    press("space-rescan", cx);
     until(cx, "scanned", |cx| {
         cx.debug_bounds("space-mark-1").is_some()
     });
@@ -11179,8 +11182,16 @@ fn the_space_of_workspaces_is_shown_and_one_deleted_only_once_agreed(cx: &mut Te
     });
     // The largest comes first; the main worktree cannot be chosen.
     press("space-mark-1", cx);
-    press("space-delete", cx);
-    assert_eq!(asked(&view, cx), None);
+    assert!(cx.debug_bounds("space-delete").is_none());
+    // A box of the chart shows the folders of its workspace.
+    press("space-box-0", cx);
+    assert!(cx.debug_bounds("space-zoom").is_some());
+    press("space-zoom", cx);
+    // Ordered the other way round, the main worktree is first.
+    press("space-by-size", cx);
+    press("space-mark-0", cx);
+    assert!(cx.debug_bounds("space-delete").is_none());
+    press("space-by-size", cx);
     press("space-row-0", cx);
     assert!(cx.debug_bounds("space-go").is_some());
     press("space-mark-0", cx);

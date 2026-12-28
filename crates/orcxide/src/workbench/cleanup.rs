@@ -58,9 +58,10 @@ pub(super) struct Record {
     pub(super) failed: Vec<String>,
 }
 
-/// The runs of the rules.
+/// What stays of the clean up while its page is closed: the runs of the rules, and the sizes of the workspaces.
 #[derive(Default)]
 pub(super) struct Rounds {
+    pub(super) space: Space,
     /// When the next one by itself is due.
     pub(super) next: Option<SystemTime>,
     pub(super) last: Option<Record>,
@@ -113,11 +114,16 @@ pub(super) struct Cleanup {
     /// The chats that the question says go with them.
     doomed: Vec<(PathBuf, Vec<ChatWithin>)>,
     /// What each workspace takes on disk, when that is shown.
-    pub(super) space: Option<Space>,
+    pub(super) space: bool,
 }
 
 impl Cleanup {
     /// Whether a worktree that could go holds changes; none when git did not say.
+    pub(super) fn idle(&self, path: &PathBuf) -> Option<u64> {
+        let found = self.candidates.iter().find(|c| c.path == *path)?;
+        Some(found.state?.idle_seconds)
+    }
+
     pub(super) fn changed(&self, path: &PathBuf) -> Option<bool> {
         let found = self.candidates.iter().find(|c| c.path == *path)?;
         Some(found.state?.changed)
@@ -639,9 +645,7 @@ impl Workbench {
                     }
                     if let Some(cleanup) = &mut this.cleanup {
                         cleanup.candidates.retain(|c| c.path != path);
-                        if let Some(space) = &mut cleanup.space {
-                            space.forget(&path);
-                        }
+                        this.rounds.space.forget(&path, this.cleanup_log.as_deref());
                     }
                     // What the rules remove keeps its chats: no question named them.
                     if record.is_none() {
@@ -712,12 +716,12 @@ impl Workbench {
 
     /// The two views of the workspaces: what each would leave behind, and what each takes on disk.
     fn cleanup_tabs(cleanup: &Cleanup, cx: &Context<Self>) -> Div {
-        let space = cleanup.space.is_some();
+        let space = cleanup.space;
         let list = button("cleanup-list", tr("Clean up worktrees"), !space, cx)
             .debug_selector(|| "cleanup-list".to_owned())
             .on_click(cx.listener(|this, _, _, cx| {
                 if let Some(cleanup) = &mut this.cleanup {
-                    cleanup.space = None;
+                    cleanup.space = false;
                     cx.notify();
                 }
             }));
@@ -729,10 +733,11 @@ impl Workbench {
 
     pub(super) fn cleanup(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let cleanup = self.cleanup.as_ref()?;
-        let shown = cleanup.space.as_ref().map_or_else(
-            || self.cleanup_rows(cleanup, cx),
-            |space| self.space_view(space, cx),
-        );
+        let shown = if cleanup.space {
+            self.space_view(cx)
+        } else {
+            self.cleanup_rows(cleanup, cx)
+        };
         Some(
             div()
                 .id("cleanup")

@@ -2499,8 +2499,14 @@ The status bar card and the Ports panel follow Orca, except:
   deleted, as in Orca; a single folder in it is not.
 - Sizes are the blocks on disk. A file with several names counts once in each workspace, and a workspace inside
   another counts by itself.
-- Not taken from Orca: the treemap, zooming into folders, filtering and sorting by column, remote hosts, and keeping
-  the last scan.
+- As in Orca, nothing is scanned until "Scan workspaces" is pressed, a scan can be cancelled, and the last result is
+  shown until the next one is done. It is kept in `workspace-space.json`, beside the log of the removals, without the
+  folders, which a new scan finds again.
+- As in Orca, a chart shows each workspace by its size, the small ones in one box; a box zooms into the folders at the
+  top of its workspace. The table is filtered by text, to what can be deleted, and ordered by any column.
+- "Deletable" is what the other view can remove: not the main checkout, and git found no changes.
+- Not taken from Orca: sizes on a remote host (orcxide has no projects on one), and the hover card of a row with what
+  blocks its removal.
 
 ## Notebook cells (ported from Orca)
 
