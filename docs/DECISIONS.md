@@ -3247,7 +3247,12 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   back. It stands before the upstream and before what is worked out, for the changes and for what is drafted. It is kept
   in the configuration of the repository as `branch.<name>.orcxidecomparebase`, so a workspace that switches branches
   keeps one base for each. Orca keeps it in its record of the workspace.
-- Not built: following the base of the branch's pull request as the comparison base, and the author of Git AI.
+- "Source control AI" of the settings of a project is Orca's: showing the actions, a custom command of its own, a
+  recipe of its own for each action, and the defaults of a pull request that is created. Each is kept as soon as it is
+  chosen, apart from the "Save" of the other fields, under `source_control_ai.repositories` of the configuration.
+  "Use global" asks before a saved command or recipe is removed. The recipes have the same fields as those of all
+  repositories, which have no choice of a model.
+- Not built: following the base of the branch's pull request as the comparison base.
 
 ## Terminal settings (#569)
 

@@ -1122,7 +1122,20 @@ impl Default for SourceAiConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct RepositoryAiConfig {
     pub enabled: Option<bool>,
+    /// The "Custom command" of the repository; the general one when none.
+    pub custom_command: Option<String>,
+    pub hosted_review: ReviewOverrides,
     pub actions: BTreeMap<String, Recipe>,
+}
+
+/// What a repository has of its own for a pull request that is created; what it has none of is as in all.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReviewOverrides {
+    pub draft: Option<bool>,
+    pub use_template: Option<bool>,
+    pub generate_on_open: Option<bool>,
+    pub open_after_create: Option<bool>,
 }
 
 impl SourceAiConfig {
@@ -1135,6 +1148,32 @@ impl SourceAiConfig {
         self.own(repository)
             .and_then(|own| own.enabled)
             .unwrap_or(self.enabled)
+    }
+
+    /// The "Custom command" of `repository`.
+    #[must_use]
+    pub fn command_in(&self, repository: Option<&std::path::Path>) -> &str {
+        self.own(repository)
+            .and_then(|own| own.custom_command.as_deref())
+            .unwrap_or(&self.custom_command)
+    }
+
+    /// `general`, with what `repository` has of its own.
+    #[must_use]
+    pub fn review_defaults(
+        &self,
+        general: &SourceControlConfig,
+        repository: Option<&std::path::Path>,
+    ) -> SourceControlConfig {
+        let mut defaults = general.clone();
+        if let Some(own) = self.own(repository).map(|own| own.hosted_review) {
+            defaults.draft = own.draft.unwrap_or(defaults.draft);
+            defaults.use_template = own.use_template.unwrap_or(defaults.use_template);
+            defaults.generate_on_open = own.generate_on_open.unwrap_or(defaults.generate_on_open);
+            defaults.open_after_create =
+                own.open_after_create.unwrap_or(defaults.open_after_create);
+        }
+        defaults
     }
 
     /// What an action does in `repository`.

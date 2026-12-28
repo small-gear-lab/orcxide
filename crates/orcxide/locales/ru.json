@@ -5852,5 +5852,13 @@
   "Change Base Ref": "Изменить базовую ссылку",
   "Use Primary": "Использовать основную",
   "Pick a base branch below": "Выберите базовую ветку ниже",
-  "no branch is checked out": "ни одна ветка не выбрана"
+  "no branch is checked out": "ни одна ветка не выбрана",
+  "Source control AI": "ИИ для управления версиями",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "Показывать кнопки ИИ для этого репозитория. Другие функции используют свои настройки. Глобальное значение по умолчанию — {}.",
+  "Repo fallback for text actions that select Custom command.": "Резервная команда репозитория для текстовых действий с вариантом «Своя команда».",
+  "Repository command": "Команда репозитория",
+  "Hosted-review creation defaults": "Настройки создания запросов на слияние по умолчанию",
+  "Global default is {}.": "Глобальное значение по умолчанию: {}.",
+  "The command of this project is removed: {}": "Команда этого проекта будет удалена: {}",
+  "The recipe that this project has for “{}” is removed.": "Рецепт этого проекта для «{}» будет удалён."
 }

@@ -5572,5 +5572,13 @@
   "Change Base Ref": "ベース参照の変更",
   "Use Primary": "プライマリを使用",
   "Pick a base branch below": "以下のベースブランチを選択",
-  "no branch is checked out": "ブランチがチェックアウトされていない"
+  "no branch is checked out": "ブランチがチェックアウトされていない",
+  "Source control AI": "ソース管理 AI",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "このリポジトリに AI ボタンを表示します。他の機能はそれぞれの設定に従います。グローバルの既定値は {} です。",
+  "Repo fallback for text actions that select Custom command.": "「カスタムコマンド」を選択したテキスト操作に使う、リポジトリ単位のフォールバック。",
+  "Repository command": "リポジトリコマンド",
+  "Hosted-review creation defaults": "ホスト型レビュー作成のデフォルト",
+  "Global default is {}.": "グローバルデフォルトは {}。",
+  "The command of this project is removed: {}": "このプロジェクトのコマンドは削除されます: {}",
+  "The recipe that this project has for “{}” is removed.": "このプロジェクトの「{}」のレシピは削除されます。"
 }

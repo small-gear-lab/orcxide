@@ -5599,5 +5599,13 @@
   "Change Base Ref": "Base Ref'i Değiştir",
   "Use Primary": "Birincili Kullan",
   "Pick a base branch below": "Aşağıdan bir temel branch seçin",
-  "no branch is checked out": "hiçbir dal seçili değil"
+  "no branch is checked out": "hiçbir dal seçili değil",
+  "Source control AI": "Kaynak Kontrolü AI",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "Bu repository için yapay zekâ düğmelerini gösterin. Diğer özellikler kendi ayarlarını kullanır. Genel varsayılan {}.",
+  "Repo fallback for text actions that select Custom command.": "Özel komut seçilen metin eylemleri için repoya özel yedek komut.",
+  "Repository command": "Repo komutu",
+  "Hosted-review creation defaults": "Barındırılan inceleme oluşturma varsayılanları",
+  "Global default is {}.": "Genel varsayılan: {}.",
+  "The command of this project is removed: {}": "Bu projenin komutu kaldırılır: {}",
+  "The recipe that this project has for “{}” is removed.": "Bu projenin “{}” tarifi kaldırılır."
 }

@@ -233,7 +233,7 @@ impl Workbench {
         let recipe = self.ai.config.recipe(action, repository);
         let preferred = Some(self.agents.default.clone()).filter(|a| !a.is_empty());
         let by = match recipe.named_agent() {
-            Some(CUSTOM) => By::Custom(self.ai.config.custom_command.clone()),
+            Some(CUSTOM) => By::Custom(self.ai.config.command_in(repository).to_owned()),
             Some(agent) => By::Agent(agent.to_owned()),
             None if !self.ai.drafts.command.is_empty() => {
                 By::Program(self.ai.drafts.command.clone())

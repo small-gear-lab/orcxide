@@ -5670,5 +5670,13 @@
   "Change Base Ref": "Modifier la ref de base",
   "Use Primary": "Utiliser la principale",
   "Pick a base branch below": "Choisissez une branche de base ci-dessous",
-  "no branch is checked out": "aucune branche n’est extraite"
+  "no branch is checked out": "aucune branche n’est extraite",
+  "Source control AI": "IA du contrôle de code source",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "Affichez les boutons IA pour ce dépôt. Les autres fonctionnalités suivent leurs propres réglages. Valeur globale par défaut : {}.",
+  "Repo fallback for text actions that select Custom command.": "Repli du dépôt pour les actions de texte qui sélectionnent Commande personnalisée.",
+  "Repository command": "Commande du dépôt",
+  "Hosted-review creation defaults": "Valeurs par défaut de création de hosted review",
+  "Global default is {}.": "La valeur globale par défaut est {}.",
+  "The command of this project is removed: {}": "La commande de ce projet est supprimée : {}",
+  "The recipe that this project has for “{}” is removed.": "La recette de ce projet pour « {} » est supprimée."
 }

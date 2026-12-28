@@ -5677,5 +5677,13 @@
   "Change Base Ref": "Cambiar referencia base",
   "Use Primary": "Usar rama principal",
   "Pick a base branch below": "Elige una rama base abajo",
-  "no branch is checked out": "no hay ninguna rama activa"
+  "no branch is checked out": "no hay ninguna rama activa",
+  "Source control AI": "Source Control AI",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "Muestra botones de IA para este repositorio. Las otras funciones usan sus propios ajustes. El valor predeterminado global es {}.",
+  "Repo fallback for text actions that select Custom command.": "Comando de respaldo del repositorio para las acciones de texto configuradas con «Comando personalizado».",
+  "Repository command": "Comando de repositorio",
+  "Hosted-review creation defaults": "Valores predeterminados para crear revisiones alojadas",
+  "Global default is {}.": "El valor predeterminado global es {}.",
+  "The command of this project is removed: {}": "Se elimina el comando de este proyecto: {}",
+  "The recipe that this project has for “{}” is removed.": "Se elimina la receta que este proyecto tiene para «{}»."
 }

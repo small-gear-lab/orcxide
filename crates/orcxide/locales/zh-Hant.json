@@ -5573,5 +5573,13 @@
   "Change Base Ref": "變更基礎參考",
   "Use Primary": "跟隨主分支",
   "Pick a base branch below": "選擇下面的一個基礎分支",
-  "no branch is checked out": "未簽出任何分支"
+  "no branch is checked out": "未簽出任何分支",
+  "Source control AI": "原始碼控制 AI",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "顯示此存放庫的 AI 按鈕。其他功能使用各自的設定。全域預設值為 {}。",
+  "Repo fallback for text actions that select Custom command.": "選擇「自訂命令」的文字操作所使用的存放庫備用命令。",
+  "Repository command": "存放庫命令",
+  "Hosted-review creation defaults": "託管審查建立預設值",
+  "Global default is {}.": "全域預設是{}。",
+  "The command of this project is removed: {}": "此專案的指令將被移除：{}",
+  "The recipe that this project has for “{}” is removed.": "此專案的「{}」配方將被移除。"
 }

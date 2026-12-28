@@ -15,6 +15,8 @@
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
 //! scripts of this computer.
 
+mod source_ai;
+
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -186,6 +188,8 @@ impl Workbench {
             })
         });
         let picker = IconPicker::new(settings.icon.as_ref(), window, cx);
+        let recipes = self.recipe_fields(Some(&repository), window, cx);
+        self.keep_recipe_fields(recipes);
         let edited = repository.clone();
         self.project_form = Some(Form {
             repository,
@@ -585,5 +589,7 @@ impl Workbench {
                             })),
                     ),
             )
+            // Below "Save": what is chosen here is kept at once.
+            .children(git.then(|| self.source_control_ai_card(&project.repository.path, cx)))
     }
 }

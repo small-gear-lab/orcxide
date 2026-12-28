@@ -7,7 +7,7 @@ mod profiles;
 pub(super) use agents::Field as AgentField;
 pub(super) use profiles::browser_program;
 mod shortcuts;
-mod source_ai;
+pub(in crate::workbench) mod source_ai;
 
 use super::keybound::SearchSettings;
 use crate::i18n::{Language, set_language, tr, trf};
@@ -2436,7 +2436,7 @@ impl Workbench {
             self.settings.values = self.value_fields(window, cx);
             self.settings.numbers = self.number_fields(window, cx);
             self.settings.volume = Some(self.volume_field(window, cx));
-            self.settings.recipes = self.recipe_fields(window, cx);
+            self.settings.recipes = self.recipe_fields(None, window, cx);
             self.open_plugin_market(window, cx);
             self.password_search(window, cx);
             if self.settings.section == Section::Usage {

@@ -931,7 +931,8 @@ impl Workbench {
             Provider::GitHub => Target::of(line).is_some(),
             _ => line.starts_with("https://"),
         };
-        let wanted = self.prefs.source_control.open_after_create;
+        let directory = self.review.form.as_ref().map(|form| form.directory.clone());
+        let wanted = self.review_defaults(directory.as_deref()).open_after_create;
         let mut lines = answer.lines().rev().map(str::trim);
         if let Some(address) = lines.find(is_address).filter(|_| wanted) {
             cx.open_url(address);
@@ -1187,7 +1188,7 @@ impl Workbench {
         let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
         let gitlab = self.tasks.gitlab;
-        let wanted = self.prefs.source_control.clone();
+        let wanted = self.review_defaults(Some(&directory));
         let asking = cx.background_spawn(async move {
             if !gitlab {
                 return prepare(&gh, pull, &wanted);
@@ -1263,7 +1264,7 @@ impl Workbench {
         }
         let repository = self.sidebar.repository_holding(&form.directory);
         if form.pull.is_some()
-            && self.prefs.source_control.generate_on_open
+            && self.review_defaults(Some(&form.directory)).generate_on_open
             && self.ai.config.enabled_in(repository.as_deref())
         {
             self.draft_details(&form, window, cx);

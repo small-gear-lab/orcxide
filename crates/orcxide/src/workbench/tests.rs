@@ -13155,6 +13155,101 @@ const EDIT_ANSWERS: &str = r#"
 "api --hostname github.com --method "*) cat >> given;;
 "#;
 
+#[gpui_kit::test]
+fn a_project_is_given_source_control_ai_settings_of_its_own(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        bind_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-ui-own-ai-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(4000.)));
+    cx.run_until_parked();
+    let user = root.join("config.toml");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.set_settings_files(Some(super::SettingsFiles {
+                user: user.clone(),
+                managed: root.join("managed.toml"),
+            }));
+        });
+    });
+    while view.read_with(cx, |workbench, _| workbench.sidebar.projects.is_empty()) {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let projects = super::settings::Section::Projects;
+            this.open_settings_at(projects, window, cx);
+            this.edit_project(repository.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let written = || std::fs::read_to_string(&user).unwrap_or_default();
+    click_on(cx, "source-ai-off");
+    assert!(written().contains("enabled = false"), "{}", written());
+    click_on(cx, "draft-on");
+    let defaults = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| this.review_defaults(Some(&repository)))
+    };
+    assert!(defaults(cx).draft);
+    click_on(cx, "draft-inherit");
+    assert!(!defaults(cx).draft);
+    // A recipe of its own is saved, and only given up once that was agreed.
+    click_on(cx, "own-recipe-0");
+    click_on(cx, "recipe-agent-0-0");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.save_recipe(
+                orcxide_core::source_ai::ActionId::ALL[0],
+                Some(&repository),
+                &orcxide_core::source_ai::Recipe {
+                    template: Some("Mine".to_owned()),
+                    ..Default::default()
+                },
+                window,
+                cx,
+            );
+        });
+    });
+    cx.run_until_parked();
+    assert!(written().contains("Mine"), "{}", written());
+    click_on(cx, "own-recipe-inherit-0");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(written().contains("Mine"), "{}", written());
+    click_on(cx, "own-recipe-inherit-0");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(!written().contains("Mine"), "{}", written());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 fn click_on(cx: &mut VisualTestContext, name: &'static str) {
     let at = cx.debug_bounds(name).expect(name).center();
     cx.simulate_click(at, gpui_kit::Modifiers::default());

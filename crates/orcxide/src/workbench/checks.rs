@@ -340,7 +340,7 @@ impl Workbench {
         let gh = self.gh_at(directory.clone());
         let glab = self.glab_at(directory.clone());
         let vars = self.forge_vars.clone();
-        let wanted = self.prefs.source_control.clone();
+        let wanted = self.review_defaults(Some(&directory));
         let asking = cx.background_spawn(async move {
             hosted::place(&glab, &vars).map_or_else(
                 || super::write::prepare(&gh, true, &wanted),

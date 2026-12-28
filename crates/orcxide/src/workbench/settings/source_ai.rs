@@ -5,6 +5,8 @@
 
 //! The recipe of each AI action of source control, as the settings show and save it.
 
+use std::path::{Path, PathBuf};
+
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::tooltip::Tooltip;
@@ -30,7 +32,11 @@ pub(super) struct Editor {
 
 /// The fields of the recipes, while the settings are shown.
 #[derive(Default)]
-pub(super) struct Editors {
+pub(in crate::workbench) struct Editors {
+    /// The repository whose own recipes are edited; none for those of all.
+    repository: Option<PathBuf>,
+    /// The actions for which that repository has, or is being given, a recipe of its own.
+    customized: Vec<ActionId>,
     actions: Vec<Editor>,
     command: Option<(Entity<InputState>, Subscription)>,
 }
@@ -41,11 +47,16 @@ fn row() -> Div {
 }
 
 impl Workbench {
-    pub(super) fn recipe_fields(&self, window: &mut Window, cx: &mut Context<Self>) -> Editors {
+    pub(in crate::workbench) fn recipe_fields(
+        &self,
+        repository: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Editors {
         let actions = ActionId::ALL
             .into_iter()
             .map(|action| {
-                let saved = self.shown_recipe(action);
+                let saved = self.shown_recipe(action, repository);
                 let arguments = cx.new(|cx| {
                     let mut input = InputState::new(window, cx).placeholder("--flag value");
                     input.set_value(saved.arguments.clone().unwrap_or_default(), window, cx);
@@ -79,19 +90,45 @@ impl Workbench {
             .collect();
         let command = cx.new(|cx| {
             let mut input = InputState::new(window, cx).placeholder(tr("not set"));
-            input.set_value(self.ai.config.custom_command.clone(), window, cx);
+            let own = repository
+                .and_then(|path| self.ai.config.repositories.get(path))
+                .and_then(|own| own.custom_command.clone());
+            let typed = match repository {
+                Some(_) => own.unwrap_or_default(),
+                None => self.ai.config.custom_command.clone(),
+            };
+            input.set_value(typed, window, cx);
             input
         });
         let entered = cx.subscribe_in(&command, window, |this, input, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
                 let typed = input.read(cx).value().trim().to_owned();
-                if typed != this.ai.config.custom_command {
+                if let Some(repository) = this.settings.recipes.repository.clone() {
+                    // An empty field stays as it was: "Use global" is what takes the command away.
+                    let own = this.ai.config.repositories.get(&repository);
+                    let kept = own.and_then(|own| own.custom_command.as_deref());
+                    if !typed.is_empty() && kept != Some(typed.as_str()) {
+                        let path = repository.display().to_string();
+                        let key = ["source_control_ai", "repositories", &path, "custom_command"];
+                        let key = key.map(str::to_owned).to_vec();
+                        this.write_settings_at(vec![(key, Some(typed.into()))], window, cx);
+                    }
+                } else if typed != this.ai.config.custom_command {
                     let value = (!typed.is_empty()).then(|| typed.into());
                     this.put_setting("source_control_ai.custom_command", value, window, cx);
                 }
             }
         });
+        let own = repository.and_then(|path| self.ai.config.repositories.get(path));
+        let customized = own.map_or_default(|own| {
+            ActionId::ALL
+                .into_iter()
+                .filter(|action| own.actions.contains_key(action.key()))
+                .collect()
+        });
         Editors {
+            repository: repository.map(Path::to_path_buf),
+            customized,
             actions,
             command: Some((command, entered)),
         }
@@ -109,9 +146,9 @@ impl Workbench {
         }
     }
 
-    /// The recipe of all repositories, with what `drafts.recipes` still gives it.
-    fn shown_recipe(&self, action: ActionId) -> Recipe {
-        let mut recipe = self.ai.config.recipe(action, None);
+    /// The recipe of `repository`, or of all, with what `drafts.recipes` still gives it.
+    fn shown_recipe(&self, action: ActionId, repository: Option<&Path>) -> Recipe {
+        let mut recipe = self.ai.config.recipe(action, repository);
         recipe.template = recipe.template.or_else(|| self.earlier_template(action));
         recipe
     }
@@ -119,7 +156,7 @@ impl Workbench {
     /// What an editor would save, over what is saved already: a model, an effort and a permission stay with their
     /// agent.
     fn recipe_typed(&self, editor: &Editor, cx: &App) -> Recipe {
-        let saved = self.shown_recipe(editor.action);
+        let saved = self.shown_recipe(editor.action, self.settings.recipes.repository.as_deref());
         let same = saved.named_agent() == editor.agent.as_deref();
         let kept = |value: Option<String>| value.filter(|_| same);
         let arguments = editor.arguments.read(cx).value().trim().to_owned();
@@ -138,7 +175,7 @@ impl Workbench {
     }
 
     fn recipe_unsaved(&self, editor: &Editor, cx: &App) -> bool {
-        let saved = self.shown_recipe(editor.action);
+        let saved = self.shown_recipe(editor.action, self.settings.recipes.repository.as_deref());
         let edited = self.recipe_typed(editor, cx);
         saved.named_agent() != edited.named_agent()
             || saved.template() != edited.template()
@@ -156,7 +193,8 @@ impl Workbench {
             return;
         };
         let recipe = self.recipe_typed(editor, cx);
-        self.save_recipe(action, None, &recipe, window, cx);
+        let repository = self.settings.recipes.repository.clone();
+        self.save_recipe(action, repository.as_deref(), &recipe, window, cx);
     }
 
     fn discard_recipe_typed(
@@ -165,7 +203,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let saved = self.shown_recipe(action);
+        let saved = self.shown_recipe(action, self.settings.recipes.repository.as_deref());
         let Some(editor) = self.recipe_editor(action) else {
             return;
         };
@@ -326,6 +364,47 @@ impl Workbench {
             .child(variables)
             .child(foot)
             .into_any_element()
+    }
+
+    pub(in crate::workbench) fn keep_recipe_fields(&mut self, editors: Editors) {
+        self.settings.recipes = editors;
+    }
+
+    /// The field of the "Custom command".
+    pub(in crate::workbench) fn custom_command_field(&self) -> Option<&Entity<InputState>> {
+        self.settings
+            .recipes
+            .command
+            .as_ref()
+            .map(|(input, _)| input)
+    }
+
+    /// Each action with whether the repository has a recipe of its own for it, and the fields of that recipe.
+    pub(in crate::workbench) fn repository_recipes(
+        &self,
+        cx: &Context<Self>,
+    ) -> Vec<(ActionId, bool, Option<AnyElement>)> {
+        let editors = &self.settings.recipes;
+        let rows = editors.actions.iter().enumerate();
+        rows.map(|(at, editor)| {
+            let own = editors.customized.contains(&editor.action);
+            let fields = own.then(|| self.recipe_row(at, editor, cx));
+            (editor.action, own, fields)
+        })
+        .collect()
+    }
+
+    /// Show the fields of a recipe of the repository's own, which starts as that of all.
+    pub(in crate::workbench) fn customize_recipe(
+        &mut self,
+        action: ActionId,
+        cx: &mut Context<Self>,
+    ) {
+        let customized = &mut self.settings.recipes.customized;
+        if !customized.contains(&action) {
+            customized.push(action);
+            cx.notify();
+        }
     }
 
     /// "Action recipes", and the custom command once a recipe uses it.

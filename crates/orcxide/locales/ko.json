@@ -5573,5 +5573,13 @@
   "Change Base Ref": "기준 참조 변경",
   "Use Primary": "기본 사용",
   "Pick a base branch below": "아래에서 기준 브랜치를 선택하세요.",
-  "no branch is checked out": "체크아웃된 브랜치가 없습니다"
+  "no branch is checked out": "체크아웃된 브랜치가 없습니다",
+  "Source control AI": "소스 제어 AI",
+  "Show AI buttons for this repository. Other features use their own settings. Global default is {}.": "이 저장소에 AI 버튼을 표시합니다. 다른 기능은 각자의 설정을 사용합니다. 전역 기본값은 {}입니다.",
+  "Repo fallback for text actions that select Custom command.": "사용자 지정 명령을 선택하는 텍스트 작업에 대한 저장소 대체입니다.",
+  "Repository command": "저장소 명령",
+  "Hosted-review creation defaults": "호스팅 PR 생성 기본값",
+  "Global default is {}.": "전역 기본값은 {}.",
+  "The command of this project is removed: {}": "이 프로젝트의 명령이 제거됩니다: {}",
+  "The recipe that this project has for “{}” is removed.": "이 프로젝트의 “{}” 레시피가 제거됩니다."
 }
