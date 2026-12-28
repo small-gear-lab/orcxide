@@ -44,6 +44,8 @@ pub(super) struct Docked {
     pub(super) mail: Vec<Mail>,
     /// The waiting message that is being edited, with its field.
     pub(super) editing: Option<(String, Entity<TextareaState>)>,
+    /// What the chat that gave this one its task is called.
+    pub(super) coordinator: Option<String>,
 }
 
 /// What the user does to workers from the dock.
@@ -207,6 +209,13 @@ impl Workbench {
             }
             _ => Vec::new(),
         };
+        let coordinator = match (&self.backend, &self.bots.automations, session) {
+            (crate::backend::Backend::Daemon(client), Some(store), Some(session)) => {
+                crate::cli::coordinator_of(store, &client.since, session)
+                    .map(|session| self.title_of_session(session))
+            }
+            _ => None,
+        };
         let titles = dock
             .elsewhere
             .iter()
@@ -223,12 +232,14 @@ impl Workbench {
             && (chat.workers.dock != dock
                 || chat.workers.titles != titles
                 || chat.workers.mail != mail
+                || chat.workers.coordinator != coordinator
                 || chat.workers.now != now)
         {
             chat.workers.dock = dock;
             chat.workers.titles = titles;
             chat.workers.now = now;
             chat.workers.mail = mail;
+            chat.workers.coordinator = coordinator;
             cx.notify();
         }
     }

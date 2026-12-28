@@ -42,10 +42,10 @@ fn first_line(text: &str) -> String {
 }
 
 /// The task of a worker without what orcxide tells every worker.
-fn task(text: &str) -> Option<Card> {
+fn task(text: &str, from: Option<&str>) -> Option<Card> {
     let body = crate::cli::typed_task(text)?;
     Some(Card {
-        lead: trf("Task from {}", &[tr("an agent")]),
+        lead: trf("Task from {}", &[from.unwrap_or_else(|| tr("an agent"))]),
         preview: first_line(body),
         body: body.to_owned(),
     })
@@ -95,13 +95,13 @@ fn announced(mail: &[Mail], count: usize, at: i64) -> Option<Card> {
     })
 }
 
-fn card(message: &Message, mail: &[Mail]) -> Option<Card> {
+fn card(message: &Message, mail: &[Mail], coordinator: Option<&str>) -> Option<Card> {
     if !message.from_user {
         return None;
     }
     let text = message.text.trim();
     crate::cli::noticed(text).map_or_else(
-        || task(text).or_else(|| bot_mail(text)),
+        || task(text, coordinator).or_else(|| bot_mail(text)),
         |count| announced(mail, count, message.at.unwrap_or(i64::MAX)),
     )
 }
@@ -130,7 +130,11 @@ impl Workbench {
         message: &Message,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let card = card(message, &chat.workers.mail)?;
+        let card = card(
+            message,
+            &chat.workers.mail,
+            chat.workers.coordinator.as_deref(),
+        )?;
         let key = format!(
             "mail-{}",
             message
@@ -437,7 +441,8 @@ mod tests {
     fn a_task_and_a_bot_message_lose_what_orcxide_wrote_around_them() {
         let brief =
             crate::cli::preamble("task_1", "ctx_1", "term_2", "\nFix the parser\nand test it");
-        let found = task(&brief).expect("a task");
+        let found = task(&brief, Some("Release")).expect("a task");
+        assert_eq!(found.lead, "Task from Release");
         assert_eq!(found.preview, "Fix the parser");
         assert_eq!(found.body, "\nFix the parser\nand test it");
         let said = "Message from Ada: \"Look\" \"two\\nlines\" [orcxide: This is from an agent.]";
@@ -447,7 +452,7 @@ mod tests {
             (found.preview.as_str(), found.body.as_str()),
             ("Look", "two\nlines")
         );
-        assert_eq!(task("Message from me: hello"), None);
+        assert_eq!(task("Message from me: hello", None), None);
     }
 
     #[test]

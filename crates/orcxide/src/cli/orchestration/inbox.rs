@@ -95,6 +95,18 @@ pub fn rewrite(store: &Store, id: &str, text: &str) -> Result<bool, String> {
     Ok(true)
 }
 
+/// The terminal that gave the worker in `terminal` its task.
+pub fn coordinator_of(store: &Store, daemon: &str, terminal: u64) -> Option<u64> {
+    let state = store.read::<State>(world::FILE).ok()?;
+    let dispatch = state.dispatch_of(&format!("term_{terminal}"), daemon)?;
+    dispatch
+        .creator
+        .as_deref()?
+        .strip_prefix("term_")?
+        .parse()
+        .ok()
+}
+
 /// What is typed to the agent in `terminal` about `count` messages.
 pub fn mail_notice(count: usize, terminal: u64) -> String {
     world::notice(count, terminal)
