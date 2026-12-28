@@ -37,6 +37,8 @@ pub(super) struct DropHint {
     item: Option<(Id, Zone)>,
     /// The pane, and the side of it, that a pane would take.
     pub(super) pane: Option<(Id, Side)>,
+    /// The strip that moves on while a tab rests on one of its buttons.
+    pub(super) strip: Option<super::tab_scroll::Moving>,
 }
 
 impl Workbench {

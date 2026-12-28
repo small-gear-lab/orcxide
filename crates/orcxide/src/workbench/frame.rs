@@ -718,7 +718,12 @@ impl Workbench {
             .border_b_1()
             .border_color(cx.theme().border)
             .children(self.bot_banner(cx).filter(|_| first))
-            .child(self.strip(group, first, cx))
+            .child(Self::scrolled_strip(
+                id,
+                self.strip(group, first, cx),
+                &group.scroll,
+                cx,
+            ))
             .child(
                 div()
                     .relative()

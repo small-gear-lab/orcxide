@@ -5760,5 +5760,7 @@
   "/destination/on/host": "/destination/on/host",
   "Browse host filesystem": "ホストのファイルシステムを参照する",
   "Cloning...": "クローン作成中…",
-  "{} already exists in this folder, so this clone needs its own folder.": "このフォルダーには{}がすでに存在するため、このクローンには専用のフォルダーが必要です。"
+  "{} already exists in this folder, so this clone needs its own folder.": "このフォルダーには{}がすでに存在するため、このクローンには専用のフォルダーが必要です。",
+  "Scroll tabs left": "タブを左にスクロール",
+  "Scroll tabs right": "タブを右にスクロール"
 }

@@ -5167,3 +5167,10 @@ folder that is taken, and no new repository is created on a host, which Orca doe
 A tab shows a card under the pointer, as in Orca: the whole title, and the agent, shell, "Editor" or address of the
 page, with the path for a file. Not as in Orca: there is no favicon in the card, no source of a forked chat and no
 message about a chat that could not be named, which orcxide does not keep for a tab.
+
+## A strip of tabs that do not fit
+
+When the tabs of a group do not fit, the strip has a button at each end and a thumb under it, as in Orca, and it moves
+on while a dragged tab rests on a button. Not as in Orca: the thumb is seen while the pointer is on the tabs, not also
+for a moment after the wheel; it is centred under the pointer while it is dragged; and the buttons stay in a strip
+narrower than 260 pixels.

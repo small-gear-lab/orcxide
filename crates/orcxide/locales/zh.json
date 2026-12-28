@@ -5761,5 +5761,7 @@
   "/destination/on/host": "/destination/on/host",
   "Browse host filesystem": "浏览服务器文件系统",
   "Cloning...": "克隆...",
-  "{} already exists in this folder, so this clone needs its own folder.": "此文件夹中已存在{}，因此此克隆需要使用单独的文件夹"
+  "{} already exists in this folder, so this clone needs its own folder.": "此文件夹中已存在{}，因此此克隆需要使用单独的文件夹",
+  "Scroll tabs left": "向左滚动标签页",
+  "Scroll tabs right": "向右滚动标签页"
 }

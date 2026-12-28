@@ -5858,5 +5858,7 @@
   "/destination/on/host": "/destination/on/host",
   "Browse host filesystem": "Parcourir le système de fichiers de l'hôte",
   "Cloning...": "Clonage...",
-  "{} already exists in this folder, so this clone needs its own folder.": "{} existe déjà dans ce dossier, ce clone a donc besoin de son propre dossier."
+  "{} already exists in this folder, so this clone needs its own folder.": "{} existe déjà dans ce dossier, ce clone a donc besoin de son propre dossier.",
+  "Scroll tabs left": "Faire défiler les onglets vers la gauche",
+  "Scroll tabs right": "Faire défiler les onglets vers la droite"
 }

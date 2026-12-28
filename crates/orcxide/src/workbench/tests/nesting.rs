@@ -404,3 +404,22 @@ fn of_folders_chosen_together_the_repositories_are_added_and_the_others_skipped(
         assert!(said.starts_with("Some folders were skipped"), "{said}");
     });
 }
+
+#[gpui_kit::test]
+fn tabs_that_do_not_fit_are_reached_with_the_buttons_of_the_strip(cx: &mut TestAppContext) {
+    let (view, cx) = super::workbench(cx);
+    assert!(cx.debug_bounds("tabs-right-0").is_none());
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            for _ in 0..30 {
+                this.open_shell_tab(window, cx);
+            }
+        });
+    });
+    for _ in 0..3 {
+        cx.run_until_parked();
+        cx.update(|window, _| window.refresh());
+    }
+    let right = cx.debug_bounds("tabs-right-0");
+    assert!(right.is_some(), "no button for the tabs that do not fit");
+}

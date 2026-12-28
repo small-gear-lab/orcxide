@@ -212,6 +212,7 @@ mod switching;
 mod tab_card;
 mod tab_color;
 mod tab_groups;
+mod tab_scroll;
 mod tabs;
 mod task_folders;
 mod tasks;

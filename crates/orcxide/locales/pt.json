@@ -5861,5 +5861,7 @@
   "/destination/on/host": "/destination/on/host",
   "Browse host filesystem": "Navegar pelo sistema de arquivos do host",
   "Cloning...": "Clonando...",
-  "{} already exists in this folder, so this clone needs its own folder.": "{} já existe nesta pasta, então este clone precisa da sua própria pasta."
+  "{} already exists in this folder, so this clone needs its own folder.": "{} já existe nesta pasta, então este clone precisa da sua própria pasta.",
+  "Scroll tabs left": "Rolar abas para a esquerda",
+  "Scroll tabs right": "Rolar abas para a direita"
 }

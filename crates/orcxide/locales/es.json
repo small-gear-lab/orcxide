@@ -5865,5 +5865,7 @@
   "/destination/on/host": "/destino/en/host",
   "Browse host filesystem": "Explorar el sistema de archivos del host",
   "Cloning...": "Clonando...",
-  "{} already exists in this folder, so this clone needs its own folder.": "{} ya existe en esta carpeta, así que este clon necesita su propia carpeta."
+  "{} already exists in this folder, so this clone needs its own folder.": "{} ya existe en esta carpeta, así que este clon necesita su propia carpeta.",
+  "Scroll tabs left": "Desplazar pestañas a la izquierda",
+  "Scroll tabs right": "Desplazar pestañas a la derecha"
 }
