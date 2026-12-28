@@ -154,6 +154,11 @@ impl Workbench {
 
     fn follow_blame(&mut self, cx: &mut Context<Self>) {
         let wanted = self.editing.config.status_bar_blame || self.editing.config.inline_blame;
+        // All of the text is given to git at every line: not that of a large file.
+        let wanted = wanted
+            && !self
+                .file()
+                .is_some_and(|file| file.text_len(cx).is_some_and(super::file_view::is_large));
         let shown = wanted
             .then(|| self.cursor_in_file(cx).zip(self.bytes_in_file(cx)))
             .flatten();

@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "데몬용 디렉터리가 없습니다",
   "there is no element there": "거기에는 요소가 없습니다",
   "there is no home directory": "홈 디렉터리가 없습니다",
-  "too large to be edited here ({} bytes)": "여기서 편집하기에는 너무 큽니다({}바이트)",
   "uncommitted changes": "커밋되지 않은 변경 사항",
   "unknown": "알 수 없음",
   "working": "작업 중",
@@ -4847,5 +4846,7 @@
   "Dim": "흐리게",
   "Inline visuals": "인라인 시각 자료",
   "Let agents include charts, diagrams and mockups in new chats.": "새 채팅에 에이전트가 차트, 다이어그램 및 목업을 포함하도록 허용합니다.",
-  "This visual could not be shown.": "이 시각 자료를 표시할 수 없습니다."
+  "This visual could not be shown.": "이 시각 자료를 표시할 수 없습니다.",
+  "File too large: {} exceeds {} limit": "파일이 너무 큽니다: {}가 {} 제한을 초과합니다",
+  "File is larger than the {} preview limit. Open the file to view its source.": "파일이 미리보기 제한 {}보다 큽니다. 파일을 열어 소스를 확인하세요."
 }

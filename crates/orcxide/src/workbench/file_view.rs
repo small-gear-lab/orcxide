@@ -71,11 +71,23 @@ use orcxide_core::text_encoding::{self, Form};
 use super::{Overlay, Workbench};
 use crate::layout::Id;
 
-/// The largest file that is edited, in bytes.
-const LARGEST: u64 = 2 * 1024 * 1024;
+/// The largest file that is edited, in bytes: Orca's `MAX_TEXT_FILE_SIZE`.
+const LARGEST: u64 = 50 * 1024 * 1024;
 
-/// The largest notebook: its outputs, with pictures, make it large.
-const LARGEST_NOTEBOOK: u64 = 16 * 1024 * 1024;
+/// The largest notebook: its outputs, with pictures, make it large. Orca's `MAX_NOTEBOOK_FILE_BYTES`.
+const LARGEST_NOTEBOOK: u64 = 128 * 1024 * 1024;
+
+/// A text above this is edited plain: what reads all of it at every change is left out, as Monaco leaves out
+/// what costs too much in a large file.
+const PLAIN_ABOVE: usize = 2 * 1024 * 1024;
+
+/// Whether a text of `bytes` is edited without colors, a language server, a minimap and the like.
+pub(super) const fn is_large(bytes: usize) -> bool {
+    bytes > PLAIN_ABOVE
+}
+
+/// The largest Markdown that is previewed: Orca's `LARGE_MARKDOWN_PREVIEW_MAX_BYTES`.
+const LARGEST_PREVIEWED: usize = 8 * 1024 * 1024;
 
 pub(super) const CONTEXT: &str = "FileView";
 
@@ -265,9 +277,18 @@ impl FileView {
         }
     }
 
+    /// How many bytes its editor holds, when it is a text.
+    pub(super) fn text_len(&self, cx: &App) -> Option<usize> {
+        match &self.content {
+            Content::Text { editor, .. } => Some(editor.read(cx).text().len()),
+            _ => None,
+        }
+    }
+
     /// Whether it has changes that are not on disk.
     pub(super) fn unsaved(&self, cx: &App) -> bool {
-        matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).value() != *disk)
+        // Not by a copy of the text: this is asked at every frame, of files of many megabytes too.
+        matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).text() != disk.as_str())
     }
 
     /// The view that it has beside its source.
@@ -563,10 +584,10 @@ impl Workbench {
     pub(super) fn language_of(path: &Path, text: &str) -> SharedString {
         let name = path.file_name().map_or_default(|n| n.to_string_lossy());
         // Coloring a file of many megabytes takes too long.
-        let language = if u64::try_from(text.len()).is_ok_and(|length| length <= LARGEST) {
-            language::detect(&name, text)
-        } else {
+        let language = if is_large(text.len()) {
             "plaintext"
+        } else {
+            language::detect(&name, text)
         };
         language::grammar(language, &name).into()
     }
@@ -674,7 +695,12 @@ impl Workbench {
         }
         let reading = match (&content, preview) {
             (Content::Text { disk, .. }, Some(Preview::Markdown)) => {
-                Some(Reading::new(disk.clone(), cx))
+                let shown = if disk.len() <= LARGEST_PREVIEWED {
+                    disk.clone()
+                } else {
+                    String::new()
+                };
+                Some(Reading::new(shown, cx))
             }
             _ => None,
         };
@@ -730,6 +756,7 @@ impl Workbench {
         document.follow(editor, cx);
         if let Some(reading) = &mut file.reading
             && file.look == Look::Preview
+            && editor.read(cx).text().len() <= LARGEST_PREVIEWED
         {
             reading.set_text(editor.read(cx).value().to_string(), cx);
         }
@@ -1248,14 +1275,23 @@ impl Workbench {
                         .child(code_colored(self.source_editor(editor, cx), cx)),
                 )
                 .children(
-                    self.editing
-                        .config
-                        .minimap
-                        .then(|| Self::minimap(editor, cx)),
+                    (self.editing.config.minimap && !is_large(editor.read(cx).text().len()))
+                    .then(|| Self::minimap(editor, cx)),
                 )
                 .into_any_element(),
             (Content::Text { .. }, Look::Preview) if file.notebook.is_some() => {
                 self.notebook_view(file, cx)
+            }
+            (Content::Text { editor, .. }, Look::Preview)
+                if file.reading.is_some() && editor.read(cx).text().len() > LARGEST_PREVIEWED =>
+            {
+                scrolled()
+                    .debug_selector(|| "preview-too-large".to_owned())
+                    .child(trf(
+                        "File is larger than the {} preview limit. Open the file to view its source.",
+                        &["8.00 MB"],
+                    ))
+                    .into_any_element()
             }
             (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
                 || Self::preview_body(file, editor.read(cx).value().to_string(), cx),

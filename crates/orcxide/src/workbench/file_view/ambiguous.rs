@@ -110,6 +110,13 @@ pub(super) fn follow(path: &Path, editor: &Entity<EditorState>, cx: &mut Context
         move |this: &Workbench, editor: Entity<EditorState>, cx: &mut Context<Workbench>| {
             let on = this.editing.config.highlight_ambiguous_characters;
             let language = crate::i18n::language_code();
+            if super::is_large(editor.read(cx).text().len()) {
+                // Setting marks tells the editor, which tells this again: only what was boxed is taken away.
+                if seen.take().is_some() {
+                    marks.set(Vec::new(), cx);
+                }
+                return;
+            }
             let text = editor.read(cx).value();
             let now = (on, language, text);
             if seen.as_ref() == Some(&now) {

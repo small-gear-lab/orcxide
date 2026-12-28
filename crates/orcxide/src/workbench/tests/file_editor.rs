@@ -1,0 +1,60 @@
+//! What is opened in the editor of files, and what is done there.
+
+use super::*;
+
+/// A directory of its own for a test.
+fn directory(name: &str) -> PathBuf {
+    let directory = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).expect("directory");
+    directory
+}
+
+fn show(view: &Entity<Workbench>, file: &Path, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(file, window, cx));
+    });
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_file_of_many_megabytes_is_edited_and_saved(cx: &mut TestAppContext) {
+    let root = directory("large");
+    let file = root.join("large.rs");
+    let text = "fn a() {}\n".repeat(400_000);
+    std::fs::write(&file, &text).expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert_eq!(view.read_with(cx, Workbench::file_text).len(), text.len());
+    cx.simulate_keystrokes("x ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&file).expect("read"),
+        format!("x{text}")
+    );
+    std::fs::remove_dir_all(&root).expect("remove");
+}
+
+#[gpui_kit::test]
+fn a_file_over_the_limit_is_not_opened(cx: &mut TestAppContext) {
+    let root = directory("over");
+    let file = root.join("over.txt");
+    std::fs::File::create(&file)
+        .and_then(|file| file.set_len(50 * 1024 * 1024 + 1))
+        .expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert_eq!(view.read_with(cx, Workbench::text_in_file), None);
+    std::fs::remove_dir_all(&root).expect("remove");
+}
+
+#[gpui_kit::test]
+fn markdown_over_the_limit_of_the_preview_says_so(cx: &mut TestAppContext) {
+    let root = directory("large-markdown");
+    let file = root.join("large.md");
+    std::fs::write(&file, "words\n\n".repeat(1_300_000)).expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert!(cx.debug_bounds("preview-too-large").is_some());
+    std::fs::remove_dir_all(&root).expect("remove");
+}

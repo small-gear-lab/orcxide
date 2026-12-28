@@ -625,7 +625,6 @@
   "there is no directory for the daemon": "デーモン用のディレクトリがありません",
   "there is no element there": "そこに要素はありません",
   "there is no home directory": "ホームディレクトリがありません",
-  "too large to be edited here ({} bytes)": "大きすぎてここでは編集できません({} バイト)",
   "uncommitted changes": "未コミットの変更あり",
   "unknown": "不明",
   "working": "作業中",
@@ -4846,5 +4845,7 @@
   "Dim": "薄く表示",
   "Inline visuals": "インライン表示",
   "Let agents include charts, diagrams and mockups in new chats.": "新規チャットで、Agent がグラフ、図、モックアップを含められるようにします。",
-  "This visual could not be shown.": "このビジュアルを表示できませんでした。"
+  "This visual could not be shown.": "このビジュアルを表示できませんでした。",
+  "File too large: {} exceeds {} limit": "ファイルが大きすぎます: {} は上限の {} を超えています",
+  "File is larger than the {} preview limit. Open the file to view its source.": "ファイルがプレビューの上限 {} を超えています。ファイルを開いてソースを表示してください。"
 }

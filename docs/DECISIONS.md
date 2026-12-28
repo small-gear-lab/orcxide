@@ -4359,3 +4359,11 @@ what makes a workspace one of an SSH host.
   the browser of a host. "Open in Browser" on a forwarded port opens the port of the host in a routed browser (Orca
   opens the local port there, which in such a browser is another one). The two choices of the setting have no
   tooltips. The `orcxide browser` command line speaks to the browser of this computer only.
+
+## The editor of files: large files
+
+- As in Orca, a text of up to 50 MiB is opened and edited, a notebook of up to 128 MiB, and Markdown is previewed up
+  to 8 MiB. What is larger says so.
+- A text above 2 MiB is edited plain: no colors, language server, minimap, framed letters or blame, each of which
+  reads all of the text at every change. Orca's editor (Monaco) colors such files up to 20 MB, a line as it is shown,
+  which the editor component cannot.

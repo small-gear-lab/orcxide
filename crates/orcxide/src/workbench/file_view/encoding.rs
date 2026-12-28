@@ -26,6 +26,12 @@ pub(super) enum How {
     Read(text_encoding::Reading),
 }
 
+/// A size above a megabyte, with one decimal, as Orca writes one that is over a limit.
+#[allow(clippy::cast_precision_loss)]
+fn file_size(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / (1024.0 * 1024.0))
+}
+
 /// The text of a file with `\n` for every line end, and how the file holds it.
 pub(super) fn read_text(path: &Path, how: How) -> Result<(String, Form), String> {
     let size = fs::metadata(path).map_err(|e| e.to_string())?.len();
@@ -36,8 +42,8 @@ pub(super) fn read_text(path: &Path, how: How) -> Result<(String, Form), String>
     };
     if size > largest {
         return Err(trf(
-            "too large to be edited here ({} bytes)",
-            &[&size.to_string()],
+            "File too large: {} exceeds {} limit",
+            &[&file_size(size), &file_size(largest)],
         ));
     }
     let bytes = fs::read(path).map_err(|e| e.to_string())?;

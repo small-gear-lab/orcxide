@@ -55,12 +55,13 @@ pub(super) fn follow(editor: &Entity<EditorState>, cx: &mut Context<Workbench>) 
         let found = Marks(conflicts(&editor.value()));
         editor.create_line_decorations_collection(Rc::new(found), cx)
     });
-    let mut seen = editor.read(cx).value();
+    // Kept as a rope, which is not copied: this is told of every move of the cursor too.
+    let mut seen = editor.read(cx).text().clone();
     cx.observe(editor, move |_, editor, cx| {
-        let text = editor.read(cx).value();
-        if text != seen {
+        if *editor.read(cx).text() != seen {
+            let text = editor.read(cx).value();
             marks.set_provider(Rc::new(Marks(conflicts(&text))), cx);
-            seen = text;
+            seen = editor.read(cx).text().clone();
             cx.notify();
         }
     })

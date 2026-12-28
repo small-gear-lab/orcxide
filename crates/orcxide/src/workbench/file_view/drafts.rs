@@ -110,15 +110,17 @@ impl Workbench {
             else {
                 continue;
             };
-            let text = editor.read(cx).value().to_string();
-            if text == *disk {
+            // Compared as a rope: this is looked at every second, of files of many megabytes too.
+            let typed = editor.read(cx).text();
+            if *typed == disk.as_str() {
                 continue;
             }
             unsaved.insert(file.path.clone());
             let held = self.kept.drafts.held.get(&file.path);
-            if held.is_some_and(|held| held.text == text && held.file.exists()) {
+            if held.is_some_and(|held| *typed == held.text.as_str() && held.file.exists()) {
                 continue;
             }
+            let text = editor.read(cx).value().to_string();
             let to = held.map_or_else(
                 || {
                     let mut hasher = DefaultHasher::new();

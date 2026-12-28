@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "нет каталога для демона",
   "there is no element there": "Там нет элемента",
   "there is no home directory": "нет домашнего каталога",
-  "too large to be edited here ({} bytes)": "слишком большой для редактирования здесь (байт: {})",
   "uncommitted changes": "незакоммиченные изменения",
   "unknown": "неизвестно",
   "working": "в работе",
@@ -4847,5 +4846,7 @@
   "Dim": "Приглушённый",
   "Inline visuals": "Визуализации в чате",
   "Let agents include charts, diagrams and mockups in new chats.": "Позволять агентам включать графики, схемы и макеты в новые чаты.",
-  "This visual could not be shown.": "Не удалось показать эту визуализацию."
+  "This visual could not be shown.": "Не удалось показать эту визуализацию.",
+  "File too large: {} exceeds {} limit": "Файл слишком большой: {} превышает лимит {}",
+  "File is larger than the {} preview limit. Open the file to view its source.": "Файл превышает лимит предпросмотра {}. Откройте файл, чтобы увидеть исходный текст."
 }

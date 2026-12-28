@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "没有供守护进程使用的目录",
   "there is no element there": "该处没有元素",
   "there is no home directory": "没有主目录",
-  "too large to be edited here ({} bytes)": "文件过大，无法在此编辑（{} 字节）",
   "uncommitted changes": "未提交的更改",
   "unknown": "未知",
   "working": "工作中",
@@ -4847,5 +4846,7 @@
   "Dim": "变暗",
   "Inline visuals": "内嵌可视化",
   "Let agents include charts, diagrams and mockups in new chats.": "允许智能体在新聊天中加入图表、示意图和原型图。",
-  "This visual could not be shown.": "无法显示此可视化内容。"
+  "This visual could not be shown.": "无法显示此可视化内容。",
+  "File too large: {} exceeds {} limit": "文件过大：{} 超过了 {} 的限制",
+  "File is larger than the {} preview limit. Open the file to view its source.": "文件超过 {} 的预览限制。请打开文件查看源代码。"
 }

@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "no hay un directorio para el daemon",
   "there is no element there": "Allí no hay ningún elemento",
   "there is no home directory": "no hay directorio personal",
-  "too large to be edited here ({} bytes)": "demasiado grande para editarlo aquí ({} bytes)",
   "uncommitted changes": "cambios sin confirmar",
   "unknown": "desconocido",
   "working": "trabajando",
@@ -4847,5 +4846,7 @@
   "Dim": "Atenuado",
   "Inline visuals": "Elementos visuales en línea",
   "Let agents include charts, diagrams and mockups in new chats.": "Permite que los agentes incluyan gráficos, diagramas y maquetas en chats nuevos.",
-  "This visual could not be shown.": "No se pudo mostrar esta visualización."
+  "This visual could not be shown.": "No se pudo mostrar esta visualización.",
+  "File too large: {} exceeds {} limit": "Archivo demasiado grande: {} supera el límite de {}",
+  "File is larger than the {} preview limit. Open the file to view its source.": "El archivo supera el límite de vista previa de {}. Abre el archivo para ver su código fuente."
 }

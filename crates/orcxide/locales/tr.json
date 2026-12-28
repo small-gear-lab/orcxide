@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "daemon için bir dizin yok",
   "there is no element there": "Orada öğe yok",
   "there is no home directory": "ev dizini yok",
-  "too large to be edited here ({} bytes)": "burada düzenlenemeyecek kadar büyük ({} bayt)",
   "uncommitted changes": "commit edilmemiş değişiklikler",
   "unknown": "bilinmiyor",
   "working": "çalışıyor",
@@ -4847,5 +4846,7 @@
   "Dim": "Soluk",
   "Inline visuals": "Yanıtlarda görseller",
   "Let agents include charts, diagrams and mockups in new chats.": "Ajanların yeni sohbetlere grafik, diyagram ve taslak eklemesine izin verin.",
-  "This visual could not be shown.": "Bu görsel gösterilemedi."
+  "This visual could not be shown.": "Bu görsel gösterilemedi.",
+  "File too large: {} exceeds {} limit": "Dosya çok büyük: {}, {} sınırını aşıyor",
+  "File is larger than the {} preview limit. Open the file to view its source.": "Dosya {} önizleme sınırından büyük. Kaynağını görmek için dosyayı açın."
 }

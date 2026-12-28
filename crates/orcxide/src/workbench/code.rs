@@ -651,7 +651,9 @@ impl Workbench {
             .or_else(|| path.parent().map(Path::to_path_buf))
             .unwrap_or_default();
         let uri = crate::browser::address::address(&path.to_string_lossy());
-        let server = self.code.client(path, &root);
+        let large = super::file_view::is_large(editor.read(cx).text().len());
+        // A server would be told all of a large file at every change.
+        let server = (!large).then(|| self.code.client(path, &root)).flatten();
         if let Some((client, language)) = &server {
             let text = editor.read(cx).value();
             client.open(&uri, language, &text);

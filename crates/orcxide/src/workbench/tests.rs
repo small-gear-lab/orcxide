@@ -9,6 +9,7 @@ mod codex_server;
 mod command_line;
 mod dashboard;
 mod editing;
+mod file_editor;
 mod history;
 mod launch_picker;
 mod nesting;

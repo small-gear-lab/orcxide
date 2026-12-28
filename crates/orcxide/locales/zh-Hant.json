@@ -560,7 +560,6 @@
   "there is no directory for the daemon": "沒有供常駐程式使用的目錄",
   "there is no element there": "該處沒有元素",
   "there is no home directory": "沒有家目錄",
-  "too large to be edited here ({} bytes)": "檔案過大，無法在此編輯（{} 位元組）",
   "uncommitted changes": "未提交的變更",
   "unknown": "未知",
   "working": "執行中",
@@ -4847,5 +4846,7 @@
   "Dim": "淡化",
   "Inline visuals": "內嵌視覺化",
   "Let agents include charts, diagrams and mockups in new chats.": "允許代理程式在新聊天中加入圖表、示意圖與原型圖。",
-  "This visual could not be shown.": "無法顯示此視覺化內容。"
+  "This visual could not be shown.": "無法顯示此視覺化內容。",
+  "File too large: {} exceeds {} limit": "檔案過大：{} 超過了 {} 的限制",
+  "File is larger than the {} preview limit. Open the file to view its source.": "檔案超過 {} 的預覽限制。請開啟檔案查看原始碼。"
 }
