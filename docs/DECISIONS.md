@@ -2788,7 +2788,12 @@ terminals.
 - New tabs start in the home directory or in the one of the settings. While it has the focus, the keys for a new tab
   and for closing are about its tabs.
 - Closing the last tab of all workspaces closes the window as before; the tabs of the panel come back with the next.
-- Not built: Orca's notes and browser tabs in the panel, resizing by the edges, and reaching it from the CLI.
+- All edges and corners resize it, as in Orca.
+- `terminal create`, `list` and `close --all` take Orca's name of the panel, `--worktree global-floating-terminal`. A
+  new tab needs an open window, as a split does, and does not show the panel. It is refused while the panel is off,
+  as a shell that nobody can see would be left behind.
+- Not built: Orca's notes and browser tabs in the panel. The editor and the browser act on the tab that is shown of
+  the workspace that is shown, so a second place for them has to come with that being made per panel.
 
 ## Secrets of a project (#516)
 

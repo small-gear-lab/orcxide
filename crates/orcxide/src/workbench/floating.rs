@@ -7,6 +7,8 @@
 
 //! A terminal that is shown over any workspace: a panel with tabs of its own, which keep running while it is hidden.
 
+use std::path::PathBuf;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -66,30 +68,33 @@ impl Place {
         }
     }
 
-    /// Moved, or made larger from a corner, by how far the mouse went.
+    /// Moved, or with an edge or a corner held made larger or smaller, by how far the mouse went.
     fn dragged(self, what: Grip, (x, y): (f32, f32), window: (f32, f32)) -> Self {
-        let next = match what {
-            Grip::Move => Self {
+        let Grip::Edge { across, down } = what else {
+            let moved = Self {
                 right: self.right - x,
                 bottom: self.bottom - y,
                 ..self
-            },
-            Grip::Above => Self {
-                width: self.width - x,
-                height: self.height - y,
-                ..self
-            },
-            Grip::Below => {
-                let width = (self.width + x).max(MIN_WIDTH);
-                let height = (self.height + y).max(MIN_HEIGHT);
-                Self {
-                    right: self.right - (width - self.width),
-                    bottom: self.bottom - (height - self.height),
-                    width,
-                    height,
-                }
-            }
+            };
+            return moved.within(window);
         };
+        let mut next = self;
+        match across {
+            -1 => next.width = self.width - x,
+            1 => {
+                next.width = (self.width + x).max(MIN_WIDTH);
+                next.right = self.right - (next.width - self.width);
+            }
+            _ => {}
+        }
+        match down {
+            -1 => next.height = self.height - y,
+            1 => {
+                next.height = (self.height + y).max(MIN_HEIGHT);
+                next.bottom = self.bottom - (next.height - self.height);
+            }
+            _ => {}
+        }
         next.within(window)
     }
 }
@@ -99,11 +104,21 @@ impl Place {
 enum Grip {
     /// Its title bar.
     Move,
-    /// Its upper left corner.
-    Above,
-    /// Its lower right corner.
-    Below,
+    /// An edge or a corner: -1 for the left or the upper side, 1 for the right or the lower, 0 for neither.
+    Edge { across: i8, down: i8 },
 }
+
+/// The edges and corners that resize the panel, as in Orca: the corners over the ends of the edges.
+const EDGES: [(i8, i8); 8] = [
+    (0, -1),
+    (0, 1),
+    (-1, 0),
+    (1, 0),
+    (-1, -1),
+    (1, -1),
+    (-1, 1),
+    (1, 1),
+];
 
 #[derive(Clone, Copy)]
 struct Drag {
@@ -122,6 +137,14 @@ pub(super) struct Floating {
     current: usize,
     place: Place,
     drag: Option<Drag>,
+}
+
+/// Where the terminals of the panel start.
+pub fn start_directory(config: &FloatingConfig) -> PathBuf {
+    super::expanded(match config.directory.trim() {
+        "" | "~" => "~/",
+        directory => directory,
+    })
 }
 
 fn pair(point: Point<Pixels>) -> (f32, f32) {
@@ -178,18 +201,29 @@ impl Workbench {
     }
 
     pub(super) fn floating_shell(&self) -> SpawnOptions {
-        let directory = self.prefs.floating.config.directory.trim();
-        let directory = if directory.is_empty() {
-            "~/"
-        } else {
-            directory
-        };
-        let directory = if directory == "~" { "~/" } else { directory };
         SpawnOptions {
             command: self.local_shell(),
-            working_directory: Some(super::expanded(directory)).filter(|d| d.is_dir()),
+            working_directory: Some(start_directory(&self.prefs.floating.config))
+                .filter(|d| d.is_dir()),
             environment: Vec::new(),
         }
+    }
+
+    /// Take a terminal of the daemon that the command line started as a tab, without showing the panel or taking
+    /// the keys.
+    pub(super) fn float_session(
+        &mut self,
+        session: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Ok(opened) = self.backend.attach(session) else {
+            return;
+        };
+        let pane = self.add_pane(Ok(opened), Some(session), window, cx);
+        self.prefs.floating.tabs.push(pane);
+        self.remember();
+        cx.notify();
     }
 
     fn new_floating_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -487,22 +521,37 @@ impl Workbench {
             )
     }
 
-    fn floating_corner(what: Grip, cx: &Context<Self>) -> Stateful<Div> {
-        let corner = div()
-            .id(("floating-corner", usize::from(what == Grip::Below)))
+    fn floating_edge((across, down): (i8, i8), cx: &Context<Self>) -> Stateful<Div> {
+        let name = format!("floating-edge-{across}-{down}");
+        let edge = div()
+            .id(SharedString::from(name.clone()))
+            .debug_selector(move || name)
             .absolute()
-            .size_3()
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
-                    this.grab_floating(what, event.position, cx);
+                    this.grab_floating(Grip::Edge { across, down }, event.position, cx);
                 }),
             );
-        if what == Grip::Above {
-            corner.top_0().left_0().cursor_nwse_resize()
-        } else {
-            corner.bottom_0().right_0().cursor_nwse_resize()
+        let edge = match across {
+            -1 => edge.left_0(),
+            1 => edge.right_0(),
+            _ => edge.left_2().right_2(),
+        };
+        let edge = match down {
+            -1 => edge.top_0(),
+            1 => edge.bottom_0(),
+            _ => edge.top_2().bottom_2(),
+        };
+        match (across, down) {
+            (0, -1) => edge.h_2().cursor_n_resize(),
+            (0, _) => edge.h_2().cursor_s_resize(),
+            (-1, 0) => edge.w_2().cursor_w_resize(),
+            // Narrower, so that the bar of the scrollback stays clear.
+            (_, 0) => edge.w_1().cursor_e_resize(),
+            (-1, -1) | (1, 1) => edge.size_3().cursor_nwse_resize(),
+            _ => edge.size_3().cursor_nesw_resize(),
         }
     }
 
@@ -524,8 +573,7 @@ impl Workbench {
         } else {
             floating.place.within((width, height))
         };
-        let corners = (!floating.maximized)
-            .then(|| [Grip::Above, Grip::Below].map(|what| Self::floating_corner(what, cx)));
+        let edges = (!floating.maximized).then(|| EDGES.map(|edge| Self::floating_edge(edge, cx)));
         Some(
             div()
                 .id("floating-panel")
@@ -557,7 +605,7 @@ impl Workbench {
                 }))
                 .child(self.floating_title(cx))
                 .child(div().flex_1().min_h_0().child(pane.view.clone()))
-                .children(corners.into_iter().flatten()),
+                .children(edges.into_iter().flatten()),
         )
     }
 
@@ -592,9 +640,18 @@ mod tests {
         assert_eq!(place.within(window), place);
         let moved = place.dragged(Grip::Move, (5000., 5000.), window);
         assert_eq!((moved.right, moved.bottom), (8., 8.));
-        let smaller = place.dragged(Grip::Above, (900., 900.), window);
+        let corner = |across, down| Grip::Edge { across, down };
+        let smaller = place.dragged(corner(-1, -1), (900., 900.), window);
         assert_eq!((smaller.width, smaller.height), (420., 280.));
-        let grown = place.dragged(Grip::Below, (10., 20.), window);
+        let grown = place.dragged(corner(1, 1), (10., 20.), window);
         assert_eq!((grown.width, grown.right), (930., 14.));
+        // An edge changes one side only; the one across from it stays where it is.
+        let wider = place.dragged(corner(-1, 0), (-30., 50.), window);
+        assert_eq!((wider.width, wider.height, wider.right), (950., 560., 24.));
+        let taller = place.dragged(corner(0, -1), (50., -30.), window);
+        assert_eq!(
+            (taller.width, taller.height, taller.bottom),
+            (920., 590., 84.)
+        );
     }
 }

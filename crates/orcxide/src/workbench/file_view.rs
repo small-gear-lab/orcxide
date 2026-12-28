@@ -397,6 +397,7 @@ impl Workbench {
                     session,
                 } => self.show_beside(beside, below, session, window, cx),
                 Asked::Focus(session) => self.go_to_session(session, window, cx),
+                Asked::Float(session) => self.float_session(session, window, cx),
                 Asked::Show(session) => {
                     self.show_session(session, window, cx);
                     window.activate_window();

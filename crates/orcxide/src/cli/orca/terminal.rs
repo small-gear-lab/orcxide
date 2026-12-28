@@ -15,7 +15,10 @@ use serde_json::{Value, json};
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree};
 use crate::backend::{Backend, Client};
 use crate::cli::{agent, repositories, terminal::SIZE};
+use crate::config::Config;
 use crate::requests::Asked;
+use crate::saved::Saved;
+use crate::workbench::floating::start_directory;
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -256,6 +259,37 @@ fn text_of<'a>(record: &'a Value, name: &str, absent: &'a str) -> &'a str {
     record[name].as_str().unwrap_or(absent)
 }
 
+/// Orca's name of the floating terminal, which `--worktree` takes too.
+const FLOATING: &str = "global-floating-terminal";
+
+fn floating(call: &Call) -> bool {
+    call.optional("worktree")
+        .is_some_and(|selector| selector.strip_prefix("id:").unwrap_or(selector) == FLOATING)
+}
+
+/// The sessions of the tabs of the floating terminal, as the window last kept them.
+fn floating_sessions(client: &Client) -> Result<Vec<u64>, Failure> {
+    let Some(layout) = client.layout().map_err(Failure::runtime)? else {
+        return Ok(Vec::new());
+    };
+    let saved: Saved = serde_json::from_str(&layout).map_err(Failure::runtime)?;
+    Ok(saved
+        .floating
+        .map_or_else(Vec::new, |floating| floating.sessions))
+}
+
+/// Which terminals `--worktree` names; all of them without it.
+fn within(client: &Client, call: &Call) -> Result<Vec<SessionInfo>, Failure> {
+    let mut all = terminals(client)?;
+    if floating(call) {
+        let sessions = floating_sessions(client)?;
+        all.retain(|terminal| sessions.contains(&terminal.session));
+    } else if let Some(within) = worktree_path(call)? {
+        all.retain(|terminal| inside(terminal, &within));
+    }
+    Ok(all)
+}
+
 fn worktree_path(call: &Call) -> Result<Option<PathBuf>, Failure> {
     let Some(selector) = call.optional("worktree") else {
         return Ok(None);
@@ -265,13 +299,9 @@ fn worktree_path(call: &Call) -> Result<Option<PathBuf>, Failure> {
 }
 
 fn list(call: &Call) -> Result<Reply, Failure> {
-    let within = worktree_path(call)?;
     let limit = call.positive("limit")?;
     let client = client()?;
-    let mut all = terminals(&client)?;
-    if let Some(within) = &within {
-        all.retain(|terminal| inside(terminal, within));
-    }
+    let mut all = within(&client, call)?;
     let total = all.len();
     all.truncate(limit.map_or(total, |limit| usize::try_from(limit).unwrap_or(total)));
     let truncated = all.len() < total;
@@ -429,7 +459,32 @@ fn wait(call: &Call) -> Result<Reply, Failure> {
     }
 }
 
+/// A new tab of the floating terminal, which the window has to take.
+fn create_floating(socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let config = Config::load().map_err(Failure::runtime)?.floating;
+    if !config.enabled {
+        return Err(Failure::runtime("The floating terminal is off."));
+    }
+    // Without a window the new shell would be shown nowhere.
+    if socket.is_none_or(|socket| std::os::unix::net::UnixStream::connect(socket).is_err()) {
+        return Err(Failure::runtime("no window is open"));
+    }
+    let directory = Some(start_directory(&config))
+        .filter(|directory| directory.is_dir())
+        .unwrap_or_else(|| call.here.to_owned());
+    let client = client()?;
+    let id = spawn(&client, directory.clone(), call.optional("command"))?;
+    ask_window(socket, &Asked::Float(id))?;
+    Ok(Reply {
+        result: json!({"terminal": {"handle": handle(id), "worktreePath": directory}}),
+        text: format!("Created terminal {}.", handle(id)),
+    })
+}
+
 fn create(call: &Call) -> Result<Reply, Failure> {
+    if floating(call) {
+        return create_floating(crate::requests::socket().as_deref(), call);
+    }
     let directory = worktree_path(call)?.unwrap_or_else(|| call.here.to_owned());
     let client = client()?;
     let id = spawn(&client, directory.clone(), call.optional("command"))?;
@@ -527,20 +582,18 @@ fn spawn(client: &Client, directory: PathBuf, command: Option<&str>) -> Result<u
 }
 
 fn close(call: &Call) -> Result<Reply, Failure> {
-    let within = worktree_path(call)?;
-    if within.is_some() != call.has("all") {
+    let named = call.optional("worktree").is_some();
+    if named != call.has("all") {
         return Err(Failure::argument("--worktree and --all go together."));
     }
-    if within.is_some() && call.has("terminal") {
+    if named && call.has("terminal") {
         return Err(Failure::argument(
             "Pass --terminal, or --worktree with --all, not both.",
         ));
     }
     let client = client()?;
-    let closing = if let Some(within) = &within {
-        let mut all = terminals(&client)?;
-        all.retain(|terminal| inside(terminal, within));
-        all
+    let closing = if named {
+        within(&client, call)?
     } else {
         vec![target(&client, call)?]
     };

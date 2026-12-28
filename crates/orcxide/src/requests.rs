@@ -41,6 +41,8 @@ pub enum Asked {
     },
     /// Go to the pane of a session.
     Focus(u64),
+    /// Make the terminal of a session a tab of the floating terminal.
+    Float(u64),
     /// Show the tab of a session, in whichever workspace it is.
     Show(u64),
     /// Give the tab of a session a title, or with none the one it has of itself.

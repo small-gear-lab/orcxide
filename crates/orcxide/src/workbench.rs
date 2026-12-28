@@ -124,7 +124,7 @@ mod explorer;
 mod file_tabs;
 mod file_view;
 mod first_work;
-mod floating;
+pub mod floating;
 mod forwards;
 mod frame;
 mod gitlab_page;
