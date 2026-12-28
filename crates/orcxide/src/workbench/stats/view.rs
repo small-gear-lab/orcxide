@@ -4,6 +4,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -19,7 +20,7 @@ use crate::workbench::settings::segments_of;
 
 /// A count of tokens: `999`, `12.3k`, `4.0M`, `1.2B`.
 #[expect(clippy::cast_precision_loss, reason = "shown with one decimal")]
-fn tokens(value: u64) -> String {
+pub(super) fn tokens(value: u64) -> String {
     let value_f = value as f64;
     if value < 1_000 {
         value.to_string()
@@ -32,7 +33,7 @@ fn tokens(value: u64) -> String {
     }
 }
 
-fn money(value: Option<f64>) -> String {
+pub(super) fn money(value: Option<f64>) -> String {
     match value {
         None => tr("n/a").to_owned(),
         Some(v) if v < 0.01 => format!("${v:.4}"),
@@ -499,6 +500,15 @@ impl Workbench {
                             .child(status),
                     ),
             )
+            .children(self.sharable(source).then(|| {
+                div()
+                    .id("stats-share")
+                    .debug_selector(|| "stats-share".to_owned())
+                    .cursor_pointer()
+                    .tooltip(|window, cx| Tooltip::new(tr("Share usage")).build(window, cx))
+                    .child(Icon::new(IconName::Share2).size_4())
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_share(source, cx)))
+            }))
             .children(on.then(|| {
                 div()
                     .id("stats-refresh")
@@ -512,6 +522,17 @@ impl Workbench {
                     move |this, _, window, cx| this.track_usage(source, !on, window, cx),
                 )),
             )
+    }
+
+    /// Claude and Codex, once there is something to show of them.
+    fn sharable(&self, source: Source) -> bool {
+        matches!(source, Source::Claude | Source::Codex)
+            && self.tracked(source)
+            && self
+                .stats
+                .reports
+                .get(&source)
+                .is_some_and(|r| r.summary.turns > 0)
     }
 
     fn stats_filters(&self, source: Option<Source>, cx: &Context<Self>) -> Div {

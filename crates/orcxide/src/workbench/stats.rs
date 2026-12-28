@@ -5,6 +5,7 @@
 //! `usage-formatters.ts` and `usage-overview-model.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod share;
 mod view;
 
 use std::collections::BTreeMap;
@@ -42,6 +43,8 @@ pub(super) struct Stats {
     scanning: bool,
     /// Something was asked for while the transcripts were being read.
     again: bool,
+    /// The picture to share, while its dialog is open.
+    share: Option<share::Share>,
     /// What counts the work of the agents.
     pub(super) tally: super::tally::Tally,
 }

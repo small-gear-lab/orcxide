@@ -5796,5 +5796,16 @@
   "Recorded cost": "기록된 비용",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Grok CLI OAuth(~/.grok/auth.json)의 주간 구독 크레딧입니다. 상태 표시줄과 같은 출처입니다.",
   "Weekly credits used": "사용한 주간 크레딧",
-  "Billing period reset": "결제 기간 초기화"
+  "Billing period reset": "결제 기간 초기화",
+  "Top model": "상위 모델",
+  "Daily tokens": "일일 토큰",
+  "Through {}": "{} 기준",
+  "Share usage": "사용량 공유",
+  "Share on X": "X에 공유",
+  "Failed to copy": "복사하지 못했습니다.",
+  "{} Usage": "{} 사용량",
+  "{} sessions · {} turns": "세션 {}개 · 턴 {}개",
+  "{} sessions · {} events": "세션 {}개 · 이벤트 {}개",
+  "{} input": "입력 {}",
+  "{} output": "출력 {}"
 }

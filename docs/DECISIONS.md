@@ -1373,7 +1373,7 @@ As in Orca: an overview and a page for Claude and for Codex, each off until it i
 figures, the last ten days, the models, the projects and the latest twelve sessions. The transcripts are read when the
 page is opened or asked to refresh. The scope and the range are not kept between starts.
 
-Missing: the picture to share; the tooltips and the hiding of series in the chart; choosing another host.
+Missing: the tooltips and the hiding of series in the chart; choosing another host.
 
 ## Bots: secrets in the history of the memory (#328)
 
@@ -5223,3 +5223,10 @@ narrower than 260 pixels.
   do not exist in orcxide.
 - The page of Grok shows the week's credits that the status bar asks for, and no button to set up an account: Grok has
   no accounts in orcxide's settings.
+
+## The picture of the usage to share (ported from Orca)
+
+- Claude and Codex have Orca's "Share usage": a card of the figures and the last ten days in a dialog, "Copy image" and
+  "Share on X". The card is drawn as SVG and made a PNG with `resvg`, which GPUI already brings.
+- The card says orcxide and this repository's address, without Orca's logo or GitHub's mark, and the post does not name
+  Orca's account.

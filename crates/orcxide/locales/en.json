@@ -132,5 +132,20 @@
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.",
   "Weekly credits used": "Weekly credits used",
   "Billing period reset": "Billing period reset",
-  "Refresh": "Refresh"
+  "Refresh": "Refresh",
+  "{} Usage": "{} Usage",
+  "Est. cost": "Est. cost",
+  "Top model": "Top model",
+  "Daily tokens": "Daily tokens",
+  "{} sessions · {} turns": "{} sessions · {} turns",
+  "{} sessions · {} events": "{} sessions · {} events",
+  "{} input": "{} input",
+  "{} output": "{} output",
+  "Through {}": "Through {}",
+  "Share usage": "Share usage",
+  "Copied": "Copied",
+  "Copy image": "Copy image",
+  "Share on X": "Share on X",
+  "Failed to copy": "Failed to copy",
+  "Close": "Close"
 }

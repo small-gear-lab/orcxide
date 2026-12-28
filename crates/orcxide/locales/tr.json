@@ -5822,5 +5822,16 @@
   "Recorded cost": "Kaydedilen maliyet",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Grok CLI OAuth'tan (~/.grok/auth.json) haftalık abonelik kredileri. Durum çubuğuyla aynı kaynak.",
   "Weekly credits used": "Kullanılan haftalık kredi",
-  "Billing period reset": "Fatura dönemi sıfırlanması"
+  "Billing period reset": "Fatura dönemi sıfırlanması",
+  "Top model": "En çok kullanılan model",
+  "Daily tokens": "Günlük token",
+  "Through {}": "{} tarihine kadar",
+  "Share usage": "Kullanımı paylaş",
+  "Share on X": "X'te paylaş",
+  "Failed to copy": "Kopyalanamadı",
+  "{} Usage": "{} Kullanımı",
+  "{} sessions · {} turns": "{} oturum · {} tur",
+  "{} sessions · {} events": "{} oturum · {} olay",
+  "{} input": "{} girdi",
+  "{} output": "{} çıktı"
 }

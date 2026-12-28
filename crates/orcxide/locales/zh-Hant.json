@@ -5796,5 +5796,16 @@
   "Recorded cost": "已記錄的成本",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "來自 Grok CLI OAuth（~/.grok/auth.json）的每週訂閱額度。與狀態列使用同一來源。",
   "Weekly credits used": "已用每週額度",
-  "Billing period reset": "計費週期重設"
+  "Billing period reset": "計費週期重設",
+  "Top model": "用量最高的模型",
+  "Daily tokens": "每日 token",
+  "Through {}": "截至 {}",
+  "Share usage": "分享用量",
+  "Share on X": "分享到 X",
+  "Failed to copy": "複製失敗",
+  "{} Usage": "{} 用量",
+  "{} sessions · {} turns": "{} 個工作階段 · {} 回合",
+  "{} sessions · {} events": "{} 個工作階段 · {} 個事件",
+  "{} input": "輸入 {}",
+  "{} output": "輸出 {}"
 }

@@ -5900,5 +5900,16 @@
   "Recorded cost": "Costo registrado",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Créditos semanales de suscripción desde OAuth de Grok CLI (~/.grok/auth.json). Es la misma fuente que la barra de estado.",
   "Weekly credits used": "Créditos semanales usados",
-  "Billing period reset": "Restablecimiento del periodo de facturación"
+  "Billing period reset": "Restablecimiento del periodo de facturación",
+  "Top model": "Modelo principal",
+  "Daily tokens": "Tokens diarios",
+  "Through {}": "Hasta el {}",
+  "Share usage": "Compartir uso",
+  "Share on X": "Compartir en X",
+  "Failed to copy": "No se pudo copiar",
+  "{} Usage": "Uso de {}",
+  "{} sessions · {} turns": "{} sesiones · {} turnos",
+  "{} sessions · {} events": "{} sesiones · {} eventos",
+  "{} input": "{} de entrada",
+  "{} output": "{} de salida"
 }

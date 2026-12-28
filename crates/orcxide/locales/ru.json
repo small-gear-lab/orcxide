@@ -6075,5 +6075,16 @@
   "Recorded cost": "Записанная стоимость",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Недельные кредиты подписки из Grok CLI OAuth (~/.grok/auth.json). Тот же источник, что и в строке состояния.",
   "Weekly credits used": "Кредитов использовано за неделю",
-  "Billing period reset": "Сброс расчётного периода"
+  "Billing period reset": "Сброс расчётного периода",
+  "Top model": "Основная модель",
+  "Daily tokens": "Токены по дням",
+  "Through {}": "По {}",
+  "Share usage": "Поделиться статистикой",
+  "Share on X": "Поделиться в X",
+  "Failed to copy": "Не удалось скопировать",
+  "{} Usage": "Использование {}",
+  "{} sessions · {} turns": "Сеансов: {} · ходов: {}",
+  "{} sessions · {} events": "Сеансов: {} · событий: {}",
+  "{} input": "вход: {}",
+  "{} output": "выход: {}"
 }

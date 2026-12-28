@@ -5795,5 +5795,16 @@
   "Recorded cost": "記録されたコスト",
   "Weekly subscription credits from Grok CLI OAuth (~/.grok/auth.json). Same source as the status bar.": "Grok CLI OAuth (~/.grok/auth.json) から取得した週次サブスクリプションクレジット。ステータスバーと同じ情報源です。",
   "Weekly credits used": "使用済み週次クレジット",
-  "Billing period reset": "請求期間のリセット"
+  "Billing period reset": "請求期間のリセット",
+  "Top model": "トップモデル",
+  "Daily tokens": "日別トークン数",
+  "Through {}": "{} まで",
+  "Share usage": "使用状況を共有",
+  "Share on X": "X で共有",
+  "Failed to copy": "コピーに失敗しました",
+  "{} Usage": "{} の使用量",
+  "{} sessions · {} turns": "{} セッション · {} ターン",
+  "{} sessions · {} events": "{} セッション · {} イベント",
+  "{} input": "入力 {}",
+  "{} output": "出力 {}"
 }

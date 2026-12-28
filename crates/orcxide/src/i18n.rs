@@ -505,6 +505,8 @@ mod tests {
         "status in ({})",
         "{} ORDER BY updated DESC",
         "key in ({})",
+        // What "Share on X" posts, in English as Orca posts it.
+        "My {said} {provider} usage",
         // What `ssh` says, which is looked for.
         "mux_client_request_stdio_fwd",
         "open confirm",
