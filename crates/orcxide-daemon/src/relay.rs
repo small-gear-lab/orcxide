@@ -9,6 +9,7 @@
 //! key brings it back, with its recent output. Nothing that a session wrote is put on disk.
 
 mod replay;
+pub mod tunnel;
 
 use std::ffi::OsString;
 use std::fs;
@@ -95,7 +96,8 @@ pub fn command(arguments: Vec<String>) -> ExitCode {
         "attach" => Home::of_user().and_then(|home| attach(&home, rest)),
         "list" => Home::of_user().and_then(|home| print_list(&home)),
         "end" => Home::of_user().and_then(|home| end(&home, &rest)),
-        _ => Err("expected attach, list, end or --version".to_owned()),
+        "tunnel" => tunnel::serve(io::stdin(), io::stdout()).map_err(|error| error.to_string()),
+        _ => Err("expected attach, list, end, tunnel or --version".to_owned()),
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,

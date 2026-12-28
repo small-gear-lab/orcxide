@@ -26,6 +26,7 @@ use crate::browser::{
 };
 use crate::config::{BrowserConfig, Config, SshEgress};
 use crate::i18n::{tr, trf};
+use crate::relay::Relay;
 use crate::saved::SavedBrowser;
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
@@ -78,6 +79,7 @@ pub(super) fn ready(
     route: Option<&Route>,
     check: bool,
     unchecked: bool,
+    relay: Option<&Relay>,
 ) -> Result<Result<PathBuf, Problem>, String> {
     let (name, program) = (config.profile.as_deref(), config.program.as_deref());
     let Some(route) = route else {
@@ -87,13 +89,24 @@ pub(super) fn ready(
     };
     let profile = routed_directory(name, program, &route.host)?;
     owner::held_by_this_process(&profile)?;
-    if check
-        && !unchecked
-        && let Err(problem) = egress::probe(route)
-    {
-        return Ok(Err(problem));
+    if check && !unchecked {
+        match egress::probe(route) {
+            Ok(()) => egress::keep_relay(route, None),
+            // As Orca, a host that refuses to forward is asked to dial for itself, where our relay runs there.
+            Err(Problem::ForwardingBlocked) => {
+                let command = relay
+                    .and_then(|relay| relay.tunnel(&route.reach(), &route.ssh))
+                    .ok_or(Problem::ForwardingBlocked);
+                match command {
+                    Ok(command) => egress::keep_relay(route, Some(command)),
+                    Err(problem) => return Ok(Err(problem)),
+                }
+            }
+            Err(problem) => return Ok(Err(problem)),
+        }
     }
-    Ok(match egress::ensure(&profile, program, route) {
+    let route = egress::as_found(route);
+    Ok(match egress::ensure(&profile, program, &route) {
         Ok(()) => Ok(profile),
         Err(error) => Err(Problem::Failed(error)),
     })

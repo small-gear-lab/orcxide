@@ -550,6 +550,8 @@ struct Job {
     route: Option<crate::browser::route::Route>,
     check: bool,
     unchecked: bool,
+    /// What a host that refuses to forward is given to dial for itself.
+    relay: Option<crate::relay::Relay>,
     spot: Spot,
     /// The browser that it is asked of.
     asked_of: slots::Slot,
@@ -570,45 +572,45 @@ impl Job {
     fn run(self) -> (Result<route::Done, String>, Option<String>) {
         let mut came = Came::default();
         let route = self.route.as_ref();
-        let done =
-            route::ready(&self.config, route, self.check, self.unchecked).and_then(|profile| {
-                match profile {
-                    Ok(profile) => {
-                        let at = At {
-                            size: self.size,
-                            profile: &profile,
-                            workspace: &self.spot.key,
-                            listening: &self.listening,
-                            zoom: self.zoom,
-                            home: &self.config.home_page,
-                            viewports: &RefCell::new(self.viewports),
-                            scheme: self.scheme,
+        let relay = self.relay.as_ref();
+        let ready = route::ready(&self.config, route, self.check, self.unchecked, relay);
+        let done = ready.and_then(|profile| match profile {
+            Ok(profile) => {
+                let at = At {
+                    size: self.size,
+                    profile: &profile,
+                    workspace: &self.spot.key,
+                    listening: &self.listening,
+                    zoom: self.zoom,
+                    home: &self.config.home_page,
+                    viewports: &RefCell::new(self.viewports),
+                    scheme: self.scheme,
+                };
+                let program = self.config.program.as_deref();
+                ask(self.asked, &at, program, &self.into, &mut came)
+                    .map(|mut shown| {
+                        shown.spot = self.spot.clone();
+                        shown.slot = self.asked_of;
+                        let elsewhere = Elsewheres {
+                            config: &self.config,
+                            route,
+                            unchecked: self.unchecked,
+                            relay,
+                            at,
                         };
-                        let program = self.config.program.as_deref();
-                        ask(self.asked, &at, program, &self.into, &mut came)
-                            .map(|mut shown| {
-                                shown.spot = self.spot.clone();
-                                shown.slot = self.asked_of;
-                                let elsewhere = Elsewheres {
-                                    config: &self.config,
-                                    route,
-                                    unchecked: self.unchecked,
-                                    at,
-                                };
-                                shown.elsewhere = elsewhere.restore(self.kept);
-                                route::Done::Shown(Box::new(shown))
-                            })
-                            .map_err(|error| route::hinted(route, error))
-                    }
-                    Err(problem) => {
-                        let gate = Gate {
-                            problem,
-                            asked: self.asked,
-                        };
-                        Ok(route::Done::Gated(self.spot.clone(), gate))
-                    }
-                }
-            });
+                        shown.elsewhere = elsewhere.restore(self.kept);
+                        route::Done::Shown(Box::new(shown))
+                    })
+                    .map_err(|error| route::hinted(route, error))
+            }
+            Err(problem) => {
+                let gate = Gate {
+                    problem,
+                    asked: self.asked,
+                };
+                Ok(route::Done::Gated(self.spot.clone(), gate))
+            }
+        });
         (done, came.copied)
     }
 }
@@ -618,6 +620,7 @@ struct Elsewheres<'a> {
     config: &'a crate::config::BrowserConfig,
     route: Option<&'a crate::browser::route::Route>,
     unchecked: bool,
+    relay: Option<&'a crate::relay::Relay>,
     /// Where what was asked is done: the others are done as there, each in its own browser.
     at: At<'a>,
 }
@@ -629,7 +632,8 @@ impl Elsewheres<'_> {
             let mut of = self.config.clone();
             of.profile = Some(name.clone());
             // One that cannot be started now keeps its pages for the next turn to it.
-            let Ok(Ok(profile)) = route::ready(&of, self.route, false, self.unchecked) else {
+            let Ok(Ok(profile)) = route::ready(&of, self.route, false, self.unchecked, self.relay)
+            else {
                 return None;
             };
             let at = At {
@@ -1560,6 +1564,7 @@ impl Workbench {
             route,
             check,
             unchecked,
+            relay: self.hosts.relay.clone(),
             spot,
             asked_of,
             asked,

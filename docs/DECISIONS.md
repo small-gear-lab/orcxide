@@ -4380,7 +4380,14 @@ what makes a workspace one of an SSH host.
 - **The host is checked first**, as Orca's probe to a port that is refused: its own `ssh` server is asked for through
   it (`ssh -W` to the address of `SSH_CONNECTION`). A refusal is "The SSH server blocks browser traffic", with "Try
   anyway"; a host that is not reached is "SSH connection unavailable".
-- **Differences from Orca.** Orca's relay can carry the traffic where forwarding is refused; this does not. Agents on a
+- **A host that refuses to forward** carries the traffic itself, as with Orca's relay: `orcxide-relay tunnel` runs
+  there over one `ssh`, dials what the pages ask for as the user of that `ssh` and listens on nothing. Each connection
+  has a window in each direction, so that one that is not read holds back no other. Orca's runs on the Node of the
+  host; ours runs where a relay was built for the system of the host, and elsewhere the refusal is said. It is only
+  used after the host refused, and is remembered for the run of the window. The check asks for the host's own `ssh`
+  port, so a server that forwards to some places only is not noticed, where Orca's asks for an address that is not the
+  loopback's.
+- **Differences from Orca.** Agents on a
   host cannot drive the browser yet, so nothing says that their control is paused. Cookies cannot be imported into
   the browser of a host. "Open in Browser" on a forwarded port opens the port of the host in a routed browser (Orca
   opens the local port there, which in such a browser is another one). The two choices of the setting have no

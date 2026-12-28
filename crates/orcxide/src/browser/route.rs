@@ -6,15 +6,17 @@
 //! `src/main/browser/routing/local-host-partitions/local-ssh-browser-route.ts`, `local-ssh-browser-partitions.ts`,
 //! `src/main/browser/routing/sessions/browser-route-session-policy.ts` (loopback goes through too, and the route is
 //! proven before a page is loaded), `src/main/browser/network/egress/browser-route-webrtc-policy.ts` and
-//! `src/main/browser/network/execution-routes/ssh-browser-egress-probe.ts`.
+//! `src/main/browser/network/execution-routes/ssh-browser-egress-probe.ts`. Going through a relay on a host that
+//! refuses to forward is as in its `ssh-browser-network-execution-route.ts`, commit ac959917bc5a.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -49,6 +51,9 @@ pub struct Route {
     pub ssh: PathBuf,
     pub options: Vec<String>,
     pub destination: String,
+    /// The command of the host that carries the connections, for a host that refuses to forward them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<String>,
 }
 
 impl Route {
@@ -58,15 +63,41 @@ impl Route {
             ssh,
             options: reach.options,
             destination: reach.destination,
+            relay: None,
         }
     }
 
-    fn reach(&self) -> Reach {
+    pub fn reach(&self) -> Reach {
         Reach {
             options: self.options.clone(),
             sshfs_options: Vec::new(),
             destination: self.destination.clone(),
         }
+    }
+}
+
+/// The routes that go through a relay on their host: the command, by destination and options of `ssh`.
+static RELAYED: Mutex<BTreeMap<(String, Vec<String>), String>> = Mutex::new(BTreeMap::new());
+
+fn relayed() -> MutexGuard<'static, BTreeMap<(String, Vec<String>), String>> {
+    RELAYED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keep how the host of `route` is reached: through `relay`, or by forwarding when there is none.
+pub fn keep_relay(route: &Route, relay: Option<String>) {
+    let key = (route.destination.clone(), route.options.clone());
+    match relay {
+        Some(relay) => relayed().insert(key, relay),
+        None => relayed().remove(&key),
+    };
+}
+
+/// `route` as its host was last found to take it.
+pub fn as_found(route: &Route) -> Route {
+    let key = (route.destination.clone(), route.options.clone());
+    Route {
+        relay: relayed().get(&key).cloned(),
+        ..route.clone()
     }
 }
 

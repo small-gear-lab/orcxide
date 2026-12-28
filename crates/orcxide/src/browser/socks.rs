@@ -2,6 +2,8 @@
 //! `ssh -W` of its own to the host, which resolves the name and dials it: nothing is ever dialed from this computer
 //! for a page, so with the connection to the host gone, pages fail.
 //!
+//! A host that refuses to forward has them carried by `orcxide-relay tunnel` there instead, over one `ssh`.
+//!
 //! It takes the place of the SOCKS server of Orca (<https://github.com/stablyai/orca>) at commit 7873f6ff7:
 //! `src/main/browser/routing/local-host-partitions/local-ssh-browser-route.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
@@ -12,9 +14,11 @@ use std::net::{Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
+
+use orcxide_daemon::relay::tunnel::Tunnel;
 
 use super::route::{PROBE_HOST, PROBE_SAID, Route};
 
@@ -60,6 +64,7 @@ pub fn serve(route: Route, profile: PathBuf) -> io::Result<u16> {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     let port = listener.local_addr()?.port();
     let user = fs::metadata("/proc/self")?.uid();
+    let relay = Arc::new(Mutex::new(None));
     thread::spawn(move || {
         for client in listener.incoming() {
             let Ok(client) = client else {
@@ -70,9 +75,9 @@ pub fn serve(route: Route, profile: PathBuf) -> io::Result<u16> {
             if !of_user(&client, user) {
                 continue;
             }
-            let (route, profile) = (route.clone(), profile.clone());
+            let (route, profile, relay) = (route.clone(), profile.clone(), relay.clone());
             // A connection that fails is one the browser is told of or finds closed.
-            thread::spawn(move || answer(client, &route, &profile, port));
+            thread::spawn(move || answer(client, &route, &relay, &profile, port));
         }
     });
     Ok(port)
@@ -165,7 +170,53 @@ fn protocol_port(profile: &Path) -> Option<u16> {
     said.lines().next()?.parse().ok()
 }
 
-fn answer(mut client: TcpStream, route: &Route, profile: &Path, own: u16) -> io::Result<()> {
+/// The one program on the host that carries the connections of a route through a relay.
+type Relayed = Mutex<Option<(Arc<Tunnel>, Child)>>;
+
+/// The tunnel of `route` through `relay`, a new one when there is none or the last has ended.
+fn tunnel(route: &Route, relay: &str, kept: &Relayed) -> io::Result<Arc<Tunnel>> {
+    let mut kept = kept.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((tunnel, _)) = &*kept
+        && !tunnel.is_gone()
+    {
+        return Ok(tunnel.clone());
+    }
+    if let Some((_, mut child)) = kept.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    let mut ssh = Command::new(&route.ssh)
+        .args(["-o", "BatchMode=yes", "-o", "ControlMaster=no"])
+        .args(["-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15"])
+        .args(&route.options)
+        .args(["--", &route.destination, relay])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let (Some(into), Some(from)) = (ssh.stdin.take(), ssh.stdout.take()) else {
+        return Err(io::ErrorKind::BrokenPipe.into());
+    };
+    let made = match Tunnel::new(from, into) {
+        Ok(made) => Arc::new(made),
+        Err(error) => {
+            let _ = ssh.kill();
+            let _ = ssh.wait();
+            return Err(error);
+        }
+    };
+    *kept = Some((made.clone(), ssh));
+    drop(kept);
+    Ok(made)
+}
+
+fn answer(
+    mut client: TcpStream,
+    route: &Route,
+    relayed: &Relayed,
+    profile: &Path,
+    own: u16,
+) -> io::Result<()> {
     client.set_read_timeout(Some(PATIENCE))?;
     let target = match asked(&mut client)? {
         Ok(target) => target,
@@ -183,6 +234,17 @@ fn answer(mut client: TcpStream, route: &Route, profile: &Path, own: u16) -> io:
         reply(&mut client, DONE)?;
         let (from, into) = (to.try_clone()?, to);
         return carry(client, into, from, |_| {});
+    }
+    if let Some(relay) = &route.relay {
+        let opened = tunnel(route, relay, relayed)
+            .and_then(|tunnel| tunnel.open(&target.forward(), PATIENCE));
+        return match opened {
+            Ok(opened) => {
+                reply(&mut client, DONE)?;
+                opened.carry(&client)
+            }
+            Err(_) => reply(&mut client, FAILED),
+        };
     }
     match open(route, &target) {
         Ok(mut ssh) => {
@@ -312,7 +374,7 @@ fn carry(
     ended: impl Fn(Ended) + Send + Sync + 'static,
 ) -> io::Result<()> {
     let mut said = client.try_clone()?;
-    let ended = std::sync::Arc::new(ended);
+    let ended = Arc::new(ended);
     let of_browser = ended.clone();
     thread::spawn(move || {
         // Either way it is over: the pipe is dropped, which the other side reads as the end.
@@ -385,6 +447,7 @@ exec cat
             fs::write(&ssh, SSH).expect("write");
             fs::set_permissions(&ssh, fs::Permissions::from_mode(0o755)).expect("mode");
             let route = Route {
+                relay: None,
                 host: "h".to_owned(),
                 ssh,
                 options: vec!["-p".to_owned(), "2200".to_owned()],
@@ -422,6 +485,57 @@ exec cat
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.directory);
         }
+    }
+
+    /// The program of the host, for the test below: this test binary, run for this function only.
+    #[test]
+    #[ignore = "run by a_host_that_refuses_to_forward_dials_through_the_relay"]
+    fn tunnel_host() {
+        orcxide_daemon::relay::tunnel::serve(io::stdin(), io::stdout()).expect("served");
+    }
+
+    #[test]
+    fn a_host_that_refuses_to_forward_dials_through_the_relay() {
+        let directory =
+            std::env::temp_dir().join(format!("orcxide-socks-relay-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).expect("directory");
+        let ssh = directory.join("ssh");
+        // A host that runs the command it is given, and notes each time it is asked.
+        crate::stand_in::write(
+            &ssh,
+            "#!/bin/sh\nfor last; do :; done\necho \"$last\" >> \"$0.asked\"\nexec sh -c \"$last\"\n",
+        );
+        let program = std::env::current_exe().expect("this program");
+        let route = Route {
+            relay: Some(format!(
+                "'{}' -q --exact browser::socks::tests::tunnel_host --include-ignored --nocapture",
+                program.display()
+            )),
+            host: "h".to_owned(),
+            ssh,
+            options: Vec::new(),
+            destination: "me@h".to_owned(),
+        };
+        let port = serve(route, directory.clone()).expect("listen");
+        let proxy = Proxy { directory, port };
+        let (there, listener) = here();
+        listener.set_nonblocking(false).expect("blocking");
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                thread::spawn(move || {
+                    let mut from = stream.try_clone().expect("clone");
+                    let _ = io::copy(&mut from, &mut &stream);
+                });
+            }
+        });
+        for _ in 0..2 {
+            let (mut socket, code) = proxy.ask("127.0.0.1", there);
+            assert_eq!(code, DONE);
+            assert!(echoed(&mut socket));
+        }
+        // One program on the host carries them all.
+        assert_eq!(proxy.asked().lines().count(), 1);
     }
 
     fn echoed(socket: &mut TcpStream) -> bool {

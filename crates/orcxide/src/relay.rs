@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use orcxide_daemon::relay::{DIRECTORY, Left};
+use orcxide_daemon::relay::{DIRECTORY, Left, tunnel};
 use sha2::{Digest as _, Sha256};
 
 use crate::i18n::tr;
@@ -135,6 +135,26 @@ impl Relay {
             "{to} {}; case $? in {copies}esac",
             quoted(&format!("sh -c {}", quoted(&check))),
         )
+    }
+
+    /// Put the relay on the host and give the command that carries connections from there (`orcxide-relay tunnel`);
+    /// nothing when it cannot run there, as on a host of a system it was not built for.
+    pub fn tunnel(&self, reach: &Reach, ssh: &Path) -> Option<String> {
+        let deployed = Command::new("sh")
+            .args(["-c", &self.deploy(reach, ssh)])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        deployed.ok()?;
+        let script = format!("exec \"$HOME/{}/orcxide-relay\" tunnel", self.directory);
+        let command = format!("sh -c {}", quoted(&script));
+        // With no input it says what it is and ends.
+        let said = reach.run(ssh, &command).ok()?;
+        let said = String::from_utf8_lossy(&said);
+        said.lines()
+            .any(|line| line == tunnel::HELLO)
+            .then_some(command)
     }
 
     /// `command`, a command for the shell of a host, run in the session `key` of the relay there; as it is where the
