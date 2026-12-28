@@ -156,6 +156,29 @@ fn all_of_a_task_folder_is_looked_at_before_it_is_removed(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn the_question_about_several_workspaces_names_what_the_other_repositories_lose(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, scratch) = window("task-removal-several", cx);
+    let repository = scratch.0.join("web");
+    create(&view, cx, &repository);
+    let root = scratch.0.join("workspaces/web/work");
+    fs::write(scratch.0.join("api/.git/info/exclude"), "secret.env\n").expect("exclude");
+    fs::write(root.join("api/secret.env"), "x").expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_workspaces_removal(&[root.join("web")], window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let said = cx
+        .read_entity(&view, |workbench, _| workbench.asked())
+        .expect("asked");
+    assert!(said.contains("api/secret.env"), "{said}");
+    assert!(root.join("api/secret.env").exists(), "only asked so far");
+}
+
+#[gpui_kit::test]
 fn the_setup_script_of_another_repository_runs_once_accepted(cx: &mut TestAppContext) {
     let (view, cx, scratch) = window("task-setup", cx);
     let api = scratch.0.join("api");

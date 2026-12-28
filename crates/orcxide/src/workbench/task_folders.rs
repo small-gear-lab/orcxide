@@ -449,6 +449,24 @@ impl Workbench {
     }
 }
 
+impl Workbench {
+    /// Each workspace of `chosen` with the task folder it is, to be looked at away from the window.
+    pub(super) fn with_task_folders<T>(
+        &self,
+        chosen: Vec<T>,
+        path: impl Fn(&T) -> &Path,
+    ) -> Vec<(T, Option<TaskFolder>)> {
+        let folder = |one: &T| self.task_folder(path(one)).cloned();
+        chosen
+            .into_iter()
+            .map(|one| {
+                let folder = folder(&one);
+                (one, folder)
+            })
+            .collect()
+    }
+}
+
 pub(super) mod members;
 pub(super) mod source;
 #[cfg(test)]

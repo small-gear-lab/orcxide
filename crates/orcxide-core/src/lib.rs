@@ -264,7 +264,7 @@ pub use sync::{
 };
 pub use task_folder::{
     MANIFEST, MemberCheckout, ProjectMember, TaskFolder, TaskFolders,
-    remove::losses as member_losses,
+    remove::losses as member_losses, remove::whole_loss,
 };
 pub use threads::{SavedThread, SeenThread, THREAD_DONE_AFTER, ThreadPlace, Threads};
 pub use usage::{

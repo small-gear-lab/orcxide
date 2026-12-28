@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use orcxide_core::{
-    Changes, Places, Removal, ReviewNotes, State, base_ref, landed, loss, running, state,
+    Changes, Places, Removal, ReviewNotes, State, base_ref, landed, running, state, whole_loss,
 };
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::{Value, json};
@@ -190,7 +190,8 @@ impl World {
                     // Asked only of a branch with commits, which the others have none of.
                     let in_base = found.is_some_and(|s| s.ahead > 0)
                         && base.is_some_and(|base| landed(&worktree.path, &base));
-                    let held = loss(&worktree.path).ok();
+                    let folder = project.task_folders.get(&worktree.path);
+                    let held = whole_loss(folder, &worktree.path);
                     // `loss` also sees untracked files that the settings of git hide from `state`.
                     let hidden = held
                         .as_ref()

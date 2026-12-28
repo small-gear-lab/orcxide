@@ -9,7 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Changes, ChatWithin, Loss, Removal, State, base_ref, landed, loss, state};
+use orcxide_core::{
+    Changes, ChatWithin, Loss, Removal, State, base_ref, landed, state, whole_loss,
+};
 use serde::{Deserialize, Serialize};
 
 use super::Workbench;
@@ -298,10 +300,11 @@ impl Workbench {
                 })
             })
             .collect();
+        let listed = self.with_task_folders(listed, |candidate| &candidate.path);
         let reading = cx.background_spawn(async move {
             listed
                 .into_iter()
-                .map(|candidate| {
+                .map(|(candidate, folder)| {
                     let base = base_ref(&candidate.repository).ok();
                     let found = base
                         .as_ref()
@@ -309,7 +312,7 @@ impl Workbench {
                     // Asked only of a branch with commits, which the others have none of.
                     let landed = found.is_some_and(|s| s.ahead > 0)
                         && base.is_some_and(|base| landed(&candidate.path, &base));
-                    let loss = loss(&candidate.path).ok();
+                    let loss = whole_loss(folder.as_ref(), &candidate.path);
                     // `loss` also sees untracked files that the settings of git hide from `state`.
                     let hidden = loss.as_ref().is_some_and(holds_changes);
                     Candidate {
@@ -511,11 +514,12 @@ impl Workbench {
             .iter()
             .map(|(_, path, _)| self.chats_going_with(path, cx))
             .collect();
+        let chosen = self.with_task_folders(chosen, |chosen| &chosen.1);
         let looking = cx.background_spawn(async move {
             chosen
                 .into_iter()
-                .map(|chosen| {
-                    let found = loss(&chosen.1).ok();
+                .map(|(chosen, folder)| {
+                    let found = whole_loss(folder.as_ref(), &chosen.1);
                     (chosen, found)
                 })
                 .collect::<Vec<_>>()

@@ -779,6 +779,10 @@ On the command line, `worktree create --member` takes the repositories by name, 
 workspace, `worktree list` names its members, `file diff` opens the changes of the repository that holds the file, and
 `worktree rm` names what each repository would lose.
 
+The question about several workspaces (deleting a selection, a parent with its children, the cleanup page and
+`worktree cleanup`) has one list for each workspace, so what the other repositories of a task folder would lose is named
+there by their folders in it, ignored files included.
+
 Different from Orca: a setup script of another repository that was not accepted before is asked about after the
 workspace is made (Orca asks before). Missing: projects of SSH hosts, which Orca refuses too.
 

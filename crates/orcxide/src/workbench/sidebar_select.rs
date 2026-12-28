@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
-use orcxide_core::{Changes, ChatWithin, Loss, Removal, Status, loss};
+use orcxide_core::{Changes, ChatWithin, Loss, Removal, Status, whole_loss};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line, listed};
@@ -406,11 +406,12 @@ impl Workbench {
             .iter()
             .map(|picked| self.chats_going_with(&picked.path, cx))
             .collect();
+        let chosen = self.with_task_folders(chosen, |picked| &picked.path);
         let looking = cx.background_spawn(async move {
             chosen
                 .into_iter()
-                .map(|picked| {
-                    let found = loss(&picked.path).ok();
+                .map(|(picked, folder)| {
+                    let found = whole_loss(folder.as_ref(), &picked.path);
                     (picked, found)
                 })
                 .collect::<Vec<_>>()

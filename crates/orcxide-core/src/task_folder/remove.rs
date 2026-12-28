@@ -43,6 +43,33 @@ pub fn losses(folder: &TaskFolder, workspace: &Path) -> Vec<(String, Option<Loss
         .collect()
 }
 
+/// Everything that removing the workspace at `workspace` would throw away, for a question that has one list.
+///
+/// What is lost in the other repositories of its task folder is named by their folders in it. `None` where `git`
+/// cannot say for one of them.
+#[must_use]
+pub fn whole_loss(folder: Option<&TaskFolder>, workspace: &Path) -> Option<Loss> {
+    let Some(folder) = folder else {
+        return worktree::loss(workspace).ok();
+    };
+    // The root of a folder project is no repository: only those in it are looked at.
+    let repository = folder.repositories().any(|m| m.checkout == workspace);
+    let mut whole = if repository {
+        worktree::loss(workspace).ok()?
+    } else {
+        Loss::default()
+    };
+    for (name, lost) in losses(folder, workspace) {
+        let lost = lost?;
+        let named = |files: Vec<String>| files.into_iter().map(|file| format!("{name}/{file}"));
+        whole.changed.extend(named(lost.changed));
+        whole.untracked.extend(named(lost.untracked));
+        whole.ignored.extend(named(lost.ignored));
+        // Commits that are on no branch are given one before the checkout goes.
+    }
+    Some(whole)
+}
+
 /// Refuse, before anything is removed, what cannot be removed as `how` asks.
 ///
 /// # Errors
