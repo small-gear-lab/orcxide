@@ -859,7 +859,10 @@ impl Workbench {
             };
         }
         let items = self.tasks.items.iter().enumerate();
+        // Those of Jira may stand in the columns of a board.
+        let board = self.review.jira.kept.board && self.jira_listed();
         let tickets = self.tasks.tickets.iter().enumerate();
+        let tickets = tickets.filter(|(_, ticket)| !(board && ticket.tracker == Tracker::Jira));
         items
             .map(|(index, item)| self.task_row(index, item, cx))
             .chain(
@@ -869,6 +872,7 @@ impl Workbench {
                     .map(|said| div().child(said)),
             )
             .chain(tickets.map(|(index, ticket)| self.ticket_row(index, ticket, cx)))
+            .chain(board.then(|| self.jira_board(cx)))
             .collect()
     }
 

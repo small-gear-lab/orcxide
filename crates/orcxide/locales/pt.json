@@ -5728,5 +5728,16 @@
   "Its JQL is lost.": "O JQL dele será perdido.",
   "Invalid saved Jira filter.": "Filtro salvo do Jira inválido.",
   "Saved Jira filter limit reached.": "Limite de filtros salvos do Jira atingido.",
-  "Jira returned an invalid favourite filter list.": "O Jira retornou uma lista de filtros favoritos inválida."
+  "Jira returned an invalid favourite filter list.": "O Jira retornou uma lista de filtros favoritos inválida.",
+  "Board": "Quadro",
+  "Jira controls which status changes are available and which fields they require.": "O Jira controla quais alterações de status estão disponíveis e quais campos elas exigem.",
+  "Loading status changes…": "Carregando alterações de status…",
+  "Choose a status change:": "Escolha uma alteração de status:",
+  "Failed to change status.": "Falha ao alterar o status.",
+  "Open in Jira": "Abrir no Jira",
+  "No issues": "Nenhuma issue",
+  "No status change to {} is available for {}.": "Nenhuma alteração de status para {} está disponível para {}.",
+  "Move {} to {}": "Mover {} para {}",
+  "Jira requires fields orcxide cannot collect yet: {}.": "O Jira exige campos que o orcxide ainda não consegue coletar: {}.",
+  "Fill in {}": "Preencha {}"
 }

@@ -462,6 +462,7 @@ impl Workbench {
             url: url.clone(),
             state: detail.state.clone(),
             category: String::new(),
+            status: String::new(),
         };
         heading
             .child(copy("ticket-copy-url", tr("Copy URL"), url.clone()))

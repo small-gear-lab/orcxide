@@ -114,7 +114,7 @@ fn linear(service: &Service, place: Option<&str>) -> Result<Options, String> {
     })
 }
 
-fn extra(field: &Value, people: &[Choice]) -> Option<Extra> {
+pub(super) fn extra(field: &Value, people: &[Choice]) -> Option<Extra> {
     let schema = &field["schema"];
     let kind = line(&schema["type"]);
     let by = ["id", "value", "name"]
@@ -216,7 +216,7 @@ pub fn options(
 }
 
 /// What Jira is sent for what was typed or chosen for a field; nothing for an empty one.
-fn value_of(field: &Extra, typed: &str) -> Option<Value> {
+pub(super) fn value_of(field: &Extra, typed: &str) -> Option<Value> {
     let typed = typed.trim();
     if typed.is_empty() {
         return None;

@@ -5628,5 +5628,16 @@
   "Its JQL is lost.": "其 JQL 將會遺失。",
   "Invalid saved Jira filter.": "無效的 Jira 篩選器。",
   "Saved Jira filter limit reached.": "已達到儲存的 Jira 篩選器上限。",
-  "Jira returned an invalid favourite filter list.": "Jira 傳回了無效的我的最愛篩選器清單。"
+  "Jira returned an invalid favourite filter list.": "Jira 傳回了無效的我的最愛篩選器清單。",
+  "Board": "看板",
+  "Jira controls which status changes are available and which fields they require.": "Jira 控制哪些狀態更改可用，以及這些更改需要哪些欄位。",
+  "Loading status changes…": "正在載入狀態更改…",
+  "Choose a status change:": "選擇狀態更改：",
+  "Failed to change status.": "無法變更狀態。",
+  "Open in Jira": "在 Jira 中開啟",
+  "No issues": "沒有議題",
+  "No status change to {} is available for {}.": "{} 沒有可轉到 {} 的狀態更改。",
+  "Move {} to {}": "將 {} 移動到 {}",
+  "Jira requires fields orcxide cannot collect yet: {}.": "Jira 要求填寫 orcxide 尚無法收集的欄位：{}。",
+  "Fill in {}": "請填寫 {}"
 }

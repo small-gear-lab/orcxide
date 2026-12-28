@@ -5627,5 +5627,16 @@
   "Its JQL is lost.": "この JQL は失われます。",
   "Invalid saved Jira filter.": "保存する Jira フィルターが無効です。",
   "Saved Jira filter limit reached.": "保存できる Jira フィルターの上限に達しました。",
-  "Jira returned an invalid favourite filter list.": "Jira が返したお気に入りフィルターの一覧が不正です。"
+  "Jira returned an invalid favourite filter list.": "Jira が返したお気に入りフィルターの一覧が不正です。",
+  "Board": "ボード",
+  "Jira controls which status changes are available and which fields they require.": "利用できるステータス変更と必要なフィールドは Jira が制御します。",
+  "Loading status changes…": "ステータス変更を読み込んでいます…",
+  "Choose a status change:": "ステータス変更を選択:",
+  "Failed to change status.": "ステータスを変更できませんでした。",
+  "Open in Jira": "Jira で開く",
+  "No issues": "Issue はありません",
+  "No status change to {} is available for {}.": "{} では {} へのステータス変更を利用できません。",
+  "Move {} to {}": "{} を {} に移動",
+  "Jira requires fields orcxide cannot collect yet: {}.": "Jira は orcxide がまだ入力できないフィールドを要求しています: {}。",
+  "Fill in {}": "{} を入力してください"
 }

@@ -9,6 +9,9 @@
 //! The list of the issues of Jira: the search by text or JQL, the current sprint, the statuses, the project, the
 //! saved filters, the favourites and the issues that have a workspace.
 
+mod board;
+
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -21,7 +24,7 @@ use gpui_kit::*;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
-use crate::github::jira_search::{self, Favourite, Query, Rejection, Saved};
+use crate::github::jira_search::{self, Column, Favourite, Query, Rejection, Saved};
 use crate::github::trackers::{self, Preset};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -40,6 +43,10 @@ pub(in crate::workbench) struct Kept {
     pub(in crate::workbench) saved: Vec<Saved>,
     /// The id of the saved filter that is applied.
     pub(in crate::workbench) active: Option<String>,
+    /// The issues stand in the columns of a board, not in the list.
+    pub(in crate::workbench) board: bool,
+    /// The order the user gave the columns of a project, by its key.
+    pub(in crate::workbench) columns: BTreeMap<String, Vec<String>>,
 }
 
 /// The favourites and whether some were left out, or what went wrong.
@@ -76,6 +83,9 @@ pub(in crate::workbench) struct Jira {
     /// The favourites as they were read, while their list is open.
     pub(in crate::workbench) favourites: Option<Listed>,
     form: Option<Form>,
+    /// The columns of the board of a project, by its key.
+    pub(in crate::workbench) columns: Option<(String, Vec<Column>)>,
+    pub(in crate::workbench) moving: Option<board::Move>,
     /// Tells the last question about the issues from those before.
     asked: u64,
 }
@@ -215,6 +225,7 @@ impl Workbench {
                 }
                 this.tasks.tickets = tickets;
                 this.tasks.tickets_said = (!errors.is_empty()).then(|| errors.join("\n").into());
+                this.read_jira_columns(cx);
                 cx.notify();
             });
         })
@@ -756,6 +767,25 @@ impl Workbench {
         )
     }
 
+    /// The buttons that show the issues as a list or as a board.
+    fn view_buttons(&self, cx: &Context<Self>) -> [Stateful<Div>; 2] {
+        let board = self.review.jira.kept.board;
+        [
+            ("jira-list", "List", false),
+            ("jira-board-view", "Board", true),
+        ]
+        .map(|(id, label, wanted)| {
+            button(id, tr(label), board == wanted, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.review.jira.kept.board = wanted;
+                    this.keep_jira(cx);
+                    this.read_jira_columns(cx);
+                    cx.notify();
+                }))
+        })
+    }
+
     /// The narrowing of the list of Jira, when one is set up.
     pub(super) fn jira_bar(&self, cx: &Context<Self>) -> Option<Div> {
         if !self.jira_listed() {
@@ -821,6 +851,7 @@ impl Workbench {
                         .items_center()
                         .gap_1()
                         .child("Jira")
+                        .children(self.view_buttons(cx))
                         .when(!linked, |row| {
                             row.child(self.jira_project_menu(cx))
                                 .child(sprint)

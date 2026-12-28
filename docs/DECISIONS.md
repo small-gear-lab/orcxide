@@ -200,6 +200,11 @@ the command line.
 - Orca keeps which Jira issue a workspace was made for; this does not, so "Has Workspace" takes the keys that the
   names of the branches of the workspaces begin with.
 - The list of the projects and of the statuses are dropdown menus without a search field.
+- "Board" puts the issues of Jira in the columns of the board of their project, when it has exactly one board and the
+  issues shown are of one project; else in a column for each status. A card dragged into a column is moved by the
+  change of status that leads there; with several, or when fields are required, it is asked. A column is dragged by
+  its title to another place, which is kept for the project (Orca also moves it with the arrow keys). Fields that
+  take a person cannot be given; the issue is then changed in Jira.
 
 ## Viewers of #105
 

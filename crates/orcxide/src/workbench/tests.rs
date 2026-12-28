@@ -15050,3 +15050,67 @@ fn the_list_of_jira_is_searched_narrowed_and_keeps_named_filters(cx: &mut TestAp
     assert!(asked[2].contains("jql=project%20%3D%20AB&"), "{}", asked[2]);
     assert!(asked[3].contains("jql=project%20%3D%20AB&"), "{}", asked[3]);
 }
+
+#[gpui_kit::test]
+fn a_card_of_the_board_of_jira_is_moved_by_the_change_that_leads_to_the_column(
+    cx: &mut TestAppContext,
+) {
+    const PROJECTS: &str = r#"{"values":[{"id":"10","key":"AB","name":"Alpha"}]}"#;
+    const ISSUES: &str = r#"{"issues":[{"key":"AB-1","fields":{"summary":"Fix it",
+        "status":{"id":"1","name":"To Do","statusCategory":{"key":"new"}}}}]}"#;
+    const BOARDS: &str = r#"{"values":[{"id":7}],"total":1}"#;
+    const COLUMNS: &str = r#"{"columnConfig":{"columns":[{"name":"To Do","statuses":[{"id":"1"}]},
+        {"name":"Done","statuses":[{"id":"9"}]}]}}"#;
+    const TRANSITIONS: &str = r#"{"transitions":[{"id":"31","name":"Finish",
+        "to":{"id":"9","name":"Done"}}]}"#;
+    let (view, cx) = workbench(cx);
+    let (url, served) = crate::github::trackers::tests::answering(&[
+        PROJECTS,
+        ISSUES,
+        BOARDS,
+        COLUMNS,
+        TRANSITIONS,
+        "",
+        ISSUES,
+    ]);
+    view.update_in(cx, |this, _, _| {
+        this.review.variables = vec![
+            ("ORCXIDE_JIRA_URL".to_owned(), url.clone()),
+            ("ORCXIDE_JIRA_EMAIL".to_owned(), "a@b.example".to_owned()),
+            ("ORCXIDE_JIRA_API_TOKEN".to_owned(), "t".to_owned()),
+        ];
+        this.review.jira.kept.board = true;
+    });
+    let settle = |cx: &mut VisualTestContext, shown: &dyn Fn(&Workbench) -> bool| {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if view.read_with(cx, |this, _| shown(this)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("nothing came");
+    };
+    cx.dispatch_action(super::ShowTasks);
+    settle(cx, &|this| {
+        this.jira_sections().len() == 2 && this.tasks.tickets.len() == 1
+    });
+    assert!(cx.debug_bounds("jira-card-AB-1").is_some());
+    assert!(cx.debug_bounds("jira-lane-1").is_some());
+    let done = view.read_with(cx, |this, _| this.jira_sections()[1].key.clone());
+    view.update_in(cx, |this, window, cx| {
+        this.drop_jira_card("AB-1", &done, window, cx);
+    });
+    settle(cx, &|this| this.review.jira.moving.is_none());
+    let asked = served.join().expect("served");
+    assert!(
+        asked[5].starts_with("POST /rest/api/3/issue/AB-1/transitions"),
+        "{}",
+        asked[5]
+    );
+    assert!(
+        asked[5].contains(r#""transition":{"id":"31"}"#),
+        "{}",
+        asked[5]
+    );
+}

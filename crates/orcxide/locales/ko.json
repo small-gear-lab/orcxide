@@ -5628,5 +5628,16 @@
   "Its JQL is lost.": "해당 JQL은 사라집니다.",
   "Invalid saved Jira filter.": "잘못된 Jira 저장 필터입니다.",
   "Saved Jira filter limit reached.": "저장된 Jira 필터 한도에 도달했습니다.",
-  "Jira returned an invalid favourite filter list.": "Jira가 잘못된 즐겨찾기 필터 목록을 반환했습니다."
+  "Jira returned an invalid favourite filter list.": "Jira가 잘못된 즐겨찾기 필터 목록을 반환했습니다.",
+  "Board": "보드",
+  "Jira controls which status changes are available and which fields they require.": "Jira는 사용 가능한 상태 변경과 해당 변경에 필요한 필드를 제어합니다.",
+  "Loading status changes…": "상태 변경 로드 중…",
+  "Choose a status change:": "상태 변경을 선택하세요:",
+  "Failed to change status.": "상태를 변경하지 못했습니다.",
+  "Open in Jira": "Jira에서 열기",
+  "No issues": "이슈 없음",
+  "No status change to {} is available for {}.": "{}에 대해 {}(으)로 가는 상태 변경을 사용할 수 없습니다.",
+  "Move {} to {}": "{}을(를) {}(으)로 이동",
+  "Jira requires fields orcxide cannot collect yet: {}.": "Jira가 orcxide에서 아직 입력할 수 없는 필드를 요구합니다: {}.",
+  "Fill in {}": "{}을(를) 입력하세요"
 }

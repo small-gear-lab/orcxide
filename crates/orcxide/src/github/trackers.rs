@@ -46,6 +46,8 @@ pub struct Ticket {
     pub state: String,
     /// The key of the category of the state in Jira: `new`, `indeterminate` or `done`.
     pub category: String,
+    /// The id of the state in Jira, which the columns of a board are of.
+    pub status: String,
 }
 
 impl Ticket {
@@ -398,6 +400,10 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
                 url,
                 state: state.as_str().unwrap_or_default().to_owned(),
                 category: issue["fields"]["status"]["statusCategory"]["key"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+                status: issue["fields"]["status"]["id"]
                     .as_str()
                     .unwrap_or_default()
                     .to_owned(),

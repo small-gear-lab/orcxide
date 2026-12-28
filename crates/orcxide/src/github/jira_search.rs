@@ -11,11 +11,12 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::forges::Env;
-use super::trackers::{Preset, Service, Ticket, Tracker, ask, configured};
-use crate::i18n::tr;
+use super::new_ticket::{Extra, extra, value_of};
+use super::trackers::{Preset, Service, Ticket, Tracker, ask, checked, configured};
+use crate::i18n::{tr, trf};
 
 /// As `JIRA_ITEM_LIMIT` of Orca.
 const LIMIT: usize = 50;
@@ -259,6 +260,7 @@ fn ticket(service: &Service, issue: &Value) -> Option<Ticket> {
             .as_str()
             .unwrap_or_default()
             .to_owned(),
+        status: status["id"].as_str().unwrap_or_default().to_owned(),
     })
 }
 
@@ -542,6 +544,217 @@ pub fn statuses(tickets: &[Ticket]) -> Vec<String> {
     found.sort();
     found.dedup_by(|a, b| a.2 == b.2);
     found.into_iter().map(|(_, _, name)| name).collect()
+}
+
+/// A column of the board of a project, and the ids of the statuses it holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Column {
+    pub name: String,
+    pub statuses: Vec<String>,
+}
+
+/// The columns of the board of the project with `key`. Without a picker of boards, a project that has not exactly
+/// one board has none.
+///
+/// # Errors
+///
+/// What is missing to ask Jira, or what it answered.
+pub fn columns(env: Env, key: &str) -> Result<Vec<Column>, String> {
+    let service = configured(Tracker::Jira, env)?;
+    let get = |path: String| ask(&service, "GET", &format!("{}{path}", service.base), None);
+    let boards = get(format!(
+        "/rest/agile/1.0/board?projectKeyOrId={}&maxResults=2",
+        encoded(key)
+    ))?;
+    let listed = boards["values"].as_array().map_or(0, Vec::len);
+    let total = boards["total"].as_u64();
+    let single = listed == 1
+        && boards["isLast"] != false
+        && (total == Some(1) || (total.is_none() && boards["isLast"] == true));
+    let id = boards["values"][0]["id"].as_u64();
+    let Some(id) = id.filter(|_| single) else {
+        return Ok(Vec::new());
+    };
+    let board = get(format!("/rest/agile/1.0/board/{id}/configuration"))?;
+    let mut seen: Vec<String> = Vec::new();
+    Ok(board["columnConfig"]["columns"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|column| {
+            let name = column["name"].as_str()?.trim().to_owned();
+            let statuses: Vec<String> = column["statuses"]
+                .as_array()?
+                .iter()
+                .filter_map(|status| status["id"].as_str().map(str::to_owned))
+                .filter(|id| !seen.contains(id))
+                .collect();
+            seen.extend(statuses.iter().cloned());
+            (!name.is_empty()).then_some(Column { name, statuses })
+        })
+        .collect())
+}
+
+/// One lane of the board.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section {
+    /// Names the lane across changes of the board.
+    pub key: String,
+    pub name: String,
+    pub statuses: Vec<String>,
+    /// It is a column of the board in Jira, not a status that no column holds.
+    pub from_board: bool,
+    pub tickets: Vec<Ticket>,
+}
+
+/// The lanes of these issues: the columns of the board, with a lane for each status that none holds; without a board,
+/// a lane for each status. A column without issues stays, to drop onto.
+pub fn sections(tickets: &[Ticket], columns: &[Column]) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    for column in columns {
+        let mut statuses = column.statuses.clone();
+        statuses.sort();
+        let mut key = if statuses.is_empty() {
+            format!("column:{}:{}", sections.len(), column.name)
+        } else {
+            format!("column:{}", statuses.join(","))
+        };
+        if sections.iter().any(|section| section.key == key) {
+            key = format!("{key}#{}", sections.len());
+        }
+        sections.push(Section {
+            key,
+            name: column.name.clone(),
+            statuses: column.statuses.clone(),
+            from_board: true,
+            tickets: Vec::new(),
+        });
+    }
+    let jira = || tickets.iter().filter(|one| one.tracker == Tracker::Jira);
+    let mut extras: Vec<Section> = self::statuses(tickets)
+        .into_iter()
+        .map(|name| Section {
+            key: format!("status:{name}"),
+            name,
+            statuses: Vec::new(),
+            from_board: false,
+            tickets: Vec::new(),
+        })
+        .collect();
+    if !columns.is_empty() {
+        extras.sort_by_key(|section| section.name.to_lowercase());
+    }
+    for ticket in jira() {
+        let held = sections
+            .iter_mut()
+            .find(|section| section.statuses.contains(&ticket.status));
+        if let Some(section) = held {
+            section.tickets.push(ticket.clone());
+        } else if let Some(extra) = extras.iter_mut().find(|extra| extra.name == ticket.state) {
+            if !extra.statuses.contains(&ticket.status) {
+                extra.statuses.push(ticket.status.clone());
+            }
+            extra.tickets.push(ticket.clone());
+        }
+    }
+    extras.retain(|extra| !extra.tickets.is_empty());
+    sections.extend(extras);
+    sections
+}
+
+/// A change of status that Jira offers for an issue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transition {
+    pub id: String,
+    pub name: String,
+    /// The id and the name of the status it leads to.
+    pub to: (String, String),
+    /// What has to be said with it.
+    pub required: Vec<Extra>,
+    /// The required fields that cannot be asked for here, by name.
+    pub unsupported: Vec<String>,
+}
+
+/// The changes of status that Jira offers for the issue `key`.
+///
+/// # Errors
+///
+/// What is missing to ask Jira, or what it answered.
+pub fn transitions(env: Env, key: &str) -> Result<Vec<Transition>, String> {
+    let service = configured(Tracker::Jira, env)?;
+    let key = checked(key)?;
+    let url = format!(
+        "{}/rest/api/3/issue/{key}/transitions?expand=transitions.fields",
+        service.base
+    );
+    let answer = ask(&service, "GET", &url, None)?;
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    Ok(answer["transitions"]
+        .as_array()
+        .ok_or_else(|| tr("the answer has no states"))?
+        .iter()
+        .map(|one| {
+            let (mut required, mut unsupported) = (Vec::new(), Vec::new());
+            for (field_key, field) in one["fields"].as_object().into_iter().flatten() {
+                if field["required"] != true || field["hasDefaultValue"] == true {
+                    continue;
+                }
+                let mut field = field.clone();
+                field["key"] = Value::from(field_key.clone());
+                // A person cannot be picked here.
+                let person = field["schema"]["type"] == "user";
+                match extra(&field, &[]).filter(|_| !person) {
+                    Some(extra) => required.push(extra),
+                    None => unsupported.push(text(&field["name"])),
+                }
+            }
+            Transition {
+                id: text(&one["id"]),
+                name: text(&one["name"]),
+                to: (text(&one["to"]["id"]), text(&one["to"]["name"])),
+                required,
+                unsupported,
+            }
+        })
+        .collect())
+}
+
+/// Those of `transitions` that lead into `section`.
+pub fn into_section(transitions: Vec<Transition>, section: &Section) -> Vec<Transition> {
+    let mut statuses: Vec<&String> = section.tickets.iter().map(|one| &one.status).collect();
+    if section.from_board {
+        statuses.extend(&section.statuses);
+    }
+    let by_id = transitions.iter().any(|one| statuses.contains(&&one.to.0));
+    transitions
+        .into_iter()
+        .filter(|one| {
+            if by_id || section.from_board {
+                statuses.contains(&&one.to.0)
+            } else {
+                one.to.1 == section.name
+            }
+        })
+        .collect()
+}
+
+/// Move the issue `key` through the transition `id`, with what was typed for its fields.
+///
+/// # Errors
+///
+/// What is missing to ask Jira, or what it answered.
+pub fn transition(env: Env, key: &str, id: &str, fields: &[(Extra, String)]) -> Result<(), String> {
+    let service = configured(Tracker::Jira, env)?;
+    let key = checked(key)?;
+    let url = format!("{}/rest/api/3/issue/{key}/transitions", service.base);
+    let mut body = json!({"transition": {"id": id}});
+    for (field, typed) in fields {
+        let Some(value) = value_of(field, typed) else {
+            return Err(trf("Fill in {}", &[&field.name]));
+        };
+        body["fields"][&field.key] = value;
+    }
+    ask(&service, "POST", &url, Some(&body)).map(|_| ())
 }
 
 #[cfg(test)]

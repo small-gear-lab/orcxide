@@ -10,6 +10,7 @@ fn found(key: &str) -> Ticket {
         url: format!("https://j.example/browse/{key}"),
         state: "To Do".to_owned(),
         category: "new".to_owned(),
+        status: "1".to_owned(),
     }
 }
 
@@ -134,4 +135,44 @@ fn a_saved_filter_has_a_name_of_its_own() {
     save(&mut saved, filter("1", "Ours")).expect("renamed");
     assert_eq!(saved.len(), 1);
     assert_eq!(saved[0].name, "Ours");
+}
+
+#[test]
+fn the_lanes_are_the_columns_of_the_board_and_the_statuses_that_none_holds() {
+    let mut done = found("A-2");
+    (done.status, done.state, done.category) =
+        ("9".to_owned(), "Done".to_owned(), "done".to_owned());
+    let tickets = [found("A-1"), done];
+    let columns = [
+        Column {
+            name: "Backlog".to_owned(),
+            statuses: vec!["1".to_owned()],
+        },
+        Column {
+            name: "Doing".to_owned(),
+            statuses: vec!["3".to_owned()],
+        },
+    ];
+    let lanes = sections(&tickets, &columns);
+    let names: Vec<(&str, usize)> = lanes
+        .iter()
+        .map(|lane| (lane.name.as_str(), lane.tickets.len()))
+        .collect();
+    assert_eq!(names, [("Backlog", 1), ("Doing", 0), ("Done", 1)]);
+    let plain: Vec<String> = sections(&tickets, &[])
+        .into_iter()
+        .map(|lane| lane.name)
+        .collect();
+    assert_eq!(plain, ["To Do", "Done"]);
+
+    let to = |id: &str, name: &str| Transition {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        to: (id.to_owned(), name.to_owned()),
+        required: Vec::new(),
+        unsupported: Vec::new(),
+    };
+    let offered = vec![to("3", "Start"), to("9", "Finish")];
+    assert_eq!(into_section(offered.clone(), &lanes[1]), [to("3", "Start")]);
+    assert_eq!(into_section(offered, &lanes[2]), [to("9", "Finish")]);
 }

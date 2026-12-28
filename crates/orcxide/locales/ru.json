@@ -5907,5 +5907,16 @@
   "Its JQL is lost.": "Его JQL будет потерян.",
   "Invalid saved Jira filter.": "Недопустимый сохранённый фильтр Jira.",
   "Saved Jira filter limit reached.": "Достигнут предел сохранённых фильтров Jira.",
-  "Jira returned an invalid favourite filter list.": "Jira вернула неверный список избранных фильтров."
+  "Jira returned an invalid favourite filter list.": "Jira вернула неверный список избранных фильтров.",
+  "Board": "Доска",
+  "Jira controls which status changes are available and which fields they require.": "Jira определяет доступные переходы между статусами и обязательные для них поля.",
+  "Loading status changes…": "Загрузка изменений статуса…",
+  "Choose a status change:": "Выберите изменение статуса:",
+  "Failed to change status.": "Не удалось изменить статус.",
+  "Open in Jira": "Открыть в Jira",
+  "No issues": "Нет задач",
+  "No status change to {} is available for {}.": "Для {} недоступен переход в {}.",
+  "Move {} to {}": "Переместить {} в {}",
+  "Jira requires fields orcxide cannot collect yet: {}.": "Jira требует поля, которые orcxide пока не может запросить: {}.",
+  "Fill in {}": "Заполните поле «{}»"
 }

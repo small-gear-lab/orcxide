@@ -5654,5 +5654,16 @@
   "Its JQL is lost.": "JQL sorgusu kaybolur.",
   "Invalid saved Jira filter.": "Geçersiz kayıtlı Jira filtresi.",
   "Saved Jira filter limit reached.": "Kayıtlı Jira filtresi sınırına ulaşıldı.",
-  "Jira returned an invalid favourite filter list.": "Jira geçersiz bir favori filtre listesi döndürdü."
+  "Jira returned an invalid favourite filter list.": "Jira geçersiz bir favori filtre listesi döndürdü.",
+  "Board": "Pano",
+  "Jira controls which status changes are available and which fields they require.": "Hangi durum değişikliklerinin kullanılabileceğini ve hangi alanları gerektirdiğini Jira belirler.",
+  "Loading status changes…": "Durum değişiklikleri yükleniyor…",
+  "Choose a status change:": "Bir durum değişikliği seçin:",
+  "Failed to change status.": "Durum değiştirilemedi.",
+  "Open in Jira": "Jira'da aç",
+  "No issues": "Sorun yok",
+  "No status change to {} is available for {}.": "{} için {} durumuna geçiş kullanılamıyor.",
+  "Move {} to {}": "{} sorununu {} sütununa taşı",
+  "Jira requires fields orcxide cannot collect yet: {}.": "Jira, orcxide’ın henüz toplayamadığı alanlar istiyor: {}.",
+  "Fill in {}": "{} alanını doldurun"
 }
