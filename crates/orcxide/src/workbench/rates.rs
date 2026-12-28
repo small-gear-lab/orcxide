@@ -382,6 +382,7 @@ impl Workbench {
         account.asked = Some(now());
         let refusals = account.refusals;
         let provider = key.0;
+        let added = key.1.is_some();
         let reading = cx.background_spawn(async move {
             let curl: Vec<&str> = source.curl.iter().map(String::as_str).collect();
             let env = |name: &str| std::env::var(name).ok();
@@ -397,7 +398,15 @@ impl Workbench {
                 ),
                 Provider::Codex => {
                     let codex: Vec<&str> = source.codex.iter().map(String::as_str).collect();
-                    codex::read(&codex, &folder, now())
+                    codex::read(
+                        &codex::Ask {
+                            codex: &codex,
+                            curl: &curl,
+                            directory: &folder,
+                            added,
+                        },
+                        now(),
+                    )
                 }
                 Provider::Kimi => kimi::read(
                     &kimi::Ask {

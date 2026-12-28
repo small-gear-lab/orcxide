@@ -8,6 +8,7 @@
 
 pub mod claude;
 pub mod codex;
+mod codex_backend;
 pub mod grok;
 pub mod kimi;
 
@@ -80,6 +81,8 @@ pub struct Reading {
     pub plan: Option<String>,
     /// Resets that Codex lets the user spend.
     pub reset_credits: Option<u64>,
+    /// When the first of them lapses.
+    pub reset_expires: Option<u64>,
     /// When the figures were got, in seconds since 1970.
     pub updated: u64,
     /// In English; the window translates what it has a translation for.
@@ -155,6 +158,7 @@ impl Reading {
             extra: before.extra.clone(),
             plan: before.plan.clone(),
             reset_credits: before.reset_credits,
+            reset_expires: before.reset_expires,
             updated: before.updated,
             error: self.error.clone(),
             failure: self.failure,
