@@ -30,10 +30,17 @@ macro_rules! languages {
                 Self::ALL.iter().position(|&l| l == self).map_or("system", |at| Self::CODES[at])
             }
 
-            /// The translations, by the English text. There are none for English.
+            /// The translations, by the English text. English has only the singulars of its counted texts.
             fn table(self) -> Option<&'static HashMap<String, String>> {
                 match self {
-                    Self::System | Self::English => None,
+                    Self::System => None,
+                    Self::English => {
+                        static TABLE: OnceLock<HashMap<String, String>> = OnceLock::new();
+                        Some(TABLE.get_or_init(|| {
+                            let kept = include_str!("../locales/en.json");
+                            serde_json::from_str(kept).unwrap_or_default()
+                        }))
+                    }
                     $(Self::$variant => {
                         static TABLE: OnceLock<HashMap<String, String>> = OnceLock::new();
                         Some(TABLE.get_or_init(|| {
@@ -83,6 +90,21 @@ pub fn language() -> Language {
 }
 
 impl Language {
+    /// Which form besides the usual one a count takes, by the rules of CLDR for whole numbers.
+    const fn plural_form(self, count: u64) -> Option<&'static str> {
+        let (ten, hundred) = (count % 10, count % 100);
+        match self {
+            Self::English | Self::German | Self::Spanish | Self::Turkish if count == 1 => {
+                Some("one")
+            }
+            Self::French | Self::Portuguese if count <= 1 => Some("one"),
+            Self::Russian if ten == 1 && hundred != 11 => Some("one"),
+            Self::Russian if matches!(ten, 2..=4) && !matches!(hundred, 12..=14) => Some("few"),
+            Self::Russian => Some("many"),
+            _ => None,
+        }
+    }
+
     /// What the component library calls this language. It has English for what it does not have.
     const fn of_components(self) -> &'static str {
         match self {
@@ -153,7 +175,20 @@ pub fn translated(text: &str) -> &str {
 /// [`tr`] of `template`, with each `{}` replaced by the next of `parts`. A translation that has them in another order
 /// numbers them: `{2}` is the second part.
 pub fn trf(template: &'static str, parts: &[&str]) -> String {
-    filled(tr(template), parts)
+    filled(
+        plural(template, parts).unwrap_or_else(|| tr(template)),
+        parts,
+    )
+}
+
+/// The form of a counted text for the number that is put into it, where the language has one of its own: kept as
+/// `text#one`, `#few` or `#many`, as the plural families of Orca. The first part that is a number is the count.
+fn plural(template: &str, parts: &[&str]) -> Option<&'static str> {
+    let count = parts.iter().find_map(|part| part.parse::<u64>().ok())?;
+    let language = chosen();
+    let form = language.plural_form(count)?;
+    let found = language.table()?.get(&format!("{template}#{form}"));
+    found.map(String::as_str)
 }
 
 fn filled(template: &str, parts: &[&str]) -> String {
@@ -212,6 +247,26 @@ mod tests {
     }
 
     #[test]
+    fn a_counted_text_takes_the_form_of_its_number() {
+        let said = |count: &str| trf("{} automations", &[count]);
+        set_language(Language::English);
+        assert_eq!(said("1"), "1 automation");
+        assert_eq!(said("2"), "2 automations");
+        set_language(Language::Russian);
+        let forms: Vec<String> = ["1", "2", "5", "11", "21"].map(said).to_vec();
+        assert_ne!(
+            forms[0].trim_start_matches('1'),
+            forms[2].trim_start_matches('5')
+        );
+        assert_eq!(forms[0][1..], forms[4][2..]);
+        assert_eq!(forms[2][1..], forms[3][2..]);
+        assert_eq!(Language::Russian.plural_form(12), Some("many"));
+        assert_eq!(Language::French.plural_form(0), Some("one"));
+        assert_eq!(Language::Japanese.plural_form(1), None);
+        set_language(Language::English);
+    }
+
+    #[test]
     fn every_language_has_every_text() {
         // Which parts a text has: the `{}` in their order, and those that are numbered.
         let parts = |text: &str| {
@@ -227,6 +282,17 @@ mod tests {
                 continue;
             };
             let code = language.code();
+            // A form of a counted text belongs to one that is translated, and takes the same parts.
+            for (key, said) in table.iter().filter(|(key, _)| key.contains('#')) {
+                let Some((text, "one" | "few" | "many")) = key.rsplit_once('#') else {
+                    continue;
+                };
+                assert!(wanted.contains_key(text), "{code}: {key:?}");
+                assert_eq!(parts(said), parts(text), "{code}: {key:?}");
+            }
+            if language == Language::English {
+                continue;
+            }
             for english in wanted.keys().filter(|key| *key != "_notice") {
                 let said = table.get(english);
                 let said = said.unwrap_or_else(|| panic!("{code} lacks {english:?}"));

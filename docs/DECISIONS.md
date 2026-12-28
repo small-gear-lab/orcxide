@@ -4628,3 +4628,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 
 - A particle that the translations write in both forms after a text that is put in takes the form that fits it, when
   the text ends in Hangul; otherwise both stay, as in Orca.
+
+## Plural forms (ported from Orca)
+
+- A counted text has the plural forms of Orca's translations beside it, as `text#one`, `text#few` and `text#many`,
+  chosen by the rules of CLDR for the first number that is put in. So Russian takes its three forms, French and
+  Portuguese the singular for none, and English says "1 automation" where only the plural was written.
+- Orca's forms are taken only for the texts that orcxide has as Orca writes them; the others stay as they were.

@@ -12605,7 +12605,7 @@ fn an_item_is_snoozed_and_stale_ones_are_canceled_only_when_confirmed(cx: &mut T
     press("bot-banner", cx);
     press("cancel-stale-items", cx);
     let said = asked(&view, cx).expect("asked");
-    assert!(said.starts_with("Cancel 1 stale items?"), "{said}");
+    assert!(said.starts_with("Cancel 1 stale item?"), "{said}");
     assert!(said.contains("#1 Old news"), "{said}");
     assert!(said.contains("Nothing is deleted."), "{said}");
     // The key that is chosen at the start cancels.
