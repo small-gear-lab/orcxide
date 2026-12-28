@@ -290,6 +290,7 @@ impl Workbench {
             active: pane,
             zoomed: false,
             pinned: false,
+            color: None,
             cleared: None,
         });
         let index = workspace.tabs.len() - 1;

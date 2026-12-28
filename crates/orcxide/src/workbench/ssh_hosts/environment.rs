@@ -310,16 +310,16 @@ impl Workbench {
         let there = clean(&path.to_string_lossy());
         let mut tabs = Vec::new();
         if let Some(setup) = &hooks.setup {
-            tabs.push((tr("Setup").to_owned(), "-e", Some(setup.as_str())));
+            tabs.push((tr("Setup").to_owned(), "-e", Some(setup.as_str()), None));
         }
         for tab in &hooks.tabs {
             let name = tab
                 .title
                 .clone()
                 .unwrap_or_else(|| format!("{}:{there}", remote.host));
-            tabs.push((name, "", tab.command.as_deref()));
+            tabs.push((name, "", tab.command.as_deref(), tab.color.clone()));
         }
-        for (name, flags, script) in tabs {
+        for (name, flags, script, color) in tabs {
             let mut arguments = self.reach(&remote.host).options;
             arguments.extend(["-t".to_owned(), "--".to_owned()]);
             arguments.push(self.reach(&remote.host).destination);
@@ -332,6 +332,9 @@ impl Workbench {
             };
             let launch = on_host(place, name, &ssh, arguments);
             self.start_agent(launch, window, cx);
+            if let Some(tab) = self.tab_mut() {
+                tab.color = color;
+            }
         }
     }
 

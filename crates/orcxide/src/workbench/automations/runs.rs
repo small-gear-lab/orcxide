@@ -733,6 +733,7 @@ fn run_tab(
         active: pane,
         zoomed: false,
         pinned: false,
+        color: None,
         cleared: None,
     }
 }

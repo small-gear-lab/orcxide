@@ -4859,6 +4859,22 @@ fn the_other_tabs_are_closed_and_brought_back_where_they_were(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn the_color_of_a_tab_comes_back_with_it(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    cx.run_until_parked();
+    view.update(cx, |this, cx| {
+        let id = this.workspace().tabs[this.workspace().current].id;
+        this.color_tab(id, Some("#ef4444"), cx);
+    });
+    let colored = [None, Some("#ef4444".to_owned())];
+    assert_eq!(view.read_with(cx, |this, _| this.tab_colors()), colored);
+    cx.simulate_keystrokes("ctrl-w ctrl-shift-t");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |this, _| this.tab_colors()), colored);
+}
+
+#[gpui_kit::test]
 fn a_tab_is_reopened_where_its_shell_was(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t");

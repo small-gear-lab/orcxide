@@ -19,6 +19,9 @@ pub const CONFIG_LIMIT: u64 = LIMIT;
 pub struct DefaultTab {
     pub title: Option<String>,
     pub command: Option<String>,
+    /// Of its dot, as `#rgb` or `#rrggbb`.
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -49,6 +52,15 @@ fn read(path: &Path) -> Result<Option<String>, Error> {
 fn text(value: Option<&Value>) -> Option<String> {
     let text = value?.as_str()?.trim();
     (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// `#rgb` or `#rrggbb`, as `normalizeDefaultTabs` of Orca takes one
+/// (`src/shared/workspace-setup/orca-yaml-project-fields.ts`, commit ac959917b, Copyright (c) 2026 Lovecast Inc.,
+/// MIT License: see `licenses/orca-MIT.txt`).
+fn is_color(color: &str) -> bool {
+    color.strip_prefix('#').is_some_and(|digits| {
+        matches!(digits.len(), 3 | 6) && digits.chars().all(|c| c.is_ascii_hexdigit())
+    })
 }
 
 impl RepositoryConfig {
@@ -88,6 +100,7 @@ impl RepositoryConfig {
                 let tab = DefaultTab {
                     title: text(entry.get("title")),
                     command: text(entry.get("command")),
+                    color: text(entry.get("color")).filter(|color| is_color(color)),
                 };
                 (tab != DefaultTab::default()).then_some(tab)
             })
@@ -230,6 +243,16 @@ pub fn carry_over(primary: &Path, worktree: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_default_tab_may_have_a_color() {
+        let config = RepositoryConfig::parse(
+            "defaultTabs:\n  - color: \"#abc\"\n  - title: A\n    color: red\n",
+        )
+        .expect("parsed");
+        let colors: Vec<_> = config.tabs.iter().map(|tab| tab.color.as_deref()).collect();
+        assert_eq!(colors, [Some("#abc"), None]);
+    }
 
     #[test]
     fn what_is_not_as_expected_is_left_out() {

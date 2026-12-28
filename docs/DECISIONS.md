@@ -187,6 +187,12 @@ As in Orca, `window.json` beside the registry keeps the size of the main window 
 screen; a first launch fills the display, and 600 by 400 is the smallest size. Wayland gives a window no say in where
 it is, so only X11 gets the place back.
 
+## Colors of tabs
+
+"Tab Color" of the menu of a terminal tab offers Orca's ten choices; the dot beside the title is kept with the tab,
+comes back with a closed one, and `defaultTabs` of `orca.yaml` may give one (`color: "#rgb"` or `"#rrggbb"`, as Orca
+reads it). Orca's row scrolls inside the menu; all swatches fit here.
+
 ## Vim keys
 
 `vim = true` turns them on in the built-in editor. What a key does to the text is in `vim.rs`, apart from the window;

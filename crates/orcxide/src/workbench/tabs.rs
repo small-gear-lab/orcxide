@@ -40,6 +40,7 @@ pub(super) struct Closed {
     /// Where its shell was.
     directory: Option<PathBuf>,
     pinned: bool,
+    color: Option<String>,
 }
 
 /// What gets a name.
@@ -110,6 +111,7 @@ impl Workbench {
         };
         let kept = tab.is_some_and(|tab| this.holds_kept_worker(tab));
         let pinned = tab.is_some_and(|tab| tab.pinned);
+        let color = tab.and_then(|tab| tab.color.clone());
         let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
         let menu = Self::split_terminal_entries(workbench, id, menu, window, cx).separator();
         let menu = menu
@@ -131,6 +133,7 @@ impl Workbench {
                 menu.item(item(label, Self::switch_view))
             })
             .item(item("Change Title", Self::rename_tab))
+            .item(Self::color_row(workbench, id, color))
             .item(
                 item("Reopen Closed Tab", |this, _, window, cx| {
                     this.reopen_closed_tab(window, cx);
@@ -354,6 +357,7 @@ impl Workbench {
                         .unwrap_or(index),
                     custom_title: tab.custom_title.clone(),
                     pinned: tab.pinned,
+                    color: tab.color.clone(),
                     directory: self
                         .panes
                         .get(&tab.active)
@@ -418,6 +422,7 @@ impl Workbench {
         if let Some(id) = self.tab_mut().map(|tab| {
             tab.custom_title = closed.custom_title;
             tab.pinned = closed.pinned;
+            tab.color = closed.color;
             tab.id
         }) {
             let groups = &self.workspace().groups;

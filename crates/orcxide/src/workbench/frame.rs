@@ -641,6 +641,11 @@ impl Workbench {
                 },
                 |rename| Self::name_field(rename, cx).w_40(),
             ))
+            .children(
+                (tab.color.as_deref())
+                    .filter(|_| renaming.is_none())
+                    .and_then(super::tab_color::dot),
+            )
             .child(
                 div()
                     .id(("close", tab.id))

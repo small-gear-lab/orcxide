@@ -202,6 +202,7 @@ mod sparse_presets;
 mod ssh_hosts;
 mod stats;
 mod switching;
+mod tab_color;
 mod tab_groups;
 mod tabs;
 mod task_folders;
@@ -327,6 +328,8 @@ struct Tab {
     zoomed: bool,
     /// Comes before the others and is not closed with them.
     pinned: bool,
+    /// The color of its dot, as `#rrggbb`.
+    color: Option<String>,
     /// When it was taken from the activity list, in milliseconds since 1970; its agent is listed again when it does
     /// something after that.
     cleared: Option<u64>,
@@ -1105,6 +1108,7 @@ impl Workbench {
                             active: session(tab.active).unwrap_or_default(),
                             zoomed: tab.zoomed,
                             pinned: tab.pinned,
+                            color: tab.color.clone(),
                             cleared: tab.cleared,
                             working: tab.status == Some(Status::Working),
                             chat: self.chat_pane_of(tab).and_then(session),
@@ -1158,6 +1162,7 @@ impl Workbench {
             active: pane,
             zoomed: false,
             pinned: false,
+            color: None,
             cleared: None,
         });
         let index = workspace.tabs.len() - 1;

@@ -262,6 +262,7 @@ impl Workbench {
             active: source,
             zoomed: false,
             pinned: false,
+            color: None,
             cleared: None,
         };
         if let Some(agent) = taken.agent {

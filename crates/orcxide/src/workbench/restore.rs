@@ -243,6 +243,7 @@ impl Workbench {
             active,
             zoomed: saved.zoomed,
             pinned: saved.pinned,
+            color: saved.color.clone(),
             cleared: saved.cleared,
         })
     }

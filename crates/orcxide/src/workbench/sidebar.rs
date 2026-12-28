@@ -1060,7 +1060,7 @@ impl Workbench {
         let run = |flags: &str, script: &str| self.script_tab(repository, &path, flags, script);
         let mut tabs = Vec::new();
         if let Some(setup) = &hooks.setup {
-            tabs.push((Some(tr("Setup").to_owned()), run("-e", setup)));
+            tabs.push((Some(tr("Setup").to_owned()), run("-e", setup), None));
         }
         for tab in &hooks.tabs {
             let options = tab.command.as_ref().map_or_else(
@@ -1071,16 +1071,17 @@ impl Workbench {
                 },
                 |command| run("", command),
             );
-            tabs.push((tab.title.clone(), options));
+            tabs.push((tab.title.clone(), options, tab.color.clone()));
         }
         if tabs.is_empty() {
             self.show_workspace(Some(path), window, cx);
             return;
         }
-        for (name, options) in tabs {
+        for (name, options, color) in tabs {
             self.open_tab(options, None, window, cx);
             if let Some(tab) = self.tab_mut() {
                 tab.name = name;
+                tab.color = color;
             }
         }
         self.remember();

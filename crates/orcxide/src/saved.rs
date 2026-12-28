@@ -82,6 +82,9 @@ pub struct SavedTab {
     pub zoomed: bool,
     #[serde(default)]
     pub pinned: bool,
+    /// The color that was chosen for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     /// When it was cleared from the activity list, in milliseconds since 1970.
     #[serde(default)]
     pub cleared: Option<u64>,
