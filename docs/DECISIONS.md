@@ -4607,3 +4607,11 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   workspace under the pointer first; that is not done.
 - In the editor the component of GPUI searches on Ctrl+F and Ctrl+H itself, so these are taken off it when the action
   has other keys.
+
+## The list to jump with takes the keys and the tasks as Orca's does (ported from Orca)
+
+- Ctrl+N and Ctrl+J go down, Ctrl+P and Ctrl+K up, Home and End to the ends. While the list is open, these are its own.
+- The row that creates a worktree opens the dialog of a new workspace with what was typed in it, and so does a
+  pasted address, with the item linked. Nothing is created before the dialog is confirmed.
+- A task that was found shows the workspace that has it, else its page among the tasks. Ctrl+Enter opens the dialog
+  of a new workspace for it instead. A GitLab item takes the page that orcxide has for it.

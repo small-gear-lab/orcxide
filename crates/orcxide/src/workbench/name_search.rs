@@ -423,6 +423,17 @@ impl Workbench {
         true
     }
 
+    /// Take an item that was chosen elsewhere into the name, as the composer of Orca is opened with it.
+    pub(super) fn take_item(
+        &mut self,
+        link: Link,
+        title: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.take_row(Row::Link { link, title }, window, cx);
+    }
+
     fn take_row(&mut self, row: Row, window: &mut Window, cx: &mut Context<Self>) {
         let Some(field) = &self.sidebar.field else {
             return;

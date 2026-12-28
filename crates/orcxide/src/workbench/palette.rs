@@ -76,6 +76,26 @@ fn location(query: &str) -> (&str, Option<u32>, Option<u32>) {
 /// How many rows are shown at once.
 const ROWS: usize = 14;
 
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(palette, [PaletteUp, PaletteDown, PaletteFirst, PaletteLast]);
+}
+use keys::{PaletteDown, PaletteFirst, PaletteLast, PaletteUp};
+
+/// The keys that move in the list, as those of the list of Orca: the field gives up its own on these.
+pub(super) fn bind_keys(cx: &mut App) {
+    const IN: Option<&str> = Some("Palette > Input");
+    cx.bind_keys([
+        KeyBinding::new("ctrl-n", PaletteDown, IN),
+        KeyBinding::new("ctrl-j", PaletteDown, IN),
+        KeyBinding::new("ctrl-p", PaletteUp, IN),
+        KeyBinding::new("ctrl-k", PaletteUp, IN),
+        KeyBinding::new("home", PaletteFirst, IN),
+        KeyBinding::new("end", PaletteLast, IN),
+    ]);
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
     /// An address for the browser view.
@@ -207,7 +227,7 @@ impl Workbench {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
             InputEvent::Change => this.filter(cx),
-            InputEvent::PressEnter { .. } => this.choose(window, cx),
+            InputEvent::PressEnter { secondary, .. } => this.choose(*secondary, window, cx),
             _ => {}
         });
         input.update(cx, |input, cx| input.focus(window, cx));
@@ -625,13 +645,37 @@ impl Workbench {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn palette_row(&self) -> Option<usize> {
+        self.palette.as_ref().map(|palette| palette.selected)
+    }
+
+    /// Home and End: the first row, or the last.
+    fn select_end(&mut self, last: bool, cx: &mut Context<Self>) {
+        if let Some(palette) = &mut self.palette {
+            let end = palette.shown.len().saturating_sub(1);
+            palette.selected = if last { end } else { 0 };
+            cx.notify();
+        }
+    }
+
     fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.palette = None;
         self.focus_active(window, cx);
     }
 
-    fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((at, Found { target, .. })) = self
+    /// Take the row that is chosen. `composer` asks for the dialog of a new workspace for a task, whatever there is
+    /// of it already.
+    fn choose(&mut self, composer: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((
+            at,
+            Found {
+                part,
+                title,
+                target,
+                ..
+            },
+        )) = self
             .palette
             .as_ref()
             .and_then(|p| Some((p.at, p.shown.get(p.selected).cloned()?)))
@@ -669,7 +713,12 @@ impl Workbench {
             Target::Parent(parent) => self.take_parent(parent, window, cx),
             Target::ThreadPlace(path) => self.new_thread(path, window, cx),
             Target::NewWorktree { repository, name } => {
-                self.create_worktree(repository, name, window, cx);
+                self.compose_worktree(repository, name, window, cx);
+            }
+            Target::Task(link) => {
+                // A pasted address has no part: it is offered as a row that makes a workspace.
+                let listed = (part == Some(Part::Tasks)).then_some(title);
+                self.take_task(link, listed, composer, window, cx);
             }
             action => self.jump_action(action, window, cx),
         }
@@ -755,7 +804,7 @@ impl Workbench {
             if let Some(palette) = &mut this.palette {
                 palette.selected = index;
             }
-            this.choose(window, cx);
+            this.choose(false, window, cx);
         }))
         .into_any_element()
     }
@@ -798,6 +847,19 @@ impl Workbench {
                         .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
                             cx.stop_propagation();
                             this.open_filter_menu(window, cx);
+                        }))
+                        .key_context("Palette")
+                        .on_action(cx.listener(|this, _: &PaletteUp, _, cx| {
+                            this.move_selection(-1, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &PaletteDown, _, cx| {
+                            this.move_selection(1, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &PaletteFirst, _, cx| {
+                            this.select_end(false, cx);
+                        }))
+                        .on_action(cx.listener(|this, _: &PaletteLast, _, cx| {
+                            this.select_end(true, cx);
                         }))
                         .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                             if this.filter_key(event, window, cx) {

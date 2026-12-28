@@ -818,6 +818,7 @@ pub fn bind_fixed_keys(cx: &mut App) {
     super::browser::bind_keys(cx);
     super::confirm::bind_keys(cx);
     super::quit::bind(cx);
+    super::palette::bind_keys(cx);
     super::file_view::bind_notebook_keys(cx);
     operations::bind_keys(cx);
     file_view::bind_keys(cx);

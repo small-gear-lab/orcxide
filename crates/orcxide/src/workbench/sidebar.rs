@@ -857,6 +857,7 @@ impl Workbench {
         self.submit(change, window, cx);
     }
 
+    #[cfg(test)]
     pub(super) fn create_worktree(
         &mut self,
         repository: PathBuf,

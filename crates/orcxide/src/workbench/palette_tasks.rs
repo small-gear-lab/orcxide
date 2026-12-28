@@ -15,14 +15,13 @@ use std::process::Command;
 use std::time::Duration;
 
 use gpui_kit::{AppContext as _, Context, Window};
-use orcxide_core::{Link, LinkSource, NewWorktree, parse_reference};
+use orcxide_core::{Link, LinkSource, parse_reference};
 
-use super::Workbench;
 use super::jump::{Found, Part};
 use super::palette::{Kind, Target};
-use crate::backend::Change;
+use super::{Overlay, Workbench};
 use crate::github::Gh;
-use crate::github::items::{self, fetch_pull};
+use crate::github::hosted::item::Reference;
 use crate::github::trackers::{self, Tracker};
 use crate::i18n::{tr, trf};
 
@@ -317,9 +316,61 @@ impl Workbench {
             .collect()
     }
 
-    /// Make a workspace for what `link` names: in the project whose `origin` it is, for those of a repository, and
-    /// else in the one that is shown.
-    pub(super) fn work_on_link(&self, link: Link, window: &Window, cx: &Context<Self>) {
+    /// The dialog of a new workspace of `repository`, with `name` in it.
+    pub(super) fn compose_worktree(
+        &mut self,
+        repository: PathBuf,
+        name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_worktree(repository, window, cx);
+        if let Some(field) = &self.sidebar.field {
+            let input = field.input.clone();
+            input.update(cx, |input, cx| input.set_value(name, window, cx));
+        }
+    }
+
+    /// A task of the list, as Orca takes it: the workspace that has it, else its page; the dialog of a new workspace
+    /// for a pasted address, and where `composer` asks for it. `listed` is its title where a search found it.
+    pub(super) fn take_task(
+        &mut self,
+        link: Link,
+        listed: Option<String>,
+        composer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if listed.is_some()
+            && !composer
+            && let Some(path) = self.workspace_for(&link)
+        {
+            self.show_workspace(Some(path), window, cx);
+            return;
+        }
+        self.open_task(link, listed, composer, window, cx);
+    }
+
+    /// The workspace that was made for what `link` names, or was linked to it.
+    fn workspace_for(&self, link: &Link) -> Option<PathBuf> {
+        let mut projects = self.sidebar.projects.iter();
+        projects.find_map(|project| {
+            let mut details = project.details.iter();
+            details
+                .find(|(_, details)| details.links.iter().any(|kept| kept.url == link.url))
+                .map(|(path, _)| path.clone())
+        })
+    }
+
+    /// Find the repository of a task, then show its page or the dialog of a new workspace for it.
+    fn open_task(
+        &self,
+        link: Link,
+        listed: Option<String>,
+        composer: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let Some(of) = Of::read(&link) else {
             return;
         };
@@ -329,80 +380,50 @@ impl Workbench {
         let mut repositories: Vec<PathBuf> = shown.iter().cloned().collect();
         repositories.extend(others.map(|project| project.repository.path.clone()));
         let gh_program = self.gh_program.clone();
-        let casing = self.prefs.source_control.jira_key_casing;
         let wanted = link.clone();
+        let page = listed.is_some() && !composer;
         let preparing = cx.background_spawn(async move {
-            let number = number_of(&wanted);
             if matches!(of, Of::Linear | Of::Jira) {
                 let repository = shown
                     .ok_or_else(|| tr("Choose a workspace of a repository first").to_owned())?;
-                let ticket = trackers::Ticket {
-                    tracker: if of == Of::Jira {
-                        Tracker::Jira
-                    } else {
-                        Tracker::Linear
-                    },
-                    key: wanted.key.clone(),
-                    title: String::new(),
-                    url: wanted.url.clone(),
-                    state: String::new(),
-                };
-                let name = ticket.workspace_name(casing);
-                return Ok((repository, name, None));
+                return Ok((repository, listed.unwrap_or_default()));
             }
             let sought = repository_key(&wanted.url);
             let repository = repositories
                 .into_iter()
                 .find(|repository| sought.is_some() && origin_of(repository) == sought)
                 .ok_or_else(|| trf("No project here has {} as its origin.", &[&wanted.url]))?;
-            let number = number.ok_or_else(|| tr("Couldn't create the worktree.").to_owned())?;
-            let (kind, verb) = match of {
-                Of::GithubPull => (items::Kind::Pull, "pr"),
-                Of::GitlabMerge => (items::Kind::MergeRequest, "mr"),
-                _ => (items::Kind::Issue, "issue"),
+            let number =
+                number_of(&wanted).ok_or_else(|| tr("Couldn't create the worktree.").to_owned())?;
+            let verb = match of {
+                Of::GithubPull => "pr",
+                Of::GitlabMerge => "mr",
+                _ => "issue",
             };
             // The title names the workspace; without it the number does.
-            let title = matches!(of, Of::GithubPull | Of::GithubIssue)
-                .then(|| {
-                    let number = number.to_string();
-                    let gh = Gh::new(&gh_program, repository.clone());
-                    let said = gh.json(&[verb, "view", &number, "--json", "title"]).ok()?;
-                    said["title"].as_str().map(str::to_owned)
+            let title = listed
+                .or_else(|| {
+                    matches!(of, Of::GithubPull | Of::GithubIssue)
+                        .then(|| {
+                            let number = number.to_string();
+                            let gh = Gh::new(&gh_program, repository.clone());
+                            let said = gh.json(&[verb, "view", &number, "--json", "title"]).ok()?;
+                            said["title"].as_str().map(str::to_owned)
+                        })
+                        .flatten()
                 })
-                .flatten()
                 .unwrap_or_default();
-            let item = items::Item {
-                number,
-                title,
-                url: wanted.url.clone(),
-                kind,
-                checks: items::Checks::None,
-                done: "",
-            };
-            let start = matches!(of, Of::GithubPull | Of::GitlabMerge)
-                .then(|| fetch_pull(&repository, kind, number))
-                .transpose()?;
-            Ok::<_, String>((repository, item.workspace_name(), start))
+            Ok::<_, String>((repository, title))
         });
         cx.spawn_in(window, async move |this, cx| {
             let prepared = preparing.await;
             let _ = this.update_in(cx, |this, window, cx| match prepared {
-                Ok((repository, name, start)) => {
-                    let change = Change::Create {
-                        repository: repository.clone(),
-                        wanted: NewWorktree {
-                            name,
-                            start,
-                            ..NewWorktree::default()
-                        },
-                    };
-                    this.change(change, window, cx, |this, result, window, cx| {
-                        if let Ok(path) = result {
-                            this.overlay = None;
-                            this.note_link(path.clone(), link, window, cx);
-                            this.start_worktree(repository, path, None, None, window, cx);
-                        }
-                    });
+                Ok((repository, _)) if page => {
+                    this.show_task_page(of, &link, repository, window, cx);
+                }
+                Ok((repository, title)) => {
+                    this.ask_worktree(repository, window, cx);
+                    this.take_item(link, title, window, cx);
                 }
                 Err(error) => {
                     this.sidebar.report(error);
@@ -411,6 +432,38 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// The page of a task among the tasks.
+    fn show_task_page(
+        &mut self,
+        of: Of,
+        link: &Link,
+        repository: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay != Some(Overlay::Tasks) {
+            self.toggle_tasks(window, cx);
+        }
+        match of {
+            Of::Linear => self.open_ticket(Tracker::Linear, link.key.clone(), window, cx),
+            Of::Jira => self.open_ticket(Tracker::Jira, link.key.clone(), window, cx),
+            Of::GithubPull | Of::GithubIssue => {
+                if let Some(target) = crate::github::item::Target::of(&link.url) {
+                    self.open_item(target, repository, window, cx);
+                }
+            }
+            Of::GitlabMerge | Of::GitlabIssue => {
+                if let Some(number) = number_of(link) {
+                    let at = Reference {
+                        merge_request: of == Of::GitlabMerge,
+                        number,
+                    };
+                    self.open_gitlab(at, None, repository, window, cx);
+                }
+            }
+        }
     }
 }
 
@@ -481,6 +534,28 @@ mod tests {
             }
             assert!(Instant::now() < deadline, "never: {titles:?} {said:?}");
             std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[gpui_kit::test]
+    fn the_list_moves_by_the_keys_of_orca(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        cx.simulate_keystrokes("ctrl-k");
+        cx.simulate_input("e");
+        cx.run_until_parked();
+        let rows = view.update(cx, |this, _| this.palette_titles().len());
+        assert!(rows > 2, "{rows}");
+        let at = |cx: &mut VisualTestContext| view.update(cx, |this, _| this.palette_row());
+        for (keys, row) in [
+            ("ctrl-n", Some(1)),
+            ("ctrl-j", Some(2)),
+            ("ctrl-p", Some(1)),
+            ("ctrl-k", Some(0)),
+            ("end", Some(rows - 1)),
+            ("home", Some(0)),
+        ] {
+            cx.simulate_keystrokes(keys);
+            assert_eq!(at(cx), row, "{keys}");
         }
     }
 

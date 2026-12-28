@@ -422,7 +422,6 @@ impl Workbench {
             }
             Target::GoTo(url) => self.open_in_browser(url, window, cx),
             Target::Do(action) => self.do_from_palette(action, window, cx),
-            Target::Task(link) => self.work_on_link(link, window, cx),
             Target::AskWorktree(repository) => self.ask_worktree(repository, window, cx),
             Target::Remove { repository, path } => {
                 self.ask_removal(repository, path, Removal::default(), window, cx);
