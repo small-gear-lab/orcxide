@@ -5831,5 +5831,7 @@
   "Sleep after": "休眠等待時間",
   "Idle time after a background agent finishes.": "背景代理程式完成後的閒置時間。",
   "minutes": "分鐘",
-  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "在一段時間後停止閒置的背景代理終端機。重新開啟即可恢復支援的工作階段。由 Orcxide 啟動的代理會保留其啟動選項，其他代理可能使用目前的預設值。實驗性功能。"
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "在一段時間後停止閒置的背景代理終端機。重新開啟即可恢復支援的工作階段。由 Orcxide 啟動的代理會保留其啟動選項，其他代理可能使用目前的預設值。實驗性功能。",
+  "Daemon": "常駐程式",
+  "End {} terminals?": "結束 {} 個終端機？"
 }

@@ -12,12 +12,13 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{machine_memory, own_memory, terminal_memory};
+use orcxide_core::{Load, machine_memory, parent_of, process_load, terminal_loads};
 use orcxide_protocol::{SessionId, SessionInfo};
 use orcxide_terminal::{Running, running};
 
@@ -40,12 +41,90 @@ enum Sort {
 pub(super) struct Resources {
     card: bool,
     sort: Sort,
-    /// The memory of each terminal, by its first process.
-    memory: HashMap<u32, u64>,
     /// Every terminal of the daemon, once it was asked.
     pub(super) sessions: Option<Vec<SessionInfo>>,
+    /// What each terminal takes, by its first process.
+    loads: HashMap<u32, Load>,
+    /// The share of a processor each of them takes, once it was read twice.
+    cpu: HashMap<u32, f64>,
+    /// What orcxide itself takes: its window, and the daemon that holds the terminals.
+    app: [Part; 2],
+    app_shut: bool,
+    read: Option<Instant>,
+    /// The rows chosen to be ended together, and the one a range starts at.
+    picked: Vec<Picked>,
+    anchor: Option<Picked>,
     /// The terminals of the daemon that no tab and nobody else shows.
     pub(super) orphans: Vec<SessionInfo>,
+}
+
+#[derive(Default)]
+struct Part {
+    load: Load,
+    cpu: Option<f64>,
+}
+
+/// A terminal that a row of the list stands for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Picked {
+    Pane(Id),
+    Orphan(SessionId),
+}
+
+/// A share of a processor as Orca writes it.
+fn percent(share: Option<f64>) -> String {
+    match share {
+        None => "—".to_owned(),
+        Some(share) if share <= 0.0 => "0%".to_owned(),
+        Some(share) if share < 0.5 => "<1%".to_owned(),
+        Some(share) => format!("{share:.0}%"),
+    }
+}
+
+impl Resources {
+    fn memory_of(&self, process: Option<u32>) -> u64 {
+        let load = process.and_then(|process| self.loads.get(&process));
+        load.map_or(0, |load| load.memory)
+    }
+
+    /// Keep a reading, and tell from the one before how busy each was.
+    fn take(&mut self, loads: HashMap<u32, Load>, app: [Load; 2]) {
+        let elapsed = self.read.map(|at| at.elapsed().as_secs_f64());
+        self.cpu = loads
+            .iter()
+            .filter_map(|(leader, load)| {
+                Some((*leader, load.busy(self.loads.get(leader)?, elapsed?)))
+            })
+            .collect();
+        for (part, load) in self.app.iter_mut().zip(app) {
+            part.cpu = elapsed
+                .filter(|_| !part.load.ticks.is_empty())
+                .map(|elapsed| load.busy(&part.load, elapsed));
+            part.load = load;
+        }
+        self.loads = loads;
+        self.read = Some(Instant::now());
+    }
+
+    /// A press on a row with Ctrl or Shift: chosen or not, or everything from the row chosen last.
+    fn pick(&mut self, row: Picked, range: bool, rows: &[Picked]) {
+        let at = |row| rows.iter().position(|one| *one == row);
+        let ends = self.anchor.and_then(at).zip(at(row)).filter(|_| range);
+        if let Some((from, to)) = ends {
+            for one in &rows[from.min(to)..=from.max(to)] {
+                if !self.picked.contains(one) {
+                    self.picked.push(*one);
+                }
+            }
+            return;
+        }
+        if let Some(at) = self.picked.iter().position(|one| *one == row) {
+            self.picked.remove(at);
+        } else {
+            self.picked.push(row);
+        }
+        self.anchor = Some(row);
+    }
 }
 
 /// A terminal of this window.
@@ -53,6 +132,7 @@ struct Held {
     pane: Id,
     title: String,
     memory: u64,
+    cpu: Option<f64>,
 }
 
 /// A workspace with its terminals.
@@ -137,23 +217,30 @@ impl Workbench {
         };
         let reading = cx.background_spawn(async move {
             let sessions = daemon.and_then(|daemon| daemon.terminals().ok());
-            let memory = if shown {
-                leaders.extend(sessions.iter().flatten().filter_map(|s| s.process));
-                terminal_memory(&leaders)
-            } else {
-                HashMap::new()
-            };
-            (sessions, memory)
+            let usage = shown.then(|| {
+                let theirs = || sessions.iter().flatten().filter_map(|s| s.process);
+                leaders.extend(theirs());
+                // The daemon started the programs of its terminals.
+                let daemon = theirs().find_map(parent_of);
+                let app = [
+                    process_load(std::process::id()),
+                    daemon.map_or_default(process_load),
+                ];
+                (terminal_loads(&leaders), app)
+            });
+            (sessions, usage)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (sessions, memory) = reading.await;
+            let (sessions, usage) = reading.await;
             let _ = this.update(cx, |this, cx| {
                 this.usage.resources.sessions.clone_from(&sessions);
                 let sessions = sessions.unwrap_or_default();
                 let mut mine = this.own_sessions(cx);
                 mine.extend(this.working_sessions());
                 this.usage.resources.orphans = left_over(sessions, &mine);
-                this.usage.resources.memory = memory;
+                if let Some((loads, app)) = usage {
+                    this.usage.resources.take(loads, app);
+                }
                 cx.notify();
             });
         })
@@ -193,13 +280,13 @@ impl Workbench {
             for (index, tab) in workspace.tabs.iter().enumerate() {
                 let title = self.tab_title(tab, index, cx);
                 for pane in tab.layout.panes() {
-                    let memory = self
+                    let process = self
                         .panes
                         .get(&pane)
-                        .and_then(|p| p.view.read(cx).process())
-                        .and_then(|process| self.usage.resources.memory.get(&process))
-                        .copied()
-                        .unwrap_or(0);
+                        .and_then(|p| p.view.read(cx).process());
+                    let resources = &self.usage.resources;
+                    let memory = resources.memory_of(process);
+                    let cpu = process.and_then(|process| resources.cpu.get(&process).copied());
                     groups
                         .entry(workspace.path.clone())
                         .or_insert_with(|| empty(workspace.path.as_ref()))
@@ -208,6 +295,7 @@ impl Workbench {
                             pane,
                             title: title.clone(),
                             memory,
+                            cpu,
                         });
                 }
             }
@@ -411,17 +499,12 @@ impl Workbench {
     /// A row for each workspace, and under it its terminals.
     fn workspace_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let muted = cx.theme().muted_foreground;
-        let figures = |busy: Option<u64>, memory: u64, last: AnyElement| {
+        let figures = |busy: String, memory: u64, last: AnyElement| {
             div()
                 .flex()
                 .gap_2()
                 .text_color(muted)
-                .child(
-                    div()
-                        .w_10()
-                        .text_right()
-                        .children(busy.map(|busy| format!("{busy}%"))),
-                )
+                .child(div().w_10().text_right().child(busy))
                 .child(div().w_16().text_right().child(compact(memory)))
                 .child(div().w_5().child(last))
         };
@@ -437,7 +520,7 @@ impl Workbench {
                     .font_weight(FontWeight::MEDIUM)
                     .child(div().flex_1().truncate().child(group.name))
                     .child(figures(
-                        Some(group.busy),
+                        format!("{}%", group.busy),
                         group.memory,
                         Empty.into_any_element(),
                     ))
@@ -454,6 +537,7 @@ impl Workbench {
                     cx.stop_propagation();
                     this.ask_end_pane(pane, &name, window, cx);
                 }));
+                let picked = self.usage.resources.picked.contains(&Picked::Pane(pane));
                 rows.push(
                     div()
                         .id(("terminal-row", at))
@@ -466,10 +550,17 @@ impl Workbench {
                         .rounded_md()
                         .cursor_pointer()
                         .hover(|row| row.bg(cx.theme().sidebar_accent))
+                        .when(picked, |row| row.bg(cx.theme().sidebar_accent))
                         .child(div().flex_1().truncate().child(terminal.title))
-                        .child(figures(None, terminal.memory, end.into_any_element()))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.go_to_terminal(pane, window, cx);
+                        .child(figures(
+                            percent(terminal.cpu),
+                            terminal.memory,
+                            end.into_any_element(),
+                        ))
+                        .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                            if !this.pick_terminal(Picked::Pane(pane), event.modifiers(), cx) {
+                                this.go_to_terminal(pane, window, cx);
+                            }
                         }))
                         .into_any_element(),
                 );
@@ -510,11 +601,15 @@ impl Workbench {
                 .into_any_element(),
         ];
         for (at, session) in orphans.iter().enumerate() {
-            let memory = session
+            let memory = self.usage.resources.memory_of(session.process);
+            let cpu = session
                 .process
-                .and_then(|p| self.usage.resources.memory.get(&p))
-                .copied()
-                .unwrap_or(0);
+                .and_then(|p| self.usage.resources.cpu.get(&p).copied());
+            let picked = self
+                .usage
+                .resources
+                .picked
+                .contains(&Picked::Orphan(session.session));
             let id = session.session;
             let end = action(
                 ("orphan-end", at),
@@ -526,16 +621,156 @@ impl Workbench {
             }));
             rows.push(
                 div()
+                    .id(("orphan-row", at))
+                    .debug_selector(move || format!("orphan-row-{at}"))
                     .flex()
                     .items_center()
                     .gap_2()
                     .pl_4()
                     .pr_2()
+                    .rounded_md()
+                    .when(picked, |row| row.bg(cx.theme().sidebar_accent))
+                    .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
+                        this.pick_terminal(Picked::Orphan(id), event.modifiers(), cx);
+                    }))
                     .child(div().flex_1().truncate().child(called(session)))
-                    .child(compact(memory))
+                    .child(div().w_10().text_right().child(percent(cpu)))
+                    .child(div().w_16().text_right().child(compact(memory)))
                     .child(end)
                     .into_any_element(),
             );
+        }
+        rows
+    }
+
+    /// Every row of the list that can be chosen, as they follow each other.
+    fn pickable(&self, cx: &App) -> Vec<Picked> {
+        let shown = self.resource_groups(cx).into_iter();
+        let mine =
+            shown.flat_map(|group| group.terminals.into_iter().map(|t| Picked::Pane(t.pane)));
+        let orphans = self.usage.resources.orphans.iter();
+        mine.chain(orphans.map(|s| Picked::Orphan(s.session)))
+            .collect()
+    }
+
+    /// A press with Ctrl or Shift chooses the row; false for a plain one.
+    fn pick_terminal(&mut self, row: Picked, held: Modifiers, cx: &mut Context<Self>) -> bool {
+        if !held.control && !held.shift && !held.platform {
+            self.usage.resources.picked.clear();
+            return false;
+        }
+        let rows = self.pickable(cx);
+        self.usage.resources.pick(row, held.shift, &rows);
+        cx.notify();
+        true
+    }
+
+    fn ask_end_picked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let picked = std::mem::take(&mut self.usage.resources.picked);
+        let panes: Vec<Id> = picked
+            .iter()
+            .filter_map(|row| match row {
+                Picked::Pane(pane) if self.panes.contains_key(pane) => Some(*pane),
+                _ => None,
+            })
+            .collect();
+        let orphans: Vec<SessionInfo> = self
+            .usage
+            .resources
+            .orphans
+            .iter()
+            .filter(|s| picked.contains(&Picked::Orphan(s.session)))
+            .cloned()
+            .collect();
+        let count = (panes.len() + orphans.len()).to_string();
+        let title = trf("End {} terminals?", &[&count]);
+        self.ask_end((title, "End all"), panes, &orphans, window, cx);
+    }
+
+    /// The bar under the list while rows are chosen.
+    fn picked_rows_bar(&self, cx: &Context<Self>) -> Option<Div> {
+        let rows = self.pickable(cx);
+        let count = self
+            .usage
+            .resources
+            .picked
+            .iter()
+            .filter(|row| rows.contains(row))
+            .count();
+        if count == 0 {
+            return None;
+        }
+        let count = count.to_string();
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_2()
+                .pt_2()
+                .child(div().flex_1().child(trf("{} selected", &[&count])))
+                .child(
+                    button("resources-unpick", tr("Clear"), false, cx)
+                        .debug_selector(|| "resources-unpick".to_owned())
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.usage.resources.picked.clear();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    button("resources-end-picked", trf("End {}", &[&count]), false, cx)
+                        .debug_selector(|| "resources-end-picked".to_owned())
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.ask_end_picked(window, cx);
+                        })),
+                ),
+        )
+    }
+
+    /// What orcxide itself takes, by its parts.
+    fn app_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let app = &self.usage.resources.app;
+        let shut = self.usage.resources.app_shut;
+        let line = |name: &str, cpu: Option<f64>, memory: u64| {
+            div()
+                .flex()
+                .gap_2()
+                .child(div().flex_1().truncate().child(name.to_owned()))
+                .child(div().w_10().text_right().child(percent(cpu)))
+                .child(div().w_16().text_right().child(compact(memory)))
+                .child(div().w_5())
+        };
+        let cpu = app.iter().filter_map(|part| part.cpu).reduce(|a, b| a + b);
+        let memory = app.iter().map(|part| part.load.memory).sum();
+        let arrow = if shut {
+            IconName::ChevronRight
+        } else {
+            IconName::ChevronDown
+        };
+        let mut rows = vec![
+            line("Orcxide", cpu, memory)
+                .id("resources-app")
+                .debug_selector(|| "resources-app".to_owned())
+                .items_center()
+                .px_2()
+                .pt_2()
+                .cursor_pointer()
+                .font_weight(FontWeight::MEDIUM)
+                .child(Icon::new(arrow).size_3())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.usage.resources.app_shut ^= true;
+                    cx.notify();
+                }))
+                .into_any_element(),
+        ];
+        if !shut {
+            let muted = cx.theme().muted_foreground;
+            for (name, part) in [tr("Window"), tr("Daemon")].into_iter().zip(app) {
+                if part.load.memory > 0 {
+                    let row = line(name, part.cpu, part.load.memory);
+                    rows.push(row.pl_4().pr_2().text_color(muted).into_any_element());
+                }
+            }
         }
         rows
     }
@@ -547,7 +782,13 @@ impl Workbench {
             .iter()
             .map(|g| g.memory)
             .sum::<u64>()
-            + own_memory();
+            + self
+                .usage
+                .resources
+                .app
+                .iter()
+                .map(|part| part.load.memory)
+                .sum::<u64>();
         let column = |id: &'static str, name: &'static str, sort: Sort| {
             let chosen = self.usage.resources.sort == sort;
             div()
@@ -628,6 +869,45 @@ impl Workbench {
             )
     }
 
+    /// What can be done about all of it, at the foot of the card.
+    fn resource_footer(cx: &Context<Self>) -> Div {
+        div()
+            .flex()
+            .justify_between()
+            .p_2()
+            .child(
+                button("resources-clean-up", tr("Clean up"), false, cx)
+                    .debug_selector(|| "resources-clean-up".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.usage.resources.card = false;
+                        this.toggle_cleanup(window, cx);
+                    })),
+            )
+            .child(
+                button("resources-space", tr("Space"), false, cx)
+                    .debug_selector(|| "resources-space".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.usage.resources.card = false;
+                        this.show_space(window, cx);
+                    })),
+            )
+            .child(
+                button("resources-restart", tr("Restart local daemon…"), false, cx)
+                    .debug_selector(|| "resources-restart".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.usage.resources.card = false;
+                        this.ask_restart_daemon(window, cx);
+                    })),
+            )
+            .child(
+                button("resources-end-all", tr("Kill all sessions…"), false, cx)
+                    .debug_selector(|| "resources-end-all".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.ask_end_all(window, cx);
+                    })),
+            )
+    }
+
     /// The Resource Manager, while it is shown.
     pub(super) fn resources_card(&self, cx: &Context<Self>) -> Option<Deferred> {
         if !self.usage.resources.card {
@@ -647,7 +927,13 @@ impl Workbench {
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    this.close_resources(window, cx);
+                    // Escape lets go of what is chosen first.
+                    if this.usage.resources.picked.is_empty() {
+                        this.close_resources(window, cx);
+                    } else {
+                        this.usage.resources.picked.clear();
+                        cx.notify();
+                    }
                 }
             }))
             .occlude()
@@ -669,46 +955,12 @@ impl Workbench {
             .shadow_lg()
             .child(self.resource_header(cx))
             .children(self.daemon_stalled().then(|| Self::unreachable_banner(cx)))
+            .children(self.app_rows(cx))
             .children(rows)
             .children(idle)
             .children(self.orphan_rows(cx))
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .p_2()
-                    .child(
-                        button("resources-clean-up", tr("Clean up"), false, cx)
-                            .debug_selector(|| "resources-clean-up".to_owned())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.usage.resources.card = false;
-                                this.toggle_cleanup(window, cx);
-                            })),
-                    )
-                    .child(
-                        button("resources-space", tr("Space"), false, cx)
-                            .debug_selector(|| "resources-space".to_owned())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.usage.resources.card = false;
-                                this.show_space(window, cx);
-                            })),
-                    )
-                    .child(
-                        button("resources-restart", tr("Restart local daemon…"), false, cx)
-                            .debug_selector(|| "resources-restart".to_owned())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.usage.resources.card = false;
-                                this.ask_restart_daemon(window, cx);
-                            })),
-                    )
-                    .child(
-                        button("resources-end-all", tr("Kill all sessions…"), false, cx)
-                            .debug_selector(|| "resources-end-all".to_owned())
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.ask_end_all(window, cx);
-                            })),
-                    ),
-            );
+            .children(self.picked_rows_bar(cx))
+            .child(Self::resource_footer(cx));
         // A press beside the card closes it.
         let around = div()
             .id("resources-around")
@@ -735,7 +987,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{HashSet, SessionInfo, compact, left_over};
+    use super::{HashSet, Load, Picked, Resources, SessionInfo, compact, left_over, percent};
 
     #[test]
     fn memory_is_said_as_orca_says_it() {
@@ -743,6 +995,30 @@ mod tests {
         assert_eq!(compact(300 << 20), "300 MB");
         assert_eq!(compact(2 << 30), "2 GB");
         assert_eq!(compact(1536 << 20), "1.5 GB");
+    }
+
+    #[test]
+    fn a_processor_share_is_said_as_orca_says_it() {
+        assert_eq!(percent(None), "—");
+        assert_eq!(percent(Some(0.0)), "0%");
+        assert_eq!(percent(Some(0.2)), "<1%");
+        assert_eq!(percent(Some(41.6)), "42%");
+        let load = |ticks| Load {
+            memory: 0,
+            ticks: [(1, ticks)].into(),
+        };
+        assert!((load(150).busy(&load(100), 2.0) - 25.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn shift_chooses_up_to_the_row_chosen_last() {
+        let rows = [1, 2, 3, 4].map(Picked::Orphan);
+        let mut resources = Resources::default();
+        resources.pick(rows[0], false, &rows);
+        resources.pick(rows[2], true, &rows);
+        assert!(resources.picked == rows[..3]);
+        resources.pick(rows[1], false, &rows);
+        assert!(resources.picked == [rows[0], rows[2]]);
     }
 
     #[test]

@@ -289,8 +289,9 @@ pub use task_folder::{
 };
 pub use threads::{SavedThread, SeenThread, THREAD_DONE_AFTER, ThreadPlace, Threads};
 pub use usage::{
-    Entry as DiskEntry, Listener, Refused, Running, Seen, TICKS_PER_SECOND, disk_breakdown,
-    disk_use, listening, machine_memory, own_memory, running, scan, stop_listener, terminal_memory,
+    Entry as DiskEntry, Listener, Load, Refused, Running, Seen, TICKS_PER_SECOND, disk_breakdown,
+    disk_use, listening, machine_memory, parent_of, process_load, running, scan, stop_listener,
+    terminal_loads,
 };
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, base_ref_with,

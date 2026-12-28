@@ -10662,6 +10662,29 @@ fn a_terminal_is_ended_from_the_resource_manager_only_once_agreed(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn terminals_chosen_in_the_resource_manager_are_ended_together_once_agreed(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    cx.simulate_keystrokes("ctrl-t");
+    press("status-resources", cx);
+    for row in ["terminal-row-0", "terminal-row-1"] {
+        let at = cx.debug_bounds(row).expect("a row").center();
+        cx.simulate_click(at, gpui_kit::Modifiers::control());
+    }
+    // Chosen, not gone to.
+    assert!(cx.debug_bounds("resources-card").is_some());
+    press("resources-end-picked", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("End 2 terminals?"), "{said}");
+    assert!(said.contains("Any unsaved work in them is lost."), "{said}");
+    assert_eq!(shape(&view, cx), (vec![1, 1, 1], 2));
+    press("end-terminals", cx);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+}
+
+#[gpui_kit::test]
 fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-orphan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

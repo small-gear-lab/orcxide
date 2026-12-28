@@ -6110,5 +6110,7 @@
   "Sleep after": "Переводить в сон через",
   "Idle time after a background agent finishes.": "Время бездействия после завершения работы фонового агента.",
   "minutes": "минут",
-  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Останавливает терминалы бездействующих фоновых агентов после задержки. Откройте снова, чтобы продолжить поддерживаемые сеансы. Агенты, запущенные Orcxide, сохраняют параметры запуска. Остальные могут использовать текущие значения по умолчанию. Экспериментальная функция."
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Останавливает терминалы бездействующих фоновых агентов после задержки. Откройте снова, чтобы продолжить поддерживаемые сеансы. Агенты, запущенные Orcxide, сохраняют параметры запуска. Остальные могут использовать текущие значения по умолчанию. Экспериментальная функция.",
+  "Daemon": "Демон",
+  "End {} terminals?": "Завершить терминалы ({})?"
 }

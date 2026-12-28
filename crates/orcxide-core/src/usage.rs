@@ -166,18 +166,70 @@ fn session_of(process: &Path) -> Option<u32> {
     rest.split_whitespace().nth(3)?.parse().ok()
 }
 
-/// The resident memory of each terminal, by its first process: that of every process of its session.
+/// What some processes take: resident memory, and the processor time of each so far, in ticks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Load {
+    pub memory: u64,
+    pub ticks: HashMap<u32, u64>,
+}
+
+impl Load {
+    fn add(&mut self, pid: u32, process: &Path) {
+        self.memory += memory_of(process);
+        self.ticks.insert(pid, ticks_of(process));
+    }
+
+    /// The share of one processor taken since `before`, `elapsed` seconds ago, in percent.
+    #[must_use]
+    pub fn busy(&self, before: &Self, elapsed: f64) -> f64 {
+        let spent: u64 = self
+            .ticks
+            .iter()
+            .filter_map(|(pid, ticks)| Some(ticks.saturating_sub(*before.ticks.get(pid)?)))
+            .sum();
+        #[allow(clippy::cast_precision_loss)]
+        let seconds = spent as f64 / TICKS_PER_SECOND as f64;
+        if elapsed > 0.0 {
+            seconds * 100.0 / elapsed
+        } else {
+            0.0
+        }
+    }
+}
+
+/// What each terminal takes, by its first process: that of every process of its session.
 #[must_use]
-pub fn terminal_memory(leaders: &[u32]) -> HashMap<u32, u64> {
+pub fn terminal_loads(leaders: &[u32]) -> HashMap<u32, Load> {
     let wanted: HashSet<u32> = leaders.iter().copied().collect();
-    let mut found = HashMap::new();
+    let mut found: HashMap<u32, Load> = HashMap::new();
     for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
         let process = entry.path();
-        if let Some(leader) = session_of(&process).filter(|leader| wanted.contains(leader)) {
-            *found.entry(leader).or_default() += memory_of(&process);
+        let pid = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse().ok());
+        let leader = session_of(&process).filter(|leader| wanted.contains(leader));
+        if let (Some(pid), Some(leader)) = (pid, leader) {
+            found.entry(leader).or_default().add(pid, &process);
         }
     }
     found
+}
+
+/// What one process takes.
+#[must_use]
+pub fn process_load(pid: u32) -> Load {
+    let mut load = Load::default();
+    load.add(pid, &Path::new("/proc").join(pid.to_string()));
+    load
+}
+
+/// The process that started the process `pid`.
+#[must_use]
+pub fn parent_of(pid: u32) -> Option<u32> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(1)?.parse().ok()
 }
 
 /// The memory of the machine, in bytes; 0 when it cannot be told.
@@ -189,12 +241,6 @@ pub fn machine_memory() -> u64 {
         .find_map(|line| line.strip_prefix("MemTotal:"))
         .and_then(|rest| rest.split_whitespace().next()?.parse::<u64>().ok())
         .map_or(0, |kilobytes| kilobytes * 1024)
-}
-
-/// The resident memory of this process.
-#[must_use]
-pub fn own_memory() -> u64 {
-    memory_of(Path::new("/proc/self"))
 }
 
 /// What runs in the workspaces, and the ports that are listened on outside of them.

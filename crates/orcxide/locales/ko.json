@@ -5831,5 +5831,7 @@
   "Sleep after": "절전까지",
   "Idle time after a background agent finishes.": "백그라운드 에이전트 완료 후 기다릴 유휴 시간입니다.",
   "minutes": "분",
-  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "유휴 상태인 백그라운드 에이전트 터미널을 일정 시간 후 중지합니다. 다시 열면 지원되는 세션을 이어서 진행합니다. Orcxide가 시작한 에이전트는 실행 옵션을 유지합니다. 그 외에는 현재 기본값을 사용할 수 있습니다. 실험적 기능입니다."
+  "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "유휴 상태인 백그라운드 에이전트 터미널을 일정 시간 후 중지합니다. 다시 열면 지원되는 세션을 이어서 진행합니다. Orcxide가 시작한 에이전트는 실행 옵션을 유지합니다. 그 외에는 현재 기본값을 사용할 수 있습니다. 실험적 기능입니다.",
+  "Daemon": "데몬",
+  "End {} terminals?": "터미널 {}개를 종료할까요?"
 }

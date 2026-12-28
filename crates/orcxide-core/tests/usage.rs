@@ -114,14 +114,19 @@ fn the_memory_of_a_terminal_is_that_of_its_session() {
         &mut line,
     )
     .expect("ready");
-    let of_session = orcxide_core::terminal_memory(&[shell.id()]);
+    let loads = orcxide_core::terminal_loads(&[shell.id()]);
+    let of_session = loads[&shell.id()].memory;
+    // The shell and what runs under it.
+    assert!(loads[&shell.id()].ticks.len() >= 2);
+    let own = std::process::id();
+    assert_eq!(orcxide_core::parent_of(shell.id()), Some(own));
     let _ = Command::new("pkill")
         .args(["-s", &shell.id().to_string()])
         .status();
     let _ = shell.wait();
-    assert!(of_session[&shell.id()] > 0);
-    assert!(orcxide_core::machine_memory() > of_session[&shell.id()]);
-    assert!(orcxide_core::own_memory() > 0);
+    assert!(of_session > 0);
+    assert!(orcxide_core::machine_memory() > of_session);
+    assert!(orcxide_core::process_load(own).memory > 0);
 }
 
 #[test]
