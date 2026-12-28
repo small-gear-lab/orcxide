@@ -293,7 +293,6 @@ impl Workbench {
                             this.choose_tracker_preset(preset, window, cx);
                         }))
                 }))
-                .children(jira.then(|| self.linked_button(cx)))
         })
     }
 

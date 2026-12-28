@@ -854,6 +854,7 @@ impl Workbench {
                         .gap_1()
                         .child("Jira")
                         .children(self.view_buttons(cx))
+                        .child(self.linked_button(cx))
                         .when(!linked, |row| {
                             row.child(self.jira_project_menu(cx))
                                 .child(sprint)
