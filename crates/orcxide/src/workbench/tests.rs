@@ -12,6 +12,7 @@ mod editing;
 mod file_editor;
 mod history;
 mod launch_picker;
+mod media;
 mod nesting;
 mod passwords;
 mod profiles;

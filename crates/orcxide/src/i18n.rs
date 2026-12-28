@@ -501,6 +501,10 @@ mod tests {
         "exec bash -e -c",
         // What an agent is told over the Agent Client Protocol.
         "Method not found",
+        // The notes on a video, as an agent is sent them.
+        "pin at {}",
+        "box from {} to {}",
+        "Notes on {}:",
         // Lines of a patch of git that are looked for.
         "old mode ",
         "new mode ",

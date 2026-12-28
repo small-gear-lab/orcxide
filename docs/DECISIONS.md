@@ -195,10 +195,10 @@ What another program can turn into pictures is shown as pictures, when the progr
 or shipped:
 
 - a PDF: its first 20 pages, by `pdftoppm` of poppler-utils;
-- a video: a still of every five seconds of its first minute, and a sound: its wave, by `ffmpeg`;
+- a video that is not played in the window: a still of every five seconds of its first minute, by `ffmpeg`;
 - a Mermaid diagram: the file as saved, in the Preview look, by `mmdc` of mermaid-cli.
 
-Sound and video are not played in the window, which would take a media stack; the outside program (↗) plays them.
+Sound and video that are played in the window are in "The editor of files: audio and video".
 
 ## The frame of #202
 
@@ -4655,3 +4655,23 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   ten languages, so that no library of locale data is needed. Its test holds what `Intl` of Node prints.
 - The language is the only setting: a region that writes dates otherwise (such as British English) is not told apart,
   as Orca formats by the language of the interface too. The zone of a whole date is the abbreviation of the machine.
+
+## The editor of files: audio and video
+
+- As in Orca, `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.oga`, `.flac`, `.opus`, `.mp4`, `.m4v`, `.mov` and `.webm` are
+  played in the tab, and notes are put on moments of a video and sent to an agent.
+- GStreamer plays them (`playbin`, pictures through an `appsink` that the window draws), a new dependency of the build
+  and of what is installed. It is in a crate of its own, `orcxide-media`, whose Linux part it is; other platforms have
+  no player yet. Which codecs play depends on the plugins that are installed, as Orca's depends on Chromium's.
+- The player has what Chromium's has in Orca: play, the position, mute and volume, speed. Space and the arrows work on
+  the tab. It has no full screen or picture-in-picture. Position and speed are those of the tab; the volume is that
+  of every tab until the window closes. A player that is no longer seen pauses.
+- Notes: pins and boxes on up to 8 frames, up to 2000 characters each, undo and redo, a list, and the same words to the
+  agent as Orca's ("Notes on …", each frame with its time). They stay with the tab until an agent takes them; closing
+  the tab asks first, which Orca does not, and so does closing the window; what deletes the file or removes its
+  workspace or project names them, and a tab with notes is not moved to another window. A video that changed on disk is
+  opened again with its notes. They are not kept over a restart, as in Orca.
+- Differences from Orca: the window of the notes is always adding, without its "Done" and C key, and does not show a
+  note's words on pointing at its number. "Save & send notes" lists the agents that run in the workspace; starting a
+  new one from it is not built. An agent that asks a question is not sent to, as with the notes on a diff.
+- A video that is not played (`.mkv`, `.avi`) keeps its stills by `ffmpeg`.

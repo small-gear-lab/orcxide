@@ -24,6 +24,7 @@ pub(super) mod linked;
 #[cfg(test)]
 mod markdown_tests;
 mod math;
+mod media;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod navigate;
@@ -133,6 +134,8 @@ enum Content {
     },
     /// Pictures that another program made of the file, with their sizes.
     Pages(Vec<(PathBuf, (f32, f32))>),
+    /// A sound or a video, with its player.
+    Media(Entity<media::Media>),
     /// Why it cannot be shown.
     Other(SharedString),
 }
@@ -691,6 +694,9 @@ impl Workbench {
             // It may have been drawn before, as it was then.
             ImageSource::from(path.clone()).remove_asset(cx);
             picture(&path)
+        } else if media::audio_only(&kind).is_some() {
+            // The player is made once the tab has its id.
+            Content::Other(SharedString::default())
         } else if let Some(what) = What::of(&kind).filter(|&what| what != What::Diagram) {
             Self::render_pages(what, path.clone(), window, cx);
             Content::Other(tr("Making the pages…").into())
@@ -773,6 +779,10 @@ impl Workbench {
             seen_at: None,
             tried: Rope::default(),
         };
+        if let Some(audio) = media::audio_only(&kind) {
+            let player = media::Media::new(view.id, &view.path, audio, cx);
+            view.content = Content::Media(player);
+        }
         self.make_table(&mut view, window, cx);
         view
     }
@@ -961,6 +971,10 @@ impl Workbench {
             new.keep_choices(*kept);
         }
         let shown = matches!(old.content, Content::Text { .. });
+        // A video that changed on disk keeps its notes, and goes on from where it was.
+        if let (Content::Media(new), Content::Media(old)) = (&read.content, &old.content) {
+            new.update(cx, |new, cx| new.take_over(old, cx));
+        }
         *old = FileView {
             id,
             workspace: old.workspace.take(),
@@ -1276,6 +1290,7 @@ impl Workbench {
                     .child(Self::default_app_button(file.id, cx))
                     .into_any_element()
             }
+            (Content::Media(media), _) => Self::media_body(file.id, media, cx),
             // The way out of a file that cannot be shown; not of one whose pages are on their way.
             (Content::Other(why), _) => scrolled()
                 .flex()
@@ -1685,6 +1700,13 @@ impl Workbench {
         }
     }
 
+    /// The keys that a player or a picture of the preview takes.
+    fn viewer_key(&mut self, id: Id, stroke: &Keystroke, cx: &mut Context<Self>) {
+        if self.media_key(id, stroke, cx) || self.preview_picture_key(id, stroke, cx) {
+            cx.stop_propagation();
+        }
+    }
+
     /// A file in its group: the keys of files go to the one of the focused group.
     pub(super) fn file_view_of(
         &self,
@@ -1756,9 +1778,7 @@ impl Workbench {
             this.toggle_markdown_preview(window, cx);
         }))
         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-            if this.preview_picture_key(id, &event.keystroke, cx) {
-                cx.stop_propagation();
-            }
+            this.viewer_key(id, &event.keystroke, cx);
         }))
         .on_action(cx.listener(|this, _: &FindInEditor, window, cx| {
             this.find_in_file(false, window, cx);

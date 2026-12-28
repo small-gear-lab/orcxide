@@ -135,9 +135,13 @@ impl Workbench {
     }
 
     /// A warning for every unsaved file that is at or under one of `paths`.
-    pub(super) fn unsaved_under(&self, paths: &[PathBuf], cx: &App) -> Vec<Line> {
+    pub(in crate::workbench) fn unsaved_under(&self, paths: &[PathBuf], cx: &App) -> Vec<Line> {
         let unsaved = self.unsaved_anywhere(cx);
         let lost = unsaved
+            .iter()
+            .filter(|file| paths.iter().any(|path| file.starts_with(path)));
+        let noted = self.noted_anywhere(cx);
+        let noted = noted
             .iter()
             .filter(|file| paths.iter().any(|path| file.starts_with(path)));
         lost.map(|file| {
@@ -146,6 +150,11 @@ impl Workbench {
                 &[&file_name(file)],
             ))
         })
+        .chain(
+            noted.map(|file| {
+                Line::Warning(trf("Unsent notes on {} will be lost", &[&file_name(file)]))
+            }),
+        )
         .collect()
     }
 

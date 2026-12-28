@@ -41,7 +41,9 @@ impl Workbench {
         }
         // Nothing that only the window holds goes unasked.
         let unsaved = self.unsaved_files(cx);
-        let held = self.notes_under(&path) > 0 || unsaved.iter().any(|f| f.starts_with(&path));
+        let held = self.notes_under(&path) > 0
+            || unsaved.iter().any(|f| f.starts_with(&path))
+            || self.noted_files(cx).iter().any(|f| f.starts_with(&path));
         // Chats that would be deleted are always named first. A workspace of a folder takes no files with it.
         if self.prefs.confirmations.workspaces || self.prefs.chat.delete_with_workspace || held {
             self.ask_removal_of(repository, path, how, window, cx);
@@ -249,6 +251,14 @@ impl Workbench {
             if file.starts_with(&root) {
                 lines.push(Line::Warning(trf(
                     "Unsaved changes of {} will be lost",
+                    &[&file_name(&file)],
+                )));
+            }
+        }
+        for file in self.noted_anywhere(cx) {
+            if file.starts_with(&root) {
+                lines.push(Line::Warning(trf(
+                    "Unsent notes on {} will be lost",
                     &[&file_name(&file)],
                 )));
             }

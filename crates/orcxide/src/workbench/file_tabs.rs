@@ -225,10 +225,15 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        for file in &self.files {
+            if ids.contains(&file.id) {
+                file.keep_open_note(cx);
+            }
+        }
         let clean: Vec<Id> = self
             .files
             .iter()
-            .filter(|file| ids.contains(&file.id) && !file.unsaved(cx))
+            .filter(|file| ids.contains(&file.id) && !file.unsaved(cx) && !file.has_notes(cx))
             .map(|file| file.id)
             .collect();
         self.drop_files(|file| clean.contains(&file.id), cx);
@@ -251,9 +256,13 @@ impl Workbench {
             return;
         };
         let (id, path, workspace) = (file.id, file.path.clone(), file.workspace.clone());
+        let file_has_notes = file.has_notes(cx);
         // The one that is asked about is seen.
         if workspace == self.workspace().path {
             self.show_file_tab(id, window, cx);
+        }
+        if file_has_notes {
+            return self.ask_drop_notes(ids, &file_name(&path), then, window, cx);
         }
         let said = trf(
             "“{}” has unsaved changes. Do you want to save before closing?",
@@ -280,6 +289,35 @@ impl Workbench {
             tr("Unsaved Changes").to_owned(),
             vec![Line::Text(said)],
             vec![discard, save],
+            ticket,
+            cx,
+        );
+        self.ask_confirmation(confirmation, window, cx);
+    }
+
+    /// Closing the tab of `ids[0]`, a video, would lose the notes on it.
+    fn ask_drop_notes(
+        &mut self,
+        ids: Vec<Id>,
+        name: &str,
+        then: Then,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = ids[0];
+        let said = trf(
+            "“{}” has notes on it that were not sent. Closing it discards them.",
+            &[name],
+        );
+        let discard = Choice::new("discard", "Discard", true, move |this, window, cx| {
+            this.drop_files(|file| file.id == id, cx);
+            this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
+        });
+        let ticket = self.next_id();
+        let confirmation = Confirmation::new(
+            tr("Discard your notes?").to_owned(),
+            vec![Line::Text(said)],
+            vec![discard],
             ticket,
             cx,
         );

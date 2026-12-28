@@ -161,7 +161,7 @@ impl Workbench {
             Content::Text { form, .. } => Some(form.encoding),
             // It may be a text in an encoding that was not guessed.
             Content::Other(_) => None,
-            Content::Image { .. } | Content::Pages(_) => return None,
+            Content::Image { .. } | Content::Pages(_) | Content::Media(_) => return None,
         };
         let workbench = cx.weak_entity();
         let id = file.id;

@@ -16,6 +16,7 @@ impl Workbench {
     /// Whether the window may go at once, as the compositor or the title bar asks. When not, the user is asked.
     pub(super) fn may_close_window(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.save_souls(cx);
+        self.keep_open_notes(cx);
         if !self.is_secondary() && self.others_keep_the_window(cx) {
             return false;
         }
@@ -23,6 +24,8 @@ impl Workbench {
             self.ask_unsaved(Vec::new(), window, cx);
         } else if !self.unsaved_on_hosts(cx).is_empty() {
             self.ask_unsaved_on_hosts(Vec::new(), window, cx);
+        } else if !self.noted_files(cx).is_empty() {
+            self.ask_unsent_notes(Vec::new(), window, cx);
         } else {
             return true;
         }
@@ -85,6 +88,8 @@ impl Workbench {
             self.ask_unsaved(panes, window, cx);
         } else if !self.unsaved_on_hosts(cx).is_empty() {
             self.ask_unsaved_on_hosts(panes, window, cx);
+        } else if !self.noted_files(cx).is_empty() {
+            self.ask_unsent_notes(panes, window, cx);
         } else if self.is_secondary() && panes.is_empty() {
             // Closing it ends nothing: its tabs go back.
             self.give_back(cx);

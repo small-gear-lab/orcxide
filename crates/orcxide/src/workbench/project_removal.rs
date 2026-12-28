@@ -23,6 +23,8 @@ pub(super) struct Lost {
     terminals: Vec<String>,
     /// Its files with changes that are not on disk.
     unsaved: Vec<PathBuf>,
+    /// Videos with notes that were not sent.
+    noted: Vec<PathBuf>,
     /// Tells each of them apart from one that was opened since: titles change while programs run.
     pub(super) marks: Vec<String>,
 }
@@ -72,6 +74,12 @@ impl Workbench {
                 &[&file_name(file)],
             )));
         }
+        for file in &lost.noted {
+            lines.push(Line::Warning(trf(
+                "Unsent notes on {} will be lost",
+                &[&file_name(file)],
+            )));
+        }
         if !forgotten.is_empty() {
             lines.push(Line::Warning(
                 tr("These settings of the project are forgotten:").to_owned(),
@@ -103,6 +111,7 @@ impl Workbench {
         let mut lost = Lost {
             terminals: Vec::new(),
             unsaved: Vec::new(),
+            noted: Vec::new(),
             marks: Vec::new(),
         };
         self.add_lost(paths, &mut lost, cx);
@@ -135,6 +144,10 @@ impl Workbench {
             if file.unsaved(cx) && file.workspace.as_ref().is_some_and(|w| paths.contains(w)) {
                 lost.unsaved.push(file.path.clone());
                 lost.marks.push(format!("file {}", file.path.display()));
+            }
+            if file.has_notes(cx) && file.workspace.as_ref().is_some_and(|w| paths.contains(w)) {
+                lost.noted.push(file.path.clone());
+                lost.marks.push(format!("notes {}", file.path.display()));
             }
         }
     }

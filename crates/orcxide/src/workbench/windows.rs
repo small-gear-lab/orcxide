@@ -23,6 +23,7 @@ use gpui_kit::*;
 use orcxide_protocol::SessionId;
 use orcxide_terminal::SpawnOptions;
 
+use super::file_view::FileView;
 use super::{Pane, Tab, Workbench, sidebar_menu::entry};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
@@ -412,6 +413,21 @@ impl Workbench {
                 "Save the files of the workspace before moving it"
             };
             return Some(tr(why).to_owned());
+        }
+        // Notes are not carried over, so they are not lost by a move.
+        let noted = |file: &FileView| match moved {
+            Moved::Workspace(of) => file.workspace == *of,
+            Moved::Workspaces(of) => of.contains(&file.workspace),
+            Moved::All => true,
+            Moved::File(id) => file.id == *id,
+            Moved::Tab(_) => false,
+        };
+        if self
+            .files
+            .iter()
+            .any(|file| noted(file) && file.has_notes(cx))
+        {
+            return Some(tr("Send or remove the notes on the video before moving it").to_owned());
         }
         if to == Destination::Window(MAIN) {
             return None;

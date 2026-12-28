@@ -1,5 +1,5 @@
 //! Files that are shown as pictures, which other programs make when they are installed: the pages of a PDF by
-//! `pdftoppm` of poppler, stills of a video and the wave of a sound by `ffmpeg`, a Mermaid diagram by `mmdc`.
+//! `pdftoppm` of poppler, stills of a video that is not played here by `ffmpeg`, a Mermaid diagram by `mmdc`.
 
 use crate::i18n::tr;
 use std::ffi::{OsStr, OsString};
@@ -17,7 +17,6 @@ pub const FINENESS: f32 = 144.0;
 pub enum What {
     Pdf,
     Video,
-    Sound,
     Diagram,
 }
 
@@ -26,8 +25,8 @@ impl What {
     pub fn of(kind: &str) -> Option<Self> {
         match kind {
             "pdf" => Some(Self::Pdf),
-            "mp4" | "webm" | "mkv" | "mov" | "avi" => Some(Self::Video),
-            "mp3" | "wav" | "ogg" | "flac" | "m4a" | "opus" => Some(Self::Sound),
+            // The videos that are played are not among them.
+            "mkv" | "avi" => Some(Self::Video),
             "mmd" | "mermaid" => Some(Self::Diagram),
             _ => None,
         }
@@ -36,7 +35,7 @@ impl What {
     pub const fn program(self) -> &'static str {
         match self {
             Self::Pdf => "pdftoppm",
-            Self::Video | Self::Sound => "ffmpeg",
+            Self::Video => "ffmpeg",
             Self::Diagram => "mmdc",
         }
     }
@@ -44,9 +43,7 @@ impl What {
     const fn missing(self) -> &'static str {
         match self {
             Self::Pdf => "A PDF is shown with pdftoppm of poppler-utils, which is not installed",
-            Self::Video | Self::Sound => {
-                "Sound and video are shown with ffmpeg, which is not installed"
-            }
+            Self::Video => "A video of this kind is shown with ffmpeg, which is not installed",
             Self::Diagram => "A diagram is drawn with mmdc of mermaid-cli, which is not installed",
         }
     }
@@ -66,17 +63,6 @@ impl What {
                 // One still of every five seconds of the first minute.
                 arguments.extend(words(&["-vf", "fps=1/5,scale=480:-2", "-frames:v", "12"]));
                 arguments.push(into.join("page-%02d.png").into());
-            }
-            Self::Sound => {
-                arguments = words(&["-v", "error", "-nostdin", "-i"]);
-                arguments.push(file.into());
-                arguments.extend(words(&[
-                    "-filter_complex",
-                    "showwavespic=s=960x200",
-                    "-frames:v",
-                    "1",
-                ]));
-                arguments.push(into.join("page-01.png").into());
             }
             Self::Diagram => {
                 arguments = words(&["-i"]);
@@ -166,10 +152,10 @@ mod tests {
             &base.join("out"),
         );
         assert!(missing.expect_err("missing").contains("poppler"));
-        assert_eq!(What::of("webm"), Some(What::Video));
+        assert_eq!(What::of("mkv"), Some(What::Video));
+        // What the player plays has no stills.
+        assert_eq!(What::of("webm"), None);
         assert_eq!(What::of("rs"), None);
-        let sound = What::Sound.arguments(Path::new("/a.ogg"), Path::new("/out"));
-        assert!(sound.contains(&"showwavespic=s=960x200".into()));
         fs::remove_dir_all(&base).expect("remove");
     }
 }
