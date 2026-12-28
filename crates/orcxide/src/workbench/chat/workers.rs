@@ -211,7 +211,9 @@ impl Workbench {
         };
         let coordinator = match (&self.backend, &self.bots.automations, session) {
             (crate::backend::Backend::Daemon(client), Some(store), Some(session)) => {
+                // One whose chat is closed has no name to be called by.
                 crate::cli::coordinator_of(store, &client.since, session)
+                    .filter(|session| self.panes.values().any(|p| p.session == Some(*session)))
                     .map(|session| self.title_of_session(session))
             }
             _ => None,

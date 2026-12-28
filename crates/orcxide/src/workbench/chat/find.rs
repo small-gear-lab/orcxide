@@ -97,8 +97,10 @@ impl Workbench {
         {
             let working = Self::works(chat);
             let row = super::runs::row_of(&chat.messages, working, message);
-            // The notes of automation results that stand above it are rows too.
-            let notes = self.chat_notes(&chat.messages, working, &chat.status_file, cx);
+            // The notes of automation results, of CI and of answered permissions that stand above it are rows too.
+            let mut notes = self.chat_notes(&chat.messages, working, &chat.status_file, cx);
+            notes.extend(self.ci_notes(chat, cx));
+            notes.extend(Self::answered_notes(chat, cx));
             let above = notes.iter().filter(|(place, _)| *place <= row).count();
             if let Some(chat) = &mut self.chat {
                 chat.following = false;
