@@ -4623,3 +4623,8 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - GPUI tells which modifiers are held rather than which key went up or down, so a tap is one modifier that comes while
   none is held and goes again, with no other key between. The left and right keys count as one, as in Orca.
 - A row of numbered keys cannot be given to it. The first of its actions that the focused place has is done.
+
+## Korean particles (ported from Orca)
+
+- A particle that the translations write in both forms after a text that is put in takes the form that fits it, when
+  the text ends in Hangul; otherwise both stay, as in Orca.

@@ -1,6 +1,7 @@
 //! The text of the window in the language of the configuration. The English text is the key; what has no translation
 //! is shown as it is.
 
+use crate::korean::particled;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -156,14 +157,27 @@ pub fn trf(template: &'static str, parts: &[&str]) -> String {
 }
 
 fn filled(template: &str, parts: &[&str]) -> String {
+    let korean = chosen() == Language::Korean;
+    // A part, and what follows it with the particle that fits it.
+    let put = |said: &mut String, part: &str, rest: &str| {
+        said.push_str(part);
+        if korean {
+            said.push_str(&particled(part, rest));
+        } else {
+            said.push_str(rest);
+        }
+    };
     let mut pieces = template.split('{');
     let mut said = pieces.next().unwrap_or_default().to_owned();
     let mut next = 0;
     for piece in pieces {
         if let Some(rest) = piece.strip_prefix('}') {
-            said.push_str(parts.get(next).copied().unwrap_or_default());
+            put(
+                &mut said,
+                parts.get(next).copied().unwrap_or_default(),
+                rest,
+            );
             next += 1;
-            said.push_str(rest);
             continue;
         }
         let numbered = piece.split_once('}').and_then(|(number, rest)| {
@@ -171,8 +185,7 @@ fn filled(template: &str, parts: &[&str]) -> String {
             Some((parts.get(at)?, rest))
         });
         if let Some((part, rest)) = numbered {
-            said.push_str(part);
-            said.push_str(rest);
+            put(&mut said, part, rest);
         } else {
             said.push('{');
             said.push_str(piece);
@@ -187,6 +200,15 @@ mod tests {
 
     fn japanese() -> &'static HashMap<String, String> {
         Language::Japanese.table().expect("a table")
+    }
+
+    #[test]
+    fn a_korean_text_takes_the_particle_of_what_is_put_in() {
+        set_language(Language::Korean);
+        assert_eq!(filled("{}을(를) {}(으)로", &["집", "길"]), "집을 길로");
+        set_language(Language::Japanese);
+        assert_eq!(filled("{}을(를)", &["집"]), "집을(를)");
+        set_language(Language::English);
     }
 
     #[test]
