@@ -5300,5 +5300,14 @@
   "Unstage folder": "取消暂存文件夹",
   "Discard folder": "丢弃文件夹",
   "Delete untracked in folder": "删除文件夹中未跟踪的内容",
-  "Copy Line Path": "复制行路径"
+  "Copy Line Path": "复制行路径",
+  "Close as duplicate": "关闭为重复项",
+  "Search issues": "搜索议题",
+  "Use issue #{}": "使用议题 #{}",
+  "No matching issues loaded.": "没有加载到匹配的议题",
+  "Enter an issue number in this repository.": "请输入此仓库中的议题编号",
+  "Use a whole issue number.": "请使用整数议题编号",
+  "Use a positive issue number.": "请使用正数议题编号",
+  "Choose a different issue.": "请选择另一个议题",
+  "Could not resolve issue #{} to change its close reason": "无法解析议题 #{} 以更改其关闭原因"
 }

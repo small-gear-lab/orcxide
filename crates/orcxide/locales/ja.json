@@ -5299,5 +5299,14 @@
   "Unstage folder": "フォルダーのステージを解除",
   "Discard folder": "フォルダー内の変更を破棄",
   "Delete untracked in folder": "フォルダー内の未追跡ファイルを削除",
-  "Copy Line Path": "行番号付きパスをコピー"
+  "Copy Line Path": "行番号付きパスをコピー",
+  "Close as duplicate": "重複としてクローズ",
+  "Search issues": "Issue を検索",
+  "Use issue #{}": "Issue #{} を使用",
+  "No matching issues loaded.": "一致する Issue がありません。",
+  "Enter an issue number in this repository.": "このリポジトリの Issue 番号を入力してください。",
+  "Use a whole issue number.": "整数の Issue 番号を使用してください。",
+  "Use a positive issue number.": "正の Issue 番号を使用してください。",
+  "Choose a different issue.": "別の Issue を選択してください。",
+  "Could not resolve issue #{} to change its close reason": "クローズ理由を変更するためのIssue #{}を解決できませんでした"
 }

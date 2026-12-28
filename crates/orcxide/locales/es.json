@@ -5402,5 +5402,14 @@
   "Unstage folder": "Quitar carpeta del stage",
   "Discard folder": "Descartar carpeta",
   "Delete untracked in folder": "Eliminar sin seguimiento en la carpeta",
-  "Copy Line Path": "Copiar ruta con número de línea"
+  "Copy Line Path": "Copiar ruta con número de línea",
+  "Close as duplicate": "Cerrar como duplicado",
+  "Search issues": "Buscar issues",
+  "Use issue #{}": "Usar issue #{}",
+  "No matching issues loaded.": "No se cargaron issues coincidentes.",
+  "Enter an issue number in this repository.": "Introduce un número de issue de este repositorio.",
+  "Use a whole issue number.": "Usa un número de issue entero.",
+  "Use a positive issue number.": "Usa un número de issue positivo.",
+  "Choose a different issue.": "Elige otro issue.",
+  "Could not resolve issue #{} to change its close reason": "No se pudo resolver la incidencia #{} para cambiar el motivo de cierre"
 }

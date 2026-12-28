@@ -5396,5 +5396,14 @@
   "Unstage folder": "Vormerkung für Ordner aufheben",
   "Discard folder": "Änderungen im Ordner verwerfen",
   "Delete untracked in folder": "Nicht versionierte Dateien im Ordner löschen",
-  "Copy Line Path": "Pfad mit Zeilennummer kopieren"
+  "Copy Line Path": "Pfad mit Zeilennummer kopieren",
+  "Close as duplicate": "Als Duplikat schließen",
+  "Search issues": "Issues suchen",
+  "Use issue #{}": "Issue #{} verwenden",
+  "No matching issues loaded.": "Keine passenden Issues geladen.",
+  "Enter an issue number in this repository.": "Eine Issue-Nummer aus diesem Repository eingeben.",
+  "Use a whole issue number.": "Eine ganzzahlige Issue-Nummer verwenden.",
+  "Use a positive issue number.": "Eine positive Issue-Nummer verwenden.",
+  "Choose a different issue.": "Ein anderes Issue auswählen.",
+  "Could not resolve issue #{} to change its close reason": "Issue #{} konnte nicht aufgelöst werden, um den Schließungsgrund zu ändern"
 }

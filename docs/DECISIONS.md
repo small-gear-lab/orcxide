@@ -2334,6 +2334,13 @@ changed since it was marked counts as not viewed. A file beyond those has no tic
 Not built from that page of Orca: the tree of the files, hiding changes of white space, showing the unchanged lines
 around a change, the changes side by side and the changes of all files under each other.
 
+## Closing an issue as a duplicate
+
+As in Orca, the page of an open issue closes it as a duplicate of another one of the repository: the number is typed,
+or one of the issues that the list has loaded is chosen. It is `gh issue close --duplicate-of`; where `gh` is older than
+2.88 and has no such flag, the `closeIssue` mutation is run, as Orca does. It is sent without a question, like the other
+ways to close an issue.
+
 ## Words that are not understood
 
 A first word that is no command of orcxide, and no program that can be run, is an error with the help, as in Orca's

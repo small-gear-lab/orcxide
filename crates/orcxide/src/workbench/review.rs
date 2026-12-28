@@ -30,6 +30,8 @@ use crate::github::trackers::Preset;
 use crate::github::viewed;
 use crate::i18n::{tr, trf};
 
+mod duplicate;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Tab {
     #[default]
@@ -54,6 +56,8 @@ pub(super) struct Open {
     pub(super) editing: bool,
     /// The line of the change that is being commented on.
     pub(super) line: Option<OnLine>,
+    /// The issue to close this one as a duplicate of is being chosen.
+    pub(super) duplicate: Option<duplicate::Picker>,
     /// Tells the last question about it from those before.
     ticket: u64,
 }
@@ -157,6 +161,7 @@ impl Workbench {
             replying: None,
             editing: false,
             line: None,
+            duplicate: None,
             ticket: 0,
         });
         self.read_item(window, cx);

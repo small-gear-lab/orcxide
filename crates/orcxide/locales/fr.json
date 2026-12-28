@@ -5395,5 +5395,14 @@
   "Unstage folder": "Déstager le dossier",
   "Discard folder": "Abandonner le dossier",
   "Delete untracked in folder": "Supprimer les non suivis du dossier",
-  "Copy Line Path": "Copier le chemin de la ligne"
+  "Copy Line Path": "Copier le chemin de la ligne",
+  "Close as duplicate": "Fermer comme doublon",
+  "Search issues": "Rechercher des issues",
+  "Use issue #{}": "Utiliser l'issue #{}",
+  "No matching issues loaded.": "Aucune issue correspondante n'a été chargée.",
+  "Enter an issue number in this repository.": "Saisissez un numéro d'issue de ce dépôt.",
+  "Use a whole issue number.": "Utilisez un numéro d'issue entier.",
+  "Use a positive issue number.": "Utilisez un numéro d'issue positif.",
+  "Choose a different issue.": "Choisissez une autre issue.",
+  "Could not resolve issue #{} to change its close reason": "Impossible de résoudre le ticket #{} pour modifier son motif de fermeture"
 }

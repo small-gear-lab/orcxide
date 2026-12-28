@@ -41,6 +41,8 @@ impl Given {
 pub enum Reason {
     Completed,
     NotPlanned,
+    /// Of the issue with this number in the same repository.
+    Duplicate(u64),
 }
 
 /// What is done about merging a pull request once it can be.
@@ -412,14 +414,7 @@ impl Write {
                 thread,
                 resolve,
             } => resolving(target, thread, *resolve),
-            Self::Close { target, reason } => {
-                let reason: &[&str] = match reason {
-                    Some(Reason::Completed) => &["--reason", "completed"],
-                    Some(Reason::NotPlanned) => &["--reason", "not planned"],
-                    None => &[],
-                };
-                on(target, &["close"], reason)
-            }
+            Self::Close { target, reason } => closing(target, *reason),
             Self::Reopen { target } => on(target, &["reopen"], &[]),
             Self::Ready { target, draft } => {
                 on(target, &["ready"], if *draft { &["--undo"] } else { &[] })
@@ -613,7 +608,20 @@ impl Write {
             failed,
         } = self
         else {
-            return run(self.arguments(), self.input());
+            let answer = run(self.arguments(), self.input());
+            return match (self, answer) {
+                // `gh` before 2.88 has no `--duplicate-of`; the mutation it would run is run, as Orca does.
+                (
+                    Self::Close {
+                        target,
+                        reason: Some(Reason::Duplicate(number)),
+                    },
+                    Err(error),
+                ) if error.contains("unknown flag: --duplicate-of") => {
+                    close_as_duplicate(gh, target, *number)
+                }
+                (_, answer) => answer,
+            };
         };
         // Running again cannot be taken back, so what was started is said when a later one is refused.
         for (started, words) in rerunning(target, runs, checks, *failed)
@@ -633,6 +641,76 @@ impl Write {
         }
         Ok(String::new())
     }
+}
+
+/// What `gh` is told to close an item with.
+fn closing(target: &Target, reason: Option<Reason>) -> Vec<String> {
+    let other;
+    let reason: &[&str] = match reason {
+        Some(Reason::Completed) => &["--reason", "completed"],
+        Some(Reason::NotPlanned) => &["--reason", "not planned"],
+        Some(Reason::Duplicate(number)) => {
+            other = number.to_string();
+            &["--duplicate-of", &other]
+        }
+        None => &[],
+    };
+    on(target, &["close"], reason)
+}
+
+/// Close the issue of `target` as a duplicate of the one numbered `other`, through GraphQL, as Orca's
+/// `src/main/github/issues/issue-update.ts` does. Copyright (c) 2026 Lovecast Inc. MIT License: see
+/// licenses/orca-MIT.txt.
+fn close_as_duplicate(gh: &Gh, target: &Target, other: u64) -> Result<String, String> {
+    let ids = format!(
+        "query={}",
+        "query($owner: String!, $name: String!, $number: Int!, $other: Int!) { repository(owner: $owner, \
+         name: $name) { issue(number: $number) { id } duplicate: issue(number: $other) { id } } }"
+    );
+    let answer = gh.json(&[
+        "api",
+        "--hostname",
+        &target.host,
+        "graphql",
+        "-f",
+        &ids,
+        "-f",
+        &format!("owner={}", target.owner),
+        "-f",
+        &format!("name={}", target.name),
+        "-F",
+        &format!("number={}", target.number),
+        "-F",
+        &format!("other={other}"),
+    ])?;
+    let repository = &answer["data"]["repository"];
+    let (Some(issue), Some(duplicate)) = (
+        repository["issue"]["id"].as_str(),
+        repository["duplicate"]["id"].as_str(),
+    ) else {
+        return Err(trf(
+            "Could not resolve issue #{} to change its close reason",
+            &[&target.number.to_string()],
+        ));
+    };
+    let close = "query=mutation($issueId: ID!, $duplicateIssueId: ID) { closeIssue(input: { issueId: $issueId, \
+                 stateReason: DUPLICATE, duplicateIssueId: $duplicateIssueId }) { issue { id } } }";
+    gh.run(
+        &[
+            "api",
+            "--hostname",
+            &target.host,
+            "graphql",
+            "-f",
+            close,
+            "-f",
+            &format!("issueId={issue}"),
+            "-f",
+            &format!("duplicateIssueId={duplicate}"),
+        ],
+        None,
+    )
+    .map(|_| String::new())
 }
 
 #[cfg(test)]

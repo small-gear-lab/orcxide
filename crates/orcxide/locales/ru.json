@@ -5576,5 +5576,14 @@
   "Unstage folder": "Убрать папку из индекса",
   "Discard folder": "Отменить изменения в папке",
   "Delete untracked in folder": "Удалить неотслеживаемые файлы в папке",
-  "Copy Line Path": "Скопировать путь со строкой"
+  "Copy Line Path": "Скопировать путь со строкой",
+  "Close as duplicate": "Закрыть как дубликат",
+  "Search issues": "Поиск задач",
+  "Use issue #{}": "Использовать задачу #{}",
+  "No matching issues loaded.": "Подходящие задачи не загружены.",
+  "Enter an issue number in this repository.": "Введите номер задачи в этом репозитории.",
+  "Use a whole issue number.": "Номер задачи должен быть целым числом.",
+  "Use a positive issue number.": "Номер задачи должен быть положительным.",
+  "Choose a different issue.": "Выберите другую задачу.",
+  "Could not resolve issue #{} to change its close reason": "Не удалось найти задачу #{}, чтобы изменить причину закрытия"
 }

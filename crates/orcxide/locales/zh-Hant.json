@@ -5300,5 +5300,14 @@
   "Unstage folder": "取消暫存資料夾",
   "Discard folder": "放棄資料夾中的變更",
   "Delete untracked in folder": "刪除資料夾中未追蹤的內容",
-  "Copy Line Path": "複製含行號的路徑"
+  "Copy Line Path": "複製含行號的路徑",
+  "Close as duplicate": "標記為重複議題並關閉",
+  "Search issues": "搜尋議題",
+  "Use issue #{}": "使用議題 #{}",
+  "No matching issues loaded.": "沒有載入到符合的議題。",
+  "Enter an issue number in this repository.": "請輸入此存放庫中的議題編號。",
+  "Use a whole issue number.": "請使用整數議題編號。",
+  "Use a positive issue number.": "請使用正數議題編號。",
+  "Choose a different issue.": "請選擇另一個議題。",
+  "Could not resolve issue #{} to change its close reason": "無法解析議題 #{} 以變更其關閉原因"
 }

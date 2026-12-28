@@ -14522,3 +14522,52 @@ fn a_row_of_the_search_gives_its_path_and_a_match_its_line(cx: &mut TestAppConte
     assert_eq!(copied(cx).as_deref(), Some("src/a.rs#L7"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+const DUPLICATE_ANSWERS: &str = r#"
+"issue view 3 "*) printf '%s' '{"id":"I_3","title":"Same","state":"OPEN","url":"https://github.com/o/n/issues/3"}';;
+"issue close 3 --repo github.com/o/n --duplicate-of 9") echo 'unknown flag: --duplicate-of' >&2; exit 1;;
+*"duplicate: issue"*) printf '%s' '{"data":{"repository":{"issue":{"id":"I_3"},"duplicate":{"id":"I_9"}}}}';;
+*closeIssue*) echo '{}';;
+"api "*) echo '{}';;
+"#;
+
+#[gpui_kit::test]
+fn an_issue_is_closed_as_a_duplicate_of_another(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "duplicate-issue", DUPLICATE_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/issues/3").expect("an issue");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+
+    // What is not the number of another issue is said, and nothing is asked.
+    click_on(cx, "item-close-duplicate");
+    cx.simulate_input("3");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(asked(&view, cx), None);
+    let wrong = view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        open.duplicate.and_then(|picker| picker.wrong)
+    });
+    assert_eq!(wrong, Some("Choose a different issue."));
+    click_on(cx, "duplicate-back");
+
+    // An issue is closed without a question, as in Orca. An old `gh` has no flag for it, so the mutation is run.
+    sent_at_once(&view, &root, "duplicateIssueId=I_9", cx, |cx| {
+        click_on(cx, "item-close-duplicate");
+        cx.simulate_keystrokes("backspace");
+        cx.simulate_input("9");
+        cx.run_until_parked();
+        click_on(cx, "duplicate-number-0");
+    });
+    assert!(
+        calls(&root).contains("--duplicate-of 9"),
+        "{}",
+        calls(&root)
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

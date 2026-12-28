@@ -44,6 +44,8 @@ pub(super) enum Field {
     EditBody(Target),
     /// A comment on a line of a change.
     LineComment(Target),
+    /// The issue that one is closed as a duplicate of: its number, or words to find it by.
+    Duplicate(Target),
     /// The number or address of a pull request to link to the workspace.
     LinkPull,
     /// Of a new issue, or of a new pull request of a branch, in a repository.
@@ -770,6 +772,7 @@ impl Workbench {
                 | Field::PullTitle(_)
                 | Field::EditBody(_)
                 | Field::LinkPull
+                | Field::Duplicate(_)
                 | Field::TicketTitle(_)
                 | Field::TicketLabels(_)
                 | Field::TicketComment(_)
@@ -1047,6 +1050,7 @@ impl Workbench {
             .flex_none()
             .flex_col()
             .gap_2()
+            .children(self.duplicate_picker(open, detail, cx))
             .children(replying)
             .children(self.review.texts.get(&key).map(Textarea::new))
             .child(
@@ -1116,6 +1120,7 @@ impl Workbench {
                 }
                 buttons
             }
+            "OPEN" if open.duplicate.is_some() => Vec::new(),
             "OPEN" => vec![
                 asks(
                     "item-close-done",
@@ -1127,6 +1132,9 @@ impl Workbench {
                     tr("Close as not planned"),
                     close(Some(Reason::NotPlanned)),
                 ),
+                button("item-close-duplicate", tr("Close as duplicate"), false, cx)
+                    .debug_selector(|| "item-close-duplicate".to_owned())
+                    .on_click(cx.listener(|this, _, window, cx| this.pick_duplicate(window, cx))),
             ],
             "CLOSED" => vec![asks("item-reopen", tr("Reopen"), reopen)],
             _ => Vec::new(),

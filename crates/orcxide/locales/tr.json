@@ -5325,5 +5325,14 @@
   "Unstage folder": "Klasörü stage'den çıkar",
   "Discard folder": "Klasörü at",
   "Delete untracked in folder": "Klasördeki izlenmeyenleri sil",
-  "Copy Line Path": "Satır Yolunu Kopyala"
+  "Copy Line Path": "Satır Yolunu Kopyala",
+  "Close as duplicate": "Yinelenen olarak kapat",
+  "Search issues": "Sorun ara",
+  "Use issue #{}": "#{} numaralı sorunu kullan",
+  "No matching issues loaded.": "Yüklenen sorunlar arasında eşleşme yok.",
+  "Enter an issue number in this repository.": "Bu repodaki bir sorunun numarasını girin.",
+  "Use a whole issue number.": "Sorun numarası olarak tam sayı girin.",
+  "Use a positive issue number.": "Pozitif bir sorun numarası kullanın.",
+  "Choose a different issue.": "Farklı bir sorun seçin.",
+  "Could not resolve issue #{} to change its close reason": "Kapatma nedenini değiştirmek için #{} numaralı sorun çözümlenemedi"
 }
