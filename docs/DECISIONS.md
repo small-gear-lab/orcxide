@@ -4534,3 +4534,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - **Not as Orca:** the agent's turns are looked at every 2 seconds, not heard of as they happen, so a shorter turn
   does not restart the countdown. A worker is still only closed once its agent says it is done, so one that says
   nothing stays at 0:00. There are no terminals bound to a worker (a setup of a new workspace runs without one).
+
+## Settings > Orchestration: the skill and how to use it (ported from Orca)
+
+- Under its settings stand the orchestration skill with "Install" and "Copy install command", which installed agents
+  find it ("Agent coverage"), and Orca's five examples, whose prompts are copied.
+- **Not as Orca:** the coverage is read each time the section is drawn, so there is no "Re-check". An agent needs
+  attention only where the skill's file is there and cannot be read.

@@ -318,11 +318,20 @@ impl Workbench {
 
     /// Install the skills that orcxide brings; those changed by hand only when that is confirmed.
     pub(super) fn install_bundled(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.install_skills(&BUNDLED.iter().collect::<Vec<_>>(), window, cx);
+    }
+
+    /// The same for the skills of `all`.
+    pub(super) fn install_skills(
+        &mut self,
+        all: &[&'static Bundled],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(roots) = &self.skill_roots else {
             return;
         };
-        let all: Vec<&Bundled> = BUNDLED.iter().collect();
-        let places = bundled::plan(&all, &[roots.shared.clone(), roots.claude.clone()]);
+        let places = bundled::plan(all, &[roots.shared.clone(), roots.claude.clone()]);
         let (changed, others): (Vec<Place>, Vec<Place>) = places
             .into_iter()
             .partition(|place| place.action == Action::Modified);

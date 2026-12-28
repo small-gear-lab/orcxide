@@ -14135,3 +14135,45 @@ fn the_view_of_the_past_sessions_hides_the_empty_and_the_sub_agents_are_listed(
     assert!(cx.debug_bounds("view-log-0").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_settings_of_orchestration_say_which_agents_have_the_skill_and_install_it(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-coverage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    crate::stand_in::write(bin.join("claude"), "#!/bin/sh\n");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.skill_roots = Some(orcxide_core::SkillRoots {
+                claude: root.join("claude"),
+                codex: root.join("codex"),
+                shared: root.join("shared"),
+            });
+            this.agent_path = Some(bin.clone().into_os_string());
+            this.set_settings_files(Some(SettingsFiles {
+                user: root.join("config/config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            this.open_settings_at(Section::Orchestration, window, cx);
+        });
+    });
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("coverage-claude-Missing").is_some());
+    press("orchestration-copy-command", cx);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(
+        copied.as_deref(),
+        Some("orcxide skills install --skill orchestration")
+    );
+    press("orchestration-install", cx);
+    assert!(root.join("claude/orchestration/SKILL.md").is_file());
+    // Once every agent has it, no agent is picked out.
+    assert!(cx.debug_bounds("coverage-claude-Missing").is_none());
+    assert!(cx.debug_bounds("orchestration-example-4").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

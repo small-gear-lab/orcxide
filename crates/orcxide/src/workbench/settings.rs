@@ -3008,6 +3008,7 @@ impl Workbench {
                 .chain([self.update_row(cx).into_any_element()])
                 .collect(),
             Section::Agents => self.agent_catalog(cx),
+            Section::Orchestration => self.orchestration_rows(cx),
             Section::Browser => {
                 let mut cards = self.ssh_route_cards(cx);
                 cards.extend(self.profile_cards(cx));

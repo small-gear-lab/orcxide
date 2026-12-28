@@ -401,6 +401,10 @@ mod tests {
         "login url",
         "touch id",
         "Orcxide browser passwords",
+        // The command and the prompts that the settings of orchestration copy, for a shell and for an agent.
+        "orcxide skills install",
+        "Use /orcxide-cli.",
+        "Use /orchestration",
         // What a page is told of a phone.
         "Google Chrome",
         "Mozilla/5.0",
