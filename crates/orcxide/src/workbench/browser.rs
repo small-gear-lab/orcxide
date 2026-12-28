@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -37,7 +38,7 @@ use route::{Gate, Spot, TabsOf};
 
 use crate::browser::address::{address, typed_address};
 use crate::browser::context::Under;
-use crate::browser::dialogs::{Dialog, Event, Kind, Watcher};
+use crate::browser::dialogs::{Chooser, Dialog, Event, Kind, Watcher};
 use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
 use crate::browser::links::opens_in_app;
@@ -57,6 +58,9 @@ use crate::saved::SavedBrowser;
 
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
+
+/// How long the page is given to take the files that were chosen before its picture is taken.
+const SHOWS_FILES: Duration = Duration::from_millis(500);
 
 /// The key context of the whole view.
 pub(super) const VIEW: &str = "Browser";
@@ -242,6 +246,8 @@ pub(super) struct Browser {
     dialogs: BTreeMap<String, Dialog>,
     /// The list of saved logins under a field, and the offers to save one.
     passwords: passwords::Page,
+    /// Waits for the chooser of files of the desktop, while one is open for a page.
+    choosing: Option<Task<()>>,
 }
 
 /// A number of pixels of a page as a length of the window.
@@ -359,6 +365,13 @@ impl Listening {
         let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(watcher) = watchers.get(tab) {
             watcher.answer(accept, text);
+        }
+    }
+
+    fn choose(&self, tab: &str, chooser: Chooser, files: Vec<String>) {
+        let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(watcher) = watchers.get(tab) {
+            watcher.choose(chooser, files);
         }
     }
 }
@@ -1258,15 +1271,18 @@ impl Workbench {
         }
     }
 
-    /// Show the dialogs of the pages as they open and close.
+    /// Show the dialogs of the pages as they open and close, and the chooser of files when one asks for it.
     fn listen_for_dialogs(&self, window: &Window, cx: &Context<Self>) {
         let events = self.browser.listening.events.1.clone();
         cx.spawn_in(window, async move |this, cx| {
-            while let Ok(Event(tab, dialog)) = events.recv().await {
+            while let Ok(event) = events.recv().await {
                 let shown = this.update_in(cx, |this, window, cx| {
-                    match dialog {
-                        Some(dialog) => this.show_dialog(tab, dialog, window, cx),
-                        None => _ = this.browser.dialogs.remove(&tab),
+                    match event {
+                        Event::Dialog(tab, Some(dialog)) => {
+                            this.show_dialog(tab, dialog, window, cx);
+                        }
+                        Event::Dialog(tab, None) => _ = this.browser.dialogs.remove(&tab),
+                        Event::Chooser(tab, chooser) => this.choose_files(tab, chooser, window, cx),
                     }
                     cx.notify();
                 });
@@ -1276,6 +1292,48 @@ impl Workbench {
             }
         })
         .detach();
+    }
+
+    /// Ask the person for the files of the field of the page of `tab`, when that page is the one looked at: one that
+    /// is not seen gets none.
+    fn choose_files(&mut self, tab: String, chooser: Chooser, window: &Window, cx: &Context<Self>) {
+        if self.browser.choosing.is_some()
+            || tab != self.browser.shown
+            || !self.view_shown(Item::Browser)
+        {
+            return;
+        }
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: !chooser.folder,
+            directories: chooser.folder,
+            multiple: chooser.multiple,
+            prompt: None,
+        });
+        self.browser.choosing = Some(cx.spawn_in(window, async move |this, cx| {
+            let picked = picked.await;
+            let given = this.update(cx, |this, cx| {
+                cx.notify();
+                match picked {
+                    Ok(Ok(Some(paths))) => {
+                        let files = paths.iter().map(|path| path.display().to_string());
+                        this.browser
+                            .listening
+                            .choose(&tab, chooser, files.collect());
+                        return true;
+                    }
+                    // Nothing was chosen.
+                    Ok(Ok(None)) | Err(_) => {}
+                    Ok(Err(error)) => this.browser.said = Some(error.to_string().into()),
+                }
+                false
+            });
+            // The page is looked at again once it has had the files.
+            if given.is_ok_and(|given| given) {
+                cx.background_executor().timer(SHOWS_FILES).await;
+                let _ = this.update_in(cx, |this, window, cx| this.browse(Ask::Turn, window, cx));
+            }
+            let _ = this.update(cx, |this, _| this.browser.choosing = None);
+        }));
     }
 
     fn show_dialog(&mut self, tab: String, dialog: Dialog, window: &mut Window, cx: &mut App) {

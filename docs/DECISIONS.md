@@ -388,6 +388,13 @@ Escape refuses). Only a connection that listened when such a dialog opened can a
 at keeps one. A page whose dialog opened while nothing listened answers nothing until it is loaded again with Reload.
 `orcxide browser` does not answer dialogs.
 
+A field for files of a page opens the chooser of the desktop, as Orca's web view does, for files, several files or a
+folder as the field asks; the person picks, and nothing is chosen for them. The connection that listens for dialogs
+takes the chooser (`Page.setInterceptFileChooserDialog`), also that of frames of other sites. Only the page that is
+looked at gets one: a press of `orcxide browser` on a field of a hidden tab does nothing, `upload` is its way. The
+chooser does not filter by what the field accepts, as GPUI's has no filter, and pages that ask with
+`showOpenFilePicker` are not served.
+
 ## Computer use on other desktops (#249)
 
 Where the compositor is not sway or Hyprland, `orcxide computer` goes through `xdg-desktop-portal`: the Screenshot
