@@ -66,9 +66,33 @@ fn passes(times: usize, cx: &VisualTestContext) {
     }
 }
 
+/// The bounds of what is shown, once it has a size and keeps it.
+fn settled(
+    selector: &'static str,
+    cx: &mut VisualTestContext,
+) -> gpui_kit::Bounds<gpui_kit::Pixels> {
+    let begun = Instant::now();
+    let (mut last, mut kept) = (None, 0);
+    loop {
+        let now = cx.debug_bounds(selector);
+        kept = if now == last { kept + 1 } else { 0 };
+        last = now;
+        if let Some(bounds) = now
+            && kept >= 5
+            && bounds.size.width > gpui_kit::px(1.)
+            && bounds.size.height > gpui_kit::px(1.)
+        {
+            return bounds;
+        }
+        assert!(begun.elapsed() < Duration::from_secs(30), "{selector}");
+        pass(cx);
+    }
+}
+
 /// Press at a part of the picture, drag to another, and let go.
 fn mark(from: (f32, f32), to: (f32, f32), cx: &mut VisualTestContext) {
-    let frame = cx.debug_bounds("video-frame").expect("the frame");
+    // The frame takes its size once its picture is there, which takes real time under load.
+    let frame = settled("video-frame", cx);
     let at = |part: (f32, f32)| {
         gpui_kit::point(
             frame.origin.x + frame.size.width * part.0,
