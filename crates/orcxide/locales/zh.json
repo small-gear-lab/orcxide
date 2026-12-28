@@ -5067,5 +5067,7 @@
   "Task from {}": "任务来自 {}",
   "Message from {}": "消息来自 {}",
   "Update from {}": "更新来自 {}",
-  "The agent has not read this message, and will not get it: {}": "代理尚未阅读此消息，并且将不会收到它：{}"
+  "The agent has not read this message, and will not get it: {}": "代理尚未阅读此消息，并且将不会收到它：{}",
+  "stopped": "已停止",
+  "It resets at {}.": "将在 {} 重置"
 }

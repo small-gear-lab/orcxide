@@ -7,8 +7,8 @@ const children = new Set();
 const STATES = {
   "session.execution.started": "working",
   "session.execution.succeeded": "done",
-  "session.execution.failed": "done",
-  "session.execution.interrupted": "done",
+  "session.execution.failed": "done:failed",
+  "session.execution.interrupted": "done:cancelled",
   "permission.asked": "waiting",
   "permission.replied": "working",
   "form.created": "waiting",
@@ -27,7 +27,7 @@ function report(event) {
   // A subagent can ask the user too; only its turns are not those of the user.
   if (!state || (event.type.startsWith("session.execution.") && children.has(session))) return;
   try {
-    execFileSync(process.env.ORCXIDE_CLI, ["hook", state], { stdio: "ignore", timeout: 5000 });
+    execFileSync(process.env.ORCXIDE_CLI, ["hook", ...state.split(":")], { stdio: "ignore", timeout: 5000 });
   } catch {
     // The agent goes on when orcxide cannot be told.
   }

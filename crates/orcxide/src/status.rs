@@ -1,6 +1,7 @@
 //! What an agent is doing, as its hooks and its end tell it, through one small file for each.
 
 use crate::i18n::trf;
+use crate::outcome::{self, Outcome};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,12 +44,25 @@ impl Status {
 
 /// `orcxide hook STATE [CODE]`: write what a hook of an agent says.
 pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
+    // `done failed` and `done cancelled` also say how the turn ended.
+    let ending = match words {
+        [state, ending] if state == "done" => Outcome::parse(ending),
+        _ => None,
+    };
+    let words = if ending.is_some() { &words[..1] } else { words };
     let text = words.join(" ");
     if Status::parse(&text).is_none() {
         return Err(io::Error::other(trf(
             "{} is not a status",
             &[&format!("{text:?}")],
         )));
+    }
+    // Before the status, which is what is watched.
+    match ending {
+        Some(ending) => outcome::keep(file, ending)?,
+        // A second report of the same end says nothing against the first.
+        None if text != "done" => outcome::forget(file)?,
+        None => {}
     }
     let beside = file.with_extension("new");
     fs::write(&beside, text)?;
@@ -71,6 +85,11 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     }
     if let Some(state) = words.first() {
         crate::said::keep(file, state, input)?;
+    }
+    if words == ["done"]
+        && let Some(ending) = Outcome::of_event(event, &payload)
+    {
+        words.push(ending.word().to_owned());
     }
     report(file, &words)
 }

@@ -54,7 +54,7 @@ fn now() -> i64 {
 }
 
 /// A time of day, with the day when it is not today.
-fn clock(at: i64) -> String {
+pub(in crate::workbench) fn clock(at: i64) -> String {
     let Ok(at) = Timestamp::from_second(at) else {
         return String::new();
     };

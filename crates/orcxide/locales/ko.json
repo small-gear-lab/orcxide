@@ -5067,5 +5067,7 @@
   "Task from {}": "작업 보낸 사람: {}",
   "Message from {}": "메시지 보낸 사람: {}",
   "Update from {}": "업데이트 보낸 사람: {}",
-  "The agent has not read this message, and will not get it: {}": "에이전트가 이 메시지를 읽지 않았으며 받지 못하게 됩니다: {}"
+  "The agent has not read this message, and will not get it: {}": "에이전트가 이 메시지를 읽지 않았으며 받지 못하게 됩니다: {}",
+  "stopped": "중지됨",
+  "It resets at {}.": "{}에 초기화됩니다."
 }

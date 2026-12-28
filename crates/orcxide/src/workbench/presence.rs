@@ -10,6 +10,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::{Pane, Tab, Workbench};
 use crate::layout::Id;
+use crate::outcome::{self, Outcome};
 use crate::saved::SavedTab;
 use crate::status::{AGENT_VARIABLE, FILE_VARIABLE, Status, interrupted, refused};
 use crate::title_status::{Titled, titled};
@@ -107,10 +108,12 @@ fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
     {
         found = Some(Status::Running);
     }
-    if found == Some(Status::Waiting) && refused(file) && fs::write(file, "done").is_ok() {
-        found = Some(Status::Done);
-    }
-    if found == Some(Status::Working) && interrupted(file) && fs::write(file, "done").is_ok() {
+    let stopped = found == Some(Status::Waiting) && refused(file)
+        || found == Some(Status::Working) && interrupted(file);
+    if stopped
+        && outcome::keep(file, Outcome::Cancellation).is_ok()
+        && fs::write(file, "done").is_ok()
+    {
         found = Some(Status::Done);
     }
     pane.status = found;

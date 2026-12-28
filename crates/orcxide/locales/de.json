@@ -5067,5 +5067,7 @@
   "Task from {}": "Aufgabe von {}",
   "Message from {}": "Nachricht von {}",
   "Update from {}": "Update von {}",
-  "The agent has not read this message, and will not get it: {}": "Der Agent hat diese Nachricht nicht gelesen und wird sie nicht erhalten: {}"
+  "The agent has not read this message, and will not get it: {}": "Der Agent hat diese Nachricht nicht gelesen und wird sie nicht erhalten: {}",
+  "stopped": "gestoppt",
+  "It resets at {}.": "Nächste Zurücksetzung: {}."
 }

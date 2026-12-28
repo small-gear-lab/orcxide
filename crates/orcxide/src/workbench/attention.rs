@@ -8,6 +8,7 @@
 
 use crate::i18n::{tr, trf};
 use crate::launcher_badge::LauncherBadge;
+use crate::outcome::Outcome;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -23,9 +24,11 @@ use gpui_kit::{
     Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, WeakEntity,
     Window, div,
 };
-use orcxide_core::BotSettings;
+use orcxide_core::{BotSettings, limit_cut};
 
+use super::chat::meters::clock;
 use super::listing::{hidden, name_of};
+use super::rates::Provider;
 use super::{Id, Workbench};
 use crate::config::{KeepAwake, NotificationsConfig, UnreadBadge};
 use crate::said::{Said, cut};
@@ -188,8 +191,17 @@ const fn says(bot: &BotSettings, status: Status) -> bool {
 }
 
 /// What to say about a new status, if it wants the user and its kind is wanted.
-const fn wants_the_user(status: Status, of: &NotificationsConfig) -> Option<&'static str> {
+const fn wants_the_user(
+    status: Status,
+    ending: Option<Outcome>,
+    of: &NotificationsConfig,
+) -> Option<&'static str> {
     match status {
+        // A turn that did not finish must not read as finished.
+        Status::Done if of.kinds.agent_task_complete && ending.is_some() => match ending {
+            Some(Outcome::Failure { .. }) => Some("failed"),
+            _ => Some("stopped"),
+        },
         Status::Waiting if of.kinds.agent_needs_input => Some("needs input"),
         Status::Done if of.kinds.agent_task_complete => Some("finished"),
         Status::Failed if of.kinds.agent_task_complete => Some("failed"),
@@ -318,15 +330,20 @@ impl Workbench {
         tab: Id,
         agent: &str,
         workspace: Option<&Path>,
-        (status, said): (Status, Option<&Said>),
+        (status, ending, said): (Status, Option<Outcome>, Option<&Said>),
         window: &Window,
         cx: &Context<Self>,
     ) {
-        let Some(state) = wants_the_user(status, &self.notifications).map(tr) else {
+        let ending = ending.filter(|_| status == Status::Done);
+        let Some(state) = wants_the_user(status, ending, &self.notifications).map(tr) else {
             return;
         };
         let bot = workspace.and_then(|path| self.bots.list.iter().find(|bot| bot.home == path));
-        let unwanted = bot.is_some_and(|bot| !says(&bot.settings, status));
+        let of_bot = match ending {
+            Some(Outcome::Failure { .. }) => Status::Failed,
+            _ => status,
+        };
+        let unwanted = bot.is_some_and(|bot| !says(&bot.settings, of_bot));
         let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
         let file = tabs
             .find(|t| t.id == tab)
@@ -343,13 +360,53 @@ impl Workbench {
             },
         );
         let title = format!("{} - {agent} {state}", cut(&place, TITLE));
+        let limit = matches!(ending, Some(Outcome::Failure { .. }))
+            .then(|| self.limit_reached(tab, agent, ending))
+            .flatten();
         // What it said of an earlier turn is not why it failed.
-        let body = said
-            .filter(|_| status != Status::Failed)
-            .and_then(Said::body)
+        let body = limit
+            .or_else(|| {
+                said.filter(|_| status != Status::Failed)
+                    .and_then(Said::body)
+            })
             .unwrap_or_else(|| format!("{agent} {state}."));
         self.note_call(tab);
         self.show_notification(Some(tab), title, body, window, cx);
+    }
+
+    /// Why a failed turn of the tab `id` failed, when a usage limit ended it: in Orca's words, with when it resets.
+    fn limit_reached(&self, id: Id, agent: &str, ending: Option<Outcome>) -> Option<String> {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let tab = tabs.find(|tab| tab.id == id)?;
+        let file = tab.status_file.as_deref()?;
+        let (kind, account) = match tab.agent.as_deref()?.split_once(':') {
+            Some((kind, account)) => (kind, Some(account)),
+            None => (tab.agent.as_deref()?, None),
+        };
+        let cut = std::fs::read_to_string(file.with_extension("transcript"))
+            .ok()
+            .and_then(|path| limit_cut(kind, Path::new(path.trim())));
+        if cut.is_none() && ending != Some(Outcome::Failure { rate_limit: true }) {
+            return None;
+        }
+        // Claude Code records no time of its reset: the usage of the account says it.
+        let resets = cut.and_then(|cut| cut.resets).or_else(|| {
+            let provider = match kind {
+                "claude" => Provider::Claude,
+                "codex" => Provider::Codex,
+                _ => return None,
+            };
+            let reading = self.rates.account(provider, account)?.reading.as_ref()?;
+            let spent = reading.windows().filter(|l| l.used_percent >= 100.);
+            spent.filter_map(|l| l.resets).max()
+        });
+        let lead = trf("{} hit its usage limit.", &[agent]);
+        let resets = resets.filter(|&at| at > super::rates::now());
+        let resets = resets.and_then(|at| i64::try_from(at).ok());
+        Some(match resets {
+            Some(at) => format!("{lead} {}", trf("It resets at {}.", &[&clock(at)])),
+            None => lead,
+        })
     }
 
     fn note_call(&mut self, id: Id) {
@@ -535,7 +592,7 @@ fn hold(held: &mut Option<Awake>, wanted: bool, command: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::{
-        BotSettings, KeepAwake, NotificationsConfig, Status, notify, says, wants_the_user,
+        BotSettings, KeepAwake, NotificationsConfig, Outcome, Status, notify, says, wants_the_user,
     };
     use crate::workbench::listing::Filter;
     use crate::workbench::tests::workbench;
@@ -658,17 +715,99 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// What the stand-in for `notify-send` was given, once it has so many lines.
+    fn told(said: &std::path::Path, lines: usize) -> Vec<String> {
+        let started = std::time::Instant::now();
+        loop {
+            let text = std::fs::read_to_string(said).unwrap_or_default();
+            if text.lines().count() >= lines {
+                return text.lines().map(ToOwned::to_owned).collect();
+            }
+            assert!(started.elapsed().as_secs() < 10, "no notification: {text}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_turn_that_did_not_finish_is_not_told_as_finished(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-ending-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let said = root.join("said");
+        let notify = root.join("notify");
+        let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+        crate::stand_in::write(&notify, &script);
+        let status = root.join("a.status");
+        let transcript = root.join("session.jsonl");
+        let (view, cx) = workbench(cx);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.programs.notify = notify.clone();
+                this.notifications.suppress_when_focused = false;
+                let pane = this.workspaces[0].tabs[0].active;
+                let shown = this.panes.get_mut(&pane).expect("pane");
+                shown.status_file = Some(status.clone());
+                let tab = &mut this.workspaces[0].tabs[0];
+                tab.agent = Some("claude".to_owned());
+                tab.name = Some("Claude".to_owned());
+                tab.status_file = Some(status.clone());
+                let hook = |event: &str, input: &str| {
+                    crate::status::report_hook(&status, "claude", event, input).expect("hook");
+                };
+                hook("UserPromptSubmit", "{}");
+                this.read_statuses(window, cx);
+                hook("Stop", r#"{"is_interrupt": true}"#);
+                this.read_statuses(window, cx);
+                told(&said, 1);
+                // The limit that ended a turn is said, with when it resets.
+                let record = r#"{"type":"assistant","isApiErrorMessage":true,"error":"rate_limit","timestamp":"t","message":{"content":[{"type":"text","text":"You've hit your limit"}]}}"#;
+                std::fs::write(&transcript, record).expect("transcript");
+                hook("UserPromptSubmit", "{}");
+                this.read_statuses(window, cx);
+                let input = serde_json::json!({
+                    "error": "rate_limit",
+                    "transcript_path": transcript,
+                    "last_assistant_message": "You've hit your limit",
+                });
+                hook("StopFailure", &input.to_string());
+                this.read_statuses(window, cx);
+            });
+        });
+        let told = told(&said, 2);
+        assert!(
+            told[0].ends_with(" - Claude stopped|Claude stopped."),
+            "{told:?}"
+        );
+        assert!(
+            told[1].ends_with(" - Claude failed|Claude hit its usage limit."),
+            "{told:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn each_kind_has_its_switch() {
         let mut of = NotificationsConfig::default();
-        assert_eq!(wants_the_user(Status::Done, &of), Some("finished"));
-        assert_eq!(wants_the_user(Status::Failed, &of), Some("failed"));
-        assert_eq!(wants_the_user(Status::Working, &of), None);
+        assert_eq!(wants_the_user(Status::Done, None, &of), Some("finished"));
+        assert_eq!(wants_the_user(Status::Failed, None, &of), Some("failed"));
+        assert_eq!(wants_the_user(Status::Working, None, &of), None);
+        // A turn that did not finish is not told as finished.
+        let failed = Some(Outcome::Failure { rate_limit: false });
+        assert_eq!(wants_the_user(Status::Done, failed, &of), Some("failed"));
+        let cancelled = Some(Outcome::Cancellation);
+        assert_eq!(
+            wants_the_user(Status::Done, cancelled, &of),
+            Some("stopped")
+        );
         of.kinds.agent_task_complete = false;
-        assert_eq!(wants_the_user(Status::Done, &of), None);
-        assert_eq!(wants_the_user(Status::Waiting, &of), Some("needs input"));
+        assert_eq!(wants_the_user(Status::Done, cancelled, &of), None);
+        assert_eq!(wants_the_user(Status::Done, None, &of), None);
+        assert_eq!(
+            wants_the_user(Status::Waiting, None, &of),
+            Some("needs input")
+        );
         of.kinds.agent_needs_input = false;
-        assert_eq!(wants_the_user(Status::Waiting, &of), None);
+        assert_eq!(wants_the_user(Status::Waiting, None, &of), None);
     }
 
     #[test]

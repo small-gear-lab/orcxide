@@ -24,6 +24,11 @@ export const OrcxideStatus = async () => {
       // A subagent can ask the user too; only its turns are not those of the user.
       if (!told || (event.type.startsWith("session.") && children.has(properties.sessionID))) return;
       try {
+        // Said before the end itself, which keeps it.
+        if (event.type === "session.error") {
+          const ending = properties.error?.name === "MessageAbortedError" ? "cancelled" : "failed";
+          execFileSync(process.env.ORCXIDE_CLI, ["hook", "done", ending], { stdio: "ignore", timeout: 5000 });
+        }
         execFileSync(process.env.ORCXIDE_CLI, ["hook", "from", "__AGENT__", told], { stdio: "ignore", timeout: 5000 });
       } catch {
         // The agent goes on when orcxide cannot be told.

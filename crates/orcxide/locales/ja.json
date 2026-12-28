@@ -5066,5 +5066,7 @@
   "Task from {}": "タスク送信元: {}",
   "Message from {}": "メッセージ送信元: {}",
   "Update from {}": "更新送信元: {}",
-  "The agent has not read this message, and will not get it: {}": "エージェントはこのメッセージをまだ読んでおらず、今後も受け取りません: {}"
+  "The agent has not read this message, and will not get it: {}": "エージェントはこのメッセージをまだ読んでおらず、今後も受け取りません: {}",
+  "stopped": "停止",
+  "It resets at {}.": "{} にリセットされます。"
 }

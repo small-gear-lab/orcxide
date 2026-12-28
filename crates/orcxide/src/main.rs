@@ -51,6 +51,7 @@ mod marketplace;
 mod mcp;
 mod mcp_bridge;
 mod opencode;
+mod outcome;
 mod pages;
 mod pictures;
 mod plugins;

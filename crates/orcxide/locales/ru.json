@@ -5067,5 +5067,7 @@
   "Task from {}": "Задача от: {}",
   "Message from {}": "Сообщение от: {}",
   "Update from {}": "Обновление от: {}",
-  "The agent has not read this message, and will not get it: {}": "Агент не прочитал это сообщение и не получит его: {}"
+  "The agent has not read this message, and will not get it: {}": "Агент не прочитал это сообщение и не получит его: {}",
+  "stopped": "остановлено",
+  "It resets at {}.": "Сброс: {}."
 }

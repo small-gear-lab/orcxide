@@ -5067,5 +5067,7 @@
   "Task from {}": "Görev gönderen: {}",
   "Message from {}": "Mesaj gönderen: {}",
   "Update from {}": "Güncelleme gönderen: {}",
-  "The agent has not read this message, and will not get it: {}": "Aracı bu mesajı okumadı ve almayacak: {}"
+  "The agent has not read this message, and will not get it: {}": "Aracı bu mesajı okumadı ve almayacak: {}",
+  "stopped": "durduruldu",
+  "It resets at {}.": "Sıfırlanma zamanı: {}."
 }

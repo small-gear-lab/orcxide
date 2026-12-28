@@ -4569,3 +4569,13 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   first, as anything that loses something does here; there is no Edit.
 - **Not built:** rows for "Started", "Follow-up" and "Handed off" (the chat shows those as the commands the agent
   ran), and the sender's name in "Task from".
+
+## Notifications as Orca delivers them (ported from Orca)
+
+- A turn that did not finish is not told as finished: the title says "failed" for one that the agent ended with an
+  error (`StopFailure`) and "stopped" for one the user stopped, as Orca's titles do. How a turn ended is kept beside
+  the status of the terminal, so that the status itself, and what the list and the tray do with it, stay as they were.
+  Orca also reads Droid's transcript for this, which is not ported.
+- The body of a failed turn is what the agent said of the error. Where a usage limit ended the turn, it says so in the
+  words of Orca's chats, with when the limit resets. Orca also names the limit ("weekly", "session"), which the record
+  of the session does not tell here.

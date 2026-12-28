@@ -38,6 +38,15 @@ const REREAD: u32 = 5;
 /// Every this many seconds the SSH hosts are asked for their worktrees.
 const ASK_HOSTS: u32 = 60;
 
+/// The tab, the agent and the workspace that have something to say, what it came to and what it said last.
+type Call = (
+    Id,
+    String,
+    Option<PathBuf>,
+    (Status, Option<PathBuf>),
+    Option<Said>,
+);
+
 /// The place of a terminal that starts in the repository itself.
 fn in_repository(remote: &Remote) -> OnHost {
     OnHost {
@@ -718,18 +727,13 @@ impl Workbench {
                         .clone()
                         .or_else(|| typed.map(|id| presence::name_of(id).to_owned()))
                         .unwrap_or_else(|| tr("An agent").to_owned());
-                    calls.push((tab.id, agent, workspace.path.clone(), status, said));
+                    let told = spoke.clone().or_else(|| tab.status_file.clone());
+                    calls.push((tab.id, agent, workspace.path.clone(), (status, told), said));
                 }
             }
         }
         changed |= self.turns_moved(began, rested, ended, window, cx);
-        if !looking && !calls.is_empty() {
-            self.mark_tray();
-        }
-        for (tab, agent, path, status, said) in calls {
-            let came = (status, said.as_ref());
-            self.call_for(tab, &agent, path.as_deref(), came, window, cx);
-        }
+        self.call_all(looking, calls, window, cx);
         self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
         self.follow_chats(window, cx);
@@ -745,6 +749,18 @@ impl Workbench {
             cx.notify();
         }
         self.note_threads(cx);
+    }
+
+    /// Tell the user of what the agents came to: `told` is where each of them reports.
+    fn call_all(&mut self, looking: bool, calls: Vec<Call>, window: &Window, cx: &Context<Self>) {
+        if !looking && !calls.is_empty() {
+            self.mark_tray();
+        }
+        for (tab, agent, path, (status, told), said) in calls {
+            let ending = told.as_deref().and_then(crate::outcome::read);
+            let came = (status, ending, said.as_ref());
+            self.call_for(tab, &agent, path.as_deref(), came, window, cx);
+        }
     }
 
     /// Whether an agent of a workspace wanted the user, who has not looked since.
