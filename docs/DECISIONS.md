@@ -203,8 +203,7 @@ counts, no visual mode, no other commands after `:` than `:w`. A file is closed 
 
 As for the other forges, a token is read from the environment (`ORCXIDE_LINEAR_API_KEY`; `ORCXIDE_JIRA_URL`,
 `ORCXIDE_JIRA_EMAIL`, `ORCXIDE_JIRA_API_TOKEN`) and stored nowhere. Only the open issues assigned to the user are
-listed, 50 of each. The window lists them, moves them and makes a workspace; comments and titles are changed from
-the command line.
+listed, 50 of each. The window lists them, moves them, makes a workspace, and changes them on the page of an issue.
 
 ## The list of the issues of Jira
 
@@ -1741,15 +1740,26 @@ that is taken is refused; nothing is replaced. JSON with comments is not read.
 
 ## The page of an issue of Linear or Jira (#408)
 
-"Show" on a row of Linear or Jira opens the issue in place of the list, with Orca's words: title, status, priority,
-assignee, labels, description and comments, and "Copy URL", "Copy identifier", "Open on Linear" or "Jira" and
-"Start workspace". As in Orca a change is sent when it is chosen, without a question; the title, and in Jira the
-labels, are sent with Enter. Linear's texts are shown as Markdown, without fetching pictures; what is read of a Jira
-document is its words, line by line, and a comment is sent to Jira as paragraphs. The list of the two trackers is also
-shown when no workspace of a repository is chosen. These are tested against stand-ins only.
+"Show" on a row of Linear or Jira opens the issue in place of the list: what it says at the left, what it is at the
+right, with Orca's words. These are tested against stand-ins only.
 
-Missing: Orca's editing of the description, estimate, due date, project, sub-issues, relations, attachments, activity
-and "Copy prompt".
+- **Linear**, as Orca's page of an issue: the title and the description are edited (kept when the field is left, the
+  title also with Enter and the description with Ctrl+Enter; Escape gives the typing up); status, priority, assignee,
+  labels, the points (1, 2, 3, 5, 8 or a number) and the project (searched by name) are chosen; the due day is shown,
+  "Overdue" when it has passed for an open issue; the sub-issues are listed, opened and added; comments are written;
+  "Workspace" names the workspace the issue is linked to, which "Open workspace" goes to; "Copy URL", "Copy
+  identifier", "Copy suggested branch name" and "Copy prompt" (Orca's snapshot of the issue, marked as untrusted).
+- **Jira**, as Orca's: title and labels with "Save" or Enter, status, priority, the assignee (searched by name, with
+  "Assign to me"), the description and comments, "Open in Jira", "Copy URL", "Copy key", the branch name and the
+  prompt. Labels are sent as what was put on and taken off, so those that others added meanwhile stay.
+- As in Orca a change is sent when it is chosen, without a question. **Unlike Orca**, the description is read again
+  before it is written: where someone else changed it since the typing began, and where it would be emptied, it is
+  asked first, with the first lines of what would be lost. Orca writes over it.
+- Orca's page has no relations, attachments or history of changes (its "Activity" is the comments), and changes neither
+  the due day nor, in Jira, the description; so neither does this. `orcxide linear` has some of those for agents.
+- The description is Markdown that is typed as it is, not Orca's editor that shows it formatted while typing. A comment
+  is sent to Jira as paragraphs, and what is read of a Jira document is its words, line by line.
+- The list of the two trackers is also shown when no workspace of a repository is chosen.
 
 ## Creating an issue of Linear or Jira (#408)
 

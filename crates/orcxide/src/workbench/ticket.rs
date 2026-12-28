@@ -1,25 +1,22 @@
-//! One issue of Linear or Jira in place of the list: its title, its properties, its text and its comments.
+//! One issue of Linear or Jira in place of the list: what is typed there, and what is sent.
 //!
-//! The layout and the words follow Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
-//! `src/renderer/src/components/task-page/linear/issue-workspace/` and
+//! The behaviour and the words follow Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
+//! `src/renderer/src/components/task-page/linear/issue-workspace/`,
+//! `src/renderer/src/components/task-page/linear/item-drawer/` and
 //! `src/renderer/src/components/task-page/jira/issue-workspace/`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 
 use super::Workbench;
-use super::dialog::button;
-use super::review::{day, untrusted};
+use super::confirm::{Choice as Answer, Confirmation, Line};
 use super::write::Field;
-use crate::github::tickets::{self, Choice, Detail, Edit, Remark};
-use crate::github::trackers::{Ticket, Tracker};
+use crate::github::tickets::{self, Detail, Done, Edit};
+use crate::github::trackers::Tracker;
 use crate::i18n::{tr, trf};
+
+mod view;
 
 /// The issue that is shown.
 pub(super) struct Shown {
@@ -31,22 +28,44 @@ pub(super) struct Shown {
     sending: bool,
     /// Tells the last question about it from those before.
     ticket: u64,
+    /// The description of Linear is being typed in.
+    pub(super) describing: bool,
+    /// What of the page is open to be filled in.
+    open: Option<Panel>,
+    /// What is wrong with the points that were typed.
+    estimate_problem: Option<SharedString>,
 }
 
-const fn called(tracker: Tracker) -> &'static str {
-    match tracker {
-        Tracker::Linear => "Linear",
-        Tracker::Jira => "Jira",
-    }
+/// A part of the page that is opened to fill it in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Estimate,
+    SubIssue,
 }
 
 /// The labels of a line in which commas part them.
 fn labels_of(text: &str) -> Vec<String> {
-    text.split(',')
-        .map(str::trim)
-        .filter(|label| !label.is_empty())
-        .map(str::to_owned)
-        .collect()
+    let mut labels: Vec<String> = Vec::new();
+    for label in text.split(',').map(str::trim) {
+        if !label.is_empty() && !labels.iter().any(|known| known == label) {
+            labels.push(label.to_owned());
+        }
+    }
+    labels
+}
+
+/// What has to be put on and taken off to make `before` of a line into `after`.
+fn label_changes(before: &[String], after: &[String]) -> Edit {
+    let without = |of: &[String], these: &[String]| {
+        of.iter()
+            .filter(|label| !these.contains(label))
+            .cloned()
+            .collect()
+    };
+    Edit::Labels {
+        add: without(after, before),
+        remove: without(before, after),
+    }
 }
 
 impl Workbench {
@@ -62,6 +81,7 @@ impl Workbench {
         self.review.said = None;
         self.review.form = None;
         self.review.open = None;
+        self.review.finder = None;
         self.review.ticket = Some(Shown {
             tracker,
             key,
@@ -69,40 +89,89 @@ impl Workbench {
             problem: None,
             sending: false,
             ticket: 0,
+            describing: false,
+            open: None,
+            estimate_problem: None,
         });
         self.read_ticket(window, cx);
     }
 
-    /// The fields of the page of `key`; what was typed in them stays.
+    /// The fields of the page of `key`. What was typed and not sent stays; the rest is filled anew.
     fn ticket_fields(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
         for field in [
             Field::TicketTitle(key.to_owned()),
             Field::TicketLabels(key.to_owned()),
+            Field::TicketDescription(key.to_owned()),
+        ] {
+            let typed = self.typed_in(&field, cx);
+            if self.review.filled.get(&field) == Some(&typed) {
+                self.review.filled.remove(&field);
+                self.review.lines.remove(&field);
+                self.review.texts.remove(&field);
+            }
+        }
+        for field in [
+            Field::TicketTitle(key.to_owned()),
+            Field::TicketLabels(key.to_owned()),
+            Field::TicketEstimate(key.to_owned()),
+            Field::TicketSubIssue(key.to_owned()),
         ] {
             if self.review.lines.contains_key(&field) {
                 continue;
             }
-            let input = cx.new(|cx| InputState::new(window, cx));
-            let title = matches!(field, Field::TicketTitle(_));
-            cx.subscribe_in(&input, window, move |this, _, event, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    if title {
-                        this.save_title(window, cx);
-                    } else {
-                        this.save_labels(window, cx);
+            let placeholder = match field {
+                Field::TicketLabels(_) => tr("backend, bug"),
+                Field::TicketEstimate(_) => tr("Custom estimate"),
+                Field::TicketSubIssue(_) => tr("Sub-issue title"),
+                _ => "",
+            };
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+            let of = field.clone();
+            cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+                let enter = matches!(event, InputEvent::PressEnter { .. });
+                match of {
+                    Field::TicketTitle(_) => {
+                        // Linear keeps a title when the field is left, Jira when it is asked to.
+                        let linear = (this.review.ticket.as_ref())
+                            .is_some_and(|shown| shown.tracker == Tracker::Linear);
+                        // A field of a page that is gone does not speak.
+                        let current = this.review.lines.get(&of) == Some(input);
+                        if current && (enter || linear && matches!(event, InputEvent::Blur)) {
+                            this.save_title(window, cx);
+                        }
                     }
+                    Field::TicketLabels(_) if enter => this.save_labels(window, cx),
+                    Field::TicketEstimate(_) if enter => this.save_estimate(window, cx),
+                    Field::TicketSubIssue(_) if enter => this.create_sub_issue(window, cx),
+                    _ => {}
                 }
             })
             .detach();
             self.review.lines.insert(field, input);
         }
         let comment = Field::TicketComment(key.to_owned());
-        self.review.texts.entry(comment).or_insert_with(|| {
-            cx.new(|cx| {
+        self.review
+            .texts
+            .entry(comment)
+            .or_insert_with(|| cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 8)));
+        let description = Field::TicketDescription(key.to_owned());
+        self.review.texts.entry(description).or_insert_with(|| {
+            let input = cx.new(|cx| {
                 TextareaState::new(window, cx)
-                    .auto_grow(2, 8)
-                    .placeholder(tr("Leave a comment..."))
+                    .auto_grow(4, 24)
+                    .placeholder(tr("No description provided."))
+            });
+            cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
+                InputEvent::Blur
+                | InputEvent::PressEnter {
+                    secondary: true, ..
+                } => {
+                    this.save_description(window, cx);
+                }
+                _ => {}
             })
+            .detach();
+            input
         });
     }
 
@@ -145,31 +214,30 @@ impl Workbench {
                 return cx.notify();
             }
         };
-        let before = shown.detail.take();
         let filled = [
-            (
-                Field::TicketTitle(shown.key.clone()),
-                before.as_ref().map(|d| d.title.clone()),
-                detail.title.clone(),
-            ),
+            (Field::TicketTitle(shown.key.clone()), detail.title.clone()),
             (
                 Field::TicketLabels(shown.key.clone()),
-                before.as_ref().map(|d| d.labels.join(", ")),
                 detail.labels.join(", "),
             ),
         ];
         shown.detail = Some(detail);
         shown.problem = None;
-        for (field, before, now) in filled {
-            if let Some(input) = self.review.lines.get(&field) {
-                // What is being typed stays.
-                let value = input.read(cx).value();
-                if value.is_empty() || before.is_some_and(|before| value == before) {
-                    input.update(cx, |input, cx| input.set_value(now, window, cx));
-                }
+        for (field, now) in filled {
+            let value = self.typed_in(&field, cx);
+            // What is being typed stays.
+            if (value.is_empty() || self.review.filled.get(&field) == Some(&value))
+                && let Some(input) = self.review.lines.get(&field)
+            {
+                input.update(cx, |input, cx| input.set_value(now.clone(), window, cx));
+                self.review.filled.insert(field, now);
             }
         }
         cx.notify();
+    }
+
+    fn typed_in(&self, field: &Field, cx: &App) -> String {
+        self.written(field, cx)
     }
 
     /// Send a change of the issue that is shown, and read it again.
@@ -201,9 +269,16 @@ impl Workbench {
                     shown.sending = false;
                 }
                 match done {
-                    Ok(()) => {
-                        this.ticket_changed(&key, &edit, window, cx);
-                        this.read_ticket(window, cx);
+                    Ok(Done::Changed(theirs)) => {
+                        if let Edit::Description { text, .. } = edit {
+                            this.ask_write_over(key, text, theirs, window, cx);
+                        }
+                    }
+                    Ok(done) => {
+                        this.ticket_changed(&key, &edit, &done, window, cx);
+                        if this.review.ticket.as_ref().is_some_and(|s| s.key == key) {
+                            this.read_ticket(window, cx);
+                        }
                     }
                     Err(error) => {
                         this.review.said = Some(trf("Not done: {}", &[&error]).into());
@@ -215,38 +290,90 @@ impl Workbench {
         .detach();
     }
 
-    /// Forget a comment that was sent, and ask the list how things are now.
+    /// Forget what was sent, say what came of it, and ask the list how things are now.
     fn ticket_changed(
         &mut self,
         key: &str,
         edit: &Edit,
+        done: &Done,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Edit::Comment(sent) = edit
-            && let Some(input) = self.review.texts.get(&Field::TicketComment(key.to_owned()))
-            // What was typed since then stays.
-            && input.read(cx).value() == sent.as_str()
-        {
-            input.update(cx, |input, cx| input.set_value("", window, cx));
+        match edit {
+            Edit::Comment(sent) => {
+                if let Some(input) = self.review.texts.get(&Field::TicketComment(key.to_owned()))
+                    // What was typed since then stays.
+                    && input.read(cx).value() == sent.as_str()
+                {
+                    input.update(cx, |input, cx| input.set_value("", window, cx));
+                }
+            }
+            Edit::Title(title) => {
+                let field = Field::TicketTitle(key.to_owned());
+                self.review.filled.insert(field, title.clone());
+            }
+            Edit::Description { text, .. } => {
+                let field = Field::TicketDescription(key.to_owned());
+                self.review.filled.insert(field.clone(), text.clone());
+                let typed = self.written(&field, cx);
+                if let Some(shown) = self.review.ticket.as_mut().filter(|s| s.key == key)
+                    && typed.trim_end() == text
+                {
+                    shown.describing = false;
+                }
+            }
+            Edit::Project(_) => self.review.said = Some(tr("Project updated").into()),
+            Edit::SubIssue { title, .. } => {
+                let field = Field::TicketSubIssue(key.to_owned());
+                if self.written(&field, cx).trim() == title
+                    && let Some(input) = self.review.lines.get(&field)
+                {
+                    input.update(cx, |input, cx| input.set_value("", window, cx));
+                }
+                if let Some(shown) = self.review.ticket.as_mut().filter(|s| s.key == key) {
+                    shown.open = None;
+                }
+            }
+            _ => {}
+        }
+        if let Done::Created(made) = done {
+            self.review.said = Some(trf("Created {}", &[made]).into());
         }
         self.ask_trackers(window, cx);
-    }
-
-    fn typed_line(&self, field: &Field, cx: &App) -> String {
-        let input = self.review.lines.get(field);
-        input.map_or_else(String::new, |input| input.read(cx).value().to_string())
+        cx.notify();
     }
 
     fn save_title(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(shown) = &self.review.ticket else {
             return;
         };
-        let typed = self.typed_line(&Field::TicketTitle(shown.key.clone()), cx);
-        let typed = typed.trim().to_owned();
-        let changed = shown.detail.as_ref().is_some_and(|d| d.title != typed);
-        if changed && !typed.is_empty() {
-            self.edit_ticket(Edit::Title(typed), window, cx);
+        let field = Field::TicketTitle(shown.key.clone());
+        let written = self.written(&field, cx);
+        let typed = written.trim().to_owned();
+        let Some(detail) = &shown.detail else {
+            return;
+        };
+        // A title with spaces around it is not written anew for that.
+        if detail.title == typed || self.review.filled.get(&field) == Some(&written) {
+            return;
+        }
+        if typed.is_empty() {
+            self.review.said = Some(tr("Title is required").into());
+            return cx.notify();
+        }
+        self.edit_ticket(Edit::Title(typed), window, cx);
+    }
+
+    /// Put the title back as it was.
+    pub(super) fn drop_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shown) = &self.review.ticket else {
+            return;
+        };
+        let field = Field::TicketTitle(shown.key.clone());
+        if let (Some(detail), Some(input)) = (&shown.detail, self.review.lines.get(&field)) {
+            let title = detail.title.clone();
+            input.update(cx, |input, cx| input.set_value(title.clone(), window, cx));
+            self.review.filled.insert(field, title);
         }
     }
 
@@ -254,19 +381,222 @@ impl Workbench {
         let Some(shown) = &self.review.ticket else {
             return;
         };
-        let labels = labels_of(&self.typed_line(&Field::TicketLabels(shown.key.clone()), cx));
-        if shown.detail.as_ref().is_some_and(|d| d.labels != labels) {
-            self.edit_ticket(Edit::Labels(labels), window, cx);
+        let field = Field::TicketLabels(shown.key.clone());
+        let written = self.written(&field, cx);
+        // Against what the field was filled with: what others added since then stays.
+        let before = labels_of(self.review.filled.get(&field).map_or("", String::as_str));
+        let after = labels_of(&written);
+        let edit = label_changes(&before, &after);
+        if matches!(&edit, Edit::Labels { add, remove } if add.is_empty() && remove.is_empty()) {
+            return;
         }
+        self.review.filled.insert(field, written);
+        self.edit_ticket(edit, window, cx);
+    }
+
+    /// Open the description to type in it.
+    pub(super) fn describe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        let Some(detail) = &shown.detail else {
+            return;
+        };
+        let field = Field::TicketDescription(shown.key.clone());
+        let now = detail.description.clone();
+        shown.describing = true;
+        let typed = self.written(&field, cx);
+        let Some(input) = self.review.texts.get(&field).cloned() else {
+            return;
+        };
+        // A draft that was not sent stays.
+        if typed.is_empty() || self.review.filled.get(&field) == Some(&typed) {
+            input.update(cx, |input, cx| input.set_value(now.clone(), window, cx));
+            self.review.filled.insert(field, now);
+        }
+        input.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Give the typing up.
+    pub(super) fn drop_description(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        shown.describing = false;
+        let field = Field::TicketDescription(shown.key.clone());
+        if let Some(input) = self.review.texts.get(&field) {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        self.review.filled.remove(&field);
+        self.focus_active(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn save_description(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A question about it is on the screen already.
+        if self.confirmation.is_some() {
+            return;
+        }
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        if !shown.describing {
+            return;
+        }
+        let field = Field::TicketDescription(shown.key.clone());
+        let key = shown.key.clone();
+        let text = self.written(&field, cx).trim_end().to_owned();
+        let was = self.review.filled.get(&field).cloned().unwrap_or_default();
+        if text == was.trim_end() {
+            if let Some(shown) = &mut self.review.ticket {
+                shown.describing = false;
+            }
+            return cx.notify();
+        }
+        if !text.trim().is_empty() {
+            return self.edit_ticket(Edit::Description { text, was }, window, cx);
+        }
+        let mut lines = vec![Line::Warning(tr("This text is lost:").to_owned())];
+        lines.extend(beginning(&was));
+        let remove = Answer::new(
+            "description-remove",
+            "Remove",
+            true,
+            move |this, window, cx| {
+                let edit = Edit::Description {
+                    text: String::new(),
+                    was: was.clone(),
+                };
+                this.edit_ticket(edit, window, cx);
+            },
+        );
+        let title = trf("Remove the description of {}?", &[&key]);
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// Someone changed the description while it was typed in: ask before theirs is written over.
+    fn ask_write_over(
+        &mut self,
+        key: String,
+        text: String,
+        theirs: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut lines = vec![Line::Warning(
+            tr("It was changed in Linear while you wrote. This text of theirs is lost:").to_owned(),
+        )];
+        lines.extend(beginning(&theirs));
+        let title = trf("Write over the description of {}?", &[&key]);
+        let over = Answer::new(
+            "description-over",
+            "Write over it",
+            true,
+            move |this, window, cx| {
+                // Only the issue that was asked about.
+                if this.review.ticket.as_ref().is_some_and(|s| s.key == key) {
+                    let edit = Edit::Description {
+                        text: text.clone(),
+                        was: theirs.clone(),
+                    };
+                    this.edit_ticket(edit, window, cx);
+                }
+            },
+        );
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![over], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    fn save_estimate(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        let field = Field::TicketEstimate(shown.key.clone());
+        let typed = self.written(&field, cx);
+        let points = match typed.trim() {
+            "" => None,
+            typed => {
+                let Ok(points) = typed.parse::<u32>() else {
+                    if let Some(shown) = &mut self.review.ticket {
+                        shown.estimate_problem =
+                            Some(tr("Estimate must be a non-negative integer").into());
+                    }
+                    return cx.notify();
+                };
+                Some(points)
+            }
+        };
+        self.set_estimate(points, window, cx);
+    }
+
+    fn set_estimate(&mut self, points: Option<u32>, window: &Window, cx: &mut Context<Self>) {
+        if let Some(shown) = &mut self.review.ticket {
+            shown.open = None;
+            shown.estimate_problem = None;
+        }
+        self.edit_ticket(Edit::Estimate(points), window, cx);
+    }
+
+    fn choose_estimate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        shown.open = (shown.open != Some(Panel::Estimate)).then_some(Panel::Estimate);
+        shown.estimate_problem = None;
+        let field = Field::TicketEstimate(shown.key.clone());
+        let points = shown.detail.as_ref().and_then(|d| d.estimate);
+        if let Some(input) = self.review.lines.get(&field) {
+            let now = points.map_or_default(|p| p.to_string());
+            input.update(cx, |input, cx| {
+                input.set_value(now, window, cx);
+                input.focus(window, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    fn write_sub_issue(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(shown) = &mut self.review.ticket else {
+            return;
+        };
+        shown.open = (shown.open != Some(Panel::SubIssue)).then_some(Panel::SubIssue);
+        let field = Field::TicketSubIssue(shown.key.clone());
+        if let Some(input) = self.review.lines.get(&field) {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
+        cx.notify();
+    }
+
+    pub(super) fn create_sub_issue(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(shown) = &self.review.ticket else {
+            return;
+        };
+        let Some(detail) = &shown.detail else {
+            return;
+        };
+        let title = self.written(&Field::TicketSubIssue(shown.key.clone()), cx);
+        let title = title.trim().to_owned();
+        if title.is_empty() {
+            self.review.said = Some(tr("Title is required").into());
+            return cx.notify();
+        }
+        let edit = Edit::SubIssue {
+            title,
+            team: detail.team_id.clone(),
+            project: Some(detail.project_id.clone()).filter(|id| !id.is_empty()),
+        };
+        self.edit_ticket(edit, window, cx);
     }
 
     pub(super) fn send_ticket_comment(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(shown) = &self.review.ticket else {
             return;
         };
-        let field = Field::TicketComment(shown.key.clone());
-        let body = self.review.texts.get(&field).map(|i| i.read(cx).value());
-        let body = body.map_or_default(|body| body.to_string());
+        let body = self.written(&Field::TicketComment(shown.key.clone()), cx);
         if body.trim().is_empty() {
             self.review.said = Some(tr("Write a comment first").into());
             return cx.notify();
@@ -274,346 +604,62 @@ impl Workbench {
         self.edit_ticket(Edit::Comment(body), window, cx);
     }
 
-    /// A property as a button whose menu has the other values.
-    fn property(
-        id: &'static str,
-        name: &'static str,
-        now: &str,
-        choices: Vec<(String, bool, Edit)>,
-        cx: &Context<Self>,
-    ) -> Div {
-        let workbench = cx.weak_entity();
-        let chooser = Button::new(id)
-            .debug_selector(move || id.to_owned())
-            .label(now.to_owned())
-            .xsmall()
-            .dropdown_menu(move |menu, _, _| {
-                let menu = menu.scrollable(true).max_h(px(320.));
-                choices.iter().fold(menu, |menu, (label, checked, edit)| {
-                    let (workbench, edit) = (workbench.clone(), edit.clone());
-                    let item = PopupMenuItem::new(label.clone()).checked(*checked);
-                    menu.item(item.on_click(move |_, window, cx| {
-                        let _ = workbench.update(cx, |this, cx| {
-                            this.edit_ticket(edit.clone(), window, cx);
-                        });
-                    }))
-                })
-            });
-        div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .child(div().text_color(cx.theme().muted_foreground).child(name))
-            .child(chooser)
-    }
-
-    fn properties(detail: &Detail, cx: &Context<Self>) -> Div {
-        let options = |all: &[Choice], now: &str, to: &dyn Fn(&Choice) -> Edit| {
-            all.iter()
-                .map(|one| (one.name.clone(), one.name == now, to(one)))
-                .collect::<Vec<_>>()
-        };
-        let states = options(&detail.states, &detail.state, &|state| {
-            Edit::State(state.name.clone())
-        });
-        let mut priorities = options(&detail.priorities, &detail.priority, &|priority| {
-            Edit::Priority(Some(priority.id.clone()))
-        });
-        let mut people = options(&detail.people, &detail.assignee, &|person| {
-            Edit::Assignee(Some(person.id.clone()))
-        });
-        people.insert(
-            0,
-            (
-                tr("Unassigned").to_owned(),
-                detail.assignee.is_empty(),
-                Edit::Assignee(None),
-            ),
-        );
-        // Linear has "no priority" among its own.
-        if detail.tracker == Tracker::Jira {
-            priorities.insert(
-                0,
-                (
-                    tr("No priority").to_owned(),
-                    detail.priority.is_empty(),
-                    Edit::Priority(None),
-                ),
-            );
-        }
-        let or = |value: &str, absent: &'static str| {
-            if value.is_empty() {
-                tr(absent).to_owned()
-            } else {
-                value.to_owned()
-            }
-        };
-        div()
-            .flex()
-            .flex_none()
-            .flex_wrap()
-            .gap_3()
-            .items_center()
-            .child(Self::property(
-                "ticket-status",
-                tr("Status"),
-                &or(&detail.state, "Status"),
-                states,
-                cx,
-            ))
-            .child(Self::property(
-                "ticket-priority",
-                tr("Priority"),
-                &or(&detail.priority, "No priority"),
-                priorities,
-                cx,
-            ))
-            .child(Self::property(
-                "ticket-assignee",
-                tr("Assignee"),
-                &or(&detail.assignee, "Unassigned"),
-                people,
-                cx,
-            ))
-            .children((!detail.project.is_empty()).then(|| {
-                div().text_color(cx.theme().muted_foreground).child(format!(
-                    "{} · {}",
-                    tr("Project"),
-                    detail.project
-                ))
-            }))
-            .children((detail.tracker == Tracker::Linear).then(|| Self::team_labels(detail, cx)))
-    }
-
-    /// The labels of an issue of Linear, each of the team's to be put on or taken off.
-    fn team_labels(detail: &Detail, cx: &Context<Self>) -> Div {
-        let on: Vec<String> = detail
-            .team_labels
-            .iter()
-            .filter(|label| detail.labels.contains(&label.name))
-            .map(|label| label.id.clone())
-            .collect();
-        let choices = detail
-            .team_labels
-            .iter()
-            .map(|label| {
-                let checked = on.contains(&label.id);
-                let mut then = on.clone();
-                if checked {
-                    then.retain(|id| *id != label.id);
-                } else {
-                    then.push(label.id.clone());
-                }
-                (label.name.clone(), checked, Edit::Labels(then))
-            })
-            .collect();
-        let now = if detail.labels.is_empty() {
-            tr("Labels").to_owned()
-        } else {
-            detail.labels.join(", ")
-        };
-        Self::property("ticket-labels", tr("Labels"), &now, choices, cx)
-    }
-
+    /// Leave the page. As in Orca, what was typed in the title and description of Linear is sent.
     fn close_ticket(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let linear = (self.review.ticket.as_ref()).is_some_and(|s| s.tracker == Tracker::Linear);
+        if linear {
+            let describing = self.review.ticket.as_ref().is_some_and(|s| s.describing);
+            if describing {
+                self.save_description(window, cx);
+            } else {
+                self.save_title(window, cx);
+            }
+            // It asks first; the page stays until that is answered.
+            if self.confirmation.is_some() {
+                return;
+            }
+        }
         self.review.ticket = None;
+        self.review.finder = None;
         self.review.said = None;
         self.focus_active(window, cx);
     }
+}
 
-    fn ticket_heading(shown: &Shown, cx: &Context<Self>) -> Div {
-        let tracker = called(shown.tracker);
-        let heading = div()
-            .flex()
-            .flex_none()
-            .flex_wrap()
-            .items_center()
-            .gap_2()
-            .child(
-                button("ticket-back", tr("Back"), false, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.close_ticket(window, cx))),
-            )
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(format!("{tracker} · {}", shown.key)),
-            )
-            .child(div().flex_1())
-            .child(
-                button("ticket-reload", tr("Reload"), false, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.read_ticket(window, cx))),
-            );
-        let Some(detail) = &shown.detail else {
-            return heading;
-        };
-        let copy = |id: &'static str, label: &'static str, text: String| {
-            button(id, label, false, cx).on_click(cx.listener(move |this, _, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                this.review.said = Some(tr("Copied").into());
-                cx.notify();
-            }))
-        };
-        let url = detail.url.clone();
-        let web = url.starts_with("https://") || url.starts_with("http://");
-        let wanted = Ticket {
-            tracker: shown.tracker,
-            key: detail.key.clone(),
-            title: detail.title.clone(),
-            url: url.clone(),
-            state: detail.state.clone(),
-            category: String::new(),
-            status: String::new(),
-        };
-        heading
-            .child(copy("ticket-copy-url", tr("Copy URL"), url.clone()))
-            .child(copy(
-                "ticket-copy-key",
-                tr("Copy identifier"),
-                detail.key.clone(),
-            ))
-            .children(web.then(|| {
-                button("ticket-browser", trf("Open on {}", &[tracker]), false, cx)
-                    .on_click(move |_, _, cx| cx.open_url(&url))
-            }))
-            .child(
-                button("ticket-workspace", tr("Start workspace"), true, cx).on_click(cx.listener(
-                    move |this, _, window, cx| this.work_on_ticket(wanted.clone(), window, cx),
-                )),
-            )
+/// The first lines of a text that would be lost.
+fn beginning(text: &str) -> Vec<Line> {
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let mut shown: Vec<Line> = lines
+        .iter()
+        .take(5)
+        .map(|line| Line::Item(line.chars().take(100).collect()))
+        .collect();
+    if lines.len() > 5 {
+        shown.push(Line::Item(trf(
+            "and {} more",
+            &[&(lines.len() - 5).to_string()],
+        )));
     }
+    shown
+}
 
-    fn remark(index: usize, remark: &Remark, markdown: bool, cx: &Context<Self>) -> Div {
-        let author = if remark.author.is_empty() {
-            tr("Unknown").to_owned()
-        } else {
-            remark.author.clone()
-        };
-        div()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .p_2()
-            .rounded_md()
-            .border_1()
-            .border_color(cx.theme().border)
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(format!("{author} · {}", day(&remark.when))),
-            )
-            .child(Self::said(("ticket-remark", index), &remark.body, markdown))
-    }
+#[cfg(test)]
+mod tests {
+    use super::{Edit, label_changes, labels_of};
 
-    /// Markdown as Linear has it; what is read of a Jira document is shown line by line.
-    fn said(id: impl Into<ElementId>, text: &str, markdown: bool) -> Div {
-        if markdown {
-            return div().child(untrusted(id, text));
-        }
-        div().children(text.lines().map(|line| {
-            div()
-                .min_h(rems(1.2))
-                .child(SharedString::from(line.to_owned()))
-        }))
-    }
-
-    pub(super) fn ticket_view(&self, shown: &Shown, cx: &Context<Self>) -> AnyElement {
-        let page = div()
-            .id("ticket")
-            .track_focus(&self.overlay_focus)
-            .size_full()
-            .flex()
-            .flex_col()
-            .p_4()
-            .gap_2()
-            .text_sm()
-            .child(Self::ticket_heading(shown, cx))
-            .children(
-                shown
-                    .problem
-                    .clone()
-                    .map(|said| div().flex_none().child(said)),
-            )
-            .children(
-                self.review
-                    .said
-                    .clone()
-                    .map(|said| div().flex_none().child(said)),
-            );
-        let Some(detail) = &shown.detail else {
-            return page.into_any_element();
-        };
-        page.children(
-            detail
-                .problems
-                .iter()
-                .map(|problem| div().text_color(cx.theme().danger).child(problem.clone())),
-        )
-        .child(self.ticket_body(shown, detail, cx))
-        .into_any_element()
-    }
-
-    fn ticket_body(&self, shown: &Shown, detail: &Detail, cx: &Context<Self>) -> Stateful<Div> {
-        let markdown = detail.tracker == Tracker::Linear;
-        let line = |field: Field| self.review.lines.get(&field).map(Input::new);
-        let muted = cx.theme().muted_foreground;
-        let description = if detail.description.trim().is_empty() {
-            div()
-                .text_color(muted)
-                .child(tr("No description provided."))
-        } else {
-            Self::said("ticket-description", &detail.description, markdown)
-        };
-        let comments = detail
-            .comments
-            .iter()
-            .enumerate()
-            .map(|(index, remark)| Self::remark(index, remark, markdown, cx));
-        let labels = (detail.tracker == Tracker::Jira).then(|| {
-            div()
-                .flex()
-                .flex_none()
-                .flex_col()
-                .gap_1()
-                .child(div().text_color(muted).child(tr("Labels")))
-                .children(line(Field::TicketLabels(shown.key.clone())))
-        });
-        let comment = Field::TicketComment(shown.key.clone());
-        div()
-            .id("ticket-body")
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .overflow_y_scroll()
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .flex_col()
-                    .gap_1()
-                    .child(div().text_color(muted).child(tr("Title")))
-                    .children(line(Field::TicketTitle(shown.key.clone()))),
-            )
-            .child(Self::properties(detail, cx))
-            .children(labels)
-            .child(div().flex_none().child(description))
-            .child(div().flex_none().text_color(muted).child(tr("Comments")))
-            .when(detail.comments.is_empty(), |body| {
-                body.child(
-                    div()
-                        .flex_none()
-                        .text_color(muted)
-                        .child(tr("No comments yet.")),
-                )
-            })
-            .children(comments)
-            .children(self.review.texts.get(&comment).map(Textarea::new))
-            .child(div().flex().flex_none().justify_end().child(
-                button("ticket-comment", tr("Comment"), true, cx).on_click(
-                    cx.listener(|this, _, window, cx| this.send_ticket_comment(window, cx)),
-                ),
-            ))
+    #[test]
+    fn only_what_was_typed_is_put_on_and_taken_off() {
+        let before = labels_of("a, b");
+        let after = labels_of("b, c, , c");
+        assert_eq!(
+            label_changes(&before, &after),
+            Edit::Labels {
+                add: vec!["c".to_owned()],
+                remove: vec!["a".to_owned()]
+            }
+        );
     }
 }

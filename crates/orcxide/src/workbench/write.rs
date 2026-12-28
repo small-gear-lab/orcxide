@@ -53,6 +53,9 @@ pub(super) enum Field {
     TicketTitle(String),
     TicketLabels(String),
     TicketComment(String),
+    TicketDescription(String),
+    TicketEstimate(String),
+    TicketSubIssue(String),
     /// Of a new issue of a tracker, by its name; a required field of Jira by its key.
     NewTicketTitle(&'static str),
     NewTicketBody(&'static str),
@@ -892,6 +895,9 @@ impl Workbench {
                 | Field::TicketTitle(_)
                 | Field::TicketLabels(_)
                 | Field::TicketComment(_)
+                | Field::TicketDescription(_)
+                | Field::TicketEstimate(_)
+                | Field::TicketSubIssue(_)
                 | Field::NewTicketTitle(_)
                 | Field::NewTicketBody(_)
                 | Field::NewTicketExtra(_)

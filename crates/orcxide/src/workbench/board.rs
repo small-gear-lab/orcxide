@@ -149,7 +149,7 @@ fn synced(keys: &[String], label: &str, env: &impl Fn(&str) -> Option<String>) -
             Ok(Some(state)) => {
                 let edit = Edit::State(state);
                 match tickets::edit(Tracker::Linear, key, &issue.id, &edit, env) {
-                    Ok(()) => updated += 1,
+                    Ok(_) => updated += 1,
                     Err(_) => failed.push(trf("Could not update Linear issue {}.", &[key])),
                 }
             }

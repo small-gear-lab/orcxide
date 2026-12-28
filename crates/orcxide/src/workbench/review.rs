@@ -27,7 +27,7 @@ use crate::github::trackers::Preset;
 use crate::github::viewed;
 use crate::i18n::{tr, trf};
 
-mod activity;
+pub(in crate::workbench) mod activity;
 mod duplicate;
 mod files;
 mod strip;
@@ -87,6 +87,10 @@ pub(super) struct Review {
     /// The fields that are written in, by what for. They keep their text until it is sent.
     pub(super) lines: HashMap<Field, Entity<InputState>>,
     pub(super) texts: HashMap<Field, Entity<TextareaState>>,
+    /// What a field of the page of an issue of a tracker was filled with, to tell what was typed there.
+    pub(super) filled: HashMap<Field, String>,
+    /// The list that is searched as it is typed.
+    pub(super) finder: Option<super::finder::Finder>,
     /// What was last said about writing to GitHub.
     pub(super) said: Option<SharedString>,
     pub(super) sending: bool,

@@ -125,7 +125,7 @@ pub(super) fn pieces(event: &Event, template: &str) -> Vec<Piece> {
 }
 
 /// How long ago `when` was.
-fn since(when: &str) -> String {
+pub(in crate::workbench) fn since(when: &str) -> String {
     let seconds = |at: Timestamp| u64::try_from(at.as_second()).unwrap_or_default();
     when.parse::<Timestamp>().map_or_else(
         |_| String::new(),

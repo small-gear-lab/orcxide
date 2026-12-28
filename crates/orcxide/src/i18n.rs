@@ -433,7 +433,9 @@ mod tests {
         // The hooks of the agents say what goes wrong on standard error only, and and their titles match what agents write.
         // What the bridge of a tool says, it says to the agent.
         // The commands of `acp/specs.rs` are typed as they are.
-        const ELSEWHERE: [&str; 15] = [
+        // What "Copy prompt" puts on the clipboard is for an agent, in Orca's English.
+        const ELSEWHERE: [&str; 16] = [
+            "ticket_text.rs",
             "specs.rs",
             "avatar_generation.rs",
             "google",

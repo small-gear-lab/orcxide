@@ -235,7 +235,7 @@ fn bad_request(error: &str) -> Option<&str> {
     Some(rest.trim_start_matches([':', ' ']))
 }
 
-fn encoded(text: &str) -> String {
+pub(super) fn encoded(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {

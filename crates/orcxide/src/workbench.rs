@@ -124,6 +124,7 @@ mod emoji_field;
 mod explorer;
 mod file_tabs;
 mod file_view;
+mod finder;
 mod first_work;
 pub mod floating;
 mod forwards;
