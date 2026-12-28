@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "Kayıtlı parolaları, notları ve hiç kaydetme siteleri de silinir.",
   "(no username)": "(kullanıcı adı yok)",
   "example.com": "example.com",
-  "autofill": "otomatik doldurma"
+  "autofill": "otomatik doldurma",
+  "Saved logins": "Kaydedilmiş girişler",
+  "Other logins on this site": "Bu sitedeki diğer girişler",
+  "Save password": "Parolayı kaydet",
+  "Update password": "Parolayı güncelle",
+  "Save password?": "Parola kaydedilsin mi?",
+  "Update password?": "Parola güncellensin mi?",
+  "Never for this site": "Bu site için asla"
 }

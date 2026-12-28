@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "Сохранённые пароли, заметки и сайты-исключения тоже будут удалены.",
   "(no username)": "(без имени пользователя)",
   "example.com": "example.com",
-  "autofill": "автозаполнение"
+  "autofill": "автозаполнение",
+  "Saved logins": "Сохранённые данные для входа",
+  "Other logins on this site": "Другие данные для входа на этом сайте",
+  "Save password": "Сохранить пароль",
+  "Update password": "Обновить пароль",
+  "Save password?": "Сохранить пароль?",
+  "Update password?": "Обновить пароль?",
+  "Never for this site": "Никогда для этого сайта"
 }

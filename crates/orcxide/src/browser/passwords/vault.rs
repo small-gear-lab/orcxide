@@ -463,6 +463,14 @@ impl Vaults {
         })
     }
 
+    pub fn mark_used(&self, profile: &str, id: &str) -> Result<(), Failure> {
+        self.with(profile, |state, _| {
+            let entry = state.index.entries.iter_mut().find(|entry| entry.id == id);
+            entry.ok_or(Failure::NotFound)?.last_used_at = Some(now());
+            Ok(((), true))
+        })
+    }
+
     pub fn remove(&self, profile: &str, id: &str) -> Result<(), Failure> {
         self.with(profile, |state, _| {
             let before = state.index.entries.len();
@@ -473,6 +481,18 @@ impl Vaults {
             state.passwords.remove(id);
             state.notes.remove(id);
             Ok(((), true))
+        })
+    }
+
+    pub fn add_never(&self, profile: &str, site: &str) -> Result<(), Failure> {
+        let origin = origin::origin(site).ok_or(Failure::InvalidOrigin)?;
+        self.with(profile, |state, _| {
+            let never = &mut state.index.never_origins;
+            let new = !never.contains(&origin);
+            if new {
+                never.push(origin);
+            }
+            Ok(((), new))
         })
     }
 
@@ -626,6 +646,20 @@ pub mod tests {
             vaults.add("default", "file:///x", "a", "b"),
             Err(Failure::InvalidOrigin)
         );
+    }
+
+    #[test]
+    fn a_site_is_never_asked_about_until_it_is_taken_off() {
+        let (vaults, _root) = vaults("vault-never");
+        vaults
+            .add_never("default", "https://example.org/x")
+            .expect("never");
+        let never = || vaults.list("default").expect("listed").1;
+        assert_eq!(never(), ["https://example.org"]);
+        vaults
+            .remove_never("default", "https://example.org")
+            .expect("removed");
+        assert_eq!(never(), [] as [String; 0]);
     }
 
     #[test]

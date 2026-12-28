@@ -25,6 +25,7 @@ mod downloads;
 mod find;
 pub(super) mod history;
 mod menu;
+mod passwords;
 mod route;
 mod scrollbars;
 
@@ -228,6 +229,8 @@ pub(super) struct Browser {
     menu_at: Point<Pixels>,
     /// The dialogs that are open, by their tab.
     dialogs: BTreeMap<String, Dialog>,
+    /// The list of saved logins under a field, and the offers to save one.
+    passwords: passwords::Page,
 }
 
 /// A number of pixels of a page as a length of the window.
@@ -311,6 +314,7 @@ struct Listening {
     open: Arc<AtomicUsize>,
     events: (async_channel::Sender<Event>, async_channel::Receiver<Event>),
     downloading: downloads::Listening,
+    passwords: passwords::Listening,
 }
 
 impl Default for Listening {
@@ -320,6 +324,7 @@ impl Default for Listening {
             open: Arc::default(),
             events: async_channel::unbounded(),
             downloading: downloads::Listening::default(),
+            passwords: passwords::Listening::default(),
         }
     }
 }
@@ -330,6 +335,7 @@ impl Listening {
         self.downloading.to(profile);
         page.wait_behind(self.open.clone());
         let tab = page.shown();
+        self.passwords.to(profile, &tab);
         let mut watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
         // A tab that holds a dialog already cannot be listened to: Reload is the way out of it.
         if !watchers.contains_key(&tab)
@@ -1068,6 +1074,7 @@ impl Workbench {
         self.browser.visits.history = history::kept();
         self.listen_for_dialogs(window, cx);
         self.listen_for_downloads(window, cx);
+        self.listen_for_passwords(window, cx);
         self.browser.fields = Some(Fields {
             address,
             typed,
@@ -1579,6 +1586,8 @@ impl Workbench {
                     ))
                     .children(self.browser.scrollbars())
                     .children(self.import_hint(cx))
+                    .children(self.password_dropdown(cx))
+                    .children(self.password_offer(cx))
                     .children(
                         self.browser
                             .grabbed
@@ -1710,6 +1719,10 @@ impl Workbench {
         let held = stroke.modifiers;
         // Escape closes the menu, and is not the page's then.
         if stroke.key == "escape" && self.close_page_menu(cx) {
+            return cx.stop_propagation();
+        }
+        // The keys of the list of saved logins are not the page's.
+        if self.key_in_logins(stroke, cx) {
             return cx.stop_propagation();
         }
         // Escape typed in the page closes the bar and still reaches the page.
@@ -2010,6 +2023,7 @@ impl Workbench {
             )
             .child(self.egress_indicator(cx))
             .child(Self::address_bar(fields, cx))
+            .children(self.password_chip(cx))
             .child(
                 button("browser-reload", tr("Reload"), false).on_click(
                     cx.listener(|this, _, window, cx| this.browse(Ask::Reload, window, cx)),

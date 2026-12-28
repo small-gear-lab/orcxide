@@ -7,8 +7,10 @@
 
 pub mod csv;
 pub mod key;
+pub mod login;
 pub mod origin;
 pub mod vault;
+pub mod watcher;
 
 use serde::{Deserialize, Serialize};
 

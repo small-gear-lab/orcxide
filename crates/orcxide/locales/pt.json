@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "As senhas salvas, as notas e os sites que nunca são salvos também são excluídos.",
   "(no username)": "(sem nome de usuário)",
   "example.com": "example.com",
-  "autofill": "preenchimento automático"
+  "autofill": "preenchimento automático",
+  "Saved logins": "Logins salvos",
+  "Other logins on this site": "Outros logins neste site",
+  "Save password": "Salvar senha",
+  "Update password": "Atualizar senha",
+  "Save password?": "Salvar senha?",
+  "Update password?": "Atualizar senha?",
+  "Never for this site": "Nunca para este site"
 }

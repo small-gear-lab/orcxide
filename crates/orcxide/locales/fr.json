@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "Ses mots de passe enregistrés, ses notes et ses sites à ne jamais enregistrer sont aussi supprimés.",
   "(no username)": "(sans nom d’utilisateur)",
   "example.com": "example.com",
-  "autofill": "remplissage automatique"
+  "autofill": "remplissage automatique",
+  "Saved logins": "Identifiants enregistrés",
+  "Other logins on this site": "Autres identifiants sur ce site",
+  "Save password": "Enregistrer",
+  "Update password": "Mettre à jour",
+  "Save password?": "Enregistrer le mot de passe ?",
+  "Update password?": "Mettre à jour le mot de passe ?",
+  "Never for this site": "Jamais pour ce site"
 }

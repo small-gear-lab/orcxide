@@ -4454,3 +4454,13 @@ what makes a workspace one of an SSH host.
 - Linux has no Touch ID: "Ask for Touch ID before filling" is shown off with Orca's reason, and passwords show and
   fill without a check, as Orca on Linux.
 - Orca says what came of an action in a toast; here it is a line of the section.
+- The half that runs in the page is Orca's preload, with its types taken off, in `browser/passwords/detector.js`. It is
+  put into an isolated world with a binding that only that world has, so that the page's scripts reach neither. The
+  origin of a report is asked of that world, never read from what was reported, and a fill is sent to the document that
+  asked (`uniqueContextId`), so that a page that was left in the meantime cannot get it.
+- Each tab that is looked at has a connection of its own for this, as for dialogs; none where the browser goes through
+  an SSH host, as Orca. A tab that only an agent opened and nobody looked at is not watched.
+- The list under a field and the offer to save are drawn by the window. A press on the list counts from 500 ms after it
+  is shown; Down goes into it, as in Orca.
+- What a page shows of a filled field can be read by a script that runs in the page, so also by
+  `orcxide browser eval`, as in Orca. The snapshot leaves the values of password fields out.

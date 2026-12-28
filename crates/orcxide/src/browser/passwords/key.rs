@@ -139,8 +139,18 @@ pub mod tests {
              store) cat > \"$here/kept\" ;;\n\
              *) exit 2 ;;\n\
              esac\n";
-        fs::write(&program, script).expect("script");
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("mode");
+        if !program.exists() {
+            fs::write(&program, script).expect("script");
+            fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).expect("mode");
+            // A test beside this one that started a program while the script was written holds it open until that
+            // program runs, and the script cannot be started until then.
+            while std::process::Command::new(&program)
+                .status()
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::ExecutableFileBusy)
+            {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
         Keyring { program }
     }
 }

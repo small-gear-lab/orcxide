@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "저장된 비밀번호, 메모, 저장 안 함 사이트도 삭제됩니다.",
   "(no username)": "(사용자 이름 없음)",
   "example.com": "example.com",
-  "autofill": "자동 완성"
+  "autofill": "자동 완성",
+  "Saved logins": "저장된 로그인 정보",
+  "Other logins on this site": "이 사이트의 다른 로그인 정보",
+  "Save password": "비밀번호 저장",
+  "Update password": "비밀번호 업데이트",
+  "Save password?": "비밀번호를 저장할까요?",
+  "Update password?": "비밀번호를 업데이트할까요?",
+  "Never for this site": "이 사이트에서는 저장 안 함"
 }

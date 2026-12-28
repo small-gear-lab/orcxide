@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use super::*;
 use crate::browser::passwords::Vaults;
+use crate::browser::passwords::login::{Capture, Form, FormKind, Outcome, Succeeded};
 use crate::browser::passwords::vault::tests::vaults;
+use crate::browser::passwords::watcher::{Event, Field, Rect, Role};
 use gpui_kit::Modifiers;
 
 fn click(cx: &mut VisualTestContext, selector: &'static str) {
@@ -161,4 +163,133 @@ fn a_keyring_that_does_not_answer_is_said_and_nothing_can_be_added(cx: &mut Test
     assert!(cx.debug_bounds("passwords-off").is_some());
     click(cx, "passwords-add");
     assert!(cx.debug_bounds("password-form").is_none());
+}
+
+fn login(username: &str, password: &str) -> Event {
+    Event::Login(Outcome::Succeeded(Box::new(Succeeded {
+        origin: "https://example.com".to_owned(),
+        capture: Capture {
+            form: Form {
+                signature: "f".to_owned(),
+                kind: FormKind::Login,
+                username_field_name: None,
+                password_field_name: None,
+                action: None,
+            },
+            username: Some(username.to_owned()),
+            password: Some(password.to_owned()),
+            new_password: None,
+        },
+        username: Some(username.to_owned()),
+    })))
+}
+
+fn field(role: Role) -> Event {
+    Event::Focused(Box::new(Field {
+        document: "d".to_owned(),
+        origin: "https://example.com".to_owned(),
+        token: "t".to_owned(),
+        role,
+        rect: Rect {
+            x: 0.,
+            y: 0.,
+            width: 100.,
+            height: 20.,
+        },
+        viewport_width: 800.,
+    }))
+}
+
+fn hear(cx: &mut VisualTestContext, view: &Entity<Workbench>, event: Event) {
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.hear_of_passwords(event, window, cx));
+    });
+    cx.run_until_parked();
+}
+
+fn answer(cx: &mut VisualTestContext, view: &Entity<Workbench>, save: Option<bool>) {
+    cx.update(|_, cx| view.update(cx, |this, cx| this.answer_password_offer(save, cx)));
+    cx.run_until_parked();
+}
+
+fn offered(cx: &VisualTestContext, view: &Entity<Workbench>) -> Option<(bool, String)> {
+    cx.read_entity(view, Workbench::password_offered)
+}
+
+#[gpui_kit::test]
+fn a_login_that_worked_is_offered_saved_updated_or_never_asked_again(cx: &mut TestAppContext) {
+    let (view, vaults, _root, cx) = page("passwords-offer", cx);
+    let password = |id: &str| vaults.password("default", id).expect("there");
+    hear(cx, &view, login("marta", "first"));
+    assert_eq!(offered(cx, &view), Some((false, "marta".to_owned())));
+    assert!(!vaults.has_vault("default"), "nothing is saved unasked");
+    answer(cx, &view, Some(true));
+    let id = vaults.list("default").expect("listed").0[0].id.clone();
+    assert_eq!(password(&id), "first");
+    // The same login is not asked about.
+    hear(cx, &view, login("marta", "first"));
+    assert_eq!(offered(cx, &view), None);
+    hear(cx, &view, login("marta", "second"));
+    assert_eq!(offered(cx, &view), Some((true, "marta".to_owned())));
+    answer(cx, &view, None);
+    assert_eq!(password(&id), "first", "Not now keeps what is saved");
+    hear(cx, &view, login("marta", "second"));
+    answer(cx, &view, Some(true));
+    assert_eq!(password(&id), "second");
+    // An offer goes by itself after five minutes, or when its login turns out to have failed.
+    hear(cx, &view, login("iida", "x"));
+    cx.executor().advance_clock(Duration::from_secs(301));
+    cx.run_until_parked();
+    assert_eq!(offered(cx, &view), None);
+    hear(cx, &view, login("iida", "x"));
+    hear(cx, &view, Event::Login(Outcome::Retracted));
+    assert_eq!(offered(cx, &view), None);
+    hear(cx, &view, login("iida", "x"));
+    answer(cx, &view, Some(false));
+    hear(cx, &view, login("iida", "x"));
+    assert_eq!(offered(cx, &view), None);
+    assert_eq!(
+        vaults.list("default").expect("listed").1,
+        ["https://example.com"]
+    );
+}
+
+#[gpui_kit::test]
+fn a_sign_in_field_lists_the_saved_logins_and_the_keys_go_into_the_list_by_down(
+    cx: &mut TestAppContext,
+) {
+    let (view, vaults, _root, cx) = page("passwords-picker", cx);
+    let listed =
+        |cx: &mut VisualTestContext| cx.read_entity(&view, |this, _| this.password_list_shown());
+    let key = |cx: &mut VisualTestContext, key: &'static str| {
+        cx.update(|_, cx| view.update(cx, |this, cx| this.key_for_passwords(key, cx)))
+    };
+    hear(cx, &view, field(Role::Password));
+    assert_eq!(listed(cx), None, "nothing is saved");
+    for name in ["a", "b"] {
+        vaults
+            .add("default", "https://example.com", name, "made-up")
+            .expect("saved");
+    }
+    vaults
+        .add("default", "https://other.test", "c", "made-up")
+        .expect("saved");
+    hear(cx, &view, field(Role::NewPassword));
+    assert_eq!(listed(cx), None, "a new password is not a saved one");
+    hear(cx, &view, field(Role::Username));
+    let (mut names, selected) = listed(cx).expect("shown");
+    names.sort();
+    assert_eq!(
+        (names, selected),
+        (vec!["a".to_owned(), "b".to_owned()], None)
+    );
+    // Enter is the page's until Down was pressed.
+    assert!(!key(cx, "enter"));
+    assert!(key(cx, "down"));
+    assert_eq!(listed(cx).expect("shown").1, Some(0));
+    assert!(!key(cx, "escape"));
+    assert_eq!(listed(cx), None);
+    hear(cx, &view, field(Role::Password));
+    hear(cx, &view, Event::Blurred("t".to_owned()));
+    assert_eq!(listed(cx), None);
 }

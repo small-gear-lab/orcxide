@@ -4990,5 +4990,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "已保存的密码、备注和永不保存的网站也会一并删除。",
   "(no username)": "（无用户名）",
   "example.com": "example.com",
-  "autofill": "自动填充"
+  "autofill": "自动填充",
+  "Saved logins": "已保存的登录信息",
+  "Other logins on this site": "此网站的其他登录信息",
+  "Save password": "保存密码",
+  "Update password": "更新密码",
+  "Save password?": "保存密码？",
+  "Update password?": "更新密码？",
+  "Never for this site": "永不保存此网站的密码"
 }

@@ -4989,5 +4989,12 @@
   "Its saved passwords, notes and never-save sites are deleted too.": "保存したパスワード、メモ、「保存しない」サイトも削除されます。",
   "(no username)": "（ユーザー名なし）",
   "example.com": "example.com",
-  "autofill": "自動入力"
+  "autofill": "自動入力",
+  "Saved logins": "保存済みのログイン情報",
+  "Other logins on this site": "このサイトの他のログイン情報",
+  "Save password": "パスワードを保存",
+  "Update password": "パスワードを更新",
+  "Save password?": "パスワードを保存しますか？",
+  "Update password?": "パスワードを更新しますか？",
+  "Never for this site": "このサイトでは保存しない"
 }
