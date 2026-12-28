@@ -5463,5 +5463,13 @@
   "Ellipse": "Elips",
   "Text": "Metin",
   "Eraser": "Silgi",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "Alt modül içinde stage'e ekle",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "Ana repo (Tümünü Stage Et dahil) alt modül içindeki dosya değişikliklerini stage'e ekleyemez",
+  "Loading submodule changes…": "Alt modül değişiklikleri yükleniyor…",
+  "No changes in submodule": "Alt modülde değişiklik yok",
+  "Failed to load submodule changes": "Alt modül değişiklikleri yüklenemedi",
+  "Changes inside {} that will be lost: {}": "{} içinde kaybolacak değişiklikler: {}",
+  "the submodule {} is not checked out": "{} alt modülü çekilmemiş",
+  "{} is not in a submodule": "{} bir alt modülde değil"
 }

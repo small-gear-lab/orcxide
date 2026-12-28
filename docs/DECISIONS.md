@@ -526,10 +526,26 @@ comparison of a branch.
 
 - The question is made from `git status`, and exactly what it names is thrown away; a file that appears afterwards
   stays. Cancel is chosen first, unlike in Orca.
-- Left as they are, and said so: conflicts, submodules and repositories inside the workspace. A restore that would
-  replace a directory or a file that is not named is refused.
+- Left as they are, and said so: conflicts, submodules whose changes a restore would not bring back (see
+  "Submodules in the source control list") and repositories inside the workspace. A restore that would replace a
+  directory or a file that is not named is refused.
 - Deleted files are not moved to the trash: they are deleted by `git clean` and `git rm`, as in Orca. Ignored files
   are not touched.
+
+## Submodules in the source control list (ported from Orca)
+
+- A submodule that changed is a row of the uncommitted changes that unfolds to what is changed inside it: from the
+  commit the workspace records to what is in the submodule. Under "Staged Changes" it is what the staged commit brings.
+- What is inside is only looked at, as in Orca: nothing there can be staged or discarded from the workspace. An
+  unstaged diff of a file inside can be edited.
+- One row for each path, compared with the working tree, as the workspace's own list is. Orca lists what is staged and
+  what is not inside a submodule as separate rows.
+- A submodule that is not checked out is said to be so. It is not read: git would answer for the workspace around it.
+- A submodule with only changes inside it has no "Stage": there is nothing git can take from outside. The row says
+  to stage inside the submodule.
+- "Discard" restores a submodule only when that brings something back: its directory was removed, or
+  `submodule.recurse` is set and its work tree differs. The question names the changes inside that are lost.
+- Not built: unfolding a submodule in the lists of commits and branches, and in the viewer of SSH hosts.
 
 ## The base, the branch and the first prompt of a new workspace (#280)
 

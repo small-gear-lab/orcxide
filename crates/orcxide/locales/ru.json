@@ -5716,5 +5716,13 @@
   "Ellipse": "Эллипс",
   "Text": "Текст",
   "Eraser": "Ластик",
-  "{} px": "{} пикс."
+  "{} px": "{} пикс.",
+  "Stage inside submodule": "Добавить в индекс внутри подмодуля",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "Родительский репозиторий (включая «Добавить всё в индекс») не может добавлять в индекс изменения файлов внутри подмодуля",
+  "Loading submodule changes…": "Загрузка изменений подмодуля…",
+  "No changes in submodule": "В подмодуле нет изменений",
+  "Failed to load submodule changes": "Не удалось загрузить изменения подмодуля",
+  "Changes inside {} that will be lost: {}": "Изменения внутри {}, которые будут потеряны: {}",
+  "the submodule {} is not checked out": "Подмодуль {} не извлечён",
+  "{} is not in a submodule": "{} не находится в подмодуле"
 }

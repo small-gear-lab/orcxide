@@ -5534,5 +5534,13 @@
   "Ellipse": "Ellipse",
   "Text": "Texte",
   "Eraser": "Gomme",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "Indexer dans le sous-module",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "Le dépôt parent (y compris « Tout indexer ») ne peut pas indexer les modifications de fichiers dans un sous-module",
+  "Loading submodule changes…": "Chargement des modifications du sous-module…",
+  "No changes in submodule": "Aucune modification dans le sous-module",
+  "Failed to load submodule changes": "Impossible de charger les modifications du sous-module",
+  "Changes inside {} that will be lost: {}": "Modifications dans {} qui seront perdues : {}",
+  "the submodule {} is not checked out": "Le sous-module {} n’est pas extrait",
+  "{} is not in a submodule": "{} n’est pas dans un sous-module"
 }

@@ -231,7 +231,7 @@ impl Workbench {
     pub(super) fn scope_menu(&self, cx: &Context<Self>) -> Div {
         let log = &self.diff.log;
         let name: SharedString = match (self.diff.scope, &log.picked) {
-            (Scope::Uncommitted, _) => tr("Uncommitted").into(),
+            (Scope::Uncommitted | Scope::Inside { .. }, _) => tr("Uncommitted").into(),
             (Scope::Branch | Scope::Upstream, _) => tr("All changes").into(),
             (Scope::Commit(_), picked) => {
                 picked.as_ref().map_or_default(|c| c.subject.clone().into())

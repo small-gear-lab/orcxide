@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::conflict::{Conflict, ConflictKind, Paused, paused};
 use crate::git::{self, Error};
+use crate::submodule::Submodule;
 use crate::sync::rebase_base;
 
 /// Where a workspace stands.
@@ -18,6 +19,7 @@ pub struct Source {
     /// Paths of which something is not staged, those that git does not know left out.
     pub unstaged: Vec<String>,
     pub conflicts: Vec<Conflict>,
+    pub submodules: Vec<Submodule>,
     /// The merge, rebase, cherry-pick or revert that stopped.
     pub paused: Option<Paused>,
     /// The local branches.
@@ -53,6 +55,10 @@ fn read(status: &str) -> Source {
                 }
                 if rest.get(1..2) != Some(".") {
                     source.unstaged.push(path.to_owned());
+                }
+                let mut words = rest.split(' ');
+                if let (Some(xy), Some(sub)) = (words.next(), words.next()) {
+                    source.submodules.extend(Submodule::of(path, xy, sub));
                 }
                 if kind == "2" {
                     records.next();

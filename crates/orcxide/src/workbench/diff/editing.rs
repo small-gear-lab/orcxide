@@ -96,7 +96,10 @@ impl Workbench {
     /// The file the diff shows, when its new side can be edited: that of one file of the working tree.
     fn editable_diff(&self) -> Option<PathBuf> {
         let review = &self.diff;
-        let working = !matches!(review.scope, Scope::Commit(_));
+        let working = !matches!(
+            review.chosen_scope(),
+            Scope::Commit(_) | Scope::Inside { staged: true }
+        );
         let chosen = review.chosen.as_ref()?;
         let path = review.top.join(chosen);
         (working && !review.all && review.pictures.is_none() && path.is_file()).then_some(path)
@@ -116,7 +119,12 @@ impl Workbench {
             return;
         };
         let reading = self.editing.config.reading();
-        let text = match old_text(&self.diff.directory, self.diff.scope, &chosen, reading) {
+        let text = match old_text(
+            &self.diff.directory,
+            self.diff.chosen_scope(),
+            &chosen,
+            reading,
+        ) {
             Ok(text) => text,
             Err(error) => {
                 self.diff.problem = Some(error.to_string().into());

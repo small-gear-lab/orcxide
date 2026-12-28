@@ -5437,5 +5437,13 @@
   "Ellipse": "椭圆",
   "Text": "文字",
   "Eraser": "橡皮擦",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "在子模块内暂存",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "父仓库（包括“暂存全部”）无法暂存子模块内的文件更改",
+  "Loading submodule changes…": "正在加载子模块更改…",
+  "No changes in submodule": "子模块中没有更改",
+  "Failed to load submodule changes": "无法加载子模块更改",
+  "Changes inside {} that will be lost: {}": "{} 内将丢失的更改：{}",
+  "the submodule {} is not checked out": "子模块 {} 未检出",
+  "{} is not in a submodule": "{} 不在子模块中"
 }

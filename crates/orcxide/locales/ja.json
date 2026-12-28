@@ -5436,5 +5436,13 @@
   "Ellipse": "楕円",
   "Text": "テキスト",
   "Eraser": "消しゴム",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "サブモジュール内でステージ",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "親リポジトリ（「すべてステージ」を含む）からは、サブモジュール内のファイル変更をステージできません",
+  "Loading submodule changes…": "サブモジュールの変更を読み込み中…",
+  "No changes in submodule": "サブモジュールに変更はありません",
+  "Failed to load submodule changes": "サブモジュールの変更を読み込めませんでした",
+  "Changes inside {} that will be lost: {}": "{} 内の失われる変更: {}",
+  "the submodule {} is not checked out": "サブモジュール {} はチェックアウトされていません",
+  "{} is not in a submodule": "{} はサブモジュール内にありません"
 }

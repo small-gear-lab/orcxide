@@ -92,6 +92,19 @@ impl Workbench {
         let mut lines = listed("Uncommitted changes that will be lost: {}", &plan.restored);
         let deleted: Vec<String> = plan.added.iter().chain(&plan.untracked).cloned().collect();
         lines.extend(listed("Files that will be deleted: {}", &deleted));
+        for root in &plan.restored {
+            let prefix = format!("{root}/");
+            let within: Vec<&str> = (plan.inside.iter())
+                .filter(|path| path.starts_with(&prefix))
+                .map(String::as_str)
+                .collect();
+            if !within.is_empty() {
+                lines.push(Line::Text(trf(
+                    "Changes inside {} that will be lost: {}",
+                    &[root, &within.join(", ")],
+                )));
+            }
+        }
         // Such a file has a row under "Changes" too, where one may think that only what is not staged goes.
         let source = &self.diff.source;
         let partly: Vec<String> = (plan.paths())

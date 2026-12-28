@@ -5437,5 +5437,13 @@
   "Ellipse": "橢圓",
   "Text": "文字",
   "Eraser": "橡皮擦",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "在子模組內暫存",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "父存放庫（包括「暫存全部」）無法暫存子模組內的檔案變更",
+  "Loading submodule changes…": "正在載入子模組變更…",
+  "No changes in submodule": "子模組中沒有變更",
+  "Failed to load submodule changes": "無法載入子模組變更",
+  "Changes inside {} that will be lost: {}": "{} 內將遺失的變更：{}",
+  "the submodule {} is not checked out": "子模組 {} 未簽出",
+  "{} is not in a submodule": "{} 不在子模組中"
 }

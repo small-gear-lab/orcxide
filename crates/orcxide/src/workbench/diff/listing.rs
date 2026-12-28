@@ -23,7 +23,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{ChangedFile, Scope, Source};
+use orcxide_core::{ChangedFile, Scope, Source, SubmoduleChanges};
 
 use super::Act;
 use crate::config::{ChangesView, GroupOrder};
@@ -44,6 +44,8 @@ pub(in crate::workbench) struct Listing {
     folded: BTreeSet<String>,
     /// The folded groups.
     closed: BTreeSet<Group>,
+    /// The unfolded submodules, by path and by whether it is the row of what is staged.
+    unfolded: BTreeSet<(String, bool)>,
 }
 
 /// A group of the changes.
@@ -95,6 +97,87 @@ struct Row {
     group: Option<Group>,
     /// How many files the group has, on the title of one, which is neither a file nor a directory.
     heading: Option<usize>,
+    /// What the row is when it is under an unfolded submodule.
+    within: Option<Within>,
+}
+
+/// A row under a submodule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Within {
+    File { file: ChangedFile, staged: bool },
+    Directory { staged: bool },
+    Loading,
+    Empty,
+    Failed(String),
+}
+
+/// What is listed under the unfolded submodule at `root`, with the depth of its own row.
+fn under_submodule(
+    found: Option<&Result<SubmoduleChanges, String>>,
+    (root, staged): (&str, bool),
+    (depth, tree, folded): (usize, bool, &BTreeSet<String>),
+    group: Option<Group>,
+) -> Vec<Row> {
+    let row = |depth, path: String, within| Row {
+        depth,
+        file: None,
+        path,
+        group,
+        heading: None,
+        within: Some(within),
+    };
+    let note = |within| vec![row(depth + 1, root.to_owned(), within)];
+    let changes = match found {
+        None => return note(Within::Loading),
+        Some(Err(error)) => return note(Within::Failed(error.clone())),
+        Some(Ok(changes)) => changes,
+    };
+    let mut under = Vec::new();
+    if let Some(problem) = &changes.problem {
+        under.extend(note(Within::Failed(problem.clone())));
+    }
+    if changes.files.is_empty() {
+        if under.is_empty() {
+            return note(Within::Empty);
+        }
+        return under;
+    }
+    let inner: Vec<ChangedFile> = changes
+        .files
+        .iter()
+        .map(|file| ChangedFile {
+            path: file.path[root.len() + 1..].to_owned(),
+            ..file.clone()
+        })
+        .collect();
+    let all: Vec<usize> = (0..inner.len()).collect();
+    under.extend(
+        // Its folders are folded under the name they have in the workspace.
+        rows(&inner, &all, tree, &folded_within(folded, root))
+            .into_iter()
+            .map(|listed| {
+                let within = listed
+                    .file
+                    .map_or(Within::Directory { staged }, |at| Within::File {
+                        file: changes.files[at].clone(),
+                        staged,
+                    });
+                row(
+                    depth + 1 + listed.depth,
+                    format!("{root}/{}", listed.path),
+                    within,
+                )
+            }),
+    );
+    under
+}
+
+fn folded_within(folded: &BTreeSet<String>, root: &str) -> BTreeSet<String> {
+    let prefix = format!("{root}/");
+    (folded.iter())
+        .filter_map(|path| path.strip_prefix(&prefix))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The files whose path holds what is typed, whatever the case.
@@ -112,6 +195,7 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
             path: files[at].path.clone(),
             group: None,
             heading: None,
+            within: None,
         };
         return shown.iter().map(row).collect();
     }
@@ -131,6 +215,7 @@ fn rows(files: &[ChangedFile], shown: &[usize], tree: bool, folded: &BTreeSet<St
             path: row.path,
             group: None,
             heading: None,
+            within: None,
         })
         .collect()
 }
@@ -166,6 +251,7 @@ fn grouped(
                 path: String::new(),
                 group: Some(group),
                 heading: Some(there.len()),
+                within: None,
             };
             let mut under = vec![heading];
             if !closed.contains(&group) {
@@ -211,17 +297,83 @@ impl Workbench {
             Scope::Commit(_) => true,
             _ => apart.1.is_empty() && apart.0.staged.is_empty(),
         };
-        if plain {
-            return rows(
+        let listed = if plain {
+            rows(
                 &self.diff.files,
                 &shown,
                 self.changes_as_tree(),
                 &listing.folded,
-            );
+            )
+        } else {
+            let view = (self.changes_as_tree(), &listing.folded, &listing.closed);
+            let order = self.prefs.source_control.group_order;
+            grouped(&self.diff.files, &shown, view, apart, order)
+        };
+        self.with_submodules(listed)
+    }
+
+    /// The submodule whose row this is, when it can be unfolded: its path and whether the row is of what is staged.
+    fn unfoldable(&self, row: &Row) -> Option<(String, bool)> {
+        if self.diff.scope != Scope::Uncommitted || row.within.is_some() {
+            return None;
         }
-        let view = (self.changes_as_tree(), &listing.folded, &listing.closed);
-        let order = self.prefs.source_control.group_order;
-        grouped(&self.diff.files, &shown, view, apart, order)
+        let staged = match row.group? {
+            Group::Changes => false,
+            Group::Staged => true,
+            Group::Conflicts | Group::Committed => return None,
+        };
+        let path = &self.diff.files.get(row.file?)?.path;
+        (self.diff.source.submodules.iter())
+            .any(|sub| &sub.path == path && sub.expandable(staged))
+            .then(|| (path.clone(), staged))
+    }
+
+    /// The rows, with what is inside the unfolded submodules under theirs.
+    fn with_submodules(&self, listed: Vec<Row>) -> Vec<Row> {
+        let listing = &self.diff.listing;
+        if listing.unfolded.is_empty() {
+            return listed;
+        }
+        let tree = self.changes_as_tree();
+        let mut all = Vec::new();
+        for row in listed {
+            let key = self
+                .unfoldable(&row)
+                .filter(|key| listing.unfolded.contains(key));
+            let at = (row.depth, tree, &listing.folded);
+            let group = row.group;
+            all.push(row);
+            if let Some((root, staged)) = key {
+                let found = self.diff.within.get(&(root.clone(), staged));
+                all.extend(under_submodule(found, (&root, staged), at, group));
+            }
+        }
+        all
+    }
+
+    /// The unfolded submodules that are still ones that can be, whose insides are read with the changes.
+    pub(super) fn unfolded_submodules(&self) -> Vec<(String, bool)> {
+        (self.diff.listing.unfolded.iter())
+            .filter(|(path, staged)| {
+                (self.diff.source.submodules.iter())
+                    .any(|sub| &sub.path == path && sub.expandable(*staged))
+            })
+            .cloned()
+            .collect()
+    }
+
+    fn flip_submodule(&mut self, key: (String, bool), window: &Window, cx: &mut Context<Self>) {
+        if !self.diff.listing.unfolded.remove(&key) {
+            self.diff.within.remove(&key);
+            self.diff.listing.unfolded.insert(key);
+            self.read_changes(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Whether the workspace can stage nothing of the file: it is a submodule of which only the inside changed.
+    fn worktree_only(&self, path: &str) -> bool {
+        (self.diff.source.submodules.iter()).any(|sub| sub.path == path && sub.worktree_only())
     }
 
     /// The paths of the files that are listed, in order.
@@ -337,15 +489,20 @@ impl Workbench {
         }
         let staged = |path: &String| this.diff.source.staged.contains(path);
         let to_unstage: Vec<String> = paths.iter().filter(|p| staged(p)).cloned().collect();
-        let (stage, discard) = (paths.clone(), paths);
+        let mut stage = paths.clone();
+        stage.retain(|path| !this.worktree_only(path));
+        let (discard, none_stageable) = (paths, stage.is_empty());
         let none_staged = to_unstage.is_empty();
         menu.separator()
-            .item(item(
-                "Stage",
-                Box::new(move |this, window, cx| {
-                    this.act(Act::StageMany(stage.clone()), window, cx);
-                }),
-            ))
+            .item(
+                item(
+                    "Stage",
+                    Box::new(move |this, window, cx| {
+                        this.act(Act::StageMany(stage.clone()), window, cx);
+                    }),
+                )
+                .disabled(none_stageable),
+            )
             .item(
                 item(
                     "Unstage",
@@ -381,7 +538,10 @@ impl Workbench {
     /// What is done with all the files of a directory, as in Orca: under "Changes" they are discarded or staged, under
     /// "Staged" unstaged. Nothing while the list is narrowed, which shows only some of them.
     fn directory_actions(&self, row: &Row, at: usize, cx: &Context<Self>) -> Vec<Stateful<Div>> {
-        if self.diff.scope != Scope::Uncommitted || !self.files_filter(cx).trim().is_empty() {
+        if row.within.is_some()
+            || self.diff.scope != Scope::Uncommitted
+            || !self.files_filter(cx).trim().is_empty()
+        {
             return Vec::new();
         }
         let Some(group @ (Group::Changes | Group::Staged)) = row.group else {
@@ -407,6 +567,10 @@ impl Workbench {
                 .child(Icon::new(icon).size_3p5())
                 .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
         };
+        let stageable: Vec<String> = (paths.iter())
+            .filter(|path| !self.worktree_only(path))
+            .cloned()
+            .collect();
         let act = |act: Act| {
             cx.listener(move |this, _: &ClickEvent, window: &mut Window, cx| {
                 cx.stop_propagation();
@@ -424,7 +588,7 @@ impl Workbench {
         } else {
             ("Discard folder", IconName::Undo2)
         };
-        let lost = paths.clone();
+        let lost = paths;
         let discard = button("discard-folder", name, icon).on_click(cx.listener(
             move |this, _, window, cx| {
                 cx.stop_propagation();
@@ -432,9 +596,11 @@ impl Workbench {
                 this.ask_discard_unstaged(lost.clone(), window, cx);
             },
         ));
-        let stage = button("stage-folder", "Stage folder", IconName::Plus)
-            .on_click(act(Act::StageMany(paths)));
-        vec![discard, stage]
+        let stage = (!stageable.is_empty()).then(|| {
+            button("stage-folder", "Stage folder", IconName::Plus)
+                .on_click(act(Act::StageMany(stageable)))
+        });
+        std::iter::once(discard).chain(stage).collect()
     }
 
     /// The title of a group, which folds it, and what is done with all its files.
@@ -540,7 +706,7 @@ impl Workbench {
             .child(Icon::new(chevron).size_3())
             .child(div().flex_1().min_w_0().truncate().child(name))
             .children(self.directory_actions(row, at, cx))
-            .children(row.group.map(|group| {
+            .children(row.group.filter(|_| row.within.is_none()).map(|group| {
                 div()
                     .flex_none()
                     .pr_1()
@@ -568,7 +734,14 @@ impl Workbench {
             |(added, removed)| format!("+{added} -{removed}"),
         );
         let color = crate::look::git_color(file.status, cx);
+        let unfoldable = self.unfoldable(row);
+        let chevron = unfoldable
+            .as_ref()
+            .map(|key| self.submodule_chevron(key, index));
+        // As in Orca, the parent stages the commit of a submodule, not what is changed inside; that is said.
+        let inside_only = row.group == Some(Group::Changes) && self.worktree_only(&file.path);
         let shown = self.overlay == Some(Overlay::Diff)
+            && self.diff.inside.is_none()
             && !self.diff.all
             && self.diff.chosen.as_ref() == Some(&file.path);
         let selected = self.diff.listing.selected.contains(&file.path);
@@ -578,7 +751,8 @@ impl Workbench {
         let conflict = self.conflict_of(&file.path);
         let stage = (!matches!(self.diff.scope, Scope::Commit(_))
             && conflict.is_none()
-            && row.group != Some(Group::Committed))
+            && row.group != Some(Group::Committed)
+            && !(row.group == Some(Group::Changes) && self.worktree_only(&file.path)))
         .then(|| {
             let staged = row.group.map_or_else(
                 || self.diff.source.staged.contains(&file.path),
@@ -606,7 +780,7 @@ impl Workbench {
             .flex_none()
             .items_center()
             .gap_2()
-            .h(px(26.))
+            .min_h(px(26.))
             .pl(px(4.) + px(12.) * row.depth)
             .pr_1()
             .rounded_md()
@@ -614,18 +788,21 @@ impl Workbench {
             .when(shown || selected, |row| row.bg(cx.theme().sidebar_accent))
             .when(selected, |row| row.border_1().border_color(cx.theme().ring))
             .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .children(chevron)
             .children(stage)
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .flex()
-                    .gap_2()
+                    .flex_wrap()
+                    .gap_x_2()
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .child(name.to_owned())
                     .child(div().text_xs().text_color(muted).child(folder.to_owned()))
-                    .children(conflict.map(|c| Self::conflict_label(c, cx))),
+                    .children(conflict.map(|c| Self::conflict_label(c, cx)))
+                    .children(inside_only.then(|| Self::inside_only_note(at, cx))),
             )
             .children(conflict.map_or_default(|c| Self::resolution_buttons(index, c, cx)))
             .child(Self::open_icon(index, path.clone(), cx))
@@ -638,12 +815,187 @@ impl Workbench {
                     .child(file.status.to_string()),
             )
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.press_change(&path, event.modifiers(), window, cx);
+                match &unfoldable {
+                    // The second click of a double one would fold it again.
+                    Some(_) if event.click_count() > 1 => {}
+                    Some(key) => this.flip_submodule(key.clone(), window, cx),
+                    None => this.press_change(&path, event.modifiers(), window, cx),
+                }
             }))
             .context_menu(move |menu, _, cx| {
                 Self::change_menu(&workbench, (&of_menu, keeps_staged), menu, cx)
             })
             .into_any_element()
+    }
+
+    fn submodule_chevron(&self, key: &(String, bool), index: usize) -> Div {
+        let icon = if self.diff.listing.unfolded.contains(key) {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        };
+        div()
+            .debug_selector(move || format!("submodule-{index}"))
+            .flex_none()
+            .child(Icon::new(icon).size_3())
+    }
+
+    fn inside_only_note(at: usize, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id(("inside-only", at))
+            .debug_selector(move || format!("inside-only-{at}"))
+            .w_full()
+            .truncate()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr("Stage inside submodule"))
+            .tooltip(|window, cx| {
+                let why = "The parent repo (including Stage All) cannot stage file changes inside a submodule";
+                Tooltip::new(tr(why)).build(window, cx)
+            })
+    }
+
+    /// A row under a submodule: nothing there is staged or discarded from the workspace.
+    fn within_row(&self, row: &Row, at: usize, cx: &Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let base = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .h(px(26.))
+            .pl(px(4.) + px(12.) * row.depth)
+            .pr_1()
+            .rounded_md()
+            .text_xs();
+        let note = |id: &'static str, text: SharedString, color: Hsla| {
+            base.debug_selector(move || id.to_owned())
+                .text_color(color)
+                .child(div().min_w_0().truncate().child(text))
+                .into_any_element()
+        };
+        let Some(within) = &row.within else {
+            return div().into_any_element();
+        };
+        match within {
+            Within::Loading => note(
+                "submodule-loading",
+                tr("Loading submodule changes…").into(),
+                muted,
+            ),
+            Within::Empty => note(
+                "submodule-empty",
+                tr("No changes in submodule").into(),
+                muted,
+            ),
+            Within::Failed(error) => {
+                let said = if error.is_empty() {
+                    tr("Failed to load submodule changes").into()
+                } else {
+                    error.clone().into()
+                };
+                note("submodule-failed", said, cx.theme().danger)
+            }
+            Within::Directory { .. } => self.directory_row(row, at, cx),
+            Within::File { file, staged } => self.inside_file_row(row, (file, *staged), at, cx),
+        }
+    }
+
+    fn inside_file_row(
+        &self,
+        row: &Row,
+        (file, staged): (&ChangedFile, bool),
+        at: usize,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let path = file.path.clone();
+        let shown = self.overlay == Some(Overlay::Diff)
+            && !self.diff.all
+            && self.diff.inside == Some(staged)
+            && self.diff.chosen.as_ref() == Some(&file.path);
+        let (folder, name) = file.path.rsplit_once('/').unwrap_or(("", &file.path));
+        let folder = if self.changes_as_tree() { "" } else { folder };
+        let counts = file.lines.map_or_else(
+            || "binary".to_owned(),
+            |(added, removed)| format!("+{added} -{removed}"),
+        );
+        let workbench = cx.weak_entity();
+        let of_menu = path.clone();
+        let muted = cx.theme().muted_foreground;
+        div()
+            .id(("changed-inside", at))
+            .debug_selector(move || format!("changed-inside-{at}"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .h(px(26.))
+            .pl(px(4.) + px(12.) * row.depth)
+            .pr_1()
+            .rounded_md()
+            .cursor_pointer()
+            .when(shown, |row| row.bg(cx.theme().sidebar_accent))
+            .hover(|row| row.bg(cx.theme().sidebar_accent))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .gap_2()
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .child(name.to_owned())
+                    .child(div().text_xs().text_color(muted).child(folder.to_owned())),
+            )
+            .child(Self::open_icon(at, path.clone(), cx))
+            .child(div().text_xs().text_color(muted).child(counts))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(crate::look::git_color(file.status, cx))
+                    .child(file.status.to_string()),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.show_inside(path.clone(), staged, window, cx);
+            }))
+            .context_menu(move |menu, _, cx| Self::inside_menu(&workbench, &of_menu, menu, cx))
+            .into_any_element()
+    }
+
+    fn inside_menu(
+        workbench: &WeakEntity<Self>,
+        path: &str,
+        menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let file = this.read(cx).diff.top.join(path);
+        let item = |label: &'static str, act: Chosen| {
+            let workbench = workbench.clone();
+            PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                let _ = workbench.update(cx, |this, cx| act(this, window, cx));
+            })
+        };
+        let copy = |text: String| -> Chosen {
+            Box::new(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
+        };
+        let (open, gone) = (path.to_owned(), !file.is_file());
+        menu.item(
+            item(
+                "Open File",
+                Box::new(move |this, window, cx| this.open_change(&open, window, cx)),
+            )
+            .disabled(gone),
+        )
+        .item(item("Copy Path", copy(file.display().to_string())))
+        .item(item("Copy Relative Path", copy(path.to_owned())))
+        .separator()
+        .item(item(
+            "Open in File Explorer",
+            Box::new(move |this, window, cx| this.show_in_explorer(&file, window, cx)),
+        ))
     }
 
     fn open_icon(index: usize, path: String, cx: &Context<Self>) -> Stateful<Div> {
@@ -770,6 +1122,9 @@ impl Workbench {
         all.extend(rows.iter().enumerate().map(|(at, row)| {
             if let Some((group, count)) = row.group.zip(row.heading) {
                 return self.change_group_row(group, (count, at), cx);
+            }
+            if row.within.is_some() {
+                return self.within_row(row, at, cx);
             }
             row.file.map_or_else(
                 || self.directory_row(row, at, cx),

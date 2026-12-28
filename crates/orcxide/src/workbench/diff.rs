@@ -21,7 +21,7 @@ use sync::Follow;
 pub(super) use view::mode as view_mode;
 
 use crate::i18n::tr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -31,8 +31,8 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
-    changed_files, commit, fetch, force_push, proceed, pull, push, rebase, resolve, source, stage,
-    stage_all, stage_paths, switch, sync, unstage,
+    SubmoduleChanges, changed_files, commit, fetch, force_push, proceed, pull, push, rebase,
+    resolve, source, stage, stage_all, stage_paths, submodule_changes, switch, sync, unstage,
 };
 
 use super::draft::Draft;
@@ -49,6 +49,12 @@ pub(super) struct Review {
     top: PathBuf,
     pub(super) scope: Scope,
     pub(super) files: Vec<ChangedFile>,
+    /// Set while the chosen file is one inside a submodule: whether it is of what is staged.
+    pub(super) inside: Option<bool>,
+    /// Whether `submodule.recurse` has restoring a submodule reset its checkout.
+    recurses: bool,
+    /// What is inside the submodules that are unfolded, by path and by whether it is of what is staged.
+    within: Within,
     /// The path of the file whose diff is shown.
     pub(super) chosen: Option<String>,
     /// The diffs of all files are shown, not only that one.
@@ -87,9 +93,52 @@ pub(super) struct Review {
     pub(super) asked: std::collections::BTreeMap<PathBuf, String>,
 }
 
+type Within = std::collections::BTreeMap<(String, bool), Result<SubmoduleChanges, String>>;
+
+/// What is inside each of the `unfolded` submodules.
+fn read_within(directory: &Path, unfolded: Vec<(String, bool)>) -> Within {
+    (unfolded.into_iter())
+        .map(|(root, staged)| {
+            let read =
+                submodule_changes(directory, &root, staged).map_err(|error| error.to_string());
+            ((root, staged), read)
+        })
+        .collect()
+}
+
+/// The file whose diff is read: the chosen one, of a submodule while it is still among what differs there, else the
+/// first. With it, whether it is in a submodule and of what is staged.
+fn chosen_of<'a>(
+    files: &'a [ChangedFile],
+    within: &'a Within,
+    chosen: Option<String>,
+    inside: Option<bool>,
+) -> (Option<&'a ChangedFile>, Option<bool>) {
+    let held = inside.zip(chosen.as_ref()).and_then(|(staged, path)| {
+        let file = (within.iter())
+            .filter(|((_, of), _)| *of == staged)
+            .filter_map(|(_, read)| read.as_ref().ok())
+            .flat_map(|read| &read.files)
+            .find(|file| &file.path == path)?;
+        Some((Some(file), Some(staged)))
+    });
+    held.unwrap_or_else(|| {
+        let file = chosen.and_then(|path| files.iter().find(|f| f.path == path));
+        (file.or_else(|| files.first()), None)
+    })
+}
+
 impl Review {
     pub(super) const fn is_read(&self) -> bool {
         self.fields.is_some()
+    }
+
+    /// What the diff of the chosen file compares.
+    pub(super) const fn chosen_scope(&self) -> Scope {
+        match self.inside {
+            Some(staged) if !self.all => Scope::Inside { staged },
+            _ => self.scope,
+        }
     }
 }
 
@@ -228,6 +277,7 @@ impl Workbench {
             });
         }
         if let Some(path) = self.diff.asked.remove(&self.diff.directory) {
+            self.diff.inside = None;
             self.diff.chosen = Some(path);
             self.diff.all = false;
         }
@@ -249,29 +299,34 @@ impl Workbench {
         self.diff.reads.set(number);
         let (directory, scope) = (self.diff.directory.clone(), self.diff.scope);
         let (chosen, all) = (self.diff.chosen.clone(), self.diff.all);
+        let inside = self.diff.inside.filter(|_| !all);
+        let unfolded = self.unfolded_submodules();
         let whitespace = self.editing.config.diff_whitespace;
         let encoded = self.editing.config.reading();
         let requested = chosen.clone();
+        let requested_inside = inside;
         let listing = self.diff.log.wanted();
         let reading = cx.background_spawn({
             let directory = directory.clone();
             async move {
                 let source = source(&directory)?;
                 let top = orcxide_core::top_of(&directory)?;
+                let recurses =
+                    !source.submodules.is_empty() && orcxide_core::restores_submodules(&directory);
                 let mut files = changed_files(&directory, scope)?;
                 if scope == Scope::Uncommitted {
                     conflict::with_conflicts(&mut files, &source.conflicts);
                 }
-                let file = chosen
-                    .and_then(|path| files.iter().find(|f| f.path == path))
-                    .or_else(|| files.first());
+                let within = read_within(&directory, unfolded);
+                let (file, inside) = chosen_of(&files, &within, chosen, inside);
                 let chosen = file.map(|f| f.path.clone());
                 let wanted = if all {
                     files.as_slice()
                 } else {
                     file.map_or_else(Default::default, std::slice::from_ref)
                 };
-                let read = view::read(&directory, scope, wanted, all, whitespace, encoded)?;
+                let shown = inside.map_or(scope, |staged| Scope::Inside { staged });
+                let read = view::read(&directory, shown, wanted, all, whitespace, encoded)?;
                 // Among all changes, what is only committed is listed apart.
                 let committed = if matches!(scope, Scope::Branch | Scope::Upstream) {
                     let uncommitted = changed_files(&directory, Scope::Uncommitted)?;
@@ -288,10 +343,10 @@ impl Workbench {
                         .map_err(|error| SharedString::from(error.to_string()))
                 });
                 Ok::<_, orcxide_core::Error>((
-                    (files, committed),
-                    chosen,
+                    (files, committed, within),
+                    (chosen, inside),
                     read,
-                    (source, top),
+                    (source, top, recurses),
                     listed,
                 ))
             }
@@ -304,12 +359,17 @@ impl Workbench {
                     || this.diff.scope != scope
                     || this.diff.all != all
                     || this.diff.chosen != requested
+                    || this.diff.inside.filter(|_| !all) != requested_inside
                     || this.diff.reads.get() != number
                 {
                     return;
                 }
                 match found {
-                    Ok(((files, committed), chosen, read, (source, top), listed)) => {
+                    Ok(((files, committed, within), (chosen, inside), read, at, listed)) => {
+                        let (source, top, recurses) = at;
+                        this.diff.recurses = recurses;
+                        this.diff.within = within;
+                        this.diff.inside = inside;
                         this.diff.committed = committed;
                         this.diff.source = source;
                         this.diff.top = top;
@@ -558,9 +618,26 @@ impl Workbench {
     }
 
     pub(super) fn choose_file(&mut self, path: String, window: &Window, cx: &Context<Self>) {
+        self.diff.inside = None;
         self.diff.chosen = Some(path);
         self.diff.all = false;
         self.read_changes(window, cx);
+    }
+
+    /// Show the diff of a file inside a submodule where the terminals are.
+    fn show_inside(
+        &mut self,
+        path: String,
+        staged: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.diff.inside = Some(staged);
+        self.diff.chosen = Some(path);
+        self.diff.all = false;
+        self.read_changes(window, cx);
+        self.overlay = Some(Overlay::Diff);
+        self.focus_active(window, cx);
     }
 
     /// Show the diff of a changed file where the terminals are.
@@ -608,7 +685,11 @@ impl Workbench {
         keeps_staged: bool,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        // A submodule that restoring would not change has nothing to discard.
+        let kept = (self.diff.source.submodules.iter())
+            .any(|sub| sub.path == path && !sub.removed() && !self.diff.recurses);
         let offered = self.diff.scope == Scope::Uncommitted
+            && !kept
             && !self.diff.source.conflicts.iter().any(|c| c.path == path);
         let path = path.to_owned();
         offered.then(|| {

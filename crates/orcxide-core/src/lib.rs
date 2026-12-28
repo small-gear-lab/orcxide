@@ -85,6 +85,7 @@ mod sparse;
 mod ssh;
 mod state;
 pub mod statuses;
+mod submodule;
 mod symbols;
 mod sync;
 mod task_folder;
@@ -185,7 +186,7 @@ pub use diff::{
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,
     old_text, patch_files, patch_lines, top_of,
 };
-pub use discard::{Discard, discard, discard_plan, discard_unstaged_plan};
+pub use discard::{Discard, discard, discard_plan, discard_unstaged_plan, restores_submodules};
 pub use disk::disk_space;
 pub use env_vars::{Dotenv, env_name_is_valid, parse_dotenv};
 pub use files::{empty_directories, files, files_apart, follow_links};
@@ -259,6 +260,7 @@ pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
 pub use ssh::ssh_hosts;
 pub use state::{State, landed, state};
 pub use statuses::Status;
+pub use submodule::{Submodule, SubmoduleChanges, submodule_changes};
 pub use symbols::{Symbol, symbols};
 pub use sync::{
     Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,

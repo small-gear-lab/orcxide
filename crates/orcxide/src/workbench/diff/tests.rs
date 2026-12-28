@@ -601,3 +601,57 @@ fn the_git_graph_asks_before_it_acts_on_a_commit_and_shows_its_changes(cx: &mut 
     assert_eq!(shown, orcxide_core::Scope::Commit(older));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn click_on(name: &'static str, cx: &mut VisualTestContext) {
+    let at = cx.debug_bounds(name).expect(name).center();
+    cx.simulate_click(at, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn a_submodule_is_unfolded_and_what_is_inside_is_only_looked_at(cx: &mut TestAppContext) {
+    let scratched = scratch("submodule");
+    let (origin, root) = (scratched.join("origin"), scratched.join("work"));
+    for directory in [&origin, &root] {
+        std::fs::create_dir_all(directory).expect("directory");
+        repository(directory);
+    }
+    let url = origin.to_str().expect("path");
+    let allowed = "protocol.file.allow=always";
+    git(
+        &root,
+        &["-c", allowed, "submodule", "add", "-q", url, "lib"],
+    );
+    git(&root, &["commit", "-qm", "two"]);
+    std::fs::write(root.join("lib/a"), "changed\n").expect("write");
+    let (view, cx) = window(&root, cx);
+
+    // Only what is inside changed: the workspace has nothing to stage or discard, and says so.
+    assert!(cx.debug_bounds("submodule-0").is_some());
+    assert!(cx.debug_bounds("inside-only-1").is_some());
+    assert!(cx.debug_bounds("changed-inside-2").is_none());
+    click_on("changed-0", cx);
+    assert!(cx.debug_bounds("changed-inside-2").is_some());
+    click_on("changed-inside-2", cx);
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read(|cx| {
+            let review = &view.read(cx).diff;
+            let lines = review.shown.iter().flat_map(|shown| &shown.lines);
+            let text = lines.map(|line| line.text.clone()).collect::<Vec<_>>();
+            (review.chosen.clone(), review.inside, text)
+        })
+    };
+    let (chosen, inside, text) = shown(cx);
+    assert_eq!((chosen.as_deref(), inside), (Some("lib/a"), Some(false)));
+    assert!(text.contains(&"changed".to_owned()), "{text:?}");
+    // Read again, the file inside stays the chosen one.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.read_changes(window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(cx).1, Some(false));
+    // Folded again, nothing of it is listed.
+    click_on("changed-0", cx);
+    assert!(cx.debug_bounds("changed-inside-2").is_none());
+    let _ = std::fs::remove_dir_all(&scratched);
+}

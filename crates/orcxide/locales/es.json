@@ -5541,5 +5541,13 @@
   "Ellipse": "Elipse",
   "Text": "Texto",
   "Eraser": "Borrador",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "Agregar al stage dentro del submódulo",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "El repo principal (incluido Agregar todo al stage) no puede agregar al stage los cambios de archivos dentro de un submódulo",
+  "Loading submodule changes…": "Cargando cambios del submódulo…",
+  "No changes in submodule": "No hay cambios en el submódulo",
+  "Failed to load submodule changes": "No se pudieron cargar los cambios del submódulo",
+  "Changes inside {} that will be lost: {}": "Cambios dentro de {} que se perderán: {}",
+  "the submodule {} is not checked out": "El submódulo {} no está extraído",
+  "{} is not in a submodule": "{} no está en un submódulo"
 }

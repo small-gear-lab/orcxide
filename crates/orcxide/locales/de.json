@@ -5534,5 +5534,13 @@
   "Ellipse": "Ellipse",
   "Text": "Text",
   "Eraser": "Radierer",
-  "{} px": "{} px"
+  "{} px": "{} px",
+  "Stage inside submodule": "Im Submodul vormerken",
+  "The parent repo (including Stage All) cannot stage file changes inside a submodule": "Das übergeordnete Repo (einschließlich „Alle vormerken“) kann Dateiänderungen in einem Submodul nicht vormerken",
+  "Loading submodule changes…": "Submodul-Änderungen werden geladen…",
+  "No changes in submodule": "Keine Änderungen im Submodul",
+  "Failed to load submodule changes": "Submodul-Änderungen konnten nicht geladen werden",
+  "Changes inside {} that will be lost: {}": "Änderungen in {}, die verloren gehen: {}",
+  "the submodule {} is not checked out": "Das Submodul {} ist nicht ausgecheckt",
+  "{} is not in a submodule": "{} liegt in keinem Submodul"
 }

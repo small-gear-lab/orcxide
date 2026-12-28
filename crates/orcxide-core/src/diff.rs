@@ -5,10 +5,11 @@ use std::path::{Path, PathBuf};
 
 use crate::git::{Error, Git, Local};
 use crate::history::CommitId;
+use crate::submodule::{self, Place};
 use crate::text_encoding::{self, Reading};
 
 /// The tree without files, to compare with where there is no commit yet.
-const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+pub const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 /// How many lines of the diff of one file are given.
 const LINES: usize = 5000;
 /// How many lines of patches are read for all files at once.
@@ -26,6 +27,9 @@ pub enum Scope {
     Upstream,
     /// What one commit changed, without what is in the files now.
     Commit(CommitId),
+    /// A file inside a submodule, of what is staged in the workspace or of what is not; see [`crate::submodule`].
+    /// Only for one file, not for a list.
+    Inside { staged: bool },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -136,7 +140,7 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
         return Ok(vec![EMPTY_TREE.to_owned()]);
     }
     match scope {
-        Scope::Uncommitted | Scope::Commit(_) => Ok(vec!["HEAD".to_owned()]),
+        Scope::Uncommitted | Scope::Commit(_) | Scope::Inside { .. } => Ok(vec!["HEAD".to_owned()]),
         Scope::Branch | Scope::Upstream => {
             let followed_ref = [
                 "rev-parse",
@@ -158,6 +162,19 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
     }
 }
 
+/// Where `path` of the workspace at `top` is compared, in what `scope` compares.
+fn located(git: &dyn Git, top: &Path, scope: Scope, path: &str) -> Result<Place, Error> {
+    if let Scope::Inside { staged } = scope {
+        return submodule::place(git, top, path, staged);
+    }
+    Ok(Place {
+        top: top.to_path_buf(),
+        ends: against(git, top, scope)?,
+        path: path.to_owned(),
+        prefix: String::new(),
+    })
+}
+
 /// The old side of a file as `scope` compares it, with `\n` for every line end. Empty for a file that is new.
 ///
 /// # Errors
@@ -170,15 +187,15 @@ pub fn old_text(
     reading: Reading,
 ) -> Result<String, Error> {
     let top = top(&Local, directory)?;
-    let base = against(&Local, &top, scope)?;
-    let Some(base) = base.first() else {
+    let at = located(&Local, &top, scope, path)?;
+    let Some(base) = at.ends.first() else {
         return Ok(String::new());
     };
-    let name = format!("{base}:{path}");
-    if Local.run(&top, &["cat-file", "-e", &name]).is_err() {
+    let name = format!("{base}:{}", at.path);
+    if Local.run(&at.top, &["cat-file", "-e", &name]).is_err() {
         return Ok(String::new());
     }
-    let bytes = Local.output(&top, &["cat-file", "blob", &name])?;
+    let bytes = Local.output(&at.top, &["cat-file", "blob", &name])?;
     Ok(text_encoding::decode(&bytes, reading).map_or_else(
         || String::from_utf8_lossy(&bytes).replace("\r\n", "\n"),
         |(text, _)| text,
@@ -279,19 +296,29 @@ pub fn changed_files_with(
 ) -> Result<Vec<ChangedFile>, Error> {
     let top = top(git, directory)?;
     let base = against(git, &top, scope)?;
+    let mut files = differing(git, &top, &base)?;
+    if !matches!(scope, Scope::Commit(_)) {
+        files.extend(unknown(git, &top)?);
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
+/// The files that git knows and that differ between `ends`.
+pub fn differing(git: &dyn Git, top: &Path, ends: &[String]) -> Result<Vec<ChangedFile>, Error> {
     let statuses = between(
         git,
-        &top,
+        top,
         &["--name-status", "-z"],
-        &base,
+        ends,
         &[],
         Reading::default(),
     )?;
     let counts = between(
         git,
-        &top,
+        top,
         &["--numstat", "-z"],
-        &base,
+        ends,
         &[],
         Reading::default(),
     )?;
@@ -311,11 +338,13 @@ pub fn changed_files_with(
             lines: lines_of(path),
         });
     }
-    let new = if matches!(scope, Scope::Commit(_)) {
-        String::new()
-    } else {
-        git.run_lossy(&top, &["ls-files", "--others", "--exclude-standard", "-z"])?
-    };
+    Ok(files)
+}
+
+/// The files that git does not know yet.
+pub fn unknown(git: &dyn Git, top: &Path) -> Result<Vec<ChangedFile>, Error> {
+    let new = git.run_lossy(top, &["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let mut files = Vec::new();
     for path in new.split('\0').filter(|p| !p.is_empty()) {
         // A text in any encoding has lines; what holds a NUL is binary.
         let text = if git.counts_new_files() {
@@ -330,7 +359,6 @@ pub fn changed_files_with(
             lines: text.map(|text| (text.split_inclusive(|&byte| byte == b'\n').count(), 0)),
         });
     }
-    files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(files)
 }
 
@@ -404,23 +432,41 @@ pub fn file_patches_with(
     reading: Reading,
 ) -> Result<Vec<String>, Error> {
     let top = top(git, directory)?;
-    let base = against(git, &top, scope)?;
+    let base = match scope {
+        Scope::Inside { .. } => Vec::new(),
+        _ => against(git, &top, scope)?,
+    };
     let mut patches = Vec::new();
     let mut lines = 0;
     for file in files {
         if lines >= ALL_LINES {
             break;
         }
+        let inside = match scope {
+            Scope::Inside { staged } => Some(submodule::place(git, &top, &file.path, staged)?),
+            _ => None,
+        };
         let patch = if file.status == '?' {
             new_patch(git, &top, &file.path, reading)?
         } else {
-            let path = format!(":(literal){}", file.path);
-            let around = |context, space: &[&str]| {
+            let at = inside
+                .as_ref()
+                .map_or((&top, &base, file.path.as_str(), ""), |at| {
+                    (&at.top, &at.ends, at.path.as_str(), at.prefix.as_str())
+                });
+            let (at_top, ends, inner, prefix) = at;
+            let path = format!(":(literal){inner}");
+            // The patch names the file as the workspace does.
+            let (source, target) = (
+                format!("--src-prefix=a/{prefix}"),
+                format!("--dst-prefix=b/{prefix}"),
+            );
+            let around = |context: &str, space: &[&str]| {
                 between(
                     git,
-                    &top,
-                    &[&[context], space].concat(),
-                    &base,
+                    at_top,
+                    &[&[context, source.as_str(), target.as_str()], space].concat(),
+                    ends,
                     &[&path],
                     reading,
                 )
@@ -443,10 +489,13 @@ pub fn file_patches_with(
             }
         };
         // git calls UTF-16 binary, so the patch of such a file is made here.
-        let patch = match patch
-            .contains("\nBinary files ")
-            .then(|| utf16_patch(git, &top, &base, &file.path, reading))
-        {
+        let wide = patch.contains("\nBinary files ").then(|| {
+            inside.as_ref().map_or_else(
+                || utf16_patch(git, &top, &base, (&file.path, &file.path), reading),
+                |at| utf16_patch(git, &at.top, &at.ends, (&at.path, &file.path), reading),
+            )
+        });
+        let patch = match wide {
             Some(made) => made?.map_or(patch, |made| cut(&made)),
             None => patch,
         };
@@ -513,7 +562,10 @@ fn on_disk(file: &Path) -> Result<Version, Error> {
 pub fn file_versions(directory: &Path, scope: Scope, path: &str) -> Result<[Version; 2], Error> {
     let git = &Local;
     let top = top(git, directory)?;
-    let ends = against(git, &top, scope)?;
+    let Place {
+        top, ends, path, ..
+    } = located(git, &top, scope, path)?;
+    let path = path.as_str();
     let before = match ends.first() {
         // Before the first commit there is nothing.
         Some(base) if base != EMPTY_TREE => committed(git, &top, base, path)?,
@@ -532,7 +584,7 @@ fn utf16_patch(
     git: &dyn Git,
     top: &Path,
     ends: &[String],
-    path: &str,
+    (path, named): (&str, &str),
     reading: Reading,
 ) -> Result<Option<String>, Error> {
     let before = match ends.first() {
@@ -564,7 +616,7 @@ fn utf16_patch(
     let name = |held: &Option<String>, prefix: &str| {
         held.as_ref().map_or_else(
             || "/dev/null".to_owned(),
-            |_| in_patch(&format!("{prefix}/{path}")),
+            |_| in_patch(&format!("{prefix}/{named}")),
         )
     };
     let header = [name(&old, "a"), name(&new, "b")];
@@ -576,8 +628,8 @@ fn utf16_patch(
             .context_radius(context)
             .header(&header[0], &header[1]);
         let (a, b) = (
-            in_patch(&format!("a/{path}")),
-            in_patch(&format!("b/{path}")),
+            in_patch(&format!("a/{named}")),
+            in_patch(&format!("b/{named}")),
         );
         format!("diff --git {a} {b}\n{unified}")
     };

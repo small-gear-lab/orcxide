@@ -12,6 +12,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::git::{self, Error};
+use crate::submodule::submodule_changes;
 
 /// How many paths are given to one `git`.
 const AT_ONCE: usize = 500;
@@ -31,6 +32,10 @@ pub struct Discard {
     pub untracked: Vec<String>,
     /// Left as they are: conflicts, submodules and repositories inside this one.
     pub kept: Vec<String>,
+    /// The files inside the submodules of `restored` whose changes are lost with them.
+    pub inside: Vec<String>,
+    /// Those of `restored` that are submodules, whose directory is where it belongs.
+    pub submodules: Vec<String>,
 }
 
 impl Discard {
@@ -54,7 +59,9 @@ fn top(directory: &Path) -> Result<PathBuf, Error> {
     Ok(PathBuf::from(top.trim_end_matches('\n')))
 }
 
-fn read(status: &str, only: Option<&[String]>, keeps_staged: bool) -> Discard {
+/// As in Orca, a submodule is restored only when that brings something back: its directory is gone, or
+/// `submodule.recurse` has `git restore` reset its checkout too.
+fn read(status: &str, only: Option<&[String]>, keeps_staged: bool, recurse: bool) -> Discard {
     let mut found = Discard {
         keeps_staged,
         ..Discard::default()
@@ -73,7 +80,9 @@ fn read(status: &str, only: Option<&[String]>, keeps_staged: bool) -> Discard {
                     continue;
                 }
                 let added = change.ends_with('A') || change.starts_with('A') && !keeps_staged;
-                let list = if submodule {
+                let worktree = change.chars().nth(1).unwrap_or('.');
+                let restorable = worktree == 'D' || recurse && worktree != '.';
+                let list = if submodule && !restorable {
                     &mut found.kept
                 } else if added {
                     // `.A` is a file that was added with `git add -N`.
@@ -115,6 +124,14 @@ pub fn discard_unstaged_plan(directory: &Path, only: &[String]) -> Result<Discar
     plan(directory, Some(only), true)
 }
 
+/// Whether `git restore` resets the checkout of a submodule too.
+#[must_use]
+pub fn restores_submodules(directory: &Path) -> bool {
+    let config = ["config", "--bool", "--get", "submodule.recurse"];
+    // Unset is what exits with 1.
+    git::run(directory, &config).is_ok_and(|set| set.trim() == "true")
+}
+
 fn plan(directory: &Path, only: Option<&[String]>, keeps_staged: bool) -> Result<Discard, Error> {
     let status = git::run(
         directory,
@@ -126,8 +143,25 @@ fn plan(directory: &Path, only: Option<&[String]>, keeps_staged: bool) -> Result
             "--untracked-files=all",
         ],
     )?;
-    let mut plan = read(&status, only, keeps_staged);
+    let mut plan = read(&status, only, keeps_staged, restores_submodules(directory));
     plan.top = top(directory)?;
+    for path in &plan.restored {
+        let gitlink = status.split('\0').any(|record| {
+            let mut words = record.splitn(9, ' ');
+            words.next() == Some("1")
+                && words.nth(1).is_some_and(|sub| sub.starts_with('S'))
+                && words.last() == Some(path)
+        });
+        if !gitlink {
+            continue;
+        }
+        plan.submodules.push(path.clone());
+        if plan.top.join(path).join(".git").exists() {
+            let changes = submodule_changes(directory, path, false)?;
+            let tracked = changes.files.into_iter().filter(|file| file.status != '?');
+            plan.inside.extend(tracked.map(|file| file.path));
+        }
+    }
     Ok(plan)
 }
 
@@ -191,7 +225,9 @@ pub fn discard(plan: &Discard) -> Result<(), Error> {
     with_paths(top, &["clean", "-f", "-q"], &plan.untracked)?;
     with_paths(top, &["rm", "-f", "-q"], &plan.added)?;
     for path in &plan.restored {
-        blocked(top, path)?;
+        if !plan.submodules.contains(path) {
+            blocked(top, path)?;
+        }
     }
     let restore: &[&str] = if plan.keeps_staged {
         &["restore", "--worktree"]
