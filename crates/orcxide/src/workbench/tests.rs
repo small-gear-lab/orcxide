@@ -10964,6 +10964,18 @@ fn mail_that_waits_for_the_agent_is_shown_and_deleted_only_once_confirmed(cx: &m
     assert!(cx.debug_bounds("waiting-mail-body-0").is_none());
     press("mail-open-0", cx);
     assert!(cx.debug_bounds("waiting-mail-body-0").is_some());
+    press("mail-edit-0", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.type_in_waiting_mail("mend it\nbefore the rain", window, cx);
+        });
+    });
+    press("mail-save-0", cx);
+    let text = std::fs::read_to_string(&file).expect("state");
+    let edited: serde_json::Value = serde_json::from_str(&text).expect("json");
+    assert_eq!(edited["messages"][0]["subject"], "mend it");
+    assert_eq!(edited["messages"][0]["body"], "before the rain");
+    assert!(waiting(), "it still waits");
     press("mail-delete-0", cx);
     assert!(waiting(), "nothing is deleted before it is confirmed");
     press("delete-mail", cx);

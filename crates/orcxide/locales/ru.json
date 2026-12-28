@@ -5517,5 +5517,6 @@
   "{} for {} waits in its terminal": "Ожидает ответа в его терминале: {1} (задача: {2})",
   "{} for {} closed: the worker ended": "Закрыто, исполнитель завершил работу: {1} (задача: {2})",
   "Coordinator's reason": "Причина координатора",
-  "Reason, sent as a message": "Причина (отправляется сообщением)"
+  "Reason, sent as a message": "Причина (отправляется сообщением)",
+  "The agent has already taken this message.": "Агент уже получил это сообщение."
 }

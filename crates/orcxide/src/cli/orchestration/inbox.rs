@@ -78,6 +78,23 @@ pub fn settle(store: &Store, ids: &[String], deleted: bool) -> Result<(), String
     store.write(world::FILE, &state)
 }
 
+/// Say the message `id` in the words of `text`, its first line the subject. `false` when the agent was told of it or
+/// read it meanwhile: then nothing is changed.
+pub fn rewrite(store: &Store, id: &str, text: &str) -> Result<bool, String> {
+    let _held = store.lock()?;
+    let mut state: State = store.read(world::FILE)?;
+    let waiting = |m: &&mut super::state::Message| m.id == id && !m.woken && m.read == 0;
+    let Some(message) = state.messages.iter_mut().find(waiting) else {
+        return Ok(false);
+    };
+    let text = text.trim();
+    let (subject, body) = text.split_once('\n').unwrap_or((text, ""));
+    subject.trim().clone_into(&mut message.subject);
+    body.trim().clone_into(&mut message.body);
+    store.write(world::FILE, &state)?;
+    Ok(true)
+}
+
 /// What is typed to the agent in `terminal` about `count` messages.
 pub fn mail_notice(count: usize, terminal: u64) -> String {
     world::notice(count, terminal)

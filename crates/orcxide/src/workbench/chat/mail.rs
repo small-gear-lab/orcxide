@@ -11,6 +11,7 @@
 //! the mail that the agent has not been told of.
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -176,6 +177,12 @@ impl Workbench {
             let send = format!("mail-send-{at}");
             let delete = format!("mail-delete-{at}");
             let (id, lead) = (mail.id.clone(), card.lead.clone());
+            let edited = chat.workers.editing.as_ref();
+            if let Some((_, input)) = edited.filter(|(edited, _)| *edited == mail.id) {
+                return Self::mail_editor(at, &card.lead, &mail.id, input, cx).into_any_element();
+            }
+            let edit = format!("mail-edit-{at}");
+            let (edited, words) = (mail.id.clone(), whole(mail));
             let row = div()
                 .debug_selector(move || format!("waiting-mail-{at}"))
                 .flex()
@@ -197,6 +204,19 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, _, cx| this.send_waiting_mail(cx))),
                 )
                 .child(
+                    button(
+                        SharedString::from(edit.clone()),
+                        tr("Edit message"),
+                        false,
+                        cx,
+                    )
+                    .text_xs()
+                    .debug_selector(move || edit)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.edit_waiting_mail(&edited, &words, window, cx);
+                    })),
+                )
+                .child(
                     button(SharedString::from(delete.clone()), tr("Delete"), false, cx)
                         .text_xs()
                         .debug_selector(move || delete)
@@ -204,15 +224,20 @@ impl Workbench {
                             this.confirm_delete_mail(&id, &lead, window, cx);
                         })),
                 );
-            div().flex().flex_col().child(row).when(open, |column| {
-                let noting = Self::noting(chat.pane, cx);
-                column.child(
-                    div()
-                        .debug_selector(move || format!("waiting-mail-body-{at}"))
-                        // Apart from the ids of the words of the messages, which count up from nothing.
-                        .child(rows::words(usize::MAX - at, &card.body, noting)),
-                )
-            })
+            div()
+                .flex()
+                .flex_col()
+                .child(row)
+                .when(open, |column| {
+                    let noting = Self::noting(chat.pane, cx);
+                    column.child(
+                        div()
+                            .debug_selector(move || format!("waiting-mail-body-{at}"))
+                            // Apart from the ids of the words of the messages, which count up from nothing.
+                            .child(rows::words(usize::MAX - at, &card.body, noting)),
+                    )
+                })
+                .into_any_element()
         });
         Some(
             div()
@@ -222,6 +247,109 @@ impl Workbench {
                 .children(rows)
                 .into_any_element(),
         )
+    }
+
+    /// The field of the waiting message that is being edited.
+    fn mail_editor(
+        at: usize,
+        lead: &str,
+        id: &str,
+        input: &Entity<TextareaState>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let id = id.to_owned();
+        let choose = |name: String, label: &'static str, primary: bool| {
+            button(SharedString::from(name.clone()), tr(label), primary, cx)
+                .text_xs()
+                .debug_selector(move || name)
+        };
+        div()
+            .debug_selector(move || format!("waiting-mail-{at}"))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(lead.to_owned()),
+            )
+            .child(Textarea::new(input))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_2()
+                    .child(
+                        choose(format!("mail-cancel-{at}"), "Cancel", false).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if let Some(chat) = &mut this.chat {
+                                    chat.workers.editing = None;
+                                    cx.notify();
+                                }
+                            },
+                        )),
+                    )
+                    .child(choose(format!("mail-save-{at}"), "Save", true).on_click(
+                        cx.listener(move |this, _, _, cx| this.save_waiting_mail(&id, cx)),
+                    )),
+            )
+            .into_any_element()
+    }
+
+    fn edit_waiting_mail(
+        &mut self,
+        id: &str,
+        words: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let input = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(2, 12)
+                .default_value(words.to_owned())
+        });
+        if let Some(chat) = &mut self.chat {
+            chat.workers.editing = Some((id.to_owned(), input));
+            cx.notify();
+        }
+    }
+
+    /// Put what was typed in place of the waiting message, unless the agent has it already.
+    fn save_waiting_mail(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
+        let Some((_, input)) = chat.workers.editing.take_if(|(edited, _)| edited == id) else {
+            return;
+        };
+        let text = input.read(cx).value().to_string();
+        let Some(store) = &self.bots.automations else {
+            return;
+        };
+        // An empty message is no edit: Delete is what takes one back.
+        if !text.trim().is_empty() {
+            match crate::cli::rewrite_mail(store, id, &text) {
+                Ok(true) => {}
+                Ok(false) => self
+                    .sidebar
+                    .report(tr("The agent has already taken this message.").to_owned()),
+                Err(problem) => self.sidebar.report(problem),
+            }
+        }
+        self.read_chat_workers(cx);
+        cx.notify();
+    }
+
+    #[cfg(test)]
+    pub(in crate::workbench) fn type_in_waiting_mail(
+        &self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editing = self.chat.as_ref().and_then(|c| c.workers.editing.as_ref());
+        let (_, input) = editing.expect("edited");
+        input.update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
     }
 
     /// Tell the agent of the waiting mail now, in the turn it works in.

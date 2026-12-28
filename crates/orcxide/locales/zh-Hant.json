@@ -5241,5 +5241,6 @@
   "{} for {} waits in its terminal": "{1} 用於 {2}，正在其終端機中等待",
   "{} for {} closed: the worker ended": "{1} 用於 {2}，已關閉：工作者已結束",
   "Coordinator's reason": "協調者的原因",
-  "Reason, sent as a message": "原因，將以訊息傳送"
+  "Reason, sent as a message": "原因，將以訊息傳送",
+  "The agent has already taken this message.": "代理程式已經接收了這則訊息。"
 }

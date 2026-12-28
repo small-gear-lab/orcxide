@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Chat;
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::tooltip::Tooltip;
 
 use crate::cli::{Answered, Dock, DockRow, DockState, How, Mail, Started};
@@ -41,6 +42,8 @@ pub(super) struct Docked {
     picked: Option<String>,
     /// The messages to the agent of the chat.
     pub(super) mail: Vec<Mail>,
+    /// The waiting message that is being edited, with its field.
+    pub(super) editing: Option<(String, Entity<TextareaState>)>,
 }
 
 /// What the user does to workers from the dock.

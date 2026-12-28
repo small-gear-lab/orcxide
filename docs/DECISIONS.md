@@ -2127,6 +2127,9 @@ A closed prompt stays in the chat of the coordinator as one line where the worke
 as Orca's record does. orcxide does not read the conversation of the worker for it, so an answer given in the worker's
 terminal is "closed without a recorded answer" (Orca says whether it was allowed or denied).
 
+Mail that waits can be edited before the agent takes it, as in Orca, in a field where its row was (Orca: in the editor
+of the queue). What the agent took meanwhile is not changed, and that is said.
+
 ## Tab groups (#483)
 
 The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.

@@ -220,7 +220,9 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
 pub use dock::{
     Answered, Dock, DockRow, DockState, How, clear_failed, dock, stop_plan, stop_worker,
 };
-pub use inbox::{Mail, inbox, mail_notice, noticed, settle, typed_message, typed_task};
+pub use inbox::{
+    Mail, inbox, mail_notice, noticed, rewrite as rewrite_mail, settle, typed_message, typed_task,
+};
 pub use lifetime::{Lifetime, keep, lifetimes};
 #[cfg(test)]
 pub use preamble::preamble;

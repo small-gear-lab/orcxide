@@ -5241,5 +5241,6 @@
   "{} for {} waits in its terminal": "{2}의 {1}이(가) 해당 터미널에서 대기 중입니다",
   "{} for {} closed: the worker ended": "{2}의 {1} 닫힘: 워커가 종료되었습니다",
   "Coordinator's reason": "코디네이터의 사유",
-  "Reason, sent as a message": "사유 (메시지로 전송)"
+  "Reason, sent as a message": "사유 (메시지로 전송)",
+  "The agent has already taken this message.": "에이전트가 이미 이 메시지를 가져갔습니다."
 }

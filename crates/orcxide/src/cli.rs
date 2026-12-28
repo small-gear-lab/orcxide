@@ -35,8 +35,8 @@ pub use orchestration::preamble;
 pub use orchestration::{
     Answered, Dock, DockRow, DockState, How, Lifetime, Mail, Started, answer_approval, assignee_of,
     bot_workers, clear_failed, dock, hold_approval, inbox, keep as keep_worker, lifetimes,
-    linked_workers, made_worktrees, mail_notice, noticed, running_workers, settle, started,
-    stop_plan, stop_worker, typed_message, typed_task, wake_idle, workers_of,
+    linked_workers, made_worktrees, mail_notice, noticed, rewrite_mail, running_workers, settle,
+    started, stop_plan, stop_worker, typed_message, typed_task, wake_idle, workers_of,
 };
 
 use std::ffi::OsStr;

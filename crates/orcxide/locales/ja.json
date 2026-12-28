@@ -5240,5 +5240,6 @@
   "{} for {} waits in its terminal": "{2} の {1} はワーカーのターミナルで回答を待っています",
   "{} for {} closed: the worker ended": "{2} の {1} は閉じられました: ワーカーが終了しました",
   "Coordinator's reason": "コーディネーターの理由",
-  "Reason, sent as a message": "理由（メッセージとして送信）"
+  "Reason, sent as a message": "理由（メッセージとして送信）",
+  "The agent has already taken this message.": "エージェントはすでにこのメッセージを受け取っています。"
 }

@@ -5337,5 +5337,6 @@
   "{} for {} waits in its terminal": "{1} für {2} wartet in dessen Terminal",
   "{} for {} closed: the worker ended": "{1} für {2} geschlossen: Der Worker wurde beendet",
   "Coordinator's reason": "Begründung des Koordinators",
-  "Reason, sent as a message": "Grund, als Nachricht gesendet"
+  "Reason, sent as a message": "Grund, als Nachricht gesendet",
+  "The agent has already taken this message.": "Der Agent hat diese Nachricht bereits übernommen."
 }
