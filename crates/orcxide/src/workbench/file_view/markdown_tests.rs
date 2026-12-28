@@ -57,6 +57,7 @@ fn the_preview_is_searched_and_its_links_followed(cx: &mut TestAppContext) {
     open(&view, &root.join("index.md"), cx);
     assert!(cx.debug_bounds("formula").is_some());
 
+    cx.update(|_, cx| crate::workbench::bind_keys(cx));
     cx.simulate_keystrokes("ctrl-f");
     cx.run_until_parked();
     cx.simulate_input("two");

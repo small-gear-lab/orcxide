@@ -12,6 +12,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -669,6 +670,7 @@ impl Workbench {
         let number = item.number;
         let needs = item.status == ItemStatus::NeedsYou;
         let selected = page.list.selected.contains(&number);
+        let stepped: Rc<[u64]> = Rc::from(listed);
         let listed = listed.to_vec();
         let pick = div()
             .id(("pick", number))
@@ -734,8 +736,8 @@ impl Workbench {
         });
         let chips = item.links.iter().any(|link| link_pull(link).is_some());
         let chips = chips.then(|| self.link_chips(item, "row", cx));
-        let open =
-            (page.item_open == Some(number)).then(|| self.bot_item_view(bot, item, page, cx));
+        let open = (page.item_open == Some(number))
+            .then(|| self.bot_item_view(bot, item, page, &stepped, cx));
         div()
             .child(head)
             .children(waits)

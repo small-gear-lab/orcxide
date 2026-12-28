@@ -4596,3 +4596,14 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   place whether orcxide or the compositor draws the title bar. Its File menu has Quit Completely, which stops every
   terminal session before quitting and keeps their tabs from coming back, as does the tray. Not in it: reload and the
   developer tools, the button of Orca Mobile, Report Crash, and Explore Orca, whose tour of features is not built.
+
+## Shortcuts that could not be assigned (ported from Orca)
+
+- Find and replace in the editor, find in a chat, back, previous and next of a bot item, and Toggle Child Workspaces
+  are actions of the shortcuts, with Orca's titles and keys; Toggle Child Workspaces has no key until one is chosen.
+- A bot item here unfolds under its row, not in a pane of its own: back folds it, previous and next open the item
+  around it in the list, and it has the same arrows and place in the list. Its keys act while the focus is within it.
+- Toggle Child Workspaces acts on the shown workspace's own children, or else on those it is one of. Orca takes the
+  workspace under the pointer first; that is not done.
+- In the editor the component of GPUI searches on Ctrl+F and Ctrl+H itself, so these are taken off it when the action
+  has other keys.

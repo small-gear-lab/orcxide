@@ -5091,5 +5091,11 @@
   "About Orcxide": "Orcxide Hakkında",
   "Show Orcxide in the titlebar.": "Başlık çubuğunda Orcxide'ı göster.",
   "Stop all terminal sessions and quit Orcxide?": "Tüm terminal oturumları durdurulup Orcxide'dan çıkılsın mı?",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide, terminallerde çalışan ajanlar dahil her terminal sekmesini kapatıp oturumunu durdurur, ardından kapanır. Normal çıkışta oturumlar çalışmaya devam eder ve Orcxide sonraki açılışta yeniden bağlanır. Uzak ana makinelerdeki terminal oturumları orada çalışmaya devam edebilir. Kaydedilmemiş terminal çalışması kaybolur ve kapatılan sekmeler sonraki açılışta geri gelmez. Bu işlem geri alınamaz."
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide, terminallerde çalışan ajanlar dahil her terminal sekmesini kapatıp oturumunu durdurur, ardından kapanır. Normal çıkışta oturumlar çalışmaya devam eder ve Orcxide sonraki açılışta yeniden bağlanır. Uzak ana makinelerdeki terminal oturumları orada çalışmaya devam edebilir. Kaydedilmemiş terminal çalışması kaybolur ve kapatılan sekmeler sonraki açılışta geri gelmez. Bu işlem geri alınamaz.",
+  "Find in editor": "Düzenleyicide bul",
+  "Replace in editor": "Düzenleyicide değiştir",
+  "Back to items": "Öğelere dön",
+  "Previous item": "Önceki öğe",
+  "Next item": "Sonraki öğe",
+  "Toggle Child Workspaces": "Alt çalışma alanlarını aç/kapat"
 }

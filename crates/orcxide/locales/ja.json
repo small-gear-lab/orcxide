@@ -5090,5 +5090,11 @@
   "About Orcxide": "Orcxide について",
   "Show Orcxide in the titlebar.": "タイトルバーに Orcxide を表示します。",
   "Stop all terminal sessions and quit Orcxide?": "すべてのターミナルセッションを停止して Orcxide を終了しますか？",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide はすべてのターミナルタブを閉じ、ターミナルで実行中のエージェントを含めてセッションを停止してから終了します。通常の終了ではセッションは実行されたままになり、次回の起動時に Orcxide が再接続します。リモートホストのターミナルセッションは、そのまま実行され続けることがあります。ターミナルの未保存の作業は失われ、閉じたタブは次回の起動時に戻りません。この操作は取り消せません。"
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide はすべてのターミナルタブを閉じ、ターミナルで実行中のエージェントを含めてセッションを停止してから終了します。通常の終了ではセッションは実行されたままになり、次回の起動時に Orcxide が再接続します。リモートホストのターミナルセッションは、そのまま実行され続けることがあります。ターミナルの未保存の作業は失われ、閉じたタブは次回の起動時に戻りません。この操作は取り消せません。",
+  "Find in editor": "エディター内を検索",
+  "Replace in editor": "エディター内を置換",
+  "Back to items": "項目一覧に戻る",
+  "Previous item": "前の項目",
+  "Next item": "次の項目",
+  "Toggle Child Workspaces": "子ワークスペースの表示を切り替え"
 }

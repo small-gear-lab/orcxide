@@ -5091,5 +5091,11 @@
   "About Orcxide": "À propos d’Orcxide",
   "Show Orcxide in the titlebar.": "Afficher Orcxide dans la barre de titre.",
   "Stop all terminal sessions and quit Orcxide?": "Arrêter toutes les sessions de terminal et quitter Orcxide ?",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide ferme chaque onglet de terminal et arrête sa session, y compris les agents exécutés dans des terminaux, puis quitte. Quitter simplement les laisse tourner pour qu’Orcxide s’y reconnecte au prochain lancement. Les sessions de terminal sur des hôtes distants peuvent continuer à y tourner. Le travail non enregistré des terminaux est perdu, et les onglets fermés ne reviennent pas au prochain lancement. Cette action est irréversible."
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide ferme chaque onglet de terminal et arrête sa session, y compris les agents exécutés dans des terminaux, puis quitte. Quitter simplement les laisse tourner pour qu’Orcxide s’y reconnecte au prochain lancement. Les sessions de terminal sur des hôtes distants peuvent continuer à y tourner. Le travail non enregistré des terminaux est perdu, et les onglets fermés ne reviennent pas au prochain lancement. Cette action est irréversible.",
+  "Find in editor": "Rechercher dans l’éditeur",
+  "Replace in editor": "Remplacer dans l’éditeur",
+  "Back to items": "Retour aux éléments",
+  "Previous item": "Élément précédent",
+  "Next item": "Élément suivant",
+  "Toggle Child Workspaces": "Afficher/masquer les espaces de travail enfants"
 }

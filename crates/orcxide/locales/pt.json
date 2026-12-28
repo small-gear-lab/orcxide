@@ -5091,5 +5091,11 @@
   "About Orcxide": "Sobre o Orcxide",
   "Show Orcxide in the titlebar.": "Mostrar o Orcxide na barra de título.",
   "Stop all terminal sessions and quit Orcxide?": "Parar todas as sessões de terminal e sair do Orcxide?",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "O Orcxide fecha todas as abas de terminal e encerra suas sessões, incluindo agentes em execução nos terminais, e depois é encerrado. Sair normalmente os mantém em execução para que o Orcxide se reconecte na próxima abertura. Sessões de terminal em hosts remotos podem continuar em execução lá. O trabalho não salvo nos terminais é perdido, e as abas fechadas não voltam na próxima abertura. Isso não pode ser desfeito."
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "O Orcxide fecha todas as abas de terminal e encerra suas sessões, incluindo agentes em execução nos terminais, e depois é encerrado. Sair normalmente os mantém em execução para que o Orcxide se reconecte na próxima abertura. Sessões de terminal em hosts remotos podem continuar em execução lá. O trabalho não salvo nos terminais é perdido, e as abas fechadas não voltam na próxima abertura. Isso não pode ser desfeito.",
+  "Find in editor": "Localizar no editor",
+  "Replace in editor": "Substituir no editor",
+  "Back to items": "Voltar aos itens",
+  "Previous item": "Item anterior",
+  "Next item": "Próximo item",
+  "Toggle Child Workspaces": "Alternar espaços de trabalho filhos"
 }

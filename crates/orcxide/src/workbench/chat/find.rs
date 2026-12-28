@@ -34,6 +34,13 @@ fn matches(messages: &[Message], query: &str) -> Vec<usize> {
         .collect()
 }
 
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(chat, [FindInChat]);
+}
+pub(in crate::workbench) use keys::FindInChat;
+
 impl Workbench {
     /// Open the field of the search, or go back to it.
     pub(super) fn find_in_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::explorer::operations;
 use super::switching::{self, DismissSwitcher, PreviousRecentBack};
-use super::{CONTEXT, browser, diff, file_view, settings};
+use super::{CONTEXT, bot_items, browser, diff, file_view, settings};
 use crate::config::ShortcutPriority;
 use crate::i18n::trf;
 use crate::terminal_view;
@@ -166,6 +166,12 @@ const YIELDING: &[&str] = &[
     "ToggleDotfiles",
     "SearchSettings",
     "OpenPlugins",
+    "FindInEditor",
+    "ReplaceInEditor",
+    "FindInChat",
+    "BotItemBack",
+    "BotItemPrevious",
+    "BotItemNext",
     "CopyTerminalSelection",
     "PasteIntoTerminal",
     "ToggleChat",
@@ -195,8 +201,11 @@ const BENEATH: [(&str, &str); 8] = [
 
 /// Where a text is shown that has lines to wrap.
 const TEXT_SHOWN: &str = "FileView || DiffView";
+/// In a chat, before the keys of its composer.
+const IN_CHAT: &str = "(NativeChat > Input) || NativeChat";
 /// In the editor, before its own keys, and in the other views of a file.
-const IN_EDITOR: &str = "FileView > Input || FileView";
+const IN_EDITOR: &str = "(FileView > Input) || FileView";
+const EDITOR_INPUT: &str = "FileView > Input";
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.
 fn strokes(name: &str, key: &str) -> Vec<Vec<String>> {
@@ -242,13 +251,16 @@ fn bindings(name: &str, key: &str, cx: &App) -> Vec<KeyBinding> {
 
 /// The actions under the names that the configuration uses.
 mod shortcut_names {
+    pub(super) use super::super::bot_items::{BotItemBack, BotItemNext, BotItemPrevious};
     pub(super) use super::super::browser::{
         BrowserAddressBar, BrowserAnnotate, BrowserBack, BrowserForward, BrowserGrab,
         BrowserHardReload, BrowserReload, BrowserZoomIn, BrowserZoomOut, BrowserZoomReset,
         FindInBrowser, ShowBrowserHistory,
     };
+    pub(super) use super::super::chat::FindInChat;
     pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
     pub(super) use super::super::dashboard::ToggleDashboard;
+    pub(super) use super::super::file_view::{FindInEditor, ReplaceInEditor};
     pub(super) use super::super::file_view::{
         GoToReferences, PeekDefinition, TriggerParameterHints,
     };
@@ -257,7 +269,8 @@ mod shortcut_names {
         MaximizeFloating, MinimizeFloating, MoveTabLeft, MoveTabRight, NewAgentTab,
         NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, OpenPlugins,
         RenameTab, RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts,
-        ToggleChangesView, ToggleFullScreen, ToggleQuickCommands, ToggleSleeping, ToggleStatusBar,
+        ToggleChangesView, ToggleChildWorkspaces, ToggleFullScreen, ToggleQuickCommands,
+        ToggleSleeping, ToggleStatusBar,
     };
     pub(super) use super::super::switching::{
         HistoryBack, HistoryForward, NextTabSameType, NextTerminalTab, NextWorkspace,
@@ -324,6 +337,7 @@ shortcuts! {
         ShowChecks, "Show Checks", CONTEXT, [];
         ShowPorts, "Show Ports", CONTEXT, [];
         ToggleSleeping, "Toggle Sleeping Workspaces", CONTEXT, [];
+        ToggleChildWorkspaces, "Toggle Child Workspaces", CONTEXT, [];
         // With Shift, some keyboards report the character above the digit.
         FocusWorktreeList, "Focus worktree list", CONTEXT, ["ctrl-shift-0", "ctrl-)"];
         SendReviewNotes, "Send Review Notes to Agent", CONTEXT, [];
@@ -377,6 +391,8 @@ shortcuts! {
         GoToSymbol, "Go to Symbol in Workspace", IN_EDITOR, ["ctrl-shift-s"];
         GoToDefinition, "Go to Definition", IN_EDITOR, ["f12"];
         ShowCompletions, "Trigger Suggest", IN_EDITOR, ["ctrl-space"];
+        FindInEditor, "Find in editor", IN_EDITOR, ["ctrl-f"];
+        ReplaceInEditor, "Replace in editor", IN_EDITOR, ["ctrl-h"];
         PeekDefinition, "Peek Definition", IN_EDITOR, ["ctrl-shift-f10"];
         GoToReferences, "Go to References", IN_EDITOR, ["shift-f12"];
         TriggerParameterHints, "Trigger Parameter Hints", IN_EDITOR, ["ctrl-shift-space"];
@@ -428,7 +444,13 @@ shortcuts! {
         SearchSettings, "Search Settings", settings::CONTEXT, ["ctrl-f"];
     }
     "Chat" {
+        FindInChat, "Find in chat", IN_CHAT, ["ctrl-f"];
         ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-f11", "ctrl-shift-j"];
+    }
+    "Bots" {
+        BotItemBack, "Back to items", bot_items::ITEM_CONTEXT, ["alt-left"];
+        BotItemPrevious, "Previous item", bot_items::ITEM_CONTEXT, ["ctrl-alt-up"];
+        BotItemNext, "Next item", bot_items::ITEM_CONTEXT, ["ctrl-alt-down"];
     }
 }
 
@@ -725,6 +747,7 @@ pub(super) fn terminal_status(
 pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>, priority: ShortcutPriority) {
     let ours = bound_here();
     let terminal = KeyBindingContextPredicate::parse(terminal_view::CONTEXT).ok();
+    let editor = KeyBindingContextPredicate::parse(EDITOR_INPUT).ok();
     let kept: Vec<KeyBinding> = cx
         .key_bindings()
         .borrow()
@@ -733,7 +756,7 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>, priority: S
             let action = binding.action().as_any().type_id();
             // A key that nothing takes in a terminal is ours too; elsewhere it is a component's.
             let silenced = action == TypeId::of::<NoAction>()
-                && binding.predicate().as_deref() == terminal.as_ref();
+                && [terminal.as_ref(), editor.as_ref()].contains(&binding.predicate().as_deref());
             !ours.contains(&action) && !silenced
         })
         .cloned()
@@ -742,6 +765,12 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>, priority: S
     cx.bind_keys(kept);
     let keys = effective(chosen);
     let mut bound: Vec<KeyBinding> = Vec::new();
+    // The editor's own component searches on these: once they are taken off the action, they do nothing there.
+    for (name, key) in [("FindInEditor", "ctrl-f"), ("ReplaceInEditor", "ctrl-h")] {
+        if !keys_of(name, chosen).contains(&key) {
+            bound.extend(load(key, Box::new(NoAction), EDITOR_INPUT, cx));
+        }
+    }
     // What is bound later wins: the workspaces over the tabs, when both have the same digits.
     for &(name, key) in keys.iter().filter(|(name, _)| *name != "SelectWorkspace") {
         bound.extend(bindings(name, key, cx));
@@ -799,6 +828,22 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::{Keys, SHORTCUTS, bindings, caps, check_keys, effective};
+
+    #[test]
+    fn the_searches_share_their_keys_and_can_be_bound_elsewhere() {
+        // One key, told apart by where it is pressed.
+        check_keys(&chosen(&[])).expect("the usual keys");
+        check_keys(&chosen(&[
+            ("FindInEditor", "ctrl-alt-f"),
+            ("FindInChat", "ctrl-f"),
+        ]))
+        .expect("chosen keys");
+        check_keys(&chosen(&[
+            ("FindInEditor", "ctrl-f"),
+            ("ReplaceInEditor", "ctrl-f"),
+        ]))
+        .expect_err("twice in one place");
+    }
 
     fn chosen(list: &[(&str, &str)]) -> BTreeMap<String, Keys> {
         list.iter()

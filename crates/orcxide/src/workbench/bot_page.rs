@@ -114,6 +114,8 @@ pub(super) struct BotPage {
     /// The item that is unfolded, what is typed to it and which options are picked, each with its question.
     pub(super) item_open: Option<u64>,
     pub(super) item_input: Entity<InputState>,
+    /// What has the keys of the open item.
+    pub(super) item_focus: FocusHandle,
     /// What Look around is to look for.
     pub(super) look_focus: Entity<InputState>,
     pub(super) picked: Vec<(usize, String)>,
@@ -256,6 +258,7 @@ impl Workbench {
                 .new(|cx| InputState::new(window, cx).placeholder(tr("Describe a look…"))),
             item_open: None,
             item_input,
+            item_focus: cx.focus_handle(),
             look_focus: Self::look_focus_field(window, cx),
             picked: Vec::new(),
             list: Self::new_item_list(window, cx),

@@ -11,6 +11,7 @@ mod branching;
 mod ci;
 mod context_menu;
 mod find;
+pub(super) use find::FindInChat;
 mod host;
 pub(super) mod idle;
 mod issue_links;
@@ -483,6 +484,10 @@ impl Workbench {
         div()
             .id(("chat", pane))
             .debug_selector(|| "chat".to_owned())
+            .key_context("NativeChat")
+            .on_action(cx.listener(|this, _: &FindInChat, window, cx| {
+                this.find_in_chat(window, cx);
+            }))
             .track_focus(&chat.focus)
             .capture_any_mouse_down(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                 this.chat_pressed(pane, cx);
@@ -508,10 +513,6 @@ impl Workbench {
                 if keys.key == "down" && keys.modifiers.alt && !keys.modifiers.control {
                     cx.stop_propagation();
                     this.filter_prompts(window, cx);
-                }
-                if keys.key == "f" && keys.modifiers.control && !keys.modifiers.shift {
-                    cx.stop_propagation();
-                    this.find_in_chat(window, cx);
                 }
             }))
             .on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {

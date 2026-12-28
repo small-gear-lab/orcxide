@@ -5091,5 +5091,11 @@
   "About Orcxide": "Orcxide 정보",
   "Show Orcxide in the titlebar.": "제목 표시줄에 Orcxide를 표시합니다.",
   "Stop all terminal sessions and quit Orcxide?": "모든 터미널 세션을 중지하고 Orcxide를 종료할까요?",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide는 터미널에서 실행 중인 에이전트를 포함해 모든 터미널 탭을 닫고 세션을 중지한 다음 종료합니다. 일반 종료를 하면 세션이 계속 실행되어 다음에 실행할 때 Orcxide가 다시 연결합니다. 원격 호스트의 터미널 세션은 그곳에서 계속 실행될 수 있습니다. 저장하지 않은 터미널 작업은 사라지며 닫힌 탭은 다음에 실행해도 돌아오지 않습니다. 이 작업은 취소할 수 없습니다."
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide는 터미널에서 실행 중인 에이전트를 포함해 모든 터미널 탭을 닫고 세션을 중지한 다음 종료합니다. 일반 종료를 하면 세션이 계속 실행되어 다음에 실행할 때 Orcxide가 다시 연결합니다. 원격 호스트의 터미널 세션은 그곳에서 계속 실행될 수 있습니다. 저장하지 않은 터미널 작업은 사라지며 닫힌 탭은 다음에 실행해도 돌아오지 않습니다. 이 작업은 취소할 수 없습니다.",
+  "Find in editor": "편집기에서 찾기",
+  "Replace in editor": "편집기에서 바꾸기",
+  "Back to items": "항목 목록으로",
+  "Previous item": "이전 항목",
+  "Next item": "다음 항목",
+  "Toggle Child Workspaces": "하위 워크스페이스 표시 전환"
 }

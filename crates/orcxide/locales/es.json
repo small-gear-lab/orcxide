@@ -5091,5 +5091,11 @@
   "About Orcxide": "Acerca de Orcxide",
   "Show Orcxide in the titlebar.": "Mostrar Orcxide en la barra de título.",
   "Stop all terminal sessions and quit Orcxide?": "¿Detener todas las sesiones de terminal y salir de Orcxide?",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide cierra cada pestaña de terminal y detiene su sesión, incluidos los agentes que se ejecutan en terminales, y después se cierra. Salir normalmente los mantiene en ejecución para que Orcxide se vuelva a conectar en el próximo inicio. Las sesiones de terminal en hosts remotos pueden seguir ejecutándose allí. El trabajo de terminal sin guardar se pierde y las pestañas cerradas no vuelven en el próximo inicio. Esto no se puede deshacer."
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide cierra cada pestaña de terminal y detiene su sesión, incluidos los agentes que se ejecutan en terminales, y después se cierra. Salir normalmente los mantiene en ejecución para que Orcxide se vuelva a conectar en el próximo inicio. Las sesiones de terminal en hosts remotos pueden seguir ejecutándose allí. El trabajo de terminal sin guardar se pierde y las pestañas cerradas no vuelven en el próximo inicio. Esto no se puede deshacer.",
+  "Find in editor": "Buscar en el editor",
+  "Replace in editor": "Reemplazar en el editor",
+  "Back to items": "Volver a los elementos",
+  "Previous item": "Elemento anterior",
+  "Next item": "Elemento siguiente",
+  "Toggle Child Workspaces": "Mostrar u ocultar espacios de trabajo secundarios"
 }

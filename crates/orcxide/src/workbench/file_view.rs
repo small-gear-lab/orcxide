@@ -68,7 +68,9 @@ use crate::json_schemas::{self, Problem};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::diff::DiffState;
-use gpui_kit::component::input::{Editor, EditorState, Position, Undo, default_context_menu};
+use gpui_kit::component::input::{
+    Editor, EditorState, Position, Replace, Search, Undo, default_context_menu,
+};
 use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -94,6 +96,13 @@ pub(super) const fn is_large(bytes: usize) -> bool {
 
 /// The largest Markdown that is previewed: Orca's `LARGE_MARKDOWN_PREVIEW_MAX_BYTES`.
 const LARGEST_PREVIEWED: usize = 8 * 1024 * 1024;
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod search_keys {
+    gpui_kit::actions!(file_view, [FindInEditor, ReplaceInEditor]);
+}
+pub(super) use search_keys::{FindInEditor, ReplaceInEditor};
 
 pub(super) const CONTEXT: &str = "FileView";
 
@@ -1547,18 +1556,19 @@ impl Workbench {
             .into_any_element()
     }
 
-    /// Ctrl-F and Ctrl-H where there is no editor to take them: show the source and search it there. A PDF has a bar
-    /// of its own.
-    fn find_in_source(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
-        let held = stroke.modifiers;
-        if !held.control || held.shift || held.alt || held.platform {
+    /// Search the editor that is typed in, and replace in it. Where no editor has the keys, show the source and
+    /// search it there. A PDF has a bar of its own.
+    fn find_in_file(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = self.file()
+            && file.look == Look::Source
+            && let Content::Text { editor, .. } = &file.content
+            && editor.focus_handle(cx).is_focused(window)
+        {
+            editor
+                .clone()
+                .update(cx, |editor, cx| editor.open_search(replace, cx));
             return;
         }
-        let replace = match stroke.key.as_str() {
-            "f" => false,
-            "h" => true,
-            _ => return,
-        };
         let Some(file) = self.file_mut() else {
             return;
         };
@@ -1573,6 +1583,13 @@ impl Workbench {
         };
         // The text of a notebook is not for reading.
         if file.look == Look::Source || Preview::of(&file.path) == Some(Preview::Notebook) {
+            // Another editor of this view, as a cell of a notebook, has a search of its own.
+            let search: Box<dyn Action> = if replace {
+                Box::new(Replace)
+            } else {
+                Box::new(Search)
+            };
+            window.dispatch_action(search, cx);
             return;
         }
         // A preview that can be searched is searched as it is.
@@ -1723,12 +1740,16 @@ impl Workbench {
         .on_action(cx.listener(|this, _: &ToggleMarkdownPreview, window, cx| {
             this.toggle_markdown_preview(window, cx);
         }))
-        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
             if this.preview_picture_key(id, &event.keystroke, cx) {
                 cx.stop_propagation();
-                return;
             }
-            this.find_in_source(&event.keystroke, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &FindInEditor, window, cx| {
+            this.find_in_file(false, window, cx);
+        }))
+        .on_action(cx.listener(|this, _: &ReplaceInEditor, window, cx| {
+            this.find_in_file(true, window, cx);
         }))
         .size_full()
         .flex()

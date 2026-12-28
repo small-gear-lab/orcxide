@@ -45,6 +45,7 @@ mod keys {
             ShowChecks,
             ShowPorts,
             ToggleChangesView,
+            ToggleChildWorkspaces,
             ToggleQuickCommands,
             ToggleSleeping
         ]
@@ -66,6 +67,9 @@ impl Workbench {
             }))
             .on_action(cx.listener(|this, _: &ToggleSleeping, _, cx| {
                 this.arrange_window(|view| view.list.filters.toggle(Filter::HideSleeping), cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleChildWorkspaces, _, cx| {
+                this.toggle_child_workspaces(cx);
             }))
             .on_action(cx.listener(|this, _: &FocusWorktreeList, window, cx| {
                 this.sidebar.hidden = false;

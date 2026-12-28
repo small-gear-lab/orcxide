@@ -14,11 +14,14 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::calendar::{Calendar, CalendarEvent, CalendarState, Date};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::civil::DateTime;
@@ -37,6 +40,22 @@ use crate::github::items::Checks;
 use crate::i18n::{tr, trf};
 use crate::link_facts::{self, Fact, PullState};
 use crate::status::Status;
+
+/// Where the keys of an open item act, also from its comment box.
+pub(super) const ITEM_CONTEXT: &str = "(BotItem > Input) || BotItem";
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(bot_item, [BotItemBack, BotItemPrevious, BotItemNext]);
+}
+pub(super) use keys::{BotItemBack, BotItemNext, BotItemPrevious};
+
+/// The item `step` rows on from `number`, none past an end of the list.
+fn neighbour(listed: &[u64], number: u64, step: isize) -> Option<u64> {
+    let at = listed.iter().position(|&listed| listed == number)?;
+    listed.get(at.checked_add_signed(step)?).copied()
+}
 
 /// After this long, what GitHub said of a link is asked again.
 const FACT_AGE: Duration = Duration::from_secs(120);
@@ -511,6 +530,10 @@ impl Workbench {
             return;
         };
         page.item_open = (page.item_open != Some(number)).then_some(number);
+        // The keys of the item act from within it.
+        if page.item_open.is_some() {
+            page.item_focus.focus(window, cx);
+        }
         page.picked.clear();
         page.list.files.clear();
         page.list.picking = None;
@@ -775,11 +798,70 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Back to the items, and on to the one before or after in the list.
+    fn item_keys(view: Div, number: u64, listed: &Rc<[u64]>, cx: &Context<Self>) -> Div {
+        let (before, after) = (listed.clone(), listed.clone());
+        view.on_action(cx.listener(move |this, _: &BotItemBack, window, cx| {
+            this.toggle_item(number, window, cx);
+        }))
+        .on_action(cx.listener(move |this, _: &BotItemPrevious, window, cx| {
+            if let Some(other) = neighbour(&before, number, -1) {
+                this.toggle_item(other, window, cx);
+            }
+        }))
+        .on_action(cx.listener(move |this, _: &BotItemNext, window, cx| {
+            if let Some(other) = neighbour(&after, number, 1) {
+                this.toggle_item(other, window, cx);
+            }
+        }))
+    }
+
+    /// The place of the open item in the list, and the arrows to the ones around it.
+    fn item_stepper(number: u64, listed: &[u64], cx: &Context<Self>) -> Div {
+        let at = listed.iter().position(|&listed| listed == number);
+        let arrow = |id: &'static str, icon: IconName, label: &'static str, step: isize| {
+            let other = neighbour(listed, number, step);
+            Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .tooltip(tr(label))
+                .disabled(other.is_none())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if let Some(other) = other {
+                        this.toggle_item(other, window, cx);
+                    }
+                }))
+        };
+        let place = at.map(|at| {
+            let (at, all) = ((at + 1).to_string(), listed.len().to_string());
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(format!("{at} / {all}"))
+        });
+        div()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap_1()
+            .children(place)
+            .child(arrow(
+                "item-previous",
+                IconName::ChevronUp,
+                "Previous item",
+                -1,
+            ))
+            .child(arrow("item-next", IconName::ChevronDown, "Next item", 1))
+    }
+
     pub(super) fn bot_item_view(
         &self,
         bot: &Bot,
         item: &Item,
         page: &BotPage,
+        listed: &Rc<[u64]>,
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -850,6 +932,9 @@ impl Workbench {
             .iter()
             .filter(|link| link_pull(link).is_none() && link_issue(link).is_none());
         div()
+            .key_context("BotItem")
+            .track_focus(&page.item_focus)
+            .map(|view| Self::item_keys(view, number, listed, cx))
             .flex()
             .flex_col()
             .gap_1()
@@ -857,6 +942,7 @@ impl Workbench {
             .pb_2()
             .border_b_1()
             .border_color(cx.theme().sidebar_border)
+            .child(Self::item_stepper(number, listed, cx))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 this.attach_files(paths.paths().to_vec(), cx);
             }))
@@ -967,4 +1053,19 @@ fn snooze_presets(now: DateTime, zone: &TimeZone) -> Vec<(&'static str, String, 
         }
     }
     found
+}
+
+#[cfg(test)]
+mod stepping_tests {
+    use super::neighbour;
+
+    #[test]
+    fn previous_and_next_stop_at_the_ends_of_the_list() {
+        let listed = [3, 1, 2];
+        assert_eq!(neighbour(&listed, 1, -1), Some(3));
+        assert_eq!(neighbour(&listed, 1, 1), Some(2));
+        assert_eq!(neighbour(&listed, 3, -1), None);
+        assert_eq!(neighbour(&listed, 2, 1), None);
+        assert_eq!(neighbour(&listed, 9, 1), None);
+    }
 }

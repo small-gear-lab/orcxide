@@ -293,6 +293,38 @@ impl Workbench {
         );
     }
 
+    /// Fold or unfold the children of the workspace that is shown, or those it is one of.
+    pub(super) fn toggle_child_workspaces(&mut self, cx: &mut Context<Self>) {
+        let shown = self
+            .workspaces
+            .get(self.active)
+            .and_then(|w| w.path.clone());
+        let Some(shown) = shown else {
+            return;
+        };
+        let projects = &self.sidebar.projects;
+        let parents: Vec<PathBuf> = self
+            .groups(cx)
+            .iter()
+            .flat_map(|group| &group.entries)
+            .filter(|entry| entry.children > 0)
+            .map(|entry| projects[entry.project].worktrees[entry.place].path.clone())
+            .collect();
+        let of = if parents.contains(&shown) {
+            Some(shown)
+        } else {
+            self.parent_of(&shown).filter(|p| parents.contains(p))
+        };
+        let Some(of) = of else {
+            return;
+        };
+        let key = super::listing::lineage_key(&of);
+        if self.kept.view.list.folded.contains(&key) {
+            self.sidebar.hidden = false;
+        }
+        self.toggle_fold(key, cx);
+    }
+
     pub(super) fn toggle_fold(&mut self, key: String, cx: &mut Context<Self>) {
         self.arrange_window(
             |view| {

@@ -5091,5 +5091,11 @@
   "About Orcxide": "關於 Orcxide",
   "Show Orcxide in the titlebar.": "在標題列中顯示 Orcxide。",
   "Stop all terminal sessions and quit Orcxide?": "停止所有終端機工作階段並結束 Orcxide？",
-  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide 會關閉每個終端機分頁並停止其工作階段（包括在終端機中執行的代理程式），然後結束。一般結束會讓它們繼續執行，讓 Orcxide 下次啟動時重新連接。遠端主機上的終端機工作階段可能會繼續在該處執行。未儲存的終端機工作將會遺失，關閉的分頁在下次啟動時不會回來。此操作無法復原。"
+  "Orcxide closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orcxide reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.": "Orcxide 會關閉每個終端機分頁並停止其工作階段（包括在終端機中執行的代理程式），然後結束。一般結束會讓它們繼續執行，讓 Orcxide 下次啟動時重新連接。遠端主機上的終端機工作階段可能會繼續在該處執行。未儲存的終端機工作將會遺失，關閉的分頁在下次啟動時不會回來。此操作無法復原。",
+  "Find in editor": "在編輯器中尋找",
+  "Replace in editor": "在編輯器中取代",
+  "Back to items": "返回項目清單",
+  "Previous item": "上一個項目",
+  "Next item": "下一個項目",
+  "Toggle Child Workspaces": "切換子工作區"
 }
