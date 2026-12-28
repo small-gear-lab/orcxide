@@ -52,6 +52,7 @@ pub fn host(
         token: format!("{at}/token"),
         revocation: format!("{at}/revoke"),
         gmail: format!("{at}/gmail"),
+        gmail_upload: format!("{at}/gmail-upload"),
         calendar: format!("{at}/calendar"),
         drive: format!("{at}/drive"),
         upload: format!("{at}/upload"),

@@ -4295,6 +4295,14 @@ and its entry stays in the keyring.
   another and an export over a file.
 - **Not built:** Orca's guided set-up of the client in the Google Cloud Console (its cards and watchers), the pages of
   Google in the settings, sign-in from a paired phone.
+- `gmail …`, `calendar …` and `contacts find` print what others wrote fenced as content, and are Orca's commands with
+  Orca's guards: mail is saved as a draft and sent as its own step, a draft goes to Trash (never deleted), Spam and
+  Trash are not moved to, a download never writes over a file, and a change of a meeting asks Google to refuse it when
+  the meeting changed meanwhile. As elsewhere in orcxide, `gmail trash-draft` and `calendar delete` also need
+  `--force`.
+- **Not built:** the "asked by … via …" line that Orca adds to what a bot writes for someone other than its owner
+  (orcxide does not know who asked in a turn), and the rare named references of HTML in link addresses, which stay as
+  written.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.
 
 ## Chat: one pane of a tab, several at once, and its menu (#638)

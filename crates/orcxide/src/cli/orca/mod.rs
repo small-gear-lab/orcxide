@@ -88,6 +88,8 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::cleanup::SPECS,
     crate::cli::files::SPECS,
     crate::cli::google::SPECS,
+    crate::cli::google::GMAIL_SPECS,
+    crate::cli::google::CALENDAR_SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,
@@ -328,6 +330,16 @@ fn switch(spec: &Spec, flag: &str) -> bool {
     ["help", "json"].contains(&flag) || spec.switches.split(' ').any(|name| name == flag)
 }
 
+/// Whether each value of a flag that is given more than once is kept.
+fn repeats(spec: &Spec, flag: &str) -> bool {
+    let mail = [
+        "to", "cc", "bcc", "attach", "ref", "add", "remove", "with", "without",
+    ];
+    ["label", "url", "key", "chat", "skill", "member", "file"].contains(&flag)
+        || ((spec.path.starts_with("gmail ") || spec.path.starts_with("calendar "))
+            && mail.contains(&flag))
+}
+
 /// The flags of what follows the words of a command, and the words that are no flags.
 fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<String>) {
     let mut flags = BTreeMap::new();
@@ -348,9 +360,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
             .map(|value| (*value).to_owned());
         // A flag that is given more than once, as --label, keeps all of its values.
         let value = match (flags.remove(flag), value) {
-            (Some(Some(before)), Some(value))
-                if ["label", "url", "key", "chat", "skill", "member", "file"].contains(&flag) =>
-            {
+            (Some(Some(before)), Some(value)) if repeats(spec, flag) => {
                 Some(format!("{before}{REPEATED}{value}"))
             }
             (_, value) => value,

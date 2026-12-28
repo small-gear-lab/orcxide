@@ -8,12 +8,19 @@
 //! OAuth client of the owner: orcxide has none of its own.
 
 pub mod api;
+pub mod calendar;
 pub mod client_file;
+pub mod contacts;
+pub mod draft;
+mod html;
+pub mod mail;
 pub mod readiness;
 pub mod scopes;
 pub mod signin;
 pub mod store;
+pub mod text;
 pub mod triggers;
+pub mod zone;
 
 #[cfg(test)]
 pub mod tests;
@@ -33,6 +40,8 @@ pub struct Ends {
     pub token: String,
     pub revocation: String,
     pub gmail: String,
+    /// Where a mail with its files is sent to.
+    pub gmail_upload: String,
     pub calendar: String,
     pub drive: String,
     #[expect(dead_code, reason = "the commands of files call it")]
@@ -49,6 +58,7 @@ impl Default for Ends {
             token: "https://oauth2.googleapis.com/token".into(),
             revocation: "https://oauth2.googleapis.com/revoke".into(),
             gmail: "https://gmail.googleapis.com/gmail/v1/users/me".into(),
+            gmail_upload: "https://gmail.googleapis.com/upload/gmail/v1/users/me".into(),
             calendar: "https://www.googleapis.com/calendar/v3".into(),
             drive: "https://www.googleapis.com/drive/v3".into(),
             upload: "https://www.googleapis.com/upload/drive/v3".into(),

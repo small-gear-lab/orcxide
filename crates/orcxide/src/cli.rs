@@ -55,8 +55,11 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 38] = [
+pub const COMMANDS: [&str; 41] = [
     "google",
+    "gmail",
+    "calendar",
+    "contacts",
     "agent-context",
     "jira",
     "linear",

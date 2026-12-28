@@ -31,7 +31,6 @@ const CUT_OFF: &str =
     "Google made the change, but its answer was cut off. Check the result before trying again.";
 
 /// What a request carries.
-#[expect(dead_code, reason = "the commands of mail and files call it")]
 pub enum Body {
     None,
     Json(Value),
@@ -360,13 +359,11 @@ impl<'a> Api<'a> {
     }
 
     /// A POST that only reads.
-    #[expect(dead_code, reason = "the commands of mail and files call it")]
     pub fn lookup(&self, service: Service, url: &str, body: Value) -> Result<Value, String> {
         let found = self.json(service, "POST", url, &Body::Json(body), None, true)?;
         Ok(found.unwrap_or_default())
     }
 
-    #[expect(dead_code, reason = "the commands of mail and files call it")]
     /// A write. With `version`, refused when what is changed has another one by now.
     pub fn send(
         &self,
@@ -381,7 +378,6 @@ impl<'a> Api<'a> {
     }
 
     /// The bytes of a file of at most `most`.
-    #[expect(dead_code, reason = "the commands of mail and files call it")]
     pub fn bytes(&self, service: Service, url: &str, most: u64) -> Result<Vec<u8>, String> {
         let answer = self.call("GET", url, &Body::None, None, most)?;
         if !(200..300).contains(&answer.status) {

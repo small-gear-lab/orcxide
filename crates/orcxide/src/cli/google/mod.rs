@@ -22,9 +22,17 @@ use orcxide_core::{Bot, Bots};
 use serde_json::{Value, json};
 
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
+use crate::google::api::Api;
+use crate::google::mail::link_picks;
 use crate::google::scopes::{Choice, Service};
 use crate::google::store::{Access, Account, key};
 use crate::google::{Host, not_allowed, off_for, readiness::State, who_can_ask_warning};
+
+mod calendar;
+mod mail;
+
+pub use calendar::SPECS as CALENDAR_SPECS;
+pub use mail::SPECS as GMAIL_SPECS;
 
 /// Who runs a command.
 pub enum Caller {
@@ -570,6 +578,71 @@ fn bot(call: &Call, world: &World) -> Result<Reply, Failure> {
 const ON_THIS_COMPUTER: &str =
     "Google sign-ins are kept by orcxide on this computer and never leave it.";
 const OWNER_ONLY: &str = "Owner only: refused from a bot's chat.";
+
+/// The API that the command acts as. `refs` are the Gmail refs that it names: the account of a web link stands in for
+/// `--account`.
+fn api<'w>(call: &Call, world: &'w World, refs: &[&str]) -> Result<Api<'w>, Failure> {
+    // A named account must not silently become the default one.
+    let wanted = present(call, "account")?;
+    // A bot with Google off is told that first.
+    world.access()?;
+    let linked = match wanted {
+        Some(_) => None,
+        None => link_picks(refs, || {
+            let all = world.accounts().map_err(|failure| failure.message)?;
+            Ok(all.into_iter().map(|account| account.email).collect())
+        })
+        .map_err(refused)?,
+    };
+    let account = world.account(wanted.or(linked.as_deref()))?;
+    Api::new(&world.host, account.as_deref()).map_err(refused)
+}
+
+/// Why Google, or what was asked of it, said no.
+fn refused(why: String) -> Failure {
+    Failure::new("runtime_error", why)
+}
+
+/// The value of a flag that was passed: one without a value, as from an unset shell variable, is an error.
+fn present<'a>(call: &'a Call, name: &str) -> Result<Option<&'a str>, Failure> {
+    let value = call.optional(name).filter(|value| !value.trim().is_empty());
+    if value.is_none() && call.has(name) {
+        return Err(Failure::argument(format!("--{name} needs a value.")));
+    }
+    Ok(value)
+}
+
+/// Every value of a flag that lists things, each of which `split` takes apart.
+fn listed(call: &Call, name: &str, split: fn(&str) -> Vec<String>) -> Result<Vec<String>, Failure> {
+    let values = call.all(name);
+    if values.is_empty() && call.has(name) {
+        return Err(Failure::argument(format!(
+            "--{name} \"\" doesn't list anything."
+        )));
+    }
+    let mut all = Vec::new();
+    for value in values {
+        let entries = split(value);
+        // An empty list would read as "not given", so that a revised draft kept the old recipients.
+        if entries.is_empty() {
+            return Err(Failure::argument(format!(
+                "--{name} \"{value}\" doesn't list anything."
+            )));
+        }
+        all.extend(entries);
+    }
+    Ok(all)
+}
+
+fn reply(view: &impl serde::Serialize, text: String) -> Result<Reply, Failure> {
+    let result = serde_json::to_value(view).map_err(Failure::runtime)?;
+    Ok(Reply { result, text })
+}
+
+/// ` --account a@x.com`, as a next command names it.
+fn account_flag(account: &str) -> String {
+    format!(" --account {}", crate::remotes::quoted(account))
+}
 
 pub const SPECS: &[Spec] = &[
     Spec {
