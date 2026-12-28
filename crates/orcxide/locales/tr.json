@@ -4900,5 +4900,15 @@
   "No app on this computer opened this file.": "Bu bilgisayardaki hiçbir uygulama dosyayı açamadı.",
   "Image": "Görsel",
   "Diagram": "Diyagram",
-  "Image carousel": "Görsel döngüsü"
+  "Image carousel": "Görsel döngüsü",
+  "Save as": "Farklı kaydet",
+  "Name your file and pick a folder.": "Dosyanıza bir ad verin ve bir klasör seçin.",
+  "file name": "dosya adı",
+  "Browse folders": "Klasörlere göz at",
+  "Name cannot be empty": "Ad boş olamaz",
+  "Name cannot contain path separators": "Ad yol ayırıcıları içeremez",
+  "Folder path cannot be empty": "Klasör yolu boş olamaz",
+  "Folder must be inside the current workspace": "Klasör mevcut çalışma alanının içinde olmalı",
+  "A file with that name already exists": "Bu adda bir dosya zaten var",
+  "Failed to save file": "Dosya kaydedilemedi"
 }

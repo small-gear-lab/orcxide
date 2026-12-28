@@ -4900,5 +4900,15 @@
   "No app on this computer opened this file.": "Nenhum app neste computador abriu este arquivo.",
   "Image": "Imagem",
   "Diagram": "Diagrama",
-  "Image carousel": "Carrossel de imagens"
+  "Image carousel": "Carrossel de imagens",
+  "Save as": "Salvar como",
+  "Name your file and pick a folder.": "Nomeie seu arquivo e escolha uma pasta.",
+  "file name": "nome do arquivo",
+  "Browse folders": "Navegar pelas pastas",
+  "Name cannot be empty": "O nome não pode estar vazio",
+  "Name cannot contain path separators": "O nome não pode conter separadores de caminho",
+  "Folder path cannot be empty": "O caminho da pasta não pode estar vazio",
+  "Folder must be inside the current workspace": "A pasta deve estar dentro do espaço de trabalho atual",
+  "A file with that name already exists": "Já existe um arquivo com esse nome",
+  "Failed to save file": "Não foi possível salvar o arquivo"
 }

@@ -4900,5 +4900,15 @@
   "No app on this computer opened this file.": "這台電腦上沒有任何應用程式開啟此檔案。",
   "Image": "圖片",
   "Diagram": "圖表",
-  "Image carousel": "圖片輪播"
+  "Image carousel": "圖片輪播",
+  "Save as": "另存新檔",
+  "Name your file and pick a folder.": "為你的檔案命名並選擇一個資料夾。",
+  "file name": "檔名",
+  "Browse folders": "瀏覽資料夾",
+  "Name cannot be empty": "名稱不可為空白",
+  "Name cannot contain path separators": "名稱不可包含路徑分隔符號",
+  "Folder path cannot be empty": "資料夾路徑不可為空白",
+  "Folder must be inside the current workspace": "資料夾必須位於目前的工作區內",
+  "A file with that name already exists": "已存在同名檔案",
+  "Failed to save file": "無法儲存檔案"
 }

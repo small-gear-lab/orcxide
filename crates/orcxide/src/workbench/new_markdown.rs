@@ -13,7 +13,7 @@ use crate::plugins;
 
 impl Workbench {
     /// Where a new file goes: the top of the workspace.
-    fn markdown_root(&self, cx: &App) -> Option<PathBuf> {
+    pub(super) fn markdown_root(&self, cx: &App) -> Option<PathBuf> {
         let here = self.workspace().path.clone();
         here.or_else(|| self.active_view()?.read(cx).working_directory())
     }
@@ -77,6 +77,9 @@ impl Workbench {
         match new_markdown(&root, &root, template) {
             Ok(path) => {
                 self.view_file(&path, window, cx);
+                if let Some(file) = self.file_mut() {
+                    file.untitled = true;
+                }
                 self.show_source(window, cx);
             }
             Err(error) => {

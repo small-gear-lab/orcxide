@@ -31,6 +31,7 @@ mod preview;
 mod preview_search;
 mod reading;
 mod table;
+mod untitled;
 mod viewer;
 pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
@@ -167,6 +168,9 @@ pub(super) struct FileView {
     vim: vim::Vim,
     /// The cells and the kernel, of a notebook.
     notebook: Option<Box<notebook::NotebookView>>,
+    /// It was made by "New Markdown" and has not been given a name: saving it asks for one.
+    pub(super) untitled: bool,
+    save_as: Option<Box<untitled::SaveAs>>,
     /// The picture of the preview that is shown large.
     lightbox: Option<Box<lightbox::Lightbox>>,
     /// The grid of a CSV or TSV file.
@@ -748,6 +752,8 @@ impl Workbench {
             vim: vim::Vim::default(),
             notebook: None,
             lightbox: None,
+            untitled: false,
+            save_as: None,
             table: None,
             diagram: None,
             problems: (String::new(), Vec::new()),
@@ -949,6 +955,7 @@ impl Workbench {
             // It stays in the view that was chosen.
             look: if shown { old.look } else { read.look },
             blame: std::mem::take(&mut old.blame),
+            untitled: old.untitled,
             // And the kernel of a notebook stays.
             notebook: old.notebook.take(),
             ..read
@@ -959,6 +966,9 @@ impl Workbench {
     }
 
     pub(super) fn save_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = self.file().filter(|file| file.untitled) {
+            return self.ask_name(file.id, window, cx);
+        }
         if let Some(id) = self.file().map(|file| file.id)
             && self.write_file(id, window, cx)
         {
@@ -1740,7 +1750,8 @@ impl Workbench {
                         .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
                 )
                 .children(Self::json_problems(file, cx))
-                .children(Self::lightbox(file, cx)),
+                .children(Self::lightbox(file, cx))
+                .children(Self::save_as_dialog(file, cx)),
         )
         .children(Self::signature_bar(file, cx))
         .children(self.peek_panel(file, cx))

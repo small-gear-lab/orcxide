@@ -4900,5 +4900,15 @@
   "No app on this computer opened this file.": "这台计算机上没有能打开此文件的应用",
   "Image": "图片",
   "Diagram": "图表",
-  "Image carousel": "图集"
+  "Image carousel": "图集",
+  "Save as": "另存为",
+  "Name your file and pick a folder.": "为你的文件命名并选择一个文件夹",
+  "file name": "文件名",
+  "Browse folders": "浏览文件夹",
+  "Name cannot be empty": "名称不能为空",
+  "Name cannot contain path separators": "名称不能包含路径分隔符",
+  "Folder path cannot be empty": "文件夹路径不能为空",
+  "Folder must be inside the current workspace": "文件夹必须位于当前工作区内",
+  "A file with that name already exists": "已存在同名文件",
+  "Failed to save file": "无法保存文件"
 }

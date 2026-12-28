@@ -778,7 +778,7 @@ impl Workbench {
     }
 
     /// The editors go with their files, and keep what was typed.
-    pub(super) fn follow_files(&mut self, root: &Path, from: &str, to: &str) {
+    pub(in crate::workbench) fn follow_files(&mut self, root: &Path, from: &str, to: &str) {
         let (old, new) = (root.join(from), root.join(to));
         for file in &mut self.files {
             if let Ok(rest) = file.path.strip_prefix(&old) {

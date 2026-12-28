@@ -195,3 +195,43 @@ fn autosave_formats_and_what_is_typed_meanwhile_stays(cx: &mut TestAppContext) {
     assert_eq!(std::fs::read_dir(&root).expect("list").count(), 1);
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn an_untitled_file_is_named_when_it_is_saved_and_nothing_is_written_over(cx: &mut TestAppContext) {
+    let root = directory("untitled");
+    std::fs::write(root.join("taken.md"), "kept").expect("write");
+    let (view, cx) = workbench(cx);
+    let taken = root.join("taken.md");
+    show(&view, &taken, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.add_markdown(None, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let made = cx.read_entity(&view, |workbench, _| {
+        workbench.file().expect("a file").path.clone()
+    });
+    assert_eq!(made, root.join("untitled.md"));
+    cx.simulate_input("text");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("save-as").is_some());
+    // The name of the file is selected, so typing replaces it.
+    cx.simulate_input("a/b");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("save-as-error").is_some());
+    cx.simulate_keystrokes("ctrl-a");
+    let name = "named";
+    cx.simulate_input(name);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("save-as").is_none());
+    let named = root.join(format!("{name}.md"));
+    assert_eq!(std::fs::read_to_string(&named).expect("read"), "text");
+    assert!(!made.exists());
+    assert_eq!(std::fs::read_to_string(&taken).expect("read"), "kept");
+    std::fs::remove_dir_all(&root).expect("remove");
+}

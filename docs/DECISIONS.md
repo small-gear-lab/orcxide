@@ -4421,3 +4421,10 @@ what makes a workspace one of an SSH host.
   when it is done. What it made is written only when the editor and the file still hold what was saved, so neither
   what was typed meanwhile nor what something else wrote is lost. A formatter that picks its settings by the exact
   path of a file, not by its folder and name, sees another path than the file's.
+
+## The editor of files: naming an untitled file
+
+- A file of "New Markdown" asks for a name and a folder of the workspace when it is saved, as in Orca; autosave
+  keeps writing it under `untitled.md` until then. Nothing that has the chosen name is written over.
+- That a file is still untitled is not kept: after a restart, or after its tab was closed, it saves as `untitled.md`.
+  Orca keeps it with the session, and removes such a file when it is closed untouched: neither is built.

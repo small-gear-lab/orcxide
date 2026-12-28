@@ -251,7 +251,7 @@ impl Workbench {
         true
     }
 
-    fn read_tree(&self, window: &Window, cx: &Context<Self>) -> Task<()> {
+    pub(in crate::workbench) fn read_tree(&self, window: &Window, cx: &Context<Self>) -> Task<()> {
         let root = self.explorer.root.clone();
         let follow = self.prefs.follow_symlinks;
         let reading = cx.background_spawn({

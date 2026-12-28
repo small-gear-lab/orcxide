@@ -4900,5 +4900,15 @@
   "No app on this computer opened this file.": "Ни одно приложение на этом компьютере не открыло этот файл.",
   "Image": "Изображение",
   "Diagram": "Диаграмма",
-  "Image carousel": "Карусель изображений"
+  "Image carousel": "Карусель изображений",
+  "Save as": "Сохранить как",
+  "Name your file and pick a folder.": "Назовите файл и выберите папку.",
+  "file name": "имя файла",
+  "Browse folders": "Выбрать папку",
+  "Name cannot be empty": "Имя не может быть пустым",
+  "Name cannot contain path separators": "Имя не может содержать разделители пути",
+  "Folder path cannot be empty": "Путь к папке не может быть пустым",
+  "Folder must be inside the current workspace": "Папка должна находиться в текущем рабочем пространстве",
+  "A file with that name already exists": "Файл с таким именем уже существует",
+  "Failed to save file": "Не удалось сохранить файл"
 }
