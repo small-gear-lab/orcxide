@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use toml_edit::{DocumentMut, Item, Table, value};
 
 use super::orca::window_target::{self, Target};
+use super::orca::worktree_path;
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use super::repositories;
 use crate::agent_hooks::{self, Places};
@@ -105,11 +106,13 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "file open-changed",
-        summary: "Open all git-changed files as tabs",
-        usage: "file open-changed [--mode edit|diff|both] [--json]",
-        flags: "mode",
+        summary: "Open all git-changed files as tabs without changing your view; --focus brings you to them",
+        usage: "file open-changed [--mode edit|diff|both] [--worktree <selector>] [--focus] [--json]",
+        flags: "mode worktree focus",
+        switches: "focus",
         notes: &[
-            "Changed files come from git status of the worktree here. --mode is diff without one.",
+            "The files open as tabs in that worktree without changing what you are looking at, even in the worktree on screen. --focus brings you to them; agents should pass --focus only when the user asked to see the files.",
+            "Changed files come from git status of the selected worktree, or of the one here. --mode is diff without one.",
             "A deleted file is not opened to edit, and one with a conflict has no diff to open.",
         ],
         run: open_changed,
@@ -394,7 +397,11 @@ fn open_changed_in(call: &Call, socket: &Path) -> Result<Reply, Failure> {
             "Invalid --mode. Use edit, diff, or both.",
         ));
     }
-    let top = top_of(call.here)?;
+    let top = match call.optional("worktree") {
+        Some(selector) => worktree_path(call.here, selector)?,
+        None => top_of(call.here)?,
+    };
+    let focus = call.has("focus");
     let changed = changed_files(&top, Scope::Uncommitted).map_err(Failure::runtime)?;
     let unmerged = unmerged_of(&top)?;
     let mut opened = Vec::new();
@@ -403,13 +410,20 @@ fn open_changed_in(call: &Call, socket: &Path) -> Result<Reply, Failure> {
         let edit = mode != "diff" && path.is_file();
         let diff = mode != "edit" && !unmerged.contains(&file.path);
         if edit {
-            requests::ask(socket, &path).map_err(Failure::runtime)?;
+            let asked = Asked::Open {
+                workspace: Some(top.clone()),
+                path,
+                line: None,
+                column: None,
+                focus,
+            };
+            requests::tell(socket, &asked).map_err(Failure::runtime)?;
         }
         if diff {
-            let asked = requests::Asked::Diff {
+            let asked = Asked::Diff {
                 workspace: top.clone(),
                 path: file.path.clone(),
-                focus: false,
+                focus,
             };
             requests::tell(socket, &asked).map_err(Failure::runtime)?;
         }

@@ -94,7 +94,8 @@ fn write(socket: &Path, said: &[u8]) -> Result<(), String> {
     stream.write_all(said).map_err(|error| error.to_string())
 }
 
-/// Ask the window to show `file`.
+/// Ask the window to show `file`, in the form that is a path and nothing else.
+#[cfg(test)]
 pub fn ask(socket: &Path, file: &Path) -> Result<(), String> {
     write(socket, file.as_os_str().as_encoded_bytes())
 }

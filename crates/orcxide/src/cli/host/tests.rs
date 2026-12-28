@@ -114,10 +114,21 @@ fn the_changed_files_are_opened_and_memory_is_told() {
     assert_eq!(
         requests::take(&listener),
         [
-            Asked::File(top_of(&inside).expect("top").join("sub/a")),
+            Asked::Open {
+                workspace: Some(top_of(&inside).expect("top")),
+                path: top_of(&inside).expect("top").join("sub/a"),
+                line: None,
+                column: None,
+                focus: false,
+            },
             diff
         ]
     );
+    open_changed_in(&call(&["--mode", "both", "--focus"]), &socket).expect("opened");
+    assert!(requests::take(&listener).iter().all(|asked| matches!(
+        asked,
+        Asked::Open { focus: true, .. } | Asked::Diff { focus: true, .. }
+    )));
 
     let proc = sockets.join("proc");
     fs::create_dir_all(proc.join("12")).expect("directory");
