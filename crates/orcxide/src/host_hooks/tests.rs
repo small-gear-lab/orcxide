@@ -42,14 +42,20 @@ impl Host {
     }
 
     fn install(&self, on: bool) -> Vec<String> {
+        let installed = self.installed(on);
+        installed.failed
+    }
+
+    fn installed(&self, on: bool) -> Installed {
         let reach = Reach {
             destination: "there".to_owned(),
             ..Reach::default()
         };
         let staging = self.root.join("staging");
-        let failed = install(&reach, &self.root.join("ssh"), &staging, on, &[]).expect("installed");
+        let installed =
+            install(&reach, &self.root.join("ssh"), &staging, on, &[]).expect("installed");
         assert!(!staging.exists());
-        failed
+        installed
     }
 
     fn read(&self, file: &str) -> String {
@@ -275,4 +281,11 @@ fn what_is_copied_from_a_host_is_all_that_is_changed() {
         assert!(found, "{} is not copied", file.display());
     }
     fs::remove_dir_all(&root).expect("removed");
+}
+
+#[test]
+fn an_agent_that_a_host_does_not_have_is_named_for_a_later_pass() {
+    let host = Host::new("missing", &["claude"]);
+    let missing = host.installed(true).missing;
+    assert!(missing.contains("codex") && !missing.contains("claude"));
 }

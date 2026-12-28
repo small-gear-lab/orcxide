@@ -4253,6 +4253,12 @@ terminal there.
   reads is copied here over `ssh`, changed, and what became different is written back, only while it is still what was
   read, with a `.bak` beside it. It is done when a terminal of the host is opened, again every 15 seconds while the
   host does not answer, and again when the setting changes. Turned off, they are taken out when a terminal is open.
+  As Orca, which puts them in with each connection, it is also done again when a host is connected anew.
+- **An agent that was installed later** gets its hooks at its next start, which waits for them, on this machine and on
+  a host: only one that was not found the last time. Orca does this for agents of this machine
+  (`managed-agent-hook-launch-reconcile.ts`); Codex is left to its own launch preparation there, and here on this
+  machine, where the run is given its hooks. Not for agents started from the command line of orcxide, and not for the
+  plugin of OpenCode on this machine, which the terminals are told of when the window starts.
 - Claude Code and Codex started from the list are also given hooks for the run, so they report before anything is
   installed. A Codex typed into a shell reports once its hooks are installed, which also trusts them.
 - Anything that prints to the terminal of a host can write such a title. It is taken from terminals of hosts only; the

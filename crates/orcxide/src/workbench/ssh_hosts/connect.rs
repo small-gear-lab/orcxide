@@ -159,6 +159,8 @@ impl Workbench {
                 let link = match done {
                     Ok(()) => {
                         this.remember_link(&host, true);
+                        // As Orca, which puts them in with each connection: what was installed since is found.
+                        this.hosts.hooked.remove(&host);
                         this.read_hosts(window, cx);
                         Link::Connected
                     }
@@ -270,6 +272,9 @@ impl Workbench {
                         Link::Disconnected
                     };
                     if before != Some(&link) {
+                        if connected && before.is_some() {
+                            this.hosts.hooked.remove(&host);
+                        }
                         states.insert(host, link);
                         cx.notify();
                     }

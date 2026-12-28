@@ -118,15 +118,12 @@ impl Workbench {
     }
 
     /// Put the hooks of the installed agents into their settings, or take them out, as the setting says.
-    pub(super) fn install_hooks(&self) {
+    pub(super) fn install_hooks(&mut self) {
         let Some(places) = self.hook_places.clone() else {
             return;
         };
-        let search = self
-            .agent_path
-            .clone()
-            .or_else(|| std::env::var_os("PATH"))
-            .unwrap_or_default();
+        self.note_missing_agents();
+        let search = self.hook_search_path();
         let on = self.agents.status_hooks;
         let disabled = self.agents.disabled.clone();
         std::thread::spawn(move || {
@@ -134,6 +131,14 @@ impl Workbench {
                 eprintln!("orcxide: hooks: {error}");
             }
         });
+    }
+
+    /// Where the agents that are given hooks are looked for.
+    pub(super) fn hook_search_path(&self) -> OsString {
+        self.agent_path
+            .clone()
+            .or_else(|| std::env::var_os("PATH"))
+            .unwrap_or_default()
     }
 
     /// The installed agents and the commands of the user.
@@ -402,12 +407,25 @@ impl Workbench {
     /// Start `launch`; a new session with what `chosen` says in place of the settings, when this start has its own.
     pub(super) fn start_launch_with(
         &mut self,
+        launch: Launch,
+        resumed: bool,
+        chosen: Option<&AgentsConfig>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.start_when_hooked(launch, resumed, chosen, window, cx);
+    }
+
+    /// [`Self::start_launch_with`], once nothing is left to wait for.
+    pub(super) fn start_launch_now(
+        &mut self,
         mut launch: Launch,
         resumed: bool,
         chosen: Option<&AgentsConfig>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.hooks_before_start(&launch);
         // Every chat in the home of a bot is told who it is and what it remembers.
         let bot = self.bot_of(launch.directory.as_deref());
         self.told_by_bot(&mut launch, bot.as_ref(), resumed);

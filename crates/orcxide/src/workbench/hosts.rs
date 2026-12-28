@@ -50,6 +50,8 @@ pub(super) struct Hosts {
     pub(super) view: Option<HostView>,
     /// The hosts whose agents were given their hooks, or are being given them.
     pub(super) hooked: BTreeMap<String, Hooked>,
+    /// The agents with hooks that were not on this machine when the hooks were last put in.
+    pub(super) missing_here: BTreeSet<&'static str>,
 }
 
 /// The last attempt to give the agents of a host their hooks.
@@ -58,7 +60,9 @@ pub(super) struct Hooked {
     at: Instant,
     /// The settings it was made with: whether hooks are on, and the agents that are turned off.
     wanted: (bool, Vec<String>),
-    done: bool,
+    pub(super) done: bool,
+    /// The agents with hooks that were not found there then.
+    pub(super) missing: BTreeSet<&'static str>,
 }
 
 /// How long after a failed attempt a host is asked again: the shared connection may wait for a password.
@@ -248,36 +252,46 @@ impl Workbench {
             })
             .collect();
         for host in hosts {
-            let (Some(ssh), Some(staging)) = (self.ssh(), self.status_path()) else {
-                return;
-            };
-            let attempt = Hooked {
-                at: Instant::now(),
-                wanted: wanted.clone(),
-                done: false,
-            };
-            self.hosts.hooked.insert(host.clone(), attempt);
-            let reach = self.reach(&host);
-            let (on, disabled) = wanted.clone();
-            let asked = cx.background_spawn(async move {
-                host_hooks::install(&reach, &ssh, &staging, on, &disabled)
-            });
-            cx.spawn(async move |this, cx| {
-                let made = asked.await;
-                let _ = this.update(cx, |this, _| match made {
-                    Ok(failed) => {
-                        for error in failed {
-                            eprintln!("orcxide: hooks on {host}: {error}");
-                        }
-                        if let Some(last) = this.hosts.hooked.get_mut(&host) {
-                            last.done = true;
-                        }
-                    }
-                    Err(error) => eprintln!("orcxide: hooks on {host}: {error}"),
-                });
-            })
-            .detach();
+            if let Some(hooking) = self.hook_host(host, cx) {
+                hooking.detach();
+            }
         }
+    }
+
+    /// Give the agents of `host` their hooks, or take them out, as the settings say now.
+    pub(super) fn hook_host(&mut self, host: String, cx: &Context<Self>) -> Option<Task<()>> {
+        // Only where the window also changes the files of the agents of this machine.
+        self.hook_places.as_ref()?;
+        let (ssh, staging) = (self.ssh()?, self.status_path()?);
+        let wanted = (self.agents.status_hooks, self.agents.disabled.clone());
+        let last = self.hosts.hooked.get(&host);
+        let attempt = Hooked {
+            at: Instant::now(),
+            wanted: wanted.clone(),
+            done: false,
+            missing: last.map_or_default(|last| last.missing.clone()),
+        };
+        self.hosts.hooked.insert(host.clone(), attempt);
+        let reach = self.reach(&host);
+        let (on, disabled) = wanted;
+        let asked = cx.background_spawn(async move {
+            host_hooks::install(&reach, &ssh, &staging, on, &disabled)
+        });
+        Some(cx.spawn(async move |this, cx| {
+            let made = asked.await;
+            let _ = this.update(cx, |this, _| match made {
+                Ok(installed) => {
+                    for error in installed.failed {
+                        eprintln!("orcxide: hooks on {host}: {error}");
+                    }
+                    if let Some(last) = this.hosts.hooked.get_mut(&host) {
+                        last.done = true;
+                        last.missing = installed.missing;
+                    }
+                }
+                Err(error) => eprintln!("orcxide: hooks on {host}: {error}"),
+            });
+        }))
     }
 
     /// An agent on a host said an event through the terminal of `pane`.

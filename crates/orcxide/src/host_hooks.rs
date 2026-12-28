@@ -329,11 +329,7 @@ fn changes(
         agent_hooks::write_script(&staged)?;
     }
     let wanted = |agent: &str| on && !disabled.iter().any(|id| id == agent);
-    let here = |id: &str| {
-        AGENTS
-            .iter()
-            .any(|agent| agent.id == id && agent.installed_where(|c| host.commands.contains(c)))
-    };
+    let here = |id: &str| found_on(host, id);
     for agent in AGENTS_WITH_FILES {
         let wanted = wanted(agent);
         if (!wanted || here(agent))
@@ -396,8 +392,17 @@ fn changes(
     Ok((changes, failed))
 }
 
+/// What an installation on a host gave.
+#[derive(Debug, Default)]
+pub struct Installed {
+    /// What could not be done.
+    pub failed: Vec<String>,
+    /// The agents that have hooks and were not found on the host, so that they were given none.
+    pub missing: BTreeSet<&'static str>,
+}
+
 /// Make the files of the agents of a host as the setting says, as [`agent_hooks::install`] makes those of this
-/// machine. `staging` does not exist yet, and is removed again. Gives what could not be done.
+/// machine. `staging` does not exist yet, and is removed again.
 ///
 /// # Errors
 ///
@@ -408,7 +413,7 @@ pub fn install(
     staging: &Path,
     on: bool,
     disabled: &[String],
-) -> Result<Vec<String>, String> {
+) -> Result<Installed, String> {
     let answer = reach.run(ssh, &probe_command())?;
     let host = probed(&String::from_utf8_lossy(&answer))?;
     let places = host.places.as_ref().ok_or("no home")?;
@@ -453,7 +458,19 @@ pub fn install(
             failed.push(format!("{}: {error}", change.path));
         }
     }
-    Ok(failed)
+    let missing = agent_hooks::AGENTS_WITH_FILES
+        .into_iter()
+        .chain(["opencode", "mimo-code"])
+        .filter(|id| !found_on(&host, id))
+        .collect();
+    Ok(Installed { failed, missing })
+}
+
+/// Whether the command of the agent `id` was found on the search path of the host.
+fn found_on(host: &Probed, id: &str) -> bool {
+    AGENTS
+        .iter()
+        .any(|agent| agent.id == id && agent.installed_where(|c| host.commands.contains(c)))
 }
 
 #[cfg(test)]

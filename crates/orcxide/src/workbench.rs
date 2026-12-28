@@ -135,6 +135,7 @@ mod item_edit;
 mod jump;
 mod kept_branches;
 mod keybound;
+mod launch_hooks;
 mod launch_picker;
 mod listing;
 mod mcp_servers;
