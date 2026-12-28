@@ -5754,5 +5754,12 @@
   "Terminals and agents that are closed when the projects are removed: {}": "移除项目时会关闭的终端和代理：{}",
   "Unsaved changes of {} are lost when the projects are removed": "移除项目时，{} 的未保存更改将丢失",
   "Some folders were skipped": "已跳过部分文件夹",
-  "Add skipped folders individually to review or confirm them.": "请单独添加已跳过的文件夹，以便逐个查看或确认"
+  "Add skipped folders individually to review or confirm them.": "请单独添加已跳过的文件夹，以便逐个查看或确认",
+  "Clone from URL": "从 URL 克隆",
+  "Existing folder": "已有文件夹",
+  "Repository URL": "仓库 URL",
+  "/destination/on/host": "/destination/on/host",
+  "Browse host filesystem": "浏览服务器文件系统",
+  "Cloning...": "克隆...",
+  "{} already exists in this folder, so this clone needs its own folder.": "此文件夹中已存在{}，因此此克隆需要使用单独的文件夹"
 }

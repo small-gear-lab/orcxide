@@ -5854,5 +5854,12 @@
   "Terminals and agents that are closed when the projects are removed: {}": "Terminais e agentes que são fechados quando os projetos são removidos: {}",
   "Unsaved changes of {} are lost when the projects are removed": "As alterações não salvas de {} são perdidas quando os projetos são removidos",
   "Some folders were skipped": "Algumas pastas foram ignoradas",
-  "Add skipped folders individually to review or confirm them.": "Adicione as pastas ignoradas individualmente para revisá-las ou confirmá-las."
+  "Add skipped folders individually to review or confirm them.": "Adicione as pastas ignoradas individualmente para revisá-las ou confirmá-las.",
+  "Clone from URL": "Clonar de URL",
+  "Existing folder": "Pasta existente",
+  "Repository URL": "URL do Repositório",
+  "/destination/on/host": "/destination/on/host",
+  "Browse host filesystem": "Navegar pelo sistema de arquivos do host",
+  "Cloning...": "Clonando...",
+  "{} already exists in this folder, so this clone needs its own folder.": "{} já existe nesta pasta, então este clone precisa da sua própria pasta."
 }

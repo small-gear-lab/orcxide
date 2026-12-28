@@ -1531,3 +1531,54 @@ fn a_file_of_a_host_is_downloaded_from_its_menu(cx: &mut TestAppContext) {
     assert_ne!(fs::read_to_string(&to).expect("saved"), "before");
     assert!(cx.debug_bounds("host-open-downloaded").is_some());
 }
+
+#[gpui_kit::test]
+fn a_repository_is_cloned_on_a_host_under_a_folder_that_is_free(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-clone");
+    let (view, cx) = fixture.window(cx);
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    typed_and_entered(cx, "me@box");
+    let parent = fixture.root.join("cloned here");
+    // A folder of the name that the URL gives is in the way.
+    fs::create_dir_all(parent.join("tool")).expect("directories");
+    fs::write(parent.join("tool/kept"), "kept").expect("write");
+
+    let url = fixture.repository.display().to_string();
+    let typed_parent = parent.display().to_string();
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_project("me@box", window, cx);
+        this.set_host_clone(true, window, cx);
+        let Some(super::HostForm::Project {
+            clone: Some(fields),
+            path,
+            ..
+        }) = &this.hosts.form
+        else {
+            panic!("no form to clone with");
+        };
+        let (field, path) = (fields.url.clone(), path.clone());
+        field.update(cx, |field, cx| field.set_value(url, window, cx));
+        path.update(cx, |path, cx| path.set_value(typed_parent, window, cx));
+        this.clone_on_host(window, cx);
+    });
+    wait_until(&view, cx, |this| {
+        matches!(
+            &this.hosts.form,
+            Some(super::HostForm::Project { clone: Some(fields), waiting: None, .. })
+                if fields.folder.is_some()
+        )
+    });
+    assert_eq!(
+        fs::read_to_string(parent.join("tool/kept")).expect("read"),
+        "kept"
+    );
+
+    open(&view, cx, |this, window, cx| this.clone_on_host(window, cx));
+    wait_until(&view, cx, |this| this.hosts.form.is_none());
+    assert!(parent.join("tool-2/read.me").exists());
+    let remotes = fixture.config().remotes;
+    assert_eq!(remotes.len(), 1);
+    assert!(remotes[0].repository.ends_with("tool-2"), "{remotes:?}");
+}

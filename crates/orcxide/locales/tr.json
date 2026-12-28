@@ -5780,5 +5780,12 @@
   "Terminals and agents that are closed when the projects are removed: {}": "Projeler kaldırıldığında kapatılan terminaller ve ajanlar: {}",
   "Unsaved changes of {} are lost when the projects are removed": "Projeler kaldırıldığında {} dosyasındaki kaydedilmemiş değişiklikler kaybolur",
   "Some folders were skipped": "Bazı klasörler atlandı",
-  "Add skipped folders individually to review or confirm them.": "Atlanan klasörleri incelemek veya onaylamak için tek tek ekleyin."
+  "Add skipped folders individually to review or confirm them.": "Atlanan klasörleri incelemek veya onaylamak için tek tek ekleyin.",
+  "Clone from URL": "URL'den klonla",
+  "Existing folder": "Mevcut klasör",
+  "Repository URL": "Repo URL'si",
+  "/destination/on/host": "/destination/on/host",
+  "Browse host filesystem": "Sunucu dosya sistemine göz at",
+  "Cloning...": "Klonlanıyor...",
+  "{} already exists in this folder, so this clone needs its own folder.": "Bu klasörde {} zaten var, bu yüzden bu klonun kendi klasörü olmalı."
 }

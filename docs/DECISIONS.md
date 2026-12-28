@@ -5154,3 +5154,10 @@ dismissed until a GitHub project appears that was not there then. Orca shows thi
 
 The question that deletes a group of projects has Orca's box "Remove N contained projects". Ticked, the projects leave
 orcxide as "Remove" of each would, with their terminals, which the question names; their folders stay.
+
+## A repository is cloned on an SSH host
+
+The dialog of a project on a host also clones from a URL into a folder of that host, as Orca's "Set project location"
+does, and lists the clone as a project, also when the dialog is closed while git runs. A folder name is asked only when
+the one of the URL is taken. Not as in Orca: a folder that holds the same repository already is treated as any other
+folder that is taken, and no new repository is created on a host, which Orca does not do either.

@@ -6033,5 +6033,12 @@
   "Terminals and agents that are closed when the projects are removed: {}": "Терминалы и агенты, которые закроются при удалении проектов: {}",
   "Unsaved changes of {} are lost when the projects are removed": "Несохранённые изменения {} будут потеряны при удалении проектов",
   "Some folders were skipped": "Некоторые папки пропущены",
-  "Add skipped folders individually to review or confirm them.": "Добавьте пропущенные папки по отдельности для проверки или подтверждения."
+  "Add skipped folders individually to review or confirm them.": "Добавьте пропущенные папки по отдельности для проверки или подтверждения.",
+  "Clone from URL": "Клонировать по URL",
+  "Existing folder": "Существующая папка",
+  "Repository URL": "URL репозитория",
+  "/destination/on/host": "/destination/on/host",
+  "Browse host filesystem": "Открыть файловую систему сервера",
+  "Cloning...": "Клонирование…",
+  "{} already exists in this folder, so this clone needs its own folder.": "{} уже существует в этой папке, поэтому для этого клона нужна отдельная папка."
 }

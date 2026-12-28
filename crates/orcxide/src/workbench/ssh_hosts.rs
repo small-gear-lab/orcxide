@@ -73,6 +73,8 @@ pub(super) enum HostForm {
     Project {
         host: String,
         path: Entity<InputState>,
+        /// Set while the project is to be cloned; `path` is then the folder to clone into.
+        clone: Option<clone::Fields>,
         browse: Option<browse::Browse>,
         /// Set while the host is asked about the path.
         waiting: Option<u64>,
@@ -248,6 +250,7 @@ impl Workbench {
             }
         });
         self.hosts.form = Some(HostForm::Project {
+            clone: None,
             browse: None,
             host: host.to_owned(),
             path,
@@ -393,6 +396,10 @@ impl Workbench {
 
     /// Ask the host whether the typed path is in a repository, and list it then.
     fn add_host_project(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if let Some(HostForm::Project { clone: Some(_), .. }) = &self.hosts.form {
+            self.clone_on_host(window, cx);
+            return;
+        }
         let ticket = self.next_id();
         let Some(HostForm::Project {
             host,
@@ -443,28 +450,8 @@ impl Workbench {
                 let added = found.and_then(|said| {
                     let top = String::from_utf8(said)
                         .map_err(|_| tr("The path is not UTF-8").to_owned())?;
-                    let remote = Remote {
-                        host: host.clone(),
-                        repository: top.strip_suffix('\n').unwrap_or(&top).into(),
-                        forward: Vec::new(),
-                    };
-                    remote.check()?;
-                    let listed = this
-                        .remotes
-                        .iter()
-                        .any(|r| r.host == remote.host && r.repository == remote.repository);
-                    if listed {
-                        return Err(tr("That project is already listed").to_owned());
-                    }
-                    let entry = table_of(&remote)?;
-                    this.change_hosts(
-                        |document| {
-                            tables(document, PROJECTS)?.push(entry);
-                            Ok(())
-                        },
-                        window,
-                        cx,
-                    )
+                    let top = top.strip_suffix('\n').unwrap_or(&top);
+                    this.list_remote(&host, top.into(), window, cx)
                 });
                 match added {
                     Ok(()) => this.close_host_form(window, cx),
@@ -473,6 +460,38 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Add the repository at `path` on the host labelled `host` to the projects.
+    fn list_remote(
+        &mut self,
+        host: &str,
+        path: PathBuf,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let remote = Remote {
+            host: host.to_owned(),
+            repository: path,
+            forward: Vec::new(),
+        };
+        remote.check()?;
+        let listed = self
+            .remotes
+            .iter()
+            .any(|r| r.host == remote.host && r.repository == remote.repository);
+        if listed {
+            return Err(tr("That project is already listed").to_owned());
+        }
+        let entry = table_of(&remote)?;
+        self.change_hosts(
+            |document| {
+                tables(document, PROJECTS)?.push(entry);
+                Ok(())
+            },
+            window,
+            cx,
+        )
     }
 
     /// The terminals that are on the host labelled `host`, or in one workspace of it, and the names of their tabs.
@@ -783,11 +802,18 @@ impl Workbench {
             HostForm::Project {
                 host,
                 path,
+                clone,
                 browse,
                 waiting,
                 error,
                 ..
             } => {
+                if let Some(fields) = clone {
+                    let place = (host.as_str(), path, browse.as_ref());
+                    let cloning = waiting.is_some();
+                    let content = Self::host_clone_form(place, fields, cloning, error.as_ref(), cx);
+                    return Some((tr("Open project on SSH host"), content));
+                }
                 let label = if waiting.is_some() {
                     tr("Adding...")
                 } else {
@@ -815,7 +841,11 @@ impl Workbench {
                     div().font_weight(FontWeight::MEDIUM).child(host.clone()),
                     dim(tr("Host path"), cx),
                     div().child(Input::new(path)),
-                    div().flex().child(open),
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(open)
+                        .child(Self::clone_switch(true, cx)),
                 ];
                 content.extend(browse.as_ref().map(|browse| Self::browse_view(browse, cx)));
                 let content = Self::host_dialog(content, error.as_ref(), confirm, cx);
@@ -965,6 +995,7 @@ fn dim_text(text: String, cx: &App) -> Div {
 }
 
 mod browse;
+mod clone;
 mod commit;
 mod connect;
 mod download;
