@@ -65,6 +65,8 @@ struct Event {
     tokens: Tokens,
     /// The same answer can be in several transcripts, as a fork copies what was before it.
     key: Option<String>,
+    /// A turn of Codex's fast tier, which costs more.
+    fast: bool,
     /// The cost in dollars that the agent itself recorded.
     cost: Option<f64>,
 }
@@ -101,6 +103,11 @@ impl Log {
                 Source::Muse => walk(home, &mut found),
             }
         }
+        // A plain log goes before its compressed twin, as in Orca.
+        let plain: std::collections::HashSet<PathBuf> = found.iter().cloned().collect();
+        found.retain(|path| {
+            path.extension().is_none_or(|e| e != "zst") || !plain.contains(&path.with_extension(""))
+        });
         if source == Source::Muse {
             found.retain(|path| path.ends_with("session.jsonl"));
         }
@@ -134,9 +141,16 @@ impl Log {
             return;
         }
         let text = || Some(String::from_utf8_lossy(&std::fs::read(&key.1).ok()?).into_owned());
+        let codex = || {
+            if key.1.extension().is_some_and(|e| e == "zst") {
+                unpacked(&key.1)
+            } else {
+                text()
+            }
+        };
         let events = match source {
             Source::Claude => text().map(|text| parse::claude(&text, &session_of(&key.1))),
-            Source::Codex => text().map(|text| parse::codex(&text, &session_of(&key.1))),
+            Source::Codex => codex().map(|text| parse::codex(&text, &session_of(&key.1))),
             Source::OpenCode => Some(opencode::read(&key.1)),
             Source::Muse => text().map(|text| parse::muse(&text, &muse_session_of(&key.1))),
         };
@@ -207,13 +221,32 @@ pub fn spent(source: Source, transcript: &Path, since: i64) -> Option<(u64, Opti
     let mut cost = Some(0.0);
     for event in events {
         tokens += event.tokens.total;
-        let priced = pricing::cost(source, event.model.as_deref(), &event.tokens);
+        let priced = pricing::cost(source, event.model.as_deref(), &event.tokens, event.fast);
         cost = cost.zip(priced).map(|(sum, one)| sum + one);
     }
     Some((tokens, cost))
 }
 
+/// A compressed rollout, as the `zstd` of the machine unpacks it. None when it cannot be unpacked whole.
+fn unpacked(path: &Path) -> Option<String> {
+    let out = std::process::Command::new("zstd")
+        .args(["--decompress", "--stdout", "--quiet", "--"])
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
 fn session_of(path: &Path) -> String {
+    let plain = path.with_extension("");
+    let path = match path.extension() {
+        Some(e) if e == "zst" => &plain,
+        _ => path,
+    };
     path.file_stem()
         .unwrap_or_default()
         .to_string_lossy()
@@ -254,8 +287,17 @@ fn walk(directory: &Path, found: &mut Vec<PathBuf>) {
         let path = entry.path();
         if kind.is_dir() {
             walk(&path, found);
-        } else if kind.is_file() && path.extension().is_some_and(|e| e == "jsonl") {
+        } else if kind.is_file() && is_log(&path) {
             found.push(path);
         }
     }
+}
+
+/// A log, plain or as Codex compresses its old ones.
+fn is_log(path: &Path) -> bool {
+    let plain = match path.extension() {
+        Some(e) if e == "zst" => path.with_extension(""),
+        _ => path.to_owned(),
+    };
+    plain.extension().is_some_and(|e| e == "jsonl")
 }

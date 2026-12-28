@@ -159,7 +159,7 @@ fn model_names_are_brought_to_those_of_the_prices() {
         output: 1_000_000,
         ..Tokens::default()
     };
-    let cost = |source, model| pricing::cost(source, Some(model), &tokens);
+    let cost = |source, model| pricing::cost(source, Some(model), &tokens, false);
     assert_eq!(
         cost(Source::Claude, "claude-3-5-sonnet-20241022"),
         Some(15.0)
@@ -280,4 +280,60 @@ fn what_opencode_used_is_split_over_its_messages_and_keeps_its_cost() {
     assert_eq!(report.summary.tokens.cache_read, 40);
     assert!((report.summary.cost.expect("recorded") - 0.5).abs() < 1e-9);
     assert!(report.models.iter().any(|row| row.label == "acme/big"));
+}
+
+#[test]
+fn a_fast_turn_and_what_is_written_to_the_cache_cost_more() {
+    let tokens = Tokens {
+        input: 1_000_000,
+        cache_read: 0,
+        cache_write: 1_000_000,
+        output: 0,
+        ..Tokens::default()
+    };
+    let cost =
+        |model, fast| pricing::cost(Source::Codex, Some(model), &tokens, fast).expect("priced");
+    let near = |found: f64, wanted: f64| assert!((found - wanted).abs() < 1e-9, "{found}");
+    // Older models: writes cost nothing extra, and a long prompt has no fast price.
+    near(cost("gpt-5.4", false), 5.0);
+    near(cost("gpt-5.4", true), 5.0);
+    // From GPT-5.6 on: writes a quarter more, and the fast tier twice.
+    near(cost("gpt-6-sol", false), 5.0);
+    near(cost("gpt-6-sol", true), 10.0);
+}
+
+#[test]
+fn a_compressed_rollout_is_read_unless_its_plain_twin_is_there() {
+    let home = Home::new("zst");
+    let records = [
+        json!({"type": "session_meta", "payload": {"id": "packed", "cwd": "/w"}}),
+        json!({"type": "turn_context", "payload": {"model": "gpt-6-sol", "turn_id": "t"}}),
+        json!({"type": "event_msg", "payload": {"type": "thread_settings_applied",
+            "thread_settings": {"service_tier": "priority"}}}),
+        json!({"type": "event_msg", "timestamp": "2026-06-20T10:00:00Z", "payload": {"type": "token_count",
+            "info": {"total_token_usage": {"input_tokens": 100, "cache_write_input_tokens": 40,
+                "output_tokens": 5}}}}),
+    ];
+    home.write("sessions/a.jsonl", &records);
+    let pack = || {
+        let done = std::process::Command::new("zstd")
+            .args(["--quiet", "--force"])
+            .arg(home.0.join("sessions/a.jsonl"))
+            .status()
+            .expect("zstd");
+        assert!(done.success());
+    };
+    pack();
+    let mut log = Log::default();
+    let homes = [home.0.clone()];
+    log.scan(Source::Codex, &homes);
+    let events = log.events(Source::Codex);
+    // Both are there, and the plain one is read.
+    assert_eq!(events.len(), 1);
+    std::fs::remove_file(home.0.join("sessions/a.jsonl")).expect("remove");
+    log.scan(Source::Codex, &homes);
+    let events = log.events(Source::Codex);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].session, "packed");
+    assert_eq!((events[0].tokens.cache_write, events[0].fast), (40, true));
 }

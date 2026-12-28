@@ -83,8 +83,7 @@ fn codex_rates(model: &str) -> Option<(Codex, Option<Codex>)> {
         "gpt-5.4-nano" => flat([0.2, 0.02, 1.25]),
         "gpt-5.4-pro" | "gpt-5.5-pro" => long([30.0, 30.0, 180.0], [60.0, 60.0, 270.0]),
         "gpt-5.4" => long([2.5, 0.25, 15.0], [5.0, 0.5, 22.5]),
-        "gpt-5.5" => long([5.0, 0.5, 30.0], [10.0, 1.0, 45.0]),
-        "gpt-5.6-sol" => long([4.0, 0.4, 20.0], [8.0, 0.8, 30.0]),
+        "gpt-5.5" | "gpt-5.6-sol" => long([5.0, 0.5, 30.0], [10.0, 1.0, 45.0]),
         "gpt-5.6-terra" => long([2.0, 0.2, 12.0], [4.0, 0.4, 18.0]),
         "gpt-5.6-luna" => long([0.2, 0.02, 1.2], [0.4, 0.04, 1.8]),
         "gpt-6-astra" => long([10.0, 1.0, 50.0], [20.0, 2.0, 75.0]),
@@ -95,6 +94,26 @@ fn codex_rates(model: &str) -> Option<(Codex, Option<Codex>)> {
         "gpt-6-luna" => long([0.1, 0.01, 0.5], [0.2, 0.02, 0.75]),
         _ => None,
     }
+}
+
+/// What a write to the cache and a turn of the fast tier cost, in times the standard rate. From GPT-5.6 on writes
+/// cost 1.25 times the input and the fast tier twice every rate; older models have no fast price for long prompts.
+fn codex_factors(key: &str, fast: bool, long: bool) -> (f64, f64) {
+    let older = key.strip_prefix("gpt-5").is_some_and(|rest| {
+        let rest = rest
+            .strip_prefix('.')
+            .and_then(|r| r.strip_prefix(['1', '2', '3', '4', '5']))
+            .unwrap_or(rest);
+        rest.is_empty() || rest.starts_with('-')
+    });
+    let (write, times) = match (older, key) {
+        (false, _) => (1.25, 2.0),
+        (true, _) if long => (1.0, 1.0),
+        (true, "gpt-5.4") => (1.0, 2.0),
+        (true, "gpt-5.5") => (1.0, 2.5),
+        (true, _) => (1.0, 1.0),
+    };
+    (write, if fast { times } else { 1.0 })
 }
 
 /// The name in the table of a model name of Codex: without the effort, the date and the variant.
@@ -186,7 +205,12 @@ fn priced<const N: usize>(counts: [u64; N], rates: [f64; N]) -> f64 {
 }
 
 /// The cost of one request, if its model is known.
-pub(super) fn cost(source: Source, model: Option<&str>, tokens: &Tokens) -> Option<f64> {
+pub(super) fn cost(
+    source: Source,
+    model: Option<&str>,
+    tokens: &Tokens,
+    fast: bool,
+) -> Option<f64> {
     let t = tokens;
     match source {
         Source::Claude => {
@@ -201,14 +225,16 @@ pub(super) fn cost(source: Source, model: Option<&str>, tokens: &Tokens) -> Opti
             Some(priced(counts, rates))
         }
         Source::Codex => {
-            let (mut rates, long) = codex_rates(&codex_key(model?)?)?;
-            if let Some(long) = long
-                && t.input > CODEX_LONG
-            {
-                rates = long;
-            }
+            let key = codex_key(model?)?;
+            let (rates, long) = codex_rates(&key)?;
+            let long = long.filter(|_| t.input > CODEX_LONG);
+            let is_long = long.is_some();
+            let rates = long.unwrap_or(rates);
             let cached = t.cache_read.min(t.input);
-            Some(priced([t.input - cached, cached, t.output], rates))
+            let (write, times) = codex_factors(&key, fast, is_long);
+            // What was written to the cache is in the input already, so only the surcharge is added.
+            let surcharge = priced([t.cache_write], [rates[0] * (write - 1.0)]);
+            Some(times * (priced([t.input - cached, cached, t.output], rates) + surcharge))
         }
         // OpenCode records its own cost; Muse records none.
         Source::OpenCode | Source::Muse => None,

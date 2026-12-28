@@ -1363,8 +1363,12 @@ once; Codex's running totals are turned into what each record adds. The cost is 
 API, with Orca's table of prices; a model that is not in it is left unpriced and said so. Nothing is stored: a file
 is read again only when it changed while orcxide runs.
 
-Missing: compressed rollouts (`.jsonl.zst`), the history of forked and resumed Codex sessions beyond the repeated
-records, and the history of OpenCode, Muse and Grok.
+- Compressed rollouts (`.jsonl.zst`) are unpacked with the `zstd` of the machine, as the logs of DeepSeek Harness are;
+  without it they are not counted. A plain rollout goes before its compressed twin.
+- As in Orca, a turn of Codex's fast tier and what it wrote to the cache cost more. Forked and resumed sessions count
+  their copied records once; Orca's bridge of copied sessions is about its own Codex home, which orcxide does not have.
+
+Missing: the history of Grok.
 
 ## "Stats & Usage" is a section of the settings (#372)
 

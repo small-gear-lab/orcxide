@@ -301,9 +301,9 @@ impl Log {
             if !in_range(date) || (query.scope == Scope::Worktrees && !place.ours) {
                 continue;
             }
-            let cost = event
-                .cost
-                .or_else(|| pricing::cost(source, event.model.as_deref(), &event.tokens));
+            let cost = event.cost.or_else(|| {
+                pricing::cost(source, event.model.as_deref(), &event.tokens, event.fast)
+            });
             summary.turns += 1;
             summary.turns_without_cache_read += usize::from(event.tokens.cache_read == 0);
             summary.tokens.add(&event.tokens);

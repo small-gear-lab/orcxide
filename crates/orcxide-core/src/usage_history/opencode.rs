@@ -491,6 +491,7 @@ fn event(row: &Row) -> Option<Event> {
             ..Tokens::default()
         },
         key: None,
+        fast: false,
         cost: (cost > 0.0).then_some(cost),
     })
 }

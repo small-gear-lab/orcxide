@@ -63,6 +63,7 @@ pub(super) fn claude(transcript: &str, file_session: &str) -> Vec<Event> {
                 branch: text(&record["gitBranch"]),
                 tokens,
                 key,
+                fast: false,
                 cost: None,
             })
         })
@@ -73,6 +74,8 @@ pub(super) fn claude(transcript: &str, file_session: &str) -> Vec<Event> {
 struct Usage {
     input: u64,
     cached: u64,
+    /// What the cache was given to hold, which is part of the input.
+    written: u64,
     output: u64,
     reasoning: u64,
     total: u64,
@@ -88,6 +91,7 @@ impl Usage {
         Some(Self {
             input,
             cached: number(cached.unwrap_or_else(|| &value["cache_read_input_tokens"])),
+            written: number(&value["cache_write_input_tokens"]),
             output,
             reasoning: number(&value["reasoning_output_tokens"]),
             total: if total > 0 { total } else { input + output },
@@ -98,6 +102,7 @@ impl Usage {
         Self {
             input: self.input.saturating_sub(before.input),
             cached: self.cached.saturating_sub(before.cached),
+            written: self.written.saturating_sub(before.written),
             output: self.output.saturating_sub(before.output),
             reasoning: self.reasoning.saturating_sub(before.reasoning),
             total: self.total.saturating_sub(before.total),
@@ -108,6 +113,7 @@ impl Usage {
         Self {
             input: self.input + more.input,
             cached: self.cached + more.cached,
+            written: self.written + more.written,
             output: self.output + more.output,
             reasoning: self.reasoning + more.reasoning,
             total: self.total + more.total,
@@ -131,6 +137,7 @@ impl Usage {
             cached,
             output,
             reasoning,
+            written: _,
             total,
         } = self;
         format!("{input},{cached},{output},{reasoning},{total}")
@@ -186,6 +193,7 @@ fn model_of(payload: &Value) -> Option<String> {
 pub(super) fn codex(transcript: &str, file_session: &str) -> Vec<Event> {
     let mut session = file_session.to_owned();
     let (mut cwd, mut model, mut turn) = (None, None, None);
+    let mut fast = false;
     let mut before = None;
     let mut events = Vec::new();
     for line in transcript.lines() {
@@ -203,6 +211,12 @@ pub(super) fn codex(transcript: &str, file_session: &str) -> Vec<Event> {
                 turn = text(&payload["turn_id"]);
                 cwd = text(&payload["cwd"]).or(cwd);
                 model = model_of(payload).or(model);
+                continue;
+            }
+            // A fork writes its own settings after the history it copied, so the latest ones hold.
+            Some("event_msg") if payload["type"] == "thread_settings_applied" => {
+                let tier = payload["thread_settings"]["service_tier"].as_str();
+                fast = matches!(tier, Some("priority" | "fast"));
                 continue;
             }
             Some("event_msg") if payload["type"] == "token_count" => {}
@@ -231,12 +245,16 @@ pub(super) fn codex(transcript: &str, file_session: &str) -> Vec<Event> {
                 input: added.input,
                 output: added.output,
                 cache_read: added.cached.min(added.input),
-                cache_write: 0,
+                // Part of the input that the cache did not hold.
+                cache_write: added
+                    .written
+                    .min(added.input - added.cached.min(added.input)),
                 cache_write_1h: 0,
                 reasoning: added.reasoning,
                 total: added.total,
             },
             key: Some(format!("{identity}|{}|{}", tuple(total), tuple(last))),
+            fast,
             cost: None,
         });
     }
@@ -319,6 +337,7 @@ pub(super) fn muse(log: &str, session: &str) -> Vec<Event> {
                 },
                 // By what it says, as a fork copies records under new ids.
                 key: Some(format!("{recorded}:{input}:{cached}:{output}:{reasoning}")),
+                fast: false,
                 cost: None,
             });
         }
