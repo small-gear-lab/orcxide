@@ -5561,5 +5561,8 @@
   "Side": "边",
   "Move left": "左移",
   "Move right": "右移",
-  "Explorer": "资源管理器"
+  "Explorer": "资源管理器",
+  "Downloaded '{}'": "下载“{}”",
+  "Failed to download '{}'.": "无法下载“{}”",
+  "{} changed while the file was downloaded": "下载文件时 {} 已发生变化"
 }

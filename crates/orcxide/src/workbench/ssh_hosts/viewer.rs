@@ -4,9 +4,11 @@ use crate::look::code_colored;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
 use gpui_kit::component::input::{Editor, Position, TextareaState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{ChangedFile, Error, Git, Scope, changed_files_with, file_patches_with};
@@ -59,6 +61,8 @@ pub(in crate::workbench) struct HostView {
     /// The directories that are unfolded.
     open: BTreeSet<String>,
     chosen: Option<String>,
+    /// The file that was downloaded last, which can be opened.
+    pub(super) downloaded: Option<PathBuf>,
     content: Content,
     /// Set while the list is read.
     listing: bool,
@@ -142,6 +146,7 @@ impl Workbench {
             status: Status::new(),
             working: false,
             said: None,
+            downloaded: None,
             at: None,
             open: BTreeSet::new(),
             chosen: None,
@@ -492,6 +497,7 @@ impl Workbench {
                 .collect(),
         };
         let chosen = view.chosen.clone();
+        let files = view.tab == Tab::Files;
         let this = cx.weak_entity();
         let open = view.open.clone();
         let staged: BTreeSet<String> = (view.status.iter())
@@ -511,7 +517,9 @@ impl Workbench {
                     let name = format!("{mark}{}", clean(&row.name));
                     let selected = chosen.as_ref() == Some(&row.path);
                     let indent = f32::from(u16::try_from(row.depth).unwrap_or(u16::MAX));
-                    div()
+                    let offered =
+                        (files && !row.directory).then(|| (this.clone(), row.path.clone()));
+                    let line = div()
                         .id(("host-file", index))
                         .debug_selector(move || format!("host-file-{index}"))
                         .flex()
@@ -536,7 +544,24 @@ impl Workbench {
                             let _ = this.update(cx, |this, cx| {
                                 this.press_host_row(path, directory, window, cx);
                             });
-                        })
+                        });
+                    match offered {
+                        None => line.into_any_element(),
+                        Some((this, path)) => line
+                            .context_menu(move |menu, _, _| {
+                                let (this, path) = (this.clone(), path.clone());
+                                menu.item(
+                                    PopupMenuItem::new(tr("Download"))
+                                        .icon(IconName::Download)
+                                        .on_click(move |_, window, cx| {
+                                            let _ = this.update(cx, |this, cx| {
+                                                this.download_host_file(&path, window, cx);
+                                            });
+                                        }),
+                                )
+                            })
+                            .into_any_element(),
+                    }
                 })
                 .collect()
         })
@@ -688,6 +713,11 @@ impl Workbench {
             )))
             .children(scopes)
             .children(view.said.clone())
+            .children(view.downloaded.clone().map(|to| {
+                button("host-open-downloaded", tr("Open"), false, cx)
+                    .debug_selector(|| "host-open-downloaded".to_owned())
+                    .on_click(move |_, _, cx| cx.open_with_system(&to))
+            }))
             .children(buttons)
             .child(
                 div()

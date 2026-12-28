@@ -5658,5 +5658,8 @@
   "Side": "Côté",
   "Move left": "Déplacer vers la gauche",
   "Move right": "Déplacer vers la droite",
-  "Explorer": "Explorateur"
+  "Explorer": "Explorateur",
+  "Downloaded '{}'": "« {} » téléchargé",
+  "Failed to download '{}'.": "Échec du téléchargement de « {} ».",
+  "{} changed while the file was downloaded": "{} a changé pendant le téléchargement"
 }

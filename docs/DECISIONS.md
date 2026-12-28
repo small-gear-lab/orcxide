@@ -2447,6 +2447,12 @@ also that of the room beside them, has "Activity Bar Position": above the panel 
 kept with the window, the order in the home of a bot apart. Orca's hiding of the tabs of plugins and its "More" menu
 have nothing to work on here: there are no such tabs, and these fit the narrowest sidebar.
 
+## Downloading a file of an SSH host (ported from Orca)
+
+A file in the view of a workspace of a host has "Download" in its menu, as in Orca's explorer. It asks where to save it,
+`cat`s it over `ssh` into a file beside that place, and moves it there when all of it arrived, unless what was there
+changed meanwhile. "Open" then opens it. Folders are not offered, as in Orca.
+
 ## The files of a pull request (ported from Orca)
 
 - The changes of all files stand under each other, with the tree of the files beside them (filter by name, by ending

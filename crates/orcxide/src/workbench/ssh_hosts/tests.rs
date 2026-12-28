@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use gpui_kit::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    AppContext as _, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
+};
 use orcxide_terminal::SpawnOptions;
 
 use super::super::settings::SettingsFiles;
@@ -1503,4 +1505,29 @@ fn an_ssh_workspace_whose_host_does_not_take_its_pages_waits_for_a_choice(cx: &m
     cx.run_until_parked();
     assert!(cx.debug_bounds("browser-route-gate").is_none());
     assert!(cx.debug_bounds("egress-local").is_some());
+}
+
+#[gpui_kit::test]
+fn a_file_of_a_host_is_downloaded_from_its_menu(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-download");
+    let (view, cx) = listing(&fixture, cx);
+    cx.run_until_parked();
+    press(cx, "host-worktree-files-0-0");
+    let to = fixture.root.join("saved");
+    fs::write(&to, "before").expect("write");
+    let row = cx.debug_bounds("host-file-0").expect("a file").center();
+    cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    let target = to.clone();
+    cx.simulate_new_path_selection(|_| Some(target));
+    wait_until(&view, cx, |this| {
+        this.hosts
+            .view
+            .as_ref()
+            .is_some_and(|view| view.downloaded.is_some())
+    });
+    assert_ne!(fs::read_to_string(&to).expect("saved"), "before");
+    assert!(cx.debug_bounds("host-open-downloaded").is_some());
 }

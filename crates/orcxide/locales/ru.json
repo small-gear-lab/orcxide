@@ -5840,5 +5840,8 @@
   "Side": "Сбоку",
   "Move left": "Переместить влево",
   "Move right": "Переместить вправо",
-  "Explorer": "Проводник"
+  "Explorer": "Проводник",
+  "Downloaded '{}'": "Файл «{}» скачан",
+  "Failed to download '{}'.": "Не удалось скачать «{}».",
+  "{} changed while the file was downloaded": "{} изменился во время скачивания"
 }

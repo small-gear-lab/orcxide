@@ -525,6 +525,7 @@ mod tests {
         "rate limit",
         // Commands for the shell of an SSH host.
         " ]; then echo +; head -c",
+        "[ -f \\\"$1\\\" ] && exec cat",
         "exec bash -e -c",
         // What an agent is told over the Agent Client Protocol.
         "Method not found",

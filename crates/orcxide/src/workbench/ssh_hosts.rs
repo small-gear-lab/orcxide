@@ -967,6 +967,7 @@ fn dim_text(text: String, cx: &App) -> Div {
 mod browse;
 mod commit;
 mod connect;
+mod download;
 mod edit;
 mod environment;
 mod left;

@@ -5561,5 +5561,8 @@
   "Side": "側邊",
   "Move left": "左移",
   "Move right": "右移",
-  "Explorer": "檔案總管"
+  "Explorer": "檔案總管",
+  "Downloaded '{}'": "已下載「{}」",
+  "Failed to download '{}'.": "無法下載「{}」。",
+  "{} changed while the file was downloaded": "下載檔案時 {} 已變更"
 }

@@ -5658,5 +5658,8 @@
   "Side": "Seitlich",
   "Move left": "Nach links verschieben",
   "Move right": "Nach rechts verschieben",
-  "Explorer": "Dateiübersicht"
+  "Explorer": "Dateiübersicht",
+  "Downloaded '{}'": "„{}“ heruntergeladen",
+  "Failed to download '{}'.": "„{}“ konnte nicht heruntergeladen werden.",
+  "{} changed while the file was downloaded": "{} wurde während des Downloads geändert"
 }

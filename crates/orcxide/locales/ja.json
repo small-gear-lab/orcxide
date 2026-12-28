@@ -5560,5 +5560,8 @@
   "Side": "サイド",
   "Move left": "左へ移動",
   "Move right": "右へ移動",
-  "Explorer": "エクスプローラー"
+  "Explorer": "エクスプローラー",
+  "Downloaded '{}'": "「{}」をダウンロードしました",
+  "Failed to download '{}'.": "「{}」のダウンロードに失敗しました。",
+  "{} changed while the file was downloaded": "ダウンロード中に {} が変更された"
 }

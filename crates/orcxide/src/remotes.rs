@@ -81,6 +81,31 @@ impl Reach {
 }
 
 impl Reach {
+    /// [`Self::run`], with what is printed written to `to` as it arrives.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run`].
+    pub fn save(&self, ssh: &Path, command: &str, to: std::fs::File) -> Result<(), String> {
+        let asked = self.arguments(
+            ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
+                .map(str::to_owned)
+                .into(),
+            command.to_owned(),
+        );
+        let done = Command::new(ssh)
+            .args(asked)
+            .stdin(Stdio::null())
+            .stdout(to)
+            .output()
+            .map_err(|error| format!("ssh: {error}"))?;
+        if !done.status.success() {
+            let said = String::from_utf8_lossy(&done.stderr);
+            return Err(format!("{}: {}", self.destination, clean(said.trim())));
+        }
+        Ok(())
+    }
+
     /// Run `command` there with `input` on its standard input, without asking anything, and give what it printed.
     ///
     /// # Errors

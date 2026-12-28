@@ -5661,5 +5661,8 @@
   "Side": "Lado",
   "Move left": "Mover para a esquerda",
   "Move right": "Mover para a direita",
-  "Explorer": "Explorador"
+  "Explorer": "Explorador",
+  "Downloaded '{}'": "'{}' baixado",
+  "Failed to download '{}'.": "Falha ao baixar '{}'.",
+  "{} changed while the file was downloaded": "{} mudou durante o download"
 }

@@ -5587,5 +5587,8 @@
   "Side": "Yan",
   "Move left": "Sola taşı",
   "Move right": "Sağa taşı",
-  "Explorer": "Gezgin"
+  "Explorer": "Gezgin",
+  "Downloaded '{}'": "'{}' indirildi",
+  "Failed to download '{}'.": "'{}' indirilemedi.",
+  "{} changed while the file was downloaded": "{} dosya indirilirken değişti"
 }
