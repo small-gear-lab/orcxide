@@ -10958,6 +10958,10 @@ fn mail_that_waits_for_the_agent_is_shown_and_deleted_only_once_confirmed(cx: &m
     });
     cx.run_until_parked();
     assert!(cx.debug_bounds("waiting-mail-0").is_some());
+    // It opens, to be read before it is decided on.
+    assert!(cx.debug_bounds("waiting-mail-body-0").is_none());
+    press("mail-open-0", cx);
+    assert!(cx.debug_bounds("waiting-mail-body-0").is_some());
     press("mail-delete-0", cx);
     assert!(waiting(), "nothing is deleted before it is confirmed");
     press("delete-mail", cx);

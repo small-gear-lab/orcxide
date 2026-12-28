@@ -167,17 +167,29 @@ impl Workbench {
             let card = Card {
                 lead: lead_of(mail),
                 preview: first_line(&mail.subject),
-                body: String::new(),
+                body: whole(mail),
             };
+            // It opens as the rows of the conversation do, so that it can be read before it is sent or deleted.
+            let key = format!("waiting-{}", mail.id);
+            let open = chat.opened.contains(&key);
+            let opener = SharedString::from(format!("mail-open-{at}"));
             let send = format!("mail-send-{at}");
             let delete = format!("mail-delete-{at}");
             let (id, lead) = (mail.id.clone(), card.lead.clone());
-            div()
+            let row = div()
                 .debug_selector(move || format!("waiting-mail-{at}"))
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(line(&card).flex_1().text_color(cx.theme().muted_foreground))
+                .child(
+                    line(&card)
+                        .id(opener.clone())
+                        .debug_selector(move || opener.to_string())
+                        .flex_1()
+                        .cursor_pointer()
+                        .text_color(cx.theme().muted_foreground)
+                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
+                )
                 .child(
                     button(SharedString::from(send.clone()), tr("Steer"), false, cx)
                         .text_xs()
@@ -191,7 +203,16 @@ impl Workbench {
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.confirm_delete_mail(&id, &lead, window, cx);
                         })),
+                );
+            div().flex().flex_col().child(row).when(open, |column| {
+                let noting = Self::noting(chat.pane, cx);
+                column.child(
+                    div()
+                        .debug_selector(move || format!("waiting-mail-body-{at}"))
+                        // Apart from the ids of the words of the messages, which count up from nothing.
+                        .child(rows::words(usize::MAX - at, &card.body, noting)),
                 )
+            })
         });
         Some(
             div()
