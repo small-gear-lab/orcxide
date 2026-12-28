@@ -420,7 +420,6 @@
   "Nothing was found": "검색 결과가 없습니다",
   "Nothing was said yet": "아직 대화가 없습니다",
   "Notifications": "알림",
-  "Only the first pages are shown": "처음 몇 페이지만 표시합니다",
   "Open": "열기",
   "Open a file": "파일 열기",
   "Open in $EDITOR": "$EDITOR에서 열기",
@@ -5366,5 +5365,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "홈 채팅에서 에이전트를 전환하면 봇의 기본 에이전트도 변경됩니다.",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "봇이 완료될 때까지 기다립니다. 끄면 다음 단계에서 후속 메시지를 읽습니다. Slack에는 영향이 없습니다.",
   "Copy first prompt": "첫 프롬프트 복사",
-  "Copy recent prompt": "최근 프롬프트 복사"
+  "Copy recent prompt": "최근 프롬프트 복사",
+  "Copied as PNG": "PNG로 복사했습니다",
+  "This picture cannot be read": "이 이미지를 읽을 수 없습니다"
 }

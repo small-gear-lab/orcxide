@@ -420,7 +420,6 @@
   "Nothing was found": "Ничего не найдено",
   "Nothing was said yet": "Пока ничего не сказано",
   "Notifications": "Уведомления",
-  "Only the first pages are shown": "Показаны только первые страницы",
   "Open": "Открыть",
   "Open a file": "Открыть файл",
   "Open in $EDITOR": "Открыть в $EDITOR",
@@ -5645,5 +5644,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "Смена агента в главном чате также меняет агента бота по умолчанию.",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Ждать завершения работы бота. Если выключено, бот читает новые сообщения на следующем шаге. На Slack не влияет.",
   "Copy first prompt": "Скопировать первый запрос",
-  "Copy recent prompt": "Скопировать последний запрос"
+  "Copy recent prompt": "Скопировать последний запрос",
+  "Copied as PNG": "Скопировано как PNG",
+  "This picture cannot be read": "Не удаётся прочитать это изображение"
 }

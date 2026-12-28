@@ -194,7 +194,7 @@ the command line.
 What another program can turn into pictures is shown as pictures, when the program is installed; none of it is linked
 or shipped:
 
-- a PDF: its first 20 pages, by `pdftoppm` of poppler-utils;
+- a PDF: its pages, by `pdftoppm` of poppler-utils;
 - a video that is not played in the window: a still of every five seconds of its first minute, by `ffmpeg`;
 - a Mermaid diagram: the file as saved, in the Preview look, by `mmdc` of mermaid-cli.
 
@@ -1137,8 +1137,10 @@ larger, to fit it and to give it its own size; control and the wheel zoom too. T
 width. The `image` crate, already part of GPUI (MIT or Apache-2.0), is named as a dependency to read the size of a
 picture before it is drawn. The pages of a PDF are made at 144 dots per inch so that they stay sharp a step larger.
 
-Missing: dragging a picture to move it, Copy Image, search and forms in a PDF, and pages after the twentieth. An SVG
-made much larger than itself is not redrawn, so its edges soften.
+A picture that is larger than its place is moved by dragging it, and "Copy Image" in its menu copies it as a PNG, as
+in Orca. Every page of a PDF is there: `pdfinfo` says how large each is, a page is drawn by `pdftoppm` when it comes
+near the view, and the picture of a page that left is dropped from memory. An SVG made much larger than itself is not
+redrawn, so its edges soften.
 
 ## Search and replace in a file (#352)
 
@@ -2281,7 +2283,7 @@ makes nothing anew. Among the diffs of all files both sides stand where the diff
 page; they are read up to 64 MiB together. "Expand image" there shows that file alone, where it is zoomed; Orca opens
 a dialog for it.
 
-Not built from Orca: pictures kept by Git LFS, search and forms in a PDF, and pages after the twentieth.
+Not built from Orca: pictures kept by Git LFS, and search and forms in a PDF of a diff.
 
 ## The runs of an automation (#494)
 

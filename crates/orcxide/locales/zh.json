@@ -420,7 +420,6 @@
   "Nothing was found": "未找到任何内容",
   "Nothing was said yet": "尚无对话",
   "Notifications": "通知",
-  "Only the first pages are shown": "仅显示前几页",
   "Open": "打开",
   "Open a file": "打开文件",
   "Open in $EDITOR": "在 $EDITOR 中打开",
@@ -5366,5 +5365,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "在主聊天中切换智能体也会更改 bot 的默认智能体。",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "等待 bot 完成任务。关闭后，它会在下一步读取后续消息。Slack 不受影响。",
   "Copy first prompt": "复制首次提示",
-  "Copy recent prompt": "复制最近提示"
+  "Copy recent prompt": "复制最近提示",
+  "Copied as PNG": "已复制为 PNG",
+  "This picture cannot be read": "无法读取此图片"
 }

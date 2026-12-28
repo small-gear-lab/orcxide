@@ -10,18 +10,23 @@
 
 //! A picture in the place of a file, fitted to it or at the size that was chosen.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, ElementExt as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::Workbench;
 use super::find::{self, Find};
 use crate::i18n::{tr, trf};
+use crate::pages;
 
 const STEP: f32 = 1.25;
 const PADDING: f32 = 16.0;
@@ -44,6 +49,124 @@ pub(in crate::workbench) struct Zoom {
     pub(super) scroll: ScrollHandle,
     /// Where a drag of the picture started, and how the place was scrolled then.
     dragged: Rc<Cell<Option<Drag>>>,
+    /// Which pages are in view, of pages.
+    pub(super) lazy: Rc<RefCell<Lazy>>,
+}
+
+/// The pages that are in or near view. Only their pictures are kept, and those of a PDF are made when they come.
+#[derive(Default)]
+pub(super) struct Lazy {
+    /// The PDF and where the pictures of its pages go; nothing when the pictures are all there.
+    from: Option<(PathBuf, PathBuf)>,
+    seen: Range<usize>,
+    /// The pages whose pictures are being made, or could not be.
+    asked: HashSet<usize>,
+}
+
+impl Lazy {
+    /// The pages are those of `pdf`, their pictures to be made in `into`.
+    pub(super) fn take_from(&mut self, pdf: PathBuf, into: PathBuf) {
+        *self = Self {
+            from: Some((pdf, into)),
+            ..Self::default()
+        };
+    }
+}
+
+/// The pages that are in a place `room` high that is scrolled `top` down, and those within a place of it. The pages
+/// are `heights` high, `between` apart.
+fn visible(
+    heights: impl Iterator<Item = f32>,
+    between: f32,
+    (top, room): (f32, f32),
+) -> Range<usize> {
+    // Before the place was drawn its height is not known.
+    let room = if room > 0.0 { room } else { 600.0 };
+    let (from, to) = (top - room, room.mul_add(2.0, top));
+    let (mut first, mut end, mut above) = (None, 0, 0.0);
+    for (number, height) in heights.enumerate() {
+        if above + height >= from && above <= to {
+            first.get_or_insert(number);
+            end = number + 1;
+        }
+        above += height + between;
+    }
+    first.map_or(0..0, |first| first..end)
+}
+
+/// Give up what is held of pictures that left the view, and make those of a PDF that came into it.
+fn follow(
+    lazy: &Rc<RefCell<Lazy>>,
+    pages: &[(PathBuf, (f32, f32))],
+    seen: &Range<usize>,
+    cx: &Context<Workbench>,
+) {
+    let mut state = lazy.borrow_mut();
+    let left: Vec<PathBuf> = state
+        .seen
+        .clone()
+        .filter(|number| !seen.contains(number))
+        .filter_map(|number| pages.get(number).map(|page| page.0.clone()))
+        .collect();
+    state.seen = seen.clone();
+    if !left.is_empty() {
+        cx.spawn(async move |_, cx| {
+            cx.update(|cx| {
+                for picture in left {
+                    forget(picture, cx);
+                }
+            });
+        })
+        .detach();
+    }
+    let Some((pdf, into)) = state.from.clone() else {
+        return;
+    };
+    let wanted: Vec<usize> = seen
+        .clone()
+        .filter(|&number| {
+            !state.asked.contains(&number) && pages.get(number).is_some_and(|p| !p.0.exists())
+        })
+        .collect();
+    if wanted.is_empty() {
+        return;
+    }
+    state.asked.extend(&wanted);
+    drop(state);
+    let lazy = lazy.clone();
+    cx.spawn(async move |this, cx| {
+        for number in wanted {
+            // It left the view again before its turn came.
+            if !lazy.borrow().seen.contains(&number) {
+                lazy.borrow_mut().asked.remove(&number);
+                continue;
+            }
+            let (pdf, into) = (pdf.clone(), into.clone());
+            let made = cx
+                .background_spawn(async move {
+                    pages::render_page("pdftoppm".as_ref(), &pdf, &into, number)
+                })
+                .await;
+            if made.is_ok() {
+                lazy.borrow_mut().asked.remove(&number);
+            }
+            // Fails only when the window is gone.
+            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                return;
+            }
+        }
+    })
+    .detach();
+}
+
+/// Drop the decoded picture of a file, from memory and from the graphics card.
+fn forget(picture: PathBuf, cx: &mut App) {
+    let source = ImageSource::from(picture.clone());
+    let resource = Resource::from(picture);
+    if let Some(Ok(image)) = cx.fetch_asset::<ImgResourceLoader>(&resource) {
+        cx.drop_image(image, None);
+    }
+    source.remove_asset(cx);
 }
 
 impl Zoom {
@@ -82,6 +205,51 @@ pub(in crate::workbench) enum ZoomOf {
 /// A pixel count as a length. Pictures are far smaller than what this cannot hold.
 fn length(pixels: u32) -> f32 {
     f32::from(u16::try_from(pixels).unwrap_or(u16::MAX))
+}
+
+/// The picture of `source` as the bytes of a PNG.
+fn as_png(source: &ImageSource, cx: &App) -> Result<Vec<u8>, String> {
+    let picture = match source {
+        ImageSource::Image(image) => image.clone(),
+        ImageSource::Resource(Resource::Path(path)) => {
+            let format = path
+                .extension()
+                .and_then(|kind| kind.to_str())
+                .map(str::to_lowercase)
+                .and_then(|kind| match kind.as_str() {
+                    "jpg" | "jfif" => Some(ImageFormat::Jpeg),
+                    "svg" => Some(ImageFormat::Svg),
+                    kind => ImageFormat::from_mime_type(&format!("image/{kind}")),
+                });
+            let format = format.ok_or_else(|| tr("This picture cannot be read").to_owned())?;
+            let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+            std::sync::Arc::new(Image::from_bytes(format, bytes))
+        }
+        _ => return Err(tr("This picture cannot be read").to_owned()),
+    };
+    if picture.format() == ImageFormat::Png {
+        return Ok(picture.bytes().to_vec());
+    }
+    let drawn = picture
+        .to_image_data(cx.svg_renderer())
+        .map_err(|error| error.to_string())?;
+    let size = drawn.size(0);
+    // What GPUI draws from has blue before red.
+    let mut pixels = drawn.as_bytes(0).unwrap_or_default().to_vec();
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let (width, height) = (u32::try_from(size.width.0), u32::try_from(size.height.0));
+    let picture = width
+        .ok()
+        .zip(height.ok())
+        .and_then(|(width, height)| image::RgbaImage::from_raw(width, height, pixels))
+        .ok_or_else(|| tr("This picture cannot be read").to_owned())?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|error| error.to_string())?;
+    Ok(png.into_inner())
 }
 
 /// The width and height of the picture in `path`, in pixels.
@@ -193,6 +361,7 @@ fn page_of(
     number: usize,
     (picture, natural): &(PathBuf, (f32, f32)),
     scale: f32,
+    near: bool,
     find: Option<&Find>,
     cx: &Context<Workbench>,
 ) -> Div {
@@ -211,7 +380,11 @@ fn page_of(
         .flex_none()
         .w(width)
         .h(height)
-        .child(img(picture.clone()).w(width).h(height))
+        // A page that is far from view, or not made yet, is a blank one of its size.
+        .when(near && picture.exists(), |page| {
+            page.child(img(picture.clone()).w(width).h(height))
+        })
+        .when(!near || !picture.exists(), |page| page.bg(cx.theme().muted))
         .children(found)
 }
 
@@ -317,6 +490,7 @@ impl Workbench {
         about: (String, u64),
         cx: &Context<Self>,
     ) -> AnyElement {
+        let source_of = source.clone();
         let fitted = fit(natural, zoom.room.get(), vector);
         let scale = zoom.scale.unwrap_or(fitted);
         let (width, height) = (natural.0 * scale, natural.1 * scale);
@@ -386,9 +560,55 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(stage((id, of), zoom, scale, fitted, PICTURE, picture, cx))
+            .child(Self::copyable(
+                source_of,
+                stage((id, of), zoom, scale, fitted, PICTURE, picture, cx),
+                cx,
+            ))
             .child(bar)
             .into_any_element()
+    }
+
+    /// The place of a picture, with "Copy Image" in its menu.
+    fn copyable(source: ImageSource, stage: impl IntoElement, cx: &Context<Self>) -> AnyElement {
+        let workbench = cx.weak_entity();
+        div()
+            .id("picture")
+            .debug_selector(|| "picture".to_owned())
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(stage)
+            .context_menu(move |menu, _, _| {
+                let (source, workbench) = (source.clone(), workbench.clone());
+                menu.item(
+                    PopupMenuItem::new(tr("Copy Image")).on_click(move |_, _, cx| {
+                        let _ =
+                            workbench.update(cx, |this, cx| this.copy_shown_picture(&source, cx));
+                    }),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// Put a picture on the clipboard as a PNG, which every program takes.
+    pub(in crate::workbench) fn copy_shown_picture(
+        &mut self,
+        source: &ImageSource,
+        cx: &mut Context<Self>,
+    ) {
+        match as_png(source, cx) {
+            Ok(png) => {
+                let image = Image::from_bytes(ImageFormat::Png, png);
+                cx.write_to_clipboard(ClipboardItem::new_image(&image));
+                self.sidebar.report(tr("Copied as PNG").to_owned());
+            }
+            Err(why) => self
+                .sidebar
+                .report(format!("{}: {why}", tr("Couldn't copy image"))),
+        }
+        cx.notify();
     }
 
     /// The pages of one side of a PDF that was changed.
@@ -417,18 +637,19 @@ impl Workbench {
         let room = zoom.room.get().0;
         let fitted = zoom.fitted_to_width(&widths);
         let scale = zoom.scale.unwrap_or(fitted);
+        let top = -f32::from(zoom.scroll.offset().y);
+        let heights = pages.iter().map(|page| page.1.1 * scale);
+        let seen = visible(heights, find::BETWEEN, (top, zoom.room.get().1));
+        follow(&zoom.lazy, pages, &seen, cx);
         let column = div()
             .min_w(px((widest * scale).max(room)))
             .flex()
             .flex_col()
             .items_center()
             .gap(px(find::BETWEEN))
-            .children(
-                pages
-                    .iter()
-                    .enumerate()
-                    .map(|(number, page)| page_of(number, page, scale, find, cx)),
-            )
+            .children(pages.iter().enumerate().map(|(number, page)| {
+                page_of(number, page, scale, seen.contains(&number), find, cx)
+            }))
             .children(about.1);
         let smaller = stepped(scale, false, fitted, PAGE);
         let larger = stepped(scale, true, fitted, PAGE);
@@ -499,7 +720,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{PICTURE, dimensions, fit, size_text, stepped, svg_size};
+    use super::{PICTURE, dimensions, fit, size_text, stepped, svg_size, visible};
 
     #[test]
     fn a_picture_is_fitted_and_only_a_vector_is_made_larger() {
@@ -530,6 +751,15 @@ mod tests {
         assert_eq!(size_text(512), "512 B");
         assert_eq!(size_text(1536), "1.5 KB");
         assert_eq!(size_text(1_048_575), "1.0 MB");
+    }
+
+    #[test]
+    fn only_the_pages_near_the_view_are_kept() {
+        let pages = || std::iter::repeat_n(100.0, 1000);
+        assert_eq!(visible(pages(), 10.0, (0.0, 200.0)), 0..4);
+        assert_eq!(visible(pages(), 10.0, (5500.0, 200.0)), 48..54);
+        assert_eq!(visible(pages(), 10.0, (0.0, 0.0)), 0..11);
+        assert_eq!(visible(std::iter::empty(), 10.0, (0.0, 200.0)), 0..0);
     }
 
     #[test]

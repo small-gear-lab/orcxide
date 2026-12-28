@@ -420,7 +420,6 @@
   "Nothing was found": "Hiçbir şey bulunamadı",
   "Nothing was said yet": "Henüz bir şey söylenmedi",
   "Notifications": "Bildirimler",
-  "Only the first pages are shown": "Yalnızca ilk sayfalar gösteriliyor",
   "Open": "Aç",
   "Open a file": "Dosya aç",
   "Open in $EDITOR": "$EDITOR ile aç",
@@ -5392,5 +5391,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "Ana sohbette ajanı değiştirmek, botun varsayılan ajanını da değiştirir.",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Botun işini bitirmesini bekleyin. Kapalıyken takip mesajlarını bir sonraki adımda okur. Slack etkilenmez.",
   "Copy first prompt": "İlk istemi kopyala",
-  "Copy recent prompt": "Son istemi kopyala"
+  "Copy recent prompt": "Son istemi kopyala",
+  "Copied as PNG": "PNG olarak kopyalandı",
+  "This picture cannot be read": "Bu görsel okunamıyor"
 }

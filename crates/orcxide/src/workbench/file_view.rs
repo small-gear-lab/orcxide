@@ -706,7 +706,11 @@ impl Workbench {
             // The player is made once the tab has its id.
             Content::Other(SharedString::default())
         } else if let Some(what) = What::of(&kind).filter(|&what| what != What::Diagram) {
-            Self::render_pages(what, path.clone(), window, cx);
+            if what == What::Pdf {
+                Self::read_pages(path.clone(), window, cx);
+            } else {
+                Self::render_pages(what, path.clone(), window, cx);
+            }
             Content::Other(tr("Making the pages…").into())
         } else {
             match read_text(&path, self.how_to_read(&path)) {
@@ -846,6 +850,44 @@ impl Workbench {
             file.problems = (Rope::default(), Vec::new());
         }
         self.check_file(cx);
+    }
+
+    /// Read how large the pages of a PDF are, aside. Their pictures are made as they come into view.
+    fn read_pages(path: PathBuf, window: &Window, cx: &Context<Self>) {
+        let Some(runtime) = orcxide_protocol::runtime_directory() else {
+            return;
+        };
+        let into = pages::next_directory(&runtime.path().join("pages"));
+        let reading = cx.background_spawn({
+            let path = path.clone();
+            async move { pages::pdf_sizes("pdfinfo".as_ref(), &path) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let read = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                let Some(file) = this.files.iter_mut().find(|file| file.path == path) else {
+                    return;
+                };
+                file.content = match read {
+                    Ok(sizes) => {
+                        file.zoom
+                            .lazy
+                            .borrow_mut()
+                            .take_from(path.clone(), into.clone());
+                        let sizes = sizes.into_iter().enumerate();
+                        let pages = sizes.map(|(number, (width, height))| {
+                            // A point is 1/72 of an inch, and a pixel of the screen 1/96.
+                            let size = (width * 96.0 / 72.0, height * 96.0 / 72.0);
+                            (pages::page_file(&into, number), size)
+                        });
+                        Content::Pages(pages.collect())
+                    }
+                    Err(why) => Content::Other(why.into()),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Make the pictures of a PDF aside, and show them when the file is still the one looked at.
@@ -1271,32 +1313,18 @@ impl Workbench {
         match (&file.content, file.look) {
             (Content::Image { size, bytes }, _) => Self::image_view(file, *size, *bytes, cx),
             (Content::Pages(pages), _) => {
-                let more = (pages.len() == pages::MOST)
-                    .then(|| tr("Only the first pages are shown").into());
                 let pdf =
                     (What::of(&kind(&file.path)) == Some(What::Pdf)).then(|| tr("PDF preview"));
-                let cut = more.is_some();
-                let about = (name(&file.path), more);
-                let find = file.find.as_ref();
-                let view = Self::pages_view(
+                let about = (name(&file.path), None);
+                Self::pages_view(
                     (("file-body", file.id).into(), ZoomOf::File),
                     &file.zoom,
-                    find,
+                    file.find.as_ref(),
                     pages,
                     pdf,
                     about,
                     cx,
-                );
-                if !cut {
-                    return view;
-                }
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(div().flex_1().min_h_0().child(view))
-                    .child(Self::default_app_button(file.id, cx))
-                    .into_any_element()
+                )
             }
             (Content::Media(media), _) => Self::media_body(file.id, media, cx),
             // The way out of a file that cannot be shown; not of one whose pages are on their way.

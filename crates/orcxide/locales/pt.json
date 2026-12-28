@@ -420,7 +420,6 @@
   "Nothing was found": "Nada foi encontrado",
   "Nothing was said yet": "Nada foi dito ainda",
   "Notifications": "Notificações",
-  "Only the first pages are shown": "Só as primeiras páginas são exibidas",
   "Open": "Abrir",
   "Open a file": "Abrir um arquivo",
   "Open in $EDITOR": "Abrir no $EDITOR",
@@ -5466,5 +5465,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "Trocar de agente no Chat da Página Inicial também muda o agente padrão do bot.",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Aguarde o bot terminar. Quando desativado, ele lê as mensagens seguintes na próxima etapa. Não afeta o Slack.",
   "Copy first prompt": "Copiar primeiro prompt",
-  "Copy recent prompt": "Copiar prompt recente"
+  "Copy recent prompt": "Copiar prompt recente",
+  "Copied as PNG": "Copiado como PNG",
+  "This picture cannot be read": "Não é possível ler esta imagem"
 }

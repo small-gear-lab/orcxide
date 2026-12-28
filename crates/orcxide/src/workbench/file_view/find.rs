@@ -20,7 +20,6 @@ use gpui_kit::*;
 use super::super::Workbench;
 use super::Content;
 use crate::i18n::{tr, trf};
-use crate::pages;
 
 /// The pixels of a point of a page, at the size the page is shown at unscaled.
 const POINT: f32 = 96.0 / 72.0;
@@ -172,10 +171,10 @@ fn part(word: &Word, from: usize, to: usize) -> Area {
     }
 }
 
-/// The words of the pages that are shown of `file`.
+/// The words of the pages of `file`.
 fn read(program: &OsStr, file: &Path) -> Result<Vec<Vec<Word>>, String> {
     let output = Command::new(program)
-        .args(["-bbox", "-enc", "UTF-8", "-l", &pages::MOST.to_string()])
+        .args(["-bbox", "-enc", "UTF-8"])
         .arg(file)
         .arg("-")
         .stdin(Stdio::null())

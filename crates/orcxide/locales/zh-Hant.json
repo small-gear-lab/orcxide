@@ -420,7 +420,6 @@
   "Nothing was found": "找不到任何內容",
   "Nothing was said yet": "尚無對話",
   "Notifications": "通知",
-  "Only the first pages are shown": "僅顯示前幾頁",
   "Open": "開啟",
   "Open a file": "開啟檔案",
   "Open in $EDITOR": "在 $EDITOR 中開啟",
@@ -5366,5 +5365,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "在主聊天中切換代理程式，也會變更 bot 的預設代理程式。",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "等到 bot 完成後再處理。關閉時，會在下一步讀取後續訊息。Slack 不受影響。",
   "Copy first prompt": "複製首次提示詞",
-  "Copy recent prompt": "複製最近提示詞"
+  "Copy recent prompt": "複製最近提示詞",
+  "Copied as PNG": "已複製為 PNG",
+  "This picture cannot be read": "無法讀取此圖片"
 }

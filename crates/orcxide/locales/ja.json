@@ -359,7 +359,6 @@
   "Nothing was found": "何も見つかりません",
   "Nothing was said yet": "まだ会話はありません",
   "Notifications": "通知",
-  "Only the first pages are shown": "最初のページだけを表示しています",
   "Open": "開く",
   "Open Parent Worktree": "親ワークツリーを開く",
   "Open Tabs": "開いているタブ",
@@ -5365,5 +5364,7 @@
   "Switching agents in Home Chat also changes the bot’s default agent.": "ホームチャットで Agent を切り替えると、ボットのデフォルト Agent も変わります。",
   "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "ボットの作業完了まで待ちます。オフの場合は次のステップで追加のメッセージを読みます。Slack には影響しません。",
   "Copy first prompt": "最初のプロンプトをコピー",
-  "Copy recent prompt": "最近のプロンプトをコピー"
+  "Copy recent prompt": "最近のプロンプトをコピー",
+  "Copied as PNG": "PNG としてコピーしました",
+  "This picture cannot be read": "この画像は読み込めません"
 }
