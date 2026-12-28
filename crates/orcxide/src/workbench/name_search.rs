@@ -112,7 +112,7 @@ fn name_for(link: &Link, title: &str) -> String {
 }
 
 /// What a `gh` or `glab` answer lists, or the one thing it says.
-fn rows_of(answer: &Value, source: LinkSource) -> Vec<Row> {
+pub(super) fn rows_of(answer: &Value, source: LinkSource) -> Vec<Row> {
     let one = answer.is_object().then_some(answer);
     let listed = answer.as_array().into_iter().flatten().chain(one);
     listed
@@ -138,7 +138,7 @@ fn rows_of(answer: &Value, source: LinkSource) -> Vec<Row> {
 }
 
 /// The pull requests and issues of the forge that have `sought`; `#12` is that one.
-fn search_forge(gh: &Gh, gitlab: bool, sought: &str) -> Result<Vec<Row>, String> {
+pub(super) fn search_forge(gh: &Gh, gitlab: bool, sought: &str) -> Result<Vec<Row>, String> {
     let fields = "number,title,url";
     if let Some(number) = sought
         .strip_prefix('#')

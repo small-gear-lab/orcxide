@@ -5693,5 +5693,20 @@
   "Restart local daemon…": "로컬 데몬 다시 시작…",
   "Daemon is not responding": "데몬이 응답하지 않습니다",
   "Resource snapshots and terminal sessions are unavailable.": "리소스 스냅샷과 터미널 세션을 사용할 수 없습니다.",
-  "the daemon did not stop": "데몬이 중지되지 않았습니다"
+  "the daemon did not stop": "데몬이 중지되지 않았습니다",
+  "Linked work": "연결된 작업",
+  "{} linked": "{}개 연결됨",
+  "Issue #{}": "이슈 #{}",
+  "Search reviews and tasks, or paste a link": "리뷰와 작업을 검색하거나 링크를 붙여넣으세요",
+  "Add {}": "{} 추가",
+  "Linked": "연결됨",
+  "Open {}": "{} 열기",
+  "Unlink from workspace": "워크스페이스에서 연결 해제",
+  "Reviews": "리뷰",
+  "Issues & tasks": "이슈 및 작업",
+  "Keep every review and task for this workspace together.": "이 워크스페이스의 모든 리뷰와 작업을 한곳에 모아 두세요.",
+  "This link is already attached.": "이 링크는 이미 첨부되어 있습니다.",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "이 이슈는 다른 저장소에 속합니다. 이 워크스페이스의 저장소에서 이슈를 추가하세요.",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "이 리뷰는 다른 저장소에 속합니다. 이 워크스페이스의 저장소에서 리뷰를 추가하세요.",
+  "No matching references. Try a title, number, or URL.": "일치하는 참조가 없습니다. 제목, 번호 또는 URL을 입력해 보세요."
 }

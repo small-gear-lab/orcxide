@@ -5972,5 +5972,20 @@
   "Restart local daemon…": "Перезапустить локальную службу…",
   "Daemon is not responding": "Служба не отвечает",
   "Resource snapshots and terminal sessions are unavailable.": "Снимки ресурсов и сессии терминалов недоступны.",
-  "the daemon did not stop": "демон не остановился"
+  "the daemon did not stop": "демон не остановился",
+  "Linked work": "Связанная работа",
+  "{} linked": "Связано: {}",
+  "Issue #{}": "Задача #{}",
+  "Search reviews and tasks, or paste a link": "Найдите ревью и задачи или вставьте ссылку",
+  "Add {}": "Добавить {}",
+  "Linked": "Ссылка создана",
+  "Open {}": "Открыть {}",
+  "Unlink from workspace": "Отвязать от рабочего пространства",
+  "Reviews": "Ревью",
+  "Issues & tasks": "Задачи",
+  "Keep every review and task for this workspace together.": "Храните все ревью и задачи этого рабочего пространства вместе.",
+  "This link is already attached.": "Эта ссылка уже прикреплена.",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "Эта задача относится к другому репозиторию. Добавляйте задачи из репозитория этого рабочего пространства.",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "Это ревью относится к другому репозиторию. Добавляйте ревью из репозитория этого рабочего пространства.",
+  "No matching references. Try a title, number, or URL.": "Подходящих ссылок нет. Попробуйте название, номер или URL."
 }

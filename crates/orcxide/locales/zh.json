@@ -5693,5 +5693,20 @@
   "Restart local daemon…": "重启本地守护进程…",
   "Daemon is not responding": "守护进程没有响应",
   "Resource snapshots and terminal sessions are unavailable.": "资源快照和终端会话不可用",
-  "the daemon did not stop": "守护进程未停止"
+  "the daemon did not stop": "守护进程未停止",
+  "Linked work": "关联工作",
+  "{} linked": "已关联 {} 项",
+  "Issue #{}": "议题 #{}",
+  "Search reviews and tasks, or paste a link": "搜索评审和任务，或粘贴链接",
+  "Add {}": "添加 {}",
+  "Linked": "已链接",
+  "Open {}": "打开 {}",
+  "Unlink from workspace": "取消与工作区的关联",
+  "Reviews": "评审",
+  "Issues & tasks": "议题与任务",
+  "Keep every review and task for this workspace together.": "将此工作区的所有评审和任务集中管理",
+  "This link is already attached.": "此链接已关联",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "此议题属于其他仓库，请添加此工作区所属仓库的议题",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "此评审属于其他仓库，请添加此工作区所属仓库的评审",
+  "No matching references. Try a title, number, or URL.": "没有匹配的引用，试试标题、编号或 URL"
 }

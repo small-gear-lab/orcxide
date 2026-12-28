@@ -5091,3 +5091,17 @@ conversations. The window stops hearing its terminals before that, so that their
   runs every 30 seconds, and 10 seconds without an answer count as stuck.
 - **Not as Orca:** there are no "older terminal hosts" kept beside the current one, so the table has no such group, and
   its sessions are called `term_N`. Orca's bar for a daemon whose AppImage is gone does not apply.
+
+## Linked work in "Edit Details…" (ported from Orca)
+
+The issues, reviews and tasks of a workspace are listed there as "Reviews" and "Issues & tasks", opened, unlinked and
+added: by a pasted address, by a number, or by words of the title. An issue or review of another repository is refused
+with Orca's words, and so is one that is linked already. Nothing is kept before "Save", and what was linked from the
+command line while the form was open stays.
+
+**Not as Orca:**
+- A number asks the forge and offers what it names (on GitLab the merge request and the issue), so there is no
+  "Reference type" to choose. Bitbucket, Azure DevOps and Gitea are linked by address only.
+- A link keeps no title: the row shows its address.
+- Words search the tasks of Linear and Jira that are assigned to you, not all of them.
+- **Not built:** the "Sessions & terminals" in which a link was seen.

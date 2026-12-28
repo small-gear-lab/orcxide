@@ -69,7 +69,7 @@ impl Of {
 }
 
 /// `host/owner/repo` of the address of a remote or of a page of it, in small letters.
-fn repository_key(address: &str) -> Option<String> {
+pub(super) fn repository_key(address: &str) -> Option<String> {
     let address = address.trim();
     let (host, path) = if let Some((_, rest)) = address.split_once("://") {
         rest.split_once('/')?

@@ -5719,5 +5719,20 @@
   "Restart local daemon…": "Yerel arka plan hizmetini yeniden başlat…",
   "Daemon is not responding": "Arka plan süreci yanıt vermiyor",
   "Resource snapshots and terminal sessions are unavailable.": "Kaynak anlık görüntüleri ve terminal oturumları kullanılamıyor.",
-  "the daemon did not stop": "daemon durmadı"
+  "the daemon did not stop": "daemon durmadı",
+  "Linked work": "Bağlı işler",
+  "{} linked": "{} bağlantılı",
+  "Issue #{}": "Sorun #{}",
+  "Search reviews and tasks, or paste a link": "İnceleme ve görevlerde arayın veya bağlantı yapıştırın",
+  "Add {}": "{} ekle",
+  "Linked": "Bağlandı",
+  "Open {}": "{} dosyasını aç",
+  "Unlink from workspace": "Çalışma alanıyla bağlantısını kaldır",
+  "Reviews": "İncelemeler",
+  "Issues & tasks": "Sorunlar ve görevler",
+  "Keep every review and task for this workspace together.": "Bu çalışma alanına ait tüm inceleme ve görevleri bir arada tutun.",
+  "This link is already attached.": "Bu bağlantı zaten eklenmiş.",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "Bu sorun başka bir repo'ya ait. Bu çalışma alanının repo'sundaki sorunları ekleyin.",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "Bu inceleme başka bir repo'ya ait. Bu çalışma alanının repo'sundaki incelemeleri ekleyin.",
+  "No matching references. Try a title, number, or URL.": "Eşleşen referans yok. Başlık, numara veya URL deneyin."
 }

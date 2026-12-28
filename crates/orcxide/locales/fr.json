@@ -5790,5 +5790,20 @@
   "Restart local daemon…": "Redémarrer le démon local…",
   "Daemon is not responding": "Le daemon ne répond pas",
   "Resource snapshots and terminal sessions are unavailable.": "Instantanés de ressources et sessions de terminal indisponibles.",
-  "the daemon did not stop": "le démon ne s’est pas arrêté"
+  "the daemon did not stop": "le démon ne s’est pas arrêté",
+  "Linked work": "Travail lié",
+  "{} linked": "{} lié",
+  "Issue #{}": "Ticket #{}",
+  "Search reviews and tasks, or paste a link": "Recherchez des revues et des tâches, ou collez un lien",
+  "Add {}": "Ajouter {}",
+  "Linked": "Lié",
+  "Open {}": "Ouvrir {}",
+  "Unlink from workspace": "Dissocier de l'espace de travail",
+  "Reviews": "Revues",
+  "Issues & tasks": "Issues et tâches",
+  "Keep every review and task for this workspace together.": "Regroupez toutes les revues et tâches de cet espace de travail.",
+  "This link is already attached.": "Ce lien est déjà joint.",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "Cette issue appartient à un autre dépôt. Ajoutez des issues du dépôt de cet espace de travail.",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "Cette revue appartient à un autre dépôt. Ajoutez des revues du dépôt de cet espace de travail.",
+  "No matching references. Try a title, number, or URL.": "Aucune référence correspondante. Essayez un titre, un numéro ou une URL."
 }

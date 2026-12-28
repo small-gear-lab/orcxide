@@ -5693,5 +5693,20 @@
   "Restart local daemon…": "重新啟動本機常駐程式…",
   "Daemon is not responding": "常駐程式沒有回應",
   "Resource snapshots and terminal sessions are unavailable.": "資源快照和終端機工作階段不可用。",
-  "the daemon did not stop": "常駐程式未停止"
+  "the daemon did not stop": "常駐程式未停止",
+  "Linked work": "已連結的工作",
+  "{} linked": "已連結 {} 項",
+  "Issue #{}": "議題 #{}",
+  "Search reviews and tasks, or paste a link": "搜尋審查和任務，或貼上連結",
+  "Add {}": "新增 {}",
+  "Linked": "已連結",
+  "Open {}": "開啟 {}",
+  "Unlink from workspace": "從工作區取消連結",
+  "Reviews": "審查",
+  "Issues & tasks": "議題和任務",
+  "Keep every review and task for this workspace together.": "將此工作區的所有審查和任務集中在一起。",
+  "This link is already attached.": "此連結已附加。",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "此議題屬於另一個存放庫。請新增來自此工作區存放庫的議題。",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "此審查屬於另一個存放庫。請新增來自此工作區存放庫的審查。",
+  "No matching references. Try a title, number, or URL.": "沒有相符的引用。請嘗試標題、編號或 URL。"
 }

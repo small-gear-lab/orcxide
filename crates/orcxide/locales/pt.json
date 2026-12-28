@@ -5793,5 +5793,20 @@
   "Restart local daemon…": "Reiniciar daemon local…",
   "Daemon is not responding": "O daemon não está respondendo",
   "Resource snapshots and terminal sessions are unavailable.": "Snapshots de recursos e sessões de terminal estão indisponíveis.",
-  "the daemon did not stop": "o daemon não parou"
+  "the daemon did not stop": "o daemon não parou",
+  "Linked work": "Trabalho vinculado",
+  "{} linked": "{} vinculado",
+  "Issue #{}": "Issue #{}",
+  "Search reviews and tasks, or paste a link": "Busque revisões e tarefas ou cole um link",
+  "Add {}": "Adicionar {}",
+  "Linked": "Vinculada",
+  "Open {}": "Abrir {}",
+  "Unlink from workspace": "Desvincular do espaço de trabalho",
+  "Reviews": "Revisões",
+  "Issues & tasks": "Issues e tarefas",
+  "Keep every review and task for this workspace together.": "Mantenha juntas todas as revisões e tarefas deste espaço de trabalho.",
+  "This link is already attached.": "Este link já está vinculado.",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "Esta issue pertence a outro repositório. Adicione issues do repositório deste espaço de trabalho.",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "Esta revisão pertence a outro repositório. Adicione revisões do repositório deste espaço de trabalho.",
+  "No matching references. Try a title, number, or URL.": "Nenhuma referência correspondente. Tente um título, número ou URL."
 }

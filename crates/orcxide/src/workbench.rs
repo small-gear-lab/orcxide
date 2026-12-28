@@ -140,6 +140,7 @@ mod kept_branches;
 mod keybound;
 mod launch_hooks;
 mod launch_picker;
+mod linked_work;
 mod listing;
 mod mcp_servers;
 mod name_search;

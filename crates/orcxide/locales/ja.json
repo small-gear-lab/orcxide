@@ -5692,5 +5692,20 @@
   "Restart local daemon…": "ローカルデーモンを再起動…",
   "Daemon is not responding": "デーモンが応答していません",
   "Resource snapshots and terminal sessions are unavailable.": "リソースのスナップショットとターミナルセッションは利用できません。",
-  "the daemon did not stop": "デーモンが停止しませんでした"
+  "the daemon did not stop": "デーモンが停止しませんでした",
+  "Linked work": "リンクされた作業",
+  "{} linked": "{} 件リンク済み",
+  "Issue #{}": "Issue #{}",
+  "Search reviews and tasks, or paste a link": "レビューやタスクを検索、またはリンクを貼り付け",
+  "Add {}": "{} を追加",
+  "Linked": "リンク済み",
+  "Open {}": "{} を開く",
+  "Unlink from workspace": "ワークスペースからリンクを解除",
+  "Reviews": "レビュー",
+  "Issues & tasks": "Issue とタスク",
+  "Keep every review and task for this workspace together.": "このワークスペースのすべてのレビューとタスクをまとめて管理します。",
+  "This link is already attached.": "このリンクはすでに添付されています。",
+  "This issue belongs to another repository. Add issues from this workspace’s repository.": "この Issue は別のリポジトリに属しています。このワークスペースのリポジトリの Issue を追加してください。",
+  "This review belongs to another repository. Add reviews from this workspace’s repository.": "このレビューは別のリポジトリに属しています。このワークスペースのリポジトリのレビューを追加してください。",
+  "No matching references. Try a title, number, or URL.": "一致する参照がありません。タイトル、番号、または URL を試してください。"
 }
