@@ -5,6 +5,7 @@
 //! `src/renderer/src/components/status-bar/`, `composition/status-bar-usage-sections.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod reset;
 pub(super) mod view;
 
 use std::collections::BTreeMap;
@@ -172,6 +173,7 @@ pub(super) struct Rates {
     source: Option<Source>,
     pub(super) shown: UsageConfig,
     accounts: BTreeMap<Key, Account>,
+    resets: BTreeMap<Key, reset::Attempt>,
     /// The provider whose details are open.
     pub(super) open: Option<Provider>,
 }

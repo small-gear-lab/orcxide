@@ -526,6 +526,9 @@ impl Workbench {
                     .into_any_element(),
             );
         }
+        if provider == Provider::Codex {
+            parts.extend(self.reset_section(name, cx));
+        }
         parts
     }
 
@@ -596,21 +599,12 @@ impl Workbench {
                             })),
                     ),
             )
-            .children(
-                reading
-                    .and_then(|r| r.reset_credits)
-                    .filter(|count| *count > 0)
-                    .map(|count| {
-                        div()
-                            .text_color(muted)
-                            .child(trf("{} resets available", &[&count.to_string()]))
-                    }),
-            )
     }
 
     /// The card above the status bar, and what closes it.
     pub(in crate::workbench) fn usage_card(&self, cx: &Context<Self>) -> Option<Deferred> {
-        let provider = self.rates.open?;
+        // A question is over the window, and the card comes back when it is answered.
+        let provider = self.rates.open.filter(|_| self.confirmation.is_none())?;
         let others: Vec<AnyElement> = self
             .agents
             .accounts

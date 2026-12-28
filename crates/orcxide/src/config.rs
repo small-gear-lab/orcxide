@@ -872,6 +872,8 @@ pub struct ConfirmationsConfig {
     pub chats: bool,
     pub artifacts: bool,
     pub bot_agent_switch: bool,
+    /// Before a reset of Codex's limits is used.
+    pub codex_reset: bool,
 }
 
 impl Default for ConfirmationsConfig {
@@ -883,6 +885,7 @@ impl Default for ConfirmationsConfig {
             chats: true,
             artifacts: true,
             bot_agent_switch: true,
+            codex_reset: true,
         }
     }
 }

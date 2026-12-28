@@ -25,6 +25,7 @@ pub(in crate::workbench) struct Share {
     svg: String,
     preview: Arc<Image>,
     copied: bool,
+    failed: bool,
     /// What the post of "Share on X" says.
     post: String,
 }
@@ -247,6 +248,7 @@ impl Workbench {
             svg,
             preview: Arc::new(preview),
             copied: false,
+            failed: false,
             post,
         });
         cx.notify();
@@ -266,7 +268,10 @@ impl Workbench {
             let drawn = drawn.await;
             let _ = this.update(cx, |this, cx| {
                 let Some(bytes) = drawn else {
-                    this.tell(tr("Failed to copy"), cx);
+                    if let Some(share) = &mut this.stats.share {
+                        share.failed = true;
+                    }
+                    cx.notify();
                     return;
                 };
                 let image = Image::from_bytes(ImageFormat::Png, bytes);
@@ -331,6 +336,7 @@ impl Workbench {
                         .h(px(HEIGHT * 0.9)),
                 )
                 .child(buttons)
+                .children(share.failed.then(|| div().child(tr("Failed to copy"))))
                 .into_any_element(),
         )
     }

@@ -15344,3 +15344,68 @@ fn a_project_and_a_view_of_linear_list_what_is_in_them(cx: &mut TestAppContext) 
     assert!(asked[2].contains(r#""id":"p1""#), "{}", asked[2]);
     assert!(asked[4].contains(r#""id":"v1""#), "{}", asked[4]);
 }
+
+/// The login is invented and `codex` is a script: it tells of two resets, and keeps what it is asked to spend.
+#[gpui_kit::test]
+fn a_reset_of_codex_is_asked_about_before_it_is_spent(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-reset-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("codex")).expect("directory");
+    std::fs::write(root.join("codex/auth.json"), "{}").expect("write");
+    let script = root.join("codex.sh");
+    std::fs::write(
+        &script,
+        r#"
+read -r first
+echo '{"id":1,"result":{}}'
+read -r second; read -r third
+case "$third" in
+*consume*) echo "$third" >> "$CODEX_HOME/spent"; echo '{"id":2,"result":{"outcome":"nothingToReset"}}' ;;
+*) echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":90,"windowDurationMins":300}},"rateLimitResetCredits":{"availableCount":2,"nextExpiresAt":4000000000}}}' ;;
+esac
+"#,
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.set_usage_source(super::UsageSource {
+                curl: vec!["false".to_owned()],
+                codex: vec!["sh".to_owned(), script.display().to_string()],
+                claude_installed: false,
+                codex_installed: true,
+                kimi: None,
+                grok: None,
+            });
+            workbench.poll_usage_limits(window, cx);
+        });
+    });
+    until(cx, "the limits of Codex", |cx| {
+        cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+        cx.run_until_parked();
+        cx.debug_bounds("usage-codex").is_some()
+    });
+    click_selector("usage-codex", cx);
+    until(cx, "the reset", |cx| {
+        cx.run_until_parked();
+        cx.debug_bounds("codex-reset").is_some()
+    });
+    click_selector("codex-reset", cx);
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Reset Codex limit?"), "{said}");
+    assert!(!root.join("codex/spent").exists());
+    // Cancel spends nothing.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!root.join("codex/spent").exists());
+    click_selector("codex-reset", cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("tab enter");
+    until(cx, "the spending", |cx| {
+        cx.run_until_parked();
+        root.join("codex/spent").exists()
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

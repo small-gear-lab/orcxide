@@ -1335,12 +1335,19 @@ Claude: the token in `.credentials.json` of the account's folder is sent to
 `https://api.anthropic.com/api/oauth/usage` and nowhere else, through the proxy of Claude's own settings if they name
 one. It is handed to `curl` on its input, as the tokens of the forges are, so no HTTP library is added and the token is
 in no list of processes. It is never renewed. Codex: `codex app-server` is asked for `account/rateLimits/read`, and
-only when the account has an `auth.json`; orcxide reads no token of Codex. `jiff`, already a dependency of the window,
-reads the dates.
+only when the account has an `auth.json`. When it fails, and for what it leaves out (the windows of a seat with only a
+spending cap, when resets lapse), `chatgpt.com/backend-api/wham` is asked with the token of that file, as Orca does;
+this replaces the earlier rule that orcxide reads no token of Codex. The requests name orcxide, not Orca. `jiff`,
+already a dependency of the window, reads the dates.
 
-Missing: Orca's fallback to `/usage` in a terminal of Claude Code, the usage of Codex over HTTP when its app server
-fails, the reset grants of Claude and spending a reset of Codex, and the providers other than Claude and Codex
-(Gemini, Antigravity, OpenCode Go, Kimi, MiniMax, Grok, Cursor, Copilot, ZCode, Muse, DeepSeek, Mistral Vibe).
+A reset of a Codex limit can be used from the card. It asks first unless "Don't ask again" was ticked
+(`confirmations.codex_reset`), and an attempt that did not finish is retried under the same key, so that no second
+credit is spent. The app server spends it, or the service for a Codex that cannot.
+
+Orca no longer reads `/usage` in a terminal of Claude Code, and no longer uses the reset grants of Claude ("Claude
+resets are used on Claude's own page"), so orcxide has neither. Missing: the providers other than Claude, Codex, Kimi
+and Grok (Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse, DeepSeek, Mistral Vibe), and using a
+reset from the usage card of a chat.
 
 ## The usage limits in the status bar (#372)
 

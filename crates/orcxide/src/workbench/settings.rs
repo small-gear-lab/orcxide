@@ -871,6 +871,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.confirmations.artifacts),
     },
     Setting {
+        key: "confirmations.codex_reset",
+        section: Section::General,
+        title: "Using a Codex reset",
+        said: "Ask before a rate-limit reset credit of Codex is used.",
+        control: Control::Switch(|c| c.confirmations.codex_reset),
+    },
+    Setting {
         key: "theme",
         section: Section::Appearance,
         title: "Theme",
@@ -2641,6 +2648,7 @@ impl Workbench {
             "confirmations.chats" => asks.chats = false,
             "confirmations.artifacts" => asks.artifacts = false,
             "confirmations.bot_agent_switch" => asks.bot_agent_switch = false,
+            "confirmations.codex_reset" => asks.codex_reset = false,
             _ => self.switching.close_pinned_unasked = true,
         }
     }
