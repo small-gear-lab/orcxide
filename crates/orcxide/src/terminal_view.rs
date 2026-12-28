@@ -9,6 +9,7 @@ mod link_actions;
 mod links;
 pub mod look;
 mod menu;
+mod mirror;
 mod recent;
 pub use menu::{Asked, Conversation, Extra, Facts, Known};
 mod pictures;
@@ -382,6 +383,26 @@ impl TerminalView {
             scrolled: 0.0,
             over: false,
             bar: scrollbar::State::default(),
+        }
+    }
+
+    /// The font the screen is drawn with, `height` points high.
+    fn cell_font(&self, height: f32, cx: &App) -> CellFont {
+        let family = self
+            .font
+            .family
+            .clone()
+            .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
+        let mut font = font(family);
+        font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
+        font.weight = FontWeight(f32::from(self.font.weight.clamp(100, 900)));
+        let settings = &self.settings;
+        CellFont {
+            ligatures: look::ligatures(settings.ligatures, &font.family),
+            font,
+            size: px(height),
+            bold: FontWeight(f32::from(settings.bold_weight.clamp(100, 900))),
+            floor: look::floor(settings, self.palette(cx).background()),
         }
     }
 
@@ -1280,22 +1301,7 @@ impl Render for TerminalView {
             });
         }
         let focus = self.focus.clone();
-        let family = self
-            .font
-            .family
-            .clone()
-            .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
-        let mut font = font(family);
-        font.fallbacks = Some(FontFallbacks::from_fonts(self.font.fallbacks.clone()));
-        font.weight = FontWeight(f32::from(self.font.weight.clamp(100, 900)));
-        let settings = &self.settings;
-        let style = CellFont {
-            ligatures: look::ligatures(settings.ligatures, &font.family),
-            font,
-            size: px(self.size()),
-            bold: FontWeight(f32::from(settings.bold_weight.clamp(100, 900))),
-            floor: look::floor(settings, self.palette(cx).background()),
-        };
+        let style = self.cell_font(self.size(), cx);
         let line_height = self.row_of(&style, window);
         self.row = line_height;
 

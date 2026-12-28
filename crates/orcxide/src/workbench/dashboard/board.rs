@@ -776,9 +776,9 @@ impl AgentBoard {
             )
     }
 
-    /// The screen of the terminal as text, which takes the keys once it is pressed.
+    /// The screen of the terminal, which takes the keys once it is pressed.
     fn screen(&self, view: Entity<TerminalView>, cx: &Context<Self>) -> AnyElement {
-        let screen = view.read(cx).screen_text();
+        let screen = TerminalView::mirror(&view, self.preview.clone(), 12., cx);
         let back = view.clone();
         let forth = view.clone();
         div()
@@ -794,14 +794,7 @@ impl AgentBoard {
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .font_family(cx.theme().mono_font_family.clone())
-            .text_xs()
-            .children(screen.trim_end().lines().map(|line| {
-                div()
-                    .whitespace_nowrap()
-                    .min_h(px(16.))
-                    .child(line.to_owned())
-            }))
+            .children(screen)
             .on_click(cx.listener(|this, _, window, cx| this.preview.focus(window, cx)))
             .on_key_down(move |event, window, cx| {
                 view.update(cx, |view, cx| view.type_key(event, window, cx));

@@ -3392,7 +3392,7 @@ set, as in Orca.
 
 Not as in Orca yet:
 
-- The preview is the text of the screen, without colors, cursor or the composing of an input method.
+- The preview leaves out pictures.
 - A worker without a tab has no preview: pressing it opens its terminal.
 - The board has no settings page of its own: "Board settings" is a menu on the board, and the same switches are in the
   settings.

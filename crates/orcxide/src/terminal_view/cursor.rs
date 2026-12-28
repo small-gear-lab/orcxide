@@ -51,6 +51,15 @@ pub(super) struct Caret {
 }
 
 impl Caret {
+    /// The cursor of a look at the screen from elsewhere, which does not blink.
+    pub(super) const fn steady(shape: Cursor, focused: bool, opacity: f32) -> Self {
+        Self {
+            shape,
+            outline: !focused && matches!(shape, Cursor::Block),
+            opacity,
+        }
+    }
+
     /// It fills its cell, so that the character on it is drawn in the other color.
     pub(super) fn covers(self) -> bool {
         self.shape == Cursor::Block && !self.outline && self.opacity > 0.0
