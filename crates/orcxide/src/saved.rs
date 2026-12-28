@@ -235,6 +235,9 @@ impl Saved {
 pub struct SavedWindow {
     pub workspaces: Vec<SavedWorkspace>,
     pub active: usize,
+    /// How large it was, and where.
+    #[serde(default)]
+    pub bounds: crate::window_state::Kept,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

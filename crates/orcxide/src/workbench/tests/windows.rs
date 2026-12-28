@@ -63,8 +63,28 @@ fn a_tab_goes_to_a_new_window_and_comes_back_with_its_program(cx: &mut TestAppCo
     let other = beside(&view, cx).expect("a second window");
     assert_eq!(cx.update(|_, cx| cx.windows().len()), 2);
     assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 1));
+    // Unread activity there is counted by the main window.
+    let unread = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read(|cx| view.read(cx).unread_everywhere(cx))
+    };
+    assert_eq!(unread(&view, cx), 0);
+    cx.update(|_, cx| other.update(cx, |this, _| this.workspaces[0].tabs[0].unread = true));
+    assert_eq!(unread(&view, cx), 1);
+    cx.update(|_, cx| other.update(cx, |this, _| this.workspaces[0].tabs[0].unread = false));
     // The same shell, heard in its new window.
     run(&other, "echo still$kept", "still42", cx);
+
+    // Its size is kept with what is in it.
+    let there = cx.read(|cx| view.read(cx).window_of(1, cx).map(|w| w.window));
+    let beside_it = VisualTestContext::from_window(there.expect("its window"), cx);
+    beside_it.simulate_resize(gpui_kit::size(gpui_kit::px(1000.), gpui_kit::px(700.)));
+    cx.executor().advance_clock(Duration::from_millis(600));
+    cx.run_until_parked();
+    let kept = cx.read_entity(&other, |this, _| this.kept_bounds());
+    assert_eq!(
+        kept.map(|[_, _, width, height]| (width, height)),
+        Some((1000, 700))
+    );
 
     // Closing that window gives the tab back.
     cx.update(|_, cx| other.update(cx, Workbench::give_back));

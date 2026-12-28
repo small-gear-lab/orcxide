@@ -30,6 +30,7 @@ use crate::i18n::tr;
 use crate::layout::Id;
 use crate::said::{Said, first_request, last_request};
 use crate::status::Status;
+use crate::window_state;
 
 pub(super) use board::AgentBoard;
 pub use board::bind_keys;
@@ -40,6 +41,16 @@ pub(super) const OPEN_CONTEXT: &str = "DashboardOpen";
 
 /// The size of the window of the dashboard, and the least it can have, as in Orca.
 const POPOUT: (f32, f32) = (960., 720.);
+
+/// The window of its own as it was left, or else in the middle of the screen.
+fn popout_bounds(kept: Option<&Path>, size: Size<Pixels>, cx: &App) -> WindowBounds {
+    let kept = kept.map_or_default(window_state::read);
+    if kept.bounds.is_some() {
+        window_state::opened_here(kept, cx)
+    } else {
+        WindowBounds::centered(None, size, cx)
+    }
+}
 const LEAST: (f32, f32) = (480., 360.);
 
 /// What a card is of.
@@ -57,6 +68,8 @@ pub(super) struct Dashboard {
     pub(super) config: DashboardConfig,
     drawer: Option<Entity<AgentBoard>>,
     popout: Option<AnyWindowHandle>,
+    /// Where the size and place of that window are kept.
+    window_file: Option<PathBuf>,
     /// Read with the statuses, so that drawing reads no files.
     pub(super) cards: Vec<Card<Key>>,
 }
@@ -137,6 +150,11 @@ struct Place {
 }
 
 impl Workbench {
+    /// Keep the size and place of the window of its own in `file`.
+    pub fn set_dashboard_window_file(&mut self, file: PathBuf) {
+        self.dashboard.window_file = Some(file);
+    }
+
     pub fn set_dashboard(&mut self, config: DashboardConfig, cx: &mut Context<Self>) {
         // There is one dashboard, of the main window, with the agents of all.
         if self.is_secondary() {
@@ -357,6 +375,7 @@ impl Workbench {
         let entity = cx.entity();
         let main = window.window_handle();
         let open = self.dashboard.popout;
+        let kept = self.dashboard.window_file.clone();
         self.read_dashboard(cx);
         cx.defer(move |cx| {
             if let Some(open) = open
@@ -373,13 +392,18 @@ impl Workbench {
                     title: Some(tr("orcxide Agent Dashboard").into()),
                     ..TitlebarOptions::default()
                 }),
-                window_bounds: Some(WindowBounds::centered(None, size, cx)),
+                window_bounds: Some(popout_bounds(kept.as_deref(), size, cx)),
                 window_min_size: Some(gpui_kit::size(px(LEAST.0), px(LEAST.1))),
                 ..WindowOptions::default()
             };
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
                 window.set_window_title(tr("orcxide Agent Dashboard"));
-                cx.new(|cx| AgentBoard::new(workbench, main, true, window, cx))
+                cx.new(|cx| {
+                    if let Some(kept) = kept {
+                        window_state::follow(kept, window, cx);
+                    }
+                    AgentBoard::new(workbench, main, true, window, cx)
+                })
             });
             cx.spawn(async move |cx| {
                 if let Ok((handle, _)) = opened.await {
@@ -430,7 +454,7 @@ impl Workbench {
         for tab in tabs.filter(|tab| tab.layout.panes().contains(&pane)) {
             tab.unread = false;
         }
-        self.count_unread();
+        self.count_unread(cx);
         self.read_dashboard(cx);
         cx.notify();
     }

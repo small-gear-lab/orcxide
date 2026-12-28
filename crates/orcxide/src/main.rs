@@ -545,6 +545,8 @@ fn main() -> ExitCode {
                         });
                     greet(&mut workbench, listener, window, cx);
                     if let Some(kept) = kept {
+                        let popout = kept.with_file_name("dashboard-window.json");
+                        workbench.set_dashboard_window_file(popout);
                         window_state::follow(kept, window, cx);
                     }
                     workbench

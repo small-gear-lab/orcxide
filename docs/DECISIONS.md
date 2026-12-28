@@ -3393,7 +3393,6 @@ set, as in Orca.
 Not as in Orca yet:
 
 - The preview is the text of the screen, without colors, cursor or the composing of an input method.
-- The window of its own does not keep its place and size.
 - A worker without a tab has no preview: pressing it opens its terminal.
 - The board has no settings page of its own: "Board settings" is a menu on the board, and the same switches are in the
   settings.
@@ -3404,6 +3403,7 @@ A tab, or a workspace with all of its tabs, goes to a new window or to another o
 tab, with its programs running: the windows share the daemon, and the terminal views are moved, not started again. Each
 window has its own state, and a tab is in one window only. The first window is the main one:
 
+- A window keeps its size, and under X11 its place; so does the dashboard's own.
 - What is done once for the program is done there: restoring, the command line, what bots are owed, the hosts, the
   dashboard and the tidying of workspaces.
 - A workspace whose tabs are elsewhere has a mark in its sidebar; choosing it shows that window. Another window lists
@@ -3418,8 +3418,8 @@ Not as in Orca yet:
 - Terminals of SSH hosts stay in the main window.
 - A group of tabs is not moved as one, nor are the tabs of the diff and of the browser. A moved workspace opens in one
   group.
-- The other windows do not keep their place and size.
-- The activity list and the count of the tray are of the main window only.
+- The activity list is of the main window only. The count on the launcher and the mark of the tray look at all
+  windows.
 
 ## Reasoning and events in the chat (ported from Orca)
 

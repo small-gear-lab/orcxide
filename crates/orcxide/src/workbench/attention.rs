@@ -9,7 +9,7 @@
 use crate::i18n::{tr, trf};
 use crate::launcher_badge::LauncherBadge;
 use crate::outcome::Outcome;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -520,7 +520,7 @@ impl Workbench {
         );
         // As in Orca, the tray is marked whatever the switches of the notifications say.
         if !looking {
-            self.tray_waits();
+            self.tray_waits(cx);
         }
         let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
         let shown = in_shown && self.notifications.suppress_when_focused;
@@ -643,13 +643,33 @@ impl Workbench {
         self.show_tab(index, window, cx);
     }
 
+    /// The workspaces of this window with unread activity.
+    fn unread_workspaces(&self) -> impl Iterator<Item = Option<PathBuf>> {
+        let unread = self
+            .workspaces
+            .iter()
+            .filter(|w| w.tabs.iter().any(|tab| tab.unread));
+        unread.map(|w| w.path.clone())
+    }
+
+    /// How many workspaces have unread activity, in every window.
+    pub(super) fn unread_everywhere(&self, cx: &gpui_kit::App) -> usize {
+        let mut unread: HashSet<Option<PathBuf>> = self.unread_workspaces().collect();
+        for other in self.other_windows(cx) {
+            unread.extend(other.workbench.read(cx).unread_workspaces());
+        }
+        unread.len()
+    }
+
     /// Tell the launcher how many workspaces have unread activity, when that is wanted.
-    pub(super) fn count_unread(&mut self) {
+    ///
+    /// The main window counts for all of them.
+    pub(super) fn count_unread(&mut self, cx: &mut Context<Self>) {
+        if self.tell_main(Self::count_unread, cx) {
+            return;
+        }
         let count = if self.notifications.unread_badge == UnreadBadge::Count {
-            self.workspaces
-                .iter()
-                .filter(|w| w.tabs.iter().any(|tab| tab.unread))
-                .count()
+            self.unread_everywhere(cx)
         } else {
             0
         };

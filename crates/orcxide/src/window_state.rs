@@ -90,13 +90,18 @@ pub fn opened(kept: Kept, displays: &[Bounds<Pixels>]) -> WindowBounds {
 
 /// [`opened`] from what `file` keeps, on the displays there are.
 pub fn opened_from(file: Option<&Path>, cx: &gpui_kit::App) -> WindowBounds {
+    opened_here(file.map_or_default(read), cx)
+}
+
+/// [`opened`] on the displays there are.
+pub fn opened_here(kept: Kept, cx: &gpui_kit::App) -> WindowBounds {
     let displays: Vec<_> = cx
         .primary_display()
         .into_iter()
         .chain(cx.displays())
         .map(|display| display.visible_bounds())
         .collect();
-    opened(file.map_or_default(read), &displays)
+    opened(kept, &displays)
 }
 
 /// What is to be kept once the window is as `now`.

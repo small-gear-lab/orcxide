@@ -764,7 +764,7 @@ impl Workbench {
         changed |= self.follow_names(cx);
         self.follow_idle(window, cx);
         self.keep_awake();
-        self.count_unread();
+        self.count_unread(cx);
         changed |= self.follow_bot_rows(cx);
         if changed {
             // What was working is what a restart asks to carry on.
@@ -776,11 +776,17 @@ impl Workbench {
     }
 
     /// Tell the user of what the agents came to: `told` is where each of them reports.
-    fn call_all(&mut self, looking: bool, calls: Vec<Call>, window: &Window, cx: &Context<Self>) {
+    fn call_all(
+        &mut self,
+        looking: bool,
+        calls: Vec<Call>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         // Before what is new: what was seen or answered since is taken back.
         self.retire_announced(looking);
         if !looking && !calls.is_empty() {
-            self.mark_tray();
+            self.mark_tray(cx);
         }
         for (tab, agent, path, (status, told), said) in calls {
             let ending = told.as_deref().and_then(crate::outcome::read);

@@ -226,26 +226,36 @@ impl Workbench {
         });
     }
 
+    /// Whether a tab of this window waits to be looked at.
+    fn waits(&self) -> bool {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.any(|tab| {
+            tab.unread
+                && matches!(
+                    tab.status,
+                    Some(Status::Waiting | Status::Done | Status::Failed)
+                )
+        })
+    }
+
     /// An agent wants the user, who looks elsewhere.
-    pub(super) fn mark_tray(&mut self) {
-        let waits = self
-            .workspaces
-            .iter()
-            .flat_map(|workspace| &workspace.tabs)
-            .any(|tab| {
-                tab.unread
-                    && matches!(
-                        tab.status,
-                        Some(Status::Waiting | Status::Done | Status::Failed)
-                    )
-            });
-        if waits {
-            self.tray_waits();
+    pub(super) fn mark_tray(&mut self, cx: &mut Context<Self>) {
+        // The icon is the main window's, which looks at the tabs of all of them.
+        if self.tell_main(Self::mark_tray, cx) {
+            return;
+        }
+        let others = self.other_windows(cx);
+        if self.waits() || others.iter().any(|other| other.workbench.read(cx).waits()) {
+            self.tray_waits(cx);
         }
     }
 
     /// Put the mark of attention on the icon.
-    pub(super) fn tray_waits(&mut self) {
+    pub(super) fn tray_waits(&mut self, cx: &mut Context<Self>) {
+        // The icon is the main window's.
+        if self.tell_main(Self::tray_waits, cx) {
+            return;
+        }
         self.tray.waiting = true;
         if let Some(tray) = &self.tray.tray {
             tray.set_waiting(true);

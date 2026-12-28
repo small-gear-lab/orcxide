@@ -10,10 +10,12 @@
 //! the daemon, so that a tab goes from one to another with its programs running. The first window is the main one:
 //! what goes on once for the program goes on there, and closing another gives it its tabs back.
 
+use crate::window_state;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -51,6 +53,9 @@ pub(super) struct Windows {
     number: u32,
     kept: Rc<RefCell<Kept>>,
     setup: Option<Setup>,
+    /// The size and place of a window beside the main one, whose own are kept in a file.
+    bounds: window_state::Kept,
+    bounds_later: Option<Task<()>>,
 }
 
 #[derive(Clone)]
@@ -158,6 +163,21 @@ impl Workbench {
             .collect();
         others.sort_by_key(|other| other.number);
         others
+    }
+
+    /// From a window beside the main one, have the main one do `what`; false in the main one.
+    pub(super) fn tell_main(
+        &self,
+        what: fn(&mut Self, &mut Context<Self>),
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.is_secondary() {
+            return false;
+        }
+        if let Some(main) = self.window_of(MAIN, cx) {
+            cx.defer(move |cx| main.workbench.update(cx, what));
+        }
+        true
     }
 
     /// The window of the number, when it is another than this.
@@ -269,12 +289,39 @@ impl Workbench {
             let part = SavedWindow {
                 workspaces: mine.workspaces,
                 active: mine.active,
+                bounds: self.windows.bounds,
             };
             kept.others.insert(self.windows.number, part);
         }
         let mut whole = kept.main.clone()?;
         whole.windows = kept.others.values().cloned().collect();
         Some(whole)
+    }
+
+    /// What is remembered of the size and place of this window.
+    #[cfg(test)]
+    pub(super) fn kept_bounds(&self) -> Option<[i16; 4]> {
+        let saved = self.windows.kept.borrow();
+        saved.others.get(&self.windows.number)?.bounds.bounds
+    }
+
+    /// Remember the size and place of this window as they change.
+    fn follow_bounds(window: &mut Window, cx: &Context<Self>) {
+        cx.observe_window_bounds(window, |this, window, cx| {
+            let next = window_state::next(this.windows.bounds, window.window_bounds());
+            if next == this.windows.bounds {
+                return;
+            }
+            this.windows.bounds = next;
+            // A drag of an edge changes the size many times a second.
+            this.windows.bounds_later = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
+                let _ = this.update(cx, |this, _| this.remember());
+            }));
+        })
+        .detach();
     }
 
     /// Open again the windows that were beside the main one.
@@ -323,6 +370,8 @@ impl Workbench {
             number,
             kept: this.windows.kept.clone(),
             setup: this.windows.setup.clone(),
+            bounds: part.as_ref().map_or_default(|part| part.bounds),
+            bounds_later: None,
         };
         let shell = this.shell.clone();
         let status_directory = this.status_directory.clone();
@@ -335,8 +384,13 @@ impl Workbench {
             windows: Vec::new(),
         });
         let size = size(px(900.), px(640.));
+        let bounds = if windows.bounds.bounds.is_some() {
+            window_state::opened_here(windows.bounds, cx)
+        } else {
+            WindowBounds::centered(None, size, cx)
+        };
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(None, size, cx)),
+            window_bounds: Some(bounds),
             app_id: Some("orcxide".to_owned()),
             titlebar: Some(TitlebarOptions {
                 title: Some("orcxide".into()),
@@ -356,6 +410,7 @@ impl Workbench {
                     cx,
                     |new, window, cx| {
                         new.windows = windows;
+                        Self::follow_bounds(window, cx);
                         new.shell = shell;
                         new.status_directory = status_directory;
                         new.set_terminal(font, terminal, cx);
@@ -486,6 +541,7 @@ impl Workbench {
                 };
                 // It starts with nothing: what moves comes to it.
                 let nothing = SavedWindow {
+                    bounds: window_state::Kept::default(),
                     workspaces: Vec::new(),
                     active: 0,
                 };
