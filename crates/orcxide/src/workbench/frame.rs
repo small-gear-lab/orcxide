@@ -179,7 +179,7 @@ impl Workbench {
     }
 
     /// Start the program again, unless changes of a file would be lost by it.
-    fn restart(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn restart(&mut self, cx: &mut Context<Self>) {
         let elsewhere = self
             .other_windows(cx)
             .iter()

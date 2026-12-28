@@ -426,6 +426,9 @@ mod tests {
         "split chat ",
         "reload file reload",
         "add quick command new",
+        "restart orcxide restart",
+        "onboarding welcome setup",
+        "git graph commit history",
         "{} {} new file",
         "{}: must look like",
         // What an agent is asked when its turn was cut off.

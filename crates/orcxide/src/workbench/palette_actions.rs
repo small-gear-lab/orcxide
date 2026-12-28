@@ -34,6 +34,9 @@ pub(super) enum Do {
     SplitChat(Direction),
     Reload(Id),
     QuickCommand,
+    Restart,
+    Onboarding,
+    GitGraph,
     /// A file of a plugin, by the names of the plugin and of its kind of file.
     NewFile {
         plugin: String,
@@ -104,6 +107,23 @@ impl Workbench {
             "add quick command new quick command",
             Do::QuickCommand,
         ));
+        entries.push(entry(
+            tr("Restart orcxide").to_owned(),
+            "restart orcxide restart",
+            Do::Restart,
+        ));
+        entries.push(entry(
+            tr("Onboarding").to_owned(),
+            "onboarding welcome setup wizard",
+            Do::Onboarding,
+        ));
+        if self.sidebar.repository_of(here).is_some() {
+            entries.push(entry(
+                tr("Git Graph").to_owned(),
+                "git graph commit history branches",
+                Do::GitGraph,
+            ));
+        }
         if local {
             for plugin in plugins::enabled() {
                 entries.extend(plugin.manifest.new_files.iter().map(|new| {
@@ -126,6 +146,11 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         match action {
+            Do::Restart => self.restart(cx),
+            Do::Onboarding => self.show_onboarding(window, cx),
+            Do::GitGraph => {
+                self.open_graph(window, cx);
+            }
             Do::PullRequest => {
                 if self.shown_side() != Some(Panel::Checks) {
                     self.toggle_side(Panel::Checks, window, cx);

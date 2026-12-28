@@ -560,6 +560,22 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_actions_of_orca_are_found_by_their_words(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        cx.simulate_keystrokes("ctrl-k");
+        for (typed, title) in [("restart", "Restart orcxide"), ("welcome", "Onboarding")] {
+            cx.simulate_keystrokes("ctrl-a");
+            cx.simulate_input(typed);
+            cx.run_until_parked();
+            let titles = view.update(cx, |this, _| this.palette_titles());
+            assert!(
+                titles.iter().any(|found| found.starts_with(title)),
+                "{titles:?}"
+            );
+        }
+    }
+
+    #[gpui_kit::test]
     fn issues_are_searched_after_a_pause_and_a_strange_address_is_refused(cx: &mut TestAppContext) {
         let root =
             std::env::temp_dir().join(format!("orcxide-palette-tasks-{}", std::process::id()));
