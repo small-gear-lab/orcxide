@@ -4644,3 +4644,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   the 4.2.4 release of the crate that reads them while it is built, with one change: for `gpui-component` it adds
   `gpui-component/de-tr.yml`. The alternative was a copy of the whole component library.
 - A release of `gpui-component` with new texts needs them added there; until then they show in English.
+
+## Dates as the language writes them
+
+- Where Orca formats a date or a time with `Intl`, `dates.rs` writes it by the same patterns and names of CLDR for the
+  ten languages, so that no library of locale data is needed. Its test holds what `Intl` of Node prints.
+- The language is the only setting: a region that writes dates otherwise (such as British English) is not told apart,
+  as Orca formats by the language of the interface too. The zone of a whole date is the abbreviation of the machine.

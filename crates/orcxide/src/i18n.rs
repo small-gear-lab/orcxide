@@ -24,7 +24,7 @@ macro_rules! languages {
         impl Language {
             /// Every choice, as the configuration writes it.
             pub const CODES: &[&str] = &["system", "en", $($code,)*];
-            const ALL: &[Self] = &[Self::System, Self::English, $(Self::$variant,)*];
+            pub(crate) const ALL: &[Self] = &[Self::System, Self::English, $(Self::$variant,)*];
 
             pub fn code(self) -> &'static str {
                 Self::ALL.iter().position(|&l| l == self).map_or("system", |at| Self::CODES[at])

@@ -29,6 +29,7 @@ use super::rest_card::RestCard;
 use super::side::Side;
 use super::sidebar::avatar_of;
 use super::{Workbench, age, now};
+use crate::dates;
 use crate::i18n::{tr, trf};
 use crate::said::Said;
 use crate::status::Status;
@@ -115,14 +116,14 @@ fn clock(at: i64, now: i64) -> String {
     let (Ok(at_time), Ok(now_time)) = (time(at), time(now)) else {
         return String::new();
     };
-    let format = if at_time.date() == now_time.date() {
-        "%R"
+    let style = if at_time.date() == now_time.date() {
+        dates::time
     } else if (at - now).abs() < 6 * 24 * 60 * 60 {
-        "%a %R"
+        dates::weekday_time
     } else {
-        "%b %-d %R"
+        dates::day_time
     };
-    at_time.strftime(format).to_string()
+    style(at_time)
 }
 
 /// A tooltip that says `text`.

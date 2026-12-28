@@ -223,17 +223,12 @@ pub(super) fn time_ago(then: u64, now: u64) -> String {
     trf(words, &[&count.to_string()])
 }
 
-/// The day and the minute of `then`, in the zone of the machine.
+/// The day and the time of `then`, in the zone of the machine.
 fn date(then: u64) -> String {
     i64::try_from(then)
         .ok()
         .and_then(|then| Timestamp::from_second(then).ok())
-        .map_or_default(|then| {
-            TimeZone::system()
-                .to_datetime(then)
-                .strftime("%Y-%m-%d %H:%M")
-                .to_string()
-        })
+        .map_or_default(|then| crate::dates::full(TimeZone::system().to_datetime(then)))
 }
 
 /// The last two parts of a directory, which stand for a project that is not listed.

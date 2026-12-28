@@ -14,7 +14,8 @@ use jiff::tz::TimeZone;
 
 use super::super::bot_automations::{Cadence, said_by};
 use crate::automations::{Automation, Schedule};
-use crate::i18n::{Language, language, tr, trf};
+use crate::dates;
+use crate::i18n::{tr, trf};
 
 /// The days of the week, Sunday being 0.
 pub(super) const DAYS: [&str; 7] = [
@@ -27,31 +28,6 @@ pub(super) const DAYS: [&str; 7] = [
     "Saturday",
 ];
 
-/// A time of day as the clock of the language writes it.
-pub(super) fn clock(hour: i8, minute: i8) -> String {
-    let twelve = match hour % 12 {
-        0 => 12,
-        other => other,
-    };
-    let afternoon = hour >= 12;
-    match language() {
-        Language::English => {
-            let period = if afternoon { "PM" } else { "AM" };
-            format!("{twelve}:{minute:02} {period}")
-        }
-        Language::Japanese | Language::Spanish => format!("{hour}:{minute:02}"),
-        Language::Korean => {
-            let period = if afternoon { "오후" } else { "오전" };
-            format!("{period} {twelve}:{minute:02}")
-        }
-        Language::TraditionalChinese => {
-            let period = if afternoon { "下午" } else { "上午" };
-            format!("{period}{twelve}:{minute:02}")
-        }
-        _ => format!("{hour:02}:{minute:02}"),
-    }
-}
-
 /// What a schedule of five fields says in words; one that has none is written as it is.
 pub(super) fn schedule(cron: &str) -> String {
     if Schedule::parse(cron).is_err() {
@@ -60,7 +36,7 @@ pub(super) fn schedule(cron: &str) -> String {
     let (cadence, day, time, minute) = said_by(cron);
     let time = || {
         let (hour, minute) = time.split_once(':').unwrap_or_default();
-        clock(hour.parse().unwrap_or(0), minute.parse().unwrap_or(0))
+        dates::clock(hour.parse().unwrap_or(0), minute.parse().unwrap_or(0))
     };
     match cadence {
         Cadence::Hourly => trf(
@@ -106,14 +82,8 @@ pub(in crate::workbench) fn relative(at: i64, now: i64) -> String {
 
 /// A date with its time of day, by the clock of this computer.
 pub(super) fn date_time(at: i64) -> String {
-    Timestamp::from_second(at).map_or_default(|at| {
-        let at = TimeZone::system().to_datetime(at);
-        let time = clock(at.hour(), at.minute());
-        match language() {
-            Language::English => format!("{} {time}", at.strftime("%b %-d,")),
-            _ => format!("{} {time}", at.strftime("%-m/%-d")),
-        }
-    })
+    Timestamp::from_second(at)
+        .map_or_default(|at| dates::day_time(TimeZone::system().to_datetime(at)))
 }
 
 /// What "Next run" says, and the date behind it.

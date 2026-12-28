@@ -30,6 +30,7 @@ use super::bot_page::{BotPage, PageView};
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::sidebar::small;
+use crate::dates;
 use crate::i18n::{tr, trf};
 
 /// The fact that is being corrected, and what is typed for it.
@@ -528,9 +529,9 @@ impl Workbench {
                 } else if now.date().yesterday().is_ok_and(|day| day == made.date()) {
                     tr("Yesterday").to_owned()
                 } else {
-                    made.strftime("%F").to_string()
+                    dates::day(made)
                 };
-                (day, made.strftime("%R").to_string())
+                (day, dates::time(made))
             });
             let heading = (day != last).then(|| small_text(day.clone()).pt_1());
             last = day;

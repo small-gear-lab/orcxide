@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use super::link_card::{Asking, LinkCard};
 use super::visuals::ShownPage;
+use crate::dates;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use gpui_kit::Global;
@@ -75,15 +76,15 @@ pub(super) fn drawn(messages: &[Message]) -> Vec<Vec<Drawn>> {
 
 /// The time of a message as it is shown on the day `now`.
 fn shown_time(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
-    let time = at.strftime("%H:%M").to_string();
+    let moment = at.datetime();
     if at.date() == now.date() {
-        time
+        dates::time(moment)
     } else if now.date().yesterday().is_ok_and(|day| day == at.date()) {
-        trf("Yesterday {}", &[&time])
+        trf("Yesterday {}", &[&dates::time(moment)])
     } else if at.year() == now.year() {
-        format!("{} {time}", at.strftime("%m/%d"))
+        dates::day_time(moment)
     } else {
-        format!("{} {time}", at.strftime("%Y/%m/%d"))
+        dates::day_year_time(moment)
     }
 }
 
@@ -91,7 +92,11 @@ fn shown_time(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
 fn time(index: usize, at: i64) -> Option<impl IntoElement> {
     let at = Timestamp::from_second(at).ok()?;
     let at = ZonedDateTime::new(at, TimeZone::system());
-    let full = SharedString::from(at.strftime("%A, %Y/%m/%d %H:%M:%S %Z").to_string());
+    let (day, time) = (
+        dates::whole_day(at.datetime()),
+        dates::seconds(at.datetime()),
+    );
+    let full = SharedString::from(format!("{day} {time} {}", at.strftime("%Z")));
     let shown = shown_time(&at, &ZonedDateTime::now());
     Some(
         div()
@@ -428,9 +433,15 @@ mod tests {
         let zoned = |text: &str| text.parse::<ZonedDateTime>().expect("time");
         let now = zoned("2026-03-02T09:00:00+00:00[UTC]");
         let shown = |at: &str| super::shown_time(&zoned(at), &now);
-        assert_eq!(shown("2026-03-02T08:05:00+00:00[UTC]"), "08:05");
-        assert_eq!(shown("2026-03-01T23:00:00+00:00[UTC]"), "Yesterday 23:00");
-        assert_eq!(shown("2026-02-01T23:00:00+00:00[UTC]"), "02/01 23:00");
-        assert_eq!(shown("2025-02-01T23:00:00+00:00[UTC]"), "2025/02/01 23:00");
+        assert_eq!(shown("2026-03-02T08:05:00+00:00[UTC]"), "8:05 AM");
+        assert_eq!(
+            shown("2026-03-01T23:00:00+00:00[UTC]"),
+            "Yesterday 11:00 PM"
+        );
+        assert_eq!(shown("2026-02-01T23:00:00+00:00[UTC]"), "Feb 1, 11:00 PM");
+        assert_eq!(
+            shown("2025-02-01T23:00:00+00:00[UTC]"),
+            "Feb 1, 2025, 11:00 PM"
+        );
     }
 }

@@ -274,7 +274,7 @@ fn recent(source: Source, sessions: &[SessionRow], cx: &Context<Workbench>) -> D
             s.model.clone().unwrap_or_else(|| tr("Unknown").to_owned())
         };
         session_line([
-            last.strftime("%m/%d %H:%M").to_string(),
+            crate::dates::day_time(last),
             project,
             model,
             s.turns.to_string(),
@@ -380,7 +380,7 @@ impl Workbench {
             })
             .to_owned()
         } else if let Some(at) = &self.stats.updated {
-            trf("Updated {}", &[&at.strftime("%m/%d %H:%M").to_string()])
+            trf("Updated {}", &[&crate::dates::full(at.datetime())])
         } else {
             tr("Not scanned yet").to_owned()
         };

@@ -25,6 +25,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
+use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use orcxide_core::{
     AGENTS, Bot, CardKind, CodexLook, HomeChat, LOOK_FAILURES_TO_TURN_OFF, Look, LookEnd,
@@ -40,6 +41,7 @@ use super::bot_page::{BotPage, PageView};
 use super::dialog::button;
 use super::settings::switch;
 use super::side::Side;
+use crate::dates;
 use crate::i18n::{tr, trf};
 use crate::launch::command_of;
 
@@ -120,13 +122,12 @@ fn said(why: &str) -> String {
     .to_owned()
 }
 
-/// A time of the clock of this computer in `format`.
-fn at_clock(at: i64, format: &str) -> String {
+/// A time of the clock of this computer, written as `style` has it.
+fn at_clock(at: i64, style: fn(DateTime) -> String) -> String {
     let Ok(at) = Timestamp::from_second(at) else {
         return String::new();
     };
-    let at = TimeZone::system().to_datetime(at);
-    at.strftime(format).to_string()
+    style(TimeZone::system().to_datetime(at))
 }
 
 /// The days from the day of `now` to that of `at`.
@@ -148,9 +149,9 @@ fn when_was(
     earlier: &'static str,
 ) -> String {
     match days_ahead(at, now) {
-        0 => trf(today, &[&at_clock(at, "%R")]),
-        -1 => trf(yesterday, &[&at_clock(at, "%R")]),
-        _ => trf(earlier, &[&at_clock(at, "%b %-d")]),
+        0 => trf(today, &[&at_clock(at, dates::time)]),
+        -1 => trf(yesterday, &[&at_clock(at, dates::time)]),
+        _ => trf(earlier, &[&at_clock(at, dates::day)]),
     }
 }
 
@@ -162,20 +163,20 @@ fn upcoming_short(at: i64, now: i64) -> String {
         return trf("in {}m", &[&minutes.to_string()]);
     }
     match days_ahead(at, now) {
-        0 => at_clock(at, "%R"),
-        1 => at_clock(at, "%a %R"),
-        2..=6 => at_clock(at, "%a"),
-        _ => at_clock(at, "%b %-d"),
+        0 => at_clock(at, dates::time),
+        1 => at_clock(at, dates::weekday_time),
+        2..=6 => at_clock(at, dates::weekday),
+        _ => at_clock(at, dates::day),
     }
 }
 
 /// "Today at 16:00", "Tomorrow at 9:00", then the day.
 fn upcoming_at(at: i64, now: i64) -> String {
     match days_ahead(at, now) {
-        0 => trf("Today at {}", &[&at_clock(at, "%R")]),
-        1 => trf("Tomorrow at {}", &[&at_clock(at, "%R")]),
-        2..=6 => at_clock(at, "%a %R"),
-        _ => at_clock(at, "%b %-d %R"),
+        0 => trf("Today at {}", &[&at_clock(at, dates::time)]),
+        1 => trf("Tomorrow at {}", &[&at_clock(at, dates::time)]),
+        2..=6 => at_clock(at, dates::weekday_time),
+        _ => at_clock(at, dates::day_time),
     }
 }
 
@@ -1140,7 +1141,7 @@ impl Workbench {
             "{} suggestions"
         };
         [
-            at_clock(ended, "%b %-d %R"),
+            at_clock(ended, dates::day_time),
             trf("took {} min", &[&minutes.to_string()]),
             trf(suggestions, &[&count.to_string()]),
         ]
@@ -1221,7 +1222,10 @@ impl Workbench {
         let weekdays = setting.weekdays_only;
         let mut said = tr(setting.every.label()).to_owned();
         if let Some(at) = look.runs.iter().rev().find_map(|run| run.ended) {
-            said = trf("{} · last looked {}", &[&said, &at_clock(at, "%b %-d %R")]);
+            said = trf(
+                "{} · last looked {}",
+                &[&said, &at_clock(at, dates::day_time)],
+            );
         }
         let group = group
             .child(

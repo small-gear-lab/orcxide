@@ -18,6 +18,7 @@ use jiff::{Timestamp, ZonedDateTime};
 
 use super::{Ask, Fields};
 use crate::browser::history::{History, Since, Suggestion, Visit};
+use crate::dates;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -86,7 +87,7 @@ pub(super) fn field(
 fn day_and_time(at: i64) -> (jiff::civil::Date, String) {
     let at = Timestamp::from_millisecond(at).unwrap_or_default();
     let at = ZonedDateTime::new(at, TimeZone::system());
-    (at.date(), format!("{:02}:{:02}", at.hour(), at.minute()))
+    (at.date(), dates::time(at.datetime()))
 }
 
 fn heading(day: jiff::civil::Date) -> String {
@@ -96,7 +97,7 @@ fn heading(day: jiff::civil::Date) -> String {
     } else if today.yesterday().is_ok_and(|yesterday| day == yesterday) {
         tr("Yesterday").to_owned()
     } else {
-        day.to_string()
+        dates::whole_day(day.at(0, 0, 0, 0))
     }
 }
 
@@ -559,13 +560,15 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::{day_and_time, heading, midnight, now};
+    use crate::dates;
 
     #[test]
     fn a_visit_is_listed_under_its_day() {
         let (today, time) = day_and_time(now());
-        assert_eq!((heading(today).as_str(), time.len()), ("Today", 5));
+        assert_eq!(heading(today), "Today");
+        assert!(time.ends_with(" AM") || time.ends_with(" PM"), "{time}");
         assert_eq!(heading(today.yesterday().expect("a day")), "Yesterday");
         let (before, _) = day_and_time(midnight() - 2 * 86_400_000);
-        assert_eq!(heading(before), before.to_string());
+        assert_eq!(heading(before), dates::whole_day(before.at(0, 0, 0, 0)));
     }
 }

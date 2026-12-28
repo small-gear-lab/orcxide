@@ -60,9 +60,9 @@ pub(in crate::workbench) fn clock(at: i64) -> String {
     };
     let at = ZonedDateTime::new(at, TimeZone::system());
     if at.date() == ZonedDateTime::now().date() {
-        at.strftime("%H:%M").to_string()
+        crate::dates::time(at.datetime())
     } else {
-        at.strftime("%m/%d %H:%M").to_string()
+        crate::dates::day_time(at.datetime())
     }
 }
 

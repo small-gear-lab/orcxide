@@ -26,6 +26,7 @@ mod config;
 mod connections;
 mod daemon;
 mod dashboard;
+mod dates;
 mod design;
 mod education;
 mod emoji;
