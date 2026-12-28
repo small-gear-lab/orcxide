@@ -28,6 +28,51 @@ pub enum Stroke {
     Release,
 }
 
+/// A modifier that is pressed or let go alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modifier {
+    Shift,
+    Control,
+    Alt,
+    Super,
+}
+
+/// What a modifier alone sends.
+///
+/// Only a program that asked for every key as a sequence is told; `held` and `super_held` are
+/// what is held after it. The keys of the left side are named, as the window does not tell the sides apart.
+#[must_use]
+pub fn encode_modifier(
+    modifier: Modifier,
+    pressed: bool,
+    held: Modifiers,
+    super_held: bool,
+    keyboard: Keyboard,
+) -> Option<Vec<u8>> {
+    if !keyboard.all_as_escapes || (!pressed && !keyboard.event_types) {
+        return None;
+    }
+    let code = match modifier {
+        Modifier::Shift => 57441,
+        Modifier::Control => 57442,
+        Modifier::Alt => 57443,
+        Modifier::Super => 57444,
+    };
+    let held = 1
+        + u8::from(held.shift)
+        + 2 * u8::from(held.alt)
+        + 4 * u8::from(held.control)
+        + 8 * u8::from(super_held);
+    let sequence = if !pressed {
+        format!("\x1b[{code};{held}:3u")
+    } else if held > 1 {
+        format!("\x1b[{code};{held}u")
+    } else {
+        format!("\x1b[{code}u")
+    };
+    Some(sequence.into_bytes())
+}
+
 /// What a key sends: the sequence of the key itself, and nothing for one that only produces text.
 #[must_use]
 pub fn encode_stroke(
@@ -190,6 +235,28 @@ mod tests {
     fn sent(key: &str, modifiers: Modifiers, keyboard: Keyboard, stroke: Stroke) -> Option<String> {
         encode_stroke(key, modifiers, keyboard, stroke)
             .map(|bytes| bytes.escape_ascii().to_string())
+    }
+
+    #[test]
+    fn a_modifier_alone_is_told_only_to_a_program_that_asked_for_every_key() {
+        let every = Keyboard {
+            all_as_escapes: true,
+            event_types: true,
+            ..ASKED
+        };
+        let shift = |pressed, keyboard| {
+            encode_modifier(
+                Modifier::Shift,
+                pressed,
+                held(pressed, false),
+                false,
+                keyboard,
+            )
+            .map(|bytes| bytes.escape_ascii().to_string())
+        };
+        assert_eq!(shift(true, every).unwrap(), r"\x1b[57441;2u");
+        assert_eq!(shift(false, every).unwrap(), r"\x1b[57441;1:3u");
+        assert_eq!(shift(true, ASKED), None);
     }
 
     #[test]

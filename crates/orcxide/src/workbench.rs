@@ -949,6 +949,20 @@ impl Workbench {
         }
     }
 
+    /// Tell the terminals which workspace they are of; those of the floating terminal are of none.
+    fn name_picture_folders(&self, cx: &App) {
+        let view = |id: &Id| self.panes.get(id).map(|pane| pane.view.read(cx));
+        for workspace in &self.workspaces {
+            let panes = workspace.tabs.iter().flat_map(|tab| tab.layout.panes());
+            for pane in panes.filter_map(|id| view(&id)) {
+                pane.name_picture_folder(workspace.path.as_deref());
+            }
+        }
+        for pane in self.floating_panes().iter().filter_map(view) {
+            pane.name_picture_folder(None);
+        }
+    }
+
     fn workspace(&self) -> &Workspace {
         &self.workspaces[self.active]
     }
@@ -1851,6 +1865,7 @@ impl Render for Workbench {
         self.tour_advance();
         self.follow_board_preview(window, cx);
         self.sync_live();
+        self.name_picture_folders(cx);
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)
             .font(crate::look::font(cx))

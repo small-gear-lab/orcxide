@@ -22,6 +22,7 @@ use regex::Regex;
 
 use crate::graphics::Placed;
 use crate::keys::{Modifiers, encode_key};
+use crate::kitty_files;
 use crate::kitty_keys::Keyboard;
 use crate::links::{ScreenLink, Target};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
@@ -71,6 +72,9 @@ impl Dimensions for Size {
         usize::from(self.columns)
     }
 }
+
+/// Names the protocol of pictures to the programs of a terminal.
+const IMAGE_PROTOCOL_VARIABLE: &str = "ORCXIDE_IMAGE_PROTOCOL";
 
 /// A process started with this variable at `0` shows no pictures.
 pub const IMAGES_VARIABLE: &str = "ORCXIDE_INLINE_IMAGES";
@@ -325,6 +329,16 @@ fn command(options: SpawnOptions) -> CommandBuilder {
     }
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    // What tells a program that pictures are shown, as Orca's variable does.
+    if options
+        .environment
+        .iter()
+        .any(|(name, value)| name == IMAGES_VARIABLE && value == "0")
+    {
+        command.env_remove(IMAGE_PROTOCOL_VARIABLE);
+    } else {
+        command.env(IMAGE_PROTOCOL_VARIABLE, "kitty");
+    }
     for (name, value) in options.environment {
         command.env(name, value);
     }
@@ -1016,6 +1030,12 @@ impl Session {
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
         self.snapshot_in(&Palette::default())
+    }
+
+    /// Let a program name files of `workspace` and of the temporary folders for its pictures. Only for a program
+    /// of this computer.
+    pub fn allow_picture_files(&self, workspace: Option<&std::path::Path>) {
+        locked(&self.emulator).pictures.gallery.files = Some(kitty_files::roots(workspace));
     }
 
     /// A picture that a slice of a snapshot shows.

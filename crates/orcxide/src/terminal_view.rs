@@ -31,8 +31,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 use orcxide_terminal::{Cell, Match, Rgb};
 use orcxide_terminal::{
-    Event, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
-    Size as CellSize, Snapshot, Stroke, Wipe, encode_stroke,
+    Event, Modifier, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
+    Size as CellSize, Snapshot, Stroke, Wipe, encode_modifier, encode_stroke,
 };
 
 pub use drop::{DraggedFile, HostFiles};
@@ -191,12 +191,16 @@ pub struct TerminalView {
     pub menu_known: Option<menu::Known>,
     /// The link under the mouse, which is underlined.
     images: pictures::Images,
+    /// Whether the folder of pictures was named.
+    folder_named: std::cell::Cell<bool>,
     /// Set when the program runs on a host.
     pub host: Option<HostFiles>,
     /// What is typed and not yet echoed by a host.
     echo: echo::Echo,
     /// The keys that were sent and are still down.
     held: Vec<String>,
+    /// The modifiers as they were last told.
+    modifiers: Modifiers,
     /// The pictures that were last given to the program, the latest first.
     recent: Vec<recent::Recent>,
     /// What has happened to the program, for when it ends.
@@ -360,9 +364,11 @@ impl TerminalView {
             menu_extra: None,
             menu_known: None,
             images: pictures::Images::default(),
+            folder_named: std::cell::Cell::new(false),
             host: None,
             echo: echo::Echo::new(),
             held: Vec::new(),
+            modifiers: Modifiers::default(),
             life: ended::Life::default(),
             recent: Vec::new(),
             link: None,
@@ -539,6 +545,17 @@ impl TerminalView {
     pub fn paste_line(&self, reader: &Reader, line: &str) -> bool {
         let line: String = line.chars().filter(|c| !c.is_control()).collect();
         self.paste_to(reader, &line)
+    }
+
+    /// Say once which workspace the terminal is of, whose files its program may name for pictures. A program on a
+    /// host names files of the host, which are not read here.
+    pub fn name_picture_folder(&self, workspace: Option<&std::path::Path>) {
+        if self.host.is_none()
+            && let Some(session) = &self.session
+            && !self.folder_named.replace(true)
+        {
+            session.allow_picture_files(workspace);
+        }
     }
 
     pub fn working_directory(&self) -> Option<std::path::PathBuf> {
@@ -761,6 +778,36 @@ impl TerminalView {
         let modifiers = held_with(event.keystroke.modifiers);
         if let Some(bytes) = encode_stroke(key, modifiers, session.keyboard(), Stroke::Release) {
             session.input(bytes);
+        }
+    }
+
+    /// A program that asked for every key is also told of a modifier that is pressed or let go alone.
+    fn modifiers_changed(
+        &mut self,
+        event: &ModifiersChangedEvent,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) {
+        let now = event.modifiers;
+        let before = std::mem::replace(&mut self.modifiers, now);
+        let Some(session) = &self.session else { return };
+        for (modifier, was, is) in [
+            (Modifier::Shift, before.shift, now.shift),
+            (Modifier::Control, before.control, now.control),
+            (Modifier::Alt, before.alt, now.alt),
+            (Modifier::Super, before.platform, now.platform),
+        ] {
+            if was != is
+                && let Some(bytes) = encode_modifier(
+                    modifier,
+                    is,
+                    held_with(now),
+                    now.platform,
+                    session.keyboard(),
+                )
+            {
+                session.input(bytes);
+            }
         }
     }
 
@@ -1265,6 +1312,7 @@ impl Render for TerminalView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
             .on_key_up(cx.listener(Self::key_up))
+            .on_modifiers_changed(cx.listener(Self::modifiers_changed))
             .on_scroll(cx.listener(Self::scroll))
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .drag_over::<DraggedFile>(|style, _, _, cx| style.bg(cx.theme().drop_target))

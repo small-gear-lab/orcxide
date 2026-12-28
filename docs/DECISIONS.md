@@ -2371,9 +2371,19 @@ daemon, which replays the output as it was, needs nothing of its own. While pict
 the device is answered as a terminal with Sixel. The setting "Inline images" (`terminal.inline_images`, on, as in Orca)
 reaches a process that is run elsewhere through a variable it is started with.
 
-Not taken yet: files that a sequence of kitty names instead of sending (Orca reads those in temporary directories),
-the variables Orca sets so that agents find the protocol, the animations, placeholders and stacking order of kitty's
-protocol, and keys of modifiers alone. A picture that is animated shows its first frame.
+A file that a sequence names (`t=f`) is read as Orca reads it: a plain file with one name, of at most 2 MiB, in the
+workspace of the terminal or a temporary folder, and only for a program of this computer. Temporary files (`t=t`) and
+shared memory are refused, as there. Orca reads the file on the host of the terminal; orcxide does not read for a
+host.
+
+Every program is told of the protocol in `ORCXIDE_IMAGE_PROTOCOL=kitty`, and a Codex that orcxide starts also gets
+`KITTY_WINDOW_ID=0`, without which it shows no pictures. Orca also gives it to a Codex typed into a shell, by a
+function it adds to the shell; orcxide adds nothing to shells.
+
+A modifier that is pressed alone is told to a program that asked for every key, always as the one of the left.
+
+Not taken yet: the placeholders and the stacking order of kitty's protocol. Animations are not in Orca either: a
+picture that is animated shows its first frame.
 
 ## The menu of a commit of the history (#492)
 

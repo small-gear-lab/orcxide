@@ -22,7 +22,10 @@ use crate::status::{
 };
 
 /// Runs the agent, says how it ended, and then runs a shell, so that what it left on the screen stays.
-const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2; "$@"; code=$?; "$hook" hook exited $code; echo "[exited with $code]"; unset ORCXIDE_AGENT ORCXIDE_HOOKS_GIVEN; exec $shell"#;
+/// Codex looks for a variable of kitty before it shows pictures, which, as in Orca, only it is given.
+const THEN_A_SHELL: &str = r#"shell=$1; hook=$2; shift 2
+kitty=; if [ "$ORCXIDE_AGENT" = codex ] && [ "$ORCXIDE_IMAGE_PROTOCOL" = kitty ] && [ -z "${KITTY_WINDOW_ID+x}" ]; then kitty=1; export KITTY_WINDOW_ID=0; fi
+"$@"; code=$?; [ -z "$kitty" ] || unset KITTY_WINDOW_ID; "$hook" hook exited $code; echo "[exited with $code]"; unset ORCXIDE_AGENT ORCXIDE_HOOKS_GIVEN; exec $shell"#;
 
 /// The variable that names the folder of the bot a chat is of.
 pub const BOT_VARIABLE: &str = "ORCXIDE_BOT";

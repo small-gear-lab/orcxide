@@ -18,6 +18,8 @@ use base64::Engine as _;
 use base64::engine::DecodePaddingMode;
 use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig};
 
+use crate::kitty_files;
+
 /// The scheme of the link of a cell that shows a picture.
 pub const SCHEME: &str = "orcxide-image:";
 
@@ -290,6 +292,8 @@ pub struct Gallery {
     sent: HashMap<u32, Arc<Picture>>,
     /// The first piece of a picture that kitty's protocol sends in pieces, and what has come.
     pieces: Option<(Keys, Vec<u8>)>,
+    /// The folders whose files a program may name; without them none is read.
+    pub files: Option<Vec<std::path::PathBuf>>,
 }
 
 impl Gallery {
@@ -331,6 +335,11 @@ impl Gallery {
         let (keys, payload) =
             split.map_or_else(|| (body, &[][..]), |at| (&body[..at], &body[at + 1..]));
         let keys = Keys::read(keys);
+        // A name of a file comes in one piece.
+        if keys.medium == b'f' && keys.more {
+            self.pieces = None;
+            return (keys.answer("EINVAL"), None);
+        }
         let (keys, data) = match self.pieces.take() {
             Some((first, mut data)) => {
                 if data.len() + payload.len() > LONGEST {
@@ -363,7 +372,7 @@ impl Gallery {
                     || (keys.answer("ENOENT"), None),
                     |picture| (keys.answer("OK"), Some(keys.put(picture))),
                 ),
-            b't' | b'T' | b'q' => match keys.decode(&data) {
+            b't' | b'T' | b'q' => match keys.decode(&data, self.files.as_deref()) {
                 Ok(picture) => {
                     let picture = Arc::new(picture);
                     if keys.action != b'q' {
@@ -431,6 +440,9 @@ struct Keys {
     stay: bool,
     quiet: u32,
     delete: u8,
+    /// Which part of a named file is meant.
+    offset: u64,
+    length: Option<u64>,
 }
 
 impl Keys {
@@ -449,6 +461,8 @@ impl Keys {
             stay: false,
             quiet: 0,
             delete: b'a',
+            offset: 0,
+            length: None,
         };
         for pair in String::from_utf8_lossy(keys).split(',') {
             let Some((key, value)) = pair.split_once('=') else {
@@ -470,6 +484,8 @@ impl Keys {
                 "C" => read.stay = number == 1,
                 "q" => read.quiet = number,
                 "d" => read.delete = letter,
+                "O" => read.offset = value.parse().unwrap_or(u64::MAX),
+                "S" => read.length = value.parse().ok(),
                 _ => {}
             }
         }
@@ -496,12 +512,21 @@ impl Keys {
         }
     }
 
-    fn decode(&self, data: &[u8]) -> Result<Picture, &'static str> {
-        // A file that a program names is not read for it.
-        if self.medium != b'd' {
-            return Err("EINVAL");
-        }
+    fn decode(
+        &self,
+        data: &[u8],
+        files: Option<&[std::path::PathBuf]>,
+    ) -> Result<Picture, &'static str> {
         let mut data = BASE64.decode(data).map_err(|_| "EINVAL")?;
+        match self.medium {
+            b'd' => {}
+            b'f' => {
+                let roots = files.ok_or("ENOTSUP")?;
+                data = kitty_files::read(&data, self.offset, self.length, roots).ok_or("EINVAL")?;
+            }
+            // Temporary files, which would be removed, and shared memory are not taken, as in Orca.
+            _ => return Err("EINVAL"),
+        }
         if self.compressed {
             let mut whole = Vec::new();
             flate2::read::ZlibDecoder::new(data.as_slice())
@@ -826,12 +851,21 @@ mod tests {
         assert_eq!(picture.rgba, [1, 2, 3, 255, 4, 5, 6, 255]);
         let id = gallery.place(picture, 1.0, 1.0, Some(7));
 
-        // A question keeps nothing, and a file is not read.
+        // A question keeps nothing, and a file is not read before folders are named.
         let (answer, put) = gallery.kitty(b"a=q,i=9,s=1,v=1,f=24;AAAA");
         assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;OK\x1b\\"));
         assert!(put.is_none());
         let (answer, _) = gallery.kitty(b"a=T,i=9,t=f;L2V0Yy9wYXNzd2Q=");
-        assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;EINVAL\x1b\\"));
+        assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;ENOTSUP\x1b\\"));
+
+        let file = std::env::temp_dir().join(format!("orcxide-kitty-rgb-{}", std::process::id()));
+        std::fs::write(&file, [9, 8, 7]).expect("written");
+        gallery.files = Some(crate::kitty_files::roots(None));
+        let named = BASE64.encode(file.as_os_str().as_encoded_bytes());
+        let (answer, put) = gallery.kitty(format!("a=T,i=9,t=f,f=24,s=1,v=1;{named}").as_bytes());
+        assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;OK\x1b\\"));
+        assert_eq!(put.expect("shown").picture.rgba, [9, 8, 7, 255]);
+        std::fs::remove_file(file).expect("removed");
 
         gallery.kitty(b"a=d,d=i,i=7");
         assert!(gallery.get(id).is_none());
