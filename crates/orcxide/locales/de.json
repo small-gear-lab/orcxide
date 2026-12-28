@@ -5686,5 +5686,12 @@
   "Enter the number or address of a merge request of this project": "Gib die Nummer oder Adresse eines Merge Requests dieses Projekts ein",
   "The workspace no longer references {}. Nothing on GitLab changes.": "Der Arbeitsbereich verweist nicht mehr auf {}. Auf GitLab ändert sich nichts.",
   "Replace the linked merge request?": "Verknüpften Merge Request ersetzen?",
-  "Remove the link to the merge request?": "Verknüpfung zum Merge Request entfernen?"
+  "Remove the link to the merge request?": "Verknüpfung zum Merge Request entfernen?",
+  "Chosen branches": "Ausgewählte Branches",
+  "Search branches and tags": "Branches und Tags suchen",
+  "Resize graph column": "Breite der Graphspalte ändern",
+  "Switch to workspace": "Zum Arbeitsbereich wechseln",
+  "Copy branch name": "Branch-Namen kopieren",
+  "{} more branch or tag": "{} weiterer Branch oder Tag",
+  "{} more branches and tags": "{} weitere Branches und Tags"
 }

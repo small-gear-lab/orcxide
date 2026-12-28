@@ -152,6 +152,7 @@ pub enum SavedItem {
     File(usize),
     Diff,
     Browser,
+    Graph,
 }
 
 /// The pages of the browser of the window.

@@ -5588,5 +5588,12 @@
   "Enter the number or address of a merge request of this project": "このプロジェクトのマージリクエストの番号かアドレスを入力してください",
   "The workspace no longer references {}. Nothing on GitLab changes.": "ワークスペースは {} を参照しなくなります。GitLab 上は何も変わりません。",
   "Replace the linked merge request?": "リンクされたマージリクエストを置き換えますか？",
-  "Remove the link to the merge request?": "マージリクエストへのリンクを削除しますか？"
+  "Remove the link to the merge request?": "マージリクエストへのリンクを削除しますか？",
+  "Chosen branches": "選択したブランチ",
+  "Search branches and tags": "ブランチとタグを検索",
+  "Resize graph column": "グラフ列の幅を変更",
+  "Switch to workspace": "ワークスペースに切り替え",
+  "Copy branch name": "ブランチ名をコピー",
+  "{} more branch or tag": "他に {} 件のブランチまたはタグ",
+  "{} more branches and tags": "他に {} 件のブランチまたはタグ"
 }

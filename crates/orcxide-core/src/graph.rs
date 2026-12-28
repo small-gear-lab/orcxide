@@ -62,6 +62,8 @@ pub struct Graph {
     pub branch: Option<String>,
     /// Its upstream, as `origin/main`.
     pub upstream: Option<String>,
+    /// Of the chosen branches and tags, those that are still there, when not all of them are.
+    pub left: Option<Vec<String>>,
 }
 
 fn refs(decoration: &str) -> Vec<Ref> {
@@ -112,12 +114,79 @@ fn parsed(log: &str) -> Vec<Node> {
         .collect()
 }
 
-/// The newest `limit` commits: of what is checked out, or with `all` of every branch and tag.
+/// Whose history the graph shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum GraphFilter {
+    /// Every branch and tag.
+    #[default]
+    All,
+    /// What is checked out.
+    Head,
+    /// These branches and tags, by their full names.
+    Chosen(Vec<String>),
+}
+
+/// A branch or a tag that can be chosen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GraphRef {
+    /// As `refs/heads/main`.
+    pub id: String,
+    pub name: String,
+    pub kind: RefKind,
+}
+
+/// The most that a search lists.
+const REFS: usize = 100;
+
+/// The branches and tags that have `query` in their names, the latest first.
 ///
 /// # Errors
 ///
 /// When `git` fails.
-pub fn graph(directory: &Path, all: bool, limit: usize) -> Result<Graph, Error> {
+pub fn graph_refs(directory: &Path, query: &str) -> Result<Vec<GraphRef>, Error> {
+    let listed = git::run(
+        directory,
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes",
+            "refs/tags",
+        ],
+    )?;
+    let query = query.trim().to_lowercase();
+    Ok(listed
+        .lines()
+        .filter_map(|id| {
+            let kinds = [
+                (RefKind::Branch, "refs/heads/"),
+                (RefKind::Remote, "refs/remotes/"),
+                (RefKind::Tag, "refs/tags/"),
+            ];
+            let (kind, name) = kinds
+                .into_iter()
+                .find_map(|(kind, prefix)| Some((kind, id.strip_prefix(prefix)?)))?;
+            // The default branch of a remote is a second name for one of its branches.
+            let second = kind == RefKind::Remote && name.ends_with("/HEAD");
+            (!second && name.to_lowercase().contains(&query)).then(|| GraphRef {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                kind,
+            })
+        })
+        .take(REFS)
+        .collect())
+}
+
+/// The newest `limit` commits of what `filter` names. Chosen names that are gone are left out, and with none left it
+/// is what is checked out.
+///
+/// # Errors
+///
+/// When `git` fails.
+pub fn graph(directory: &Path, filter: &GraphFilter, limit: usize) -> Result<Graph, Error> {
+    let all = *filter == GraphFilter::All;
     let said = |arguments: &[&str]| {
         git::run(directory, arguments)
             .ok()
@@ -149,7 +218,23 @@ pub fn graph(directory: &Path, all: bool, limit: usize) -> Result<Graph, Error> 
     if all {
         arguments.extend(["--branches", "--remotes", "--tags"]);
     }
-    if head.is_some() {
+    let there = |name: &&String| {
+        name.starts_with("refs/")
+            && git::run(directory, &["rev-parse", "--verify", "--quiet", name]).is_ok()
+    };
+    let chosen: Vec<&str> = match filter {
+        GraphFilter::Chosen(names) => names.iter().filter(there).map(String::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let checked_out = chosen.is_empty();
+    let left = match filter {
+        GraphFilter::Chosen(names) if names.len() != chosen.len() => {
+            Some(chosen.iter().map(|&name| name.to_owned()).collect())
+        }
+        _ => None,
+    };
+    arguments.extend(chosen);
+    if head.is_some() && checked_out {
         arguments.push("HEAD");
     }
     arguments.push("--");
@@ -162,6 +247,7 @@ pub fn graph(directory: &Path, all: bool, limit: usize) -> Result<Graph, Error> 
         head: head.as_deref().and_then(CommitId::new),
         branch,
         upstream,
+        left,
     })
 }
 
@@ -507,7 +593,7 @@ mod tests {
     fn a_branch_gets_a_lane_of_its_own_until_it_is_merged() {
         let repository = Repository::new("graph");
         assert_eq!(
-            graph(&repository.0, false, 10).expect("graph"),
+            graph(&repository.0, &GraphFilter::Head, 10).expect("graph"),
             Graph::default()
         );
         let first = repository.commit("a", "1");
@@ -517,7 +603,7 @@ mod tests {
         repository.commit("a", "2");
         repository.git(&["merge", "-q", "--no-ff", "--no-edit", "side"]);
         repository.git(&["tag", "v1", first.as_str()]);
-        let found = graph(&repository.0, false, 10).expect("graph");
+        let found = graph(&repository.0, &GraphFilter::Head, 10).expect("graph");
         assert_eq!(found.commits.len(), 4);
         assert_eq!(found.branch.as_deref(), Some("main"));
         let rows = lanes(&found);
@@ -537,7 +623,7 @@ mod tests {
                 name: "v1".to_owned()
             }]
         );
-        let two = graph(&repository.0, false, 2).expect("graph");
+        let two = graph(&repository.0, &GraphFilter::Head, 2).expect("graph");
         assert_eq!((two.commits.len(), two.has_more), (2, true));
     }
 

@@ -5589,5 +5589,12 @@
   "Enter the number or address of a merge request of this project": "请输入此项目的合并请求编号或地址",
   "The workspace no longer references {}. Nothing on GitLab changes.": "工作区不再引用 {}。GitLab 上没有任何更改。",
   "Replace the linked merge request?": "替换已关联的合并请求？",
-  "Remove the link to the merge request?": "移除与合并请求的关联？"
+  "Remove the link to the merge request?": "移除与合并请求的关联？",
+  "Chosen branches": "选定分支",
+  "Search branches and tags": "搜索分支和标签",
+  "Resize graph column": "调整图形列宽",
+  "Switch to workspace": "切换到工作区",
+  "Copy branch name": "复制分支名称",
+  "{} more branch or tag": "另外 {} 个分支或标签",
+  "{} more branches and tags": "另外 {} 个分支或标签"
 }

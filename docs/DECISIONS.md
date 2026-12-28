@@ -2998,9 +2998,14 @@ than that of the repository (that of a to-do) can be read too.
   the diffs.
 - Check out branch, Create branch here, Check out commit, Cherry-pick and Revert each ask first, naming the commit and
   what moves. None of them throws away what is not committed: `git` refuses, and that is said.
-- Not built from Orca: choosing single branches or tags to show and searching them, going to another workspace from a
-  branch, aborting or continuing from the tab (Source Control does it), resizing the column of the graph, paging while
-  scrolling, and keeping the tab over a restart.
+- The button of what is shown opens "All branches", "Current branch" and a search of the branches and tags, where
+  several can be ticked; they are shown when the list is closed. The choice is kept for each workspace over a restart,
+  and names that are gone are dropped from it.
+- A branch that another workspace of the repository has checked out has an arrow that goes there. The menu of a name
+  copies it, checks it out or goes to its workspace.
+- The edge of the column of the graph is dragged to widen it. The next commits are read when the end of the list comes
+  into view; "Load more" stays for when that did not help. The tab is back after a restart.
+- A search lists at most 100 names. Orca has no abort or continue in this tab, and neither does this.
 
 ## All changes (#640)
 

@@ -51,8 +51,7 @@ impl Workbench {
             }
             Item::Diff => Some(SavedItem::Diff),
             Item::Browser => Some(SavedItem::Browser),
-            // Not kept over a restart.
-            Item::Graph => None,
+            Item::Graph => Some(SavedItem::Graph),
         }
     }
 
@@ -99,6 +98,7 @@ impl Workbench {
             SavedItem::File(at) => files.get(at).copied().map(Item::File),
             SavedItem::Diff => Some(Item::Diff),
             SavedItem::Browser => Some(Item::Browser),
+            SavedItem::Graph => Some(Item::Graph),
         });
         // The tab in front is that of the focused group.
         let shown = workspace.groups.focused().and_then(|group| group.shown);
@@ -119,6 +119,9 @@ impl Workbench {
         }
         if self.view_shown(Item::Diff) && !self.diff.is_read() {
             self.open_changes(window, cx);
+        }
+        if self.view_shown(Item::Graph) {
+            self.ready_graph(cx);
         }
     }
 

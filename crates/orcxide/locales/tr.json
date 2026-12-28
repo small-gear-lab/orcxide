@@ -5615,5 +5615,12 @@
   "Enter the number or address of a merge request of this project": "Bu projenin bir birleştirme isteğinin numarasını veya adresini girin",
   "The workspace no longer references {}. Nothing on GitLab changes.": "Çalışma alanı artık {} öğesine başvurmuyor. GitLab’de hiçbir şey değişmez.",
   "Replace the linked merge request?": "Bağlı birleştirme isteği değiştirilsin mi?",
-  "Remove the link to the merge request?": "Birleştirme isteği bağlantısı kaldırılsın mı?"
+  "Remove the link to the merge request?": "Birleştirme isteği bağlantısı kaldırılsın mı?",
+  "Chosen branches": "Seçilen dallar",
+  "Search branches and tags": "Dal ve etiket ara",
+  "Resize graph column": "Grafik sütununu yeniden boyutlandır",
+  "Switch to workspace": "Çalışma alanına geç",
+  "Copy branch name": "Dal adını kopyala",
+  "{} more branch or tag": "{} dal veya etiket daha",
+  "{} more branches and tags": "{} dal ve etiket daha"
 }

@@ -5868,5 +5868,12 @@
   "Enter the number or address of a merge request of this project": "Введите номер или адрес запроса на слияние этого проекта",
   "The workspace no longer references {}. Nothing on GitLab changes.": "Рабочая область больше не ссылается на {}. На GitLab ничего не меняется.",
   "Replace the linked merge request?": "Заменить привязанный запрос на слияние?",
-  "Remove the link to the merge request?": "Удалить связь с запросом на слияние?"
+  "Remove the link to the merge request?": "Удалить связь с запросом на слияние?",
+  "Chosen branches": "Выбранные ветки",
+  "Search branches and tags": "Поиск веток и тегов",
+  "Resize graph column": "Изменить ширину столбца графа",
+  "Switch to workspace": "Перейти в рабочее пространство",
+  "Copy branch name": "Копировать имя ветки",
+  "{} more branch or tag": "Ещё {} ветка или тег",
+  "{} more branches and tags": "Ещё {} ветки или тега"
 }

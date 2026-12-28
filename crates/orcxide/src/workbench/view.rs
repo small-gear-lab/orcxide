@@ -53,6 +53,9 @@ pub(super) struct View {
     /// The order of the tabs of the sidebar at the right, and of those in the home of a bot. Empty until one is moved.
     pub(super) side_order: Vec<String>,
     pub(super) side_bot_order: Vec<String>,
+    /// What the Git Graph of a workspace shows: the full names of branches and tags, or `HEAD` alone for what is
+    /// checked out. A workspace that is not here shows all of them.
+    pub(super) graph_filters: std::collections::BTreeMap<std::path::PathBuf, Vec<String>>,
     /// Where those tabs are.
     pub(super) side_bar: super::side::BarPosition,
     /// Sections of the sidebar that were hidden.
@@ -92,6 +95,7 @@ impl Default for View {
             side_closed: false,
             side_order: Vec::new(),
             side_bot_order: Vec::new(),
+            graph_filters: std::collections::BTreeMap::new(),
             side_bar: super::side::BarPosition::default(),
             hidden_sections: BTreeSet::new(),
             show_threads: false,

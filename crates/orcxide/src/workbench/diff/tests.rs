@@ -550,9 +550,8 @@ fn the_git_graph_asks_before_it_acts_on_a_commit_and_shows_its_changes(cx: &mut 
         cx.run_until_parked();
     };
     open(cx);
-    // Of the current branch: two commits; the other one comes with all branches.
-    assert!(cx.debug_bounds("graph-commit-1").is_some());
-    assert!(cx.debug_bounds("graph-commit-2").is_none());
+    // All branches are shown at first: the two commits of the current one and that of the other.
+    assert!(cx.debug_bounds("graph-commit-2").is_some());
     let side = git(&root, &["rev-parse", "side"]);
     let side = orcxide_core::CommitId::new(side.trim()).expect("a name");
     let ask = |cx: &mut VisualTestContext| {
@@ -570,14 +569,6 @@ fn the_git_graph_asks_before_it_acts_on_a_commit_and_shows_its_changes(cx: &mut 
         cx.run_until_parked();
     };
     let subject = || git(&root, &["log", "-1", "--format=%s"]);
-    cx.update(|_, cx| {
-        view.update(cx, |workbench, cx| {
-            workbench.diff.graph.all = true;
-            cx.notify();
-        });
-    });
-    open(cx);
-    assert!(cx.debug_bounds("graph-commit-2").is_some());
     ask(cx);
     assert!(cx.read_entity(&view, |workbench, _| workbench.confirmation.is_some()));
     cx.simulate_keystrokes("escape");
@@ -697,4 +688,51 @@ fn the_base_that_is_compared_with_is_chosen_for_the_workspace(cx: &mut TestAppCo
     view.read_with(cx, |this, _| assert!(this.diff.log.said.is_none()));
     assert_eq!(orcxide_core::chosen_base(&root), None);
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_git_graph_shows_the_chosen_branches_and_drops_those_that_are_gone(cx: &mut TestAppContext) {
+    let root = scratch("graph-chosen");
+    repository(&root);
+    git(&root, &["switch", "-qc", "side"]);
+    git(
+        &root,
+        &["commit", "-q", "--allow-empty", "-m", "on the side"],
+    );
+    git(&root, &["switch", "-q", "main"]);
+    for number in 0..orcxide_core::GRAPH_PAGE + 5 {
+        let subject = format!("step {number}");
+        git(&root, &["commit", "-q", "--allow-empty", "-m", &subject]);
+    }
+    let (view, cx) = window(&root, cx);
+    let open = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.open_graph(window, cx));
+        });
+        cx.run_until_parked();
+    };
+    let listed =
+        |cx: &mut VisualTestContext| view.read_with(cx, |workbench, _| workbench.graph_subjects());
+    open(cx);
+    // A page is read, and the next one once the end of it is in view.
+    assert!(listed(cx).len() >= orcxide_core::GRAPH_PAGE);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            let chosen = vec!["refs/heads/side".to_owned()];
+            workbench.show_history_of(orcxide_core::GraphFilter::Chosen(chosen), cx);
+        });
+    });
+    cx.run_until_parked();
+    let subjects = listed(cx);
+    assert_eq!(subjects.len(), 2, "{subjects:?}");
+    assert_eq!(subjects[0], "on the side");
+    // The branch goes away: the choice falls back to what is checked out.
+    git(&root, &["branch", "-qD", "side"]);
+    open(cx);
+    view.read_with(cx, |workbench, _| {
+        assert_eq!(
+            workbench.graph_filter_of(&root),
+            orcxide_core::GraphFilter::Head
+        );
+    });
 }

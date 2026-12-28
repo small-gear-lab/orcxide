@@ -5589,5 +5589,12 @@
   "Enter the number or address of a merge request of this project": "이 프로젝트의 병합 요청 번호나 주소를 입력하세요",
   "The workspace no longer references {}. Nothing on GitLab changes.": "작업 공간이 더 이상 {}을(를) 참조하지 않습니다. GitLab에서는 아무것도 바뀌지 않습니다.",
   "Replace the linked merge request?": "연결된 병합 요청을 바꿀까요?",
-  "Remove the link to the merge request?": "병합 요청 연결을 제거할까요?"
+  "Remove the link to the merge request?": "병합 요청 연결을 제거할까요?",
+  "Chosen branches": "선택한 브랜치",
+  "Search branches and tags": "브랜치 및 태그 검색",
+  "Resize graph column": "그래프 열 너비 조절",
+  "Switch to workspace": "워크스페이스로 전환",
+  "Copy branch name": "브랜치 이름 복사",
+  "{} more branch or tag": "브랜치 또는 태그 {}개 더 보기",
+  "{} more branches and tags": "브랜치 또는 태그 {}개 더 보기"
 }

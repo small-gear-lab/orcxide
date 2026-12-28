@@ -3,6 +3,9 @@
 //   src/renderer/src/components/editor/git-graph/git-graph-tab.tsx
 //   src/renderer/src/components/editor/git-graph/git-graph-row.tsx
 //   src/renderer/src/components/editor/git-graph/git-graph-details.tsx
+//   src/renderer/src/components/editor/git-graph/git-graph-filter.tsx
+//   src/renderer/src/components/editor/git-graph/git-graph-viewport-paging.ts
+//   src/renderer/src/components/editor/git-graph/git-graph-ref-menu.tsx
 //   src/renderer/src/components/editor/git-graph/git-graph-commit-action-controls.tsx
 //   src/renderer/src/components/editor/git-graph/git-graph-commit-action-copy.ts
 //   src/renderer/src/components/right-sidebar/source-control/sync/git-history-graph-svg.tsx
@@ -13,15 +16,22 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
+mod filter;
+
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    CURRENT_COLOR, ChangedFile, Commit, CommitAction, CommitId, GRAPH_PAGE, Graph, GraphRow, Node,
-    Operation, Outcome, RefKind, Refusal, Scope, UPSTREAM_COLOR, changed_files, commit_action,
-    graph, lanes,
+    CURRENT_COLOR, ChangedFile, Commit, CommitAction, CommitId, GRAPH_PAGE, Graph, GraphFilter,
+    GraphRow, Node, Operation, Outcome, Ref, RefKind, Refusal, Scope, UPSTREAM_COLOR,
+    changed_files, commit_action, graph, lanes,
 };
 
 use super::confirm::{Choice, Confirmation, Line};
@@ -34,6 +44,8 @@ const ROW: f32 = 24.0;
 const LANE: f32 = 11.0;
 const BEND: f32 = 5.0;
 const CIRCLE: f32 = 3.5;
+/// How many branches and tags a row names.
+const SHOWN: usize = 2;
 /// The widest and the narrowest that the column of the lanes gets.
 const WIDEST: f32 = 132.0;
 const NARROWEST: f32 = 44.0;
@@ -46,8 +58,16 @@ const DATE: f32 = 100.0;
 #[derive(Default)]
 pub(in crate::workbench) struct GraphView {
     directory: PathBuf,
-    /// Every branch and tag is shown, not only what is checked out.
-    pub(in crate::workbench) all: bool,
+    /// Whose history is shown.
+    pub(in crate::workbench) filter: GraphFilter,
+    /// Where branches and tags are chosen, while it is open.
+    picker: Option<filter::Picker>,
+    /// The width the column of the lanes was dragged to.
+    lanes: Option<f32>,
+    /// Where the drag of its edge began, and the width it had.
+    dragged: Option<(Pixels, f32)>,
+    /// A page was asked for by scrolling to the end of what is read.
+    paged: bool,
     limit: usize,
     read: Option<Result<Rc<Graph>, SharedString>>,
     rows: Rc<Vec<GraphRow>>,
@@ -255,6 +275,18 @@ fn outcome_text(action: &CommitAction, outcome: &Outcome) -> String {
 }
 
 impl Workbench {
+    #[cfg(test)]
+    pub(in crate::workbench) fn graph_subjects(&self) -> Vec<String> {
+        match &self.diff.graph.read {
+            Some(Ok(found)) => found
+                .commits
+                .iter()
+                .map(|one| one.subject.clone())
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
     pub(super) fn graph_title() -> SharedString {
         tr("Git Graph").into()
     }
@@ -269,14 +301,7 @@ impl Workbench {
         let Some(directory) = directory else {
             return false;
         };
-        if self.diff.graph.directory != directory {
-            self.diff.graph = GraphView {
-                directory,
-                all: self.diff.graph.all,
-                limit: GRAPH_PAGE,
-                ..GraphView::default()
-            };
-        }
+        self.turn_graph(directory);
         self.overlay = Some(Overlay::Graph);
         self.cleanup = None;
         self.read_graph(cx);
@@ -285,18 +310,45 @@ impl Workbench {
         true
     }
 
+    /// Keep the graph of `directory`, afresh when it was of another one.
+    fn turn_graph(&mut self, directory: PathBuf) {
+        if self.diff.graph.directory != directory {
+            let filter = self.graph_filter_of(&directory);
+            self.diff.graph = GraphView {
+                directory,
+                filter,
+                lanes: self.diff.graph.lanes,
+                limit: GRAPH_PAGE,
+                ..GraphView::default()
+            };
+        }
+    }
+
+    /// Read the graph that a view shows after a restart, without bringing it to the front.
+    pub(super) fn ready_graph(&mut self, cx: &Context<Self>) {
+        if !self.graph_is_read()
+            && let Some(directory) = self.workspace().path.clone()
+        {
+            self.turn_graph(directory);
+            self.read_graph(cx);
+        }
+    }
+
     /// Whether the graph that is kept is of the workspace that is shown.
     pub(super) fn graph_is_read(&self) -> bool {
-        self.diff.graph.read.is_some()
-            && self.workspace().path.as_ref() == Some(&self.diff.graph.directory)
+        // What is on its way counts: opening it again would not end.
+        let path = self.workspace().path.as_ref();
+        self.diff.graph.reading.is_some()
+            && path.is_none_or(|path| *path == self.diff.graph.directory)
     }
 
     fn read_graph(&mut self, cx: &Context<Self>) {
-        let (directory, all) = (self.diff.graph.directory.clone(), self.diff.graph.all);
+        let directory = self.diff.graph.directory.clone();
+        let filter = self.diff.graph.filter.clone();
         let limit = self.diff.graph.limit.max(GRAPH_PAGE);
         self.diff.graph.limit = limit;
         let reading = cx.background_spawn(async move {
-            let found = graph(&directory, all, limit);
+            let found = graph(&directory, &filter, limit);
             found.map(|found| {
                 let rows = lanes(&found);
                 (found, rows)
@@ -309,6 +361,18 @@ impl Workbench {
                     Ok((found, rows)) => {
                         this.diff.graph.read = Some(Ok(Rc::new(found)));
                         this.diff.graph.rows = Rc::new(rows);
+                        this.diff.graph.paged = false;
+                        // Chosen names that are gone are dropped from the choice.
+                        if let Some(left) = this.diff.graph.read.as_ref().and_then(|read| {
+                            read.as_ref().ok().and_then(|found| found.left.clone())
+                        }) {
+                            let filter = if left.is_empty() {
+                                GraphFilter::Head
+                            } else {
+                                GraphFilter::Chosen(left)
+                            };
+                            this.keep_graph_filter(filter, cx);
+                        }
                     }
                     Err(error) => {
                         this.diff.graph.read = Some(Err(error.to_string().into()));
@@ -318,6 +382,53 @@ impl Workbench {
                 cx.notify();
             });
         }));
+    }
+
+    /// Ask for the next page, once, when the last of what is read comes into view.
+    fn page_in_view(&mut self, end: usize, cx: &Context<Self>) {
+        let Some(Ok(found)) = &self.diff.graph.read else {
+            return;
+        };
+        if found.has_more && !self.diff.graph.paged && end >= found.commits.len() {
+            self.diff.graph.paged = true;
+            self.diff.graph.limit += GRAPH_PAGE;
+            self.read_graph(cx);
+        }
+    }
+
+    /// The edge of the column of the lanes, which is dragged to make it wider or narrower.
+    fn lanes_handle(width: f32, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id("graph-resize")
+            .debug_selector(|| "graph-resize".to_owned())
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right_0()
+            .w_2()
+            .cursor_col_resize()
+            .hover(|edge| edge.bg(cx.theme().sidebar_accent))
+            .tooltip(|window, cx| Tooltip::new(tr("Resize graph column")).build(window, cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    this.diff.graph.dragged = Some((event.position.x, width));
+                    cx.notify();
+                }),
+            )
+    }
+
+    fn drag_lanes(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        let Some((from, width)) = self.diff.graph.dragged else {
+            return;
+        };
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.diff.graph.dragged = None;
+            return;
+        }
+        let moved = f32::from(event.position.x - from);
+        self.diff.graph.lanes = Some((width + moved).clamp(NARROWEST, WIDEST * 4.0));
+        cx.notify();
     }
 
     fn selected_node(&self) -> Option<&Node> {
@@ -457,6 +568,34 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The other workspace of this repository that has `branch` checked out.
+    fn workspace_on_branch(&self, branch: &str) -> Option<PathBuf> {
+        let here = &self.diff.graph.directory;
+        let project = self
+            .sidebar
+            .projects
+            .iter()
+            .find(|project| project.worktrees.iter().any(|w| w.path == *here))?;
+        project
+            .worktrees
+            .iter()
+            .find(|w| {
+                w.path != *here
+                    && !w.missing
+                    && w.branch
+                        .as_deref()
+                        .map(|b| b.trim_start_matches("refs/heads/"))
+                        == Some(branch)
+            })
+            .map(|w| w.path.clone())
+    }
+
+    fn switch_from_graph(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.overlay = None;
+        self.show_workspace(Some(path), window, cx);
+        cx.notify();
+    }
+
     fn ask_branch_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Branch name")));
         let events = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
@@ -474,11 +613,197 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The branches and tags that are at a commit: two of them, and how many more there are.
+    fn ref_names(
+        &self,
+        number: usize,
+        node: &Node,
+        found: &Graph,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut shown: Vec<AnyElement> = self
+            .ordered_refs(node, found)
+            .into_iter()
+            .take(SHOWN)
+            .map(|one| self.ref_name(number, node.id, one, found, cx))
+            .collect();
+        let hidden = node.refs.len().saturating_sub(SHOWN);
+        if hidden > 0 {
+            shown.push(Self::more_refs(number, node.id, hidden, cx));
+        }
+        shown
+    }
+
+    /// The names of a commit: what is checked out, then those with a workspace, then the others.
+    fn ordered_refs<'a>(&self, node: &'a Node, found: &Graph) -> Vec<&'a Ref> {
+        let mut ordered: Vec<&Ref> = node.refs.iter().collect();
+        ordered.sort_by_key(|one| {
+            let branch = one.kind == RefKind::Branch;
+            if branch && found.branch.as_ref() == Some(&one.name) {
+                0
+            } else if branch && self.workspace_on_branch(&one.name).is_some() {
+                1
+            } else {
+                2
+            }
+        });
+        ordered
+    }
+
+    /// The button that lists the names of a commit that have no room.
+    fn more_refs(number: usize, id: CommitId, hidden: usize, cx: &Context<Self>) -> AnyElement {
+        let workbench = cx.weak_entity();
+        let count = hidden.to_string();
+        let said = if hidden == 1 {
+            trf("{} more branch or tag", &[&count])
+        } else {
+            trf("{} more branches and tags", &[&count])
+        };
+        let list = Popover::new(("more-refs", number))
+            .trigger(
+                Button::new(("more-refs-button", number))
+                    .debug_selector(move || format!("more-refs-{number}"))
+                    .ghost()
+                    .xsmall()
+                    .label(format!("+{hidden}"))
+                    .tooltip(said),
+            )
+            .content(move |_, _, cx| {
+                let listed = workbench.update(cx, |this, cx| this.hidden_refs(number, id, cx));
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap_1()
+                    .text_xs()
+                    .children(listed.unwrap_or_default())
+            });
+        // A click here does not select the commit.
+        div()
+            .id(("more-refs-room", number))
+            .flex_none()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(list)
+            .into_any_element()
+    }
+
+    fn hidden_refs(&self, number: usize, id: CommitId, cx: &Context<Self>) -> Vec<AnyElement> {
+        let Some(Ok(found)) = &self.diff.graph.read else {
+            return Vec::new();
+        };
+        let node = found.commits.iter().find(|node| node.id == id);
+        node.map_or_else(Vec::new, |node| {
+            let hidden = self.ordered_refs(node, found).into_iter().skip(SHOWN);
+            hidden
+                .map(|one| self.ref_name(number, id, one, found, cx))
+                .collect()
+        })
+    }
+
+    /// One branch or tag, with its menu.
+    fn ref_name(
+        &self,
+        number: usize,
+        id: CommitId,
+        one: &Ref,
+        found: &Graph,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let current = one.kind == RefKind::Branch && found.branch.as_ref() == Some(&one.name);
+        let there = (one.kind == RefKind::Branch && !current)
+            .then(|| self.workspace_on_branch(&one.name))
+            .flatten();
+        let there_now = there.clone();
+        let switch = there.map(|path| {
+            div()
+                .id(SharedString::from(format!("switch-{number}-{}", one.name)))
+                .debug_selector({
+                    let name = one.name.clone();
+                    move || format!("switch-{name}")
+                })
+                .cursor_pointer()
+                .child(Icon::new(IconName::ArrowRight).size_3())
+                .tooltip(|window, cx| Tooltip::new(tr("Switch to workspace")).build(window, cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.switch_from_graph(path.clone(), window, cx);
+                }))
+        });
+        let menu = Self::ref_menu(cx.weak_entity(), id, one, current, there_now);
+        div()
+            .id(SharedString::from(format!("ref-{number}-{}", one.name)))
+            .debug_selector({
+                let name = one.name.clone();
+                move || format!("ref-{name}")
+            })
+            .flex()
+            .items_center()
+            .gap_1()
+            .flex_none()
+            .px_1()
+            .rounded_sm()
+            .border_1()
+            .border_color(cx.theme().border)
+            .when(current, |name| name.font_weight(FontWeight::BOLD))
+            .when(one.kind == RefKind::Remote, |name| name.text_color(muted))
+            .child(if one.kind == RefKind::Tag {
+                format!("⌂ {}", one.name)
+            } else {
+                one.name.clone()
+            })
+            .children(switch)
+            .context_menu(move |popup, _, _| menu(popup))
+            .into_any_element()
+    }
+
+    /// What the menu of a branch or tag of a commit offers.
+    fn ref_menu(
+        workbench: WeakEntity<Self>,
+        id: CommitId,
+        one: &Ref,
+        current: bool,
+        there: Option<PathBuf>,
+    ) -> impl Fn(PopupMenu) -> PopupMenu + 'static {
+        let (name, kind) = (one.name.clone(), one.kind);
+        move |menu| {
+            let copied = name.clone();
+            let menu = menu.item(PopupMenuItem::new(tr("Copy branch name")).on_click(
+                move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copied.clone())),
+            ));
+            if let Some(path) = there.clone() {
+                let workbench = workbench.clone();
+                return menu.item(PopupMenuItem::new(tr("Switch to workspace")).on_click(
+                    move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.switch_from_graph(path.clone(), window, cx);
+                        });
+                    },
+                ));
+            }
+            if current || kind == RefKind::Tag {
+                return menu;
+            }
+            let action = CommitAction::CheckoutBranch {
+                name: name.clone(),
+                remote: kind == RefKind::Remote,
+            };
+            let workbench = workbench.clone();
+            menu.item(
+                PopupMenuItem::new(tr("Check out branch")).on_click(move |_, window, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.ask_commit_action(action.clone(), id, window, cx);
+                    });
+                }),
+            )
+        }
+    }
+
     fn graph_row(&self, number: usize, found: &Graph, cx: &Context<Self>) -> Stateful<Div> {
         let node = &found.commits[number];
         let row = self.diff.graph.rows[number].clone();
         let lanes = row.above.len().max(row.below.len()).max(row.lane + 1);
-        let width = across(lanes).min(WIDEST);
+        let width = across(lanes).min(self.lanes_width());
         let column = self.lanes_width();
         let dark = cx.theme().is_dark();
         let muted = cx.theme().muted_foreground;
@@ -494,22 +819,7 @@ impl Workbench {
         )
         .w(px(width))
         .h(px(ROW));
-        let names = node.refs.iter().map(|one| {
-            let current = one.kind == RefKind::Branch && found.branch.as_ref() == Some(&one.name);
-            div()
-                .flex_none()
-                .px_1()
-                .rounded_sm()
-                .border_1()
-                .border_color(cx.theme().border)
-                .when(current, |name| name.font_weight(FontWeight::BOLD))
-                .when(one.kind == RefKind::Remote, |name| name.text_color(muted))
-                .child(if one.kind == RefKind::Tag {
-                    format!("⌂ {}", one.name)
-                } else {
-                    one.name.clone()
-                })
-        });
+        let names = self.ref_names(number, node, found, cx);
         div()
             .id(("graph-commit", number))
             .debug_selector(move || format!("graph-commit-{number}"))
@@ -570,6 +880,9 @@ impl Workbench {
 
     /// The width of the column of the lanes, for all that are read.
     fn lanes_width(&self) -> f32 {
+        if let Some(width) = self.diff.graph.lanes {
+            return width;
+        }
         let lanes = |row: &GraphRow| row.above.len().max(row.below.len()).max(row.lane + 1);
         let most = self.diff.graph.rows.iter().map(lanes).max().unwrap_or(1);
         across(most).clamp(NARROWEST, WIDEST)
@@ -752,18 +1065,6 @@ impl Workbench {
 
     /// The title, what is shown and the way to read it again.
     fn graph_header(&self, cx: &Context<Self>) -> Div {
-        let scope = |name: &'static str, label: &'static str, all: bool| {
-            Button::new(name)
-                .ghost()
-                .xsmall()
-                .selected(self.diff.graph.all == all)
-                .label(tr(label))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.diff.graph.all = all;
-                    this.read_graph(cx);
-                    cx.notify();
-                }))
-        };
         div()
             .flex()
             .flex_none()
@@ -778,8 +1079,7 @@ impl Workbench {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(tr("Git Graph")),
             )
-            .child(scope("graph-current", "Current branch", false))
-            .child(scope("graph-all", "All branches", true))
+            .child(self.graph_filter_button(cx))
             .child(div().flex_1())
             .child(
                 Button::new("graph-refresh")
@@ -790,7 +1090,7 @@ impl Workbench {
             )
     }
 
-    fn graph_columns(lanes: f32, cx: &App) -> Div {
+    fn graph_columns(lanes: f32, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         div()
             .flex()
@@ -800,14 +1100,26 @@ impl Workbench {
             .text_xs()
             .text_color(muted)
             .child(div().w(px(NAMES)).flex_none().child(tr("Branch / Tag")))
-            .child(div().w(px(lanes)).flex_none().child(tr("Graph")))
+            .child(
+                div()
+                    .w(px(lanes))
+                    .flex_none()
+                    .relative()
+                    .child(tr("Graph"))
+                    .child(Self::lanes_handle(lanes, cx)),
+            )
             .child(div().flex_1().child(tr("Message")))
             .child(div().w(px(AUTHOR)).flex_none().child(tr("Author")))
             .child(div().w(px(DATE)).flex_none().child(tr("Date")))
     }
 
     /// The names of the columns and the commits, which scroll sideways in a narrow tab.
-    fn graph_table(&self, rows: UniformList, more: Option<Button>, cx: &App) -> Stateful<Div> {
+    fn graph_table(
+        &self,
+        rows: UniformList,
+        more: Option<Button>,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
         let lanes = self.lanes_width();
         // With the four gaps between the columns and the padding.
         let least = NAMES + lanes + MESSAGE + AUTHOR + DATE + 48.0;
@@ -852,6 +1164,7 @@ impl Workbench {
                     found.commits.len(),
                     cx.processor(
                         move |this: &mut Self, range: std::ops::Range<usize>, _, cx| {
+                            this.page_in_view(range.end, cx);
                             // The list may have been read anew since this was drawn.
                             range
                                 .filter(|&number| number < this.diff.graph.rows.len())
@@ -887,7 +1200,13 @@ impl Workbench {
             .flex()
             .flex_col()
             .text_sm()
+            .on_mouse_move(cx.listener(|this, event, _, cx| this.drag_lanes(event, cx)))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.diff.graph.dragged = None),
+            )
             .child(self.graph_header(cx))
+            .children(self.filter_panel(cx))
             .children(said)
             .child(body)
             .into_any_element()

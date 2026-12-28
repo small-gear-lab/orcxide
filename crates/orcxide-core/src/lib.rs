@@ -200,8 +200,9 @@ pub use first_work::{
 };
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
 pub use graph::{
-    CURRENT_COLOR, CommitAction, GRAPH_PAGE, Graph, LANE_COLORS, Lane, Node, Outcome, Ref, RefKind,
-    Refusal, Row as GraphRow, UPSTREAM_COLOR, commit_action, graph, lanes,
+    CURRENT_COLOR, CommitAction, GRAPH_PAGE, Graph, GraphFilter, GraphRef, LANE_COLORS, Lane, Node,
+    Outcome, Ref, RefKind, Refusal, Row as GraphRow, UPSTREAM_COLOR, commit_action, graph,
+    graph_refs, lanes,
 };
 pub use handoff::{Handoff, bounded_transcript};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};

@@ -5589,5 +5589,12 @@
   "Enter the number or address of a merge request of this project": "請輸入此專案的合併請求編號或網址",
   "The workspace no longer references {}. Nothing on GitLab changes.": "工作區不再參照 {}。GitLab 上不會有任何變更。",
   "Replace the linked merge request?": "要取代已連結的合併請求嗎？",
-  "Remove the link to the merge request?": "要移除與合併請求的連結嗎？"
+  "Remove the link to the merge request?": "要移除與合併請求的連結嗎？",
+  "Chosen branches": "選定分支",
+  "Search branches and tags": "搜尋分支和標籤",
+  "Resize graph column": "調整圖形欄寬",
+  "Switch to workspace": "切換至工作區",
+  "Copy branch name": "複製分支名稱",
+  "{} more branch or tag": "另外 {} 個分支或標籤",
+  "{} more branches and tags": "另外 {} 個分支或標籤"
 }
