@@ -2738,7 +2738,6 @@
   "Labels added: {}": "追加するラベル: {}",
   "Labels removed: {}": "外すラベル: {}",
   "My Todos": "自分の To-Do",
-  "No pending to-dos": "未完了の To-Do はありません",
   "Merge requests": "マージリクエスト",
   "Search (Enter)": "検索 (Enter)",
   "Show in Tasks": "タスクに表示",
@@ -5646,5 +5645,6 @@
   "Open in Linear": "Linear で開く",
   "No views found": "ビューが見つかりませんでした",
   "No projects found": "プロジェクトが見つかりません",
-  "Linear did not answer with a list": "Linear の応答に一覧がありません"
+  "Linear did not answer with a list": "Linear の応答に一覧がありません",
+  "No pending todos. You’re all caught up!": "保留中の ToDo はありません。すべて完了しています！"
 }

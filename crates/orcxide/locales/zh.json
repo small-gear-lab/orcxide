@@ -2685,7 +2685,6 @@
   "Labels added: {}": "添加的标签：{}",
   "Labels removed: {}": "移除的标签：{}",
   "My Todos": "我的待办",
-  "No pending to-dos": "没有待处理的待办",
   "Merge requests": "合并请求",
   "Search (Enter)": "搜索（回车）",
   "Show in Tasks": "在任务中显示",
@@ -5647,5 +5646,6 @@
   "Open in Linear": "在 Linear 中打开",
   "No views found": "未找到任何视图",
   "No projects found": "未找到项目",
-  "Linear did not answer with a list": "Linear 的响应中没有列表"
+  "Linear did not answer with a list": "Linear 的响应中没有列表",
+  "No pending todos. You’re all caught up!": "没有待办事项，你全部处理完啦！"
 }

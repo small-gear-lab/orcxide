@@ -2685,7 +2685,6 @@
   "Labels added: {}": "Étiquettes ajoutées : {}",
   "Labels removed: {}": "Étiquettes retirées : {}",
   "My Todos": "Mes tâches à faire",
-  "No pending to-dos": "Aucune tâche en attente",
   "Merge requests": "Merge requests",
   "Search (Enter)": "Rechercher (Entrée)",
   "Show in Tasks": "Afficher dans Tâches",
@@ -5744,5 +5743,6 @@
   "Open in Linear": "Ouvrir dans Linear",
   "No views found": "Aucune vue trouvée",
   "No projects found": "Aucun projet trouvé",
-  "Linear did not answer with a list": "Linear n’a pas renvoyé de liste"
+  "Linear did not answer with a list": "Linear n’a pas renvoyé de liste",
+  "No pending todos. You’re all caught up!": "Aucun todo en attente. Vous êtes à jour !"
 }

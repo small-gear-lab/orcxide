@@ -2685,7 +2685,6 @@
   "Labels added: {}": "新增的標籤：{}",
   "Labels removed: {}": "移除的標籤：{}",
   "My Todos": "我的待辦事項",
-  "No pending to-dos": "沒有待處理的待辦事項",
   "Merge requests": "合併請求",
   "Search (Enter)": "搜尋（Enter）",
   "Show in Tasks": "在任務中顯示",
@@ -5647,5 +5646,6 @@
   "Open in Linear": "在 Linear 中開啟",
   "No views found": "未找到任何檢視",
   "No projects found": "找不到專案",
-  "Linear did not answer with a list": "Linear 的回應中沒有清單"
+  "Linear did not answer with a list": "Linear 的回應中沒有清單",
+  "No pending todos. You’re all caught up!": "沒有待辦事項，你全部處理完啦！"
 }

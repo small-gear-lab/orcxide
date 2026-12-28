@@ -2685,7 +2685,6 @@
   "Labels added: {}": "Rótulos adicionados: {}",
   "Labels removed: {}": "Rótulos removidos: {}",
   "My Todos": "Meus afazeres",
-  "No pending to-dos": "Nenhum afazer pendente",
   "Merge requests": "Merge requests",
   "Search (Enter)": "Pesquisar (Enter)",
   "Show in Tasks": "Mostrar em Tarefas",
@@ -5747,5 +5746,6 @@
   "Open in Linear": "Abrir no Linear",
   "No views found": "Nenhuma visualização encontrada",
   "No projects found": "Nenhum projeto encontrado",
-  "Linear did not answer with a list": "O Linear não respondeu com uma lista"
+  "Linear did not answer with a list": "O Linear não respondeu com uma lista",
+  "No pending todos. You’re all caught up!": "Nenhum todo pendente. Você está em dia!"
 }

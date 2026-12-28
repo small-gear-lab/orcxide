@@ -2685,7 +2685,6 @@
   "Labels added: {}": "추가할 라벨: {}",
   "Labels removed: {}": "제거할 라벨: {}",
   "My Todos": "내 할 일",
-  "No pending to-dos": "대기 중인 할 일이 없습니다",
   "Merge requests": "머지 리퀘스트",
   "Search (Enter)": "검색 (Enter)",
   "Show in Tasks": "작업에 표시",
@@ -5647,5 +5646,6 @@
   "Open in Linear": "Linear에서 열기",
   "No views found": "보기를 찾을 수 없습니다.",
   "No projects found": "프로젝트를 찾을 수 없습니다",
-  "Linear did not answer with a list": "Linear 응답에 목록이 없습니다"
+  "Linear did not answer with a list": "Linear 응답에 목록이 없습니다",
+  "No pending todos. You’re all caught up!": "대기 중인 할 일이 없습니다. 모두 확인했습니다!"
 }

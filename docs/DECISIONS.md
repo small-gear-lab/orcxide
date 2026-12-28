@@ -2857,7 +2857,7 @@ than that of the repository (that of a to-do) can be read too.
 - Merging is `glab mr merge --sha=<the commit that was read>`, so what was pushed in the meantime is not merged.
   `glab` sets it to merge when the pipeline succeeds while one runs.
 - The list of GitLab heeds the filter of the Tasks view (kind, state, whose, text, page) instead of Orca's own chips.
-- To-dos are listed and opened; they are not marked done from the window.
+- To-dos are listed and opened; as in Orca, they are not marked done from the window.
 - The page also changes assignees and reviewers, gives reactions to the item, comments on a line of the change and
   merges as one commit (#642). Assignees and reviewers are sent as the whole list of numbers, as the API takes them,
   so what another changed between reading and sending is replaced; the question names who is added and removed. A

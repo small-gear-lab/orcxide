@@ -2685,7 +2685,6 @@
   "Labels added: {}": "Eklenen etiketler: {}",
   "Labels removed: {}": "Kaldırılan etiketler: {}",
   "My Todos": "Yapılacaklarım",
-  "No pending to-dos": "Bekleyen yapılacak yok",
   "Merge requests": "Merge request’ler",
   "Search (Enter)": "Ara (Enter)",
   "Show in Tasks": "Görevlerde göster",
@@ -5673,5 +5672,6 @@
   "Open in Linear": "Linear'da aç",
   "No views found": "Görünüm bulunamadı",
   "No projects found": "Proje bulunamadı",
-  "Linear did not answer with a list": "Linear bir liste döndürmedi"
+  "Linear did not answer with a list": "Linear bir liste döndürmedi",
+  "No pending todos. You’re all caught up!": "Bekleyen yapılacak iş yok. Her şey tamam!"
 }

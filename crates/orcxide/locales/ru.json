@@ -2685,7 +2685,6 @@
   "Labels added: {}": "Добавленные метки: {}",
   "Labels removed: {}": "Удалённые метки: {}",
   "My Todos": "Мои задачи",
-  "No pending to-dos": "Нет незавершённых задач",
   "Merge requests": "Merge requests",
   "Search (Enter)": "Поиск (Enter)",
   "Show in Tasks": "Показывать в задачах",
@@ -5926,5 +5925,6 @@
   "Open in Linear": "Открыть в Linear",
   "No views found": "Представления не найдены",
   "No projects found": "Проекты не найдены",
-  "Linear did not answer with a list": "Linear не вернул список"
+  "Linear did not answer with a list": "Linear не вернул список",
+  "No pending todos. You’re all caught up!": "Невыполненных дел нет. Всё готово!"
 }

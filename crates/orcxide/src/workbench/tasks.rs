@@ -784,7 +784,9 @@ impl Workbench {
                     return;
                 }
                 this.tasks.said = match &found {
-                    Ok(todos) if todos.is_empty() => Some(tr("No pending to-dos").into()),
+                    Ok(todos) if todos.is_empty() => {
+                        Some(tr("No pending todos. You’re all caught up!").into())
+                    }
                     _ => None,
                 };
                 this.tasks.todos = Some(found.map_err(SharedString::from));
@@ -826,6 +828,7 @@ impl Workbench {
                     .child(todo.title.clone()),
             )
             .child(div().opacity(0.6).child(todo.author.clone()))
+            .child(div().opacity(0.6).child(todo.updated.clone()))
             .children(at.map(|(at, project, directory)| {
                 div()
                     .id(("todo-show", index))

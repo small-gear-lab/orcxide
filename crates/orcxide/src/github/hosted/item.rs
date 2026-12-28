@@ -568,6 +568,8 @@ pub struct Todo {
     /// `MergeRequest`, `Issue` and so on, and its number there.
     pub kind: String,
     pub number: Option<u64>,
+    /// The day it was last changed.
+    pub updated: String,
 }
 
 /// The pending to-dos of the user, of every project.
@@ -587,6 +589,7 @@ pub fn todos(place: &Place) -> Result<Vec<Todo>, String> {
             author: line(&todo["author"]["username"]),
             kind: line(&todo["target_type"]),
             number: todo["target"]["iid"].as_u64(),
+            updated: line(&todo["updated_at"]).chars().take(10).collect(),
         })
         .collect())
 }
