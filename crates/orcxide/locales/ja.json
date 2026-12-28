@@ -2402,6 +2402,8 @@
   "Couldn't copy the image": "画像をコピーできませんでした",
   "Link routing": "リンクルーティング",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Web リンクを Orcxide で開きます。サインインページと ⇧+Ctrl+クリックはシステムのブラウザを使います。",
+  "Browser window": "ブラウザのウィンドウ",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "サインインで必要なときのために、ブラウザ専用のウィンドウもデスクトップに表示します。次にブラウザを起動したときから有効になります。",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "Web リンクを Orcxide で開きます。サインインページは引き続きシステムのブラウザを使います。",
   "Hold Shift to open in Orcxide": "Shift を押しながら Orcxide で開く",
   "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+クリックで、リンクをシステムのブラウザではなく Orcxide で開きます。",

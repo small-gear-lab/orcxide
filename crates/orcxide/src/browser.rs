@@ -29,6 +29,7 @@ pub mod history;
 pub mod import;
 pub mod kagi;
 pub mod links;
+pub mod live;
 pub mod memory;
 pub mod owner;
 pub mod passwords;
@@ -378,7 +379,10 @@ impl Session {
     /// Open an empty tab and show it.
     pub fn open_page(&mut self) -> Result<(), String> {
         self.page = None;
-        let created = self.call("Target.createTarget", &json!({ "url": "about:blank" }))?;
+        // A window for each: of the tabs of one window only that in front draws, and each workspace has its own in
+        // front. With windows on the desktop they stay tabs, not to fill it with windows.
+        let new = json!({ "url": "about:blank", "newWindow": !has_window() });
+        let created = self.call("Target.createTarget", &new)?;
         self.show(created["targetId"].as_str().unwrap_or_default())
     }
 
@@ -590,6 +594,48 @@ fn installed(named: Option<&str>) -> Option<PathBuf> {
     }
 }
 
+/// Whether the browser is to have a window of its own: only where the settings ask for one and there is a desktop.
+fn has_window() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    (set("WAYLAND_DISPLAY") || set("DISPLAY"))
+        && crate::config::Config::load()
+            .unwrap_or_default()
+            .browser
+            .window
+}
+
+/// What starts `program` without a window. Its pages go on drawing when nothing of it is on a screen, which those of
+/// a hidden window of Wayland do not. It names itself as with a window: some sites refuse a browser that does not, as
+/// Orca takes the names of its own shell out of what it says it is.
+fn without_window(program: &Path) -> Vec<String> {
+    let mut arguments = vec![
+        "--headless=new".to_owned(),
+        // The size of a page that no window of orcxide has given one.
+        "--window-size=1280,800".to_owned(),
+    ];
+    let version = Command::new(program)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output();
+    let version = version.map(|run| String::from_utf8_lossy(&run.stdout).into_owned());
+    if let Some(major) = version.ok().as_deref().and_then(major_version) {
+        arguments.push(format!(
+            "--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) \
+             Chrome/{major}.0.0.0 Safari/537.36"
+        ));
+    }
+    arguments
+}
+
+/// The first number of the version in what a browser says to `--version`.
+fn major_version(said: &str) -> Option<u32> {
+    let version = said.split_whitespace().find(|word| {
+        word.contains('.') && word.starts_with(|first: char| first.is_ascii_digit())
+    })?;
+    version.split('.').next()?.parse().ok()
+}
+
 /// Start the browser of `profile`; through `route`, when it is that of an SSH workspace.
 pub fn start(
     profile: &Path,
@@ -606,8 +652,7 @@ pub fn start(
     memory::forget(profile);
     let program =
         installed(program).ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
-    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
-    let headless = !set("WAYLAND_DISPLAY") && !set("DISPLAY");
+    let window = has_window();
     // Orca's browser ends with its app: a guard of this program ends ours with what it was started for.
     // This program as it runs, also when its file has been replaced.
     let mut command = Command::new("/proc/self/exe");
@@ -624,8 +669,8 @@ pub fn start(
         .args(["--remote-debugging-port=0", "--no-first-run"])
         // Memory Saver unloads a tab by ending its process, which must not draw another tab.
         .arg("--process-per-tab");
-    if headless {
-        command.arg("--headless=new");
+    if !window {
+        command.args(without_window(&program));
     }
     let mut child = owner::quiet(&mut command)
         // What kept the guard from starting the browser.
@@ -948,6 +993,14 @@ pub mod tests {
     use std::net::TcpListener;
 
     use super::*;
+
+    #[test]
+    fn the_version_of_a_browser_is_read_from_what_it_says() {
+        assert_eq!(major_version("Google Chrome 159.0.8154.112 \n"), Some(159));
+        assert_eq!(major_version("Chromium 158.0.7922.43 snap\n"), Some(158));
+        assert_eq!(major_version("Brave Browser 141.1.83.108"), Some(141));
+        assert_eq!(major_version("no version here."), None);
+    }
 
     #[test]
     fn no_string_of_the_scripts_is_broken_over_lines() {

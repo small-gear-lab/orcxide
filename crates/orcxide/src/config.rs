@@ -948,6 +948,9 @@ pub enum LinkPlacement {
 pub struct BrowserConfig {
     /// A Chromium; the one that is installed, without this.
     pub program: Option<String>,
+    /// Give the Chromium a window of its own on the desktop. Without it the pages are only in the window of orcxide,
+    /// as the browser of Orca is part of its app.
+    pub window: bool,
     /// The name of the profile that is used; `default` without this.
     pub profile: Option<String>,
     /// Open the web links of terminals in the built-in browser.

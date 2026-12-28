@@ -2349,6 +2349,8 @@
   "Couldn't copy the image": "이미지를 복사할 수 없습니다",
   "Link routing": "링크 라우팅",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "웹 링크를 Orcxide에서 엽니다. 로그인 페이지와 ⇧+Ctrl+클릭은 시스템 브라우저를 사용합니다.",
+  "Browser window": "브라우저 창",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "별도 창이 필요한 로그인을 위해 데스크톱에 브라우저 전용 창도 띄웁니다. 다음에 브라우저가 시작될 때 적용됩니다.",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "웹 링크를 Orcxide에서 엽니다. 로그인 페이지는 계속 시스템 브라우저를 사용합니다.",
   "Hold Shift to open in Orcxide": "Shift를 눌러 Orcxide에서 열기",
   "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+클릭으로 링크를 시스템 브라우저 대신 Orcxide에서 엽니다.",

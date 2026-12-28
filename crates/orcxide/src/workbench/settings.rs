@@ -1658,6 +1658,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.browser.open_links_modifier_inverts),
     },
     Setting {
+        key: "browser.window",
+        section: Section::Browser,
+        title: "Browser window",
+        said: "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.",
+        control: Control::Switch(|c| c.browser.window),
+    },
+    Setting {
         key: "browser.home_page",
         section: Section::Browser,
         title: "Default home page",

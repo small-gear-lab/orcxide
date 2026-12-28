@@ -2348,6 +2348,8 @@
   "Open Link In Orcxide Browser": "Bağlantıyı Orcxide Tarayıcıda aç",
   "Couldn't copy the image": "Görsel kopyalanamadı",
   "Link routing": "Bağlantı Yönlendirme",
+  "Browser window": "Tarayıcı penceresi",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "Gerektiren bir oturum açma için tarayıcıya masaüstünde kendi penceresini de ver. Tarayıcı bir sonraki başlatıldığında geçerli olur.",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Web bağlantılarını Orcxide'da aç. Oturum açma sayfaları ve ⇧+Ctrl+tıklama sistem tarayıcınızı kullanır.",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "Web bağlantılarını Orcxide'da aç. Oturum açma sayfaları yine sistem tarayıcınızı kullanır.",
   "Hold Shift to open in Orcxide": "Orcxide'da açmak için Shift'i basılı tut",

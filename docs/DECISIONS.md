@@ -296,10 +296,9 @@ for the permission to listen (#240).
 
 ## Browser view (#162)
 
-GPUI has no web view. The browser view (`Ctrl+Shift+B`) shows pictures of the page of the Chromium that
-`orcxide browser` drives: a press on the picture presses on the page, a field types into it, and a picked element
-hands its address, selector and markup to the agent of the workspace. It is not a live view: it is drawn again after
-what is done, or with Reload, which loads the page again. An address without a scheme is completed by the rules of
+GPUI has no web view. The browser view (`Ctrl+Shift+B`) shows the page of the Chromium that `orcxide browser`
+drives, as a stream of its frames: a press on the picture presses on the page, a field types into it, and a picked
+element hands its address, selector and markup to the agent of the workspace. An address without a scheme is completed by the rules of
 Orca (`localhost:8000` is `http://`, a public name `https://`). What is typed into the address bar and is no address
 is searched for with `[browser] search_engine` (Google unless set, as in Orca); `orcxide browser open` does not
 search. A new tab opens `[browser] home_page`, and a site without a zoom of its own has `[browser] default_zoom`.
@@ -367,8 +366,29 @@ Kagi that is shown or kept: the address bar, the history, the pages of a restart
 
 The page is given the size of the room of the view, so that nothing of the picture has to be scrolled by the window:
 the wheel is the page's. What is asked while the browser works waits in order, and turns of the wheel that wait are
-one turn (#312). Orca streams the frames of a page (`Page.startScreencast`); taking one picture after each input is
-less, but needs no connection that is held open.
+one turn (#312).
+
+**The view is live**, as Orca's web view is: what a dev server reloads, what loads, moves or plays is seen as it
+happens, and so are the address and the title of a page that changes them itself, and a tab that it opens or closes.
+
+- The tab that is seen has a connection that streams its frames (`Page.startScreencast`), as JPEG of quality 90, at
+  most thirty a second. Half a second after the last one, a picture without loss replaces it.
+- The window asks for the next frame only once it has drawn the last: a window of which nothing is on a screen, and a
+  view that is not shown, cost nothing more than the three frames that the browser sends unasked. A page that changes
+  nothing sends none.
+- Another connection that gave the page a size, as each command does, takes the size with it when it closes. The
+  stream sees that in the size of the frames and gives its own again.
+- Sound is not heard: it is the browser's, and a browser without a window plays none.
+- **The browser has no window** (`--headless=new`), where before it had one on a desktop. A window of its own is not
+  as Orca, and one of Wayland draws nothing while it is not on a screen, so its pages stood still. It says it is
+  Chrome, not "HeadlessChrome". Each tab is a window of its own to the browser, so that all of them draw.
+  `browser.window = true` in the configuration gives the browser its window back, for a sign-in that wants one; the view
+  then stands still while that window is hidden.
+- Measured in a container without a GPU, a debug build, a page of about 600×560, in percent of one core: a page that
+  moves all the time, window 122 and browser 13; the same with a terminal in front, window 8 and browser 3; with the
+  window on another workspace, window 2 and browser 5. A page that rests sends nothing: browser 0.1, and the window
+  draws only what it draws anyway (the blinking of a cursor), 30 to 50 here, where software draws the picture each
+  time. On a GPU and in a release build these are expected to be far lower; that was not measured.
 
 While the page has the keyboard (after a press on it), keys are sent to it as key events, Tab among them; the
 shortcuts of the window still come first. Alt with the arrows goes back and forward, Ctrl+L goes to the address, and

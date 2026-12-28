@@ -489,6 +489,9 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // Why the stream of a page ends, which nothing shows.
+        "the page ended",
+        "the page was left",
         // What `ssh` says, which is looked for.
         "mux_client_request_stdio_fwd",
         "open confirm",

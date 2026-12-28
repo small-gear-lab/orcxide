@@ -31,14 +31,29 @@ pub fn keep(profile: &Path, view: &View) -> Result<(), String> {
     fs::write(profile.join(KEPT), written).map_err(|error| error.to_string())
 }
 
+/// What the window last showed the pages in; none where no window has shown one.
+pub fn kept(profile: &Path) -> Option<View> {
+    let read = fs::read(profile.join(KEPT)).ok()?;
+    serde_json::from_slice(&read).ok()
+}
+
 /// Show the page as the window last did; as the browser has it where no window has shown one.
 pub fn apply(session: &mut Session, profile: &Path) -> Result<(), String> {
-    let kept = fs::read(profile.join(KEPT)).ok();
-    let Some(view) = kept.and_then(|read| serde_json::from_slice::<View>(&read).ok()) else {
-        return Ok(());
+    let tab = session.shown();
+    apply_to(session, profile, &tab).map(drop)
+}
+
+/// [`apply`] to the tab `tab`, which the session speaks to. Gives the size its picture has in the window.
+pub fn apply_to(
+    session: &mut Session,
+    profile: &Path,
+    tab: &str,
+) -> Result<Option<(u32, u32)>, String> {
+    let Some(view) = kept(profile) else {
+        return Ok(None);
     };
     let url = session.place()?.url;
-    let screen = view.viewports.get(&session.shown());
+    let screen = view.viewports.get(tab);
     let screen = screen.and_then(|id| viewport::preset(id));
     let percent = zoom::of(profile, &url, view.zoom);
     session.resize(view.size.0, view.size.1, percent, screen)?;
@@ -51,7 +66,9 @@ pub fn apply(session: &mut Session, profile: &Path) -> Result<(), String> {
     {
         session.fit_width(true, &site)?;
     }
-    Ok(())
+    Ok(Some(
+        screen.map_or(view.size, |screen| (screen.width, screen.height)),
+    ))
 }
 
 #[cfg(test)]

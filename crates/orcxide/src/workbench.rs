@@ -1832,6 +1832,7 @@ impl Render for Workbench {
         self.tip_advance(window, cx);
         self.tour_advance();
         self.follow_board_preview(window, cx);
+        self.sync_live();
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)
             .font(crate::look::font(cx))

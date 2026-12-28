@@ -2348,6 +2348,8 @@
   "Open Link In Orcxide Browser": "在 Orcxide 浏览器中打开链接",
   "Couldn't copy the image": "无法复制图片",
   "Link routing": "链路路由",
+  "Browser window": "浏览器窗口",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "同时在桌面上为浏览器提供单独的窗口，供需要它的登录使用。下次启动浏览器时生效。",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "在 Orcxide 中打开网页链接。登录页面和 ⇧+Ctrl+点击使用系统浏览器。",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "在 Orcxide 中打开网页链接。登录页面仍使用系统浏览器。",
   "Hold Shift to open in Orcxide": "按住 Shift 在 Orcxide 中打开",

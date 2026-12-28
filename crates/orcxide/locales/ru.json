@@ -2349,6 +2349,8 @@
   "Couldn't copy the image": "Не удалось скопировать изображение",
   "Link routing": "Маршрутизация ссылок",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Открывать веб-ссылки в Orcxide. Страницы входа и ⇧+Ctrl+щелчок используют системный браузер.",
+  "Browser window": "Окно браузера",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "Также открывать для браузера отдельное окно на рабочем столе — для входа, которому оно нужно. Действует со следующего запуска браузера.",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "Открывать веб-ссылки в Orcxide. Страницы входа по-прежнему используют системный браузер.",
   "Hold Shift to open in Orcxide": "Удерживать Shift, чтобы открыть в Orcxide",
   "Use ⇧+Ctrl+click to open a link in Orcxide instead of your system browser.": "⇧+Ctrl+щелчок открывает ссылку в Orcxide, а не в системном браузере.",

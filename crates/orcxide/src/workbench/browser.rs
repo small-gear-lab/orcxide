@@ -1,5 +1,5 @@
-//! The browser view: pictures of the page that the Chromium of orcxide shows. A press on the picture is a press on
-//! the page; in picking or annotating, it takes the element there for the agent of the workspace.
+//! The browser view: the page that the Chromium of orcxide shows, as a stream of its frames. A press on the picture
+//! is a press on the page; in picking or annotating, it takes the element there for the agent of the workspace.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -25,6 +24,7 @@ mod context;
 mod downloads;
 mod find;
 pub(super) mod history;
+mod live;
 mod memory;
 mod menu;
 mod passwords;
@@ -58,9 +58,6 @@ use crate::saved::SavedBrowser;
 
 /// The size of the page before the view has been drawn once.
 const PAGE: (u32, u32) = (900, 600);
-
-/// How long the page is given to take the files that were chosen before its picture is taken.
-const SHOWS_FILES: Duration = Duration::from_millis(500);
 
 /// The key context of the whole view.
 pub(super) const VIEW: &str = "Browser";
@@ -246,6 +243,8 @@ pub(super) struct Browser {
     dialogs: BTreeMap<String, Dialog>,
     /// The list of saved logins under a field, and the offers to save one.
     passwords: passwords::Page,
+    /// The frames of the page that is seen.
+    live: live::Page,
     /// Waits for the chooser of files of the desktop, while one is open for a page.
     choosing: Option<Task<()>>,
 }
@@ -291,7 +290,9 @@ impl Browser {
         let (left, top) = self.placed();
         self.picture.clone().map(|(picture, size)| {
             let pixels = |size: u32| px(length(size));
-            img(picture)
+            let frame = self.live.drawn(&self.shown);
+            frame
+                .map_or_else(|| img(picture), img)
                 .absolute()
                 .top(px(top))
                 .left(px(left))
@@ -505,7 +506,10 @@ fn tab_title(tab: &BrowserTab) -> String {
 /// What the page is after something was asked of it.
 struct Shown {
     picked: Option<(Picked, Option<Vec<u8>>)>,
-    picture: PathBuf,
+    /// None where the frames of the tab show it.
+    picture: Option<PathBuf>,
+    /// The directory of the browser.
+    profile: PathBuf,
     size: (u32, u32),
     place: Place,
     tabs: Vec<BrowserTab>,
@@ -578,6 +582,8 @@ struct Job {
     scheme: Scheme,
     /// Where the picture goes.
     into: PathBuf,
+    /// The tab whose frames come.
+    live: Option<String>,
 }
 
 impl Job {
@@ -598,6 +604,7 @@ impl Job {
                     home: &self.config.home_page,
                     viewports: &RefCell::new(self.viewports),
                     scheme: self.scheme,
+                    live: self.live.as_deref(),
                 };
                 let program = self.config.program.as_deref();
                 ask(self.asked, &at, program, &self.into, &mut came)
@@ -687,6 +694,8 @@ struct At<'a> {
     scheme: Scheme,
     /// The screens of the tabs, as they are and as what is asked leaves them.
     viewports: &'a RefCell<Viewports>,
+    /// The tab whose frames come: no picture is taken of it, and what an input sets off is not waited for.
+    live: Option<&'a str>,
 }
 
 /// What comes back besides the picture.
@@ -1015,8 +1024,9 @@ fn ask(
     for ask in asked.into_iter().skip(usize::from(reloading)) {
         moved |= carry_out(&mut page, ask, at, came)?;
     }
-    // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends.
-    if moved {
+    // A wheel scrolls smoothly and a key may open a page: the picture is taken where that ends. The frames of a tab
+    // show both as they happen.
+    if moved && at.live != Some(page.shown().as_str()) {
         page.settle()?;
     }
     let mut tabs = turned_by_the_page(&mut page, &before, at)?;
@@ -1043,9 +1053,14 @@ fn ask(
             .collect(),
     };
     view::keep(at.profile, &kept)?;
-    std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
-    let file = into.join("page.png");
-    std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
+    let picture = if at.live == Some(page.shown().as_str()) {
+        None
+    } else {
+        std::fs::create_dir_all(into).map_err(|error| error.to_string())?;
+        let file = into.join("page.png");
+        std::fs::write(&file, page.picture()?).map_err(|error| error.to_string())?;
+        Some(file)
+    };
     Ok(Shown {
         picked: came.picked.take(),
         found: came.found,
@@ -1053,7 +1068,8 @@ fn ask(
         image: came.image.take(),
         zoom,
         own_zoom,
-        picture: file,
+        picture,
+        profile: at.profile.to_owned(),
         size: screen.map_or(at.size, |screen| (screen.width, screen.height)),
         fixed: screen.is_some(),
         viewports,
@@ -1251,6 +1267,7 @@ impl Workbench {
         let (sought_visit, listed) = history::field(window, cx);
         self.browser.visits.history = history::kept();
         self.listen_for_dialogs(window, cx);
+        self.listen_for_frames(window, cx);
         self.listen_for_downloads(window, cx);
         self.listen_for_passwords(window, cx);
         self.browser.fields = Some(Fields {
@@ -1311,7 +1328,8 @@ impl Workbench {
         });
         self.browser.choosing = Some(cx.spawn_in(window, async move |this, cx| {
             let picked = picked.await;
-            let given = this.update(cx, |this, cx| {
+            let _ = this.update(cx, |this, cx| {
+                this.browser.choosing = None;
                 cx.notify();
                 match picked {
                     Ok(Ok(Some(paths))) => {
@@ -1319,20 +1337,12 @@ impl Workbench {
                         this.browser
                             .listening
                             .choose(&tab, chooser, files.collect());
-                        return true;
                     }
                     // Nothing was chosen.
                     Ok(Ok(None)) | Err(_) => {}
                     Ok(Err(error)) => this.browser.said = Some(error.to_string().into()),
                 }
-                false
             });
-            // The page is looked at again once it has had the files.
-            if given.is_ok_and(|given| given) {
-                cx.background_executor().timer(SHOWS_FILES).await;
-                let _ = this.update_in(cx, |this, window, cx| this.browse(Ask::Turn, window, cx));
-            }
-            let _ = this.update(cx, |this, _| this.browser.choosing = None);
         }));
     }
 
@@ -1563,6 +1573,18 @@ impl Workbench {
         (whole(room.width, PAGE.0), whole(room.height, PAGE.1))
     }
 
+    /// Whether the host of the route is still to be checked, and whether it is used without a check.
+    fn host_checks(
+        &self,
+        route: Option<&crate::browser::route::Route>,
+        config: &crate::config::BrowserConfig,
+    ) -> (bool, bool) {
+        let check = route.is_some_and(|route| !self.browser.verified.contains(&route.host));
+        let unchecked =
+            route.is_some_and(|route| config.ssh_workspaces_unchecked.contains(&route.host));
+        (check, unchecked)
+    }
+
     fn do_waiting(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.browser.busy || self.browser.waiting.is_empty() {
             return;
@@ -1609,12 +1631,7 @@ impl Workbench {
         let usual = zoom::preset(config.default_zoom);
         let viewports = self.browser.viewports.clone();
         let scheme = window_scheme(cx);
-        let check = route
-            .as_ref()
-            .is_some_and(|route| !self.browser.verified.contains(&route.host));
-        let unchecked = route
-            .as_ref()
-            .is_some_and(|route| config.ssh_workspaces_unchecked.contains(&route.host));
+        let (check, unchecked) = self.host_checks(route.as_ref(), &config);
         let host = route.as_ref().map(|route| route.host.clone());
         let failed = asked_of.clone();
         let job = Job {
@@ -1633,6 +1650,7 @@ impl Workbench {
             viewports,
             scheme,
             into,
+            live: self.browser.live.streamed(),
         };
         let doing = cx.background_spawn(async move { job.run() });
         cx.spawn_in(window, async move |this, cx| {
@@ -1704,7 +1722,16 @@ impl Workbench {
             self.browser.park(front);
             return;
         }
-        self.browser.picture = Some((shown.picture, shown.size));
+        match (shown.picture, &mut self.browser.picture) {
+            (Some(picture), kept) => {
+                *kept = Some((picture, shown.size));
+                self.browser.live.forget_frame(cx);
+            }
+            (None, Some((_, size))) => *size = shown.size,
+            (None, None) => {}
+        }
+        self.browser.live.profile = shown.profile;
+        self.browser.live.lost = None;
         self.browser.look_at(&shown.current, &shown.viewports);
         self.browser.zoom = shown.zoom;
         self.browser.own_zoom = shown.own_zoom;
@@ -2499,6 +2526,7 @@ mod tests {
             home: "",
             scheme: Scheme::Dark,
             viewports: &viewports,
+            live: None,
         };
         let mut page = Session::connect(&profile).expect("connect");
         let mut came = Came::default();
@@ -2543,6 +2571,7 @@ mod tests {
             home: "",
             scheme: Scheme::Light,
             viewports: &viewports,
+            live: None,
         };
         let mut page = Session::connect(&profile).expect("connect");
         // A tab that fills the view is told nothing.
@@ -2588,6 +2617,7 @@ mod tests {
             home: "",
             scheme: Scheme::Light,
             viewports: &viewports,
+            live: None,
         };
         let mut page = Session::connect(&profile).expect("connect");
         let mut came = Came::default();

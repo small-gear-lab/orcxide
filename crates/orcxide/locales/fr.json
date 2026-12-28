@@ -2348,6 +2348,8 @@
   "Open Link In Orcxide Browser": "Ouvrir le lien dans le navigateur Orcxide",
   "Couldn't copy the image": "Impossible de copier l’image",
   "Link routing": "Routage des liens",
+  "Browser window": "Fenêtre du navigateur",
+  "Also give the browser a window of its own on the desktop, for a sign-in that wants one. Takes effect when the browser next starts.": "Donner aussi au navigateur sa propre fenêtre sur le bureau, pour une connexion qui en a besoin. Prend effet au prochain démarrage du navigateur.",
   "Open web links in Orcxide. Sign-in pages and ⇧+Ctrl+click use your system browser.": "Ouvrir les liens web dans Orcxide. Les pages de connexion et ⇧+Ctrl+clic utilisent votre navigateur système.",
   "Open web links in Orcxide. Sign-in pages still use your system browser.": "Ouvrir les liens web dans Orcxide. Les pages de connexion utilisent toujours votre navigateur système.",
   "Hold Shift to open in Orcxide": "Maintenir Maj pour ouvrir dans Orcxide",
