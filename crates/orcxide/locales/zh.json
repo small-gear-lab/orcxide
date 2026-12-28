@@ -5352,5 +5352,8 @@
   "Files that are deleted: {}": "将删除的文件：{}",
   "Files whose changes are lost: {}": "将丢失更改的文件：{}",
   "Deleted files that come back: {}": "将恢复的已删除文件：{}",
-  "Rewind chat & files": "回退聊天和文件"
+  "Rewind chat & files": "回退聊天和文件",
+  "Show full output": "显示完整输出",
+  "Showing {} of {}.": "显示 {}，共 {}。",
+  "Copy diff": "复制差异"
 }

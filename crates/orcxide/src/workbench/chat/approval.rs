@@ -255,7 +255,11 @@ impl Workbench {
             .when(approval.call.files.is_empty(), |detail| {
                 detail.child(text.clone())
             })
-            .children(changes.map(|file| change_card(file, cx)))
+            .children(
+                changes
+                    .enumerate()
+                    .map(|(n, file)| change_card(&format!("asked-{n}"), file, cx)),
+            )
     }
 }
 

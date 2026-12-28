@@ -2491,7 +2491,10 @@ The notebook view of an `.ipynb` edits and runs its cells, in place of the Markd
 - A call of a tool is one line, with Orca's words; it opens to its output, and a call that edits files to the changes,
   removed and added lines marked. The changes are read from what the call was asked (`Edit`, `MultiEdit`, `Write`,
   `apply_patch`), not from the files, so they stay as they were said even when the files change later.
-- At most 8 000 characters of an output and 400 lines of the changes of a file are kept.
+- At most 64 000 characters of an output and 400 lines of the changes of a file are kept. The row shows the first
+  4 000 and "Show full output" the rest; of a longer output it says how much is shown. Orca reads the whole output from
+  its own host; here the conversation is read from the transcript and what is kept is bounded.
+- "Copy diff" copies the lines of a card as a patch without its headers, as Orca does.
 - Orca also folds a run of calls into one, sums the changes of a turn and highlights the code; not here yet.
 
 ## Search in the chat (ported from Orca)

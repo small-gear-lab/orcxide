@@ -424,7 +424,9 @@ impl Workbench {
                 .child(counts(file.added, file.removed))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
             let diffs = open.then(|| {
-                let cards = file.edits.iter().map(|edit| tools::change_card(edit, cx));
+                let edits = file.edits.iter().enumerate();
+                let cards = edits
+                    .map(|(n, edit)| tools::change_card(&format!("turn-{end}-{at}-{n}"), edit, cx));
                 div()
                     .debug_selector(|| "turn-diff".to_owned())
                     .flex()

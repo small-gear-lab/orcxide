@@ -9,7 +9,7 @@
 use serde_json::Value;
 
 /// The most of an output that is kept, in characters.
-const OUTPUT: usize = 8_000;
+const OUTPUT: usize = 64_000;
 /// The most lines of the changes of one file that are kept.
 const LINES: usize = 400;
 
@@ -103,6 +103,8 @@ pub struct Call {
     pub files: Vec<FileEdit>,
     /// Absent until the call has answered.
     pub output: Option<String>,
+    /// How many bytes the whole output had, when not all of it is kept.
+    pub output_bytes: Option<usize>,
     pub failed: bool,
     /// The task list as this call left it, when it changed the list.
     pub plan: Option<Box<super::Plan>>,
@@ -143,6 +145,7 @@ impl Call {
             command,
             files,
             output: None,
+            output_bytes: None,
             failed: false,
             plan: None,
             subagent: None,
@@ -152,7 +155,8 @@ impl Call {
     /// What came of the call.
     pub fn answered(&mut self, output: &str, failed: bool) {
         let mut kept: String = output.chars().take(OUTPUT).collect();
-        if kept.len() < output.len() {
+        self.output_bytes = (kept.len() < output.len()).then_some(output.len());
+        if self.output_bytes.is_some() {
             kept.push('…');
         }
         self.output = Some(crate::notebook::without_ansi(&kept));
@@ -245,7 +249,8 @@ mod tests {
         assert_eq!(call.files.len(), 2);
         assert_eq!(call.files[0].counts(), (1, 1));
         assert_eq!(call.files[1].change, Change::Added);
-        call.answered(&"é".repeat(9_000), true);
-        assert_eq!(call.output.map(|o| o.chars().count()), Some(8_001));
+        call.answered(&"é".repeat(70_000), true);
+        assert_eq!(call.output.map(|o| o.chars().count()), Some(64_001));
+        assert_eq!(call.output_bytes, Some(140_000));
     }
 }

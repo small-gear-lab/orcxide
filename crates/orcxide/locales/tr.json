@@ -5378,5 +5378,8 @@
   "Files that are deleted: {}": "Silinecek dosyalar: {}",
   "Files whose changes are lost: {}": "Değişiklikleri kaybolacak dosyalar: {}",
   "Deleted files that come back: {}": "Geri gelecek silinmiş dosyalar: {}",
-  "Rewind chat & files": "Sohbeti ve dosyaları geri sar"
+  "Rewind chat & files": "Sohbeti ve dosyaları geri sar",
+  "Show full output": "Tüm çıktıyı göster",
+  "Showing {} of {}.": "{2} içinden {1} gösteriliyor.",
+  "Copy diff": "Diff'i kopyala"
 }

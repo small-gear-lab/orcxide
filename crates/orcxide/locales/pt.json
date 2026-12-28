@@ -5452,5 +5452,8 @@
   "Files that are deleted: {}": "Arquivos que serão excluídos: {}",
   "Files whose changes are lost: {}": "Arquivos cujas alterações serão perdidas: {}",
   "Deleted files that come back: {}": "Arquivos excluídos que voltam: {}",
-  "Rewind chat & files": "Retroceder conversa e arquivos"
+  "Rewind chat & files": "Retroceder conversa e arquivos",
+  "Show full output": "Mostrar a saída completa",
+  "Showing {} of {}.": "Mostrando {} de {}.",
+  "Copy diff": "Copiar diff"
 }

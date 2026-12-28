@@ -129,6 +129,7 @@ impl Reading {
             let old = &mut self.messages[at];
             if let (Some(call), Some(before)) = (&mut told.call, &old.call) {
                 call.output.clone_from(&before.output);
+                call.output_bytes = before.output_bytes;
                 call.failed = before.failed;
             }
             told.at = old.at;

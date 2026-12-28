@@ -104,6 +104,7 @@ impl Workbench {
         let open = chat.opened.contains(key);
         let key = key.to_owned();
         let toggled = key.clone();
+        let full = chat.opened.contains(&tools::full_key(&key));
         div()
             .flex()
             .flex_col()
@@ -118,7 +119,7 @@ impl Workbench {
             )
             .children(
                 call.filter(|_| open)
-                    .map(|call| tools::detail(&key, call, cx)),
+                    .map(|call| tools::detail(&key, call, full, cx)),
             )
             .into_any_element()
     }

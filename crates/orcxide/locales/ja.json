@@ -5351,5 +5351,8 @@
   "Files that are deleted: {}": "削除されるファイル: {}",
   "Files whose changes are lost: {}": "変更が失われるファイル: {}",
   "Deleted files that come back: {}": "復元される削除済みファイル: {}",
-  "Rewind chat & files": "チャットとファイルを巻き戻す"
+  "Rewind chat & files": "チャットとファイルを巻き戻す",
+  "Show full output": "出力をすべて表示",
+  "Showing {} of {}.": "{}/{} を表示しています。",
+  "Copy diff": "差分をコピー"
 }

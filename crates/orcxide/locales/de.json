@@ -5449,5 +5449,8 @@
   "Files that are deleted: {}": "Dateien, die gelöscht werden: {}",
   "Files whose changes are lost: {}": "Dateien, deren Änderungen verloren gehen: {}",
   "Deleted files that come back: {}": "Gelöschte Dateien, die wiederhergestellt werden: {}",
-  "Rewind chat & files": "Chat & Dateien zurückspulen"
+  "Rewind chat & files": "Chat & Dateien zurückspulen",
+  "Show full output": "Vollständige Ausgabe anzeigen",
+  "Showing {} of {}.": "{} von {} werden angezeigt.",
+  "Copy diff": "Diff kopieren"
 }

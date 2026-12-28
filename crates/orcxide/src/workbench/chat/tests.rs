@@ -2124,3 +2124,28 @@ fn a_page_that_a_reply_names_is_drawn_in_its_place(cx: &mut TestAppContext) {
     let taken = shown.height / shown.width;
     assert!((taken - expected).abs() < 0.01, "{shown:?} for {expected}");
 }
+
+#[gpui_kit::test]
+fn a_long_output_is_cut_until_all_of_it_is_asked_for_and_changes_are_copied(
+    cx: &mut TestAppContext,
+) {
+    let long = "x".repeat(5_000);
+    let said = TOOLS.replace("built", &long);
+    let (_place, _view, cx) = chat("chat-long-output", &said, "cat", cx);
+    let drawn = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+    };
+    click_selector("run-1", cx);
+    click_selector("tool-2", cx);
+    drawn(cx);
+    click_selector("full-output", cx);
+    drawn(cx);
+    assert!(cx.debug_bounds("full-output").is_none());
+    click_selector("tool-2", cx);
+    click_selector("tool-1", cx);
+    drawn(cx);
+    click_selector("copy-diff", cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied.as_deref(), Some("-old\n+new"));
+}

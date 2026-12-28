@@ -5631,5 +5631,8 @@
   "Files that are deleted: {}": "Файлы, которые будут удалены: {}",
   "Files whose changes are lost: {}": "Файлы, изменения в которых будут потеряны: {}",
   "Deleted files that come back: {}": "Удалённые файлы, которые вернутся: {}",
-  "Rewind chat & files": "Перемотать чат и файлы"
+  "Rewind chat & files": "Перемотать чат и файлы",
+  "Show full output": "Показать весь вывод",
+  "Showing {} of {}.": "Показано {} из {}.",
+  "Copy diff": "Копировать изменения"
 }
