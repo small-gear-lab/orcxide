@@ -5325,5 +5325,6 @@
   "Send or remove the notes on the video before moving it": "Envoyez ou supprimez les notes de la vidéo avant de la déplacer",
   "Expand diagram": "Agrandir le diagramme",
   "Diagram error:": "Erreur de diagramme :",
-  "Invalid mermaid syntax": "Syntaxe Mermaid invalide"
+  "Invalid mermaid syntax": "Syntaxe Mermaid invalide",
+  "Claude denies it on its own in {} if nobody answers.": "Claude refuse automatiquement dans {} si personne ne répond."
 }

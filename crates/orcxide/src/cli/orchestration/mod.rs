@@ -235,6 +235,8 @@ pub struct Asked {
     /// The tool it asks to use.
     pub title: String,
     pub detail: String,
+    /// When the agent's own dialog blocks it, in seconds since 1970.
+    pub expires_at: Option<i64>,
 }
 
 /// A worker that a terminal of this daemon started.
@@ -281,6 +283,7 @@ pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
                     id: a.id.clone(),
                     title: a.title.clone(),
                     detail: a.detail.clone(),
+                    expires_at: a.expires_at,
                 })
                 .collect();
             Some(Started {

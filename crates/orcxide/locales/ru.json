@@ -5506,5 +5506,6 @@
   "Send or remove the notes on the video before moving it": "Перед перемещением отправьте или удалите заметки к видео",
   "Expand diagram": "Развернуть диаграмму",
   "Diagram error:": "Ошибка диаграммы:",
-  "Invalid mermaid syntax": "Некорректный синтаксис Mermaid"
+  "Invalid mermaid syntax": "Некорректный синтаксис Mermaid",
+  "Claude denies it on its own in {} if nobody answers.": "Если никто не ответит, Claude сам отклонит запрос через {}."
 }

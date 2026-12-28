@@ -49,6 +49,12 @@ enum Action {
 }
 
 /// How long something has run: "45s", "3m 5s", "1h 2m".
+/// What is left, as m:ss, before the agent decides on its own; nothing once past or unknown.
+fn time_left(asked: &crate::cli::Asked, now: i64) -> Option<String> {
+    let left = asked.expires_at? - now;
+    (left > 0).then(|| format!("{}:{:02}", left / 60, left % 60))
+}
+
 fn elapsed(seconds: i64) -> String {
     let seconds = seconds.max(0);
     let (hours, minutes, rest) = (seconds / 3600, seconds % 3600 / 60, seconds % 60);
@@ -177,7 +183,10 @@ impl Workbench {
             .collect();
         let now = jiff::Timestamp::now().as_second();
         // Ages that are said in minutes need no drawing every second.
-        let running = dock.rows.iter().any(|row| row.state == DockState::Running);
+        // A countdown is said in seconds too.
+        let running = dock.rows.iter().any(|row| {
+            row.state == DockState::Running || row.asked.iter().any(|a| time_left(a, now).is_some())
+        });
         let now = if running { now } else { now - now % 30 };
         if let Some(chat) = &mut self.chat
             && (chat.workers.dock != dock
@@ -389,8 +398,18 @@ impl Workbench {
         n: usize,
         row: &DockRow,
         first: &crate::cli::Asked,
+        now: i64,
         cx: &Context<Self>,
     ) -> Div {
+        let countdown = time_left(first, now).map(|left| {
+            div()
+                .debug_selector(|| "worker-countdown".to_owned())
+                .text_xs()
+                .child(trf(
+                    "Claude denies it on its own in {} if nobody answers.",
+                    &[&left],
+                ))
+        });
         let choose = |id: &'static str, label: &str, primary: bool, allow: bool| {
             let approval = first.id.clone();
             button(id, label.to_owned(), primary, cx)
@@ -426,6 +445,7 @@ impl Workbench {
                     .font_family(cx.theme().mono_font_family.clone())
                     .child(first.detail.clone()),
             )
+            .children(countdown)
             .child(
                 div()
                     .flex()
@@ -460,7 +480,7 @@ impl Workbench {
             return None;
         }
         let (at, n, row, first) = asked.remove(shown);
-        let card = Self::worker_question_card(at, n, row, first, cx);
+        let card = Self::worker_question_card(at, n, row, first, chat.workers.now, cx);
         let more = (!asked.is_empty()).then(|| {
             div()
                 .text_xs()
@@ -666,6 +686,7 @@ impl Workbench {
                     id: "apr_1".to_owned(),
                     title: "Bash".to_owned(),
                     detail: "make".to_owned(),
+                    expires_at: Some(2_000_000_000),
                 }],
             }];
         }

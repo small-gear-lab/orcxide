@@ -5230,5 +5230,6 @@
   "Send or remove the notes on the video before moving it": "移動前請先傳送或移除影片上的備註",
   "Expand diagram": "展開圖表",
   "Diagram error:": "圖表錯誤：",
-  "Invalid mermaid syntax": "無效的 Mermaid 語法"
+  "Invalid mermaid syntax": "無效的 Mermaid 語法",
+  "Claude denies it on its own in {} if nobody answers.": "若無人回應，Claude 將在 {} 後自動拒絕。"
 }

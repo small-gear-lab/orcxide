@@ -5255,5 +5255,6 @@
   "Send or remove the notes on the video before moving it": "Taşımadan önce videodaki notları gönderin veya kaldırın",
   "Expand diagram": "Diyagramı genişlet",
   "Diagram error:": "Diyagram hatası:",
-  "Invalid mermaid syntax": "Geçersiz Mermaid sözdizimi"
+  "Invalid mermaid syntax": "Geçersiz Mermaid sözdizimi",
+  "Claude denies it on its own in {} if nobody answers.": "Kimse yanıt vermezse Claude, {} sonra isteği otomatik olarak reddeder."
 }

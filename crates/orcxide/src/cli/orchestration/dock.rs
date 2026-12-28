@@ -114,6 +114,7 @@ fn row(state: &State, dispatch: &Dispatch, now: i64) -> Option<DockRow> {
             id: a.id.clone(),
             title: a.title.clone(),
             detail: a.detail.clone(),
+            expires_at: a.expires_at,
         })
         .collect();
     let question = state

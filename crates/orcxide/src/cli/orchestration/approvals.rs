@@ -3,7 +3,8 @@
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/main/runtime/orchestration/workers/approvals/`, `workers/turn-stops/worker-approval-text.ts`,
 //! `src/main/runtime/rpc/methods/orchestration/access/worker-approval-access.ts` and
-//! `worker/worker-approval-answer.ts`.
+//! `worker/worker-approval-answer.ts`; and at commit ac959917b:
+//! `src/main/runtime/terminal/wait/claude-open-dialog-hold.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::time::{Duration, Instant};
@@ -20,8 +21,41 @@ use crate::status::{self, Status};
 /// How long the agent's hook waits for the coordinator; its dialog is there for a person all the while.
 pub const HELD: Duration = Duration::from_secs(120);
 const DETAIL: usize = 500;
+/// The lines at the end of the screen that hold the dialog.
+const DIALOG_LINES: u64 = 40;
 /// The prompts that are questions to a person, not leave to do something.
 const OF_A_PERSON: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
+
+/// Claude's permission dialog says "Claude Code will automatically block this request in 1:59, ...": the seconds left.
+fn left_on_dialog(screen: &str) -> Option<i64> {
+    let (_, after) = screen.split_once("automatically block this request in ")?;
+    let (minutes, after) = after.split_once(':')?;
+    let seconds = after.get(..2)?;
+    Some(minutes.parse::<i64>().ok()? * 60 + seconds.parse::<i64>().ok()?)
+}
+
+/// Keep when the dialog of this worker blocks the prompt `id` on its own.
+fn note_countdown(world: &World, id: &str) -> Result<(), Failure> {
+    let terminal = world.environment.handle.as_deref();
+    let Some(terminal) = terminal.and_then(|h| h.strip_prefix("term_")?.parse().ok()) else {
+        return Ok(());
+    };
+    // A screen that cannot be read says nothing.
+    let screen = world
+        .terminals
+        .read(terminal, DIALOG_LINES)
+        .unwrap_or_default();
+    let Some(left) = left_on_dialog(&screen) else {
+        return Ok(());
+    };
+    let at = jiff::Timestamp::now().as_second() + left;
+    world.change(|state| {
+        if let Some(approval) = state.approvals.iter_mut().find(|a| a.id == id) {
+            approval.expires_at = Some(at);
+        }
+        Ok(())
+    })
+}
 
 /// The active supervised Dispatch whose worker runs in this terminal.
 fn worker_here<'a>(world: &World, state: &'a State) -> Option<&'a Dispatch> {
@@ -188,6 +222,9 @@ pub fn hold(world: &World, input: &str, held: Duration) -> Result<Option<String>
         {
             close(world, &id, "worker-ended", "because its worker ended")?;
             return Ok(None);
+        }
+        if approval.expires_at.is_none() {
+            note_countdown(world, &id)?;
         }
         // What a later hook or a refusal in the dialog says.
         if file.is_some_and(|file| {

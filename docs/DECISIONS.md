@@ -2106,11 +2106,12 @@ counts at once. A depth of 0 is the default.
 
 Orca holds the permission hook of Claude Code and answers through it, and so does orcxide: the hook of a supervised
 worker (`orcxide hook approval`, given with the settings of the run) mails the coordinator an `escalation` with the
-approval id and waits up to 2 minutes, while Claude Code shows its own dialog. `approve` and `deny` answer it. Where
-orcxide differs:
+approval id and waits up to 2 minutes, while Claude Code shows its own dialog. `approve` and `deny` answer it. Claude
+says in its dialog when it will block the request on its own: the waiting hook reads that line from the worker's screen,
+and the card in the chat of the coordinator counts it down, as Orca's does. Where orcxide differs:
 
-- The window has no Allow/Deny card for it: a person answers in the worker's terminal. The command line is never a
-  person, so `approve` needs the setting.
+- The command line is never a person, so `approve` needs the setting. A person answers on the card in the chat of the
+  coordinator, or in the worker's terminal.
 - Only Claude Code, and only workers that `worker-start` gave their own terminal or `--terminal` of one that orcxide
   started. Questions (`AskUserQuestion`) and plans (`ExitPlanMode`) are left to a person.
 - That the dialog was answered is seen from the later hooks and the conversation, not from the screen.

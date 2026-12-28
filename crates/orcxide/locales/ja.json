@@ -5229,5 +5229,6 @@
   "Send or remove the notes on the video before moving it": "移動する前に、動画のメモを送信するか削除してください",
   "Expand diagram": "図を拡大",
   "Diagram error:": "図のエラー:",
-  "Invalid mermaid syntax": "無効な Mermaid 構文"
+  "Invalid mermaid syntax": "無効な Mermaid 構文",
+  "Claude denies it on its own in {} if nobody answers.": "誰も回答しない場合、Claude は {} 後に自動的に拒否します。"
 }

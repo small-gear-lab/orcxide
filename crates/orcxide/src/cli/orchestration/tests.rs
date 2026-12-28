@@ -28,6 +28,8 @@ pub struct Stand {
     pub interrupted: Arc<Mutex<Vec<u64>>>,
     /// Those whose agent does not read.
     pub refusing: Arc<Mutex<Vec<u64>>>,
+    /// What a screen shows below its output.
+    pub dialog: Arc<Mutex<String>>,
 }
 
 impl Terminals for Stand {
@@ -64,7 +66,8 @@ impl Terminals for Stand {
     }
 
     fn read(&self, id: u64, _limit: u64) -> Result<String, String> {
-        Ok(format!("output of {id}"))
+        let dialog = self.dialog.lock().expect("dialog").clone();
+        Ok(format!("output of {id}{dialog}"))
     }
 
     fn close(&self, id: u64) -> Result<(), String> {
@@ -766,6 +769,8 @@ fn a_coordinator_denies_or_when_allowed_approves_a_prompt() {
     let o = Orchestration::new("approvals");
     let worker = o.ok(1, "worker-start", &["--spec", "x", "--agent", "claude"]);
     let ctx = text(&worker["dispatchId"]);
+    "\nClaude Code will automatically block this request in 1:59, or answer now."
+        .clone_into(&mut o.stand.dialog.lock().expect("dialog"));
     let answer = prompted(&o, 10, |id| {
         let words = ["--dispatch", &ctx, "--prompt", id, "--reason", "keep it"];
         let refused = o.run(1, "approve", &words).expect_err("off");
@@ -778,6 +783,15 @@ fn a_coordinator_denies_or_when_allowed_approves_a_prompt() {
         let body = text(&mail["messages"][0]["body"]);
         assert!(body.contains("rm -r build") && body.contains("orchestration deny --dispatch"));
         assert!(!body.contains("orchestration approve"));
+        // The countdown of the dialog is read from the worker's screen.
+        let left = loop {
+            let state = o.world(1).read().expect("state");
+            if let Some(at) = state.approvals[0].expires_at {
+                break at - jiff::Timestamp::now().as_second();
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        };
+        assert!((100..=119).contains(&left), "{left}");
         o.ok(1, "deny", &words);
     })
     .expect("answered");

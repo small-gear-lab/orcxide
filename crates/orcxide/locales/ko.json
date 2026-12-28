@@ -5230,5 +5230,6 @@
   "Send or remove the notes on the video before moving it": "옮기기 전에 동영상의 메모를 보내거나 삭제하세요",
   "Expand diagram": "다이어그램 확대",
   "Diagram error:": "다이어그램 오류:",
-  "Invalid mermaid syntax": "유효하지 않은 Mermaid 구문"
+  "Invalid mermaid syntax": "유효하지 않은 Mermaid 구문",
+  "Claude denies it on its own in {} if nobody answers.": "아무도 응답하지 않으면 {} 후 Claude가 자동으로 거부합니다."
 }
