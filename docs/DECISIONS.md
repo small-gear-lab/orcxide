@@ -4503,3 +4503,13 @@ the profile of the settings is that of new tabs. A switch is asked first, as it 
 - The saved layout names the profile of each page. The pages of all profiles are opened again on the first turn to the
   browser.
 - What differs: the submenu says "Profile" without the name of the chosen one beside it, which is marked in the list.
+
+## Slow tests
+
+Tests that look as if they hang have been tests that are slow in an unoptimized build. Two causes were found:
+
+- Pictures are decoded and drawn by crates that are many times slower without optimization. A frame of the page of
+  mascots took over ten seconds. Those crates are optimized in the `dev` profile; our own are not.
+- Advancing the clock of a test runs everything that the window does now and then, each time drawing it. A test waits
+  in steps of the shortest wait up to the longest, and stops when what it waits for is there, rather than advancing
+  by the longest at once.

@@ -9273,17 +9273,25 @@ fn the_explorer_shows_files_that_are_made_and_removed_while_it_is_open(cx: &mut 
             workbench.toggle_side(super::side::Side::Files, window, cx);
         });
     });
-    let listed = |cx: &mut VisualTestContext| {
-        // The longest it waits: a slow read, as on a busy machine, puts the next one off.
-        cx.executor().advance_clock(Duration::from_mins(5));
-        cx.run_until_parked();
-        cx.read_entity(&view, |workbench, _| workbench.listed_rows())
+    // A slow read, as on a busy machine, puts the next one off, by five minutes at most. That long is waited in steps
+    // of the shortest wait, as every step runs, and draws, all that the window does now and then.
+    let assert_listed = |cx: &mut VisualTestContext, expected: &[&str]| {
+        let mut rows = Vec::new();
+        for _ in 0..100 {
+            cx.executor().advance_clock(Duration::from_secs(3));
+            cx.run_until_parked();
+            rows = cx.read_entity(&view, |workbench, _| workbench.listed_rows());
+            if rows == expected {
+                break;
+            }
+        }
+        assert_eq!(rows, expected);
     };
-    assert_eq!(listed(cx), [] as [String; 0]);
+    assert_listed(cx, &[]);
     std::fs::write(root.join("made"), "").expect("written");
-    assert_eq!(listed(cx), ["made"]);
+    assert_listed(cx, &["made"]);
     std::fs::remove_file(root.join("made")).expect("removed");
-    assert_eq!(listed(cx), [] as [String; 0]);
+    assert_listed(cx, &[]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
