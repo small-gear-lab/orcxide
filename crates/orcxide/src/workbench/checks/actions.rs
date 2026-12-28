@@ -13,6 +13,7 @@ use orcxide_core::{Link, LinkSource};
 
 use crate::backend::Change;
 use crate::github::branch::{Pull, State};
+use crate::github::hosted::{self, Provider};
 use crate::github::item::Target;
 use crate::github::write::Write;
 use crate::i18n::{tr, trf};
@@ -73,6 +74,19 @@ impl Workbench {
         let pulls = details.links.into_iter();
         let mut pulls = pulls.filter(|link| link.source == LinkSource::Pull);
         pulls.find_map(|link| Target::of(&link.url).map(|_| link.url))
+    }
+
+    /// The address of the merge request of GitLab that the workspace of the panel was linked to.
+    pub(super) fn linked_merge_request(&self) -> Option<String> {
+        let path = self.workspace().path.as_ref()?;
+        if *path != self.checks.directory {
+            return None;
+        }
+        let links = self.details_of(path).links.into_iter();
+        links
+            .filter(|link| link.source == LinkSource::Pull)
+            .map(|link| link.url)
+            .find(|url| url.contains("/-/merge_requests/"))
     }
 
     pub(super) fn ask_rerun(&mut self, failed: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -145,6 +159,9 @@ impl Workbench {
     /// Link the pull request that was typed to the workspace, asking first when another one is linked.
     pub(super) fn link_pull(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.written(&Field::LinkPull, cx);
+        if self.checks.provider == Provider::GitLab {
+            return self.link_merge_request(&typed, window, cx);
+        }
         // Without a pull request the repository is not known: only an address says it then.
         let found = self.shown_pull().map_or_else(
             || Target::of(typed.trim().trim_end_matches('/')).filter(|found| found.pull),
@@ -180,19 +197,68 @@ impl Workbench {
         self.ask_confirmation(asked, window, cx);
     }
 
+    fn link_merge_request(&mut self, typed: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let glab = self.glab_at(self.checks.directory.clone());
+        let place = hosted::place(&glab, &self.forge_vars);
+        let number = place
+            .as_ref()
+            .and_then(|place| place.merge_request_of(typed));
+        let (Some(place), Some(number)) = (place, number) else {
+            return self.tell(
+                tr("Enter the number or address of a merge request of this project"),
+                cx,
+            );
+        };
+        let link = Link {
+            source: LinkSource::Pull,
+            key: format!("!{number}"),
+            url: format!("https://{}/-/merge_requests/{number}", place.repository()),
+        };
+        let Some(was) = self.linked_merge_request().filter(|was| *was != link.url) else {
+            return self.keep_link(Some(link), window, cx);
+        };
+        let lines = vec![
+            Line::Warning(trf(
+                "The workspace no longer references {}. Nothing on GitLab changes.",
+                &[&was],
+            )),
+            Line::Item(link.url.clone()),
+        ];
+        let replace = Choice::new("send", "Replace", false, move |this, window, cx| {
+            this.keep_link(Some(link.clone()), window, cx);
+        });
+        let ticket = self.next_id();
+        let title = tr("Replace the linked merge request?").to_owned();
+        let asked = Confirmation::new(title, lines, vec![replace], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
     pub(super) fn ask_unlink(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(was) = self.linked_pull() else {
+        let gitlab = self.checks.provider == Provider::GitLab;
+        let was = if gitlab {
+            self.linked_merge_request()
+        } else {
+            self.linked_pull()
+        };
+        let Some(was) = was else {
             return;
         };
-        let lines = vec![Line::Warning(trf(
-            "The workspace no longer references {}. Nothing on GitHub changes.",
-            &[&was],
-        ))];
+        let said = if gitlab {
+            "The workspace no longer references {}. Nothing on GitLab changes."
+        } else {
+            "The workspace no longer references {}. Nothing on GitHub changes."
+        };
+        let lines = vec![Line::Warning(trf(said, &[&was]))];
         let remove = Choice::new("send", "Remove link", true, |this, window, cx| {
             this.keep_link(None, window, cx);
         });
         let ticket = self.next_id();
-        let title = tr("Remove the link to the pull request?").to_owned();
+        let title = if gitlab {
+            tr("Remove the link to the merge request?")
+        } else {
+            tr("Remove the link to the pull request?")
+        }
+        .to_owned();
         let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
         self.ask_confirmation(asked, window, cx);
     }
@@ -204,9 +270,10 @@ impl Workbench {
             return self.tell(tr("Choose a workspace of a repository first"), cx);
         }
         let mut details = self.details_of(&path);
-        details
-            .links
-            .retain(|old| old.source != LinkSource::Pull || Target::of(&old.url).is_none());
+        details.links.retain(|old| {
+            old.source != LinkSource::Pull
+                || (Target::of(&old.url).is_none() && !old.url.contains("/-/merge_requests/"))
+        });
         details.links.extend(link);
         self.checks.linking = false;
         self.review.said = None;

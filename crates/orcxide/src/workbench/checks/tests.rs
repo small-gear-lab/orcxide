@@ -609,6 +609,8 @@ here=$(dirname "$0")
 case "$*" in
   *merge_requests/6) printf '%s\n' "$*" >> "$here/asked"; cat "$here/standing"; exit 0 ;;
   "mr merge"*) printf '%s\n' "$*" >> "$here/asked"; exit 0 ;;
+  *discussions/abc1*) printf '%s\n' "$*" >> "$here/asked"; cat >/dev/null; printf '{}'; exit 0 ;;
+  */discussions?per_page=100) cat "$here/talk" 2>/dev/null || printf '[]'; exit 0 ;;
 esac
 . "$here/glab"
 "#;
@@ -668,5 +670,27 @@ fn a_merge_request_that_waits_for_approval_is_not_merged(cx: &mut TestAppContext
     click("checks-merge", cx);
     view.read_with(cx, |this, _| assert!(this.confirmation.is_none()));
     assert!(!asked(&root).contains("mr merge"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_conversation_of_a_merge_request_is_read_and_resolved_in_the_panel(cx: &mut TestAppContext) {
+    let root = scratch("merge-request-talk");
+    std::fs::write(
+        root.join("talk"),
+        r#"[{"id":"abc1","notes":[{"system":false,"resolvable":true,"resolved":false,"body":"Why?",
+            "author":{"username":"ann"},"position":{"new_path":"a.txt","new_line":1}}]}]"#,
+    )
+    .expect("talk");
+    let (view, cx) = merge_request(
+        cx,
+        &root,
+        r#"{"sha":"abc123","detailed_merge_status":"mergeable"}"#,
+    );
+    click("resolve-0", cx);
+    wait(cx, "resolved", |_| {
+        asked(&root).contains("discussions/abc1")
+    });
+    view.read_with(cx, |this, _| assert!(this.confirmation.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }

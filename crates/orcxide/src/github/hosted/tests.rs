@@ -94,7 +94,7 @@ const NEW: NewReview = NewReview {
 
 /// What the panel would show, in short.
 fn shown(place: &Place) -> (u64, String, bool, Vec<(String, State)>) {
-    let pull = read(place).expect("read").expect("a review");
+    let pull = read(place, None).expect("read").expect("a review");
     assert_eq!(pull.problems, Vec::<String>::new());
     let checks = pull.checks.into_iter().map(|c| (c.name, c.state));
     (pull.target.number, pull.state, pull.draft, checks.collect())
@@ -216,7 +216,7 @@ fn azure_devops_reviews_and_checks_are_read_and_one_is_made() {
     );
     let checks = vec![("ci/build".to_owned(), State::Passed)];
     assert_eq!(shown(&place), (4, "OPEN".to_owned(), false, checks));
-    let pull = read(&place).expect("read").expect("a review");
+    let pull = read(&place, None).expect("read").expect("a review");
     assert!(
         pull.url.ends_with("/org/proj/_git/repo/pullrequest/4"),
         "{}",
@@ -236,6 +236,7 @@ printf '%s\n' "$*" >> "$(dirname "$0")/asked"
 case "$*" in
   *"merge_requests?source_branch=topic&"*)
     echo '[{"iid":5,"title":"Ours","state":"opened","web_url":"https://gitlab.test/g/s/n/-/merge_requests/5","source_branch":"topic","source_project_id":1,"target_project_id":1,"sha":"abc"}]' ;;
+  *merge_requests/5/discussions*) echo '[{"id":"d1","notes":[{"system":false,"body":"Fine","author":{"username":"ann"}}]}]' ;;
   *merge_requests/5) echo '{"head_pipeline":{"id":11,"status":"failed","web_url":"https://gitlab.test/p/11"}}' ;;
   *pipelines/11/jobs*)
     echo '[{"id":21,"name":"unit","stage":"test","status":"failed"},{"id":22,"name":"flaky","stage":"test","status":"failed","allow_failure":true}]' ;;

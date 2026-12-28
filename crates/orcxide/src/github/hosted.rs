@@ -199,6 +199,25 @@ impl Place {
         format!("{}/{}", self.host, self.path)
     }
 
+    /// The number of the merge request that `typed` names: `!12`, `#12`, `12`, or its address in this project.
+    #[must_use]
+    pub fn merge_request_of(&self, typed: &str) -> Option<u64> {
+        if self.provider != Provider::GitLab {
+            return None;
+        }
+        let typed = typed.trim().trim_end_matches('/');
+        let number = match typed.split_once("://") {
+            Some((_, rest)) => {
+                let (project, number) = rest.split_once("/-/merge_requests/")?;
+                project
+                    .eq_ignore_ascii_case(&self.repository())
+                    .then_some(number)?
+            }
+            None => typed.strip_prefix(['!', '#']).unwrap_or(typed),
+        };
+        number.parse().ok().filter(|number| *number > 0)
+    }
+
     /// The reviews of `branch`, or the latest of all; the newest first.
     pub fn reviews(&self, branch: Option<&str>) -> Result<Vec<Found>, String> {
         match self.provider {
@@ -257,19 +276,27 @@ pub fn by_branch(found: Vec<Found>) -> HashMap<String, Found> {
 }
 
 /// The review of the branch that is checked out, for the Checks panel; none when there is none.
-pub fn read(place: &Place) -> Result<Option<Pull>, String> {
+///
+/// `linked` is the address of a merge request that was linked to the workspace by hand; it is read in place of that of
+/// the branch.
+pub fn read(place: &Place, linked: Option<&str>) -> Result<Option<Pull>, String> {
     let head = git(
         &place.directory,
         &["symbolic-ref", "--quiet", "--short", "HEAD"],
     );
-    let Some(branch) = head else {
-        return Ok(None);
+    let linked = linked.and_then(|url| place.merge_request_of(url));
+    let found = match (linked, head) {
+        (Some(number), _) => gitlab::one(place, number).map_err(|error| clean(&error))?,
+        (None, None) => None,
+        (None, Some(branch)) => {
+            let default = default_branch(&place.directory);
+            let found = place
+                .reviews(Some(&branch))
+                .map_err(|error| clean(&error))?;
+            pick(found, &branch, default.as_deref())
+        }
     };
-    let default = default_branch(&place.directory);
-    let found = place
-        .reviews(Some(&branch))
-        .map_err(|error| clean(&error))?;
-    let Some(found) = pick(found, &branch, default.as_deref()) else {
+    let Some(found) = found else {
         return Ok(None);
     };
     let mut pull = Pull {
@@ -295,6 +322,12 @@ pub fn read(place: &Place) -> Result<Option<Pull>, String> {
     match place.checks(&found) {
         Ok(checks) => pull.checks = checks,
         Err(error) => pull.problems.push(clean(&error)),
+    }
+    if place.provider == Provider::GitLab {
+        match gitlab::conversations(place, found.number) {
+            Ok((threads, comments)) => (pull.threads, pull.comments) = (threads, comments),
+            Err(error) => pull.problems.push(clean(&error)),
+        }
     }
     if place.provider == Provider::GitLab && found.state == "OPEN" {
         match gitlab::standing(place, found.number, found.draft) {

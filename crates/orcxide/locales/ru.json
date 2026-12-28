@@ -5860,5 +5860,13 @@
   "Hosted-review creation defaults": "Настройки создания запросов на слияние по умолчанию",
   "Global default is {}.": "Глобальное значение по умолчанию: {}.",
   "The command of this project is removed: {}": "Команда этого проекта будет удалена: {}",
-  "The recipe that this project has for “{}” is removed.": "Рецепт этого проекта для «{}» будет удалён."
+  "The recipe that this project has for “{}” is removed.": "Рецепт этого проекта для «{}» будет удалён.",
+  "Link another MR": "Связать другой MR",
+  "Unlink MR from workspace": "Отвязать MR от рабочей области",
+  "Link an MR": "Привязать MR",
+  "MR number or URL": "Номер или URL MR",
+  "Enter the number or address of a merge request of this project": "Введите номер или адрес запроса на слияние этого проекта",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "Рабочая область больше не ссылается на {}. На GitLab ничего не меняется.",
+  "Replace the linked merge request?": "Заменить привязанный запрос на слияние?",
+  "Remove the link to the merge request?": "Удалить связь с запросом на слияние?"
 }

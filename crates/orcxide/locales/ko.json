@@ -5581,5 +5581,13 @@
   "Hosted-review creation defaults": "호스팅 PR 생성 기본값",
   "Global default is {}.": "전역 기본값은 {}.",
   "The command of this project is removed: {}": "이 프로젝트의 명령이 제거됩니다: {}",
-  "The recipe that this project has for “{}” is removed.": "이 프로젝트의 “{}” 레시피가 제거됩니다."
+  "The recipe that this project has for “{}” is removed.": "이 프로젝트의 “{}” 레시피가 제거됩니다.",
+  "Link another MR": "다른 MR 연결",
+  "Unlink MR from workspace": "작업 공간에서 MR 연결 해제",
+  "Link an MR": "MR 연결",
+  "MR number or URL": "MR 번호 또는 URL",
+  "Enter the number or address of a merge request of this project": "이 프로젝트의 병합 요청 번호나 주소를 입력하세요",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "작업 공간이 더 이상 {}을(를) 참조하지 않습니다. GitLab에서는 아무것도 바뀌지 않습니다.",
+  "Replace the linked merge request?": "연결된 병합 요청을 바꿀까요?",
+  "Remove the link to the merge request?": "병합 요청 연결을 제거할까요?"
 }

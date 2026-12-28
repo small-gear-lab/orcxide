@@ -3,10 +3,10 @@
 use serde_json::Value;
 
 use super::{Found, NewReview, Place, line, web};
-use crate::github::branch::{Check, Details, State};
+use crate::github::branch::{Check, Details, State, Thread};
 use crate::github::check_log;
 use crate::github::forges::Failure;
-use crate::github::item::clean;
+use crate::github::item::{Entry, EntryKind, clean};
 use crate::github::merge_request;
 
 /// `group/name` as the API of GitLab takes it in a path.
@@ -52,6 +52,63 @@ fn found(value: &Value) -> Option<Found> {
         fork: !source.is_null() && *source != value["target_project_id"],
         head: line(&value["sha"]),
     })
+}
+
+/// The review of this number.
+pub(super) fn one(place: &Place, number: u64) -> Result<Option<Found>, String> {
+    Ok(found(&get(place, &format!("/merge_requests/{number}"))?))
+}
+
+/// What was said on a merge request: what can be resolved as conversations, the rest one by one.
+pub(super) fn conversations(
+    place: &Place,
+    number: u64,
+) -> Result<(Vec<Thread>, Vec<Entry>), String> {
+    let asked = format!("/merge_requests/{number}/discussions?per_page=100");
+    let answer = get(place, &asked)?;
+    let (mut threads, mut comments) = (Vec::new(), Vec::new());
+    for discussion in answer.as_array().into_iter().flatten() {
+        let notes: Vec<&Value> = discussion["notes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|note| note["system"] != true)
+            .collect();
+        let Some(first) = notes.first() else {
+            continue;
+        };
+        let author = |note: &Value| line(&note["author"]["username"]);
+        let body = |note: &Value| clean(note["body"].as_str().unwrap_or_default());
+        let resolvable: Vec<&&Value> = notes.iter().filter(|n| n["resolvable"] == true).collect();
+        // The id goes into a path, so it is to be what it says it is.
+        let id = discussion["id"]
+            .as_str()
+            .filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric()));
+        let (false, Some(id)) = (resolvable.is_empty(), id) else {
+            comments.extend(notes.iter().map(|note| Entry {
+                author: author(note),
+                when: line(&note["created_at"]),
+                kind: EntryKind::Comment,
+                body: body(note),
+                subject: String::new(),
+            }));
+            continue;
+        };
+        let position = &first["position"];
+        let at = position["new_line"]
+            .as_u64()
+            .or_else(|| position["old_line"].as_u64());
+        threads.push(Thread {
+            id: id.to_owned(),
+            resolved: resolvable.iter().all(|n| n["resolved"] == true),
+            outdated: false,
+            path: line(&position["new_path"]),
+            line: at.unwrap_or_default(),
+            root: 0,
+            comments: notes.iter().map(|n| (author(n), body(n))).collect(),
+        });
+    }
+    Ok((threads, comments))
 }
 
 pub(super) fn reviews(place: &Place, branch: Option<&str>) -> Result<Vec<Found>, String> {

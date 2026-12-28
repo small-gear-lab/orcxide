@@ -5685,5 +5685,13 @@
   "Hosted-review creation defaults": "Valores predeterminados para crear revisiones alojadas",
   "Global default is {}.": "El valor predeterminado global es {}.",
   "The command of this project is removed: {}": "Se elimina el comando de este proyecto: {}",
-  "The recipe that this project has for “{}” is removed.": "Se elimina la receta que este proyecto tiene para «{}»."
+  "The recipe that this project has for “{}” is removed.": "Se elimina la receta que este proyecto tiene para «{}».",
+  "Link another MR": "Vincular otro MR",
+  "Unlink MR from workspace": "Desvincular MR del espacio de trabajo",
+  "Link an MR": "Vincular una MR",
+  "MR number or URL": "Número o URL de la MR",
+  "Enter the number or address of a merge request of this project": "Introduce el número o la dirección de una merge request de este proyecto",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "El espacio de trabajo ya no hace referencia a {}. Nada cambia en GitLab.",
+  "Replace the linked merge request?": "¿Sustituir la merge request vinculada?",
+  "Remove the link to the merge request?": "¿Quitar el vínculo con la merge request?"
 }

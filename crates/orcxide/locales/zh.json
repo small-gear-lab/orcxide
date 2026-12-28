@@ -5581,5 +5581,13 @@
   "Hosted-review creation defaults": "托管评审创建默认值",
   "Global default is {}.": "全局默认是{}。",
   "The command of this project is removed: {}": "此项目的命令将被删除：{}",
-  "The recipe that this project has for “{}” is removed.": "此项目的“{}”配方将被删除。"
+  "The recipe that this project has for “{}” is removed.": "此项目的“{}”配方将被删除。",
+  "Link another MR": "关联另一个 MR",
+  "Unlink MR from workspace": "取消 MR 与工作区的关联",
+  "Link an MR": "关联 MR",
+  "MR number or URL": "MR 编号或 URL",
+  "Enter the number or address of a merge request of this project": "请输入此项目的合并请求编号或地址",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "工作区不再引用 {}。GitLab 上没有任何更改。",
+  "Replace the linked merge request?": "替换已关联的合并请求？",
+  "Remove the link to the merge request?": "移除与合并请求的关联？"
 }

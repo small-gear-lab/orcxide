@@ -763,9 +763,31 @@ impl Workbench {
         if writes.is_empty() {
             return;
         }
-        let gh = self.gh_at(directory);
+        let gh = self.gh_at(directory.clone());
+        let glab = self.glab_at(directory);
+        let vars = self.forge_vars.clone();
         let sending = cx.background_spawn(async move {
-            let refused = writes.iter().filter_map(|write| write.send(&gh).err());
+            // A conversation of a merge request is resolved through GitLab.
+            let gitlab =
+                hosted::place(&glab, &vars).filter(|place| place.provider == Provider::GitLab);
+            let refused = writes.iter().filter_map(|write| match (&gitlab, write) {
+                (
+                    Some(place),
+                    Write::ResolveThread {
+                        target,
+                        thread,
+                        resolve,
+                    },
+                ) => {
+                    let at = Reference {
+                        merge_request: true,
+                        number: target.number,
+                    };
+                    let change = Change::Resolve(thread.clone(), *resolve);
+                    hosted::item::send(place, at, &change).err()
+                }
+                _ => write.send(&gh).err(),
+            });
             refused.collect::<Vec<_>>()
         });
         cx.spawn_in(window, async move |this, cx| {

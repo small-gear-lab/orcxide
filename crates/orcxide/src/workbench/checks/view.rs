@@ -204,7 +204,10 @@ impl Workbench {
                     .gap_2()
                     .child(create)
                     .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx))
-                    .child(Self::link_button(tr("Link a PR"), cx)),
+                    .child(Self::link_button(
+                        tr(if merge { "Link an MR" } else { "Link a PR" }),
+                        cx,
+                    )),
             )
             .children(self.link_row(cx))
     }
@@ -213,6 +216,21 @@ impl Workbench {
         button("checks-link", label, false, cx)
             .debug_selector(|| "checks-link".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.show_link(window, cx)))
+    }
+
+    /// "Link another MR", and what takes back one that was linked by hand.
+    fn merge_request_links(&self, cx: &Context<Self>) -> Div {
+        let unlink = self.linked_merge_request().is_some().then(|| {
+            button("checks-unlink", tr("Unlink MR from workspace"), false, cx)
+                .debug_selector(|| "checks-unlink".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| this.ask_unlink(window, cx)))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .child(Self::link_button(tr("Link another MR"), cx))
+            .children(unlink)
     }
 
     /// The field for the pull request to link, while one is being typed.
@@ -224,7 +242,11 @@ impl Workbench {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().child(tr("PR number or URL")))
+                .child(div().child(tr(if self.checks.provider == Provider::GitLab {
+                    "MR number or URL"
+                } else {
+                    "PR number or URL"
+                })))
                 .child(Input::new(field))
                 .child(
                     div()
@@ -661,6 +683,7 @@ impl Workbench {
                 _ => None,
             })
             .children((pull.provider == Provider::GitHub).then(|| self.pull_actions(pull, cx)))
+            .children((pull.provider == Provider::GitLab).then(|| self.merge_request_links(cx)))
             .children(self.link_row(cx));
         // Conflicts can keep checks from running: none are said to be missing before those are resolved.
         let listed =
@@ -693,7 +716,10 @@ impl Workbench {
             .children(
                 (pull.checks.len() >= CHECKS).then(|| nothing(tr("Showing first 100 checks"), cx)),
             )
-            .children((pull.provider == Provider::GitHub).then(|| self.pull_comments(pull, cx)))
+            .children(
+                matches!(pull.provider, Provider::GitHub | Provider::GitLab)
+                    .then(|| self.pull_comments(pull, cx)),
+            )
     }
 
     fn pull_comments(&self, pull: &Pull, cx: &Context<Self>) -> Div {
@@ -721,7 +747,8 @@ impl Workbench {
                     )
                     .child(untrusted(("checks-comment", index), &said.body))
             }))
-            .child(self.comment_field(pull, cx))
+            // GitLab's is only read and resolved here, as in Orca.
+            .children((pull.provider == Provider::GitHub).then(|| self.comment_field(pull, cx)))
     }
 
     fn pull_check_row(&self, index: usize, check: &Check, cx: &Context<Self>) -> Div {
@@ -778,7 +805,15 @@ impl Workbench {
     fn thread_shown(&self, pull: &Pull, index: usize, thread: &Thread, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let folded = thread.resolved && !self.checks.unfolded.contains(&thread.id);
-        let mut place = format!("{}:{}", thread.path, thread.line);
+        let mut place = match (thread.path.as_str(), thread.line) {
+            // A conversation of GitLab need not be on a file.
+            ("", _) => thread
+                .comments
+                .first()
+                .map_or_default(|(author, _)| author.clone()),
+            (path, 0) => path.to_owned(),
+            (path, line) => format!("{path}:{line}"),
+        };
         for (there, said) in [(thread.resolved, "Resolved"), (thread.outdated, "Outdated")] {
             if there {
                 place = format!("{place} · {}", tr(said));
@@ -879,7 +914,7 @@ impl Workbench {
                     .justify_end()
                     .gap_2()
                     .child(resolving)
-                    .child(reply),
+                    .children((pull.provider == Provider::GitHub).then_some(reply)),
             )
     }
 

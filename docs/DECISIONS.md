@@ -2809,8 +2809,13 @@ terminals.
 - Creating is done at once. No draft is offered for Bitbucket, as
   Orca asks none of it. Gitea marks a draft with `WIP:` before the title.
 - The review of a branch is looked for in the repository of `origin` only; one from a fork is not taken for it.
-- Not taken from Orca: conversations of these reviews in the panel, a second branch name (the one followed) for the
-  lookup, linking a review by hand, and hiding a merged review by the commits it holds.
+- As in Orca, the panel shows what was said on a merge request of GitLab and resolves its conversations, at once and
+  without a question; answering and commenting are on its page. Orca reads no conversations of Bitbucket, Gitea or
+  Azure DevOps, so none are shown.
+- A merge request of GitLab can be linked to a workspace by hand, by its number or address, from the panel; it is then
+  shown in place of that of the branch. Orca enters it in the dialog of the workspace.
+- Not taken from Orca: a second branch name (the one followed) for the lookup, and hiding a merged review by the commits
+  it holds.
 
 ## The page of a merge request or issue of GitLab (#550)
 
@@ -2829,7 +2834,8 @@ than that of the repository (that of a to-do) can be read too.
   merges as one commit (#642). Assignees and reviewers are sent as the whole list of numbers, as the API takes them,
   so what another changed between reading and sending is replaced; the question names who is added and removed. A
   question about a new title or description shows the text that is replaced.
-- Not built: reactions to comments, a range of lines, and the rebase and branch-removal choices of a merge.
+- As Orca, it gives no reactions to comments, comments on one line rather than a range, and leaves the source branch
+  to what the project says. Rebasing before a merge is chosen in the Checks panel.
 
 ## Settings: Integrations and Tasks (#552)
 

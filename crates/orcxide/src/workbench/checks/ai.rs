@@ -85,7 +85,7 @@ fn chosen(pull: &Pull, queued: Option<&[Queued]>) -> (Vec<CommentThread>, Vec<Sa
                 .iter()
                 .enumerate()
                 .map(|(at, (author, body))| Said {
-                    id: (at == 0).then_some(thread.root),
+                    id: (at == 0 && thread.root > 0).then_some(thread.root),
                     author: author.clone(),
                     body: body.clone(),
                 })

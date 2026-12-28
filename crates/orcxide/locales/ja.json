@@ -5580,5 +5580,13 @@
   "Hosted-review creation defaults": "ホスト型レビュー作成のデフォルト",
   "Global default is {}.": "グローバルデフォルトは {}。",
   "The command of this project is removed: {}": "このプロジェクトのコマンドは削除されます: {}",
-  "The recipe that this project has for “{}” is removed.": "このプロジェクトの「{}」のレシピは削除されます。"
+  "The recipe that this project has for “{}” is removed.": "このプロジェクトの「{}」のレシピは削除されます。",
+  "Link another MR": "別の MR をリンク",
+  "Unlink MR from workspace": "ワークスペースから MR のリンクを解除",
+  "Link an MR": "MR をリンク",
+  "MR number or URL": "MR 番号または URL",
+  "Enter the number or address of a merge request of this project": "このプロジェクトのマージリクエストの番号かアドレスを入力してください",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "ワークスペースは {} を参照しなくなります。GitLab 上は何も変わりません。",
+  "Replace the linked merge request?": "リンクされたマージリクエストを置き換えますか？",
+  "Remove the link to the merge request?": "マージリクエストへのリンクを削除しますか？"
 }

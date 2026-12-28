@@ -129,9 +129,13 @@ impl Workbench {
         let glab = self.glab_at(self.checks.directory.clone());
         let vars = self.forge_vars.clone();
         let linked = self.linked_pull();
+        let linked_merge_request = self.linked_merge_request();
         let reading = cx.background_spawn(async move {
             match hosted::place(&glab, &vars) {
-                Some(place) => (place.provider, hosted::read(&place)),
+                Some(place) => {
+                    let read = hosted::read(&place, linked_merge_request.as_deref());
+                    (place.provider, read)
+                }
                 None => (Provider::GitHub, branch::read(&gh, linked.as_deref())),
             }
         });
@@ -245,15 +249,21 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(target) = self.shown_pull().map(|pull| pull.target.clone()) else {
+        let Some(pull) = self.shown_pull() else {
             return;
         };
+        let (target, provider) = (pull.target.clone(), pull.provider);
         let write = Write::ResolveThread {
             target,
             thread,
             resolve,
         };
-        self.ask_write(write, self.checks.directory.clone(), window, cx);
+        if provider == Provider::GitLab {
+            // Sent at once, as in Orca.
+            self.resolve_sent(vec![write], self.checks.directory.clone(), window, cx);
+        } else {
+            self.ask_write(write, self.checks.directory.clone(), window, cx);
+        }
     }
 
     /// Show the field that answers a conversation.

@@ -5607,5 +5607,13 @@
   "Hosted-review creation defaults": "Barındırılan inceleme oluşturma varsayılanları",
   "Global default is {}.": "Genel varsayılan: {}.",
   "The command of this project is removed: {}": "Bu projenin komutu kaldırılır: {}",
-  "The recipe that this project has for “{}” is removed.": "Bu projenin “{}” tarifi kaldırılır."
+  "The recipe that this project has for “{}” is removed.": "Bu projenin “{}” tarifi kaldırılır.",
+  "Link another MR": "Başka bir MR bağla",
+  "Unlink MR from workspace": "MR’yi çalışma alanından ayır",
+  "Link an MR": "MR bağla",
+  "MR number or URL": "MR numarası veya URL’si",
+  "Enter the number or address of a merge request of this project": "Bu projenin bir birleştirme isteğinin numarasını veya adresini girin",
+  "The workspace no longer references {}. Nothing on GitLab changes.": "Çalışma alanı artık {} öğesine başvurmuyor. GitLab’de hiçbir şey değişmez.",
+  "Replace the linked merge request?": "Bağlı birleştirme isteği değiştirilsin mi?",
+  "Remove the link to the merge request?": "Birleştirme isteği bağlantısı kaldırılsın mı?"
 }
