@@ -51,6 +51,16 @@ pub(super) struct Choice {
 }
 
 impl Choice {
+    /// Do what the button does, where it is not asked about.
+    pub(super) fn run_unasked(
+        &self,
+        workbench: &mut Workbench,
+        window: &mut Window,
+        cx: &mut Context<Workbench>,
+    ) {
+        (self.run)(workbench, window, cx);
+    }
+
     pub(super) fn new(
         id: &'static str,
         label: &'static str,

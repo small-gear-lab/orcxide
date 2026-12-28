@@ -70,7 +70,7 @@ fn file_lines(found: &Result<Preview, Refusal>, busy: bool) -> (Vec<Line>, bool)
 }
 
 impl Workbench {
-    fn directory_of_pane(&self, pane: Id, cx: &App) -> Option<PathBuf> {
+    pub(super) fn directory_of_pane(&self, pane: Id, cx: &App) -> Option<PathBuf> {
         let pane = self.panes.get(&pane)?;
         pane.view.read(cx).working_directory()
     }

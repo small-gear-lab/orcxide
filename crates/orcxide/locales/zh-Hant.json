@@ -5357,5 +5357,9 @@
   "Showing {} of {}.": "顯示 {}，共 {}。",
   "Copy diff": "複製差異",
   "Send all": "全部傳送",
-  "Answer the pending request before sending the queue.": "請先回覆待處理的要求，再傳送佇列。"
+  "Answer the pending request before sending the queue.": "請先回覆待處理的要求，再傳送佇列。",
+  "Ask before switching a bot’s agent": "切換 bot 的代理程式前先詢問",
+  "Queue follow-ups while a bot works": "Bot 工作時將後續訊息排入佇列",
+  "Switching agents in Home Chat also changes the bot’s default agent.": "在主聊天中切換代理程式，也會變更 bot 的預設代理程式。",
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "等到 bot 完成後再處理。關閉時，會在下一步讀取後續訊息。Slack 不受影響。"
 }

@@ -5457,5 +5457,9 @@
   "Showing {} of {}.": "Mostrando {} de {}.",
   "Copy diff": "Copiar diff",
   "Send all": "Enviar tudo",
-  "Answer the pending request before sending the queue.": "Responda à solicitação pendente antes de enviar a fila."
+  "Answer the pending request before sending the queue.": "Responda à solicitação pendente antes de enviar a fila.",
+  "Ask before switching a bot’s agent": "Perguntar antes de trocar o agente de um bot",
+  "Queue follow-ups while a bot works": "Enfileirar mensagens enquanto o bot trabalha",
+  "Switching agents in Home Chat also changes the bot’s default agent.": "Trocar de agente no Chat da Página Inicial também muda o agente padrão do bot.",
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "Aguarde o bot terminar. Quando desativado, ele lê as mensagens seguintes na próxima etapa. Não afeta o Slack."
 }

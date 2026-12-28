@@ -549,11 +549,16 @@ impl OrchestrationConfig {
 #[serde(default, deny_unknown_fields)]
 pub struct BotsConfig {
     pub enabled: bool,
+    /// What is written to the chat of a bot while it works waits until it is done; else it reads it at its next step.
+    pub queue_follow_ups: bool,
 }
 
 impl Default for BotsConfig {
     fn default() -> Self {
-        Self { enabled: true }
+        Self {
+            enabled: true,
+            queue_follow_ups: false,
+        }
     }
 }
 
@@ -859,6 +864,7 @@ pub struct ConfirmationsConfig {
     pub automations: bool,
     pub chats: bool,
     pub artifacts: bool,
+    pub bot_agent_switch: bool,
 }
 
 impl Default for ConfirmationsConfig {
@@ -869,6 +875,7 @@ impl Default for ConfirmationsConfig {
             automations: true,
             chats: true,
             artifacts: true,
+            bot_agent_switch: true,
         }
     }
 }

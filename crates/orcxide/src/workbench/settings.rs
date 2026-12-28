@@ -707,6 +707,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.bots.enabled),
     },
     Setting {
+        key: "confirmations.bot_agent_switch",
+        section: Section::General,
+        title: "Ask before switching a bot’s agent",
+        said: "Switching agents in Home Chat also changes the bot’s default agent.",
+        control: Control::Switch(|c| c.confirmations.bot_agent_switch),
+    },
+    Setting {
+        key: "bots.queue_follow_ups",
+        section: Section::General,
+        title: "Queue follow-ups while a bot works",
+        said: "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.",
+        control: Control::Switch(|c| c.bots.queue_follow_ups),
+    },
+    Setting {
         key: "agents.default_surface",
         section: Section::Agents,
         title: "Open agents as",
@@ -2581,6 +2595,7 @@ impl Workbench {
             "confirmations.automations" => asks.automations = false,
             "confirmations.chats" => asks.chats = false,
             "confirmations.artifacts" => asks.artifacts = false,
+            "confirmations.bot_agent_switch" => asks.bot_agent_switch = false,
             _ => self.switching.close_pinned_unasked = true,
         }
     }
@@ -2732,6 +2747,7 @@ impl Workbench {
         self.read_chats_again();
         self.check_spelling(cx);
         self.set_bots_enabled(config.bots.enabled);
+        self.set_bot_follow_ups(config.bots.queue_follow_ups);
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());
         self.set_workspaces(config.workspaces.clone());

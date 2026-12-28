@@ -4771,3 +4771,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   a release, system packages and Nix (an install the account cannot write says where it is), the unified Cursor/Grok
   feed, and the toasts of a run (the list and the status bar show it). mise and Volta installs are told by their paths
   and offered `mise upgrade` / `volta install`. Updates of CLIs on SSH hosts are not offered.
+
+## Settings of bots (ported from Orca)
+
+- "Queue follow-ups while a bot works" is off, as in Orca: what is written to a bot's chat while it works is typed at
+  once and read at its next step. The chats of other agents keep their own setting of the chat.
+- "Ask before switching a bot's agent" is on; the question has "Don't ask again".
+- "Ask before removing access" belongs to sharing, which needs Orca's accounts; not built.

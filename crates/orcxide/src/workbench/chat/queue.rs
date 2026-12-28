@@ -25,6 +25,7 @@ use crate::i18n::tr;
 use crate::layout::Node;
 use crate::saved::{Queued, SavedTab};
 use crate::status::Status;
+use crate::workbench::bots::FollowUps;
 use crate::workbench::composer::{AFTER_PASTE, Written};
 use crate::workbench::{Id, Workbench};
 
@@ -53,11 +54,24 @@ enum Choice {
 impl Workbench {
     /// Keep a message for later, when the agent shows a prompt that Enter would answer, or is busy with a turn and
     /// follow-ups are queued. `reverse` does the other of the two for this one message of a busy agent.
-    pub(in crate::workbench) fn queue_message(&mut self, text: &str, reverse: bool) -> bool {
+    pub(in crate::workbench) fn queue_message(
+        &mut self,
+        text: &str,
+        reverse: bool,
+        cx: &App,
+    ) -> bool {
         let Some(chat) = &self.chat else {
             return false;
         };
-        let held = self.prefs.chat.queue_follow_ups != reverse;
+        // The chats of bots have a setting of their own.
+        let directory = self.directory_of_pane(chat.pane, cx);
+        let of_bot = self.bot_of(directory.as_deref()).is_some();
+        let queues = if of_bot {
+            self.bots.follow_ups == FollowUps::Queue
+        } else {
+            self.prefs.chat.queue_follow_ups
+        };
+        let held = queues != reverse;
         if !(Self::asks_permission(chat) || held && Self::works(chat)) {
             return false;
         }

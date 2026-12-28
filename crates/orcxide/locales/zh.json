@@ -5357,5 +5357,9 @@
   "Showing {} of {}.": "显示 {}，共 {}。",
   "Copy diff": "复制差异",
   "Send all": "全部发送",
-  "Answer the pending request before sending the queue.": "请先回复待处理的请求，再发送队列。"
+  "Answer the pending request before sending the queue.": "请先回复待处理的请求，再发送队列。",
+  "Ask before switching a bot’s agent": "切换 bot 的智能体前询问",
+  "Queue follow-ups while a bot works": "bot 工作时将后续消息排队",
+  "Switching agents in Home Chat also changes the bot’s default agent.": "在主聊天中切换智能体也会更改 bot 的默认智能体。",
+  "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.": "等待 bot 完成任务。关闭后，它会在下一步读取后续消息。Slack 不受影响。"
 }

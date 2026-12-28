@@ -323,8 +323,13 @@ impl Workbench {
                 cx,
             );
         });
+        if !self.prefs.confirmations.bot_agent_switch {
+            switch.run_unasked(self, window, cx);
+            return;
+        }
         let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![switch], ticket, cx);
+        let confirmation = Confirmation::new(title, lines, vec![switch], ticket, cx)
+            .skippable("confirmations.bot_agent_switch");
         self.ask_confirmation(confirmation, window, cx);
     }
 

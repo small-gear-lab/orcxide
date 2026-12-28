@@ -40,6 +40,15 @@ use crate::cli::automation::store;
 use crate::i18n::{tr, trf};
 use crate::launch::{Launch, bots_of_user};
 
+/// What happens with what is written to a bot while it works.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum FollowUps {
+    /// Typed at once, and read at the next step of the bot.
+    Steer,
+    /// Kept until the bot is done.
+    Queue,
+}
+
 pub(super) struct Roster {
     /// The automations, to name those of a bot that is about to be deleted. `None` under test.
     pub(super) automations: Option<Store>,
@@ -48,6 +57,8 @@ pub(super) struct Roster {
     pub(super) list: Vec<Bot>,
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
+    /// The setting "Queue follow-ups while a bot works".
+    pub(super) follow_ups: FollowUps,
     pub(super) folded: bool,
     /// The faces on the heading of the folded section.
     pub(super) strip: super::bot_faces::Strip,
@@ -176,6 +187,7 @@ impl Default for Roster {
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
+            follow_ups: FollowUps::Steer,
             tidies: HashMap::new(),
             results: HashMap::new(),
             opened_results: std::collections::BTreeSet::new(),
@@ -264,6 +276,14 @@ pub(super) fn said(error: &BotError) -> String {
 impl Workbench {
     pub const fn set_bots_enabled(&mut self, enabled: bool) {
         self.bots.enabled = enabled;
+    }
+
+    pub const fn set_bot_follow_ups(&mut self, queued: bool) {
+        self.bots.follow_ups = if queued {
+            FollowUps::Queue
+        } else {
+            FollowUps::Steer
+        };
     }
 
     /// Read the bots again: the command line may have changed them.

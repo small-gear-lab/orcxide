@@ -6207,6 +6207,14 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
     cx.run_until_parked();
     let settings = bot(cx).settings;
     assert_eq!((settings.agent.as_str(), settings.model), ("codex", None));
+
+    // Once told not to ask again, the agent is changed at once.
+    press("bot-agent-choice-0", cx);
+    press("confirmation-skip", cx);
+    press("switch-agent", cx);
+    assert_eq!(bot(cx).settings.agent, "claude");
+    press("bot-agent-choice-1", cx);
+    assert_eq!(bot(cx).settings.agent, "codex");
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -2179,3 +2179,41 @@ fn all_that_waits_is_sent_as_one_message(cx: &mut TestAppContext) {
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("queued-0").is_none());
 }
+
+#[gpui_kit::test]
+fn the_chat_of_a_bot_has_its_own_setting_for_follow_ups(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-bot-queue-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let bots = orcxide_core::Bots::new(root.join("bots"));
+    bots.create("Rex", super::claude_bot()).expect("made");
+    let home = bots.list().remove(0).home;
+    let started = (workbench as Window, Some(home));
+    let (place, view, cx) = chat_in("chat-bot-queue", TOOLS, BUSY, started, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.bots.store = Some(bots);
+            workbench.read_bots();
+        });
+    });
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    // Follow-ups of the other chats are queued; a bot reads them at its next step.
+    cx.simulate_input("now");
+    cx.simulate_keystrokes("enter");
+    for _ in 0..500 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        if std::fs::read_to_string(&got).is_ok_and(|got| got.contains("now")) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(std::fs::read_to_string(&got).expect("got").contains("now"));
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.set_bot_follow_ups(true)));
+    cx.simulate_input("later");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("queued-0").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -594,7 +594,7 @@ impl Workbench {
         // A command and a file go at once; what is only words waits for the turn to end.
         let queued = attached.is_empty()
             && !is_typed_command(&agent, &text)
-            && self.queue_message(&text, reverse);
+            && self.queue_message(&text, reverse, cx);
         let mut writes = Vec::new();
         let shows_terminal =
             attached.is_empty() && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
