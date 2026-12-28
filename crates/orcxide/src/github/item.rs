@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use orcxide_core::{DiffLine, patch_files};
+use orcxide_core::{DiffLine, patch_files, patch_parts};
 use serde_json::Value;
 
 use super::Gh;
@@ -168,6 +168,10 @@ pub struct Detail {
     pub checks: Vec<Check>,
     /// The changed files, or why they are not there.
     pub files: Vec<(String, Vec<DiffLine>)>,
+    /// The part of the patch of each of those files.
+    pub patches: Vec<String>,
+    /// The tip of the branch it goes into.
+    pub base_commit: String,
     pub files_problem: Option<String>,
     /// Which of those files can be marked as viewed, and are.
     pub marks: BTreeMap<String, Mark>,
@@ -249,6 +253,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         base: line(&view["baseRefName"]),
         head: line(&view["headRefName"]),
         head_commit: line(&view["headRefOid"]),
+        base_commit: line(&view["baseRefOid"]),
         decision: line(&view["reviewDecision"]),
         entries: comments.chain(reviews).collect(),
         checks: checks.collect(),
@@ -377,7 +382,7 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
     let shared = "id,number,title,body,state,author,labels,assignees,url,comments";
     let fields = if target.pull {
         format!(
-            "{shared},isDraft,baseRefName,headRefName,headRefOid,reviewDecision,reviews,reviewRequests,\
+            "{shared},isDraft,baseRefName,headRefName,headRefOid,baseRefOid,reviewDecision,reviews,reviewRequests,\
              statusCheckRollup"
         )
     } else {
@@ -409,15 +414,19 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
         }
         match gh.run(&["pr", "diff", &number, "--repo", &repository], None) {
             Ok(patch) => {
-                detail.files = patch_files(&String::from_utf8_lossy(&patch))
+                let patch = String::from_utf8_lossy(&patch);
+                (detail.files, detail.patches) = patch_parts(&patch)
                     .into_iter()
-                    .map(|(path, mut lines)| {
-                        for line in &mut lines {
-                            line.text = clean(&line.text);
-                        }
-                        (clean(&path), lines)
+                    .flat_map(|part| {
+                        (patch_files(part).into_iter()).map(move |(path, mut lines)| {
+                            for line in &mut lines {
+                                line.text = clean(&line.text);
+                            }
+                            // What turns the direction of text is taken out of the patch as of its lines.
+                            ((clean(&path), lines), part.to_owned())
+                        })
                     })
-                    .collect();
+                    .unzip();
             }
             Err(error) => detail.files_problem = Some(clean(&error)),
         }

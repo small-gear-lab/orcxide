@@ -13246,18 +13246,12 @@ fn a_pull_request_is_changed_from_its_page_once_agreed(cx: &mut TestAppContext) 
     assert!(said.contains("why") && said.contains("because"), "{said}");
 
     // A comment on the line that the change adds.
-    view.update(cx, |this, cx| {
-        this.review.open.as_mut().expect("shown").tab = review::Tab::Files;
-        cx.notify();
+    view.update_in(cx, |this, window, cx| {
+        this.show_item_tab(review::Tab::Files, window, cx);
+        let added = DiffLinePosition::new("a", DiffSide::Modified, 1);
+        this.item_line_clicked(&added, window, cx);
     });
     cx.run_until_parked();
-    let added = read.files[0]
-        .1
-        .iter()
-        .position(|line| line.new == Some(1))
-        .expect("an added line");
-    let added: &'static str = Box::leak(format!("item-line-{added}").into_boxed_str());
-    click_on(cx, added);
     type_into(&view, Field::LineComment(target), "rename this", cx);
     let posted = "--method POST repos/o/n/pulls/7/comments";
     sent_at_once(&view, &root, posted, cx, |cx| click_on(cx, "line-send"));
@@ -13291,9 +13285,8 @@ fn a_file_of_a_pull_request_is_marked_as_viewed_and_unmarked_again_when_github_r
         this.open_item(target, root.clone(), window, cx);
     });
     cx.run_until_parked();
-    view.update(cx, |this, cx| {
-        this.review.open.as_mut().expect("shown").tab = review::Tab::Files;
-        cx.notify();
+    view.update_in(cx, |this, window, cx| {
+        this.show_item_tab(review::Tab::Files, window, cx);
     });
     cx.run_until_parked();
     let marked = |cx: &mut VisualTestContext| {
@@ -13304,16 +13297,28 @@ fn a_file_of_a_pull_request_is_marked_as_viewed_and_unmarked_again_when_github_r
         })
     };
     assert_eq!(marked(cx), [false, true]);
+    let folded = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, cx| {
+            let changes = &this.review.open.as_ref().expect("shown").changes;
+            let view = changes.view.read(cx);
+            ["a", "b"].map(|path| view.is_file_collapsed(path))
+        })
+    };
+    assert_eq!(folded(cx), [false, true]);
+    // The headers take the width of the view once it was laid out, at the next frame.
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
 
     // It is sent without a question, as in Orca.
     sent_at_once(&view, &root, "markFileAsViewed", cx, |cx| {
-        click_on(cx, "item-viewed-0");
+        click_on(cx, "item-viewed-a");
     });
     assert!(calls(&root).contains("-f pullRequestId=PR_1 -f path=a"));
     assert_eq!(marked(cx), [true, true]);
+    assert_eq!(folded(cx), [true, true]);
 
     // What GitHub refuses is shown as it was.
-    click_on(cx, "item-viewed-1");
+    click_on(cx, "item-viewed-b");
     assert!(
         calls(&root).contains("unmarkFileAsViewed"),
         "{}",
@@ -13325,6 +13330,58 @@ fn a_file_of_a_pull_request_is_marked_as_viewed_and_unmarked_again_when_github_r
         said.as_deref(),
         Some("Failed to sync viewed state with GitHub.")
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const FILES_ANSWERS: &str = r#"
+"pr view 7 "*) printf '%s' '{"id":"PR_1","title":"Fix it","state":"OPEN","url":"https://github.com/o/n/pull/7","baseRefOid":"1111111111111111111111111111111111111111","headRefOid":"2222222222222222222222222222222222222222"}';;
+"pr diff 7 --repo github.com/o/n") printf 'diff --git a/src/a.txt b/src/a.txt\n--- a/src/a.txt\n+++ b/src/a.txt\n@@ -9 +9 @@\n-nine\n+  nine\n';;
+"api --hostname github.com repos/o/n/compare/"*) printf '%s' '{"merge_base_commit":{"sha":"3333333333333333333333333333333333333333"}}';;
+*"contents/src/a.txt?ref=3333333333333333333333333333333333333333") printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\n';;
+*"contents/src/a.txt?ref=2222222222222222222222222222222222222222") printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n  nine\n';;
+"api --hostname github.com repos/o/n/pulls/7/comments"*) printf '%s' '[{"id":5,"user":{"login":"c"},"created_at":"2026-01-02T00:00:00Z","body":"why","path":"src/a.txt","line":9}]';;
+*) echo '{}';;
+"#;
+
+#[gpui_kit::test]
+fn the_files_of_a_pull_request_are_read_whole_and_shown_as_chosen(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "pull-files", FILES_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+    // Nothing of the files is asked for before they are looked at.
+    assert!(!calls(&root).contains("compare/"), "{}", calls(&root));
+    view.update_in(cx, |this, window, cx| {
+        this.show_item_tab(review::Tab::Files, window, cx);
+    });
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            let open = this.review.open.as_ref().expect("shown");
+            open.changes.shown.join("")
+        })
+    };
+    let whole = shown(cx);
+    // All of the file is there to unfold, from the commit the pull request started from.
+    assert!(whole.contains("\n one\n"), "{whole}");
+    assert!(whole.contains("-nine\n+  nine\n"), "{whole}");
+
+    click_on(cx, "pull-split");
+    click_on(cx, "pull-unified");
+    click_on(cx, "pull-tree-hide");
+    assert_eq!(cx.debug_bounds("pull-file-0"), None);
+    click_on(cx, "pull-tree-show");
+    click_on(cx, "pull-file-0");
+    click_on(cx, "pull-reply-0");
+    let replying = view.read_with(cx, |this, _| {
+        this.review.open.as_ref().expect("shown").replying.clone()
+    });
+    assert_eq!(replying.map(|(thread, _)| thread), Some(5));
     let _ = std::fs::remove_dir_all(&root);
 }
 

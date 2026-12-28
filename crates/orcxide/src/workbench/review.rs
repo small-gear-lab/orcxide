@@ -7,17 +7,14 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::text::TextView;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
 use super::dialog::button;
-use super::diff::{colour, shown};
 use super::item_edit::OnLine;
 use super::new_ticket::NewTicket;
 use super::page::nothing;
@@ -31,6 +28,7 @@ use crate::github::viewed;
 use crate::i18n::{tr, trf};
 
 mod duplicate;
+mod files;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum Tab {
@@ -48,8 +46,8 @@ pub(super) struct Open {
     pub(super) detail: Option<Detail>,
     pub(super) problem: Option<SharedString>,
     pub(super) tab: Tab,
-    /// The file whose changes are shown.
-    pub(super) file: usize,
+    /// The changes of a pull request.
+    pub(super) changes: files::Changes,
     /// The thread of a comment on a line that the field answers, and where it is.
     pub(super) replying: Option<(u64, String)>,
     /// The title and the description are being changed.
@@ -157,7 +155,7 @@ impl Workbench {
             detail: None,
             problem: None,
             tab: Tab::default(),
-            file: 0,
+            changes: files::Changes::new(window, cx),
             replying: None,
             editing: false,
             line: None,
@@ -181,19 +179,20 @@ impl Workbench {
         let asking = cx.background_spawn(async move { read(&gh, &target) });
         cx.spawn_in(window, async move |this, cx| {
             let found = asking.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 // Another item may be shown by now.
                 let Some(open) = this.review.open.as_mut().filter(|o| o.ticket == ticket) else {
                     return;
                 };
                 match found {
                     Ok(detail) => {
-                        open.file = open.file.min(detail.files.len().saturating_sub(1));
                         open.detail = Some(detail);
                         open.problem = None;
+                        this.refresh_changes(cx);
                     }
                     Err(error) => open.problem = Some(error.into()),
                 }
+                this.read_sides(window, cx);
                 cx.notify();
             });
         })
@@ -352,12 +351,9 @@ impl Workbench {
             .flex_none()
             .gap_2()
             .children(tabs.map(|(id, tab, label)| {
-                button(id, label, tab == chosen, cx).on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(open) = &mut this.review.open {
-                        open.tab = tab;
-                        cx.notify();
-                    }
-                }))
+                button(id, label, tab == chosen, cx).on_click(
+                    cx.listener(move |this, _, window, cx| this.show_item_tab(tab, window, cx)),
+                )
             }))
     }
 
@@ -477,163 +473,14 @@ impl Workbench {
             .into_any_element()
     }
 
-    /// The files of the change, and the changes of the one that is chosen.
-    fn changed_files(&self, open: &Open, detail: &Detail, cx: &Context<Self>) -> AnyElement {
-        if let Some(problem) = &detail.files_problem {
-            return div().child(problem.clone()).into_any_element();
-        }
-        let Some((_, lines)) = detail.files.get(open.file) else {
-            return nothing(tr("No changes"), cx).into_any_element();
-        };
-        let names = detail.files.iter().enumerate().map(|(index, (path, _))| {
-            let name = div()
-                .id(("item-file", index))
-                .flex_1()
-                .min_w_0()
-                .px_2()
-                .rounded_sm()
-                .cursor_pointer()
-                .when(index == open.file, |row| row.bg(cx.theme().secondary))
-                .child(path.clone())
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(open) = &mut this.review.open {
-                        open.file = index;
-                        cx.notify();
-                    }
-                }));
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap_2()
-                .child(name)
-                .children(self.viewed_box(open, detail, (index, path), cx))
-        });
-        let changes = lines.iter().enumerate().map(|(index, line)| {
-            // A line that is there after the change is commented on by its number there.
-            let at = line
-                .new
-                .map(|new| (new, false))
-                .or_else(|| line.old.map(|old| (old, true)));
-            let path = detail.files[open.file].0.clone();
-            let row = div()
-                .id(("item-line", index))
-                .debug_selector(move || format!("item-line-{index}"))
-                .flex_none()
-                .whitespace_nowrap()
-                .text_color(colour(line.kind, cx))
-                .child(shown(line));
-            match at {
-                Some((number, old)) => row
-                    .cursor_pointer()
-                    .hover(|row| row.bg(cx.theme().muted))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        let on = OnLine {
-                            path: path.clone(),
-                            line: number,
-                            old,
-                        };
-                        this.comment_on(on, window, cx);
-                    })),
-                None => row,
-            }
-        });
-        let mono = self
-            .font
-            .family
-            .clone()
-            .map_or_else(|| cx.theme().mono_font_family.clone(), SharedString::from);
-        div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .children(Self::viewed_count(detail, cx))
-            .child(
-                div()
-                    .id("item-file-list")
-                    .flex()
-                    .flex_col()
-                    .max_h_40()
-                    .overflow_y_scroll()
-                    .children(names),
-            )
-            .child(
-                div()
-                    .id("item-lines")
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_col()
-                    .border_t_1()
-                    .border_color(cx.theme().border)
-                    .overflow_scroll()
-                    .font_family(mono)
-                    .children(changes)
-                    .children(
-                        lines
-                            .is_empty()
-                            .then(|| div().child(tr("No lines to show"))),
-                    ),
-            )
-            .into_any_element()
-    }
-
-    /// How many of the files are marked as viewed.
-    fn viewed_count(detail: &Detail, cx: &Context<Self>) -> Option<Div> {
-        if detail.marks.is_empty() {
-            return None;
-        }
-        let seen = detail
-            .files
-            .iter()
-            .filter(|(path, _)| detail.marks.get(path).is_some_and(|mark| mark.viewed))
-            .count();
-        let said = if detail.files.len() == 1 {
-            trf("{} / {} file viewed", &[&seen.to_string(), "1"])
-        } else {
-            let all = detail.files.len().to_string();
-            trf("{} / {} files viewed", &[&seen.to_string(), &all])
-        };
-        Some(div().text_color(cx.theme().muted_foreground).child(said))
-    }
-
-    /// The tick that marks a file as viewed, for one that GitHub takes a mark of.
-    fn viewed_box(
-        &self,
-        open: &Open,
-        detail: &Detail,
-        (index, shown): (usize, &str),
-        cx: &Context<Self>,
-    ) -> Option<Stateful<Div>> {
-        let mark = detail.marks.get(shown)?;
-        let pending = (self.review.marking).contains(&(open.target.clone(), mark.path.clone()));
-        let (viewed, path) = (mark.viewed, shown.to_owned());
-        let tip = if viewed {
-            "Unmark viewed"
-        } else {
-            "Mark viewed"
-        };
-        let tick = Checkbox::new(("item-viewed", index))
-            .label(tr("Viewed"))
-            .checked(viewed)
-            .disabled(pending)
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.mark_viewed(&path, !viewed, window, cx);
-            }));
-        Some(
-            div()
-                .id(("item-viewed-tip", index))
-                .debug_selector(move || format!("item-viewed-{index}"))
-                .flex_none()
-                .tooltip(move |window, cx| Tooltip::new(tr(tip)).build(window, cx))
-                .child(tick),
-        )
-    }
-
     /// Show the mark at once and send it, as Orca does, taking it back when GitHub refuses.
-    fn mark_viewed(&mut self, shown: &str, viewed: bool, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn mark_viewed(
+        &mut self,
+        shown: &str,
+        viewed: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(open) = &mut self.review.open else {
             return;
         };
@@ -668,6 +515,8 @@ impl Workbench {
                         mark.viewed = !viewed;
                     }
                     this.tell(tr("Failed to sync viewed state with GitHub."), cx);
+                } else if this.review.open.as_ref().is_some_and(|o| o.target == key.0) {
+                    this.fold_viewed(&shown, viewed, cx);
                 }
                 cx.notify();
             });

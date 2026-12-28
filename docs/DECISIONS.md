@@ -603,8 +603,7 @@ and the other forges are still only listed.
 
 Titles and texts are written by whoever can write on GitHub. Control characters and the marks that turn the direction
 of text are taken out. Markdown is drawn, but no picture in it is fetched, which would tell its host who reads it, and
-only addresses of the web are opened. Not built: the timeline of events, avatars, pictures, the comments on lines
-beside the change (they are in the conversation), more than 100 of them, and marking a file as viewed.
+only addresses of the web are opened. Not built: avatars, pictures and more than 100 comments on lines.
 
 Writing: comments, replies to a thread on a line, closing and reopening (an issue as completed or not planned),
 ready and draft, approving, requesting changes, merging, and new issues and pull requests. As in Orca, merging and
@@ -2422,8 +2421,21 @@ the marks (`markFileAsViewed`), so they are those of its website. As in Orca, th
 a question, and taken back when GitHub refuses; the marks of at most three hundred files are read, and a file that
 changed since it was marked counts as not viewed. A file beyond those has no tick.
 
-Not built from that page of Orca: the tree of the files, hiding changes of white space, showing the unchanged lines
-around a change, the changes side by side and the changes of all files under each other.
+## The files of a pull request (ported from Orca)
+
+- The changes of all files stand under each other, with the tree of the files beside them (filter by name, by ending
+  and without the viewed ones; it can be put away). The files that are viewed are folded when they are first shown, and
+  a file is folded when its mark is taken by GitHub.
+- "Unified" or "Split", "Hide whitespace", "Wrap lines", "Expand all" and "Collapse all", as in Orca. "Hide whitespace"
+  and "Wrap lines" are the settings of the diffs of the workspace, so they hide what those hide (changes of the amount
+  of white space, unless a file has no other).
+- The unchanged lines need all of the file: both sides are asked of GitHub when the tab is first looked at, the old one
+  from the commit the pull request started from, as Orca does. They are asked for at most 100 files at once and before
+  any is shown, where Orca asks for a file when it comes into view; the rest, binary files, links, submodules and files
+  over 8 MiB are shown as `gh pr diff` gives them.
+- A comment is put on a line by pressing it; only a line that the patch of GitHub has takes one. The comments that are
+  on lines stand under them.
+- Not built: selecting several lines for one comment, resizing the tree, restoring where the list was scrolled to.
 
 ## Closing an issue as a duplicate
 

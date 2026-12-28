@@ -136,6 +136,7 @@ impl Workbench {
         // What is boxed in the editors follows the setting.
         self.redraw_editors(cx);
         self.set_diff_context(cx);
+        self.refresh_changes(cx);
         if whitespace && self.diff.is_read() {
             self.read_changes(window, cx);
         }

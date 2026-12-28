@@ -5,6 +5,7 @@
 
 pub mod branch;
 pub mod check_log;
+pub mod contents;
 pub mod events;
 pub mod forges;
 pub mod hosted;
