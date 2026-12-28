@@ -5831,5 +5831,7 @@
   "minutes": "分",
   "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "待機中のバックグラウンドのエージェントのターミナルを、一定時間後に停止します。開き直すと、対応しているセッションを再開します。Orcxide が起動したエージェントは起動時のオプションを引き継ぎます。それ以外は現在の既定値が使われることがあります。試験的な機能です。",
   "Daemon": "デーモン",
-  "End {} terminals?": "{} 個のターミナルを終了しますか？"
+  "End {} terminals?": "{} 個のターミナルを終了しますか？",
+  "Fit to screen": "画面に合わせる",
+  "Copy as PNG": "PNG としてコピー"
 }

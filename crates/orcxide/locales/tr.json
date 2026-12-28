@@ -5858,5 +5858,7 @@
   "minutes": "dakika",
   "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Boştaki arka plan agent terminallerini bir gecikmeden sonra durdurur. Desteklenen oturumları sürdürmek için yeniden açın. Orcxide tarafından başlatılan agent’lar başlatma seçeneklerini korur. Diğerleri geçerli varsayılanları kullanabilir. Deneysel.",
   "Daemon": "Daemon",
-  "End {} terminals?": "{} terminal sonlandırılsın mı?"
+  "End {} terminals?": "{} terminal sonlandırılsın mı?",
+  "Fit to screen": "Ekrana sığdır",
+  "Copy as PNG": "PNG olarak kopyala"
 }

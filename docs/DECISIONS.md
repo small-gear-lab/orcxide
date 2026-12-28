@@ -3980,7 +3980,10 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
 
 - A press on a picture shows it over the chat; the arrows (and buttons) go through the pictures of the loaded
   messages, stopping at the ends, Escape closes, and Download asks where to save, starting in the download directory.
-- Not built: zooming and panning inside the enlarged picture.
+- As in Orca's dialog, the enlarged picture is zoomed and moved: a click on it goes to its own size (twice that when it
+  is shown at it) and back, a click beside it closes, a drag moves a zoomed picture (Alt-drag any), the wheel moves and
+  zooms with control held, Ctrl+plus, minus and 0 zoom it instead of the window, and the bar has zoom out, zoom in, "Fit
+  to screen" and "Copy as PNG". It is drawn over the chat, not over the window as Orca's modal is.
 
 ## The workers of a chat (ported from Orca)
 

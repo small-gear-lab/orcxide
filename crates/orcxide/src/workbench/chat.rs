@@ -105,6 +105,8 @@ pub(super) struct Chat {
     linked: Vec<Option<String>>,
     /// The picture that is enlarged over the chat.
     enlarged: Option<viewer::Place>,
+    /// How the enlarged picture is looked at.
+    looking: viewer::Looking,
     /// The workers that the agent of the chat started.
     workers: workers::Docked,
     /// The rows of tools that are open, by their calls.
@@ -222,6 +224,7 @@ impl Workbench {
             selected: None,
             linked: Vec::new(),
             enlarged: None,
+            looking: viewer::Looking::default(),
             workers: workers::Docked::default(),
             opened: HashSet::new(),
             find: None,

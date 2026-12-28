@@ -254,14 +254,14 @@ fn as_png(source: &ImageSource, cx: &App) -> Result<Vec<u8>, String> {
 }
 
 /// The width and height of the picture in `path`, in pixels.
-pub(super) fn dimensions(path: &Path) -> Option<(f32, f32)> {
+pub(in crate::workbench) fn dimensions(path: &Path) -> Option<(f32, f32)> {
     let reader = image::ImageReader::open(path).ok()?;
     let (width, height) = reader.with_guessed_format().ok()?.into_dimensions().ok()?;
     Some((length(width), length(height)))
 }
 
 /// The width and height of the picture that `bytes` are, in pixels.
-pub(super) fn dimensions_of(bytes: &[u8]) -> Option<(f32, f32)> {
+pub(in crate::workbench) fn dimensions_of(bytes: &[u8]) -> Option<(f32, f32)> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes));
     let (width, height) = reader.with_guessed_format().ok()?.into_dimensions().ok()?;
     Some((length(width), length(height)))

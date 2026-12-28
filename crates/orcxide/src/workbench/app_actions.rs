@@ -107,6 +107,10 @@ impl Workbench {
 
     /// A step of the zoom of the window, or back to the usual size.
     fn zoom_window(&mut self, steps: Option<f32>, window: &mut Window, cx: &mut Context<Self>) {
+        // A picture that is shown large takes the zoom keys, as Orca's viewer does.
+        if self.zoom_chat_picture(steps, cx) {
+            return;
+        }
         let level = Config::load().unwrap_or_default().appearance.ui_zoom;
         let (lowest, highest, step) = UI_ZOOM;
         let new = steps.map_or(0.0, |steps| {

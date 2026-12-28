@@ -5936,5 +5936,7 @@
   "minutes": "minutos",
   "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "Detiene los terminales de agentes inactivos en segundo plano tras un intervalo. Al volver a abrirlos se reanudan las sesiones compatibles. Los agentes iniciados por Orcxide conservan sus opciones de inicio. Los demás pueden usar los valores predeterminados actuales. Experimental.",
   "Daemon": "Daemon",
-  "End {} terminals?": "¿Finalizar {} terminales?"
+  "End {} terminals?": "¿Finalizar {} terminales?",
+  "Fit to screen": "Ajustar a la pantalla",
+  "Copy as PNG": "Copiar como PNG"
 }

@@ -5832,5 +5832,7 @@
   "minutes": "分钟",
   "Stop idle background agent terminals after a delay. Reopen to resume supported sessions. Agents started by Orcxide keep their launch options. Others may use current defaults. Experimental.": "在一段时间后停止空闲的后台代理终端。重新打开即可恢复受支持的会话。由 Orcxide 启动的代理会保留其启动选项，其他代理可能使用当前默认值。实验性功能。",
   "Daemon": "守护进程",
-  "End {} terminals?": "结束 {} 个终端？"
+  "End {} terminals?": "结束 {} 个终端？",
+  "Fit to screen": "适应屏幕",
+  "Copy as PNG": "复制为 PNG"
 }

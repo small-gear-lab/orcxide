@@ -48,6 +48,12 @@ impl Workbench {
         self.read_chat(window, cx);
     }
 
+    /// The zoom of the enlarged picture, against its fitted size; absent while fitted.
+    #[cfg(test)]
+    pub(in crate::workbench) fn chat_picture_zoom(&self) -> Option<f32> {
+        self.chat.as_ref()?.picture_zoom()
+    }
+
     #[cfg(test)]
     pub(in crate::workbench) fn chat_enlarged(&self) -> Option<(usize, usize)> {
         self.chat.as_ref()?.enlarged

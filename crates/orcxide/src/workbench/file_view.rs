@@ -36,7 +36,7 @@ mod reading;
 mod rope;
 mod table;
 mod untitled;
-mod viewer;
+pub(in crate::workbench) mod viewer;
 pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
 pub(super) use drafts::{Drafts, When};

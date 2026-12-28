@@ -1160,6 +1160,35 @@ fn a_picture_is_enlarged_and_gone_through(cx: &mut TestAppContext) {
     assert_eq!(shown(cx), Some((0, 1)));
     cx.simulate_keystrokes("left");
     assert_eq!(shown(cx), Some((0, 0)));
+    // A click on the picture goes to twice its size, as it is fitted at its own, and one more back.
+    let view_of = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.chat_picture_zoom())
+    };
+    drawn(cx);
+    cx.update(|_, _| {});
+    drawn(cx);
+    assert_eq!(view_of(cx), None);
+    click_selector("picture-canvas", cx);
+    assert_eq!(view_of(cx), Some(2.0));
+    drawn(cx);
+    click_selector("picture-canvas", cx);
+    assert_eq!(view_of(cx), None);
+    drawn(cx);
+    click_selector("picture-zoom-in", cx);
+    assert_eq!(view_of(cx), Some(1.25));
+    // The next picture starts fitted.
+    cx.simulate_keystrokes("right");
+    assert_eq!(view_of(cx), None);
+    drawn(cx);
+    // Beside the picture, a click closes.
+    let canvas = cx.debug_bounds("picture-canvas").expect("canvas");
+    cx.simulate_click(
+        canvas.bottom_left() + point(px(5.), px(-5.)),
+        Modifiers::default(),
+    );
+    assert_eq!(shown(cx), None);
+    drawn(cx);
+    click_selector("picture-0-0", cx);
     cx.simulate_keystrokes("escape");
     assert_eq!(shown(cx), None);
 }
