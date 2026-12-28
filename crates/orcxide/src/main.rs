@@ -301,6 +301,8 @@ fn greet(
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
+        let dismissed = places.registry.with_file_name("preflight-dismissed");
+        workbench.set_preflight_file(dismissed, window, cx);
         workbench.set_worktrees_root(places.worktrees.clone());
         workbench.set_history_directory(places.registry.with_file_name("shell-history"));
         workbench.set_chat_visuals_directory(places.registry.with_file_name("chat-visuals"), cx);

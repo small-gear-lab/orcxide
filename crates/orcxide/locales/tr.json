@@ -5765,5 +5765,14 @@
   "Saved the setup command.": "Kurulum komutu kaydedildi.",
   "Saved in this project's settings": "Bu projenin ayarlarında kayıtlı",
   "Wait before agent": "Ajanı başlatmadan önce kurulumun tamamlanmasını bekle",
-  "Wait for setup to complete before starting agent": "Ajanı başlatmadan önce kurulumun tamamlanmasını bekle"
+  "Wait for setup to complete before starting agent": "Ajanı başlatmadan önce kurulumun tamamlanmasını bekle",
+  "Git is not installed": "Git kurulu değil",
+  "Git is required for Git projects, source control, and workspace management.": "Git, Git projeleri, kaynak kontrolü ve çalışma alanı yönetimi için gereklidir.",
+  "Install Git": "Git'i yükle",
+  "GitHub CLI is not installed": "GitHub CLI kurulu değil",
+  "orcxide uses the GitHub CLI (gh) to show pull requests, issues, and checks.": "orcxide, pull request'leri, sorunları ve kontrolleri göstermek için GitHub CLI'yi (gh) kullanır.",
+  "Install GitHub CLI": "GitHub CLI'yi yükle",
+  "GitHub CLI is not authenticated": "GitHub CLI kimlik doğrulaması yapılmamış",
+  "Run {} in a terminal to connect your GitHub account.": "GitHub hesabınızı bağlamak için bir terminalde {} komutunu çalıştırın.",
+  "Learn more": "Daha fazla bilgi"
 }

@@ -5738,5 +5738,14 @@
   "Saved the setup command.": "セットアップコマンドを保存しました。",
   "Saved in this project's settings": "このプロジェクトの設定に保存済み",
   "Wait before agent": "Agent 開始前に待機",
-  "Wait for setup to complete before starting agent": "セットアップが完了するまで待ってから Agent を開始する"
+  "Wait for setup to complete before starting agent": "セットアップが完了するまで待ってから Agent を開始する",
+  "Git is not installed": "Git がインストールされていません",
+  "Git is required for Git projects, source control, and workspace management.": "Git は、Git プロジェクト、ソース管理、およびワークスペース管理に必要です。",
+  "Install Git": "Git をインストール",
+  "GitHub CLI is not installed": "GitHub CLIがインストールされていません",
+  "orcxide uses the GitHub CLI (gh) to show pull requests, issues, and checks.": "orcxide は、GitHub CLI (gh) を使用して、PR、Issue、チェックを表示します。",
+  "Install GitHub CLI": "GitHub CLI をインストール",
+  "GitHub CLI is not authenticated": "GitHub CLI が認証されていません",
+  "Run {} in a terminal to connect your GitHub account.": "ターミナルで{}を実行して、GitHub アカウントに接続します。",
+  "Learn more": "詳しく見る"
 }

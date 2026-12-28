@@ -169,6 +169,7 @@ mod places;
 mod plugin_market;
 mod ports;
 mod preferences;
+mod preflight;
 mod presence;
 mod project_env;
 mod project_groups;

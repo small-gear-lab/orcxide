@@ -123,6 +123,8 @@ pub(super) struct Sidebar {
     pub(super) daemon: super::daemon_service::DaemonCare,
     /// The setup scripts that are offered to projects without one.
     pub(super) setup: super::setup_prompt::SetupPrompt,
+    /// What is missing of git and the GitHub CLI.
+    pub(super) preflight: super::preflight::Preflight,
     /// Where the setup that is about to run says how it ended, for the agent that waits for it.
     pub(super) after_setup: Option<PathBuf>,
     /// The worktrees made outside that are left out.
@@ -295,6 +297,7 @@ impl Workbench {
                 this.found_setups(setups, window, cx);
                 this.sidebar.projects = projects;
                 this.hide_external_worktrees();
+                this.check_preflight_of_new_projects(cx);
                 this.read_bots();
                 cx.notify();
             });
@@ -1595,6 +1598,7 @@ impl Workbench {
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
                 .children(self.setup_prompt_card(cx))
+                .children(self.preflight_card(cx))
                 .children(self.daemon_banners(cx))
                 .children(self.sidebar_notes(cx).into_iter().flatten())
                 .child(super::view::left_handle(cx)),

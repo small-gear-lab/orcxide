@@ -5739,5 +5739,14 @@
   "Saved the setup command.": "설정 명령을 저장했습니다.",
   "Saved in this project's settings": "이 프로젝트의 설정에 저장됨",
   "Wait before agent": "설정 완료 후 에이전트 시작",
-  "Wait for setup to complete before starting agent": "에이전트를 시작하기 전에 설정이 완료될 때까지 기다리기"
+  "Wait for setup to complete before starting agent": "에이전트를 시작하기 전에 설정이 완료될 때까지 기다리기",
+  "Git is not installed": "Git이 설치되지 않았습니다.",
+  "Git is required for Git projects, source control, and workspace management.": "Git 프로젝트, 소스 제어 및 워크스페이스 관리에는 Git이 필요합니다.",
+  "Install Git": "Git 설치",
+  "GitHub CLI is not installed": "GitHub CLI가 설치되지 않았습니다.",
+  "orcxide uses the GitHub CLI (gh) to show pull requests, issues, and checks.": "orcxide는 GitHub CLI(gh)를 사용하여 PR, 이슈 및 체크를 표시합니다.",
+  "Install GitHub CLI": "GitHub CLI 설치",
+  "GitHub CLI is not authenticated": "GitHub CLI가 인증되지 않았습니다.",
+  "Run {} in a terminal to connect your GitHub account.": "GitHub 계정을 연결하려면 터미널에서 {}을 실행하세요.",
+  "Learn more": "자세히 알아보기"
 }

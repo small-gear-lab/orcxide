@@ -6018,5 +6018,14 @@
   "Saved the setup command.": "Команда настройки сохранена.",
   "Saved in this project's settings": "Сохранено в настройках этого проекта",
   "Wait before agent": "Дождаться завершения настройки перед запуском агента",
-  "Wait for setup to complete before starting agent": "Дождаться завершения настройки перед запуском агента"
+  "Wait for setup to complete before starting agent": "Дождаться завершения настройки перед запуском агента",
+  "Git is not installed": "Git не установлен",
+  "Git is required for Git projects, source control, and workspace management.": "Git нужен для Git-проектов, управления исходным кодом и рабочими пространствами.",
+  "Install Git": "Установить Git",
+  "GitHub CLI is not installed": "GitHub CLI не установлен",
+  "orcxide uses the GitHub CLI (gh) to show pull requests, issues, and checks.": "orcxide использует GitHub CLI (gh) для отображения запросов на слияние, задач и проверок.",
+  "Install GitHub CLI": "Установить GitHub CLI",
+  "GitHub CLI is not authenticated": "Вход в GitHub CLI не выполнен",
+  "Run {} in a terminal to connect your GitHub account.": "Выполните {} в терминале, чтобы подключить учётную запись GitHub.",
+  "Learn more": "Подробнее"
 }

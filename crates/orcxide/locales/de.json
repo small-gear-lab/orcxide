@@ -5836,5 +5836,14 @@
   "Saved the setup command.": "Einrichtungsbefehl gespeichert.",
   "Saved in this project's settings": "In den Einstellungen dieses Projekts gespeichert",
   "Wait before agent": "Einrichtung vor Agentenstart abwarten",
-  "Wait for setup to complete before starting agent": "Vor dem Start des Agenten auf den Abschluss der Einrichtung warten"
+  "Wait for setup to complete before starting agent": "Vor dem Start des Agenten auf den Abschluss der Einrichtung warten",
+  "Git is not installed": "Git ist nicht installiert",
+  "Git is required for Git projects, source control, and workspace management.": "Git ist für Git-Projekte, die Quellcodeverwaltung und die Verwaltung von Arbeitsbereichen erforderlich.",
+  "Install Git": "Git installieren",
+  "GitHub CLI is not installed": "GitHub CLI ist nicht installiert",
+  "orcxide uses the GitHub CLI (gh) to show pull requests, issues, and checks.": "orcxide verwendet die GitHub CLI (gh), um Pull Requests, Issues und Checks anzuzeigen.",
+  "Install GitHub CLI": "GitHub CLI installieren",
+  "GitHub CLI is not authenticated": "GitHub CLI ist nicht authentifiziert",
+  "Run {} in a terminal to connect your GitHub account.": "{} in einem Terminal ausführen, um das GitHub-Konto zu verbinden.",
+  "Learn more": "Mehr erfahren"
 }

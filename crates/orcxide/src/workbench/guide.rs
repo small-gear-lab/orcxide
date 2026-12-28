@@ -208,7 +208,7 @@ impl Workbench {
         self.enter_step(step, window, cx);
     }
 
-    fn search_path(&self) -> std::ffi::OsString {
+    pub(super) fn search_path(&self) -> std::ffi::OsString {
         self.agent_path
             .clone()
             .or_else(|| std::env::var_os("PATH"))

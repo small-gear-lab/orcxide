@@ -5138,3 +5138,10 @@ terminals, so a closed window changes nothing.
 
 **Not as Orca:** the workspaces that the command line makes without a window, such as those of automations, start
 their agent at once.
+
+## Git and the GitHub CLI are asked about (ported from Orca)
+
+While no workspace is shown, a card at the foot of the sidebar says that git is not installed, or, when a project is
+on GitHub, that the GitHub CLI is not installed or not signed in. It is asked again at each activation of the window,
+when the projects change, and every thirty seconds while something is missing. A nudge about the GitHub CLI can be
+dismissed until a GitHub project appears that was not there then. Orca shows this on its start page; orcxide has none.
