@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::backend::Repositories;
 use crate::cli::repositories;
 
+use super::lifetime;
 use super::preamble::preamble;
 use super::state::{Dispatch, Message, State, Worker};
 use super::world::{Launching, World};
@@ -59,6 +60,10 @@ fn own_terminal(world: &World, dispatch: &Dispatch) -> Option<u64> {
         return None;
     }
     terminal_of(&dispatch.assignee_handle).filter(|&id| world.terminals.alive(id))
+}
+
+fn user_kept(dispatch: &Dispatch) -> bool {
+    dispatch.worker.as_ref().is_some_and(|w| w.user_kept)
 }
 
 /// How the terminal of a worker is accounted for.
@@ -659,6 +664,7 @@ fn fence(state: &mut State, id: &str, how: &str, released: bool) {
             how.clone_into(&mut worker.state);
             worker.released |= released;
             worker.release_at = None;
+            worker.held = false;
         }
     }
 }
@@ -669,6 +675,15 @@ pub fn stop(world: &World, call: &Call) -> Result<Reply, Failure> {
     let target = found(&state, id)?;
     if !target.is_active() {
         return Ok(worker_reply(target));
+    }
+    if user_kept(target) {
+        return Err(Failure::new(
+            "terminal_kept_open",
+            format!(
+                "The user chose Keep open for Dispatch {id}, so it was not stopped. Only the user can undo that, \
+                 with Allow Auto-Close on its tab; then run worker-stop again."
+            ),
+        ));
     }
     let all = with_helpers(&state, id);
     let running: Vec<(String, u64)> = all
@@ -751,6 +766,8 @@ fn release_now(world: &World, id: &str, terminal: u64) -> Result<(), Failure> {
             if let Some(worker) = &mut found.worker {
                 worker.released = true;
                 worker.keep_open = false;
+                worker.user_kept = false;
+                worker.held = false;
                 worker.release_at = None;
                 worker.output.clone_from(&output);
             }
@@ -771,6 +788,23 @@ pub fn release(world: &World, call: &Call) -> Result<Reply, Failure> {
         .next(format!("Wait for its worker_done, or run `orcxide orchestration worker-stop --dispatch {id}`.")));
     }
     let already = target.worker.as_ref().is_some_and(|w| w.released);
+    // A kept worker is released only once its program has ended and its worktree is gone.
+    if let Some(terminal) = own_terminal(world, target)
+        && user_kept(target)
+        && !(world.terminals.exited(terminal)
+            && target
+                .worker
+                .as_ref()
+                .is_some_and(|w| !Path::new(&w.directory).exists()))
+    {
+        return Err(Failure::new(
+            "terminal_kept_open",
+            format!(
+                "The user chose Keep open for Dispatch {id}, so it was not released. worker-release clears that only \
+                 once orcxide can confirm that the worker's process exited and its worktree was deleted."
+            ),
+        ));
+    }
     let outcome = if already {
         "already_released"
     } else if let Some(terminal) = own_terminal(world, target) {
@@ -800,6 +834,7 @@ pub fn keep_open(world: &World, call: &Call) -> Result<Reply, Failure> {
             if let Some(worker) = &mut found.worker {
                 worker.keep_open = true;
                 worker.release_at = None;
+                worker.held = false;
             }
         }
         Ok(worker_reply(found(state, id)?))
@@ -879,6 +914,7 @@ pub fn tend(world: &World) -> Result<(), Failure> {
     let state = world.read()?;
     let mut gone = Vec::new();
     let mut due = Vec::new();
+    let mut turned = Vec::new();
     for dispatch in &state.dispatches {
         let Some(worker) = &dispatch.worker else {
             continue;
@@ -886,26 +922,45 @@ pub fn tend(world: &World) -> Result<(), Failure> {
         let Some(id) = terminal_of(&dispatch.assignee_handle) else {
             continue;
         };
-        if dispatch.is_active() && worker.state == "ready" {
-            if dispatch.daemon != daemon || !world.terminals.alive(id) {
+        if dispatch.is_active() {
+            if worker.state != "ready" {
+            } else if dispatch.daemon != daemon || !world.terminals.alive(id) {
                 gone.push((dispatch.id.clone(), "lost"));
             } else if world.terminals.exited(id) {
                 gone.push((dispatch.id.clone(), "exited"));
             }
+            continue;
+        }
+        let Some(terminal) = own_terminal(world, dispatch) else {
+            continue;
+        };
+        if worker.keep_open || (worker.release_at.is_none() && !worker.held) {
+            continue;
+        }
+        // A turn that waits on the user has not finished.
+        let agent = world.terminals.state(id);
+        let in_turn = matches!(agent.as_deref(), Some("working" | "waiting"))
+            || lifetime::followed_up(&state, dispatch);
+        if in_turn == worker.release_at.is_some() {
+            turned.push((dispatch.id.clone(), in_turn));
         } else if world.settings.auto_release
-            && !dispatch.is_active()
-            && !worker.keep_open
             && worker.release_at.is_some_and(|at| at <= seconds())
-            && world.terminals.state(id).as_deref() == Some("done")
-            && let Some(terminal) = own_terminal(world, dispatch)
+            && agent.as_deref() == Some("done")
         {
             due.push((dispatch.id.clone(), terminal));
         }
     }
-    if !gone.is_empty() {
+    if !gone.is_empty() || !turned.is_empty() {
         world.change(|state| {
             for (id, reason) in &gone {
                 lost(state, id, reason);
+            }
+            for (id, in_turn) in &turned {
+                for found in state.dispatches.iter_mut().filter(|d| d.id == *id) {
+                    if let Some(worker) = &mut found.worker {
+                        lifetime::observe(worker, *in_turn, seconds());
+                    }
+                }
             }
             Ok(())
         })?;

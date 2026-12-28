@@ -18,6 +18,7 @@ mod approvals;
 mod bots;
 mod dispatch;
 pub mod handover;
+mod lifetime;
 mod mail;
 mod preamble;
 mod runs;
@@ -213,6 +214,8 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
     }
     made.into_iter().collect()
 }
+
+pub use lifetime::{Lifetime, keep, lifetimes};
 
 /// Answer what a worker asks for, as the person at its coordinator does.
 pub fn answer_approval(store: &Store, id: &str, allow: bool) -> Result<(), String> {

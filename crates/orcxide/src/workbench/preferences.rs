@@ -26,6 +26,7 @@ use crate::shell_history;
 
 #[derive(Default)]
 pub(super) struct Prefs {
+    pub(super) orchestration: crate::config::OrchestrationConfig,
     /// The editor of `external_editor`: the program and its arguments.
     pub(super) editor: Vec<String>,
     /// The apps of the "Open in" menu.
@@ -151,6 +152,7 @@ impl Workbench {
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
+        self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;
         self.set_localhost_labels(config.browser.localhost_worktree_labels);
         self.prefs

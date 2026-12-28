@@ -108,11 +108,15 @@ impl Workbench {
                 let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
             })
         };
+        let kept = tab.is_some_and(|tab| this.holds_kept_worker(tab));
         let pinned = tab.is_some_and(|tab| tab.pinned);
         let pin = if pinned { "Unpin Tab" } else { "Pin Tab" };
         let menu = Self::split_terminal_entries(workbench, id, menu, window, cx).separator();
         let menu = menu
             .item(item(pin, Self::toggle_tab_pin))
+            .when(kept, |menu| {
+                menu.item(item("Allow Auto-Close", Self::allow_auto_close))
+            })
             .item(item("Copy Tab ID", Self::copy_tab_id))
             .separator()
             .item(item("Close", Self::close_tab))

@@ -5020,5 +5020,11 @@
   "Switching profiles will reload this page. Any unsaved form data will be lost.": "Смена профиля перезагрузит страницу. Несохранённые данные форм будут потеряны.",
   "Switched to {} profile": "Выбран профиль {}",
   "New Browser Profile": "Новый профиль браузера",
-  "Created and switched to {} profile": "Создан и выбран профиль {}"
+  "Created and switched to {} profile": "Создан и выбран профиль {}",
+  "Closes {} min after finishing": "Закроется через {} мин после завершения",
+  "Finished · closes in {}": "Завершён · закроется через {}",
+  "Worker": "Воркер",
+  "Orchestration worker": "Воркер оркестрации",
+  "Keep open": "Оставить открытым",
+  "Allow Auto-Close": "Разрешить автоматическое закрытие"
 }

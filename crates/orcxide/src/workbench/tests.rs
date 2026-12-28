@@ -10691,6 +10691,67 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_finished_worker_says_when_it_closes_and_is_kept_open_until_allowed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-kept-worker-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("store")).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("run"));
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+    let (session, since) = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.bots.automations = Some(crate::automations::Store::new(root.join("store")));
+            let pane = this.tab().expect("a tab").active;
+            let Backend::Daemon(client) = &this.backend else {
+                unreachable!()
+            };
+            (
+                this.panes[&pane].session.expect("in the daemon"),
+                client.since.clone(),
+            )
+        })
+    });
+    let file = root.join("store/orchestration-state.json");
+    let state = serde_json::json!({
+        "dispatches": [{
+            "id": "ctx_1", "task_id": "task_1", "daemon": since, "status": "completed",
+            "creator": "term_0", "assignee_handle": format!("term_{session}"),
+            "worker": {"state": "succeeded", "agent": "codex", "directory": root, "own_terminal": true,
+                "release_at": jiff::Timestamp::now().as_second() + 90},
+        }],
+    });
+    std::fs::write(&file, state.to_string()).expect("state");
+    let worker = || {
+        let text = std::fs::read_to_string(&file).expect("state");
+        let state: serde_json::Value = serde_json::from_str(&text).expect("json");
+        state["dispatches"][0]["worker"].clone()
+    };
+    cx.update(|_, cx| view.update(cx, Workbench::read_lifetimes));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("worker-banner").is_some());
+
+    press("keep-worker", cx);
+    assert_eq!(worker()["user_kept"], true);
+    assert_eq!(worker()["release_at"], serde_json::Value::Null);
+    assert!(cx.debug_bounds("worker-banner").is_none());
+    let tab = cx.read_entity(&view, |this, _| {
+        let tab = this.tab().expect("a tab");
+        assert!(this.holds_kept_worker(tab));
+        tab.id
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.allow_auto_close(tab, window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(worker()["user_kept"], false);
+    assert!(worker()["release_at"].is_i64(), "{}", worker());
+    assert!(cx.debug_bounds("worker-banner").is_some());
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut TestAppContext) {
     use crate::automations::{Cause, Outcome, Run, Store};
 

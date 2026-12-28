@@ -5020,5 +5020,11 @@
   "Switching profiles will reload this page. Any unsaved form data will be lost.": "Mudar de perfil vai recarregar esta página. Quaisquer dados de formulário não salvos serão perdidos.",
   "Switched to {} profile": "Mudado para o perfil {}",
   "New Browser Profile": "Novo Perfil de Navegador",
-  "Created and switched to {} profile": "Perfil {} criado e ativado"
+  "Created and switched to {} profile": "Perfil {} criado e ativado",
+  "Closes {} min after finishing": "Fecha {} min após terminar",
+  "Finished · closes in {}": "Concluído · fecha em {}",
+  "Worker": "Worker",
+  "Orchestration worker": "Worker de orquestração",
+  "Keep open": "Manter aberto",
+  "Allow Auto-Close": "Permitir fechamento automático"
 }

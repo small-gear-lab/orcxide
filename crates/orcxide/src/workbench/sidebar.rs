@@ -146,6 +146,8 @@ pub(super) struct Sidebar {
     pub(super) projects: Vec<Project>,
     /// The subagents and workers of the agent of each tab.
     pub(super) children: std::collections::BTreeMap<super::Id, Vec<super::children::Child>>,
+    /// The terminals of the workers that close by themselves, or were kept open.
+    pub(super) lifetimes: std::collections::BTreeMap<u64, crate::cli::Lifetime>,
     /// The workspace a parent is being chosen for.
     pub(super) parenting: Option<PathBuf>,
     /// The workspace that the one being asked for is made under.

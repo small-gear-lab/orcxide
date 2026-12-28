@@ -552,6 +552,7 @@ impl Workbench {
                 let told = this.update_in(cx, |this, window, cx| {
                     this.read_statuses(window, cx);
                     this.read_children(cx);
+                    this.read_lifetimes(cx);
                     for pane in this.shown_chats() {
                         this.with_chat(pane, |this| this.read_chat_workers(cx));
                     }

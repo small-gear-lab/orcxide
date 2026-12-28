@@ -32,8 +32,9 @@ pub use orca::exit_code;
 pub use orchestration::Asked;
 pub use orchestration::handover;
 pub use orchestration::{
-    Started, answer_approval, assignee_of, bot_workers, hold_approval, linked_workers,
-    made_worktrees, running_workers, started, wake_idle, workers_of,
+    Lifetime, Started, answer_approval, assignee_of, bot_workers, hold_approval,
+    keep as keep_worker, lifetimes, linked_workers, made_worktrees, running_workers, started,
+    wake_idle, workers_of,
 };
 
 use std::ffi::OsStr;

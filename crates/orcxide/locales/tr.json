@@ -5020,5 +5020,11 @@
   "Switching profiles will reload this page. Any unsaved form data will be lost.": "Profil değiştirmek bu sayfayı yeniden yükleyecek. Kaydedilmemiş form verileri kaybolacak.",
   "Switched to {} profile": "{} profiline geçildi",
   "New Browser Profile": "Yeni Tarayıcı Profili",
-  "Created and switched to {} profile": "{} profili oluşturuldu ve bu profile geçildi"
+  "Created and switched to {} profile": "{} profili oluşturuldu ve bu profile geçildi",
+  "Closes {} min after finishing": "Tamamlandıktan {} dk sonra kapanır",
+  "Finished · closes in {}": "Tamamlandı · {} içinde kapanır",
+  "Worker": "Çalışan",
+  "Orchestration worker": "Orkestrasyon çalışanı",
+  "Keep open": "Açık tut",
+  "Allow Auto-Close": "Otomatik Kapatmaya İzin Ver"
 }

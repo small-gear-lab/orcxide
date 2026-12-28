@@ -585,6 +585,63 @@ fn a_worker_that_stops_is_told_of_and_a_finished_one_goes_by_itself() {
     assert_eq!(*o.stand.closed.lock().expect("closed"), [11]);
 }
 
+#[test]
+fn a_countdown_waits_for_the_agent_and_a_worker_the_user_keeps_is_not_stopped_or_released() {
+    let o = Orchestration::new("lifetime");
+    let worker = o.ok(1, "worker-start", &["--spec", "a", "--agent", "claude"]);
+    let dispatch = text(&worker["dispatchId"]);
+    let set = |how: &str| {
+        o.stand
+            .states
+            .lock()
+            .expect("states")
+            .insert(10, how.to_owned());
+    };
+    set("working");
+    let store = o.world(1).store;
+    assert_eq!(lifetimes(&store, "1"), [(10, Lifetime::Closes(None))]);
+    report(&o, 10, &text(&worker["taskId"]), &dispatch);
+    let release_at = || {
+        let state = o.world(1).read().expect("state");
+        state.dispatches[0]
+            .worker
+            .as_ref()
+            .expect("a worker")
+            .release_at
+    };
+    // The agent is still in the turn in which it reported.
+    workers::tend(&o.world(1)).expect("tend");
+    assert_eq!(release_at(), None);
+    assert_eq!(lifetimes(&store, "1"), [(10, Lifetime::Closes(None))]);
+    set("done");
+    workers::tend(&o.world(1)).expect("tend");
+    let first = release_at().expect("a countdown");
+    assert_eq!(
+        lifetimes(&store, "1"),
+        [(10, Lifetime::Closes(Some(first)))]
+    );
+
+    keep(&store, "1", 10, true, false).expect("kept");
+    assert_eq!(lifetimes(&store, "1"), [(10, Lifetime::Kept)]);
+    let refused = o.run(1, "worker-release", &["--dispatch", &dispatch, "--force"]);
+    assert_eq!(refused.expect_err("kept").code, "terminal_kept_open");
+    keep(&store, "1", 10, false, true).expect("allowed");
+    assert_eq!(release_at(), None);
+    set("done");
+    workers::tend(&o.world(1)).expect("tend");
+    assert!(release_at().is_some());
+
+    let other = o.ok(1, "worker-start", &["--spec", "b", "--agent", "claude"]);
+    keep(&store, "1", 11, true, false).expect("kept");
+    let refused = o.run(
+        1,
+        "worker-stop",
+        &["--dispatch", &text(&other["dispatchId"]), "--force"],
+    );
+    assert_eq!(refused.expect_err("kept").code, "terminal_kept_open");
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+}
+
 /// Run the permission hook of the worker in `term` while `meanwhile` answers it.
 fn prompted(o: &Orchestration, term: u64, meanwhile: impl FnOnce(&str)) -> Option<String> {
     let input = r#"{"tool_name":"Bash","tool_input":{"command":"rm -r build"}}"#;

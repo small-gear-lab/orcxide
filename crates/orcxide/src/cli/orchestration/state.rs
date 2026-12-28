@@ -120,6 +120,10 @@ pub struct Worker {
     pub released: bool,
     /// When it is released by itself, in seconds since 1970.
     pub release_at: Option<i64>,
+    /// That countdown is suspended while its agent works.
+    pub held: bool,
+    /// It is kept open because the user chose Keep open: then only the user lets it be closed.
+    pub user_kept: bool,
     /// What its terminal showed when it was closed.
     pub output: Option<String>,
 }
@@ -345,6 +349,7 @@ impl State {
                     "failed"
                 };
                 ended.clone_into(&mut worker.state);
+                worker.held = false;
                 worker.release_at = (worker.own_terminal && !worker.keep_open)
                     .then(|| jiff::Timestamp::now().as_second() + RELEASE_AFTER);
             }

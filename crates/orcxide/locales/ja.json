@@ -5019,5 +5019,11 @@
   "Switching profiles will reload this page. Any unsaved form data will be lost.": "プロファイルを切り替えると、このページがリロードされます。保存されていないフォームデータは失われます。",
   "Switched to {} profile": "{} プロファイルに切り替えました",
   "New Browser Profile": "新規ブラウザプロファイル",
-  "Created and switched to {} profile": "{} プロファイルを作成して切り替えました"
+  "Created and switched to {} profile": "{} プロファイルを作成して切り替えました",
+  "Closes {} min after finishing": "完了の{}分後に閉じます",
+  "Finished · closes in {}": "完了 · {}後に閉じます",
+  "Worker": "ワーカー",
+  "Orchestration worker": "オーケストレーションワーカー",
+  "Keep open": "開いたままにする",
+  "Allow Auto-Close": "自動で閉じるのを許可"
 }

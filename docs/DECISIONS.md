@@ -4513,3 +4513,14 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - Advancing the clock of a test runs everything that the window does now and then, each time drawing it. A test waits
   in steps of the shortest wait up to the longest, and stops when what it waits for is there, rather than advancing
   by the longest at once.
+
+## A finished worker's countdown is seen (ported from Orca)
+
+- A temporary worker's pane says "Closes 2 min after finishing", then "Finished · closes in m:ss" with "Keep open";
+  its tab's menu has "Allow Auto-Close" once the user kept it. The countdown waits while the agent is in a turn and
+  starts anew at the next rest.
+- A worker that the user kept open in the window is not stopped or released by the coordinator, as in Orca.
+  `--keep-open` and `worker-keep-open` are the coordinator's own and refuse nothing.
+- **Not as Orca:** the agent's turns are looked at every 2 seconds, not heard of as they happen, so a shorter turn
+  does not restart the countdown. A worker is still only closed once its agent says it is done, so one that says
+  nothing stays at 0:00. There are no terminals bound to a worker (a setup of a new workspace runs without one).

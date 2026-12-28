@@ -214,6 +214,7 @@ mod usage_resume;
 mod view;
 mod view_menu;
 mod windows;
+mod worker_lifetime;
 mod write;
 
 const CONTEXT: &str = "Workbench";
@@ -1605,6 +1606,7 @@ impl Workbench {
                     pane.opacity(self.terminal.inactive_pane_opacity.clamp(0.0, 1.0))
                 })
                 .child(self.pane_header(*id, cx))
+                .children(self.worker_banner(*id, cx))
                 .child(
                     div()
                         .flex_1()

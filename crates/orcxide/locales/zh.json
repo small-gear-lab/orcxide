@@ -5020,5 +5020,11 @@
   "Switching profiles will reload this page. Any unsaved form data will be lost.": "切换配置文件将重新加载此页面，任何未保存的表单数据都将丢失",
   "Switched to {} profile": "切换到 {} 配置文件",
   "New Browser Profile": "新的浏览器配置文件",
-  "Created and switched to {} profile": "创建并切换到 {} 配置文件"
+  "Created and switched to {} profile": "创建并切换到 {} 配置文件",
+  "Closes {} min after finishing": "完成后 {} 分钟关闭",
+  "Finished · closes in {}": "已完成 · {}后关闭",
+  "Worker": "工作者",
+  "Orchestration worker": "编排工作者",
+  "Keep open": "保持打开",
+  "Allow Auto-Close": "允许自动关闭"
 }
