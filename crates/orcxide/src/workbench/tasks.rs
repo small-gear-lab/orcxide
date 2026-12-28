@@ -25,6 +25,7 @@ use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list}
 use crate::github::trackers::{self, Ticket, Tracker};
 
 pub(super) mod jira;
+pub(super) mod linear;
 mod view;
 
 /// The list that is shown.
@@ -187,6 +188,7 @@ impl Workbench {
             return;
         }
         self.jira_field(window, cx);
+        self.linear_field(window, cx);
         let Some(directory) = self.workspace().path.clone() else {
             self.tasks = Tasks {
                 said: Some(tr("Choose a workspace of a repository first").into()),
@@ -915,6 +917,7 @@ impl Workbench {
                 self.tracker_presets(cx)
                     .filter(|_| self.tasks.todos.is_none()),
             )
+            .children(self.linear_bar(cx).filter(|_| self.tasks.todos.is_none()))
             .children(self.jira_bar(cx).filter(|_| self.tasks.todos.is_none()))
             .child(self.new_buttons(cx))
             .children(self.review.said.clone())

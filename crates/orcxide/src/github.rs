@@ -12,6 +12,7 @@ pub mod hosted;
 pub mod item;
 pub mod items;
 pub mod jira_search;
+pub mod linear_browse;
 pub mod merge_request;
 pub mod merge_state;
 pub mod new_ticket;

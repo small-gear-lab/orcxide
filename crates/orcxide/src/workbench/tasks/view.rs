@@ -37,6 +37,7 @@ struct Kept {
     author: Option<String>,
     labels: Vec<String>,
     jira: super::jira::Kept,
+    linear: super::linear::Mode,
 }
 
 impl Workbench {
@@ -48,6 +49,7 @@ impl Workbench {
         (filter.kinds, filter.state, filter.whose) = (kept.kinds, kept.state, kept.whose);
         (filter.author, filter.labels) = (kept.author, kept.labels);
         self.review.jira.kept = kept.jira;
+        self.review.linear.mode = kept.linear;
         self.review.view_file = Some(file);
     }
 
@@ -56,6 +58,12 @@ impl Workbench {
     pub(super) fn keep_jira(&mut self, cx: &mut Context<Self>) {
         let jira = self.review.jira.kept.clone();
         self.keep_view(|kept| kept.jira = jira, cx);
+    }
+
+    /// Keep what the list of Linear is of.
+    pub(super) fn keep_linear(&mut self, cx: &mut Context<Self>) {
+        let mode = self.review.linear.mode;
+        self.keep_view(|kept| kept.linear = mode, cx);
     }
 
     fn keep_view(&mut self, change: impl FnOnce(&mut Kept), cx: &mut Context<Self>) -> bool {

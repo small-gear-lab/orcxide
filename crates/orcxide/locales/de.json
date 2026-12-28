@@ -5736,5 +5736,13 @@
   "No status change to {} is available for {}.": "Für {} ist keine Statusänderung zu {} verfügbar.",
   "Move {} to {}": "{} nach {} verschieben",
   "Jira requires fields orcxide cannot collect yet: {}.": "Jira verlangt Felder, die orcxide noch nicht abfragen kann: {}.",
-  "Fill in {}": "{} ausfüllen"
+  "Fill in {}": "{} ausfüllen",
+  "Search Linear projects...": "Linear-Projekte suchen…",
+  "Views": "Ansichten",
+  "Shared": "Gemeinsam",
+  "Personal": "Persönlich",
+  "Open in Linear": "In Linear öffnen",
+  "No views found": "Keine Ansichten gefunden",
+  "No projects found": "Keine Projekte gefunden",
+  "Linear did not answer with a list": "Linear hat keine Liste geliefert"
 }

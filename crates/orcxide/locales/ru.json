@@ -5918,5 +5918,13 @@
   "No status change to {} is available for {}.": "Для {} недоступен переход в {}.",
   "Move {} to {}": "Переместить {} в {}",
   "Jira requires fields orcxide cannot collect yet: {}.": "Jira требует поля, которые orcxide пока не может запросить: {}.",
-  "Fill in {}": "Заполните поле «{}»"
+  "Fill in {}": "Заполните поле «{}»",
+  "Search Linear projects...": "Поиск проектов Linear…",
+  "Views": "Представления",
+  "Shared": "Общий",
+  "Personal": "Личные",
+  "Open in Linear": "Открыть в Linear",
+  "No views found": "Представления не найдены",
+  "No projects found": "Проекты не найдены",
+  "Linear did not answer with a list": "Linear не вернул список"
 }

@@ -5638,5 +5638,13 @@
   "No status change to {} is available for {}.": "{} では {} へのステータス変更を利用できません。",
   "Move {} to {}": "{} を {} に移動",
   "Jira requires fields orcxide cannot collect yet: {}.": "Jira は orcxide がまだ入力できないフィールドを要求しています: {}。",
-  "Fill in {}": "{} を入力してください"
+  "Fill in {}": "{} を入力してください",
+  "Search Linear projects...": "Linear プロジェクトを検索…",
+  "Views": "ビュー",
+  "Shared": "共有",
+  "Personal": "個人",
+  "Open in Linear": "Linear で開く",
+  "No views found": "ビューが見つかりませんでした",
+  "No projects found": "プロジェクトが見つかりません",
+  "Linear did not answer with a list": "Linear の応答に一覧がありません"
 }

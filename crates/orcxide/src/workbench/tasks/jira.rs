@@ -25,7 +25,8 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::github::jira_search::{self, Column, Favourite, Query, Rejection, Saved};
-use crate::github::trackers::{self, Preset};
+use crate::github::linear_browse;
+use crate::github::trackers::Preset;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::confirm::{Choice, Confirmation, Line};
@@ -162,9 +163,9 @@ impl Workbench {
     /// Ask the trackers that are set up and shown for their issues.
     pub(in crate::workbench) fn ask_trackers(&mut self, window: &Window, cx: &Context<Self>) {
         let env = self.tracker_variables();
-        let preset = self.review.preset;
         let sources = self.settings.integrations.sources;
         let jira = self.jira_listed();
+        let linear = self.linear_ask();
         // The keys of the workspaces are known by the projects, and so is a search by a number.
         let projects = jira && self.review.jira.projects.is_empty();
         self.review.jira.asked += 1;
@@ -201,7 +202,7 @@ impl Workbench {
                     .unwrap_or_default();
             let answered = cx
                 .background_spawn(async move {
-                    let linear = trackers::list(&shown, preset);
+                    let linear = linear_browse::ask(&shown, &linear);
                     let jira = jira.then(|| jira_search::list(&env, &query));
                     (linear, jira)
                 })
@@ -210,7 +211,8 @@ impl Workbench {
                 if this.review.jira.asked != asked {
                     return;
                 }
-                let ((mut tickets, mut errors), jira) = answered;
+                let ((got, mut errors), jira) = answered;
+                let mut tickets = this.take_linear(got);
                 this.review.jira.rejection = None;
                 match jira {
                     Some(Ok(found)) => {

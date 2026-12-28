@@ -70,6 +70,8 @@ pub(super) struct Review {
     pub(super) preset: Preset,
     /// How the list of the issues of Jira is narrowed.
     pub(super) jira: super::tasks::jira::Jira,
+    /// Which issues, projects or views of Linear are listed.
+    pub(super) linear: super::tasks::linear::Linear,
     /// The file that keeps the chosen repositories and the default view.
     pub(super) view_file: Option<PathBuf>,
     pub(super) open: Option<Open>,

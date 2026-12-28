@@ -374,42 +374,51 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
         .ok_or_else(|| tr("the answer has no list of issues"))?;
     Ok(found
         .iter()
-        .filter_map(|issue| {
-            let (key, title, url, state) = match tracker {
-                Tracker::Linear => (
-                    issue["identifier"].as_str()?,
-                    issue["title"].as_str()?,
-                    issue["url"].as_str()?.to_owned(),
-                    &issue["state"]["name"],
-                ),
-                Tracker::Jira => {
-                    let key = issue["key"].as_str()?;
-                    (
-                        key,
-                        issue["fields"]["summary"].as_str()?,
-                        format!("{}/browse/{key}", service.base),
-                        &issue["fields"]["status"]["name"],
-                    )
-                }
-            };
-            // It is opened with the program the desktop has for the address.
-            (url.starts_with("https://") || url.starts_with("http://")).then(|| Ticket {
-                tracker,
-                key: key.to_owned(),
-                title: title.to_owned(),
-                url,
-                state: state.as_str().unwrap_or_default().to_owned(),
-                category: issue["fields"]["status"]["statusCategory"]["key"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned(),
-                status: issue["fields"]["status"]["id"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_owned(),
-            })
+        .filter_map(|issue| match tracker {
+            Tracker::Linear => linear_ticket(issue),
+            Tracker::Jira => jira_ticket(service, issue),
         })
         .collect())
+}
+
+/// An issue as Jira says it.
+pub(super) fn jira_ticket(service: &Service, issue: &Value) -> Option<Ticket> {
+    let key = issue["key"].as_str()?;
+    let url = format!("{}/browse/{key}", service.base);
+    // It is opened with the program the desktop has for the address.
+    (url.starts_with("https://") || url.starts_with("http://")).then_some(())?;
+    let status = &issue["fields"]["status"];
+    Some(Ticket {
+        tracker: Tracker::Jira,
+        key: key.to_owned(),
+        title: issue["fields"]["summary"].as_str()?.to_owned(),
+        url,
+        state: status["name"].as_str().unwrap_or_default().to_owned(),
+        category: status["statusCategory"]["key"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        status: status["id"].as_str().unwrap_or_default().to_owned(),
+    })
+}
+
+/// An issue as Linear says it.
+pub(super) fn linear_ticket(issue: &Value) -> Option<Ticket> {
+    let url = issue["url"].as_str()?;
+    // It is opened with the program the desktop has for the address.
+    (url.starts_with("https://") || url.starts_with("http://")).then_some(())?;
+    Some(Ticket {
+        tracker: Tracker::Linear,
+        key: issue["identifier"].as_str()?.to_owned(),
+        title: issue["title"].as_str()?.to_owned(),
+        url: url.to_owned(),
+        state: issue["state"]["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        category: String::new(),
+        status: String::new(),
+    })
 }
 
 /// The issues of `preset` in the trackers that are configured, and what went wrong with the others.

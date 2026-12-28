@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 
 use super::forges::Env;
 use super::new_ticket::{Extra, extra, value_of};
-use super::trackers::{Preset, Service, Ticket, Tracker, ask, checked, configured};
+use super::trackers::{Preset, Ticket, Tracker, ask, checked, configured, jira_ticket};
 use crate::i18n::{tr, trf};
 
 /// As `JIRA_ITEM_LIMIT` of Orca.
@@ -247,23 +247,6 @@ fn encoded(text: &str) -> String {
     out
 }
 
-fn ticket(service: &Service, issue: &Value) -> Option<Ticket> {
-    let key = issue["key"].as_str()?;
-    let status = &issue["fields"]["status"];
-    Some(Ticket {
-        tracker: Tracker::Jira,
-        key: key.to_owned(),
-        title: issue["fields"]["summary"].as_str()?.to_owned(),
-        url: format!("{}/browse/{key}", service.base),
-        state: status["name"].as_str().unwrap_or_default().to_owned(),
-        category: status["statusCategory"]["key"]
-            .as_str()
-            .unwrap_or_default()
-            .to_owned(),
-        status: status["id"].as_str().unwrap_or_default().to_owned(),
-    })
-}
-
 /// What a search is asked with: the answer to one JQL.
 type Search<'a> = dyn Fn(&str) -> Result<Vec<Ticket>, String> + 'a;
 
@@ -366,10 +349,7 @@ pub fn list(env: Env, query: &Query) -> Result<Found, String> {
             .ok_or_else(|| tr("the answer has no list of issues"))?;
         Ok(issues
             .iter()
-            .filter_map(|issue| ticket(&service, issue))
-            .filter(|ticket| {
-                ticket.url.starts_with("https://") || ticket.url.starts_with("http://")
-            })
+            .filter_map(|issue| jira_ticket(&service, issue))
             .collect())
     };
     let project = query.project.as_ref();

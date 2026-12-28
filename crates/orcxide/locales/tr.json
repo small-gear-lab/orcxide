@@ -5665,5 +5665,13 @@
   "No status change to {} is available for {}.": "{} için {} durumuna geçiş kullanılamıyor.",
   "Move {} to {}": "{} sorununu {} sütununa taşı",
   "Jira requires fields orcxide cannot collect yet: {}.": "Jira, orcxide’ın henüz toplayamadığı alanlar istiyor: {}.",
-  "Fill in {}": "{} alanını doldurun"
+  "Fill in {}": "{} alanını doldurun",
+  "Search Linear projects...": "Linear projelerinde ara...",
+  "Views": "Görünümler",
+  "Shared": "Paylaşılan",
+  "Personal": "Kişisel",
+  "Open in Linear": "Linear'da aç",
+  "No views found": "Görünüm bulunamadı",
+  "No projects found": "Proje bulunamadı",
+  "Linear did not answer with a list": "Linear bir liste döndürmedi"
 }

@@ -497,6 +497,8 @@ mod tests {
         // Why the stream of a page ends, which nothing shows.
         "the page ended",
         "the page was left",
+        "id name url description health priorityLabel targetDate status { name } ",
+        "identifier title url state { name }",
         // JQL, which is sent to Jira.
         "sprint in openSprints()",
         "resolution IS NOT EMPTY",

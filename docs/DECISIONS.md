@@ -206,6 +206,15 @@ the command line.
   its title to another place, which is kept for the project (Orca also moves it with the arrow keys). Fields that
   take a person cannot be given; the issue is then changed in Jira.
 
+## The list of the issues of Linear
+
+- As in Orca: "Issues" with the presets, "Projects" with a search, "Views" (the custom views of issues and of
+  projects) and "Has Workspace". A project or a view that is opened lists what is in it, and "Back" leaves it. What
+  was chosen of the four is kept.
+- At most 50 projects and views and 100 issues are read, without pages. A project shows its description and
+  "Open in Linear", not Orca's overview of its members, milestones and history, and projects and issues are not
+  created from here. "Has Workspace" takes the identifiers that the names of the branches begin with.
+
 ## Viewers of #105
 
 What another program can turn into pictures is shown as pictures, when the program is installed; none of it is linked

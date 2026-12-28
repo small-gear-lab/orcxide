@@ -5639,5 +5639,13 @@
   "No status change to {} is available for {}.": "{} 沒有可轉到 {} 的狀態更改。",
   "Move {} to {}": "將 {} 移動到 {}",
   "Jira requires fields orcxide cannot collect yet: {}.": "Jira 要求填寫 orcxide 尚無法收集的欄位：{}。",
-  "Fill in {}": "請填寫 {}"
+  "Fill in {}": "請填寫 {}",
+  "Search Linear projects...": "搜尋 Linear 專案...",
+  "Views": "檢視",
+  "Shared": "共用",
+  "Personal": "個人",
+  "Open in Linear": "在 Linear 中開啟",
+  "No views found": "未找到任何檢視",
+  "No projects found": "找不到專案",
+  "Linear did not answer with a list": "Linear 的回應中沒有清單"
 }

@@ -15114,3 +15114,73 @@ fn a_card_of_the_board_of_jira_is_moved_by_the_change_that_leads_to_the_column(
         asked[5]
     );
 }
+
+#[gpui_kit::test]
+fn a_project_and_a_view_of_linear_list_what_is_in_them(cx: &mut TestAppContext) {
+    const NONE: &str = r#"{"data":{"viewer":{"assignedIssues":{"nodes":[]}}}}"#;
+    const PROJECTS: &str = r#"{"data":{"projects":{"nodes":[{"id":"p1","name":"Launch",
+        "url":"https://linear.app/x/project/p1","status":{"name":"Planned"}}]}}}"#;
+    const OF_PROJECT: &str = r#"{"data":{"project":{"issues":{"nodes":[{"identifier":"EN-1",
+        "title":"Ship","url":"https://linear.app/x/issue/EN-1","state":{"name":"Todo"}}]}}}}"#;
+    const VIEWS: &str = r#"{"data":{"customViews":{"nodes":[{"id":"v1","name":"Mine",
+        "modelName":"Issue"},{"id":"v2","name":"Other","modelName":"Initiative"}]}}}"#;
+    const OF_VIEW: &str = r#"{"data":{"customView":{"issues":{"nodes":[{"identifier":"EN-2",
+        "title":"Fix","url":"https://linear.app/x/issue/EN-2","state":{"name":"Todo"}}]}}}}"#;
+    let (view, cx) = workbench(cx);
+    let (url, served) =
+        crate::github::trackers::tests::answering(&[NONE, PROJECTS, OF_PROJECT, VIEWS, OF_VIEW]);
+    view.update_in(cx, |this, _, _| {
+        this.review.variables = vec![
+            ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
+            ("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone()),
+        ];
+    });
+    let settle = |cx: &mut VisualTestContext, shown: &dyn Fn(&Workbench) -> bool| {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if view.read_with(cx, |this, _| shown(this)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("nothing came");
+    };
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let keys = |this: &Workbench| -> Vec<String> {
+        this.tasks
+            .tickets
+            .iter()
+            .map(|one| one.key.clone())
+            .collect()
+    };
+    view.update_in(cx, |this, window, cx| {
+        this.show_linear(super::tasks::linear::Mode::Projects, window, cx);
+    });
+    settle(cx, &|this| this.review.linear.projects.is_some());
+    let project = view.read_with(cx, |this, _| {
+        this.review.linear.projects.as_ref().expect("read")[0].clone()
+    });
+    assert_eq!(project.name, "Launch");
+    view.update_in(cx, |this, window, cx| {
+        this.open_in_linear(super::tasks::linear::Opened::Project(project), window, cx);
+    });
+    settle(cx, &|this| keys(this) == ["EN-1"]);
+    assert!(cx.debug_bounds("linear-back").is_some());
+    view.update_in(cx, |this, window, cx| {
+        this.show_linear(super::tasks::linear::Mode::Views, window, cx);
+    });
+    settle(cx, &|this| this.review.linear.views.is_some());
+    let opened = view.read_with(cx, |this, _| {
+        let views = this.review.linear.views.as_ref().expect("read");
+        assert_eq!(views.len(), 1);
+        views[0].clone()
+    });
+    view.update_in(cx, |this, window, cx| {
+        this.open_in_linear(super::tasks::linear::Opened::View(opened), window, cx);
+    });
+    settle(cx, &|this| keys(this) == ["EN-2"]);
+    let asked = served.join().expect("served");
+    assert!(asked[2].contains(r#""id":"p1""#), "{}", asked[2]);
+    assert!(asked[4].contains(r#""id":"v1""#), "{}", asked[4]);
+}
