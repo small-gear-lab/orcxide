@@ -174,7 +174,12 @@ OpenCode 1 has another form of plugin and is not heard.
 ## Asking the open window
 
 The window listens on `window.sock` in the runtime directory, and looks at it once a second. `orcxide file open` is
-what uses it. With several windows the one opened last is asked.
+what uses it.
+
+One window runs for a profile, as in Orca (`acquireSingleInstanceLock`): it holds `window.lock` beside the socket.
+Another `orcxide` tells it of itself and ends with success; the window comes to the front, also from the tray, and a
+program given to the second launch (`orcxide PROGRAM ARGS...`) runs in a new tab of it. Its environment is not passed,
+as Electron passes none. A window that holds the lock and does not answer is not replaced.
 
 ## Vim keys
 
@@ -904,10 +909,11 @@ here. Showing or hiding the right sidebar therefore no longer closes the chat.
 
 ## The patched Wayland platform layer (#284)
 
-`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with four changes, one in
-`src/linux/wayland/client.rs`, one that hides windows (see "Keeping the window in the tray") and one that offers copied
-files to file managers (`src/linux/wayland/clipboard.rs`, #639), and `[patch.crates-io]` puts it in place of the
-release. The fourth, in `client.rs` too, offers a drag out of the window as a copy and not also as a move.
+`vendor/gpui_platform_linux` is the 0.3.0 release of the crate from crates.io with five changes, one in
+`src/linux/wayland/client.rs`, one that hides windows (see "Keeping the window in the tray"), one that offers copied
+files to file managers (`src/linux/wayland/clipboard.rs`, #639), one that offers a drag out of the window as a copy and
+not also as a move (in `client.rs` too) and one that activates a window with the `XDG_ACTIVATION_TOKEN` of a second
+launch (`src/linux.rs`, `src/linux/wayland/window.rs`), and `[patch.crates-io]` puts it in place of the release.
 
 A seat can have the keyboard capability and no current keyboard: in wlroots, when a virtual keyboard (that of `wtype`,
 for one) typed last and is gone. A client then gets no `wl_keyboard.keymap`, but still `enter` and `modifiers` when

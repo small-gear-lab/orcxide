@@ -15,6 +15,13 @@ use serde::{Deserialize, Serialize};
 pub enum Asked {
     /// Come to the front.
     Front,
+    /// orcxide was started again: come to the front, with the leave to take the focus that the launcher gave the
+    /// new process, and run its program if it was given one.
+    Launched {
+        token: Option<String>,
+        command: Option<(String, Vec<String>)>,
+        directory: Option<PathBuf>,
+    },
     /// Show a file.
     File(PathBuf),
     /// Show the browser of a workspace, without going to it; with `split`, in a pane on that side of the terminal of
@@ -78,7 +85,7 @@ pub fn socket() -> Option<PathBuf> {
     )
 }
 
-/// Listen for requests. The window that was opened last is the one that is asked.
+/// Listen for requests. Only the one window of a profile does: see `instance`.
 pub fn listen(socket: &Path) -> std::io::Result<UnixListener> {
     if let Some(directory) = socket.parent() {
         fs::create_dir_all(directory)?;
@@ -126,7 +133,7 @@ pub fn take(listener: &UnixListener) -> Vec<Asked> {
                 .set_read_timeout(Some(Duration::from_millis(100)))
                 .ok()?;
             let mut said = String::new();
-            stream.take(4096).read_to_string(&mut said).ok()?;
+            stream.take(65536).read_to_string(&mut said).ok()?;
             understood(said)
         })
         .collect()

@@ -40,6 +40,7 @@ mod host_hooks;
 mod http;
 mod i18n;
 mod icon_theme;
+mod instance;
 mod integrations;
 mod json_schemas;
 mod korean;
@@ -90,6 +91,7 @@ use orcxide_core::{Places, ReviewNotes};
 use orcxide_protocol::runtime_directory;
 use std::io::Write as _;
 use std::io::{IsTerminal as _, Read as _};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::process::{Command, Stdio};
@@ -259,8 +261,41 @@ fn keep_drafts(workbench: &mut Workbench) {
     }
 }
 
+/// Become the one window of this profile. A launch beside it tells it of itself and ends here. Without a runtime
+/// directory there is no telling.
+fn only_window(
+    command: Option<&(String, Vec<String>)>,
+) -> Result<Option<(instance::Instance, UnixListener)>, ExitCode> {
+    let Some(directory) = runtime_directory() else {
+        return Ok(None);
+    };
+    let request = requests::Asked::Launched {
+        token: std::env::var("XDG_ACTIVATION_TOKEN")
+            .ok()
+            .filter(|token| !token.is_empty()),
+        command: command.cloned(),
+        directory: std::env::current_dir().ok(),
+    };
+    match instance::claim(directory.path(), &request) {
+        Ok(instance::Launch::First(held, listener)) => Ok(Some((held, listener))),
+        Ok(instance::Launch::Told) => {
+            eprintln!("orcxide: a window is open already; it was brought to the front");
+            Err(ExitCode::SUCCESS)
+        }
+        Err(error) => {
+            eprintln!("orcxide: the window of this profile does not answer: {error}");
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
 /// What a window does when it opens: show the guide the first time, and listen to the command line.
-fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbench>) {
+fn greet(
+    workbench: &mut Workbench,
+    listener: Option<UnixListener>,
+    window: &mut Window,
+    cx: &mut Context<Workbench>,
+) {
     if let Some(places) = Places::of_user() {
         let seen = places.registry.with_file_name("welcomed");
         workbench.welcome(seen, window, cx);
@@ -286,10 +321,8 @@ fn greet(workbench: &mut Workbench, window: &mut Window, cx: &mut Context<Workbe
     if let Some(places) = agent_hooks::Places::of_user() {
         workbench.follow_claude_theme(places.claude_dir(), window, cx);
     }
-    match requests::socket().map(|socket| requests::listen(&socket)) {
-        Some(Ok(listener)) => workbench.listen(listener),
-        Some(Err(error)) => eprintln!("orcxide: window socket: {error}"),
-        None => {}
+    if let Some(listener) = listener {
+        workbench.listen(listener);
     }
 }
 
@@ -476,6 +509,12 @@ fn main() -> ExitCode {
         return failed;
     }
 
+    // The lock is held until this process ends.
+    let (_instance, listener) = match only_window(options.command.as_ref()) {
+        Ok(first) => first.unzip(),
+        Err(done) => return done,
+    };
+
     plugins_of_terminals(&config);
 
     let backend = Backend::daemon_or_local();
@@ -513,7 +552,7 @@ fn main() -> ExitCode {
                             connect_hosts(new, window, cx);
                             keep_drafts(new);
                         });
-                    greet(&mut workbench, window, cx);
+                    greet(&mut workbench, listener, window, cx);
                     workbench
                 })
             })

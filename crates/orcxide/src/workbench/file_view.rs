@@ -368,6 +368,24 @@ impl Workbench {
         for request in asked {
             match request {
                 Asked::Front => window.activate_window(),
+                Asked::Launched {
+                    token,
+                    command,
+                    directory,
+                } => {
+                    if let Some(token) = token {
+                        gpui_platform_linux::activate_next_with(token);
+                    }
+                    window.activate_window();
+                    if command.is_some() {
+                        let options = orcxide_terminal::SpawnOptions {
+                            command,
+                            working_directory: directory,
+                            ..orcxide_terminal::SpawnOptions::default()
+                        };
+                        self.open_tab(options, None, window, cx);
+                    }
+                }
                 Asked::File(file) => {
                     self.view_file(&file, window, cx);
                     window.activate_window();

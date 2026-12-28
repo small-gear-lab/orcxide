@@ -29,8 +29,27 @@ pub(crate) use wayland::*;
 pub(crate) use x11::*;
 
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use gpui::WindowingModes;
+
+/// Changed by orcxide: the `xdg_activation_v1` token that the next window to be activated passes on.
+static ACTIVATION_TOKEN: Mutex<Option<String>> = Mutex::new(None);
+
+/// Let the next activation of a window use `token`, which another process was given by what started it.
+pub fn activate_next_with(token: String) {
+    *ACTIVATION_TOKEN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = Some(token);
+}
+
+#[cfg(feature = "wayland")]
+pub(crate) fn take_activation_token() -> Option<String> {
+    ACTIVATION_TOKEN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take()
+}
 
 /// Returns the default platform implementation for the current OS.
 ///

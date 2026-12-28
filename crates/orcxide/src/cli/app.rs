@@ -41,7 +41,7 @@ fn entry(binary: &Path) -> String {
     let quoted = path.replace('\\', "\\\\\\\\").replace('"', "\\\\\"");
     format!(
         "[Desktop Entry]\nType=Application\nName=orcxide\nComment=Work with agents in git worktrees\n\
-         Exec=\"{quoted}\"\nTerminal=false\nCategories=Development;\nStartupWMClass=orcxide\n\
+         Exec=\"{quoted}\"\nTerminal=false\nStartupNotify=true\nCategories=Development;\nStartupWMClass=orcxide\n\
          X-Orcxide-Binary={path}\n"
     )
 }

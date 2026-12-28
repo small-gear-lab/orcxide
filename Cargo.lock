@@ -5684,6 +5684,7 @@ dependencies = [
  "emojis",
  "encoding_rs",
  "gpui-kit",
+ "gpui_platform_linux",
  "gstreamer",
  "hmac",
  "image",
