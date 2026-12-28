@@ -72,3 +72,14 @@ fn front_matter_has_a_box_that_can_be_hidden(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("front-matter").is_none());
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_file_that_cannot_be_shown_offers_the_default_app(cx: &mut TestAppContext) {
+    let root = directory("binary");
+    let file = root.join("data.bin");
+    std::fs::write(&file, [0_u8, 1, 2, 0, 255, 254]).expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert!(cx.debug_bounds("open-default-app").is_some());
+    std::fs::remove_dir_all(&root).expect("remove");
+}

@@ -419,7 +419,7 @@
   "Nothing was found": "Ничего не найдено",
   "Nothing was said yet": "Пока ничего не сказано",
   "Notifications": "Уведомления",
-  "Only the first pages are shown; ↗ opens all of it": "Показаны только первые страницы; ↗ открывает всё",
+  "Only the first pages are shown": "Показаны только первые страницы",
   "Open": "Открыть",
   "Open a file": "Открыть файл",
   "Open in $EDITOR": "Открыть в $EDITOR",
@@ -4896,5 +4896,6 @@
   "Selected cells are too large to copy safely.": "Выбранные ячейки слишком велики для безопасного копирования.",
   "Paste exceeds the table. Add rows or columns first.": "Вставляемые данные выходят за границы таблицы. Сначала добавьте строки или столбцы.",
   "Select fewer cells to paste at once.": "Выберите меньше ячеек для вставки за раз.",
-  "Front Matter": "Метаданные документа"
+  "Front Matter": "Метаданные документа",
+  "No app on this computer opened this file.": "Ни одно приложение на этом компьютере не открыло этот файл."
 }

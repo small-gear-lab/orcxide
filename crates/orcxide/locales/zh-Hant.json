@@ -419,7 +419,7 @@
   "Nothing was found": "找不到任何內容",
   "Nothing was said yet": "尚無對話",
   "Notifications": "通知",
-  "Only the first pages are shown; ↗ opens all of it": "僅顯示前幾頁；按 ↗ 開啟全部",
+  "Only the first pages are shown": "僅顯示前幾頁",
   "Open": "開啟",
   "Open a file": "開啟檔案",
   "Open in $EDITOR": "在 $EDITOR 中開啟",
@@ -4896,5 +4896,6 @@
   "Selected cells are too large to copy safely.": "選取的儲存格過大，無法安全複製。",
   "Paste exceeds the table. Add rows or columns first.": "貼上範圍超出表格。請先新增列或欄。",
   "Select fewer cells to paste at once.": "請減少一次貼上的儲存格數量。",
-  "Front Matter": "前置資料"
+  "Front Matter": "前置資料",
+  "No app on this computer opened this file.": "這台電腦上沒有任何應用程式開啟此檔案。"
 }

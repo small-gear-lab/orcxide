@@ -419,7 +419,7 @@
   "Nothing was found": "Hiçbir şey bulunamadı",
   "Nothing was said yet": "Henüz bir şey söylenmedi",
   "Notifications": "Bildirimler",
-  "Only the first pages are shown; ↗ opens all of it": "Yalnızca ilk sayfalar gösteriliyor; ↗ tamamını açar",
+  "Only the first pages are shown": "Yalnızca ilk sayfalar gösteriliyor",
   "Open": "Aç",
   "Open a file": "Dosya aç",
   "Open in $EDITOR": "$EDITOR ile aç",
@@ -4896,5 +4896,6 @@
   "Selected cells are too large to copy safely.": "Seçili hücreler güvenle kopyalanamayacak kadar büyük.",
   "Paste exceeds the table. Add rows or columns first.": "Yapıştırılacak içerik tablonun sınırlarını aşıyor. Önce satır veya sütun ekleyin.",
   "Select fewer cells to paste at once.": "Tek seferde yapıştırmak için daha az hücre seçin.",
-  "Front Matter": "Front Matter"
+  "Front Matter": "Front Matter",
+  "No app on this computer opened this file.": "Bu bilgisayardaki hiçbir uygulama dosyayı açamadı."
 }

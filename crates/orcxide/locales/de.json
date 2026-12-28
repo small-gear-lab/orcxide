@@ -419,7 +419,7 @@
   "Nothing was found": "Nichts gefunden",
   "Nothing was said yet": "Noch wurde nichts gesagt",
   "Notifications": "Benachrichtigungen",
-  "Only the first pages are shown; ↗ opens all of it": "Nur die ersten Seiten werden angezeigt; ↗ öffnet alles",
+  "Only the first pages are shown": "Nur die ersten Seiten werden angezeigt",
   "Open": "Öffnen",
   "Open a file": "Datei öffnen",
   "Open in $EDITOR": "In $EDITOR öffnen",
@@ -4896,5 +4896,6 @@
   "Selected cells are too large to copy safely.": "Die ausgewählten Zellen sind zu groß, um sie sicher zu kopieren.",
   "Paste exceeds the table. Add rows or columns first.": "Der Einfügebereich geht über die Tabelle hinaus. Zuerst Zeilen oder Spalten hinzufügen.",
   "Select fewer cells to paste at once.": "Zum Einfügen weniger Zellen auf einmal auswählen.",
-  "Front Matter": "Metadaten"
+  "Front Matter": "Metadaten",
+  "No app on this computer opened this file.": "Keine App auf diesem Computer hat diese Datei geöffnet."
 }

@@ -419,7 +419,7 @@
   "Nothing was found": "未找到任何内容",
   "Nothing was said yet": "尚无对话",
   "Notifications": "通知",
-  "Only the first pages are shown; ↗ opens all of it": "仅显示前几页；点 ↗ 打开全部",
+  "Only the first pages are shown": "仅显示前几页",
   "Open": "打开",
   "Open a file": "打开文件",
   "Open in $EDITOR": "在 $EDITOR 中打开",
@@ -4896,5 +4896,6 @@
   "Selected cells are too large to copy safely.": "所选单元格过大，无法安全复制",
   "Paste exceeds the table. Add rows or columns first.": "粘贴范围超出表格。请先添加行或列",
   "Select fewer cells to paste at once.": "请减少一次粘贴的单元格数量",
-  "Front Matter": "前言"
+  "Front Matter": "前言",
+  "No app on this computer opened this file.": "这台计算机上没有能打开此文件的应用"
 }

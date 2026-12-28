@@ -357,7 +357,7 @@
   "Nothing was found": "何も見つかりません",
   "Nothing was said yet": "まだ会話はありません",
   "Notifications": "通知",
-  "Only the first pages are shown; ↗ opens all of it": "最初のページだけを表示しています。全体は ↗ で開けます",
+  "Only the first pages are shown": "最初のページだけを表示しています",
   "Open": "開く",
   "Open Parent Worktree": "親ワークツリーを開く",
   "Open Tabs": "開いているタブ",
@@ -4895,5 +4895,6 @@
   "Selected cells are too large to copy safely.": "選択したセルが大きすぎるため、安全にコピーできません。",
   "Paste exceeds the table. Add rows or columns first.": "貼り付け範囲がテーブルを超えています。先に行または列を追加してください。",
   "Select fewer cells to paste at once.": "一度に貼り付けるセルの数を減らしてください。",
-  "Front Matter": "フロントマター"
+  "Front Matter": "フロントマター",
+  "No app on this computer opened this file.": "このコンピュータ上のアプリでこのファイルを開けませんでした。"
 }

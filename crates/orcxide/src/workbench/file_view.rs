@@ -5,6 +5,7 @@ mod aids;
 mod ambiguous;
 mod commands;
 mod conflicts;
+mod default_app;
 mod drafts;
 mod edit;
 mod editing;
@@ -1269,12 +1270,13 @@ impl Workbench {
             (Content::Image { size, bytes }, _) => Self::image_view(file, *size, *bytes, cx),
             (Content::Pages(pages), _) => {
                 let more = (pages.len() == pages::MOST)
-                    .then(|| tr("Only the first pages are shown; ↗ opens all of it").into());
+                    .then(|| tr("Only the first pages are shown").into());
                 let pdf =
                     (What::of(&kind(&file.path)) == Some(What::Pdf)).then(|| tr("PDF preview"));
+                let cut = more.is_some();
                 let about = (name(&file.path), more);
                 let find = file.find.as_ref();
-                Self::pages_view(
+                let view = Self::pages_view(
                     (("file-body", file.id).into(), ZoomOf::File),
                     &file.zoom,
                     find,
@@ -1282,9 +1284,25 @@ impl Workbench {
                     pdf,
                     about,
                     cx,
-                )
+                );
+                if !cut {
+                    return view;
+                }
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(div().flex_1().min_h_0().child(view))
+                    .child(Self::default_app_button(file.id, cx))
+                    .into_any_element()
             }
-            (Content::Other(why), _) => scrolled().child(why.clone()).into_any_element(),
+            // The way out of a file that cannot be shown; not of one whose pages are on their way.
+            (Content::Other(why), _) => scrolled()
+                .child(why.clone())
+                .when(*why != tr("Making the pages…"), |view| {
+                    view.child(Self::default_app_button(file.id, cx))
+                })
+                .into_any_element(),
             (Content::Text { editor, .. }, Look::Source) => div()
                 .size_full()
                 .flex()

@@ -4382,3 +4382,9 @@ what makes a workspace one of an SSH host.
 
 - As in Orca, the preview of Markdown shows the `---` or `+++` block at the head of a file in a box, which a button
   beside "Table of Contents" hides (Orca has it in its "More actions" menu). The choice is for the open tab.
+
+## The editor of files: the application of the system
+
+- A file that cannot be shown, and a document of which only the first pages are shown, have Orca's "Open with default
+  app" button. It runs `xdg-open`, whose exit says whether an application took the file, which GPUI's
+  `open_with_system` does not; another platform needs its own.
