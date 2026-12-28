@@ -474,7 +474,10 @@ pub fn read_for_import(path: &Path) -> Result<String, String> {
         return list_folder(path);
     }
     if !found.is_file() || found.len() > READ_MAX_BYTES {
-        return Err(format!("{} is too large to read.", path.display()));
+        return Err(crate::words::said(
+            "{} is too large to read.",
+            &[&path.display().to_string()],
+        ));
     }
     let text = fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(filtered_for_import(&text))

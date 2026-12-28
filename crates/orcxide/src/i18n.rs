@@ -359,6 +359,14 @@ mod tests {
         assert!(asked > 60, "{asked}");
     }
 
+    #[test]
+    fn what_the_core_says_has_a_translation() {
+        let table = Language::Japanese.table().expect("Japanese");
+        for &message in orcxide_core::words::MESSAGES {
+            assert!(table.contains_key(message), "{message:?}");
+        }
+    }
+
     /// The literals of a source file that read as words for a person: two words of letters with a space.
     fn prose(source: &str) -> Vec<String> {
         let code = source.split("#[cfg(test)]").next().unwrap_or_default();

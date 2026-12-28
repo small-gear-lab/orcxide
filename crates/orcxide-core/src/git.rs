@@ -86,8 +86,12 @@ pub trait Git {
     ///
     /// As [`Self::output`], and when it is not UTF-8.
     fn run(&self, directory: &Path, arguments: &[&str]) -> Result<String, Error> {
-        String::from_utf8(self.output(directory, arguments)?)
-            .map_err(|_| Error::Invalid("git printed something that is not UTF-8".to_owned()))
+        String::from_utf8(self.output(directory, arguments)?).map_err(|_| {
+            Error::Invalid(crate::words::said(
+                "git printed something that is not UTF-8",
+                &[],
+            ))
+        })
     }
 
     /// The same for what holds the content of files, which may be in any encoding.
@@ -186,7 +190,7 @@ pub fn run_telling(directory: &Path, arguments: &[&str]) -> Result<(), Error> {
 pub fn compare_with(file: &Path, name: &str, text: &str) -> Result<String, Error> {
     let directory = file
         .parent()
-        .ok_or_else(|| Error::Invalid("no directory".to_owned()))?;
+        .ok_or_else(|| Error::Invalid(crate::words::said("no directory", &[])))?;
     let mut child = command(directory)
         .args([
             "diff",

@@ -279,10 +279,18 @@ pub fn read(ask: &Ask, now: u64) -> Reading {
     let text = match fs::read_to_string(ask.directory.join("auth.json")) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return signed_out(),
-        Err(_) => return failed(Failure::UsageUnavailable, "Unable to read Grok auth file"),
+        Err(_) => {
+            return failed(
+                Failure::UsageUnavailable,
+                &crate::words::said("Unable to read Grok auth file", &[]),
+            );
+        }
     };
     let Ok(auth) = serde_json::from_str::<Value>(&text) else {
-        return failed(Failure::Parse, "Grok auth file is invalid");
+        return failed(
+            Failure::Parse,
+            &crate::words::said("Grok auth file is invalid", &[]),
+        );
     };
     match login(&auth, now) {
         Login::Missing => signed_out(),

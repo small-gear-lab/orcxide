@@ -135,7 +135,7 @@ pub fn choose_base_ref(repository: &Path, base: &str) -> Result<(), Error> {
             &commit,
         ],
     )
-    .map_err(|_| Error::Invalid(format!("there is no commit named {base}")))?;
+    .map_err(|_| Error::Invalid(crate::words::said("there is no commit named {}", &[base])))?;
     git::run(repository, &["config", CHOSEN_BASE, base]).map(drop)
 }
 
@@ -273,7 +273,10 @@ pub fn create_in(
 ) -> Result<Worktree, Error> {
     let path = directory.join(named(wanted)?);
     if path.exists() {
-        return Err(Error::Invalid(format!("{} exists already", path.display())));
+        return Err(Error::Invalid(crate::words::said(
+            "{} exists already",
+            &[&path.display().to_string()],
+        )));
     }
     let branch = add(&Local, repository, wanted, &path)?;
     // The worktree is made; what could not be carried into it does not undo that.
@@ -303,7 +306,10 @@ pub fn create_at(repository: &Path, wanted: &NewWorktree, path: &Path) -> Result
 fn named(wanted: &NewWorktree) -> Result<String, Error> {
     let name = slug(&wanted.name);
     if name.is_empty() {
-        return Err(Error::Invalid("the name has no letter or digit".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "the name has no letter or digit",
+            &[],
+        )));
     }
     Ok(name)
 }
@@ -312,7 +318,7 @@ fn of_branch(git: &dyn Git, repository: &Path, branch: &str) -> Result<Worktree,
     list_with(git, repository)?
         .into_iter()
         .find(|w| w.branch.as_deref() == Some(branch))
-        .ok_or_else(|| Error::Invalid("git made no worktree".to_owned()))
+        .ok_or_else(|| Error::Invalid(crate::words::said("git made no worktree", &[])))
 }
 
 /// Make a worktree of a repository that is where `git` runs, on a host.
@@ -357,12 +363,18 @@ fn add(
     };
     // It is an argument of commands below, and `@{-1}` would stand for another branch.
     if branch.starts_with('-') || branch.contains("@{") {
-        return Err(Error::Invalid(format!("{branch:?} is not a branch")));
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a branch",
+            &[&format!("{branch:?}")],
+        )));
     }
     git.run(repository, &["check-ref-format", "--branch", &branch])?;
 
     let Some(path_text) = path.to_str() else {
-        return Err(Error::Invalid("the path is not UTF-8".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "the path is not UTF-8",
+            &[],
+        )));
     };
 
     if let Some(bad) = wanted
@@ -370,8 +382,9 @@ fn add(
         .iter()
         .find(|d| d.starts_with(['-', '/']) || d.split('/').any(|part| part == ".."))
     {
-        return Err(Error::Invalid(format!(
-            "{bad:?} is not a directory of the repository"
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a directory of the repository",
+            &[&format!("{bad:?}")],
         )));
     }
     // Nothing is checked out before it is known what should be.
@@ -393,7 +406,10 @@ fn add(
             None => base_ref_with(git, repository)?,
         };
         if start.starts_with('-') {
-            return Err(Error::Invalid(format!("{start:?} is not a start")));
+            return Err(Error::Invalid(crate::words::said(
+                "{} is not a start",
+                &[&format!("{start:?}")],
+            )));
         }
         // The newest of a remote branch, when it can be had.
         if let Some(("origin", name)) = start.split_once('/') {
@@ -615,14 +631,18 @@ pub fn remove_with(
     let at = worktrees
         .iter()
         .position(|w| w.path == path)
-        .ok_or_else(|| Error::Invalid("there is no such worktree".to_owned()))?;
+        .ok_or_else(|| Error::Invalid(crate::words::said("there is no such worktree", &[])))?;
     if at == 0 {
-        return Err(Error::Invalid(
-            "the primary checkout cannot be removed".to_owned(),
-        ));
+        return Err(Error::Invalid(crate::words::said(
+            "the primary checkout cannot be removed",
+            &[],
+        )));
     }
     let Some(path_text) = path.to_str() else {
-        return Err(Error::Invalid("the path is not UTF-8".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "the path is not UTF-8",
+            &[],
+        )));
     };
     let mut arguments = vec!["worktree", "remove"];
     if how.force || how.changes == Changes::Discard {

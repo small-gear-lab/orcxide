@@ -205,7 +205,7 @@ fn run(mut command: Command, input: Option<&str>, time: Duration) -> Result<Stri
         if Instant::now() >= until {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("{program}: no answer in time"));
+            return Err(crate::words::said("{}: no answer in time", &[&program]));
         }
         thread::sleep(Duration::from_millis(10));
     };
@@ -277,7 +277,9 @@ impl SecretTools {
         let command = self.entry("lookup", None, attributes);
         match run(command, None, KEYRING_TIME) {
             Ok(value) => Ok(value),
-            Err(said) if said.is_empty() => Err("no value is saved in the keyring".to_owned()),
+            Err(said) if said.is_empty() => {
+                Err(crate::words::said("no value is saved in the keyring", &[]))
+            }
             Err(said) => Err(said),
         }
     }
@@ -327,12 +329,19 @@ impl SecretTools {
         source: &SecretSource,
     ) -> Result<String, String> {
         if !source.is_well_formed() {
-            return Err(format!("the reference of {name} is not valid"));
+            return Err(crate::words::said(
+                "the reference of {} is not valid",
+                &[name],
+            ));
         }
         let fetched = match source {
             SecretSource::Value => {
-                run(self.keyring("lookup", repository, name), None, KEYRING_TIME)
-                    .map_err(|said| (said, "no value is saved in the keyring"))
+                run(self.keyring("lookup", repository, name), None, KEYRING_TIME).map_err(|said| {
+                    (
+                        said,
+                        crate::words::said("no value is saved in the keyring", &[]),
+                    )
+                })
             }
             SecretSource::OnePassword { reference, account } => {
                 let mut command = Command::new(&self.op);
@@ -340,7 +349,8 @@ impl SecretTools {
                 if !account.is_empty() {
                     command.arg(format!("--account={account}"));
                 }
-                run(command, None, OP_TIME).map_err(|said| (said, "op read failed"))
+                run(command, None, OP_TIME)
+                    .map_err(|said| (said, crate::words::said("op read failed", &[])))
             }
             SecretSource::AwsSecretsManager {
                 secret_id,
@@ -359,18 +369,16 @@ impl SecretTools {
                 }
                 return match run(command, None, AWS_TIME) {
                     Ok(text) => of_json(text.strip_suffix('\n').unwrap_or(&text), json_key),
-                    Err(said) if said.is_empty() => Err("aws failed".to_owned()),
+                    Err(said) if said.is_empty() => Err(crate::words::said("aws failed", &[])),
                     Err(said) => Err(said),
                 };
             }
         };
-        fetched.map_err(|(said, otherwise)| {
-            if said.is_empty() {
-                otherwise.to_owned()
-            } else {
-                said
-            }
-        })
+        fetched.map_err(
+            |(said, otherwise)| {
+                if said.is_empty() { otherwise } else { said }
+            },
+        )
     }
 }
 
@@ -379,10 +387,12 @@ fn of_json(text: &str, key: &str) -> Result<String, String> {
     if key.is_empty() {
         return Ok(text.to_owned());
     }
-    let parsed: serde_json::Value =
-        serde_json::from_str(text).map_err(|_| "the secret is not JSON".to_owned())?;
+    let parsed: serde_json::Value = serde_json::from_str(text)
+        .map_err(|_| crate::words::said("the secret is not JSON", &[]))?;
     match parsed.get(key) {
-        None | Some(serde_json::Value::Null) => Err(format!("the secret has no key {key}")),
+        None | Some(serde_json::Value::Null) => {
+            Err(crate::words::said("the secret has no key {}", &[key]))
+        }
         Some(serde_json::Value::String(value)) => Ok(value.clone()),
         Some(other) => Ok(other.to_string()),
     }
@@ -477,7 +487,7 @@ pub fn check_secrets(
 ) -> Vec<(String, Result<(), String>)> {
     let check = |secret: &ProjectSecret| {
         let Some(source) = &secret.source else {
-            return Err("no value is set".to_owned());
+            return Err(crate::words::said("no value is set", &[]));
         };
         tools.fetch(repository, &secret.name, source).map(drop)
     };

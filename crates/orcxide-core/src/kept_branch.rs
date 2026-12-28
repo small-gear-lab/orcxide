@@ -78,7 +78,10 @@ pub fn commits_only_in(repository: &Path, branch: &str) -> Result<Vec<String>, E
 /// When a worktree has it, when it moved, or when `git` fails.
 pub fn force_delete_branch(repository: &Path, branch: &str, head: &str) -> Result<(), Refusal> {
     if branch.is_empty() || head.is_empty() {
-        return Err(Refusal::Failed("Invalid branch name".to_owned()));
+        return Err(Refusal::Failed(crate::words::said(
+            "Invalid branch name",
+            &[],
+        )));
     }
     if checked_out(&Local, repository, branch)? {
         return Err(Refusal::CheckedOut);

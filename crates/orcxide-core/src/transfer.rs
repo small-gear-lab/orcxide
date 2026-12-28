@@ -88,15 +88,21 @@ pub fn incoming(root: &Path, sources: &[PathBuf], directory: &str) -> io::Result
         let name = source
             .file_name()
             .and_then(|name| name.to_str())
-            .ok_or_else(|| refused("the name is not one of text"))?
+            .ok_or_else(|| refused(&crate::words::said("the name is not one of text", &[])))?
             .to_owned();
         if name == ".git" {
-            return Err(refused("what is in .git belongs to git"));
+            return Err(refused(&crate::words::said(
+                "what is in .git belongs to git",
+                &[],
+            )));
         }
         let kind = fs::symlink_metadata(source)?.file_type();
         let from = resolved(source);
         if kind.is_dir() && into.starts_with(&from) {
-            return Err(refused("a folder does not go into itself"));
+            return Err(refused(&crate::words::said(
+                "a folder does not go into itself",
+                &[],
+            )));
         }
         let target = into.join(&name);
         let taken = if from == target || !claimed.insert(name.clone()) {
@@ -145,7 +151,7 @@ pub fn free_name<S: BuildHasher>(
             return Ok(path);
         }
     }
-    Err(refused("no name is free"))
+    Err(refused(&crate::words::said("no name is free", &[])))
 }
 
 /// What is done with a link that is found in what is copied.
@@ -176,9 +182,12 @@ fn copy_tree(from: &Path, to: &Path, links: Links) -> io::Result<()> {
     } else if kind.is_symlink() && links == Links::Copy {
         std::os::unix::fs::symlink(fs::read_link(from)?, to)
     } else if kind.is_symlink() {
-        Err(refused("symbolic links cannot be imported"))
+        Err(refused(&crate::words::said(
+            "symbolic links cannot be imported",
+            &[],
+        )))
     } else {
-        Err(refused("unsupported file type"))
+        Err(refused(&crate::words::said("unsupported file type", &[])))
     }
 }
 
@@ -217,7 +226,10 @@ impl Staged {
             MADE.fetch_add(1, Ordering::Relaxed)
         ));
         if there(&at) {
-            return Err(refused("the name for the copy is taken"));
+            return Err(refused(&crate::words::said(
+                "the name for the copy is taken",
+                &[],
+            )));
         }
         let staged = Self { at, to };
         copy_tree(source, &staged.at, links)?;
@@ -238,9 +250,14 @@ impl Staged {
             ) if !there(&self.to) => fs::rename(&self.at, &self.to),
             Err(rustix::io::Errno::EXIST) => Err(io::Error::new(
                 ErrorKind::AlreadyExists,
-                format!(
+                crate::words::said(
                     "{} already exists",
-                    self.to.file_name().unwrap_or_default().to_string_lossy()
+                    &[self
+                        .to
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .as_ref()],
                 ),
             )),
             Err(error) => Err(error.into()),
@@ -295,7 +312,7 @@ pub fn restore(root: &Path, relative: &str, kept: &Snapshot) -> io::Result<()> {
         }
         return Err(io::Error::new(
             ErrorKind::AlreadyExists,
-            format!("{relative} already exists"),
+            crate::words::said("{} already exists", &[relative]),
         ));
     }
     if let Some(above) = path.parent() {

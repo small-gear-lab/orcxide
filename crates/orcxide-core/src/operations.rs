@@ -40,15 +40,23 @@ fn there(path: &Path) -> bool {
 pub fn inside(root: &Path, relative: &str) -> io::Result<PathBuf> {
     let mut parts = Path::new(relative).components().peekable();
     if parts.peek().is_none() {
-        return Err(refused("there is no name"));
+        return Err(refused(&crate::words::said("there is no name", &[])));
     }
     for part in parts {
         match part {
             Component::Normal(name) if name == ".git" => {
-                return Err(refused("what is in .git belongs to git"));
+                return Err(refused(&crate::words::said(
+                    "what is in .git belongs to git",
+                    &[],
+                )));
             }
             Component::Normal(_) => {}
-            _ => return Err(refused("the name leads out of the workspace")),
+            _ => {
+                return Err(refused(&crate::words::said(
+                    "the name leads out of the workspace",
+                    &[],
+                )));
+            }
         }
     }
     let path = root.join(relative);
@@ -57,7 +65,10 @@ pub fn inside(root: &Path, relative: &str) -> io::Result<PathBuf> {
         above = above.parent().unwrap_or(root);
     }
     if !above.canonicalize()?.starts_with(root.canonicalize()?) {
-        return Err(refused("a link leads out of the workspace"));
+        return Err(refused(&crate::words::said(
+            "a link leads out of the workspace",
+            &[],
+        )));
     }
     Ok(path)
 }
@@ -151,7 +162,10 @@ pub fn duplicate(root: &Path, relative: &str) -> io::Result<PathBuf> {
     let from = existing(root, relative)?;
     let kind = fs::symlink_metadata(&from)?.file_type();
     if !kind.is_file() && !kind.is_symlink() {
-        return Err(refused("only a file is duplicated"));
+        return Err(refused(&crate::words::said(
+            "only a file is duplicated",
+            &[],
+        )));
     }
     let name = from.file_name().unwrap_or_default().to_string_lossy();
     for copy in 1..10_000 {

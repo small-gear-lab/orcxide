@@ -164,8 +164,12 @@ fn marker(query: &Query) -> Result<Regex, Error> {
     if !query.case_sensitive {
         pattern = format!("(?i){pattern}");
     }
-    Regex::new(&pattern)
-        .map_err(|error| Error::Invalid(format!("not a regular expression: {error}")))
+    Regex::new(&pattern).map_err(|error| {
+        Error::Invalid(crate::words::said(
+            "not a regular expression: {}",
+            &[&error.to_string()],
+        ))
+    })
 }
 
 fn hit(path: &str, line: u32, text: &str, marker: Option<&Regex>) -> Hit {

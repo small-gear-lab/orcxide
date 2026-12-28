@@ -414,10 +414,10 @@ impl Projects {
             .iter()
             .any(|p| p == path)
         {
-            return Err(Error::Invalid(
-                "Cannot delete the project root workspace. Remove the folder project instead."
-                    .to_owned(),
-            ));
+            return Err(Error::Invalid(crate::words::said(
+                "Cannot delete the project root workspace. Remove the folder project instead.",
+                &[],
+            )));
         }
         folder_workspaces::unlink(path)?;
         {
@@ -488,9 +488,10 @@ impl Projects {
             };
             if let Some(script) = &found.archive {
                 if !found.trusted {
-                    return Err(Error::Invalid(
-                        "the archive script is not accepted".to_owned(),
-                    ));
+                    return Err(Error::Invalid(crate::words::said(
+                        "the archive script is not accepted",
+                        &[],
+                    )));
                 }
                 let settings = self.registry().settings(repository);
                 let secrets = self.secrets_of(repository, &settings.secrets);

@@ -339,7 +339,7 @@ fn refusal(said: String) -> Refusal {
 fn stands(directory: &Path) -> Result<Outcome, Error> {
     let head = git::run(directory, &["rev-parse", "--verify", "HEAD"])?;
     let commit = CommitId::new(head.trim())
-        .ok_or_else(|| Error::Invalid("HEAD names no commit".to_owned()))?;
+        .ok_or_else(|| Error::Invalid(crate::words::said("HEAD names no commit", &[])))?;
     let branch = git::run(directory, &["branch", "--show-current"])?;
     Ok(Outcome::Landed {
         commit,

@@ -713,7 +713,8 @@ impl Look {
             .suggestions
             .iter_mut()
             .find(|s| s.id == id && s.status == SuggestionStatus::Open);
-        let found = found.ok_or_else(|| "That suggestion is no longer listed.".to_owned())?;
+        let found =
+            found.ok_or_else(|| crate::words::said("That suggestion is no longer listed.", &[]))?;
         found.status = to;
         found.resolved = Some(now);
         Ok(found.ask.clone())

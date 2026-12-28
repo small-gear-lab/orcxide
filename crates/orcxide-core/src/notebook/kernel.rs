@@ -86,7 +86,7 @@ fn run(program: &str, arguments: &[&str], timeout: Duration) -> Result<String, S
         }
         if Instant::now() > until {
             stop(&mut child);
-            return Err("Timed out.".to_owned());
+            return Err(crate::words::said("Timed out.", &[]));
         }
         thread::sleep(Duration::from_millis(20));
     };
@@ -279,8 +279,9 @@ pub fn create_venv(python: &str, parent: &Path) -> Result<Environment, String> {
         run(python, &["-m", "venv", &folder], VENV_TIMEOUT)?;
     }
     install_ipykernel(&program)?;
-    let (_, version) =
-        probe(&program).ok_or_else(|| format!("{program} did not run after it was created."))?;
+    let (_, version) = probe(&program).ok_or_else(|| {
+        crate::words::said("{} did not run after it was created.", &[&program.clone()])
+    })?;
     Ok(Environment {
         name: name_of(&program),
         path: program,

@@ -36,9 +36,10 @@ pub struct RepositoryConfig {
 
 fn read(path: &Path) -> Result<Option<String>, Error> {
     match fs::metadata(path) {
-        Ok(metadata) if metadata.len() > LIMIT => {
-            Err(Error::Invalid(format!("{} is too large", path.display())))
-        }
+        Ok(metadata) if metadata.len() > LIMIT => Err(Error::Invalid(crate::words::said(
+            "{} is too large",
+            &[&path.display().to_string()],
+        ))),
         Ok(_) => Ok(Some(fs::read_to_string(path)?)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.into()),
@@ -67,7 +68,10 @@ impl RepositoryConfig {
     /// When it is too long or not YAML.
     pub fn read_text(text: &str) -> Result<Self, Error> {
         if text.len() as u64 > LIMIT {
-            return Err(Error::Invalid("orca.yaml is too large".to_owned()));
+            return Err(Error::Invalid(crate::words::said(
+                "orca.yaml is too large",
+                &[],
+            )));
         }
         Self::parse(text)
     }

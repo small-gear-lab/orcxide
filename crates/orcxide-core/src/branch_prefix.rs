@@ -124,8 +124,9 @@ pub fn prefixed(
         BranchPrefix::None => None,
         BranchPrefix::GitUsername => username(git, repository, local),
         BranchPrefix::Custom(custom) if branch_prefix_is_invalid(custom) => {
-            return Err(Error::Invalid(format!(
-                "the branch prefix {custom:?} contains characters git rejects"
+            return Err(Error::Invalid(crate::words::said(
+                "the branch prefix {} contains characters git rejects",
+                &[&format!("{custom:?}")],
             )));
         }
         BranchPrefix::Custom(custom) => Some(custom.clone()),

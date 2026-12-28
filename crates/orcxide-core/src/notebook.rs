@@ -124,10 +124,13 @@ impl Notebook {
         let value: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
             .map_err(|error| error.to_string())?;
         if !value.is_object() {
-            return Err("Notebook root must be a JSON object".to_owned());
+            return Err(crate::words::said(
+                "Notebook root must be a JSON object",
+                &[],
+            ));
         }
         let Some(all) = value.get("cells").and_then(Value::as_array) else {
-            return Err("Notebook is missing a cells array".to_owned());
+            return Err(crate::words::said("Notebook is missing a cells array", &[]));
         };
         let (places, cells) = all
             .iter()

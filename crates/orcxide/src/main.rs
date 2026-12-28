@@ -477,6 +477,8 @@ fn main() -> ExitCode {
         .run(move |cx| {
             gpui_kit::init(cx);
             i18n::set_language(config.language);
+            // What the window shows of what the core says.
+            orcxide_core::words::set(i18n::trf);
             look_as(&config, cx);
             set_theme(config.theme, None, cx);
             terminal_view::bind_keys(cx);

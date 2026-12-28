@@ -160,10 +160,15 @@ pub fn read(ask: &Ask, now: u64) -> Reading {
     let text = match fs::read_to_string(file) {
         Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            let said = "Not signed in to Kimi Code";
+            let said = crate::words::said("Not signed in to Kimi Code", &[]);
             return Reading::failed(Status::Unavailable, Failure::MissingCredentials, said, now);
         }
-        Err(_) => return failed(Failure::UsageUnavailable, "Unable to read Kimi credentials"),
+        Err(_) => {
+            return failed(
+                Failure::UsageUnavailable,
+                &crate::words::said("Unable to read Kimi credentials", &[]),
+            );
+        }
     };
     let Ok(credentials) = serde_json::from_str::<Value>(&text) else {
         return failed(Failure::Parse, "Kimi credentials file is invalid");

@@ -67,15 +67,16 @@ struct Parsed {
 
 /// The address without what does not name the thing: the query, the fragment, closing slashes and `www.`.
 fn address(input: &str) -> Result<Url, String> {
-    let mut url =
-        Url::parse(input.trim()).map_err(|_| "Expected a full reference URL (https://…).")?;
+    let mut url = Url::parse(input.trim())
+        .map_err(|_| crate::words::said("Expected a full reference URL (https://…).", &[]))?;
     if !["https", "http"].contains(&url.scheme())
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return Err(
-            "Reference URLs must use HTTP or HTTPS and must not contain credentials.".to_owned(),
-        );
+        return Err(crate::words::said(
+            "Reference URLs must use HTTP or HTTPS and must not contain credentials.",
+            &[],
+        ));
     }
     url.set_query(None);
     url.set_fragment(None);
@@ -101,7 +102,9 @@ fn numbered(
         .parse::<u64>()
         .ok()
         .filter(|&n| n > 0)
-        .ok_or("Reference numbers must be positive safe integers.")?;
+        .ok_or_else(|| {
+            crate::words::said("Reference numbers must be positive safe integers.", &[])
+        })?;
     url.set_path(&format!("{path}/{number}"));
     let mark = if review && provider == Provider::Gitlab {
         '!'
@@ -217,9 +220,10 @@ fn owned(url: &Url, segments: &[&str], hint: Option<Provider>) -> Option<Result<
     if (kind == "pulls" && provider != Provider::Gitea)
         || (kind == "pull" && provider != Provider::Github)
     {
-        return Some(Err(
-            "The reference URL does not match its provider.".to_owned()
-        ));
+        return Some(Err(crate::words::said(
+            "The reference URL does not match its provider.",
+            &[],
+        )));
     }
     let path = format!("/{owner}/{repository}/{kind}");
     Some(numbered(
@@ -283,8 +287,7 @@ fn route(url: Url, hint: Option<Provider>, input: &str) -> Result<Parsed, String
     }
     owned(&url, &segments, hint).unwrap_or_else(|| {
         Err(
-            "Unsupported reference URL. Use a PR, MR or issue URL with an identifiable provider route."
-                .to_owned(),
+            crate::words::said("Unsupported reference URL. Use a PR, MR or issue URL with an identifiable provider route.", &[]),
         )
     })
 }
@@ -298,7 +301,10 @@ fn parsed(input: &str, hint: Option<Provider>) -> Result<Parsed, String> {
         .flatten()
         .any(|expected| expected != found.provider)
     {
-        return Err("The reference URL does not match its provider.".to_owned());
+        return Err(crate::words::said(
+            "The reference URL does not match its provider.",
+            &[],
+        ));
     }
     Ok(found)
 }

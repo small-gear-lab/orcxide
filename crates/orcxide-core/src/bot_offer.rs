@@ -144,7 +144,7 @@ impl BotOffers {
     pub fn made(&self, id: u64, folder: &str, took: usize) -> Result<(), String> {
         crate::kept::change(&self.file, |content: &mut Content| {
             let offer = content.offers.iter_mut().find(|offer| offer.id == id);
-            let offer = offer.ok_or("there is no such offer")?;
+            let offer = offer.ok_or_else(|| crate::words::said("there is no such offer", &[]))?;
             offer.created = Some(folder.to_owned());
             offer.took = took;
             Ok(())

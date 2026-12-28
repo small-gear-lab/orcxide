@@ -207,5 +207,8 @@ pub fn run(
         said = said.replace(value.as_str(), "***");
     }
     let last = said.trim().lines().next_back().unwrap_or("no message");
-    Err(Error::Invalid(format!("the {what} script failed: {last}")))
+    Err(Error::Invalid(crate::words::said(
+        "the {} script failed: {}",
+        &[what, last],
+    )))
 }

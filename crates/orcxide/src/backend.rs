@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use orcxide_core::words;
 use orcxide_core::{
     Details, Hooks, NewWorktree, Places, Project, Projects, Removal, RepositorySettings,
 };
@@ -99,7 +100,9 @@ impl Repositories {
                 .ok_or_else(|| tr("there is no home directory"))?
                 .hooks(&repository, &path)
                 .map_err(|error| error.to_string()),
-            Self::Daemon(client) => client.hooks(repository, path),
+            Self::Daemon(client) => client
+                .hooks(repository, path)
+                .map_err(|error| words::again(&error)),
         }
     }
 
@@ -138,51 +141,53 @@ impl Repositories {
                 }
                 .map_err(|error| error.to_string())
             }
-            Self::Daemon(client) => client.change(|request| match change {
-                Change::Add(directory) => ClientMessage::AddRepository { request, directory },
-                Change::Details { path, details } => ClientMessage::SetDetails {
-                    request,
-                    path,
-                    details,
-                },
-                Change::Accept {
-                    repository,
-                    commands,
-                } => ClientMessage::AcceptHooks {
-                    request,
-                    repository,
-                    commands,
-                },
-                Change::Forget(repository) => ClientMessage::ForgetRepository {
-                    request,
-                    repository,
-                },
-                Change::Configure {
-                    repository,
-                    name,
-                    settings,
-                } => ClientMessage::ConfigureRepository {
-                    request,
-                    repository,
-                    name,
-                    settings,
-                },
-                Change::Create { repository, wanted } => ClientMessage::CreateWorktree {
-                    request,
-                    repository,
-                    wanted,
-                },
-                Change::Remove {
-                    repository,
-                    path,
-                    how,
-                } => ClientMessage::RemoveWorktree {
-                    request,
-                    repository,
-                    path,
-                    how,
-                },
-            }),
+            Self::Daemon(client) => client
+                .change(|request| match change {
+                    Change::Add(directory) => ClientMessage::AddRepository { request, directory },
+                    Change::Details { path, details } => ClientMessage::SetDetails {
+                        request,
+                        path,
+                        details,
+                    },
+                    Change::Accept {
+                        repository,
+                        commands,
+                    } => ClientMessage::AcceptHooks {
+                        request,
+                        repository,
+                        commands,
+                    },
+                    Change::Forget(repository) => ClientMessage::ForgetRepository {
+                        request,
+                        repository,
+                    },
+                    Change::Configure {
+                        repository,
+                        name,
+                        settings,
+                    } => ClientMessage::ConfigureRepository {
+                        request,
+                        repository,
+                        name,
+                        settings,
+                    },
+                    Change::Create { repository, wanted } => ClientMessage::CreateWorktree {
+                        request,
+                        repository,
+                        wanted,
+                    },
+                    Change::Remove {
+                        repository,
+                        path,
+                        how,
+                    } => ClientMessage::RemoveWorktree {
+                        request,
+                        repository,
+                        path,
+                        how,
+                    },
+                })
+                .map_err(|error| words::again(&error)),
         }
     }
 }

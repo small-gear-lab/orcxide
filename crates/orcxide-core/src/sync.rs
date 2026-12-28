@@ -34,7 +34,7 @@ fn commits(directory: &Path, range: &[&str]) -> Result<Vec<String>, Error> {
 
 fn branch(directory: &Path) -> Result<String, Error> {
     line(directory, &["symbolic-ref", "--quiet", "--short", "HEAD"])
-        .map_err(|_| Error::Invalid("check out a branch first".to_owned()))
+        .map_err(|_| Error::Invalid(crate::words::said("check out a branch first", &[])))
 }
 
 /// Whether a pull of this branch rebases it, as `pull.rebase` or `branch.<name>.rebase` say.
@@ -99,7 +99,10 @@ pub fn sync(directory: &Path) -> Result<(), Error> {
     git::run(directory, &["fetch", "-q"])?;
     let apart = source(directory)?.apart;
     let Some((_, behind)) = apart else {
-        return Err(Error::Invalid("publish the branch first".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "publish the branch first",
+            &[],
+        )));
     };
     if behind > 0 {
         pull(directory)?;
@@ -198,20 +201,33 @@ pub struct Rebase {
 /// When there is no base on a remote, changes are not committed, there is nothing new in the base, or `git` fails.
 pub fn rebase_plan(directory: &Path) -> Result<Rebase, Error> {
     branch(directory)?;
-    let base = rebase_base(directory)
-        .ok_or_else(|| Error::Invalid("choose a remote base branch to rebase from".to_owned()))?;
+    let base = rebase_base(directory).ok_or_else(|| {
+        Error::Invalid(crate::words::said(
+            "choose a remote base branch to rebase from",
+            &[],
+        ))
+    })?;
     let (remote, there) = base.split_once('/').unwrap_or((&base, ""));
     if remote.starts_with('-') || there.starts_with('-') {
-        return Err(Error::Invalid(format!("{base:?} is not a branch name")));
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a branch name",
+            &[&format!("{base:?}")],
+        )));
     }
     git::run(directory, &["fetch", "-q", remote, there])?;
     let changes = ["status", "--porcelain", "--untracked-files=no"];
     if !line(directory, &changes)?.is_empty() {
-        return Err(Error::Invalid("commit or stash changes first".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "commit or stash changes first",
+            &[],
+        )));
     }
     let behind = commits(directory, &[&format!("HEAD..{base}")])?;
     if behind.is_empty() {
-        return Err(Error::Invalid(format!("there is nothing new in {base}")));
+        return Err(Error::Invalid(crate::words::said(
+            "there is nothing new in {}",
+            &[&base.clone()],
+        )));
     }
     let own = format!("{base}..HEAD");
     let rewritten = commits(directory, &[&own])?;
@@ -247,7 +263,8 @@ pub fn rebase(directory: &Path, plan: &Rebase) -> Result<(), Error> {
 pub fn amend_plan(directory: &Path) -> Result<(String, bool), Error> {
     let last = commits(directory, &["-1", "HEAD"])?;
     let last = last.into_iter().next();
-    let last = last.ok_or_else(|| Error::Invalid("there is no commit to amend".to_owned()))?;
+    let last =
+        last.ok_or_else(|| Error::Invalid(crate::words::said("there is no commit to amend", &[])))?;
     let there = ["merge-base", "--is-ancestor", "HEAD", "@{upstream}"];
     Ok((last, git::run(directory, &there).is_ok()))
 }

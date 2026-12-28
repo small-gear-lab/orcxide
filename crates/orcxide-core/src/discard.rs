@@ -158,8 +158,9 @@ fn hollow(directory: &Path) -> bool {
 /// Restoring would replace what stands where a directory of the path, or the file itself, has to be.
 fn blocked(top: &Path, path: &str) -> Result<(), Error> {
     let in_the_way = |what: &str| {
-        Err(Error::Invalid(format!(
-            "{what} is in the way: move it first"
+        Err(Error::Invalid(crate::words::said(
+            "{} is in the way: move it first",
+            &[what],
         )))
     };
     let mut above = top.to_path_buf();

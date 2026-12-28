@@ -267,7 +267,8 @@ impl Group {
             });
         };
         let thread = self.threads.iter_mut().find(|t| t.id == id);
-        let thread = thread.ok_or("This thread is no longer in the group.")?;
+        let thread = thread
+            .ok_or_else(|| crate::words::said("This thread is no longer in the group.", &[]))?;
         Ok(Talk {
             members: &mut thread.members,
             seen: &mut thread.seen,
@@ -453,13 +454,16 @@ fn other(said: impl Into<String>) -> GroupError {
 fn allowed(name: &str, members: &[String]) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
-        return Err("A group has a name of at most 64 characters.".to_owned());
+        return Err(crate::words::said(
+            "A group has a name of at most 64 characters.",
+            &[],
+        ));
     }
     if members.len() < 2 {
-        return Err("A group needs at least two bots.".to_owned());
+        return Err(crate::words::said("A group needs at least two bots.", &[]));
     }
     if members.len() > GROUP_MEMBERS {
-        return Err("A group has at most 32 bots.".to_owned());
+        return Err(crate::words::said("A group has at most 32 bots.", &[]));
     }
     Ok(name.to_owned())
 }
@@ -487,7 +491,8 @@ impl Groups {
     ) -> Result<T, String> {
         self.change(|rooms| {
             let group = rooms.groups.iter_mut().find(|g| g.id == id);
-            act(group.ok_or_else(|| format!("there is no group {id}"))?)
+            act(group
+                .ok_or_else(|| crate::words::said("there is no group {}", &[&id.to_string()]))?)
         })
     }
 
@@ -579,7 +584,8 @@ impl Groups {
     pub fn rename(&self, id: u64, name: &str) -> Result<(), String> {
         let group = self.list().map_err(|error| error.to_string())?;
         let group = group.into_iter().find(|group| group.id == id);
-        let group = group.ok_or_else(|| format!("there is no group {id}"))?;
+        let group =
+            group.ok_or_else(|| crate::words::said("there is no group {}", &[&id.to_string()]))?;
         let members: Vec<String> = group.members.into_iter().map(|m| m.bot).collect();
         self.update(id, name, &members, group.reply)
     }
@@ -670,7 +676,7 @@ impl Groups {
         self.one(id, |group| {
             let thread = group.threads.iter_mut().find(|t| t.id == thread);
             thread
-                .ok_or("This thread is no longer in the group.")?
+                .ok_or_else(|| crate::words::said("This thread is no longer in the group.", &[]))?
                 .title = name;
             Ok(())
         })
@@ -692,7 +698,10 @@ impl Groups {
     ) -> Result<Vec<String>, GroupError> {
         let text = text.trim();
         if (text.is_empty() && files.is_empty()) || text.chars().count() > TEXT {
-            return Err(other("A message has at most 20000 characters."));
+            return Err(other(crate::words::said(
+                "A message has at most 20000 characters.",
+                &[],
+            )));
         }
         let mut refused = None;
         let posted = self.one(id, |group| {

@@ -139,7 +139,10 @@ pub fn staged_change(directory: &Path) -> Result<String, Error> {
     ];
     let change = git::run_lossy(directory, &arguments)?;
     if change.is_empty() {
-        return Err(Error::Invalid("stage something first".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "stage something first",
+            &[],
+        )));
     }
     Ok(shortened(change))
 }
@@ -151,12 +154,18 @@ pub fn staged_change(directory: &Path) -> Result<String, Error> {
 /// When `git` fails, or the branch has no commit of its own.
 pub fn branch_change(directory: &Path, base: &str) -> Result<String, Error> {
     if base.starts_with('-') {
-        return Err(Error::Invalid(format!("{base:?} is not a branch name")));
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a branch name",
+            &[&format!("{base:?}")],
+        )));
     }
     let range = format!("{base}..HEAD");
     let log = git::run_lossy(directory, &["log", "--format=%s%n%n%b", &range, "--"])?;
     if log.trim().is_empty() {
-        return Err(Error::Invalid(format!("there is no commit since {base}")));
+        return Err(Error::Invalid(crate::words::said(
+            "there is no commit since {}",
+            &[base],
+        )));
     }
     let since = format!("{base}...HEAD");
     let arguments = [
@@ -262,7 +271,10 @@ pub fn unstage(directory: &Path, path: &str) -> Result<(), Error> {
 pub fn commit(directory: &Path, message: &str, amend: bool) -> Result<(), Error> {
     let message = message.trim();
     if message.is_empty() && !amend {
-        return Err(Error::Invalid("write a commit message".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "write a commit message",
+            &[],
+        )));
     }
     let mut arguments = vec!["commit", "-q"];
     if amend {
@@ -309,7 +321,10 @@ pub fn fetch(directory: &Path) -> Result<(), Error> {
 /// When the name is not one of a branch, or `git` fails.
 pub fn switch(directory: &Path, branch: &str, new: bool) -> Result<(), Error> {
     if branch.starts_with('-') {
-        return Err(Error::Invalid(format!("{branch:?} is not a branch name")));
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a branch name",
+            &[&format!("{branch:?}")],
+        )));
     }
     let arguments: &[&str] = if new {
         &["switch", "-q", "-c", branch]

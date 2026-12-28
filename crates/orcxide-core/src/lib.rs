@@ -92,6 +92,7 @@ mod threads;
 pub mod transfer;
 mod usage;
 pub mod usage_history;
+pub mod words;
 mod worktree;
 
 pub use agents::{AGENTS, Agent, Permissions, agent_of, find_command};

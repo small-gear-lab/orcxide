@@ -202,7 +202,10 @@ pub struct ItemChange {
 
 fn within(what: &str, text: &str, most: usize) -> Result<(), String> {
     if text.chars().count() > most {
-        return Err(format!("{what} is at most {most} characters"));
+        return Err(crate::words::said(
+            "{} is at most {} characters",
+            &[what, &most.to_string()],
+        ));
     }
     Ok(())
 }
@@ -215,7 +218,7 @@ impl ItemChange {
     fn check(&self) -> Result<(), String> {
         let title = self.title.as_deref();
         if title.is_some_and(|title| title.trim().is_empty()) {
-            return Err("an item has a title".to_owned());
+            return Err(crate::words::said("an item has a title", &[]));
         }
         within("the title", title.unwrap_or_default(), TITLE)?;
         let text = |text: &Option<String>| text.clone().unwrap_or_default();
@@ -451,7 +454,8 @@ impl Items {
     ) -> Result<T, String> {
         self.change(|list| {
             let item = list.items.iter_mut().find(|i| i.number == number);
-            act(item.ok_or_else(|| format!("there is no item {number}"))?)
+            act(item
+                .ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?)
         })
     }
 
@@ -479,7 +483,7 @@ impl Items {
         at: i64,
     ) -> Result<u64, String> {
         if change.title.is_none() {
-            return Err("an item has a title".to_owned());
+            return Err(crate::words::said("an item has a title", &[]));
         }
         self.change(|list| {
             list.last += 1;
@@ -511,7 +515,10 @@ impl Items {
     ) -> Result<(), String> {
         self.one(number, |item| {
             if item.bot != bot {
-                return Err(format!("item {number} is of another bot"));
+                return Err(crate::words::said(
+                    "item {} is of another bot",
+                    &[&number.to_string()],
+                ));
             }
             item.chat = chat.or_else(|| item.chat.take());
             change.apply(item, at)
@@ -567,7 +574,10 @@ impl Items {
     pub fn close(&self, number: u64, status: ItemStatus, at: i64) -> Result<(), String> {
         self.one(number, |item| {
             if !item.status.open() || status.open() {
-                return Err(format!("item {number} is closed"));
+                return Err(crate::words::said(
+                    "item {} is closed",
+                    &[&number.to_string()],
+                ));
             }
             item.status = status;
             item.questions.clear();
@@ -589,10 +599,16 @@ impl Items {
     pub fn snooze(&self, number: u64, until: Option<i64>, at: i64) -> Result<(), String> {
         self.one(number, |item| {
             if !item.status.open() {
-                return Err(format!("item {number} is closed"));
+                return Err(crate::words::said(
+                    "item {} is closed",
+                    &[&number.to_string()],
+                ));
             }
             if until.is_some_and(|until| until <= at || until > at + SNOOZE_MAX) {
-                return Err("snooze until a time to come, within a year".to_owned());
+                return Err(crate::words::said(
+                    "snooze until a time to come, within a year",
+                    &[],
+                ));
             }
             item.snoozed_until = until;
             let did = if until.is_some() {
@@ -647,11 +663,12 @@ impl Items {
         let wait = if status == ItemStatus::Waiting {
             let note = note.map_or_default(str::trim);
             if note.is_empty() {
-                return Err("Say what it waits on.".to_owned());
+                return Err(crate::words::said("Say what it waits on.", &[]));
             }
             if note.chars().count() > WAIT || note.chars().any(char::is_control) {
-                return Err(format!(
-                    "Keep what it waits on to one line, up to {WAIT} characters."
+                return Err(crate::words::said(
+                    "Keep what it waits on to one line, up to {} characters.",
+                    &[&WAIT.to_string()],
                 ));
             }
             note
@@ -661,7 +678,7 @@ impl Items {
         self.change(|list| {
             for &number in numbers {
                 let item = list.items.iter_mut().find(|i| i.number == number);
-                let item = item.ok_or_else(|| format!("there is no item {number}"))?;
+                let item = item.ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?;
                 if item.status == status && item.wait == wait {
                     continue;
                 }
@@ -707,10 +724,16 @@ impl Items {
     pub fn assign_owner(&self, from: Option<&str>, number: u64, at: i64) -> Result<(), String> {
         self.one(number, |item| {
             if from.is_some_and(|from| from != item.bot) {
-                return Err(format!("item {number} is of another bot"));
+                return Err(crate::words::said(
+                    "item {} is of another bot",
+                    &[&number.to_string()],
+                ));
             }
             if !item.status.open() {
-                return Err(format!("item {number} is closed"));
+                return Err(crate::words::said(
+                    "item {} is closed",
+                    &[&number.to_string()],
+                ));
             }
             if !item.assigned_owner {
                 item.assigned_owner = true;
@@ -736,7 +759,7 @@ impl Items {
         let kept = self.keep(number, files)?;
         let words = words.trim();
         if words.is_empty() && kept.is_empty() {
-            return Err("say something".to_owned());
+            return Err(crate::words::said("say something", &[]));
         }
         within("a comment", words, TEXT)?;
         self.one(number, |item| {
@@ -786,7 +809,10 @@ impl Items {
             .iter()
             .any(|i| i.number == number && i.bot == bot)
         {
-            return Err(format!("item {number} is not of this bot"));
+            return Err(crate::words::said(
+                "item {} is not of this bot",
+                &[&number.to_string()],
+            ));
         }
         let kept = self.keep(number, files)?;
         self.one(number, |item| {
@@ -815,13 +841,13 @@ impl Items {
         within("a note", note, TEXT)?;
         self.one(number, |item| {
             if from.is_some_and(|from| from != item.bot) {
-                return Err(format!("item {number} is of another bot"));
+                return Err(crate::words::said("item {} is of another bot", &[&number.to_string()]));
             }
             if !item.status.open() {
-                return Err(format!("item {number} is closed"));
+                return Err(crate::words::said("item {} is closed", &[&number.to_string()]));
             }
             if item.bot == to && !item.assigned_owner {
-                return Err(format!("item {number} is of that bot already"));
+                return Err(crate::words::said("item {} is of that bot already", &[&number.to_string()]));
             }
             to.clone_into(&mut item.bot);
             item.assigned_owner = false;
@@ -894,14 +920,18 @@ impl Items {
 pub fn keep_files(folder: &Path, files: &[PathBuf], what: &str) -> Result<Vec<PathBuf>, String> {
     let images = files.iter().filter(|file| is_image(file)).count();
     if images > IMAGES || files.len() - images > FILES {
-        return Err(format!(
-            "{what} holds up to {IMAGES} images and {FILES} other files"
+        return Err(crate::words::said(
+            "{} holds up to {} images and {} other files",
+            &[what, &IMAGES.to_string(), &FILES.to_string()],
         ));
     }
     for file in files {
         let found = fs::metadata(file).map_err(|error| format!("{}: {error}", file.display()))?;
         if !found.is_file() || found.len() > FILE_BYTES {
-            return Err(format!("{}: not a file of at most 50 MB", file.display()));
+            return Err(crate::words::said(
+                "{}: not a file of at most 50 MB",
+                &[&file.display().to_string()],
+            ));
         }
     }
     if files.is_empty() {
@@ -914,7 +944,9 @@ pub fn keep_files(folder: &Path, files: &[PathBuf], what: &str) -> Result<Vec<Pa
         .map_err(|error| format!("{}: {error}", folder.display()))?;
     let mut kept = Vec::new();
     for file in files {
-        let name = file.file_name().ok_or("a file has a name")?;
+        let name = file
+            .file_name()
+            .ok_or_else(|| crate::words::said("a file has a name", &[]))?;
         let mut n = 1;
         let target = loop {
             let target = if n == 1 {

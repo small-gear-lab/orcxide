@@ -176,17 +176,20 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
 pub fn add_skill(roots: &SkillRoots, source: &Path, reader: Reader) -> io::Result<PathBuf> {
     let source = source.canonicalize()?;
     if !source.join("SKILL.md").is_file() {
-        return Err(io::Error::other("there is no SKILL.md in this directory"));
+        return Err(io::Error::other(crate::words::said(
+            "there is no SKILL.md in this directory",
+            &[],
+        )));
     }
     let name = source
         .file_name()
-        .ok_or_else(|| io::Error::other("this directory has no name"))?;
+        .ok_or_else(|| io::Error::other(crate::words::said("this directory has no name", &[])))?;
     let directory = roots.of(reader);
     let target = directory.join(name);
     if target.starts_with(&source) || target.symlink_metadata().is_ok() {
-        return Err(io::Error::other(format!(
+        return Err(io::Error::other(crate::words::said(
             "{} is there already",
-            target.display()
+            &[&target.display().to_string()],
         )));
     }
     fs::create_dir_all(directory)?;

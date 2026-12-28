@@ -233,9 +233,9 @@ impl Registry {
     pub fn add(&mut self, directory: &Path) -> Result<Repository, Error> {
         let directory = directory.canonicalize()?;
         if !directory.is_dir() {
-            return Err(Error::Invalid(format!(
+            return Err(Error::Invalid(crate::words::said(
                 "{} is not a directory",
-                directory.display()
+                &[&directory.display().to_string()],
             )));
         }
         // Only where there is no sign of git: a repository that git refuses must not pass for a folder.
@@ -248,7 +248,9 @@ impl Registry {
                 .into_iter()
                 .next()
                 .filter(|w| !w.bare)
-                .ok_or_else(|| Error::Invalid("the repository has no checkout".to_owned()))?
+                .ok_or_else(|| {
+                    Error::Invalid(crate::words::said("the repository has no checkout", &[]))
+                })?
                 .path
         };
         if let Some(known) = self.data.repositories.iter().find(|r| r.path == path) {
@@ -341,9 +343,9 @@ impl Registry {
         if let Some(parent) = &details.parent
             && self.below(parent, path)
         {
-            return Err(Error::Invalid(format!(
+            return Err(Error::Invalid(crate::words::said(
                 "{} cannot be nested under itself or under one of its children",
-                path.display()
+                &[&path.display().to_string()],
             )));
         }
         if details == Details::default() {
@@ -407,14 +409,22 @@ impl Registry {
     ) -> Result<(), Error> {
         let settings = settings.tidied();
         if let Some(base) = settings.base.as_deref().filter(|b| b.starts_with('-')) {
-            return Err(Error::Invalid(format!("{base:?} is not a start")));
+            return Err(Error::Invalid(crate::words::said(
+                "{} is not a start",
+                &[&format!("{base:?}")],
+            )));
         }
         let repository = self
             .data
             .repositories
             .iter_mut()
             .find(|r| r.path == path)
-            .ok_or_else(|| Error::Invalid(format!("{} is not listed", path.display())))?;
+            .ok_or_else(|| {
+                Error::Invalid(crate::words::said(
+                    "{} is not listed",
+                    &[&path.display().to_string()],
+                ))
+            })?;
         let name = name.trim();
         repository.name = if name.is_empty() {
             path.file_name().map_or_else(

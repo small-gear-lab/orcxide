@@ -91,8 +91,9 @@ pub fn resolve(directory: &Path, path: &str, resolution: Resolution) -> Result<(
     let found = crate::source::source(directory)?;
     let conflict = found.conflicts.iter().find(|c| c.path == path);
     if !conflict.is_some_and(|c| c.resolutions().contains(&resolution)) {
-        return Err(Error::Invalid(format!(
-            "{path} has changed since this list was read"
+        return Err(Error::Invalid(crate::words::said(
+            "{} has changed since this list was read",
+            &[path],
         )));
     }
     let path = literal(path);
@@ -249,7 +250,8 @@ fn in_the_way(top: &Path, start: &str) -> Result<Vec<String>, Error> {
 pub fn abort_plan(directory: &Path) -> Result<Abort, Error> {
     let top = git::run(directory, &["rev-parse", "--show-toplevel"])?;
     let top = PathBuf::from(top.trim_end_matches('\n'));
-    let paused = paused(&top)?.ok_or_else(|| Error::Invalid("nothing is paused".to_owned()))?;
+    let paused = paused(&top)?
+        .ok_or_else(|| Error::Invalid(crate::words::said("nothing is paused", &[])))?;
     let operation = paused.operation;
     let git_directory = git_directory(&top)?;
     let read = |name: &str| line(&git_directory.join(name));
@@ -296,9 +298,10 @@ pub fn abort_plan(directory: &Path) -> Result<Abort, Error> {
 /// When it has changed, or `git` fails.
 pub fn abort(plan: &Abort) -> Result<(), Error> {
     if abort_plan(&plan.top)? != *plan {
-        return Err(Error::Invalid(
-            "it has changed since you were asked: look again".to_owned(),
-        ));
+        return Err(Error::Invalid(crate::words::said(
+            "it has changed since you were asked: look again",
+            &[],
+        )));
     }
     git::run(&plan.top, &[plan.operation.command(), "--abort"]).map(drop)
 }
@@ -310,7 +313,10 @@ pub fn abort(plan: &Abort) -> Result<(), Error> {
 /// When `git` refuses, as it does while there are conflicts.
 pub fn proceed(directory: &Path, operation: Operation) -> Result<(), Error> {
     if paused(directory)?.map(|p| p.operation) != Some(operation) {
-        return Err(Error::Invalid("it is no longer paused".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "it is no longer paused",
+            &[],
+        )));
     }
     let arguments: &[&str] = match operation {
         // `strip` drops the comments that name the conflicts, as an editor would.

@@ -154,7 +154,10 @@ fn remove_owner(
     remove: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let owner = file.parent().and_then(|owner| inside(owner, place, true));
-    remove(&owner.ok_or_else(|| "this session has no directory of its own".to_owned())?)
+    remove(
+        &owner
+            .ok_or_else(|| crate::words::said("this session has no directory of its own", &[]))?,
+    )
 }
 
 /// What is kept of a conversation of Antigravity beside its transcript, then the conversation.
@@ -218,7 +221,7 @@ fn delete_with_codex(home: &Path, id: &str, codex: &Path) -> Result<(), String> 
             }
         });
     if !uuid {
-        return Err("Invalid Codex session ID.".to_owned());
+        return Err(crate::words::said("Invalid Codex session ID.", &[]));
     }
     run_deleter(
         Command::new(codex)
@@ -235,7 +238,7 @@ fn delete_with_opencode(database: &Path, id: &str, opencode: &Path) -> Result<()
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c));
     if !fits {
-        return Err("Invalid OpenCode session ID.".to_owned());
+        return Err(crate::words::said("Invalid OpenCode session ID.", &[]));
     }
     let mut command = Command::new(opencode);
     command.args(["session", "delete", id]);

@@ -33,7 +33,10 @@ const fn invalid(reason: String) -> Error {
 /// A name that is one directory inside another one.
 fn folder_name(name: &str) -> Result<&str, Error> {
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
-        return Err(invalid(format!("{name:?} is not a folder name")));
+        return Err(invalid(crate::words::said(
+            "{} is not a folder name",
+            &[&format!("{name:?}")],
+        )));
     }
     Ok(name)
 }
@@ -58,9 +61,9 @@ pub fn folder_of_url(url: &str) -> Result<String, Error> {
 /// The directory in which something is to be made, made itself when it is not there.
 fn made_parent(parent: &Path) -> Result<(), Error> {
     if !parent.is_absolute() {
-        return Err(invalid(format!(
+        return Err(invalid(crate::words::said(
             "{} is not an absolute path",
-            parent.display()
+            &[&parent.display().to_string()],
         )));
     }
     fs::create_dir_all(parent)?;
@@ -77,9 +80,9 @@ fn free(target: &Path) -> Result<bool, Error> {
     if found.is_dir() && fs::read_dir(target)?.next().is_none() {
         return Ok(false);
     }
-    Err(invalid(format!(
+    Err(invalid(crate::words::said(
         "{} exists and is not an empty directory",
-        target.display()
+        &[&target.display().to_string()],
     )))
 }
 
@@ -114,7 +117,10 @@ pub fn clone_repository_asking(
 ) -> Result<PathBuf, Error> {
     let url = url.trim();
     if url.is_empty() || url.starts_with('-') || url.chars().any(char::is_control) {
-        return Err(invalid(format!("{url:?} is not a URL of a repository")));
+        return Err(invalid(crate::words::said(
+            "{} is not a URL of a repository",
+            &[&format!("{url:?}")],
+        )));
     }
     let name = match name.map(str::trim).filter(|name| !name.is_empty()) {
         Some(name) => folder_name(name)?.to_owned(),
@@ -183,7 +189,7 @@ fn run_clone(
     let status = loop {
         if cancel.load(Ordering::Relaxed) {
             stop(&mut child);
-            return Err(invalid("the clone was stopped".to_owned()));
+            return Err(invalid(crate::words::said("the clone was stopped", &[])));
         }
         if let Some(status) = child.try_wait()? {
             break status;
@@ -266,10 +272,10 @@ pub fn create_repository(parent: &Path, name: &str) -> Result<PathBuf, Error> {
     let _ = fs::remove_dir_all(if made { target } else { target.join(".git") });
     let said = error.to_string();
     if said.contains("user.name") || said.contains("user.email") {
-        return Err(invalid(
-            "git does not know who you are: set user.name and user.email with `git config --global`"
-                .to_owned(),
-        ));
+        return Err(invalid(crate::words::said(
+            "git does not know who you are: set user.name and user.email with `git config --global`",
+            &[],
+        )));
     }
     Err(error)
 }

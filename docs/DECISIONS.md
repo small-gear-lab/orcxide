@@ -261,7 +261,10 @@ window holds is read from the picture.
 
 ## Languages (#233)
 
-The window is translated; the command line and the daemon stay English, as agents and scripts read them. A test reads
+The window is translated; the command line and the daemon stay English, as agents and scripts read them. What the
+core says to a person is listed in `words.rs` of `orcxide-core`: the window puts it in its language when the core
+makes it in the window, and reads an English message of the daemon back into its text and parts to do the same. Text
+of `git`, of the system and of other programs stays as they said it. A test reads
 the sources of the window and asks for a translation of everything in them that reads as words, also what is not
 passed to `tr` at that place. A text of one word is not found by it. The language is one for the process, as texts
 are also made away from the thread that draws.

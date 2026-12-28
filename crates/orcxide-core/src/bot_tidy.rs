@@ -450,7 +450,7 @@ fn topic_name(name: &str) -> bool {
 
 /// Filing only copies lines out of `MEMORY.md`, word for word as it has them. Past a night's limit, every topic
 /// still files its first line, so that every pointer to one has its file.
-fn filed(old: &[Line], draft: &Draft) -> Result<Filing, &'static str> {
+fn filed(old: &[Line], draft: &Draft) -> Result<Filing, String> {
     const NOT_COPIED: &str = "The last tidy-up filed a line MEMORY.md doesn't have; new facts go in MEMORY.md, so nothing changed.";
     const TOO_MANY: &str =
         "The last tidy-up filed more lines than it may at once, so nothing changed.";
@@ -461,9 +461,10 @@ fn filed(old: &[Line], draft: &Draft) -> Result<Filing, &'static str> {
     let mut topics = Vec::new();
     for (name, lines) in &draft.topics {
         if !topic_name(name) {
-            return Err(
+            return Err(crate::words::said(
                 "The last tidy-up named a topic file orcxide can't write, so nothing changed.",
-            );
+                &[],
+            ));
         }
         let heading = lines.first().filter(|line| line.starts_with("# "));
         let body = lines.iter().skip(usize::from(heading.is_some()));
@@ -473,7 +474,7 @@ fn filed(old: &[Line], draft: &Draft) -> Result<Filing, &'static str> {
                 line_of.get(key.as_str()).map(|line| (*line).to_owned())
             })
             .collect::<Option<Vec<_>>>()
-            .ok_or(NOT_COPIED)?;
+            .ok_or_else(|| crate::words::said(NOT_COPIED, &[]))?;
         topics.push((name.clone(), heading.cloned(), copied));
     }
     let filing = topics
@@ -502,7 +503,7 @@ fn filed(old: &[Line], draft: &Draft) -> Result<Filing, &'static str> {
 
 /// What the answer will do to the `MEMORY.md` the run read, or why nothing will. Secret-looking new lines are
 /// dropped, and lines without a date are never taken out.
-fn check(before: &str, draft: &Draft) -> Result<Plan, &'static str> {
+fn check(before: &str, draft: &Draft) -> Result<Plan, String> {
     let old = facts(before);
     let (topics, unfiled) = filed(&old, draft)?;
     let had: HashSet<&str> = old.iter().map(|line| line.key.as_str()).collect();
@@ -543,10 +544,16 @@ fn check(before: &str, draft: &Draft) -> Result<Plan, &'static str> {
             .div_ceil(5)
             .max(old.len().saturating_sub(TARGET_FACTS))
     {
-        return Err("The last tidy-up took out too many lines at once, so nothing changed.");
+        return Err(crate::words::said(
+            "The last tidy-up took out too many lines at once, so nothing changed.",
+            &[],
+        ));
     }
     if added.len() > removed.len() + MOST_NEW {
-        return Err("The last tidy-up added too many new lines at once, so nothing changed.");
+        return Err(crate::words::said(
+            "The last tidy-up added too many new lines at once, so nothing changed.",
+            &[],
+        ));
     }
     let plan = Plan {
         removed,
@@ -558,9 +565,10 @@ fn check(before: &str, draft: &Draft) -> Result<Plan, &'static str> {
     // Past the cap, any shrink helps: the next night carries on from there.
     let lines = memory_line_count(&written(before, &plan).0);
     if lines > MEMORY_LINES && lines >= memory_line_count(before) {
-        return Err(
+        return Err(crate::words::said(
             "The last tidy-up's MEMORY.md was too long and no shorter, so nothing changed.",
-        );
+            &[],
+        ));
     }
     Ok(plan)
 }
@@ -663,7 +671,10 @@ fn add_to_file(home: &Path, name: &str, lines: &[String]) -> io::Result<()> {
     let file = directory.join(format!("{name}.md"));
     // A link would write somewhere else.
     if fs::symlink_metadata(&file).is_ok_and(|found| !found.is_file()) {
-        return Err(io::Error::other(format!("memory/{name}.md is not a file")));
+        return Err(io::Error::other(crate::words::said(
+            "memory/{}.md is not a file",
+            &[name],
+        )));
     }
     let text = match fs::read_to_string(&file) {
         Ok(text) => Some(text),
@@ -722,8 +733,14 @@ pub fn tidy_apply(
             .starts_with("memory.md unchanged");
         return match unchanged {
             true if memory_line_count(before) <= MEMORY_LINES => Ok(None),
-            true => Err("The last tidy-up left MEMORY.md too long.".to_owned()),
-            false => Err("The last tidy-up didn't reply with a new MEMORY.md.".to_owned()),
+            true => Err(crate::words::said(
+                "The last tidy-up left MEMORY.md too long.",
+                &[],
+            )),
+            false => Err(crate::words::said(
+                "The last tidy-up didn't reply with a new MEMORY.md.",
+                &[],
+            )),
         };
     };
     let plan = check(before, &draft)?;
@@ -732,7 +749,7 @@ pub fn tidy_apply(
     let present: HashSet<String> = facts(&live).into_iter().map(|f| f.key).collect();
     // A chat's newer change wins.
     if !plan.removed.is_subset(&present) {
-        return Err(CHANGED.to_owned());
+        return Err(crate::words::said(CHANGED, &[]));
     }
     let (next, merged) = written(&live, &plan);
     let files = file_lines(&live, &plan, today);
@@ -749,7 +766,7 @@ pub fn tidy_apply(
         None
     } else {
         if !replace_memory(home, &live, &next).map_err(saved)? {
-            return Err(CHANGED.to_owned());
+            return Err(crate::words::said(CHANGED, &[]));
         }
         history
             .observe(&next, MemoryAuthor::TidyUp, now.as_second())

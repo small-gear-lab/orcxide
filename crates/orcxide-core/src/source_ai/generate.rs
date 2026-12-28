@@ -71,7 +71,10 @@ pub fn staged(directory: &Path) -> Result<Staged, Error> {
         .trim()
         .to_owned();
     if summary.is_empty() {
-        return Err(Error::Invalid("No staged changes to summarize.".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "No staged changes to summarize.",
+            &[],
+        )));
     }
     Ok(Staged {
         branch: branch(directory),
@@ -85,7 +88,10 @@ pub fn staged(directory: &Path) -> Result<Staged, Error> {
 /// When `git` fails, or the branch has nothing of its own.
 pub fn since(directory: &Path, base: &str) -> Result<Since, Error> {
     if base.starts_with('-') {
-        return Err(Error::Invalid(format!("{base:?} is not a branch name")));
+        return Err(Error::Invalid(crate::words::said(
+            "{} is not a branch name",
+            &[&format!("{base:?}")],
+        )));
     }
     let range = format!("{base}..HEAD");
     let commits = git::run_lossy(directory, &["log", "--format=%s", &range, "--"])?
@@ -96,7 +102,10 @@ pub fn since(directory: &Path, base: &str) -> Result<Since, Error> {
         .trim()
         .to_owned();
     if commits.is_empty() && files.is_empty() {
-        return Err(Error::Invalid("No branch changes to summarize.".to_owned()));
+        return Err(Error::Invalid(crate::words::said(
+            "No branch changes to summarize.",
+            &[],
+        )));
     }
     Ok(Since {
         branch: branch(directory),

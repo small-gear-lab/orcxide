@@ -504,7 +504,7 @@ impl Folders {
         let name = allowed(name)?;
         self.change(|layout| {
             if layout.name_taken(&name, None) {
-                return Err("This name is already in use.".to_owned());
+                return Err(crate::words::said("This name is already in use.", &[]));
             }
             let folder = BotFolder {
                 id: id.to_owned(),
@@ -531,7 +531,7 @@ impl Folders {
         let name = allowed(name)?;
         self.change(|layout| {
             if layout.name_taken(&name, Some(id)) {
-                return Err("This name is already in use.".to_owned());
+                return Err(crate::words::said("This name is already in use.", &[]));
             }
             let folder = layout.folder_mut(id).ok_or_else(gone)?;
             folder.name = name;
@@ -570,7 +570,10 @@ fn allowed(name: &str) -> Result<String, String> {
     let name = name.trim();
     let plain = !name.is_empty() && !name.chars().any(char::is_control);
     if !plain || name.chars().count() > FOLDER_NAME_MAX_LENGTH {
-        return Err("A folder has a name of at most 55 characters.".to_owned());
+        return Err(crate::words::said(
+            "A folder has a name of at most 55 characters.",
+            &[],
+        ));
     }
     Ok(name.to_owned())
 }
