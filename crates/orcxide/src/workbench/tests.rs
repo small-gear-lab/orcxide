@@ -11410,6 +11410,12 @@ mod notebook;
 #[path = "ticket/tests.rs"]
 mod tickets;
 
+#[path = "linear_project/tests.rs"]
+mod linear_projects;
+
+#[path = "jira_copy/tests.rs"]
+mod jira_prompts;
+
 #[path = "handoff/tests.rs"]
 mod hand_off;
 

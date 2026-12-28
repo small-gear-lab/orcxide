@@ -60,6 +60,11 @@ pub(super) enum Field {
     NewTicketTitle(&'static str),
     NewTicketBody(&'static str),
     NewTicketExtra(String),
+    /// Of a new project of Linear, by what it is.
+    NewProject(&'static str),
+    /// Of the prompt made from a template: the template of one's own, and what is added to it.
+    JiraTemplate,
+    JiraTemplateOther,
     /// Of the page of a merge request or issue of GitLab, by what it is for.
     Gitlab(String),
 }
@@ -901,6 +906,9 @@ impl Workbench {
                 | Field::NewTicketTitle(_)
                 | Field::NewTicketBody(_)
                 | Field::NewTicketExtra(_)
+                | Field::NewProject(_)
+                | Field::JiraTemplate
+                | Field::JiraTemplateOther
                 | Field::Gitlab(_) => true,
             };
             if !goes {

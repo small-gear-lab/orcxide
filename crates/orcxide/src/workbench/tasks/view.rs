@@ -38,6 +38,8 @@ struct Kept {
     labels: Vec<String>,
     jira: super::jira::Kept,
     linear: super::linear::Mode,
+    /// The template of one's own for a prompt of Jira.
+    jira_template: Option<String>,
 }
 
 impl Workbench {
@@ -50,6 +52,7 @@ impl Workbench {
         (filter.author, filter.labels) = (kept.author, kept.labels);
         self.review.jira.kept = kept.jira;
         self.review.linear.mode = kept.linear;
+        self.review.jira_template = kept.jira_template;
         self.review.view_file = Some(file);
     }
 
@@ -61,9 +64,19 @@ impl Workbench {
     }
 
     /// Keep what the list of Linear is of.
-    pub(super) fn keep_linear(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::workbench) fn keep_linear(&mut self, cx: &mut Context<Self>) {
         let mode = self.review.linear.mode;
         self.keep_view(|kept| kept.linear = mode, cx);
+    }
+
+    /// Keep the template of one's own for a prompt of Jira.
+    pub(in crate::workbench) fn keep_jira_template(
+        &mut self,
+        template: String,
+        cx: &mut Context<Self>,
+    ) {
+        self.review.jira_template = Some(template.clone());
+        self.keep_view(|kept| kept.jira_template = Some(template), cx);
     }
 
     fn keep_view(&mut self, change: impl FnOnce(&mut Kept), cx: &mut Context<Self>) -> bool {

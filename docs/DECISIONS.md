@@ -1769,8 +1769,18 @@ project and labels; in Jira the project, issue type, the assignee where the crea
 screen requires. Ctrl and Enter submits, and the new issue is opened. What was typed stays until it is created; the
 choices do not.
 
-Missing: creating a Linear project or a sub-issue, Jira's prompt templates and generated summary, and a picker of
-several people for a field that takes many users (their ids are typed, parted by commas).
+The list of Linear's projects has "New Linear project", with the fields of Orca's dialog: name, summary, team,
+priority, lead, members, labels, start and target day and the long description. What was typed is there again after
+the form was left; the choices start anew. The created project is opened, whose "Open in Linear" stands for the "View"
+of Orca's notice. The days are typed as `YYYY-MM-DD`, and one that is none is not sent. The labels offered are those
+of the team, as Orca offers them. A sub-issue is created on the page of its issue, as in Orca, whose form of a new
+issue has no parent.
+
+A row of Jira has "Copy": the key, the address, the prompt, and "Copy prompt from template" with Orca's four templates
+and one of one's own, which is kept with the view of the tasks.
+
+Missing: Jira's generated summary. Orca has no picker of several people: a field that takes many users is typed, parted
+by commas, there too.
 
 ## The pictures of design mode (#408)
 

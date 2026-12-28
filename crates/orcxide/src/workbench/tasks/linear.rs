@@ -339,7 +339,14 @@ impl Workbench {
                         .gap_1()
                         .child("Linear")
                         .children(modes)
-                        .children(search),
+                        .children(search)
+                        .children((top && linear.mode == Mode::Projects).then(|| {
+                            button("linear-new-project", tr("New Linear project"), false, cx)
+                                .debug_selector(|| "linear-new-project".to_owned())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.new_linear_project(window, cx);
+                                }))
+                        })),
                 )
                 .children(self.opened_heading(cx))
                 .child(

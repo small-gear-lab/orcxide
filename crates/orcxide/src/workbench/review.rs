@@ -16,6 +16,8 @@ use gpui_kit::*;
 use super::Workbench;
 use super::dialog::button;
 use super::item_edit::OnLine;
+use super::jira_copy::PromptForm;
+use super::linear_project::ProjectForm;
 use super::new_ticket::NewTicket;
 use super::page::nothing;
 use super::ticket::Shown;
@@ -82,6 +84,10 @@ pub(super) struct Review {
     pub(super) ticket: Option<Shown>,
     /// The new issue of Linear or Jira that is being written.
     pub(super) new_ticket: Option<NewTicket>,
+    pub(super) linear_form: Option<ProjectForm>,
+    pub(super) prompt_form: Option<PromptForm>,
+    /// The template of one's own for a prompt of Jira, as it is kept.
+    pub(super) jira_template: Option<String>,
     /// What says where the trackers are, in place of the environment: tests set it.
     pub(super) variables: Vec<(String, String)>,
     /// The fields that are written in, by what for. They keep their text until it is sent.

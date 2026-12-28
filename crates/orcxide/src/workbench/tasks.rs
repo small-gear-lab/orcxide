@@ -182,6 +182,8 @@ impl Workbench {
         self.review.form = None;
         self.review.ticket = None;
         self.review.new_ticket = None;
+        self.review.linear_form = None;
+        self.review.prompt_form = None;
         self.cleanup = None;
         self.focus_active(window, cx);
         if self.overlay != Some(Overlay::Tasks) {
@@ -580,6 +582,7 @@ impl Workbench {
                     .child(ticket.title.clone()),
             )
             .child(ticket.state.clone())
+            .children((tracker == Tracker::Jira).then(|| Self::jira_copy_menu(index, ticket, cx)))
             .child(
                 button(("ticket-show", index), tr("Show").into()).on_click(cx.listener(
                     move |this, _, window, cx| {
@@ -893,6 +896,12 @@ impl Workbench {
         }
         if let Some(new) = &self.review.new_ticket {
             return self.new_ticket_view(new, cx);
+        }
+        if let Some(new) = &self.review.linear_form {
+            return self.linear_project_view(new, cx);
+        }
+        if let Some(form) = &self.review.prompt_form {
+            return self.prompt_form_view(form, cx);
         }
         if let Some(shown) = &self.review.ticket {
             return self.ticket_view(shown, cx);

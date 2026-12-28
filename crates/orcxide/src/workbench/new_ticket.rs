@@ -109,6 +109,7 @@ impl Workbench {
         self.review.form = None;
         self.review.open = None;
         self.review.ticket = None;
+        self.review.linear_form = None;
         self.review.new_ticket = Some(NewTicket {
             tracker,
             options: None,
@@ -285,11 +286,12 @@ impl Workbench {
     }
 
     /// A choice as a button whose menu has the values.
-    fn chooser(
+    pub(super) fn chooser<P: Clone + 'static>(
         id: impl Into<SharedString>,
         name: &str,
         now: String,
-        choices: Vec<(String, bool, Pick)>,
+        choices: Vec<(String, bool, P)>,
+        pick_one: fn(&mut Self, P, &Window, &mut Context<Self>),
         cx: &Context<Self>,
     ) -> Div {
         let workbench = cx.weak_entity();
@@ -306,7 +308,7 @@ impl Workbench {
                     let item = PopupMenuItem::new(label.clone()).checked(*checked);
                     menu.item(item.on_click(move |_, window, cx| {
                         let _ = workbench.update(cx, |this, cx| {
-                            this.pick(pick.clone(), window, cx);
+                            pick_one(this, pick.clone(), window, cx);
                         });
                     }))
                 })
@@ -347,7 +349,8 @@ impl Workbench {
                 (one.name.clone(), checked, to(Some(one.id.clone())))
             }))
             .collect();
-        Self::chooser(id, name, Self::name_of(all, now, absent), choices, cx)
+        let shown = Self::name_of(all, now, absent);
+        Self::chooser(id, name, shown, choices, Self::pick, cx)
     }
 
     /// The team or project, and in Jira the issue type.
@@ -363,6 +366,7 @@ impl Workbench {
             if linear { tr("Team") } else { tr("Project") },
             Self::name_of(&options.places, Some(&options.place), ""),
             of(&options.places, &options.place, Pick::Place),
+            Self::pick,
             cx,
         );
         let kind = (!linear).then(|| {
@@ -371,6 +375,7 @@ impl Workbench {
                 tr("Issue type"),
                 Self::name_of(&options.kinds, Some(&options.kind), ""),
                 of(&options.kinds, &options.kind, Pick::Kind),
+                Self::pick,
                 cx,
             )
         });
@@ -442,6 +447,7 @@ impl Workbench {
             tr("Priority"),
             priority.to_owned(),
             priorities,
+            Self::pick,
             cx,
         ))
         .children(assignee)
@@ -459,6 +465,7 @@ impl Workbench {
             tr("Labels"),
             on,
             labels,
+            Self::pick,
             cx,
         ))
     }
@@ -508,7 +515,7 @@ impl Workbench {
             shown.join(", ")
         };
         let id = format!("new-ticket-extra-{index}");
-        Self::chooser(id, &extra.name, shown, choices, cx)
+        Self::chooser(id, &extra.name, shown, choices, Self::pick, cx)
     }
 
     pub(super) fn new_ticket_view(&self, new: &NewTicket, cx: &Context<Self>) -> AnyElement {

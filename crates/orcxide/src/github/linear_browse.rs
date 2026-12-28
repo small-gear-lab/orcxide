@@ -2,7 +2,8 @@
 //!
 //! The queries follow Orca (<https://github.com/stablyai/orca>) at commit ac959917bc5a:
 //! `src/main/linear/projects/linear-project-graphql.ts`, `linear-project-queries.ts`, `linear-project-issue-queries.ts`,
-//! `src/main/linear/custom-views/linear-custom-view-graphql.ts` and `linear-custom-view-queries.ts`.
+//! `src/main/linear/custom-views/linear-custom-view-graphql.ts` and `linear-custom-view-queries.ts`; the fields of a
+//! new project follow `src/renderer/src/components/task-page/linear/creation/use-task-page-linear-project-creation.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use serde_json::{Value, json};
@@ -215,4 +216,64 @@ pub fn ask(env: Env, what: &Ask) -> (Got, Vec<String>) {
         Ok(got) => (got, Vec::new()),
         Err(error) => (Got::default(), vec![error]),
     }
+}
+
+/// What a new project is to be.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NewProject {
+    pub name: String,
+    /// The short summary, and what is written about it at length.
+    pub summary: String,
+    pub content: String,
+    pub team: String,
+    pub lead: Option<String>,
+    pub members: Vec<String>,
+    pub labels: Vec<String>,
+    /// Linear's number for it; 0 is none.
+    pub priority: u8,
+    /// Days, as `2026-01-31`; empty for none.
+    pub start: String,
+    pub target: String,
+}
+
+fn project_input(new: &NewProject) -> Value {
+    let mut input = json!({
+        "name": new.name.trim(),
+        "teamIds": [new.team],
+        "priority": new.priority,
+    });
+    let texts = [
+        ("description", new.summary.trim()),
+        ("content", new.content.trim()),
+        ("leadId", new.lead.as_deref().unwrap_or_default()),
+        ("startDate", new.start.trim()),
+        ("targetDate", new.target.trim()),
+    ];
+    for (name, value) in texts {
+        if !value.is_empty() {
+            input[name] = json!(value);
+        }
+    }
+    for (name, ids) in [("memberIds", &new.members), ("labelIds", &new.labels)] {
+        if !ids.is_empty() {
+            input[name] = json!(ids);
+        }
+    }
+    input
+}
+
+/// Make a project, and give it as Linear has it.
+pub fn create_project(new: &NewProject, env: Env) -> Result<Project, String> {
+    let service = configured(Tracker::Linear, env)?;
+    let query = format!(
+        "mutation($input: ProjectCreateInput!) {{ projectCreate(input: $input) \
+         {{ success project {{ {PROJECT_FIELDS} }} }} }}"
+    );
+    let answer = graphql(&service, &query, &json!({ "input": project_input(new) }))?;
+    let made = &answer["projectCreate"];
+    if made["success"] != true || made["project"]["id"].as_str().is_none() {
+        return Err(tr("Failed to create project.").to_owned());
+    }
+    let mut all = projects(&json!({ "nodes": [made["project"].clone()] }))?;
+    Ok(all.remove(0))
 }

@@ -277,6 +277,68 @@ pub fn jira_branch_name(key: &str, title: &str, casing: KeyCasing) -> String {
     }
 }
 
+/// A template that Orca offers for a prompt about an issue of Jira.
+pub struct JiraTemplate {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub text: &'static str,
+}
+
+pub const JIRA_TEMPLATES: [JiraTemplate; 4] = [
+    JiraTemplate {
+        id: "implementation",
+        label: "Start implementation",
+        text: "Implement the following Jira issue. Inspect the existing code, make the changes, and verify them.\n\n$jira-issue\n\n$other-prompt",
+    },
+    JiraTemplate {
+        id: "bug",
+        label: "Investigate bug",
+        text: "Investigate this Jira issue. Reproduce the problem, explain the cause, and propose a fix supported by evidence.\n\n$jira-issue\n\n$other-prompt",
+    },
+    JiraTemplate {
+        id: "test-plan",
+        label: "Write test plan",
+        text: "Write a test plan for this Jira issue, covering normal behavior, edge cases, and regressions.\n\n$jira-issue\n\n$other-prompt",
+    },
+    JiraTemplate {
+        id: "pr-summary",
+        label: "Draft PR summary",
+        text: "Draft a pull request summary for this Jira issue. Describe the problem, changes, validation, and remaining risks. Do not claim unverified work is complete.\n\n$jira-issue\n\n$other-prompt",
+    },
+];
+
+/// What the template of one's own holds before it is changed.
+pub const JIRA_CUSTOM_TEMPLATE: &str = "$jira-issue\n\n$other-prompt";
+
+/// A template with `$jira-issue` and `$other-prompt` filled in; what they hold is not looked at again.
+pub fn jira_from_template(template: &str, issue: &Detail, other: &str) -> String {
+    let context = jira_prompt(issue);
+    let values = [
+        ("$jira-issue", context.as_str()),
+        ("$other-prompt", other.trim()),
+    ];
+    let mut said = String::new();
+    let mut rest = template;
+    while let Some(at) = rest.find('$') {
+        said.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let found = values.iter().find(|(name, _)| {
+            rest.strip_prefix(name).is_some_and(|after| {
+                !after.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+            })
+        });
+        if let Some((name, value)) = found {
+            said.push_str(value);
+            rest = &rest[name.len()..];
+        } else {
+            said.push('$');
+            rest = &rest[1..];
+        }
+    }
+    said.push_str(rest);
+    said.trim().to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
