@@ -640,8 +640,9 @@ and the `gh` command that would run, and Cancel is chosen at the start. Everythi
 at a time, and the field a text was typed in keeps it until it was sent, also over another item or another page, but not
 over closing the window. A new pull request is of the branch of the workspace, which is pushed first, without force,
 when it has not been (#642); the question says so. Its description starts with the template of the repository, unless
-that is a link that leads out of it. Not built: resolving threads, closing as a duplicate, and a pull request from a
-fork.
+that is a link that leads out of it. A thread is resolved
+on the Checks panel, as in Orca, not on this page. A pull request is opened in the repository of `origin`, with the
+branch as its head, which is what Orca does: neither opens one from a fork in the repository it was forked from.
 
 The page of an item also changes it (#642): the title and the description, its labels, assignees and reviewers, the
 reactions to the description, comments and reviews, a comment on a line of the change, and the way it is merged (one
