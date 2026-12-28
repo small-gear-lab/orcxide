@@ -2,14 +2,18 @@
 // (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/main/github/client/check/get-pr-check-details.ts
 //   src/main/github/client/fetch/pr-review-threads-query.ts
+//   src/main/github/client/detect/repository-merge-metadata.ts
+//   src/shared/source-control/checks/provider-check-summary.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The pull request of the branch that is checked out, for the Checks panel.
 
+use orcxide_core::merge_preview::{self, Conflicts};
 use serde_json::Value;
 
 use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
+use super::merge_state::{self, Standing};
 use super::{Gh, check_log};
 use crate::i18n::tr;
 
@@ -19,6 +23,13 @@ const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!) { \
      id isResolved isOutdated path line originalLine \
      comments(first: 100) { pageInfo { hasNextPage } nodes { \
      databaseId author { login } body } } } } } } }";
+
+/// What the repository says about merging into a branch.
+const MERGING: &str = "query($owner: String!, $repo: String!, $branch: String!, $qualified: String!) { \
+     repository(owner: $owner, name: $repo) { viewerDefaultMergeMethod viewerPermission \
+     mergeCommitAllowed rebaseMergeAllowed squashMergeAllowed autoMergeAllowed \
+     mergeQueue(branch: $branch) { id } ref(qualifiedName: $qualified) { rules(first: 50) { \
+     nodes { type parameters { ... on PullRequestParameters { allowedMergeMethods } } } } } } }";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum State {
@@ -63,6 +74,14 @@ pub struct Pull {
     pub state: String,
     pub draft: bool,
     pub url: String,
+    /// What GraphQL names it by; empty for the other forges.
+    pub node: String,
+    /// The branch it goes into; empty for the other forges.
+    pub base: String,
+    /// Whether it can be merged; nothing for the other forges.
+    pub standing: Option<Standing>,
+    /// What conflicts, where it does and `git` here can tell.
+    pub conflicts: Option<Conflicts>,
     /// The commit that was read, which a merge is held to.
     pub head_commit: String,
     /// The ways the repository allows to merge, as `gh` names them; empty when that is not known.
@@ -127,11 +146,13 @@ fn check(value: &Value, target: &Target) -> Check {
         .filter(|said| !said.is_empty())
         .or_else(|| value["state"].as_str());
     let state = match said {
-        Some("SUCCESS") => State::Passed,
-        None | Some("PENDING" | "EXPECTED") => State::Running,
+        // A skipped check does not apply, and counts as passed.
+        Some("SUCCESS" | "SKIPPED") => State::Passed,
+        // One that waits to be let run has not run yet.
+        None | Some("PENDING" | "EXPECTED" | "ACTION_REQUIRED") => State::Running,
         Some("CANCELLED") => State::Cancelled,
-        Some("NEUTRAL" | "SKIPPED" | "STALE") => State::Neutral,
-        Some(_) => State::Failed,
+        Some("FAILURE" | "ERROR" | "STARTUP_FAILURE" | "TIMED_OUT" | "STALE") => State::Failed,
+        Some(_) => State::Neutral,
     };
     let url = named("detailsUrl", "targetUrl");
     Check {
@@ -173,10 +194,80 @@ fn threads(answer: &Value) -> (Vec<Thread>, bool) {
     (list(&found["nodes"]).filter_map(thread).collect(), cut)
 }
 
+/// What `pr view` tells about merging.
+fn standing(view: &Value) -> Standing {
+    let said = |key: &str| line(&view[key]);
+    Standing {
+        mergeable: said("mergeable"),
+        status: said("mergeStateStatus"),
+        review_decision: said("reviewDecision"),
+        auto_merge: view["autoMergeRequest"].is_object(),
+        ..Standing::default()
+    }
+}
+
+/// What the repository says of merging, into `standing`; the ways to merge, the default first.
+fn metadata(answer: &Value, standing: &mut Standing) -> Vec<&'static str> {
+    let repository = &answer["data"]["repository"];
+    if repository.is_null() {
+        return Vec::new();
+    }
+    let rules: Vec<&Value> = list(&repository["ref"]["rules"]["nodes"]).collect();
+    standing.auto_merge_allowed = repository["autoMergeAllowed"].as_bool();
+    standing.merge_queue = repository["mergeQueue"].is_object()
+        || rules.iter().any(|rule| rule["type"] == "MERGE_QUEUE");
+    standing.viewer_can_merge = match repository["viewerPermission"].as_str() {
+        Some("ADMIN" | "MAINTAIN" | "WRITE") => Some(true),
+        Some("READ" | "TRIAGE") => Some(false),
+        _ => None,
+    };
+    // A method has to pass every rule for pull requests of the branch.
+    let allows = |method: &str| {
+        rules
+            .iter()
+            .filter(|rule| rule["type"] == "PULL_REQUEST")
+            .filter_map(|rule| rule["parameters"]["allowedMergeMethods"].as_array())
+            .all(|allowed| allowed.iter().any(|one| one == method))
+    };
+    let allowed: Vec<&'static str> = [
+        ("MERGE", "mergeCommitAllowed"),
+        ("SQUASH", "squashMergeAllowed"),
+        ("REBASE", "rebaseMergeAllowed"),
+    ]
+    .into_iter()
+    .filter(|(method, key)| repository[*key] == true && allows(method))
+    .map(|(method, _)| method)
+    .collect();
+    if allowed.is_empty() {
+        return Vec::new();
+    }
+    merge_state::methods(&allowed, repository["viewerDefaultMergeMethod"].as_str())
+}
+
+/// What the repository of `target` says of merging into `base`, into `standing`; the ways to merge, the default first.
+/// What it did not say stays unknown, and GitHub answers the merge itself.
+pub fn merging_into(
+    gh: &Gh,
+    target: &Target,
+    base: &str,
+    standing: &mut Standing,
+) -> Vec<&'static str> {
+    let asked = [
+        format!("query={MERGING}"),
+        format!("owner={}", target.owner),
+        format!("repo={}", target.name),
+        format!("branch={base}"),
+        format!("qualified=refs/heads/{base}"),
+    ];
+    let mut arguments = vec!["api", "--hostname", &target.host, "graphql"];
+    arguments.extend(asked.iter().flat_map(|one| ["-f", one]));
+    metadata(&gh.json(&arguments).unwrap_or_default(), standing)
+}
+
 /// The pull request at `linked`, or else of the branch that is checked out; none when there is none.
 pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
-    let fields =
-        "title,body,state,isDraft,url,author,comments,reviews,statusCheckRollup,headRefOid";
+    let fields = "id,title,body,state,isDraft,url,author,comments,reviews,statusCheckRollup,headRefOid,\
+         mergeable,mergeStateStatus,reviewDecision,autoMergeRequest,baseRefName,baseRefOid";
     let mut arguments = vec!["pr", "view"];
     arguments.extend(linked);
     arguments.extend(["--json", fields]);
@@ -199,6 +290,10 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         state: detail.state,
         draft: detail.draft,
         url: detail.url,
+        node: line(&view["id"]),
+        base: line(&view["baseRefName"]),
+        standing: Some(standing(&view)),
+        conflicts: None,
         head_commit: detail.head_commit,
         merge_methods: Vec::new(),
         checks,
@@ -207,8 +302,23 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         problems: Vec::new(),
         target,
     };
-    if pull.state == "OPEN" {
-        pull.merge_methods = item::merge_methods(gh, &pull.target);
+    if pull.state == "OPEN"
+        && let Some(standing) = &mut pull.standing
+    {
+        pull.merge_methods = merging_into(gh, &pull.target, &pull.base, standing);
+        if standing.conflicting() {
+            pull.conflicts = merge_preview::conflicts(
+                &gh.directory,
+                &merge_preview::remote_of(
+                    &gh.directory,
+                    &pull.target.host,
+                    &format!("{}/{}", pull.target.owner, pull.target.name),
+                ),
+                &pull.base,
+                view["baseRefOid"].as_str().unwrap_or_default(),
+                &pull.head_commit,
+            );
+        }
     }
     pull.comments.retain(|said| !said.body.trim().is_empty());
     pull.comments.sort_by(|a, b| a.when.cmp(&b.when));

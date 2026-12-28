@@ -43,6 +43,24 @@ pub enum Reason {
     NotPlanned,
 }
 
+/// What is done about merging a pull request once it can be.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Auto {
+    /// Have GitHub merge it, with `method`, once what the branch asks for is met.
+    Enable {
+        /// What GraphQL names the pull request by.
+        subject: String,
+        method: String,
+        head: String,
+    },
+    /// Add it to the merge queue of the branch.
+    Enqueue {
+        subject: String,
+        head: String,
+    },
+    Disable,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Write {
     Comment {
@@ -86,6 +104,10 @@ pub enum Write {
         auto: bool,
         /// The commit that was seen: nothing that was pushed since is merged.
         head: String,
+    },
+    AutoMerge {
+        target: Target,
+        how: Auto,
     },
     /// Run checks of a pull request again: runs of Actions, and check runs that are of no run.
     Rerun {
@@ -303,6 +325,49 @@ fn merging(target: &Target, method: &str, auto: bool, head: &str) -> Vec<String>
     on(target, &["merge"], &rest)
 }
 
+/// The words that turn auto-merge on or off, or queue. `gh pr merge --auto` merges at once when nothing is in the
+/// way, so auto-merge is asked of GraphQL.
+fn automatically(target: &Target, how: &Auto) -> Vec<String> {
+    let (query, subject, head, method) = match how {
+        Auto::Disable => return on(target, &["merge"], &["--disable-auto"]),
+        Auto::Enable {
+            subject,
+            method,
+            head,
+        } => (
+            "query=mutation($pullRequestId: ID!, $mergeMethod: PullRequestMergeMethod!, \
+             $expectedHeadOid: GitObjectID) { enablePullRequestAutoMerge(input: { pullRequestId: $pullRequestId, \
+             mergeMethod: $mergeMethod, expectedHeadOid: $expectedHeadOid }) { pullRequest { id } } }",
+            subject,
+            head,
+            Some(method),
+        ),
+        Auto::Enqueue { subject, head } => (
+            "query=mutation($pullRequestId: ID!, $expectedHeadOid: GitObjectID) { enqueuePullRequest(input: { \
+             pullRequestId: $pullRequestId, expectedHeadOid: $expectedHeadOid }) { mergeQueueEntry { id } } }",
+            subject,
+            head,
+            None,
+        ),
+    };
+    let mut words = vec![
+        "api".to_owned(),
+        "--hostname".to_owned(),
+        target.host.clone(),
+        "graphql".to_owned(),
+        "-f".to_owned(),
+        query.to_owned(),
+        "-f".to_owned(),
+        format!("pullRequestId={subject}"),
+    ];
+    let method = method.map(|method| format!("mergeMethod={method}"));
+    let head = (!head.is_empty()).then(|| format!("expectedHeadOid={head}"));
+    for given in [method, head].into_iter().flatten() {
+        words.extend(["-f".to_owned(), given]);
+    }
+    words
+}
+
 /// A word as a shell would have it.
 fn quoted(word: String) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:?".contains(c);
@@ -380,6 +445,7 @@ impl Write {
                 auto,
                 head,
             } => merging(target, method, *auto, head),
+            Self::AutoMerge { target, how } => automatically(target, how),
             Self::Rerun {
                 target,
                 runs,
@@ -477,6 +543,7 @@ impl Write {
             | Self::Reopen { .. }
             | Self::Ready { .. }
             | Self::Merge { .. }
+            | Self::AutoMerge { .. }
             | Self::Rerun { .. }
             | Self::Assign { .. }
             | Self::React { .. }

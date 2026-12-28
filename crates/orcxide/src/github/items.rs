@@ -315,6 +315,7 @@ pub enum Act {
     Merge(Option<&'static str>),
     /// Merge as soon as what the repository asks for is met.
     AutoMerge,
+    DisableAutoMerge,
 }
 
 impl Act {
@@ -330,6 +331,7 @@ impl Act {
             Self::Approve => &["pr", "review", &number, "--approve"],
             Self::Merge(_) => &["pr", "merge", &number, method],
             Self::AutoMerge => &["pr", "merge", &number, method, "--auto"],
+            Self::DisableAutoMerge => &["pr", "merge", &number, "--disable-auto"],
         };
         words.iter().map(|&w| w.to_owned()).collect()
     }

@@ -595,6 +595,13 @@ impl Workbench {
         self.ask_agent(action, directory, base, window, cx);
     }
 
+    /// Name the dialog of an action, when one is open, after what it is about.
+    pub(super) fn retitle_asked(&mut self, title: &str) {
+        if let Some(chosen) = self.quick.picker.as_mut().and_then(|p| p.action.as_mut()) {
+            title.clone_into(&mut chosen.title);
+        }
+    }
+
     /// Start `agent` as `recipe` says, in `directory`.
     fn start_with(
         &mut self,

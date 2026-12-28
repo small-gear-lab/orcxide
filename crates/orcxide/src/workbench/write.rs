@@ -21,11 +21,13 @@ use super::review::Open;
 use super::side::Side;
 use super::{Overlay, Workbench};
 use crate::github::Gh;
+use crate::github::branch;
 use crate::github::hosted::item::{Change, Reference};
 use crate::github::hosted::{self, NewReview, Provider};
 use crate::github::item::{Detail, REACTIONS, Target, clean};
 use crate::github::items::Act;
-use crate::github::write::{Given, Reason, Verdict, Write};
+use crate::github::merge_state::Standing;
+use crate::github::write::{Auto, Given, Reason, Verdict, Write};
 use crate::i18n::{tr, trf};
 
 /// The largest template of pull requests that is read, in bytes.
@@ -306,6 +308,54 @@ fn ask_merge(
     Ok((method, head))
 }
 
+/// How `target` is merged once it can be: by the merge queue of its base where there is one, by auto-merge else.
+fn ask_auto_merge(gh: &Gh, target: Target, seen: Option<String>) -> Result<Write, String> {
+    let number = target.number.to_string();
+    let repository = target.repository();
+    let said = gh.json(&[
+        "pr",
+        "view",
+        &number,
+        "--repo",
+        &repository,
+        "--json",
+        "id,headRefOid,baseRefName",
+    ])?;
+    let subject = said["id"].as_str().unwrap_or_default().to_owned();
+    if subject.is_empty() {
+        return Err(tr("Could not resolve pull request ID").to_owned());
+    }
+    let head = seen.unwrap_or_else(|| said["headRefOid"].as_str().unwrap_or_default().to_owned());
+    if !head.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err(tr("GitHub named no commit").to_owned());
+    }
+    let base = clean(said["baseRefName"].as_str().unwrap_or_default());
+    let mut standing = Standing::default();
+    let methods = branch::merging_into(gh, &target, &base, &mut standing);
+    let method = methods.first().copied().unwrap_or("SQUASH").to_owned();
+    Ok(match (standing.merge_queue, standing.auto_merge_allowed) {
+        // `gh pr merge --auto` is refused where the repository has auto-merge off.
+        (true, Some(false)) => Write::AutoMerge {
+            target,
+            how: Auto::Enqueue { subject, head },
+        },
+        (true, _) => Write::Merge {
+            target,
+            method,
+            auto: true,
+            head,
+        },
+        (false, _) => Write::AutoMerge {
+            target,
+            how: Auto::Enable {
+                subject,
+                method,
+                head,
+            },
+        },
+    })
+}
+
 // The questions of the three ways to merge, which are translated once the number is known.
 const MERGE_TITLE: &str = "Merge PR #{} with a merge commit?";
 const SQUASH_TITLE: &str = "Squash and merge PR #{}?";
@@ -317,7 +367,7 @@ const REOPEN_TITLE: &str = "Reopen PR #{}?";
 /// Whether `write` is asked about before it is sent: what Orca asks about, and what replaces or removes something.
 const fn asks(write: &Write) -> bool {
     match write {
-        Write::Merge { .. } | Write::Edit { .. } => true,
+        Write::Merge { .. } | Write::AutoMerge { .. } | Write::Edit { .. } => true,
         Write::Close { target, .. } | Write::Reopen { target } => target.pull,
         Write::Assign { remove, .. } => !remove.is_empty(),
         _ => false,
@@ -355,6 +405,19 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
             "Auto-merge",
             true,
         ),
+        Write::AutoMerge { how, .. } => match how {
+            Auto::Enable { .. } => (
+                tr("Merge this pull request when it can be?"),
+                "Auto-merge",
+                true,
+            ),
+            Auto::Enqueue { .. } => (
+                tr("Add this pull request to the merge queue?"),
+                "Merge when ready",
+                true,
+            ),
+            Auto::Disable => (tr("Disable auto-merge?"), "Disable auto-merge", false),
+        },
         Write::NewIssue { .. } => (tr("Create this issue?"), "Create", false),
         Write::NewPull {
             provider: Provider::GitLab,
@@ -459,6 +522,7 @@ fn explanation(write: &Write) -> Vec<Line> {
         | Write::Ready { target, .. }
         | Write::Review { target, .. }
         | Write::Merge { target, .. }
+        | Write::AutoMerge { target, .. }
         | Write::Rerun { target, .. }
         | Write::Edit { target, .. }
         | Write::Assign { target, .. }
@@ -852,19 +916,20 @@ impl Workbench {
                     verdict: Verdict::Approve,
                     body: body.trim().to_owned(),
                 }),
-                Act::Merge(_) | Act::AutoMerge => {
-                    let wanted = match how {
-                        Act::Merge(wanted) => wanted,
-                        _ => None,
-                    };
+                Act::Merge(wanted) => {
                     let (method, head) = ask_merge(&gh, &asked, seen, wanted)?;
                     Ok(Write::Merge {
                         target: asked,
                         method,
-                        auto: how == Act::AutoMerge,
+                        auto: false,
                         head,
                     })
                 }
+                Act::AutoMerge => ask_auto_merge(&gh, asked, seen),
+                Act::DisableAutoMerge => Ok(Write::AutoMerge {
+                    target: asked,
+                    how: Auto::Disable,
+                }),
             }
         });
         cx.spawn_in(window, async move |this, cx| {

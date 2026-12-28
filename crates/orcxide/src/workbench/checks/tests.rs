@@ -391,3 +391,120 @@ fn broken_checks_and_comments_are_handed_to_an_agent(cx: &mut TestAppContext) {
     wait(cx, "the comments", |_| told(&root).contains("Say more."));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A pull request of the branch with `told` in the answer, and a repository that allows squashing and merging.
+const STANDING: &str = r#"
+here=$(dirname "$0")
+printf '%s\n' "$*" >> "$here/asked"
+case "$*" in
+  "pr view"*) cat "$here/view.json" ;;
+  *reviewThreads*) echo '{}' ;;
+  *viewerDefaultMergeMethod*)
+    echo '{"data":{"repository":{"viewerDefaultMergeMethod":"SQUASH","viewerPermission":"WRITE",
+      "mergeCommitAllowed":true,"squashMergeAllowed":true,"autoMergeAllowed":true}}}' ;;
+  *enablePullRequestAutoMerge*) echo '{}' ;;
+  *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+"#;
+
+/// The panel over a pull request that GitHub says `standing` of, with a branch that conflicts with its base.
+fn standing<'a>(
+    cx: &'a mut TestAppContext,
+    root: &Path,
+    standing: &str,
+) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+    let repository = root.join("repository");
+    let commit = |text: &str| {
+        std::fs::write(repository.join("greeting"), text).expect("write");
+        git(&repository, &["add", "greeting"]);
+        git(&repository, &["commit", "-q", "-m", text]);
+    };
+    commit("hello");
+    git(&repository, &["checkout", "-q", "-b", "main"]);
+    commit("good day");
+    git(&repository, &["push", "-q", "origin", "main"]);
+    git(&repository, &["checkout", "-q", "topic"]);
+    commit("hi");
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(&repository)
+        .output()
+        .expect("git");
+    let head = String::from_utf8_lossy(&head.stdout);
+    let head = head.trim();
+    std::fs::write(
+        root.join("view.json"),
+        format!(
+            r#"{{"id":"PR_1","title":"Greet","state":"OPEN","isDraft":false,"url":"https://github.com/o/n/pull/7",
+               "baseRefName":"main","baseRefOid":"{head}","headRefOid":"{head}",{standing}}}"#
+        ),
+    )
+    .expect("view");
+    std::fs::write(root.join("gh"), STANDING).expect("script");
+    let (view, cx) = shown_at(cx, &repository);
+    let program = vec!["sh".to_owned(), root.join("gh").display().to_string()];
+    let root = root.to_path_buf();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.gh_program = program;
+            this.agent_path = Some(root.clone().into_os_string());
+            this.session_roots = Some(orcxide_core::Roots::under(&root));
+            this.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    (view, cx)
+}
+
+#[gpui_kit::test]
+fn conflicts_are_named_and_keep_the_pull_request_from_being_merged(cx: &mut TestAppContext) {
+    let root = scratch("conflicting");
+    crate::stand_in::write(
+        root.join("claude"),
+        "#!/bin/sh\nfor last; do :; done\nprintf '%s\\n' \"$last\" >> \"$(dirname \"$0\")/told\"\nsleep 30\n",
+    );
+    let (view, cx) = standing(
+        cx,
+        &root,
+        r#""mergeable":"CONFLICTING","mergeStateStatus":"DIRTY""#,
+    );
+    wait(cx, "the files", |cx| {
+        cx.debug_bounds("checks-conflicts").is_some()
+    });
+    view.read_with(cx, |this, _| {
+        let pull = this.shown_pull().expect("a pull request");
+        let found = pull.conflicts.as_ref().expect("the conflicts");
+        assert_eq!(found.files, ["greeting"]);
+        assert_eq!(found.behind, 1);
+    });
+    // The button says why and does nothing.
+    click("checks-merge", cx);
+    view.read_with(cx, |this, _| assert!(this.confirmation.is_none()));
+    assert!(!asked(&root).contains("pr merge"));
+
+    click("checks-resolve-conflicts", cx);
+    click("pick-start", cx);
+    wait(cx, "the agent", |_| {
+        std::fs::read_to_string(root.join("told"))
+            .is_ok_and(|told| told.contains("- \"greeting\" (Conflict)"))
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn auto_merge_is_turned_on_once_it_is_agreed_to(cx: &mut TestAppContext) {
+    let root = scratch("auto-merge");
+    let (_, cx) = standing(
+        cx,
+        &root,
+        r#""mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED","reviewDecision":"REVIEW_REQUIRED""#,
+    );
+    click("checks-merge", cx);
+    wait(cx, "the question", |cx| cx.debug_bounds("send").is_some());
+    assert!(!asked(&root).contains("enablePullRequestAutoMerge"));
+    click("send", cx);
+    wait(cx, "turned on", |_| {
+        let asked = asked(&root);
+        asked.contains("enablePullRequestAutoMerge") && asked.contains("mergeMethod=SQUASH")
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}

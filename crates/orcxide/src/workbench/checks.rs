@@ -303,6 +303,7 @@ impl Workbench {
             | Write::Reopen { target }
             | Write::Ready { target, .. }
             | Write::Merge { target, .. }
+            | Write::AutoMerge { target, .. }
             | Write::Rerun { target, .. }
             | Write::Edit { target, .. } => Some(target),
             _ => None,

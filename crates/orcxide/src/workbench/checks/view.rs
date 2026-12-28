@@ -2,21 +2,29 @@
 // (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/renderer/src/components/right-sidebar/checks-panel/presentation/
 //   src/renderer/src/components/right-sidebar/checks-panel/comments/
+//   src/renderer/src/components/right-sidebar/hosted-review/provider-actions/HostedReviewActions.tsx
+//   src/renderer/src/components/right-sidebar/hosted-review/provider-actions/HostedReviewStateActions.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What the Checks panel shows.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_core::Removal;
+use orcxide_core::merge_preview::RECALCULATE;
 
 use super::ai::Queued;
 use crate::github::branch::{Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
+use crate::github::item::{Target, clean};
 use crate::github::items::Act;
+use crate::github::merge_state::{self, Standing};
 use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -24,6 +32,14 @@ use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
 use crate::workbench::review::untrusted;
 use crate::workbench::write::Field;
+
+fn method_label(method: &str) -> &'static str {
+    match method {
+        "SQUASH" => "Squash and merge",
+        "REBASE" => "Rebase and merge",
+        _ => "Create merge commit",
+    }
+}
 
 /// How many checks `gh` gives at once.
 const CHECKS: usize = 100;
@@ -288,47 +304,195 @@ impl Workbench {
             )
     }
 
-    /// What can be done with a pull request of GitHub.
-    fn pull_actions(&self, pull: &Pull, cx: &Context<Self>) -> Div {
-        let target = pull.target.clone();
-        let asks = |id: &'static str, label: &'static str, write: Write| {
-            button(id, label, false, cx)
-                .debug_selector(move || id.to_owned())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let directory = this.checks.directory.clone();
-                    this.ask_write(write.clone(), directory, window, cx);
-                }))
-        };
-        let close = Write::Close {
-            target: target.clone(),
-            reason: None,
-        };
-        let reopen = Write::Reopen {
-            target: target.clone(),
-        };
-        let ready = Write::Ready {
-            target: target.clone(),
-            draft: !pull.draft,
-        };
-        let open = pull.state == "OPEN";
-        let merging = (open && !pull.draft).then(|| {
-            let auto = button("checks-auto", tr("Auto-merge"), false, cx)
-                .debug_selector(|| "checks-auto".to_owned())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let directory = this.checks.directory.clone();
-                    this.act_on_pull(&target, Act::AutoMerge, directory, window, cx);
-                }));
-            [
-                Self::merge_menu(
-                    "checks-merge",
-                    pull.target.clone(),
-                    None,
-                    &pull.merge_methods,
+    /// The button of the panel that merges, with its menu; what a draft or a closed one has in its place.
+    fn merge_actions(&self, pull: &Pull, cx: &Context<Self>) -> Option<Div> {
+        match pull.state.as_str() {
+            "OPEN" if pull.draft => Some(Self::draft_actions(pull, cx)),
+            "OPEN" => Some(Self::open_actions(pull, cx)),
+            "CLOSED" => {
+                let reopen = Write::Reopen {
+                    target: pull.target.clone(),
+                };
+                Some(div().flex().child(Self::asking_button(
+                    "checks-reopen",
+                    tr("Reopen PR"),
+                    reopen,
                     cx,
-                ),
-                div().child(auto),
-            ]
+                )))
+            }
+            "MERGED" => self.merged_actions(cx),
+            _ => None,
+        }
+    }
+
+    fn asking_button(
+        id: &'static str,
+        label: &'static str,
+        write: Write,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        button(id, label, false, cx)
+            .debug_selector(move || id.to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let directory = this.checks.directory.clone();
+                this.ask_write(write.clone(), directory, window, cx);
+            }))
+    }
+
+    /// The menu item that asks about closing the pull request.
+    fn closing_item(target: Target, workbench: WeakEntity<Self>) -> PopupMenuItem {
+        PopupMenuItem::new(tr("Close PR")).on_click(move |_, window, cx| {
+            let write = Write::Close {
+                target: target.clone(),
+                reason: None,
+            };
+            let _ = workbench.update(cx, |this, cx| {
+                let directory = this.checks.directory.clone();
+                this.ask_write(write, directory, window, cx);
+            });
+        })
+    }
+
+    fn draft_actions(pull: &Pull, cx: &Context<Self>) -> Div {
+        let ready = Write::Ready {
+            target: pull.target.clone(),
+            draft: false,
+        };
+        let (target, workbench) = (pull.target.clone(), cx.weak_entity());
+        let more = Button::new("checks-more")
+            .debug_selector(|| "checks-more".to_owned())
+            .icon(IconName::ChevronDown)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                menu.item(Self::closing_item(target.clone(), workbench.clone()))
+            });
+        div()
+            .flex()
+            .items_center()
+            .gap_px()
+            .child(Self::asking_button(
+                "checks-ready",
+                tr("Mark ready for review"),
+                ready,
+                cx,
+            ))
+            .child(more)
+    }
+
+    fn open_actions(pull: &Pull, cx: &Context<Self>) -> Div {
+        let standing = pull.standing.clone().unwrap_or_default();
+        let checks = merge_state::outcome(pull.checks.iter().map(|check| check.state));
+        let decision = merge_state::resolve(&pull.state, pull.draft, &standing, checks);
+        let methods = if pull.merge_methods.is_empty() {
+            merge_state::methods(&[], None)
+        } else {
+            pull.merge_methods.clone()
+        };
+        let first = methods.first().copied().unwrap_or("SQUASH");
+        let auto = decision.auto_merge.map(|auto| {
+            let how = if auto == merge_state::AutoMerge::Disable {
+                Act::DisableAutoMerge
+            } else {
+                Act::AutoMerge
+            };
+            (auto.label(), how)
         });
+        // What the button does, and what it says.
+        let (label, how) = match auto {
+            _ if decision.direct_merge => (method_label(first), Some(Act::Merge(Some(first)))),
+            Some((label, how)) => (label, Some(how)),
+            None => (decision.kind.label(), None),
+        };
+        let target = pull.target.clone();
+        let primary = Button::new("checks-merge")
+            .debug_selector(|| "checks-merge".to_owned())
+            .label(tr(label))
+            .primary()
+            .xsmall()
+            .disabled(how.is_none())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if let Some(how) = how {
+                    let directory = this.checks.directory.clone();
+                    this.act_on_pull(&target, how, directory, window, cx);
+                }
+            }));
+        let why = tr(decision.tooltip());
+        let primary = div()
+            .id("checks-merge-why")
+            .child(primary)
+            .when(how.is_none(), |wrapped| {
+                wrapped.tooltip(move |window, cx| Tooltip::new(why).build(window, cx))
+            });
+        let (target, workbench) = (pull.target.clone(), cx.weak_entity());
+        let direct = decision.direct_merge;
+        let more = Button::new("checks-more")
+            .debug_selector(|| "checks-more".to_owned())
+            .icon(IconName::ChevronDown)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let act = |label: &'static str, how: Act| {
+                    let (workbench, target) = (workbench.clone(), target.clone());
+                    PopupMenuItem::new(tr(label)).on_click(move |_, window, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            let directory = this.checks.directory.clone();
+                            this.act_on_pull(&target, how, directory, window, cx);
+                        });
+                    })
+                };
+                let menu = match auto {
+                    Some((label, how)) => menu.item(act(label, how)).separator(),
+                    None => menu,
+                };
+                methods
+                    .iter()
+                    .fold(menu, |menu, &method| {
+                        let item = act(method_label(method), Act::Merge(Some(method)));
+                        menu.item(item.disabled(!direct))
+                    })
+                    .separator()
+                    .item(Self::closing_item(target.clone(), workbench.clone()))
+            });
+        div()
+            .flex()
+            .items_center()
+            .gap_px()
+            .child(primary)
+            .child(more)
+    }
+
+    /// The workspace of a merged pull request is offered to be removed; of the checkout of a project, the project.
+    fn merged_actions(&self, cx: &Context<Self>) -> Option<Div> {
+        let path = self.checks.directory.clone();
+        let project = self.sidebar.projects.iter().find(|project| {
+            project.repository.path == path || project.worktrees.iter().any(|w| w.path == path)
+        })?;
+        let repository = project.repository.path.clone();
+        let main = repository == path;
+        let label = if main {
+            tr("Remove Project")
+        } else {
+            tr("Delete Workspace")
+        };
+        let delete = button("checks-delete", label, false, cx)
+            .debug_selector(|| "checks-delete".to_owned())
+            .text_color(cx.theme().danger)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if main {
+                    this.ask_to_remove_project(repository.clone(), window, cx);
+                } else {
+                    let how = Removal::default();
+                    this.ask_removal(repository.clone(), path.clone(), how, window, cx);
+                }
+            }));
+        Some(div().flex().child(delete))
+    }
+
+    /// What else can be done with a pull request of GitHub.
+    fn pull_actions(&self, pull: &Pull, cx: &Context<Self>) -> Div {
+        let draft = Write::Ready {
+            target: pull.target.clone(),
+            draft: true,
+        };
         let rename = button("checks-rename", tr("Edit title"), false, cx)
             .debug_selector(|| "checks-rename".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.rename_pull(window, cx)));
@@ -342,20 +506,112 @@ impl Workbench {
             .flex_wrap()
             .items_center()
             .gap_2()
-            .children(merging.into_iter().flatten())
-            .children(open.then(|| {
-                let label = if pull.draft {
-                    tr("Ready for review")
-                } else {
-                    tr("Convert to draft")
-                };
-                asks("checks-ready", label, ready)
-            }))
-            .children(open.then(|| asks("checks-close", tr("Close pull request"), close)))
-            .children((pull.state == "CLOSED").then(|| asks("checks-reopen", tr("Reopen"), reopen)))
+            .children(
+                (pull.state == "OPEN" && !pull.draft).then(|| {
+                    Self::asking_button("checks-to-draft", tr("Convert to draft"), draft, cx)
+                }),
+            )
             .child(rename)
             .child(Self::link_button(tr("Link another PR"), cx))
             .children(linked)
+    }
+
+    /// The files that conflict with the base, or what is known where none can be named.
+    fn conflicting(pull: &Pull, cx: &Context<Self>) -> Option<Div> {
+        if !pull.standing.as_ref().is_some_and(Standing::conflicting) {
+            return None;
+        }
+        let muted = cx.theme().muted_foreground;
+        let found = pull.conflicts.as_ref();
+        if let Some(found) = found.filter(|found| !found.files.is_empty()) {
+            let behind = if found.behind == 1 {
+                trf("{} commit behind", &["1"])
+            } else {
+                trf("{} commits behind", &[&found.behind.to_string()])
+            };
+            let line = format!("{behind} ({} {})", tr("base commit:"), found.base_commit);
+            return Some(
+                div()
+                    .debug_selector(|| "checks-conflicts".to_owned())
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_xs().text_color(muted).child(line))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(tr("Conflicting files")),
+                    )
+                    .children(found.files.iter().map(|path| {
+                        div()
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .rounded_md()
+                            .text_xs()
+                            .font_family(cx.theme().mono_font_family.clone())
+                            .child(clean(path))
+                    })),
+            );
+        }
+        // The host reports conflicts that `git` here does not find: the commands that have it look again.
+        let clean_here = found.is_some();
+        let body = if clean_here {
+            tr(
+                "The hosting provider reports conflicts, but local Git did not reproduce them. Refresh the review or push the branch to recalculate mergeability.",
+            )
+        } else {
+            tr("Conflict file details are unavailable")
+        };
+        let commands = clean_here.then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .p_2()
+                .border_1()
+                .border_color(cx.theme().border)
+                .rounded_md()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(div().text_xs().child(tr("Run from this worktree")))
+                        .child(
+                            button("checks-recalculate", tr("Copy commands"), false, cx)
+                                .debug_selector(|| "checks-recalculate".to_owned())
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        RECALCULATE.to_owned(),
+                                    ));
+                                })),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .font_family(cx.theme().mono_font_family.clone())
+                        .child(RECALCULATE),
+                )
+        });
+        Some(
+            div()
+                .debug_selector(|| "checks-conflict-notice".to_owned())
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(tr("This branch has conflicts that must be resolved")),
+                )
+                .child(div().text_xs().text_color(muted).child(body))
+                .children(commands),
+        )
     }
 
     /// The menu that runs checks again.
@@ -403,8 +659,16 @@ impl Workbench {
                     .child(open)
                     .child(Self::checks_refresh("checks-refresh", tr("Refresh"), cx)),
             )
+            .children(
+                (pull.provider == Provider::GitHub)
+                    .then(|| self.merge_actions(pull, cx))
+                    .flatten(),
+            )
             .children((pull.provider == Provider::GitHub).then(|| self.pull_actions(pull, cx)))
             .children(self.link_row(cx));
+        // Conflicts can keep checks from running: none are said to be missing before those are resolved.
+        let listed =
+            !pull.checks.is_empty() || !pull.standing.as_ref().is_some_and(Standing::conflicting);
         let checks = pull.checks.iter().enumerate();
         let checks = checks.map(|(index, check)| self.pull_check_row(index, check, cx));
         div()
@@ -412,22 +676,22 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .child(header)
+            .children(self.conflict_strip(pull, cx))
             .children(self.fix_checks_strip(pull, cx))
+            .children(Self::conflicting(pull, cx))
             .children(
                 pull.problems
                     .iter()
                     .map(|said| div().text_color(cx.theme().danger).child(said.clone())),
             )
-            .child(heading("Checks"))
+            .children(listed.then(|| heading("Checks")))
             .child(div().text_color(muted).child(summary(&pull.checks)))
             .children(
                 (pull.provider == Provider::GitHub && !pull.checks.is_empty())
                     .then(|| Self::rerun_menu(cx)),
             )
             .children(
-                pull.checks
-                    .is_empty()
-                    .then(|| nothing(tr("No checks configured"), cx)),
+                (listed && pull.checks.is_empty()).then(|| nothing(tr("No checks configured"), cx)),
             )
             .children(checks)
             .children(

@@ -2308,6 +2308,22 @@ The panel also acts on a pull request of GitHub (#642), each time asked first wi
 Not built from Orca: sending comments to an agent, reactions from the panel, and these actions for GitLab and the other
 hosts in the panel (a merge request of GitLab has them on its page).
 
+## Whether a pull request can be merged (ported from Orca)
+
+The Checks panel says of a pull request of GitHub what Orca says. The button that merges is named after the way the
+repository merges by default; where GitHub does not let it, it is disabled and named after what stands in the way
+(conflicts, a missing approval, asked changes, behind its base, a merge queue, a draft), or it turns auto-merge on or
+off where that is offered. A merged pull request offers to delete its workspace, asked as from the sidebar.
+
+- Auto-merge is asked of GraphQL (`enablePullRequestAutoMerge`), because `gh pr merge --auto` merges at once when
+  nothing is in the way; a merge queue is used as Orca uses it. Both, and turning it off, are asked about first.
+- With conflicts, the panel names the conflicting files and how far the branch is behind: the base is fetched (at most
+  once a minute for a base) and merged with `git merge-tree`, whose objects go to a directory that is thrown away, so
+  the work tree and the repository keep what they had. "Resolve" hands the files to the agent of "Conflict resolution".
+- A skipped check counts as passed, a stale one as failed and one that waits to be approved as pending.
+- Not built from Orca: stacked pull requests (their map and merging through them), and the same for merge requests of
+  GitLab, whose panel still has no merge button.
+
 ## Words that are not understood
 
 A first word that is no command of orcxide, and no program that can be run, is an error with the help, as in Orca's

@@ -14,6 +14,7 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
 };
 use gpui_kit::*;
+use orcxide_core::review_conflict_prompt;
 use orcxide_core::source_ai::{
     ActionId, BrokenCheck, CHECKS_WITH_LOGS, CommentThread, Review, Said, broken_checks_prompt,
     review_comments_prompt,
@@ -21,6 +22,7 @@ use orcxide_core::source_ai::{
 
 use crate::github::branch::{self, Check, Pull, State};
 use crate::github::hosted::{self, Provider};
+use crate::github::merge_state::Standing;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::source_ai::After;
@@ -31,6 +33,35 @@ pub(super) enum Queued {
     Thread(String),
     /// By its place among the comments on the pull request.
     Comment(usize),
+}
+
+/// A line of what stands in the way, with what can be done about it.
+fn strip(
+    icon: Icon,
+    said: String,
+    hint: &'static str,
+    action: Button,
+    cx: &Context<Workbench>,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(icon)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().font_weight(FontWeight::MEDIUM).child(said))
+                .child(
+                    div()
+                        .text_xs()
+                        .truncate()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(hint),
+                ),
+        )
+        .child(action)
 }
 
 const fn broken(check: &Check) -> bool {
@@ -83,6 +114,48 @@ const fn kind(pull: &Pull) -> (&'static str, bool) {
 }
 
 impl Workbench {
+    /// That conflicts block the pull request, and the button that has an agent resolve them.
+    pub(super) fn conflict_strip(&self, pull: &Pull, cx: &Context<Self>) -> Option<Div> {
+        let conflicting = pull.standing.as_ref().is_some_and(Standing::conflicting);
+        if !conflicting || !self.checks_ai_offered() {
+            return None;
+        }
+        let resolve = Button::new("checks-resolve-conflicts")
+            .debug_selector(|| "checks-resolve-conflicts".to_owned())
+            .primary()
+            .xsmall()
+            .icon(IconName::Sparkles)
+            .label(tr("Resolve"))
+            .on_click(cx.listener(|this, _, window, cx| this.resolve_conflicts_of(window, cx)));
+        let theme = cx.theme();
+        Some(strip(
+            Icon::new(IconName::TriangleAlert)
+                .size_3p5()
+                .flex_none()
+                .text_color(theme.warning),
+            tr("Conflicts block this PR").to_owned(),
+            tr("Resolve conflicts before checks and merge can complete."),
+            resolve,
+            cx,
+        ))
+    }
+
+    fn resolve_conflicts_of(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pull) = self.shown_pull() else {
+            return;
+        };
+        let found = pull.conflicts.as_ref();
+        let base = found
+            .map(|found| (found.remote.as_str(), found.base_ref.as_str()))
+            .or_else(|| (!pull.base.is_empty()).then_some(("origin", pull.base.as_str())));
+        let files = found.map_or_default(|found| found.files.clone());
+        let directory = self.checks.directory.clone();
+        let (_, merge_request) = kind(pull);
+        let prompt = review_conflict_prompt(merge_request, base, &files, &directory);
+        self.start_saved_or_ask(ActionId::ResolveConflicts, directory, prompt, window, cx);
+        self.retitle_asked(tr("Resolve Review Conflicts With AI"));
+    }
+
     /// What is broken, and the button that has an agent fix it.
     pub(super) fn fix_checks_strip(&self, pull: &Pull, cx: &Context<Self>) -> Option<Div> {
         let failing = pull
@@ -94,10 +167,17 @@ impl Workbench {
         if count == 0 || !self.checks_ai_offered() {
             return None;
         }
-        let said = match failing {
-            0 => tr("Cancelled").to_owned(),
-            1 => trf("{} failing check", &["1"]),
-            more => trf("{} failing checks", &[&more.to_string()]),
+        let running = pull
+            .checks
+            .iter()
+            .filter(|check| check.state == State::Running)
+            .count();
+        let said = match (failing, running) {
+            (0, 0) => tr("Cancelled").to_owned(),
+            (0, 1) => trf("{} check pending", &["1"]),
+            (0, more) => trf("{} checks pending", &[&more.to_string()]),
+            (1, _) => trf("{} failing check", &["1"]),
+            (more, _) => trf("{} failing checks", &[&more.to_string()]),
         };
         let theme = cx.theme();
         let fix = Button::new("checks-fix")
@@ -108,32 +188,16 @@ impl Workbench {
             .label(tr("Fix"))
             .disabled(self.checks.fixing)
             .on_click(cx.listener(|this, _, window, cx| this.fix_checks(window, cx)));
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    Icon::new(IconName::CircleX)
-                        .size_3p5()
-                        .flex_none()
-                        .text_color(theme.danger),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(div().truncate().font_weight(FontWeight::MEDIUM).child(said))
-                        .child(
-                            div()
-                                .text_xs()
-                                .truncate()
-                                .text_color(theme.muted_foreground)
-                                .child(tr("Inspect details or start an AI fix pass.")),
-                        ),
-                )
-                .child(fix),
-        )
+        Some(strip(
+            Icon::new(IconName::CircleX)
+                .size_3p5()
+                .flex_none()
+                .text_color(theme.danger),
+            said,
+            tr("Inspect details or start an AI fix pass."),
+            fix,
+            cx,
+        ))
     }
 
     fn checks_ai_offered(&self) -> bool {
