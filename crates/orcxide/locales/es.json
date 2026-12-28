@@ -4836,5 +4836,7 @@
   "CI green on": "CI correcto en",
   "at": "en",
   "Don't show CI result lines": "No mostrar líneas de resultado de CI",
-  "passed": "superado"
+  "passed": "superado",
+  "Localhost worktree labels": "Etiquetas de localhost para worktrees",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Asigna URL localhost propias a cada worktree para distinguir las pestañas."
 }

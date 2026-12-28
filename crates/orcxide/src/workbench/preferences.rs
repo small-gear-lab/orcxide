@@ -150,6 +150,7 @@ impl Workbench {
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
         self.prefs.search_engine = config.browser.search_engine;
+        self.set_localhost_labels(config.browser.localhost_worktree_labels);
         self.prefs
             .kagi_session_link
             .clone_from(&config.browser.kagi_session_link);

@@ -962,6 +962,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let url = self.labelled_link(url);
         if !in_app {
             return cx.open_url(&url);
         }

@@ -4836,5 +4836,7 @@
   "CI green on": "CI 통과:",
   "at": "시점:",
   "Don't show CI result lines": "CI 결과 줄 표시 안 함",
-  "passed": "통과"
+  "passed": "통과",
+  "Localhost worktree labels": "로컬호스트 워크트리 라벨",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "탭을 구분할 수 있도록 워크트리마다 고유한 localhost URL을 사용합니다."
 }

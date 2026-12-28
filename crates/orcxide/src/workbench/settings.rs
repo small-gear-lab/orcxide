@@ -1561,6 +1561,13 @@ const SETTINGS: &[Setting] = &[
         }),
     },
     Setting {
+        key: "browser.localhost_worktree_labels",
+        section: Section::Browser,
+        title: "Localhost worktree labels",
+        said: "Give each worktree its own localhost URLs to distinguish tabs.",
+        control: Control::Switch(|c| c.browser.localhost_worktree_labels),
+    },
+    Setting {
         key: "browser.open_links_in_background",
         section: Section::Browser,
         title: "Open links in the background",

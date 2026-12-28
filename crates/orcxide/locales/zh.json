@@ -4836,5 +4836,7 @@
   "CI green on": "CI 通过于",
   "at": "的提交",
   "Don't show CI result lines": "不再显示 CI 结果行",
-  "passed": "通过"
+  "passed": "通过",
+  "Localhost worktree labels": "localhost 工作树标签",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "为每个工作树提供独立的 localhost URL，以便区分标签页。"
 }

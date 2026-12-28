@@ -4836,5 +4836,7 @@
   "CI green on": "CI пройден:",
   "at": "на коммите",
   "Don't show CI result lines": "Не показывать строки с результатами CI",
-  "passed": "пройдено"
+  "passed": "пройдено",
+  "Localhost worktree labels": "Метки рабочих деревьев для localhost",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Выделять каждому рабочему дереву собственные URL localhost, чтобы различать вкладки."
 }

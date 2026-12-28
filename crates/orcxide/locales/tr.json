@@ -4836,5 +4836,7 @@
   "CI green on": "CI başarılı:",
   "at": "commit",
   "Don't show CI result lines": "CI sonuç satırlarını gösterme",
-  "passed": "başarılı"
+  "passed": "başarılı",
+  "Localhost worktree labels": "Localhost Worktree Etiketleri",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Sekmeleri ayırt etmek için her worktree'ye kendi localhost URL'lerini verin."
 }

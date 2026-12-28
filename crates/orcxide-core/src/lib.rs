@@ -51,6 +51,7 @@ mod kept;
 mod kept_branch;
 mod limits;
 mod lineage;
+mod localhost_labels;
 mod mascots;
 mod models;
 mod navigation;
@@ -198,6 +199,7 @@ pub use kept_branch::{
 };
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
+pub use localhost_labels::{Proxy as LabelProxy, label_of};
 pub use mascots::{
     MASCOT_COLORS, MASCOT_SKY, Worn, mascot_of, mascot_outfits, mascot_svg, outfitted_svg,
     pickable_mascots,

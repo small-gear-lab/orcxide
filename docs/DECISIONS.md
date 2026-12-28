@@ -3983,6 +3983,15 @@ the protocol, so both act on that program.
   chats, and not for agents on hosts; the agent is not told of the result; lines are kept beside the status file, so
   they go with the tab. `gh` gives no id of a run, so a rerun is told by the address of its details.
 
+## Localhost worktree labels (#649)
+
+- "Localhost worktree labels" (`browser.localhost_worktree_labels`, off): a link or a port of this computer whose port
+  is one a workspace listens on opens as `http://<worktree>.orcxide.localhost:PORT/`, through a proxy on 127.0.0.1
+  that passes it on. The labels are made as Orca makes them.
+- The names end in `orcxide.localhost`, not in Orca's `orca.localhost`. Only `http` addresses, and none of a
+  workspace on a host. A request that does not change the protocol ends its connection, so that each is routed by its
+  own name. The proxy listens while orcxide runs.
+
 ## Automations: a worktree for each run, and how a run is started (#659)
 
 As in Orca, an automation says either to work in its directory or to make a new worktree for each run

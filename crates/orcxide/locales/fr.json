@@ -4836,5 +4836,7 @@
   "CI green on": "CI au vert sur",
   "at": "à",
   "Don't show CI result lines": "Ne pas afficher les lignes de résultat CI",
-  "passed": "réussi"
+  "passed": "réussi",
+  "Localhost worktree labels": "Libellés localhost des worktrees",
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Donnez à chaque worktree ses propres URL localhost pour distinguer les onglets."
 }

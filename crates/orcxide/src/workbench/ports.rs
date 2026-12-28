@@ -5,6 +5,8 @@
 //   src/renderer/src/components/right-sidebar/ports/local-port-row.tsx
 //   src/renderer/src/components/right-sidebar/ports/local-workspace-ports-panel.tsx
 //   src/renderer/src/lib/workspace-ports/workspace-port-urls.ts
+// The label of a localhost link also follows it, at commit 7873f6ff7468:
+//   src/renderer/src/lib/browser/navigation/http-link-localhost-route.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The ports that are listened on: the card over the status bar and the panel of the right sidebar, to open one,
@@ -18,7 +20,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{Listener, Refused, stop_listener};
+use orcxide_core::{LabelProxy, Listener, Refused, label_of, stop_listener};
 
 use super::Workbench;
 
@@ -41,6 +43,8 @@ pub(super) struct Ports {
     /// Why the last stop did not happen.
     said: Option<String>,
     pub(super) ssh: super::forwards::Forwards,
+    /// The proxy of the labelled localhost addresses.
+    labels: LabelProxy,
 }
 
 pub(super) fn url_of(address: &str, port: u16) -> String {
@@ -120,6 +124,7 @@ impl Workbench {
         if self.browser_spot().routed {
             return cx.open_url(&url);
         }
+        let url = self.labelled_link(url);
         self.open_in_browser(url, window, cx);
     }
 
@@ -249,6 +254,37 @@ impl Workbench {
             .child(open)
             .child(copy)
             .children(stop)
+    }
+
+    /// Whether localhost links are opened under the name of their worktree.
+    pub(super) const fn set_localhost_labels(&mut self, wanted: bool) {
+        self.usage.ports.labels.wanted = wanted;
+    }
+
+    /// `url`, under the name of the workspace that listens on its port, where that is wanted.
+    pub(super) fn labelled_link(&mut self, url: String) -> String {
+        // The addresses of a host are not those of this computer, whatever listens here on the same port.
+        let on_host = self.tab().is_some_and(|tab| tab.host.is_some());
+        if !self.usage.ports.labels.wanted || on_host {
+            return url;
+        }
+        let port = url::Url::parse(&url).ok().and_then(|url| url.port());
+        let owner = port.and_then(|port| {
+            let mut groups = self.usage.workspaces_with_ports();
+            let found = groups.find(|(_, listening)| listening.iter().any(|l| l.port == port));
+            found.map(|(path, _)| path.clone())
+        });
+        let Some(path) = owner else {
+            return url;
+        };
+        let repository = self.sidebar.repository_holding(&path);
+        let project = repository.as_deref().unwrap_or(&path).file_name();
+        let project = project.map_or_default(|name| name.to_string_lossy().into_owned());
+        let directory = path.to_string_lossy().into_owned();
+        let name = self.workspace_name(&path);
+        let wanted = label_of(&project, &name, &directory);
+        let labelled = self.usage.ports.labels.labelled(&url, &wanted, &directory);
+        labelled.unwrap_or(url)
     }
 
     /// The ports by workspace, and those of none, which are folded away at the start.
