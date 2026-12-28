@@ -72,6 +72,10 @@ impl Terminals for Stand {
         Ok(())
     }
 
+    fn status_file(&self, id: u64) -> Option<String> {
+        Some(format!("/status/{id}"))
+    }
+
     fn interrupt(&self, id: u64) -> Result<(), String> {
         self.interrupted.lock().expect("interrupted").push(id);
         Ok(())
@@ -615,6 +619,9 @@ fn a_countdown_waits_for_the_agent_and_a_worker_the_user_keeps_is_not_stopped_or
             .expect("a worker")
             .release_at
     };
+    // Its window knows where its agent says how it is.
+    let shown = super::started(&store, "1");
+    assert_eq!(shown[0].status_file, Some("/status/10".into()));
     // The agent is still in the turn in which it reported.
     workers::tend(&o.world(1)).expect("tend");
     assert_eq!(release_at(), None);

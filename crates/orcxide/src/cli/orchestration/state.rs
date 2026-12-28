@@ -122,6 +122,8 @@ pub struct Worker {
     pub release_at: Option<i64>,
     /// That countdown is suspended while its agent works.
     pub held: bool,
+    /// Where its agent says how it is.
+    pub status_file: Option<String>,
     /// Its program ended without a report.
     pub died: bool,
     /// Its failure was cleared from the dock of the chat that started it.

@@ -10806,6 +10806,59 @@ fn a_worker_is_stopped_from_the_dock_only_once_what_is_lost_was_confirmed(cx: &m
 }
 
 #[gpui_kit::test]
+fn a_worker_opens_as_a_chat_where_agents_do(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-worker-chat-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("store")).expect("directory");
+    let directory = RuntimeDirectory::new(root.join("run"));
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected(&directory, cx);
+    let worker = unwatched(&directory, &root);
+    let (creator, since) = cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.agents.default_surface = crate::config::Surface::Chat;
+            this.bots.automations = Some(crate::automations::Store::new(root.join("store")));
+            let pane = this.tab().expect("a tab").active;
+            let Backend::Daemon(client) = &this.backend else {
+                unreachable!()
+            };
+            (
+                this.panes[&pane].session.expect("in the daemon"),
+                client.since.clone(),
+            )
+        })
+    });
+    let reports = root.join("status");
+    std::fs::write(&reports, "done").expect("status");
+    let state = serde_json::json!({
+        "dispatches": [{
+            "id": "ctx_1", "task_id": "task_1", "daemon": since, "status": "dispatched",
+            "creator": format!("term_{creator}"), "assignee_handle": format!("term_{worker}"),
+            "worker": {"state": "ready", "agent": "claude", "directory": root, "status_file": reports},
+        }],
+    });
+    std::fs::write(
+        root.join("store/orchestration-state.json"),
+        state.to_string(),
+    )
+    .expect("state");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.show_worker(worker, window, cx));
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(
+            this.tab().and_then(|tab| tab.status_file.clone()),
+            Some(reports.clone())
+        );
+        assert_eq!(this.overlay, Some(super::Overlay::Chat));
+    });
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut TestAppContext) {
     use crate::automations::{Cause, Outcome, Run, Store};
 

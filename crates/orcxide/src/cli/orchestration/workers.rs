@@ -527,6 +527,10 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
             prompt: preamble(&claimed.task_id, &claimed.id, OWN_HANDLE, &spec),
         }),
     };
+    let reports = started
+        .as_ref()
+        .ok()
+        .and_then(|&id| world.terminals.status_file(id));
     let dispatch = world.change(|state| {
         if let Err(error) = &started {
             state.fail_dispatch(&claimed.id, error);
@@ -541,6 +545,7 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
                 if worker.state == "starting" {
                     now.clone_into(&mut worker.state);
                 }
+                worker.status_file.clone_from(&reports);
             }
         }
         Ok(found(state, &claimed.id)?.clone())

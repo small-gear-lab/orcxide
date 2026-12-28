@@ -28,6 +28,8 @@ pub(super) struct Terminal {
     agent: String,
     /// The workspace it works in.
     directory: PathBuf,
+    /// Where its agent says how it is.
+    status_file: Option<PathBuf>,
 }
 
 /// One row under an agent.
@@ -52,6 +54,7 @@ impl Child {
                 session,
                 agent: worker.agent.clone(),
                 directory: PathBuf::from(&worker.directory),
+                status_file: worker.status_file.clone(),
             }),
         }
     }
@@ -266,11 +269,14 @@ impl Workbench {
         };
         self.show_workspace(Some(wanted.directory.clone()), window, cx);
         let pane = self.add_pane(Ok(opened), Some(wanted.session), window, cx);
+        if let Some(added) = self.panes.get_mut(&pane) {
+            added.status_file.clone_from(&wanted.status_file);
+        }
         let id = self.next_id();
         let workspace = self.workspace_mut();
         workspace.tabs.push(Tab {
             id,
-            status_file: None,
+            status_file: wanted.status_file.clone(),
             status: None,
             unread: false,
             called: None,
@@ -289,5 +295,7 @@ impl Workbench {
         });
         let index = workspace.tabs.len() - 1;
         self.show_tab(index, window, cx);
+        // Where agents open as chats, so does a worker.
+        self.open_as_chat(window, cx);
     }
 }

@@ -245,6 +245,8 @@ pub struct Started {
     pub title: String,
     pub agent: String,
     pub directory: String,
+    /// Where its agent says how it is.
+    pub status_file: Option<std::path::PathBuf>,
     pub status: crate::status::Status,
 }
 
@@ -283,6 +285,7 @@ pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
                 title: state.task(&d.task_id).map_or_default(state::Task::title),
                 agent: worker.agent.clone(),
                 directory: worker.directory.clone(),
+                status_file: worker.status_file.clone().map(Into::into),
                 status: match d.status.as_str() {
                     "completed" => Status::Done,
                     "failed" | "circuit_broken" => Status::Failed,

@@ -4551,3 +4551,11 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - `worker-retain` was there already, as the other name of `worker-keep-open`.
 - Not built: `--chat` and `--item` (a message to a bot reaches its Home Chat only), `--file` with `--item` to a
   worker, and `--on-client` (there are no paired computers).
+
+## Workers follow how agents open (ported from Orca)
+
+- Where "Open agents as" is Chat, a worker that is opened from its row shows as a chat, and `worker-start` starts an
+  agent that is driven over the Agent Client Protocol in its chat. The tab of a worker now follows its status, as that
+  of any agent.
+- **Not as Orca:** a worker given `--model` or `--effort` starts in the agent's own interface. A worker that was
+  started before this has no status file kept, and opens as a terminal.

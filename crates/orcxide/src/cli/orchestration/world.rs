@@ -43,6 +43,8 @@ pub trait Terminals {
     fn enter(&self, id: u64, text: &str) -> Result<(), String>;
     /// Stop the turn of the agent in a terminal, as Escape does.
     fn interrupt(&self, id: u64) -> Result<(), String>;
+    /// The file in which the agent of such a terminal reports.
+    fn status_file(&self, id: u64) -> Option<String>;
 }
 
 /// The agent that `worker-start` opens.
@@ -80,12 +82,18 @@ impl Terminals for Daemon {
         }
         let mut out = Vec::new();
         let prompt = launching.prompt.clone();
+        let context = Context::of_user()?;
         super::super::agent::start_in(
-            &Context::of_user()?,
+            &context,
             &launching.directory,
             &words,
             |launch| {
                 launch.prompt = Some(prompt);
+                // Where agents open as chats, so does a worker. A model or an effort is only said on the command
+                // line of the agent's own interface.
+                if launching.arguments.is_empty() {
+                    crate::acp::into_chat(launch, &context.agents, &context.program);
+                }
                 Ok(())
             },
             &mut out,
@@ -122,6 +130,11 @@ impl Terminals for Daemon {
 
     fn interrupt(&self, id: u64) -> Result<(), String> {
         super::super::agent::interrupt(&Context::of_user()?, id)
+    }
+
+    fn status_file(&self, id: u64) -> Option<String> {
+        let file = super::super::agent::status_file(&Context::of_user().ok()?, id)?;
+        Some(file.to_string_lossy().into_owned())
     }
 }
 

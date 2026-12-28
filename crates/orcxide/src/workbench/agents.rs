@@ -91,7 +91,7 @@ impl Workbench {
     }
 
     /// Show the agent that was just started as a chat, when that is where new agents open.
-    fn open_as_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_as_chat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shows = self.tab().is_some_and(Self::can_chat);
         if self.agents.default_surface != Surface::Chat || !shows {
             return;
