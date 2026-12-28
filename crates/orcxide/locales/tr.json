@@ -4912,5 +4912,7 @@
   "A file with that name already exists": "Bu adda bir dosya zaten var",
   "Failed to save file": "Dosya kaydedilemedi",
   "Previous change": "Önceki değişiklik",
-  "Next change": "Sonraki değişiklik"
+  "Next change": "Sonraki değişiklik",
+  "Executable bit added": "Çalıştırma biti eklendi",
+  "Executable bit removed": "Çalıştırma biti kaldırıldı"
 }

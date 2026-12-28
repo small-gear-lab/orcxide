@@ -26,6 +26,20 @@ pub(in crate::workbench) struct Shown {
     pub(in crate::workbench) lines: Vec<DiffLine>,
 }
 
+/// What a patch says became of the executable bit of its file, ported from Orca's `gitExecutableBitChange`
+/// (src/shared/git/status/git-executable-bit-change.ts at ac959917b,
+/// Copyright (c) 2026 Lovecast Inc., MIT: see licenses/orca-MIT.txt).
+fn executable_bit_change(patch: &str) -> Option<&'static str> {
+    // The modes are said before the first part of the patch.
+    let head = || patch.lines().take_while(|line| !line.starts_with("@@"));
+    let mode = |of: &str| head().find_map(|line| line.strip_prefix(of));
+    match (mode("old mode ")?, mode("new mode ")?) {
+        ("100644", "100755") => Some("Executable bit added"),
+        ("100755", "100644") => Some("Executable bit removed"),
+        _ => None,
+    }
+}
+
 /// What was read for the view.
 pub(super) struct Read {
     /// The sides of the one file that is shown, when it is a picture.
@@ -231,6 +245,42 @@ impl Workbench {
         )
     }
 
+    /// The line over the diffs: what is shown and what can be done with it.
+    fn diff_header(
+        &self,
+        title: Option<String>,
+        edited: bool,
+        pictures: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let executable = match self.diff.shown.as_slice() {
+            [shown] if !self.diff.all => executable_bit_change(&shown.patch),
+            _ => None,
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .font_weight(FontWeight::MEDIUM)
+                    .children(title),
+            )
+            .children(executable.map(|change| {
+                div()
+                    .debug_selector(|| "executable-bit".to_owned())
+                    .flex_none()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr(change))
+            }))
+            .children(self.edit_button(cx))
+            .children((!edited).then(|| self.mode_button(cx)))
+            .children((!edited && !pictures).then(|| self.change_buttons(cx)))
+    }
+
     /// The diffs; their keys work in the focused group.
     pub(in crate::workbench) fn diff_view(
         &self,
@@ -293,24 +343,7 @@ impl Workbench {
             .p_2()
             .gap_2()
             .text_sm()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .font_weight(FontWeight::MEDIUM)
-                            .children(title),
-                    )
-                    .children(self.edit_button(cx))
-                    .children(edited.is_none().then(|| self.mode_button(cx)))
-                    .children(
-                        (edited.is_none() && pictures.is_none()).then(|| self.change_buttons(cx)),
-                    ),
-            )
+            .child(self.diff_header(title, edited.is_some(), pictures.is_some(), cx))
             .children(left_out)
             .child(
                 div()
@@ -336,5 +369,23 @@ impl Workbench {
             )
             .children(self.note_rows(cx))
             .children(self.note_field(cx))
+    }
+}
+
+#[cfg(test)]
+mod executable_tests {
+    use super::executable_bit_change;
+
+    #[test]
+    fn only_a_change_of_the_executable_bit_is_said() {
+        let patch = |old, new| format!("diff --git a/a b/a\nold mode {old}\nnew mode {new}\n");
+        let of = |old, new| executable_bit_change(&patch(old, new));
+        assert_eq!(of("100644", "100755"), Some("Executable bit added"));
+        assert_eq!(of("100755", "100644"), Some("Executable bit removed"));
+        assert_eq!(of("100644", "120000"), None);
+        assert_eq!(
+            executable_bit_change("@@ -1 +1 @@\nold mode 100644\n"),
+            None
+        );
     }
 }

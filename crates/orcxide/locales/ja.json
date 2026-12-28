@@ -4911,5 +4911,7 @@
   "A file with that name already exists": "同じ名前のファイルがすでに存在します",
   "Failed to save file": "ファイルを保存できませんでした",
   "Previous change": "前の変更",
-  "Next change": "次の変更"
+  "Next change": "次の変更",
+  "Executable bit added": "実行ビットが追加されました",
+  "Executable bit removed": "実行ビットが削除されました"
 }

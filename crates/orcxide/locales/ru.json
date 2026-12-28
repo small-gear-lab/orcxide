@@ -4912,5 +4912,7 @@
   "A file with that name already exists": "Файл с таким именем уже существует",
   "Failed to save file": "Не удалось сохранить файл",
   "Previous change": "Предыдущее изменение",
-  "Next change": "Следующее изменение"
+  "Next change": "Следующее изменение",
+  "Executable bit added": "Добавлен флаг исполняемого файла",
+  "Executable bit removed": "Снят флаг исполняемого файла"
 }

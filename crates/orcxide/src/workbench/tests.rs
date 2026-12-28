@@ -2900,6 +2900,17 @@ fn the_diff_has_buttons_to_its_changes(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("previous-change").is_some());
     click_selector("next-change", cx);
+    // A file that was only made executable is said to have been.
+    std::fs::write(root.join("a"), "old\n").expect("write");
+    let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(root.join("a"), executable).expect("permissions");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_file("a".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("executable-bit").is_some());
     std::fs::remove_dir_all(&root).expect("remove");
 }
 

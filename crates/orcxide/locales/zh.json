@@ -4912,5 +4912,7 @@
   "A file with that name already exists": "已存在同名文件",
   "Failed to save file": "无法保存文件",
   "Previous change": "上一个更改",
-  "Next change": "下一个更改"
+  "Next change": "下一个更改",
+  "Executable bit added": "已添加可执行权限",
+  "Executable bit removed": "已移除可执行权限"
 }

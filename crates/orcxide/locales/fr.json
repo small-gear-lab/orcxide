@@ -4912,5 +4912,7 @@
   "A file with that name already exists": "Un fichier portant ce nom existe déjà",
   "Failed to save file": "Impossible d'enregistrer le fichier",
   "Previous change": "Modification précédente",
-  "Next change": "Modification suivante"
+  "Next change": "Modification suivante",
+  "Executable bit added": "Bit d'exécution ajouté",
+  "Executable bit removed": "Bit d'exécution supprimé"
 }

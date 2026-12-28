@@ -4912,5 +4912,7 @@
   "A file with that name already exists": "같은 이름의 파일이 이미 있습니다",
   "Failed to save file": "파일을 저장하지 못했습니다",
   "Previous change": "이전 변경",
-  "Next change": "다음 변경"
+  "Next change": "다음 변경",
+  "Executable bit added": "실행 비트 추가됨",
+  "Executable bit removed": "실행 비트 제거됨"
 }
