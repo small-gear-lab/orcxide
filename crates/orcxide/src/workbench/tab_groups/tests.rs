@@ -472,3 +472,46 @@ fn the_groups_come_back_with_a_new_window(first: &mut TestAppContext, second: &m
     let _ = std::fs::remove_dir_all(directory.path());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_draft_of_a_large_file_is_written_aside_and_never_comes_back_once_saved(
+    cx: &mut TestAppContext,
+) {
+    let root = scratch("large-drafts");
+    let kept = root.join("drafts");
+    let large = root.join("large");
+    let text = "line\n".repeat(600_000);
+    std::fs::write(&large, &text).expect("written");
+    let (view, cx) = with_drafts(&kept, cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.view_file(&large, window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_input("x");
+    tick(&view, cx);
+    cx.run_until_parked();
+    let held = std::fs::read_dir(&kept)
+        .expect("drafts")
+        .map(|entry| entry.expect("entry").path())
+        .collect::<Vec<_>>();
+    assert_eq!(held.len(), 1);
+    let draft = std::fs::read_to_string(&held[0]).expect("draft");
+    assert!(draft.contains("xline"), "what was typed is kept");
+
+    // Saved while the next draft is being written: that one is not put in place.
+    cx.simulate_input("y");
+    tick(&view, cx);
+    cx.simulate_keystrokes("ctrl-s");
+    tick(&view, cx);
+    cx.run_until_parked();
+    assert_eq!(
+        std::fs::read_to_string(&large).expect("read"),
+        format!("xy{text}")
+    );
+    let left = std::fs::read_dir(&kept).expect("drafts").filter(|entry| {
+        let path = entry.as_ref().expect("entry").path();
+        path.extension().is_some_and(|end| end == "json")
+    });
+    assert_eq!(left.count(), 0);
+    let _ = std::fs::remove_dir_all(&root);
+}

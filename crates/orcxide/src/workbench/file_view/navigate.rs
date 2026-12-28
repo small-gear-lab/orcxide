@@ -12,6 +12,7 @@ use gpui_kit::*;
 use orcxide_core::{Location, Signature, name_at};
 
 use super::super::Workbench;
+use super::rope::unchanged;
 use super::{Content, FileView};
 use crate::i18n::trf;
 use crate::layout::Id;
@@ -80,9 +81,9 @@ pub(in crate::workbench) struct Navigation {
 }
 
 impl Navigation {
-    pub(super) fn of(text: &str) -> Self {
+    pub(super) fn of(text: &Rope) -> Self {
         Self {
-            text: Rope::from(text),
+            text: text.clone(),
             ..Self::default()
         }
     }
@@ -252,16 +253,10 @@ impl Workbench {
         };
         let editor = editor.read(cx);
         let (text, cursor) = (editor.text().clone(), editor.cursor());
-        let typed = text != file.navigation.text;
+        let typed = !unchanged(&text, &file.navigation.text);
         let opening = typed
-            && cursor > 0
-            && matches!(
-                editor
-                    .value()
-                    .get(..cursor)
-                    .and_then(|v| v.chars().next_back()),
-                Some('(' | ',')
-            );
+            && matches!(text.chars_at(cursor).reversed().next(), Some('(' | ','))
+            && cursor > 0;
         let shown = file.navigation.hint.is_some();
         if typed && let Some(file) = self.file_mut() {
             file.navigation.text = text;

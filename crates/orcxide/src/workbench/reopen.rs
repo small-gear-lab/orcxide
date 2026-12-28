@@ -8,6 +8,7 @@ use std::path::Path;
 
 use gpui_kit::*;
 
+use super::file_view::When;
 use super::{Tab, Workbench, Workspace};
 use crate::groups::{Groups, Item};
 use crate::layout::Id;
@@ -122,7 +123,7 @@ impl Workbench {
 
     /// Once a second: what is typed, and the layout as it is by now.
     pub(super) fn keep_for_restart(&mut self, cx: &mut Context<Self>) {
-        self.keep_drafts(cx);
+        self.keep_drafts_as(When::Meanwhile, cx);
         self.remember();
     }
 }

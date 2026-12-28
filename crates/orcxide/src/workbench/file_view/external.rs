@@ -128,12 +128,14 @@ impl Workbench {
         } else {
             match read_text(&file.path, how) {
                 // Written with another encoding, the tab does not take that over beside what was typed.
-                Ok((now, read)) if now == *disk && (!unsaved || read.encoding == form.encoding) => {
+                Ok((now, read))
+                    if now == **disk && (!unsaved || read.encoding == form.encoding) =>
+                {
                     *form = read;
                     file.outside = Outside::Same;
                 }
-                Ok((now, read)) if *editor.read(cx).value() == *now => {
-                    (*disk, *form) = (now, read);
+                Ok((now, read)) if *editor.read(cx).text() == now.as_str() => {
+                    (*disk, *form) = (now.into(), read);
                     file.outside = Outside::Same;
                 }
                 Ok(_) | Err(_) if unsaved => file.outside = Outside::Changed,
@@ -183,7 +185,7 @@ impl Workbench {
             editor.set_selected_range(at..at, cx);
             editor.set_scroll_offset(scrolled, cx);
         });
-        (*disk, *form) = (text, read);
+        (*disk, *form) = (text.into(), read);
         if file.look == Look::Blame {
             file.blame = blame(&file.path, file.encoding()).into();
         }
@@ -227,7 +229,7 @@ impl Workbench {
             let Some((now, read)) = encoding::read_keeping(&file.path, form) else {
                 return;
             };
-            (*disk, *form) = (now, read);
+            (*disk, *form) = (now.into(), read);
             file.outside = Outside::Same;
             file.compare = None;
             file.said = None;

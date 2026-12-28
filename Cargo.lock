@@ -5402,6 +5402,7 @@ dependencies = [
  "ratex-types",
  "regex",
  "ring",
+ "ropey",
  "rusqlite",
  "rustix",
  "serde",

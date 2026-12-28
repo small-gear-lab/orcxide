@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::super::Workbench;
 use super::commands::{self, Edit, Selection};
+use super::rope::unchanged;
 use super::{Content, FileView, language};
 use crate::i18n::trf;
 
@@ -87,7 +88,7 @@ impl Cursors {
     /// Take what the editor holds now.
     pub(in crate::workbench) fn note(&mut self, editor: &EditorState) {
         let selections = editor.selections();
-        if *editor.text() != self.text {
+        if !unchanged(editor.text(), &self.text) {
             self.text = editor.text().clone();
             self.before.clear();
         } else if selections != self.now && !self.now.is_empty() {

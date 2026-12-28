@@ -4379,6 +4379,10 @@ what makes a workspace one of an SSH host.
 - A text above 2 MiB is edited plain: no colors, language server, suggested words, minimap, framed letters, wrapped
   lines or blame, each of which reads all of the text at every change or frame. Orca's editor (Monaco) colors such files up to 20 MB, a line as it is shown,
   which the editor component cannot.
+- Nothing done at each change or frame may read or copy all of the text, or typing takes seconds. Whether the text
+  differs from the file is found once for each text and kept, and texts are told apart by whether their ropes are the
+  same one. A large text is searched for conflicts and its draft written aside, so those come a moment after what was
+  typed.
 
 ## The editor of files: the table of CSV and TSV
 

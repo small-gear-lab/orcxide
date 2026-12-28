@@ -111,7 +111,7 @@ impl Workbench {
                 return;
             }
             *form = now;
-            disk.clone_from(&text);
+            *disk = text.clone().into();
             editor.update(cx, |editor, cx| {
                 let (at, scrolled) = (editor.cursor(), editor.scroll_offset());
                 let old = editor.value();

@@ -17,9 +17,11 @@ use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 
+use gpui_kit::component::input::Rope;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+use super::rope::unchanged;
 use super::{Content, Look, Preview, Reading, Workbench};
 use crate::i18n::trf;
 use orcxide_core::text_encoding::Form;
@@ -41,7 +43,8 @@ struct Draft {
 
 struct Held {
     file: PathBuf,
-    text: String,
+    /// The text of the editor that the draft was written from.
+    text: Rope,
 }
 
 #[derive(Default)]
@@ -50,17 +53,28 @@ pub(in crate::workbench) struct Drafts {
     directory: Option<PathBuf>,
     /// The drafts that are of tabs of this window, by the path of their file. No others are ever removed.
     held: HashMap<PathBuf, Held>,
+    /// The drafts of large texts that are being written aside, by the path of their file.
+    writing: HashMap<PathBuf, Task<()>>,
 }
 
-/// Write it beside its place and rename it there, for the user alone.
-fn write(file: &Path, draft: &Draft) -> io::Result<()> {
+/// When what was typed is looked at.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::workbench) enum When {
+    /// It has to be on disk when this returns: tabs or the window are going.
+    Now,
+    /// Once a second, while the user types: a large text is written aside, so that nothing waits for it.
+    Meanwhile,
+}
+
+/// Write it beside its place, for the user alone, under a name that ends in `ending`.
+fn stage(file: &Path, draft: &Draft, ending: &str) -> io::Result<PathBuf> {
     if let Some(directory) = file.parent() {
         DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(directory)?;
     }
-    let beside = file.with_extension("new");
+    let beside = file.with_extension(ending);
     let mut written = OpenOptions::new()
         .write(true)
         .create(true)
@@ -69,7 +83,12 @@ fn write(file: &Path, draft: &Draft) -> io::Result<()> {
         .open(&beside)?;
     written.write_all(&serde_json::to_vec(draft)?)?;
     written.sync_all()?;
-    fs::rename(beside, file)
+    Ok(beside)
+}
+
+/// Write it beside its place and rename it there.
+fn write(file: &Path, draft: &Draft) -> io::Result<()> {
+    fs::rename(stage(file, draft, "new")?, file)
 }
 
 /// The drafts of a directory. What cannot be read is left there.
@@ -99,6 +118,10 @@ impl Workbench {
     /// Write the drafts that changed, and remove those of tabs that have none any more: saved, reloaded, or closed
     /// as the user agreed.
     pub(in crate::workbench) fn keep_drafts(&mut self, cx: &mut Context<Self>) {
+        self.keep_drafts_as(When::Now, cx);
+    }
+
+    pub(in crate::workbench) fn keep_drafts_as(&mut self, when: When, cx: &mut Context<Self>) {
         let Some(directory) = self.kept.drafts.directory.clone() else {
             return;
         };
@@ -110,17 +133,23 @@ impl Workbench {
             else {
                 continue;
             };
-            // Compared as a rope: this is looked at every second, of files of many megabytes too.
+            // This is looked at every second, of files of many megabytes too.
             let typed = editor.read(cx).text();
-            if *typed == disk.as_str() {
+            if disk.holds(typed) {
                 continue;
             }
             unsaved.insert(file.path.clone());
             let held = self.kept.drafts.held.get(&file.path);
-            if held.is_some_and(|held| *typed == held.text.as_str() && held.file.exists()) {
+            if held.is_some_and(|held| unchanged(&held.text, typed) && held.file.exists()) {
                 continue;
             }
-            let text = editor.read(cx).value().to_string();
+            let later = when == When::Meanwhile && super::is_large(typed.len());
+            if later && self.kept.drafts.writing.contains_key(&file.path) {
+                continue;
+            }
+            // What is written now is newer than what is being written aside.
+            self.kept.drafts.writing.remove(&file.path);
+            let typed = typed.clone();
             let to = held.map_or_else(
                 || {
                     let mut hasher = DefaultHasher::new();
@@ -132,19 +161,28 @@ impl Workbench {
             let draft = Draft {
                 workspace: file.workspace.clone(),
                 path: file.path.clone(),
-                text,
-                base: disk.clone(),
+                text: String::new(),
+                base: disk.to_string(),
                 crlf: form.ends_crlf(),
                 encoding: form.encoding.to_owned(),
                 bom: form.bom,
             };
+            if later {
+                let writing = Self::write_aside(to, draft, typed, cx);
+                self.kept.drafts.writing.insert(file.path.clone(), writing);
+                continue;
+            }
+            let draft = Draft {
+                text: typed.to_string(),
+                ..draft
+            };
             match write(&to, &draft) {
                 Ok(()) => {
-                    let text = draft.text;
-                    self.kept
-                        .drafts
-                        .held
-                        .insert(draft.path, Held { file: to, text });
+                    let held = Held {
+                        file: to,
+                        text: typed,
+                    };
+                    self.kept.drafts.held.insert(draft.path, held);
                 }
                 Err(error) => {
                     file.said = Some(trf("Not saved: {}", &[&error.to_string()]).into());
@@ -152,9 +190,49 @@ impl Workbench {
                 }
             }
         }
+        // A text that was saved or given up meanwhile must not come back from what is being written.
+        let writing = &mut self.kept.drafts.writing;
+        writing.retain(|path, _| unsaved.contains(path));
         self.kept.drafts.held.retain(|path, held| {
             unsaved.contains(path) || fs::remove_file(&held.file).is_err() && held.file.exists()
         });
+    }
+
+    /// Write the draft of a large text, and put it in place unless it was given up by then, which drops the task.
+    fn write_aside(to: PathBuf, draft: Draft, typed: Rope, cx: &Context<Self>) -> Task<()> {
+        let path = draft.path.clone();
+        let staging = cx.background_spawn({
+            let (to, typed) = (to.clone(), typed.clone());
+            async move {
+                let draft = Draft {
+                    text: typed.to_string(),
+                    ..draft
+                };
+                stage(&to, &draft, "writing")
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let staged = staging.await;
+            let _ = this.update(cx, |this, cx| {
+                this.kept.drafts.writing.remove(&path);
+                match staged.and_then(|staged| fs::rename(staged, &to)) {
+                    Ok(()) => {
+                        let held = Held {
+                            file: to,
+                            text: typed,
+                        };
+                        this.kept.drafts.held.insert(path, held);
+                    }
+                    Err(error) => {
+                        let file = this.files.iter_mut().find(|file| file.path == path);
+                        if let Some(file) = file {
+                            file.said = Some(trf("Not saved: {}", &[&error.to_string()]).into());
+                            cx.notify();
+                        }
+                    }
+                }
+            });
+        })
     }
 
     /// Put what was typed and not saved back in tabs, unsaved as it was.
@@ -177,11 +255,16 @@ impl Workbench {
                 self.reopen_file(at, &draft.path, false, window, cx)
             });
             self.put_back(id, &draft, window, cx);
-            let text = draft.text;
-            self.kept
-                .drafts
-                .held
-                .insert(draft.path, Held { file, text });
+            let editor = self.files.iter().find(|open| open.id == id);
+            let text = editor.and_then(|open| match &open.content {
+                Content::Text { editor, .. } => Some(editor.read(cx).text().clone()),
+                _ => None,
+            });
+            let held = Held {
+                file,
+                text: text.unwrap_or_default(),
+            };
+            self.kept.drafts.held.insert(draft.path, held);
             // Written or removed meanwhile: that is said, and what is on disk stays.
             self.follow_file(id, true, window, cx);
         }
@@ -202,7 +285,7 @@ impl Workbench {
         // What was just read of the file, where that was in the same encoding.
         let form = match &file.content {
             Content::Text { form, disk, .. }
-                if *disk == draft.base
+                if **disk == draft.base
                     && form.encoding == Form::new(&draft.encoding, false).encoding =>
             {
                 form.clone()
@@ -213,7 +296,7 @@ impl Workbench {
         file.content = Content::Text {
             editor,
             document,
-            disk: draft.base.clone(),
+            disk: draft.base.clone().into(),
             form,
         };
         file.preview = false;

@@ -30,12 +30,13 @@ mod navigate;
 mod preview;
 mod preview_search;
 mod reading;
+mod rope;
 mod table;
 mod untitled;
 mod viewer;
 pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
-pub(super) use drafts::Drafts;
+pub(super) use drafts::{Drafts, When};
 pub(super) use editing::bind_keys;
 pub(super) use navigate::{GoToReferences, PeekDefinition, TriggerParameterHints};
 
@@ -56,6 +57,7 @@ pub(in crate::workbench) use encoding::{append_line_end, cannot_hold};
 pub(in crate::workbench) use external::Outside;
 use preview::Preview;
 use reading::Reading;
+use rope::{Disk, unchanged};
 use std::fs;
 use std::ops::Range;
 use std::os::unix::net::UnixListener;
@@ -69,7 +71,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{
-    Editor, EditorState, Position, Replace, Search, Undo, default_context_menu,
+    Editor, EditorState, Position, Replace, Rope, Search, Undo, default_context_menu,
 };
 use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -120,7 +122,7 @@ enum Content {
         /// What helps with its code.
         document: code::Document,
         /// As it was read or written last, with `\n` for every line end.
-        disk: String,
+        disk: Disk,
         /// And how the file holds that.
         form: Form,
     },
@@ -187,11 +189,11 @@ pub(super) struct FileView {
     /// The picture of a diagram, once it was asked for.
     diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
-    problems: (String, Vec<Problem>),
+    problems: (Rope, Vec<Problem>),
     /// The text as it was a moment ago, since when, and the one that autosave tried last.
-    seen: String,
+    seen: Rope,
     seen_at: Option<Instant>,
-    tried: String,
+    tried: Rope,
 }
 
 fn name(path: &Path) -> String {
@@ -309,8 +311,8 @@ impl FileView {
 
     /// Whether it has changes that are not on disk.
     pub(super) fn unsaved(&self, cx: &App) -> bool {
-        // Not by a copy of the text: this is asked at every frame, of files of many megabytes too.
-        matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).text() != disk.as_str())
+        // This is asked at every frame, of files of many megabytes too.
+        matches!(&self.content, Content::Text { editor, disk, .. } if !disk.holds(editor.read(cx).text()))
             // A cell that the file does not take yet would be lost with the tab too.
             || self.table.as_ref().is_some_and(|table| table.holds_unwritten())
     }
@@ -536,6 +538,7 @@ impl Workbench {
     }
 
     /// The text of the editor of the file that is open.
+    #[cfg(test)]
     pub(super) fn text_in_file(&self, cx: &App) -> Option<String> {
         match &self.file()?.content {
             Content::Text { editor, .. } => Some(editor.read(cx).value().to_string()),
@@ -699,7 +702,7 @@ impl Workbench {
                     Content::Text {
                         editor,
                         document,
-                        disk,
+                        disk: disk.into(),
                         form,
                     }
                 }
@@ -722,7 +725,7 @@ impl Workbench {
         let reading = match (&content, preview) {
             (Content::Text { disk, .. }, Some(Preview::Markdown)) => {
                 let shown = if disk.len() <= LARGEST_PREVIEWED {
-                    disk.clone()
+                    disk.to_string()
                 } else {
                     String::new()
                 };
@@ -735,7 +738,7 @@ impl Workbench {
             cursors.note(editor.read(cx));
         }
         let navigation = match &content {
-            Content::Text { editor, .. } => navigate::Navigation::of(&editor.read(cx).value()),
+            Content::Text { editor, .. } => navigate::Navigation::of(editor.read(cx).text()),
             _ => navigate::Navigation::default(),
         };
         let mut view = FileView {
@@ -765,10 +768,10 @@ impl Workbench {
             save_as: None,
             table: None,
             diagram: None,
-            problems: (String::new(), Vec::new()),
-            seen: String::new(),
+            problems: (Rope::default(), Vec::new()),
+            seen: Rope::default(),
             seen_at: None,
-            tried: String::new(),
+            tried: Rope::default(),
         };
         self.make_table(&mut view, window, cx);
         view
@@ -795,21 +798,22 @@ impl Workbench {
         if kind(&file.path) != "json" {
             return;
         }
-        let text = editor.read(cx).value().to_string();
-        if text == file.problems.0 {
+        let text = editor.read(cx).text().clone();
+        if unchanged(&text, &file.problems.0) {
             return;
         }
-        file.problems.0.clone_from(&text);
+        file.problems.0 = text.clone();
         let (id, path) = (file.id, file.path.clone());
         let schemas = self.code.schemas.clone();
         let checked = text.clone();
-        let checking =
-            cx.background_spawn(async move { json_schemas::problems(&schemas, &path, &checked) });
+        let checking = cx.background_spawn(async move {
+            json_schemas::problems(&schemas, &path, &checked.to_string())
+        });
         cx.spawn(async move |this, cx| {
             let found = checking.await;
             let _ = this.update(cx, |this, cx| {
                 let file = this.files.iter_mut().find(|file| file.id == id);
-                if let Some(file) = file.filter(|file| file.problems.0 == text) {
+                if let Some(file) = file.filter(|file| unchanged(&file.problems.0, &text)) {
                     file.problems.1 = found;
                     cx.notify();
                 }
@@ -821,7 +825,7 @@ impl Workbench {
     /// Check every JSON file again, as when what a schema is taken from changed.
     pub(super) fn check_files_again(&mut self, cx: &mut Context<Self>) {
         for file in &mut self.files {
-            file.problems = (String::new(), Vec::new());
+            file.problems = (Rope::default(), Vec::new());
         }
         self.check_file(cx);
     }
@@ -988,9 +992,10 @@ impl Workbench {
     /// Save once the typing stops, when autosave is on and the text of the file that is shown changed.
     pub(super) fn autosave_soon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let typed = self.autosave
-            && self.text_in_file(cx).is_some_and(|text| {
-                self.file()
-                    .is_some_and(|file| file.seen != text && file.unsaved(cx))
+            && self.file().is_some_and(|file| {
+                matches!(&file.content, Content::Text { editor, .. }
+                    if !unchanged(&file.seen, editor.read(cx).text()))
+                    && file.unsaved(cx)
             });
         if !typed {
             return;
@@ -1019,16 +1024,16 @@ impl Workbench {
             let Content::Text { editor, .. } = &file.content else {
                 continue;
             };
-            let text = editor.read(cx).value().to_string();
-            if file.seen != text || file.seen_at.is_none() {
-                file.seen.clone_from(&text);
+            let text = editor.read(cx).text().clone();
+            if !unchanged(&file.seen, &text) || file.seen_at.is_none() {
+                file.seen = text.clone();
                 file.seen_at = Some(now);
             }
             let quiet = file
                 .seen_at
                 .is_some_and(|at| now.duration_since(at) >= delay);
             // A save that failed is not tried again for the same text.
-            if quiet && file.tried != text {
+            if quiet && !unchanged(&file.tried, &text) {
                 file.tried = text;
                 quiet_ones.push(file.id);
             }
@@ -1088,7 +1093,7 @@ impl Workbench {
             return false;
         }
         form.bytes = written.into();
-        *disk = text;
+        *disk = text.into();
         file.outside = Outside::Same;
         file.compare = None;
         // A file that was changed is more than looked at.
