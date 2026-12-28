@@ -14836,3 +14836,34 @@ fn the_strip_of_a_pull_request_says_where_it_stands_and_offers_the_merge(cx: &mu
     assert!(!calls(&root).contains("pr merge"), "{}", calls(&root));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_tabs_of_the_right_sidebar_are_dragged_and_stand_beside_the_panel(cx: &mut TestAppContext) {
+    use gpui_kit::{Modifiers, MouseButton};
+    let (view, cx) = workbench(cx);
+    view.update_in(cx, |this, window, cx| {
+        this.toggle_side(super::side::Side::Ports, window, cx);
+    });
+    cx.run_until_parked();
+    let at =
+        |cx: &mut VisualTestContext, id: &'static str| cx.debug_bounds(id).expect("a tab").center();
+    let (files, ports) = (at(cx, "side-files"), at(cx, "side-ports"));
+    assert!(files.x < ports.x);
+
+    cx.simulate_mouse_down(ports, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(files, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(files, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+    assert!(at(cx, "side-ports").x < at(cx, "side-files").x);
+
+    view.update(cx, |this, cx| {
+        this.arrange_window(|view| view.side_bar = super::side::BarPosition::Side, cx);
+    });
+    cx.run_until_parked();
+    let (files, ports) = (at(cx, "side-files"), at(cx, "side-ports"));
+    assert!(
+        ports.y < files.y && ports.x == files.x,
+        "{ports:?} {files:?}"
+    );
+    assert!(ports.x > at(cx, "ports-panel").x);
+}

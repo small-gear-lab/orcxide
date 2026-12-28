@@ -5554,5 +5554,11 @@
   "GitLab says this MR can merge": "GitLab によると、この MR はマージ可能です",
   "Reopen MR": "MR を再オープン",
   "Close MR": "MR をクローズ",
-  "Rebase and merge this merge request?": "このマージリクエストをリベースしてマージする？"
+  "Rebase and merge this merge request?": "このマージリクエストをリベースしてマージする？",
+  "Activity Bar Position": "アクティビティバーの位置",
+  "Top": "トップ",
+  "Side": "サイド",
+  "Move left": "左へ移動",
+  "Move right": "右へ移動",
+  "Explorer": "エクスプローラー"
 }

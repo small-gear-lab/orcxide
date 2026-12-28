@@ -2439,6 +2439,14 @@ commit, rebase and Close MR. Where GitLab does not say `mergeable`, the button s
 the ways to merge are off. A draft has "Mark ready for review" and a closed one "Reopen MR". All of them ask first and
 show the `glab` command; a merge is held to the commit that was read (`--sha`), except a rebase, which replaces it.
 
+## The tabs of the right sidebar (ported from Orca)
+
+The tabs are in Orca's order (Explorer, Agents, Source Control, Checks, Ports; Home and Chats in the home of a bot) and
+are dragged, or moved by "Move left/right" (up and down when they are beside the panel) in their menu. The same menu,
+also that of the room beside them, has "Activity Bar Position": above the panel or in a column at its right. Both are
+kept with the window, the order in the home of a bot apart. Orca's hiding of the tabs of plugins and its "More" menu
+have nothing to work on here: there are no such tabs, and these fit the narrowest sidebar.
+
 ## The files of a pull request (ported from Orca)
 
 - The changes of all files stand under each other, with the tree of the files beside them (filter by name, by ending

@@ -5581,5 +5581,11 @@
   "GitLab says this MR can merge": "GitLab bu MR'ın merge edilebileceğini söylüyor",
   "Reopen MR": "MR’yi yeniden aç",
   "Close MR": "MR’yi kapat",
-  "Rebase and merge this merge request?": "Bu merge request rebase edilip birleştirilsin mi?"
+  "Rebase and merge this merge request?": "Bu merge request rebase edilip birleştirilsin mi?",
+  "Activity Bar Position": "Etkinlik Çubuğu Konumu",
+  "Top": "Üst",
+  "Side": "Yan",
+  "Move left": "Sola taşı",
+  "Move right": "Sağa taşı",
+  "Explorer": "Gezgin"
 }

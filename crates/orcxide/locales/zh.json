@@ -5555,5 +5555,11 @@
   "GitLab says this MR can merge": "GitLab 表示此 MR 可以合并",
   "Reopen MR": "重新打开 MR",
   "Close MR": "关闭 MR",
-  "Rebase and merge this merge request?": "变基并合并此合并请求？"
+  "Rebase and merge this merge request?": "变基并合并此合并请求？",
+  "Activity Bar Position": "活动栏位置",
+  "Top": "顶部",
+  "Side": "边",
+  "Move left": "左移",
+  "Move right": "右移",
+  "Explorer": "资源管理器"
 }

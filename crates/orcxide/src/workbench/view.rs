@@ -50,6 +50,11 @@ pub(super) struct View {
     pub(super) diff_wrap: bool,
     /// The sidebar at the right was closed. It is open on the first start, as in Orca.
     pub(super) side_closed: bool,
+    /// The order of the tabs of the sidebar at the right, and of those in the home of a bot. Empty until one is moved.
+    pub(super) side_order: Vec<String>,
+    pub(super) side_bot_order: Vec<String>,
+    /// Where those tabs are.
+    pub(super) side_bar: super::side::BarPosition,
     /// Sections of the sidebar that were hidden.
     pub(super) hidden_sections: BTreeSet<Section>,
     /// The threads of the agents are listed in the sidebar; off until asked for, as in Orca.
@@ -85,6 +90,9 @@ impl Default for View {
             no_wrap: false,
             diff_wrap: false,
             side_closed: false,
+            side_order: Vec::new(),
+            side_bot_order: Vec::new(),
+            side_bar: super::side::BarPosition::default(),
             hidden_sections: BTreeSet::new(),
             show_threads: false,
             threads_folded: false,
@@ -263,13 +271,18 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let width = f32::from(event.bounds.right() - event.event.position.x) + HANDLE / 2.;
+        let beside = if self.kept.view.side_bar == super::side::BarPosition::Side {
+            super::side::BESIDE
+        } else {
+            0.
+        };
+        let width = f32::from(event.bounds.right() - event.event.position.x) + HANDLE / 2. - beside;
         let left = if self.sidebar.hidden {
             0.
         } else {
             f32::from(self.kept.view.sidebar_width)
         };
-        let widest = f32::from(window.viewport_size().width) - left - LEFT_OVER;
+        let widest = f32::from(window.viewport_size().width) - left - LEFT_OVER - beside;
         let width = pixels(width, widest);
         self.arrange_window(|view| view.side_width = width, cx);
     }

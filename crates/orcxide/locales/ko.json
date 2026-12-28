@@ -5555,5 +5555,11 @@
   "GitLab says this MR can merge": "GitLab에서 이 MR을 병합할 수 있는 상태입니다.",
   "Reopen MR": "MR 다시 열기",
   "Close MR": "MR 닫기",
-  "Rebase and merge this merge request?": "이 머지 리퀘스트를 리베이스하고 병합할까요?"
+  "Rebase and merge this merge request?": "이 머지 리퀘스트를 리베이스하고 병합할까요?",
+  "Activity Bar Position": "활동 표시줄 위치",
+  "Top": "상단",
+  "Side": "측면",
+  "Move left": "왼쪽으로 이동",
+  "Move right": "오른쪽으로 이동",
+  "Explorer": "탐색기"
 }

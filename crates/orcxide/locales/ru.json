@@ -5834,5 +5834,11 @@
   "GitLab says this MR can merge": "По данным GitLab, этот MR можно слить",
   "Reopen MR": "Открыть MR снова",
   "Close MR": "Закрыть MR",
-  "Rebase and merge this merge request?": "Выполнить rebase и слить этот merge request?"
+  "Rebase and merge this merge request?": "Выполнить rebase и слить этот merge request?",
+  "Activity Bar Position": "Положение панели действий",
+  "Top": "Сверху",
+  "Side": "Сбоку",
+  "Move left": "Переместить влево",
+  "Move right": "Переместить вправо",
+  "Explorer": "Проводник"
 }

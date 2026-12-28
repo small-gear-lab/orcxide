@@ -1,13 +1,12 @@
 //! The sidebar at the right: the files and the changes of the workspace, beside its terminals.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
-use crate::i18n::tr;
+
+mod tabs;
+pub(super) use tabs::{BESIDE, BarPosition};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Side {
@@ -98,27 +97,6 @@ impl Workbench {
 
     pub(super) fn side_panel(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let side = self.shown_side()?;
-        let bot = self.bot_here().is_some();
-        let tab = |id: &'static str, icon: IconName, wanted: Side| {
-            div()
-                .id(id)
-                .size_7()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_md()
-                .cursor_pointer()
-                .when(side == wanted, |tab| tab.bg(cx.theme().sidebar_accent))
-                .when(side != wanted, |tab| {
-                    tab.text_color(cx.theme().muted_foreground)
-                })
-                .child(Icon::new(icon).size_4())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    if this.shown_side() != Some(wanted) {
-                        this.toggle_side(wanted, window, cx);
-                    }
-                }))
-        };
         let content = match side {
             Side::Files => self.explorer_view(cx).into_any_element(),
             Side::Changes => self.changes_panel(cx).into_any_element(),
@@ -128,62 +106,28 @@ impl Workbench {
             Side::BotHome => self.bot_home_panel(cx).into_any_element(),
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
         };
-        let named = |id: &'static str, icon, wanted, name: &'static str| {
-            tab(id, icon, wanted)
-                .debug_selector(move || id.to_owned())
-                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
-        };
-        let pages = bot.then(|| {
-            [
-                named("side-home", IconName::House, Side::BotHome, "Home"),
-                named(
-                    "side-chats",
-                    IconName::MessagesSquare,
-                    Side::BotChats,
-                    "Chats",
-                ),
-            ]
-        });
+        let beside = self.kept.view.side_bar == BarPosition::Side;
+        let content = div().flex_1().min_h_0().min_w_0().child(content);
+        let width = f32::from(self.kept.view.side_width);
         Some(
             div()
-                .w(px(f32::from(self.kept.view.side_width)))
+                .w(px(width + if beside { BESIDE } else { 0. }))
                 .relative()
                 .on_drag_move(cx.listener(Self::drag_side_width))
                 .flex_none()
                 .min_h_0()
                 .flex()
-                .flex_col()
                 .text_sm()
-                .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap_1()
-                        .h_9()
-                        .mt_1p5()
-                        .px_2()
-                        .border_b_1()
-                        .border_color(cx.theme().sidebar_border)
-                        .child(tab("side-files", IconName::Files, Side::Files))
-                        .children(pages.into_iter().flatten())
-                        .child(tab("side-changes", IconName::GitBranch, Side::Changes))
-                        .child(named(
-                            "side-checks",
-                            IconName::ListChecks,
-                            Side::Checks,
-                            "Checks",
-                        ))
-                        .child(named("side-ports", IconName::Plug, Side::Ports, "Ports"))
-                        .child(
-                            tab("side-sessions", IconName::RotateCcwClock, Side::Sessions)
-                                .debug_selector(|| "side-sessions".to_owned())
-                                .tooltip(|window, cx| {
-                                    Tooltip::new(tr("Session history")).build(window, cx)
-                                }),
-                        ),
-                )
-                .child(div().flex_1().min_h_0().child(content))
+                .map(|panel| {
+                    if beside {
+                        panel.child(content.h_full()).child(self.side_bar(side, cx))
+                    } else {
+                        panel
+                            .flex_col()
+                            .child(self.side_bar(side, cx))
+                            .child(content)
+                    }
+                })
                 .child(super::view::right_handle(cx))
                 .into_any_element(),
         )

@@ -5659,5 +5659,11 @@
   "GitLab says this MR can merge": "GitLab dice que este MR se puede fusionar",
   "Reopen MR": "Reabrir MR",
   "Close MR": "Cerrar MR",
-  "Rebase and merge this merge request?": "¿Hacer rebase y fusionar esta merge request?"
+  "Rebase and merge this merge request?": "¿Hacer rebase y fusionar esta merge request?",
+  "Activity Bar Position": "Posición de la barra de actividades",
+  "Top": "Arriba",
+  "Side": "Lado",
+  "Move left": "Mover a la izquierda",
+  "Move right": "Mover a la derecha",
+  "Explorer": "Explorador"
 }

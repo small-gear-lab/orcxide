@@ -5555,5 +5555,11 @@
   "GitLab says this MR can merge": "GitLab 說這個 MR 可以合併",
   "Reopen MR": "重新開啟 MR",
   "Close MR": "關閉 MR",
-  "Rebase and merge this merge request?": "要 rebase 並合併這個合併請求嗎？"
+  "Rebase and merge this merge request?": "要 rebase 並合併這個合併請求嗎？",
+  "Activity Bar Position": "活動欄位置",
+  "Top": "頂端",
+  "Side": "側邊",
+  "Move left": "左移",
+  "Move right": "右移",
+  "Explorer": "檔案總管"
 }
