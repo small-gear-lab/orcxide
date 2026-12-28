@@ -209,6 +209,7 @@ mod sparse_presets;
 mod ssh_hosts;
 mod stats;
 mod switching;
+mod tab_card;
 mod tab_color;
 mod tab_groups;
 mod tabs;

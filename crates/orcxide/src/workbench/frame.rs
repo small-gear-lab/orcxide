@@ -15,6 +15,7 @@ use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::settings::Section;
 use super::side::Side;
+use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
 use super::{
@@ -593,6 +594,11 @@ impl Workbench {
         };
         let workbench = cx.weak_entity();
         let over = SharedString::from(format!("tab-{id}"));
+        let card = Card {
+            title: title.clone().into(),
+            description: None,
+            program: self.tab_program(tab),
+        };
         pill()
             .id(("tab", tab.id))
             .group(over.clone())
@@ -657,6 +663,11 @@ impl Workbench {
                         this.request_close(close.clone(), window, cx);
                     })),
             )
+            // Not over the field in which the title is typed.
+            .map(|pill| match renaming {
+                None => with_card(pill, card, IconName::SquareTerminal),
+                Some(_) => pill,
+            })
             .context_menu(move |menu, window, cx| Self::tab_menu(&workbench, id, menu, window, cx))
     }
 

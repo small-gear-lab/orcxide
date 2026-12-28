@@ -5161,3 +5161,9 @@ The dialog of a project on a host also clones from a URL into a folder of that h
 does, and lists the clone as a project, also when the dialog is closed while git runs. A folder name is asked only when
 the one of the URL is taken. Not as in Orca: a folder that holds the same repository already is treated as any other
 folder that is taken, and no new repository is created on a host, which Orca does not do either.
+
+## A tab says more under the pointer
+
+A tab shows a card under the pointer, as in Orca: the whole title, and the agent, shell, "Editor" or address of the
+page, with the path for a file. Not as in Orca: there is no favicon in the card, no source of a forked chat and no
+message about a chat that could not be named, which orcxide does not keep for a tab.

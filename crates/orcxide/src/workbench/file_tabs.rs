@@ -27,6 +27,7 @@ use super::frame::pill;
 use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::removal::file_name;
+use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named};
 use super::windows::Moved;
 use super::{Overlay, Workbench};
@@ -535,6 +536,15 @@ impl Workbench {
             item: Item::File(id),
             title: title.clone().into(),
         };
+        let within = file
+            .workspace
+            .as_deref()
+            .and_then(|workspace| file.path.strip_prefix(workspace).ok());
+        let card = Card {
+            title: file_name(&file.path).into(),
+            description: Some(within.unwrap_or(&file.path).display().to_string().into()),
+            program: tr("Editor").into(),
+        };
         pill()
             .id(("file-tab", id))
             .group(over.clone())
@@ -596,6 +606,10 @@ impl Workbench {
                         this.request_close_file(id, window, cx);
                     })),
             )
+            .map(|pill| match renaming {
+                None => with_card(pill, card, IconName::File),
+                Some(_) => pill,
+            })
             .context_menu(move |menu, window, cx| Self::file_menu(&workbench, id, menu, window, cx))
     }
 }

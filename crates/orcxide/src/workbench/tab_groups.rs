@@ -23,6 +23,7 @@ use gpui_kit::*;
 
 use super::frame::pill;
 use super::pane_drag::DraggedPane;
+use super::tab_card::{Card, url_label, with_card};
 use super::tabs::Dragged;
 use super::{Overlay, Workbench};
 use crate::groups::{Group, Item, Side, Zone, drop_zone};
@@ -541,6 +542,20 @@ impl Workbench {
             title: title.clone(),
         };
         let workbench = cx.weak_entity();
+        let icon_of_card = icon;
+        let program = match item {
+            Item::Browser => {
+                let url = self.browser_url();
+                url.and_then(|url| url_label(&url))
+                    .map_or_else(|| tr("Browser").into(), SharedString::from)
+            }
+            _ => tr("Editor").into(),
+        };
+        let card = Card {
+            title: title.clone(),
+            description: None,
+            program,
+        };
         pill()
             .id(name)
             .debug_selector(move || name.to_owned())
@@ -579,6 +594,7 @@ impl Workbench {
                         this.close_view(item, window, cx);
                     })),
             )
+            .map(|pill| with_card(pill, card, icon_of_card))
             .context_menu(move |menu, window, cx| {
                 let close = workbench.clone();
                 let menu = menu

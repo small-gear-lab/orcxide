@@ -1966,6 +1966,12 @@ impl Workbench {
     }
 
     /// What the tab of the browser is called: the page that is shown.
+    pub(super) fn browser_url(&self) -> Option<String> {
+        let spot = self.browser_spot();
+        let shown = self.browser.front_in(spot.through(), &spot.key);
+        shown.map(|tab| tab.url.clone())
+    }
+
     pub(super) fn browser_title(&self) -> SharedString {
         let spot = self.browser_spot();
         let shown = self.browser.front_in(spot.through(), &spot.key);
