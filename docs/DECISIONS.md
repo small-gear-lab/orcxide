@@ -3243,7 +3243,11 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   orcxide used it always before.
 - The template of a branch name takes `{basePrompt}` and `{firstPrompt}`. `{assistantMessage}` is left empty: the
   name is asked for before the agent has answered.
-- Not built: the choice of the comparison base for one workspace, and the author of Git AI.
+- "Change Base Ref" of the menu of what is compared chooses the base of one workspace, and "Use Primary" takes it
+  back. It stands before the upstream and before what is worked out, for the changes and for what is drafted. It is kept
+  in the configuration of the repository as `branch.<name>.orcxidecomparebase`, so a workspace that switches branches
+  keeps one base for each. Orca keeps it in its record of the workspace.
+- Not built: following the base of the branch's pull request as the comparison base, and the author of Git AI.
 
 ## Terminal settings (#569)
 

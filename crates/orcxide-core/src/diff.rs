@@ -76,6 +76,9 @@ fn top(git: &dyn Git, directory: &Path) -> Result<PathBuf, Error> {
 /// The branch of the remote's default, or else that of the main worktree. When that is the branch of `top` itself,
 /// a comparison with it shows nothing: then the usual names of a default branch are tried.
 fn base_branch(git: &dyn Git, top: &Path) -> Result<String, Error> {
+    if let Some(chosen) = crate::compare_base::chosen(git, top) {
+        return Ok(chosen);
+    }
     let remote = [
         "symbolic-ref",
         "--quiet",
@@ -149,9 +152,11 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
                 "--abbrev-ref",
                 "@{upstream}",
             ];
-            let followed = (scope == Scope::Upstream)
-                .then(|| git.run(top, &followed_ref).ok())
-                .flatten();
+            // A base that was chosen for the workspace stands before the upstream, as in Orca.
+            let followed = (scope == Scope::Upstream
+                && crate::compare_base::chosen(git, top).is_none())
+            .then(|| git.run(top, &followed_ref).ok())
+            .flatten();
             let base = match followed {
                 Some(followed) => followed.trim().to_owned(),
                 None => base_branch(git, top)?,

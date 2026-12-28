@@ -98,6 +98,7 @@ pub const MESSAGES: &[&str] = &[
     "there is no item {}",
     "there is no name",
     "there is no such offer",
+    "no branch is checked out",
     "there is no such worktree",
     "there is nothing new in {}",
     "this directory has no name",

@@ -5673,5 +5673,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "Este repositorio tiene demasiados cambios activos. ¿Agregar \"{}\" a .gitignore?",
   "Add to .gitignore": "Agregar a .gitignore",
   "Stage All": "Agregar todo al stage",
-  "Refusing to add unrecognized folder to .gitignore: {}": "No se añadirá una carpeta no reconocida a .gitignore: {}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "No se añadirá una carpeta no reconocida a .gitignore: {}",
+  "Change Base Ref": "Cambiar referencia base",
+  "Use Primary": "Usar rama principal",
+  "Pick a base branch below": "Elige una rama base abajo",
+  "no branch is checked out": "no hay ninguna rama activa"
 }

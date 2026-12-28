@@ -5569,5 +5569,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "此存储库的活动更改过多，是否将“{}”添加到 .gitignore？",
   "Add to .gitignore": "添加到 .gitignore",
   "Stage All": "全部暂存",
-  "Refusing to add unrecognized folder to .gitignore: {}": "拒绝将无法识别的文件夹添加到 .gitignore：{}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "拒绝将无法识别的文件夹添加到 .gitignore：{}",
+  "Change Base Ref": "更改基础引用",
+  "Use Primary": "跟随主分支",
+  "Pick a base branch below": "选择下面的一个基础分支",
+  "no branch is checked out": "未检出任何分支"
 }

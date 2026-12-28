@@ -5595,5 +5595,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "Bu repository çok fazla etkin değişikliğe sahip. \"{}\" .gitignore'a eklensin mi?",
   "Add to .gitignore": ".gitignore'a ekle",
   "Stage All": "Tümünü Stage Et",
-  "Refusing to add unrecognized folder to .gitignore: {}": "Tanınmayan klasör .gitignore dosyasına eklenmez: {}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "Tanınmayan klasör .gitignore dosyasına eklenmez: {}",
+  "Change Base Ref": "Base Ref'i Değiştir",
+  "Use Primary": "Birincili Kullan",
+  "Pick a base branch below": "Aşağıdan bir temel branch seçin",
+  "no branch is checked out": "hiçbir dal seçili değil"
 }

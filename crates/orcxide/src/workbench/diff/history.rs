@@ -33,6 +33,8 @@ pub(in crate::workbench) struct Log {
     elsewhere: bool,
     /// What the menu of a commit last has to say.
     pub(super) said: Option<SharedString>,
+    /// Set while a base is chosen, in place of the commits.
+    pub(super) bases: Option<super::base::Bases>,
 }
 
 impl Log {
@@ -94,6 +96,7 @@ impl Workbench {
 
     pub(in crate::workbench) fn toggle_history(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.diff.log.open = !self.diff.log.open;
+        self.diff.log.bases = None;
         self.diff.log.said = None;
         if self.diff.log.open {
             self.read_changes(window, cx);
@@ -298,7 +301,12 @@ impl Workbench {
                 .border_color(cx.theme().border)
                 .rounded_md()
                 .children(fixed)
-                .children(self.commit_rows(cx))
+                .children(self.change_base_row(cx))
+                .children(
+                    log.bases
+                        .as_ref()
+                        .map_or_else(|| self.commit_rows(cx), |bases| self.base_rows(bases, cx)),
+                )
         });
         div()
             .flex()

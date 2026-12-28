@@ -5568,5 +5568,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "このリポジトリにはアクティブな変更が多すぎます。「{}」を .gitignore に追加しますか？",
   "Add to .gitignore": ".gitignore に追加",
   "Stage All": "すべてステージ",
-  "Refusing to add unrecognized folder to .gitignore: {}": "認識できないフォルダは .gitignore に追加しない: {}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "認識できないフォルダは .gitignore に追加しない: {}",
+  "Change Base Ref": "ベース参照の変更",
+  "Use Primary": "プライマリを使用",
+  "Pick a base branch below": "以下のベースブランチを選択",
+  "no branch is checked out": "ブランチがチェックアウトされていない"
 }

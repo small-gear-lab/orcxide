@@ -5848,5 +5848,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "В этом репозитории слишком много активных изменений. Добавить «{}» в .gitignore?",
   "Add to .gitignore": "Добавить в .gitignore",
   "Stage All": "Добавить всё в индекс",
-  "Refusing to add unrecognized folder to .gitignore: {}": "Неизвестная папка не будет добавлена в .gitignore: {}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "Неизвестная папка не будет добавлена в .gitignore: {}",
+  "Change Base Ref": "Изменить базовую ссылку",
+  "Use Primary": "Использовать основную",
+  "Pick a base branch below": "Выберите базовую ветку ниже",
+  "no branch is checked out": "ни одна ветка не выбрана"
 }

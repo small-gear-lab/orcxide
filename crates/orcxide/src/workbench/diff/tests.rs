@@ -673,3 +673,28 @@ fn too_many_changes_are_cut_off_and_the_folder_is_offered_to_be_ignored(cx: &mut
     assert_eq!(ignored, "node_modules/\n");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_base_that_is_compared_with_is_chosen_for_the_workspace(cx: &mut TestAppContext) {
+    let root = scratch("base");
+    repository(&root);
+    git(&root, &["branch", "older"]);
+    std::fs::write(root.join("b"), "two\n").expect("write");
+    git(&root, &["add", "b"]);
+    git(&root, &["commit", "-qm", "two"]);
+    git(&root, &["checkout", "-q", "-b", "topic"]);
+    let (view, cx) = window(&root, cx);
+    click_on("change-scope", cx);
+    click_on("change-base", cx);
+    click_on("base-older", cx);
+    assert_eq!(
+        git(&root, &["config", "branch.topic.orcxidecomparebase"]),
+        "older"
+    );
+    click_on("change-scope", cx);
+    click_on("change-base", cx);
+    click_on("use-primary-base", cx);
+    view.read_with(cx, |this, _| assert!(this.diff.log.said.is_none()));
+    assert_eq!(orcxide_core::chosen_base(&root), None);
+    let _ = std::fs::remove_dir_all(&root);
+}

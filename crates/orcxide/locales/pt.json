@@ -5669,5 +5669,9 @@
   "This repository has too many active changes. Add “{}” to .gitignore?": "Este repositório tem muitas alterações ativas. Adicionar \"{}\" ao .gitignore?",
   "Add to .gitignore": "Adicionar ao .gitignore",
   "Stage All": "Colocar Tudo em Stage",
-  "Refusing to add unrecognized folder to .gitignore: {}": "Recusado adicionar pasta não reconhecida ao .gitignore: {}"
+  "Refusing to add unrecognized folder to .gitignore: {}": "Recusado adicionar pasta não reconhecida ao .gitignore: {}",
+  "Change Base Ref": "Alterar Ref Base",
+  "Use Primary": "Usar Principal",
+  "Pick a base branch below": "Escolha uma branch base abaixo",
+  "no branch is checked out": "nenhuma branch está em checkout"
 }
