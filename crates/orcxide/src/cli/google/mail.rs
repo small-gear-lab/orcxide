@@ -163,7 +163,7 @@ pub const SPECS: &[Spec] = &[
 ];
 
 /// `Tue 3 Nov 2026 14:05`, in the time of this computer.
-fn when(at: i64) -> String {
+pub(super) fn when(at: i64) -> String {
     let at = zone::at(at, &TimeZone::system());
     at.strftime("%a %-d %b %Y %H:%M").to_string()
 }
@@ -173,7 +173,7 @@ fn here() -> String {
     zone.iana_name().unwrap_or("local time").to_owned()
 }
 
-fn size(bytes: u64) -> String {
+pub(super) fn size(bytes: u64) -> String {
     if bytes < 1024 {
         format!("{bytes} B")
     } else if bytes < 1 << 20 {

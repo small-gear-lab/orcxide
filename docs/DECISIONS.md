@@ -4300,7 +4300,13 @@ and its entry stays in the keyring.
   Trash are not moved to, a download never writes over a file, and a change of a meeting asks Google to refuse it when
   the meeting changed meanwhile. As elsewhere in orcxide, `gmail trash-draft` and `calendar delete` also need
   `--force`.
-- **Not built:** the "asked by … via …" line that Orca adds to what a bot writes for someone other than its owner
+- `drive …`, `docs …` and `sheets …` are Orca's too, with its limits and, as in Orca, no confirmation for `drive share`
+  or `sheets write`: nothing here deletes a file, a share names each address (all are checked before the first), an
+  edit of a doc must find its exact text and is refused when the doc changed meanwhile, formulas are typed as text
+  unless asked for, and an upsert refuses an ambiguous key before it writes. A PDF of Drive is read with `pdftotext`
+  of poppler-utils. Markdown for `docs append` is read by the CommonMark parser that the program has, so rare edges
+  differ from Orca's own reader. A file's text is fetched again for each page; Orca keeps it for a few minutes.
+- **Not built:** the "asked by … via …" line that Orca adds to what a bot writes, or shares, for someone other than its owner
   (orcxide does not know who asked in a turn), and the rare named references of HTML in link addresses, which stay as
   written.
 - Verified with a stand-in of Google and of the keyring only; no real account has been signed in to.

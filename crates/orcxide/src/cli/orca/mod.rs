@@ -90,6 +90,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::google::SPECS,
     crate::cli::google::GMAIL_SPECS,
     crate::cli::google::CALENDAR_SPECS,
+    crate::cli::google::FILE_SPECS,
     crate::cli::host::SPECS,
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,

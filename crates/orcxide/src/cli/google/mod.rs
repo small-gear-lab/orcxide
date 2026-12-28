@@ -29,9 +29,11 @@ use crate::google::store::{Access, Account, key};
 use crate::google::{Host, not_allowed, off_for, readiness::State, who_can_ask_warning};
 
 mod calendar;
+mod files;
 mod mail;
 
 pub use calendar::SPECS as CALENDAR_SPECS;
+pub use files::SPECS as FILE_SPECS;
 pub use mail::SPECS as GMAIL_SPECS;
 
 /// Who runs a command.

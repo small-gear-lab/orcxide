@@ -11,11 +11,15 @@ pub mod api;
 pub mod calendar;
 pub mod client_file;
 pub mod contacts;
+pub mod docs;
 pub mod draft;
+pub mod drive;
 mod html;
 pub mod mail;
+mod markdown;
 pub mod readiness;
 pub mod scopes;
+pub mod sheets;
 pub mod signin;
 pub mod store;
 pub mod text;
@@ -44,7 +48,6 @@ pub struct Ends {
     pub gmail_upload: String,
     pub calendar: String,
     pub drive: String,
-    #[expect(dead_code, reason = "the commands of files call it")]
     pub upload: String,
     pub docs: String,
     pub sheets: String,

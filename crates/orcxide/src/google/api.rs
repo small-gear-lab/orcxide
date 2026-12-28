@@ -256,7 +256,7 @@ impl<'a> Api<'a> {
         method: &'static str,
         url: &str,
         body: &Body,
-        version: Option<&str>,
+        extra: &[(String, String)],
         most: u64,
     ) -> Result<Answer, String> {
         let (content, bytes) = match body {
@@ -271,9 +271,7 @@ impl<'a> Api<'a> {
         loop {
             let (_, token) = self.host.fresh(&self.email, refused)?;
             let mut headers = vec![("Authorization".to_owned(), format!("Bearer {token}"))];
-            if let Some(version) = version {
-                headers.push(("If-Match".to_owned(), version.to_owned()));
-            }
+            headers.extend_from_slice(extra);
             if let Some(content) = &content {
                 headers.push(("Content-Type".to_owned(), content.clone()));
             }
@@ -326,10 +324,10 @@ impl<'a> Api<'a> {
         method: &'static str,
         url: &str,
         body: &Body,
-        version: Option<&str>,
+        extra: &[(String, String)],
         read_only: bool,
     ) -> Result<Option<Value>, String> {
-        let answer = self.call(method, url, body, version, JSON_BYTES)?;
+        let answer = self.call(method, url, body, extra, JSON_BYTES)?;
         if answer.status == 404 && method == "GET" {
             return Ok(None);
         }
@@ -350,7 +348,17 @@ impl<'a> Api<'a> {
 
     /// What is at `url`; `None` when Google says that there is no such thing.
     pub fn find(&self, service: Service, url: &str) -> Result<Option<Value>, String> {
-        self.json(service, "GET", url, &Body::None, None, true)
+        self.find_with(service, url, &[])
+    }
+
+    /// [`Self::find`] with headers of its own, as the resource key of a link.
+    pub fn find_with(
+        &self,
+        service: Service,
+        url: &str,
+        headers: &[(String, String)],
+    ) -> Result<Option<Value>, String> {
+        self.json(service, "GET", url, &Body::None, headers, true)
     }
 
     pub fn get(&self, service: Service, url: &str) -> Result<Value, String> {
@@ -360,7 +368,7 @@ impl<'a> Api<'a> {
 
     /// A POST that only reads.
     pub fn lookup(&self, service: Service, url: &str, body: Value) -> Result<Value, String> {
-        let found = self.json(service, "POST", url, &Body::Json(body), None, true)?;
+        let found = self.json(service, "POST", url, &Body::Json(body), &[], true)?;
         Ok(found.unwrap_or_default())
     }
 
@@ -373,13 +381,25 @@ impl<'a> Api<'a> {
         body: &Body,
         version: Option<&str>,
     ) -> Result<Value, String> {
-        let done = self.json(service, method, url, body, version, false)?;
+        let version = version.map(|version| ("If-Match".to_owned(), version.to_owned()));
+        let done = self.json(service, method, url, body, version.as_slice(), false)?;
         Ok(done.unwrap_or_default())
     }
 
     /// The bytes of a file of at most `most`.
     pub fn bytes(&self, service: Service, url: &str, most: u64) -> Result<Vec<u8>, String> {
-        let answer = self.call("GET", url, &Body::None, None, most)?;
+        self.bytes_with(service, url, most, &[])
+    }
+
+    /// [`Self::bytes`] with headers of its own.
+    pub fn bytes_with(
+        &self,
+        service: Service,
+        url: &str,
+        most: u64,
+        headers: &[(String, String)],
+    ) -> Result<Vec<u8>, String> {
+        let answer = self.call("GET", url, &Body::None, headers, most)?;
         if !(200..300).contains(&answer.status) {
             return Err(self.failure(service, &answer));
         }

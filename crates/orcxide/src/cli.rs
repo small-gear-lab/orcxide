@@ -55,11 +55,14 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 41] = [
+pub const COMMANDS: [&str; 44] = [
     "google",
     "gmail",
     "calendar",
     "contacts",
+    "drive",
+    "docs",
+    "sheets",
     "agent-context",
     "jira",
     "linear",
@@ -138,6 +141,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 
   orcxide google status|client|connect|disconnect|default|bot
                                    the Google accounts of this computer, as Orca has them; `orcxide help google`
+  orcxide gmail|calendar|contacts|drive|docs|sheets
+                                   mail, events, people and files as a connected account; `orcxide help gmail`
   orcxide terminal list|show|read|send|wait|create|close
                                                as Orca has them; `orcxide help terminal`
   orcxide terminal create [--cwd DIR] [-- PROGRAM ARGS...]
