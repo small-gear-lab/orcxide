@@ -1915,3 +1915,42 @@ fn the_next_message_is_suggested_and_taken_with_tab(cx: &mut TestAppContext) {
     });
     assert!(!screen.contains("run the tests"));
 }
+
+/// A turn that opened a pull request.
+const OPENED: &str = concat!(
+    r#"{"type":"user","message":{"content":"open it"}}"#,
+    "\n",
+    r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"p","name":"Bash","input":{"command":"gh pr create --fill"}}]}}"#,
+    "\n",
+    r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"p","content":"https://github.com/o/r/pull/3","is_error":false}]}}"#,
+    "\n",
+);
+
+#[gpui_kit::test]
+fn a_finished_ci_result_is_told_in_the_chat_until_the_lines_are_hidden(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (place, view, cx) = chat("chat-ci", OPENED, RECORDS, cx);
+    let gh = place.root.join("gh");
+    crate::stand_in::write(
+        &gh,
+        "#!/bin/sh\necho '{\"url\":\"https://github.com/o/r/pull/3\",\"headRefOid\":\"8d5f74b0aa\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"name\":\"t\",\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\",\"detailsUrl\":\"u\"}]}'\n",
+    );
+    view.update(cx, |workbench, cx| {
+        workbench.gh_program = vec![gh.display().to_string()];
+        workbench.follow_ci(cx);
+    });
+    super::until(cx, "told", |cx| {
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("ci-line-0").is_some()
+    });
+    assert!(cx.debug_bounds("ci-line-1").is_none());
+    view.update(cx, |workbench, _| {
+        workbench.set_settings_files(Some(crate::workbench::SettingsFiles {
+            user: place.root.join("config.toml"),
+            managed: place.root.join("managed.toml"),
+        }));
+    });
+    click_selector("hide-ci-0", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("ci-line-0").is_none());
+}

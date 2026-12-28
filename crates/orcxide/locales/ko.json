@@ -4829,5 +4829,12 @@
   "Suggestion predictor": "제안 생성 에이전트",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "활성화된 에이전트 중 사용 가능할 때 추가 요청으로 제안을 생성할 에이전트를 선택합니다. Claude와 Codex 채팅에서는 항상 자체 제안을 사용합니다.",
   "Automatic (fastest available)": "자동(사용 가능한 가장 빠른 에이전트)",
-  "Accept suggestion": "추천 문구 사용"
+  "Accept suggestion": "추천 문구 사용",
+  "CI results": "CI 결과",
+  "Show CI results for pull requests the agent opened or pushed to.": "에이전트가 열었거나 푸시한 PR의 CI 결과를 표시합니다.",
+  "CI failing on": "CI 실패:",
+  "CI green on": "CI 통과:",
+  "at": "시점:",
+  "Don't show CI result lines": "CI 결과 줄 표시 안 함",
+  "passed": "통과"
 }

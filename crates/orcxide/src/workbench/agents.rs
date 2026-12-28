@@ -612,6 +612,7 @@ impl Workbench {
         }
         self.read_chat(window, cx);
         self.follow_suggestions(window, cx);
+        self.follow_ci(cx);
         self.mark_new_rows(window, cx);
     }
 

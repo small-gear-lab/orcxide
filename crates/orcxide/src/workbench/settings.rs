@@ -303,6 +303,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.opened_pull_requests),
     },
     Setting {
+        key: "chat.ci_results",
+        section: Section::Chat,
+        title: "CI results",
+        said: "Show CI results for pull requests the agent opened or pushed to.",
+        control: Control::Switch(|c| c.chat.ci_results),
+    },
+    Setting {
         key: "chat.link_previews",
         section: Section::Chat,
         title: "Link previews",

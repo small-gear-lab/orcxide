@@ -4829,5 +4829,12 @@
   "Suggestion predictor": "Agente de sugerencias",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "Elige qué agente habilitado genera sugerencias mediante una solicitud adicional cuando está disponible. Los chats de Claude y Codex siempre usan sus propias sugerencias.",
   "Automatic (fastest available)": "Automático (el más rápido disponible)",
-  "Accept suggestion": "Aceptar sugerencia"
+  "Accept suggestion": "Aceptar sugerencia",
+  "CI results": "Resultados de CI",
+  "Show CI results for pull requests the agent opened or pushed to.": "Muestra resultados de CI de los pull requests que el agente abrió o a los que hizo push.",
+  "CI failing on": "CI fallando en",
+  "CI green on": "CI correcto en",
+  "at": "en",
+  "Don't show CI result lines": "No mostrar líneas de resultado de CI",
+  "passed": "superado"
 }

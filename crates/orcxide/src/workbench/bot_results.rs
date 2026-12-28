@@ -43,7 +43,7 @@ fn when(at: i64) -> String {
 }
 
 /// Before which row of a chat what happened `at` a time stands: before the first row whose message came after it.
-fn place(starts: &[Option<i64>], at: i64) -> usize {
+pub(super) fn place(starts: &[Option<i64>], at: i64) -> usize {
     let after = starts
         .iter()
         .position(|start| start.is_some_and(|start| start > at));

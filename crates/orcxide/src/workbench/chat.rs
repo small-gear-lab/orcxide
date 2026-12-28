@@ -8,6 +8,7 @@
 pub(super) mod approval;
 mod asides;
 mod branching;
+mod ci;
 mod context_menu;
 mod find;
 mod host;
@@ -125,6 +126,8 @@ pub(super) struct Chat {
     pub(super) compacted_at: Vec<i64>,
     /// The title the agent gave its conversation.
     pub(super) named: Option<String>,
+    /// The checks of its pull requests.
+    ci: ci::Watch,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
 }
@@ -230,6 +233,7 @@ impl Workbench {
             compacted_at: Vec::new(),
             named: None,
             predicted: predict::Turn::Unseen,
+            ci: ci::Watch::default(),
         });
     }
 
@@ -663,7 +667,9 @@ impl Workbench {
         let pulls = pulls.then(|| self.link_asking(chat));
         let mut rows = Self::chat_rows(chat, previews.as_ref(), pulls.as_ref(), found, new, cx);
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
-        let notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
+        let mut notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
+        notes.extend(self.ci_notes(chat, cx));
+        notes.sort_by_key(|(place, _)| *place);
         for (added, (place, note)) in notes.into_iter().enumerate() {
             rows.insert(place + added, note);
         }

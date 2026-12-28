@@ -4828,5 +4828,12 @@
   "Suggestion predictor": "提案を生成する Agent",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "有効な Agent の中から、利用可能なときに追加リクエストで提案を生成する Agent を選択します。Claude と Codex のチャットでは常にそれぞれの提案機能を使います。",
   "Automatic (fastest available)": "自動（利用可能な中で最速）",
-  "Accept suggestion": "候補を使用"
+  "Accept suggestion": "候補を使用",
+  "CI results": "CI の結果",
+  "Show CI results for pull requests the agent opened or pushed to.": "Agent が作成またはプッシュした PR の CI 結果を表示します。",
+  "CI failing on": "CI 失敗:",
+  "CI green on": "CI 成功:",
+  "at": "コミット",
+  "Don't show CI result lines": "CI 結果の行を表示しない",
+  "passed": "成功"
 }

@@ -4829,5 +4829,12 @@
   "Suggestion predictor": "產生建議的代理程式",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "選擇一個已啟用的代理程式，在可用時透過額外請求產生建議。Claude 和 Codex 聊天一律使用各自的原生建議。",
   "Automatic (fastest available)": "自動（選擇可用的最快代理程式）",
-  "Accept suggestion": "採用建議"
+  "Accept suggestion": "採用建議",
+  "CI results": "CI 結果",
+  "Show CI results for pull requests the agent opened or pushed to.": "顯示代理程式開啟或推送過提交之 PR 的 CI 結果。",
+  "CI failing on": "CI 失敗於",
+  "CI green on": "CI 通過於",
+  "at": "提交",
+  "Don't show CI result lines": "不顯示 CI 結果行",
+  "passed": "通過"
 }

@@ -3974,6 +3974,15 @@ the protocol, so both act on that program.
   user and the end of the last reply, without the files and commands of the turn. Claude Code's own grey suggestion
   in the terminal is left as it is.
 
+## CI results in chats (#649)
+
+- "CI results" (`chat.ci_results`, on): a line stands among the messages, by its time, for each finished result of the
+  checks of a pull request the agent opened, or of that of the branch after it pushed: "CI failing on repo#3 at
+  8d5f74b" or "CI green on", with links, and a button that turns the lines off. What makes a new result is Orca's rule.
+- Differences: the checks are read with `gh` every minute while the chat is open, not in the background for closed
+  chats, and not for agents on hosts; the agent is not told of the result; lines are kept beside the status file, so
+  they go with the tab. `gh` gives no id of a run, so a rerun is told by the address of its details.
+
 ## Automations: a worktree for each run, and how a run is started (#659)
 
 As in Orca, an automation says either to work in its directory or to make a new worktree for each run

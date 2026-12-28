@@ -4829,5 +4829,12 @@
   "Suggestion predictor": "生成建议的智能体",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "选择一个已启用的智能体，在它可用时通过额外请求生成建议。Claude 和 Codex 聊天始终使用各自的原生建议。",
   "Automatic (fastest available)": "自动（选择可用的最快智能体）",
-  "Accept suggestion": "接受建议"
+  "Accept suggestion": "接受建议",
+  "CI results": "CI 结果",
+  "Show CI results for pull requests the agent opened or pushed to.": "显示智能体创建或推送过的拉取请求的 CI 结果。",
+  "CI failing on": "CI 失败于",
+  "CI green on": "CI 通过于",
+  "at": "的提交",
+  "Don't show CI result lines": "不再显示 CI 结果行",
+  "passed": "通过"
 }

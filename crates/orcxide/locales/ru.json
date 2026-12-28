@@ -4829,5 +4829,12 @@
   "Suggestion predictor": "Агент для подсказок",
   "Which enabled agent generates sidecar follow-ups when available. Claude and Codex chats always keep their native suggestions.": "Выберите, какой из включённых агентов при доступности будет создавать подсказки по дополнительному запросу. В чатах Claude и Codex всегда используются их собственные подсказки.",
   "Automatic (fastest available)": "Автоматически (самый быстрый из доступных)",
-  "Accept suggestion": "Принять предложение"
+  "Accept suggestion": "Принять предложение",
+  "CI results": "Результаты CI",
+  "Show CI results for pull requests the agent opened or pushed to.": "Показывать результаты CI для пул-реквестов, которые агент открыл или в которые отправил изменения.",
+  "CI failing on": "CI не проходит:",
+  "CI green on": "CI пройден:",
+  "at": "на коммите",
+  "Don't show CI result lines": "Не показывать строки с результатами CI",
+  "passed": "пройдено"
 }

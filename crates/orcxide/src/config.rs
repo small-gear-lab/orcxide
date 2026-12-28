@@ -777,6 +777,8 @@ pub struct ChatConfig {
     /// Also for agents other than Claude Code and Codex.
     pub prompt_suggestions_fallback: bool,
     pub suggestion_predictor: SuggestionPredictor,
+    /// Show the results of the checks of pull requests the agent opened or pushed to.
+    pub ci_results: bool,
     /// Compact a long idle chat of Claude Code before its prompt cache expires.
     pub idle_compaction: bool,
     /// Delete the chats of Claude Code and Codex that ran in a workspace with it.
@@ -808,6 +810,7 @@ impl Default for ChatConfig {
             scroll_to_latest_on_send: true,
             idle_stop: IdleStop::default(),
             auto_name: true,
+            ci_results: true,
             prompt_suggestions: true,
             prompt_suggestions_fallback: false,
             suggestion_predictor: SuggestionPredictor::Auto,
