@@ -6,6 +6,8 @@
 //! `src/shared/browser/annotations/browser-annotation-output.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod markup;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -14,8 +16,15 @@ use serde::Deserialize;
 
 use crate::github::item::clean;
 
-/// The script of the page that describes the element at a point, as a function of `x` and `y`.
+/// The script of the page that describes the element at a point, as a function of `x`, `y` and the steps from there
+/// to a parent (`u`), a child (`d`) or a sibling (`l`, `r`).
 pub const GRAB: &str = include_str!("design/grab.js");
+
+/// The script that draws the outlines and numbers over the page.
+pub const LAYER: &str = include_str!("design/layer.js");
+
+/// As many elements as one selection holds, as in Orca.
+pub const SELECTED: usize = 32;
 
 /// A picture of an element larger than this is left out.
 pub const PICTURE_BYTES: usize = 2 * 1024 * 1024;
@@ -145,8 +154,45 @@ impl Picked {
         }
     }
 
+    /// Which element it is, whatever it looks like: of its page, of its frame, by its selector.
+    pub fn key(&self) -> (&str, &str, &str) {
+        let frames = self.target.full_path.rsplit_once(" \u{2192} ");
+        let frames = frames.map_or("", |(frames, _)| frames);
+        (&self.page.sanitized_url, frames, &self.target.selector)
+    }
+
+    /// What the outline over the element says.
+    pub fn outline_label(&self) -> String {
+        let target = &self.target;
+        let mut parts = vec![target.tag_name.clone()];
+        let role = target.accessibility.role.as_deref();
+        if let Some(role) = role.filter(|role| *role != target.tag_name) {
+            parts.push(format!("role={role}"));
+        }
+        if !target.text_snippet.is_empty() {
+            parts.push(format!("\"{}\"", compact(&target.text_snippet, 40)));
+        }
+        let area = target.rect_viewport;
+        parts.push(format!("{}x{}", area.width.round(), area.height.round()));
+        parts.join("  ")
+    }
+
+    /// What the chip of a chosen element says, after its tag.
+    pub fn chip_label(&self) -> String {
+        let target = &self.target;
+        let name = target.accessibility.accessible_name.as_deref();
+        let name = name.filter(|name| !name.is_empty()).unwrap_or_else(|| {
+            if target.text_snippet.is_empty() {
+                &target.selector
+            } else {
+                &target.text_snippet
+            }
+        });
+        compact(name, 32)
+    }
+
     /// The style named `name`, when it says something.
-    fn style(&self, name: &str, absent: &str) -> Option<&str> {
+    pub(crate) fn style(&self, name: &str, absent: &str) -> Option<&str> {
         let value = self.target.computed_styles.get(name)?.as_str();
         (!value.is_empty() && value != absent).then_some(value)
     }
@@ -240,10 +286,89 @@ impl Intent {
     }
 }
 
+/// Text on one line, no longer than `most`.
+fn compact(text: &str, most: usize) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let text = words.join(" ");
+    if text.chars().count() <= most {
+        return text;
+    }
+    let cut: String = text.chars().take(most - 3).collect();
+    format!("{cut}...")
+}
+
+/// One or several elements, as Orca copies them.
+pub fn contents_of(picked: &[Picked]) -> String {
+    let first = match picked {
+        [] => return String::new(),
+        [one] => return one.contents(),
+        [first, ..] => first,
+    };
+    let url = &first.page.sanitized_url;
+    let mut out = format!(
+        "Attached browser context ({} elements) from {url}\n\n",
+        picked.len()
+    );
+    for (at, one) in picked.iter().enumerate() {
+        let target = &one.target;
+        let name = target.accessibility.accessible_name.as_deref();
+        let name = name.filter(|name| !name.is_empty()).or_else(|| {
+            let text = target.text_snippet.as_str();
+            (!text.is_empty()).then_some(text)
+        });
+        let name = name.map_or_else(String::new, |name| format!(" \"{}\"", compact(name, 60)));
+        let _ = writeln!(out, "[{}] <{}>{name}", at + 1, target.tag_name);
+        if one.page.sanitized_url != *url {
+            let _ = writeln!(out, "- URL: {}", one.page.sanitized_url);
+        }
+        if let Some(role) = &target.accessibility.role {
+            let _ = writeln!(out, "- Role: {role}");
+        }
+        let _ = writeln!(out, "- Selector: {}", target.selector);
+        if let Some(source) = &target.source_file {
+            let _ = writeln!(out, "- Source: {source}");
+        }
+        if let Some(react) = &target.react_components {
+            let _ = writeln!(out, "- React: {react}");
+        }
+        let area = target.rect_viewport;
+        let (width, height) = (area.width.round(), area.height.round());
+        let _ = writeln!(out, "- Dimensions: {width}x{height}");
+        if !target.text_snippet.is_empty() {
+            let text = compact(&target.text_snippet, 160);
+            let _ = writeln!(out, "- Text: \"{text}\"");
+        }
+        let styles: Vec<String> = [
+            ("display", "display", "inline"),
+            ("position", "position", "static"),
+            ("font-size", "fontSize", ""),
+            ("color", "color", ""),
+            ("background", "backgroundColor", "rgba(0, 0, 0, 0)"),
+        ]
+        .into_iter()
+        .filter_map(|(shown, name, absent)| Some(format!("{shown}: {}", one.style(name, absent)?)))
+        .collect();
+        if !styles.is_empty() {
+            let _ = writeln!(out, "- Styles: {}", styles.join("; "));
+        }
+        if !target.html_snippet.is_empty() {
+            let _ = writeln!(out, "- HTML: {}", compact(&target.html_snippet, 400));
+        }
+        if !one.ancestor_path.is_empty() {
+            let _ = writeln!(out, "- Ancestor path: {}", one.ancestor_path.join(" > "));
+        }
+        out.push('\n');
+    }
+    out.truncate(out.trim_end().len());
+    out
+}
+
 /// What the user says about an element.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Note {
     pub picked: Picked,
+    /// Those selected with it, which the comment is about too.
+    pub more: Vec<Picked>,
     pub comment: String,
     pub intent: Intent,
     /// Pictures the agent is to open.
@@ -349,8 +474,9 @@ fn details(picked: &Picked, out: &mut Vec<String>) {
     }
 }
 
-fn note(at: usize, note: &Note, with_details: bool, out: &mut Vec<String>) {
-    let target = &note.picked.target;
+/// What the heading of an annotation calls an element.
+fn element_label(picked: &Picked) -> String {
+    let target = &picked.target;
     let name = target.accessibility.accessible_name.as_deref();
     let label = match name.filter(|name| !name.is_empty()) {
         Some(name) => format!("{} \"{}\"", target.tag_name, inline(name)),
@@ -361,9 +487,12 @@ fn note(at: usize, note: &Note, with_details: bool, out: &mut Vec<String>) {
         }
     };
     let react = target.react_components.as_deref();
-    let label = react.map_or_else(|| label.clone(), |r| format!("{} {label}", inline(r)));
-    out.push(format!("### {}. {label}", at + 1));
-    out.push(format!("**Intent:** {}", note.intent.word()));
+    react.map_or_else(|| label.clone(), |r| format!("{} {label}", inline(r)))
+}
+
+/// The one element of an annotation.
+fn element(picked: &Picked, with_details: bool, out: &mut Vec<String>) {
+    let target = &picked.target;
     out.push(format!("**Selector:** {}", code(&target.selector)));
     if let Some(source) = &target.source_file {
         out.push(format!("**Source:** {}", inline(source)));
@@ -374,7 +503,43 @@ fn note(at: usize, note: &Note, with_details: bool, out: &mut Vec<String>) {
         out.push(format!("**Text:** \"{}\"", inline(&target.text_snippet)));
     }
     if with_details {
-        details(&note.picked, out);
+        details(picked, out);
+    }
+}
+
+fn note(at: usize, note: &Note, with_details: bool, out: &mut Vec<String>) {
+    let intent = format!("**Intent:** {}", note.intent.word());
+    if note.more.is_empty() {
+        out.push(format!("### {}. {}", at + 1, element_label(&note.picked)));
+        out.push(intent);
+        element(&note.picked, with_details, out);
+    } else {
+        let count = note.more.len() + 1;
+        out.push(format!("### {}. {count} selected elements", at + 1));
+        out.push(intent);
+        out.push("**Elements:**".to_owned());
+        let all = std::iter::once(&note.picked).chain(&note.more);
+        for (item, picked) in all.enumerate() {
+            let target = &picked.target;
+            let mut said = vec![format!("Selector: {}", code(&target.selector))];
+            if let Some(source) = &target.source_file {
+                said.push(format!("Source: {}", inline(source)));
+            }
+            if let Some(selected) = &target.selected_text {
+                said.push(format!("Selected text: \"{}\"", inline(selected)));
+            } else if !target.text_snippet.is_empty() {
+                said.push(format!("Text: \"{}\"", inline(&target.text_snippet)));
+            }
+            let label = element_label(picked);
+            out.push(format!(
+                "- **[{}]** {label} — {}",
+                item + 1,
+                said.join(" | ")
+            ));
+            if with_details {
+                details(picked, out);
+            }
+        }
     }
     out.push(format!("**Feedback:** {}", inline(&note.comment)));
     if !note.images.is_empty() {
@@ -465,10 +630,21 @@ pub mod tests {
         assert_eq!(Picked::read("null"), None);
     }
 
+    fn second_of(json: &str) -> Note {
+        Note {
+            picked: Picked::read(json).expect("read"),
+            more: Vec::new(),
+            comment: "Both".to_owned(),
+            intent: Intent::Change,
+            images: Vec::new(),
+        }
+    }
+
     #[test]
     fn annotations_are_said_as_orca_says_them() {
         let mut first = Note {
             picked: Picked::read(BUTTON).expect("read"),
+            more: Vec::new(),
             comment: "Make it\nred".to_owned(),
             intent: Intent::Change,
             images: vec![PathBuf::from("/x/a.png")],
@@ -497,5 +673,27 @@ pub mod tests {
         assert!(both.contains("## Design Feedback: /b\n\n**URL:** `http://localhost/b`"));
         assert!(both.contains("### 2. button \"Go\"\n**Intent:** question"));
         assert_eq!(feedback(&[], false, "t"), "");
+
+        let mut other = Picked::read(BUTTON).expect("read");
+        other.target.selector = "a.stop".to_owned();
+        let together = Note {
+            more: vec![other.clone()],
+            ..second_of(BUTTON)
+        };
+        let said = feedback(std::slice::from_ref(&together), false, "t");
+        assert!(
+            said.contains("### 1. 2 selected elements\n**Intent:** change\n**Elements:**"),
+            "{said}"
+        );
+        assert!(
+            said.contains("- **[2]** button \"Go\" — Selector: `a.stop` | Text: \"Go[201~\""),
+            "{said}"
+        );
+        let copied = contents_of(&[together.picked, other]);
+        assert!(
+            copied.starts_with("Attached browser context (2 elements) from http://localhost/a"),
+            "{copied}"
+        );
+        assert!(copied.contains("[2] <button> \"Go\""), "{copied}");
     }
 }

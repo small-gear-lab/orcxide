@@ -489,6 +489,11 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // A heading of what an agent is told, and the fonts that are looked for.
+        "### ",
+        "Noto Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
         // Why the stream of a page ends, which nothing shows.
         "the page ended",
         "the page was left",

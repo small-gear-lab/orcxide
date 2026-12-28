@@ -25,11 +25,13 @@ mod downloads;
 mod find;
 pub(super) mod history;
 mod live;
+mod markup;
 mod memory;
 mod menu;
 mod passwords;
 mod route;
 mod scrollbars;
+mod select;
 mod slots;
 
 use find::Find;
@@ -47,7 +49,7 @@ use crate::browser::tabs::Tabs;
 use crate::browser::view::{self, View};
 use crate::browser::viewport::{self, Preset};
 use crate::browser::zoom::{self, Step};
-use crate::browser::{BrowserTab, Key, Place, Session, session};
+use crate::browser::{BrowserTab, Key, Outline, Place, Session, session};
 use crate::config::Config;
 use crate::config::LinkPlacement;
 use crate::design::Picked;
@@ -229,6 +231,8 @@ pub(super) struct Browser {
     /// The element that was picked, while nothing has been done with it.
     pub(super) grabbed: Option<Grabbed>,
     pub(super) annotations: Annotations,
+    pub(super) selecting: select::Selecting,
+    pub(super) marking: markup::Marking,
     busy: bool,
     pub(super) said: Option<SharedString>,
     /// Where the page is on the screen, as drawn last: the picture is at its top left.
@@ -448,7 +452,14 @@ enum Ask {
     /// Put a text into the page at once.
     Insert(String),
     Enter(String),
-    Pick(f32, f32),
+    /// The element at a point, or so many steps from it.
+    Pick(f32, f32, String, select::Picking),
+    /// The same, only to say which it is.
+    Hover(f32, f32, String),
+    /// Draw over the page what is pointed at and chosen.
+    Layer(Vec<Outline>),
+    /// Take a picture of the page to draw on.
+    Freeze,
     /// Look for a text and go some occurrences on.
     Find(String, i32),
     Zoom(Step),
@@ -471,6 +482,9 @@ fn queue(waiting: &mut VecDeque<Ask>, what: Ask) {
             *at = newer;
             *by = (by.0 + more.0, by.1 + more.1);
         }
+        // Of where the pointer went and of what to draw, only the last counts.
+        (Some(last @ Ask::Hover(..)), what @ Ask::Hover(..))
+        | (Some(last @ Ask::Layer(_)), what @ Ask::Layer(_)) => *last = what,
         (_, what) => waiting.push_back(what),
     }
 }
@@ -485,6 +499,14 @@ fn in_order(known: &[BrowserTab], mut listed: Vec<BrowserTab>) -> Vec<BrowserTab
 }
 
 impl Browser {
+    /// What was said goes with what is asked next; what only follows the pointer takes nothing away.
+    fn forget_said(&mut self) {
+        let quiet = |ask: &Ask| matches!(ask, Ask::Hover(..) | Ask::Layer(_));
+        if !self.waiting.iter().all(quiet) {
+            self.said = None;
+        }
+    }
+
     pub(super) const fn is_made(&self) -> bool {
         self.fields.is_some()
     }
@@ -505,7 +527,9 @@ fn tab_title(tab: &BrowserTab) -> String {
 
 /// What the page is after something was asked of it.
 struct Shown {
-    picked: Option<(Picked, Option<Vec<u8>>)>,
+    picked: Option<(Picked, Option<Vec<u8>>, select::Picking)>,
+    hovered: Option<Picked>,
+    frozen: Option<Result<Vec<u8>, String>>,
     /// None where the frames of the tab show it.
     picture: Option<PathBuf>,
     /// The directory of the browser.
@@ -701,7 +725,9 @@ struct At<'a> {
 /// What comes back besides the picture.
 #[derive(Default)]
 struct Came {
-    picked: Option<(Picked, Option<Vec<u8>>)>,
+    picked: Option<(Picked, Option<Vec<u8>>, select::Picking)>,
+    hovered: Option<Picked>,
+    frozen: Option<Result<Vec<u8>, String>>,
     /// What was cut is gone from the page: it comes back also when something after it fails.
     copied: Option<String>,
     found: Option<(u64, u64)>,
@@ -928,11 +954,17 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
             page.insert(&text)?;
         }
         Ask::Enter(text) => page.enter(&text)?,
-        Ask::Pick(x, y) => {
-            let element = page.element_at(x, y)?;
+        Ask::Pick(x, y, steps, how) => {
+            // What is drawn over the page is not in the picture of the element.
+            page.draw_layer(&[])?;
+            let element = page.element_at(x, y, &steps)?;
             let picture = page.element_picture(&element);
-            came.picked = Some((element, picture));
+            came.picked = Some((element, picture, how));
         }
+        // A page that has no element there, or takes no drawing, is left as it is.
+        Ask::Hover(x, y, steps) => came.hovered = page.element_at(x, y, &steps).ok(),
+        Ask::Layer(boxes) => drop(page.draw_layer(&boxes)),
+        Ask::Freeze => came.frozen = Some(page.picture()),
         Ask::Context(what) => context::carry_out(page, what, at, came)?,
         Ask::Find(sought, by) => came.found = Some(page.find(&sought, by)?),
         Ask::Zoom(step) => {
@@ -1063,6 +1095,8 @@ fn ask(
     };
     Ok(Shown {
         picked: came.picked.take(),
+        hovered: came.hovered.take(),
+        frozen: came.frozen.take(),
         found: came.found,
         menu: came.menu.take(),
         image: came.image.take(),
@@ -1572,6 +1606,11 @@ impl Workbench {
             self.keep_front(&spot.key, &self.browser.at.profile);
         }
         self.browser.gate = None;
+        // A page that is loaded again has nothing of what was drawn over it.
+        if matches!(what, Ask::Reload | Ask::HardReload) {
+            self.leave_selection();
+            self.browser.selecting.drawn.clear();
+        }
         // What the person asks of the page takes it back from an agent.
         if !matches!(what, Ask::Turn | Ask::Restore(_) | Ask::Reload) {
             self.browser.imports.touched = std::time::SystemTime::now();
@@ -1691,7 +1730,7 @@ impl Workbench {
             self.browser.waiting.push_front(Ask::Restore(here.pages));
         }
         self.browser.busy = true;
-        self.browser.said = None;
+        self.browser.forget_said();
         cx.notify();
         let size = self.page_size();
         let asked: Vec<Ask> = self.browser.waiting.drain(..).collect();
@@ -1831,12 +1870,30 @@ impl Workbench {
             self.copy_page_image(image, cx);
         }
         self.replace_switched(window, cx);
-        if let Some((element, picture)) = shown.picked {
-            if self.browser.annotations.on {
+        if self.picks()
+            && let Some(element) = shown.hovered
+        {
+            self.browser.selecting.hovered = Some(element);
+        }
+        if let Some((element, picture, how)) = shown.picked {
+            // The pick took the drawing away.
+            self.browser.selecting.drawn.clear();
+            if how == select::Picking::Together {
+                let said = self.browser.selecting.toggle(element);
+                self.browser.said = Some(said.into());
+            } else if self.browser.annotations.on {
                 self.open_card(element, None, window, cx);
             } else {
                 self.browser.grabbed = Some(Grabbed::new(element, picture));
             }
+        }
+        self.redraw_layer(window, cx);
+        match shown.frozen {
+            Some(Ok(picture)) => self.draw_on(picture, cx),
+            Some(Err(_)) => {
+                self.browser.said = Some(tr("Could not capture the page to draw on.").into());
+            }
+            None => {}
         }
     }
 
@@ -1850,6 +1907,11 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let moved = other || place.url != self.browser.place.url;
+        // Another document has none of what was drawn or chosen.
+        if moved {
+            self.leave_selection();
+            self.browser.selecting.drawn.clear();
+        }
         // A search ends where its page is left.
         if moved && !self.browser.place.url.is_empty() {
             self.close_find(window, cx);
@@ -1979,6 +2041,8 @@ impl Workbench {
                             .map(|grabbed| Self::grab_menu(grabbed, cx)),
                     )
                     .children(self.annotations_over_page(cx))
+                    .children(self.picked_bar(cx))
+                    .children(self.markup_bar(cx))
                     .children(self.find_bar(cx))
                     .children(self.suggestion_list(cx))
                     .children(self.history_view(cx))
@@ -2120,6 +2184,16 @@ impl Workbench {
             return;
         }
         let held = stroke.modifiers;
+        if let Some(taken) = self.key_in_markup(stroke, window, cx) {
+            if taken {
+                cx.stop_propagation();
+            }
+            return;
+        }
+        if self.key_in_picking(stroke, window, cx) {
+            self.redraw_layer(window, cx);
+            return cx.stop_propagation();
+        }
         // Escape closes the menu, and is not the page's then.
         if stroke.key == "escape" && self.close_page_menu(cx) {
             return cx.stop_propagation();
@@ -2140,6 +2214,7 @@ impl Workbench {
                 "escape" => self.drop_grab(cx),
                 _ => return,
             }
+            self.redraw_layer(window, cx);
             return cx.stop_propagation();
         }
         let what = match stroke.key.as_str() {
@@ -2182,6 +2257,18 @@ impl Workbench {
         )
     }
 
+    fn moved_over_page(
+        &mut self,
+        event: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.pressed_button.is_none() && self.picks() {
+            let point = self.on_page(event.position);
+            self.point_at(point, window, cx);
+        }
+    }
+
     fn browser_page(
         &self,
         focus: &FocusHandle,
@@ -2220,6 +2307,7 @@ impl Workbench {
                 this.key_on_page(&tab(true), window, cx);
             }))
             .children(page)
+            .children(self.markup_over_page(cx))
             .children(self.page_menu(cx))
             .on_mouse_down(
                 MouseButton::Right,
@@ -2255,9 +2343,12 @@ impl Workbench {
                     return;
                 };
                 let from = this.on_page(mouse.down.position);
-                let what = if this.browser.picking || this.browser.annotations.on {
-                    Ask::Pick(x, y)
-                } else if f32::from((mouse.down.position.x - event.position().x).abs()) > 4.
+                if this.picks() {
+                    let held = mouse.down.modifiers;
+                    let together = held.shift || held.control || held.platform;
+                    return this.pick_at((x, y), together, window, cx);
+                }
+                let what = if f32::from((mouse.down.position.x - event.position().x).abs()) > 4.
                     || f32::from((mouse.down.position.y - event.position().y).abs()) > 4.
                 {
                     Ask::Drag(from, (x, y))
@@ -2266,6 +2357,7 @@ impl Workbench {
                 };
                 this.browse(what, window, cx);
             }))
+            .on_mouse_move(cx.listener(Self::moved_over_page))
             .on_scroll(cx.listener(move |this, event: &ScrollEvent, window, cx| {
                 cx.stop_propagation();
                 if this.browser.picture.is_none() {
@@ -2287,11 +2379,24 @@ impl Workbench {
     }
 
     /// The buttons and the address over the page.
-    fn toggle_picking(&mut self, cx: &mut Context<Self>) {
+    fn toggle_picking(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.discard_markup(window, cx);
         self.browser.picking = !self.browser.picking;
+        // The arrows and Enter go from element to element as soon as the picker is on.
+        self.focus_page(window, cx);
         self.browser.annotations.on = false;
         self.browser.annotations.card = None;
         self.drop_grab(cx);
+        self.leave_selection();
+        self.redraw_layer(window, cx);
+    }
+
+    /// Nothing chosen or pointed at outlives the picker.
+    pub(in crate::workbench) fn leave_selection(&mut self) {
+        let selecting = &mut self.browser.selecting;
+        selecting.selected.clear();
+        selecting.hovered = None;
+        selecting.forget_point();
     }
 
     /// What the keys bound in the browser do.
@@ -2322,9 +2427,11 @@ impl Workbench {
             if fields.is_some_and(|fields| fields.page.is_focused(window)) {
                 return cx.propagate();
             }
-            this.toggle_picking(cx);
+            this.toggle_picking(window, cx);
         }))
-        .on_action(cx.listener(|this, _: &BrowserAnnotate, _, cx| this.toggle_annotating(cx)))
+        .on_action(
+            cx.listener(|this, _: &BrowserAnnotate, window, cx| this.toggle_annotating(window, cx)),
+        )
     }
 
     /// What says that the page is not shown the usual way; a press gives the usual way back.
@@ -2441,14 +2548,20 @@ impl Workbench {
                             tr("Annotate"),
                             self.browser.annotations.on,
                         )
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_annotating(cx))),
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.toggle_annotating(window, cx)),
+                        ),
                     )
                     .child(self.tour_anchor(TourTarget::Annotate)),
             )
             .children(self.browser_chips(cx))
             .child(
                 button("browser-pick", tr("Pick an element"), self.browser.picking)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_picking(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_picking(window, cx))),
+            )
+            .child(
+                button("browser-draw", tr("Draw on screenshot"), self.is_marking())
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_markup(window, cx))),
             )
             .child(
                 div()

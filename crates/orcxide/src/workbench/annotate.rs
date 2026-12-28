@@ -2,25 +2,32 @@
 //!
 //! The card, the notes and their wording follow Orca (<https://github.com/stablyai/orca>) at commit f1b33602821c:
 //! `src/renderer/src/components/browser-pane/annotate/delivery/pending-browser-annotation-card.tsx`,
-//! `annotate/browser-page-annotation-tray.tsx` and `annotate/browser-guest-grab-banner.tsx`.
+//! `annotate/browser-page-annotation-tray.tsx`, `annotate/grab/use-browser-page-grab-multi-selection.ts` and `annotate/browser-guest-grab-banner.tsx`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
+use orcxide_core::prompt_is_argument;
 
-use super::Workbench;
 use super::dialog::button;
+use super::{Id, Workbench};
 use crate::design::{self, COMMENT, Intent, NOTES_PER_PAGE, Note, Picked};
 use crate::i18n::{tr, trf};
+use crate::launch::Launch;
+use crate::status::Status;
 
 /// The card of an annotation that is written or changed.
 pub(super) struct Card {
     pub(super) picked: Picked,
+    /// Those chosen together with it.
+    pub(super) more: Vec<Picked>,
     pub(super) intent: Intent,
     pub(super) images: Vec<PathBuf>,
     /// The note that is changed; none for a new one.
@@ -38,6 +45,17 @@ pub(super) struct Annotations {
     details: bool,
     /// Whether clearing the notes is asked about.
     clearing: bool,
+    /// The notes of a tab on their way to an agent that was started for them.
+    sending: Option<(String, String)>,
+}
+
+/// What a note is headed with: its element, or how many it is about.
+fn called(picked: &Picked, more: &[Picked]) -> String {
+    if more.is_empty() {
+        picked.label()
+    } else {
+        trf("{} selected elements", &[&(more.len() + 1).to_string()])
+    }
 }
 
 impl Workbench {
@@ -46,11 +64,30 @@ impl Workbench {
         notes.map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn toggle_annotating(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_annotating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.discard_markup(window, cx);
         self.browser.annotations.on = !self.browser.annotations.on;
+        self.focus_page(window, cx);
         self.browser.annotations.card = None;
         self.browser.picking = false;
         self.drop_grab(cx);
+        self.leave_selection();
+        self.redraw_layer(window, cx);
+    }
+
+    /// Ask for the one comment on all the chosen elements.
+    pub(super) fn annotate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(first) = self.browser.selecting.selected.first().cloned() else {
+            return;
+        };
+        let more = self.browser.selecting.selected[1..].to_vec();
+        self.open_card(first, None, window, cx);
+        if let Some(card) = &mut self.browser.annotations.card {
+            card.more = more;
+            self.browser.selecting.selected.clear();
+            self.browser.said = None;
+        }
+        self.redraw_layer(window, cx);
     }
 
     /// Ask for the comment on an element of the page.
@@ -97,6 +134,7 @@ impl Workbench {
         comment.update(cx, |input, cx| input.focus(window, cx));
         self.browser.annotations.card = Some(Card {
             picked,
+            more: old.as_ref().map_or_else(Vec::new, |old| old.more.clone()),
             intent: old.as_ref().map_or_default(|old| old.intent),
             images: old.map_or_default(|old| old.images),
             at,
@@ -121,6 +159,7 @@ impl Workbench {
         };
         let note = Note {
             picked: card.picked,
+            more: card.more,
             comment,
             intent: card.intent,
             images: card.images,
@@ -132,12 +171,14 @@ impl Workbench {
             None => notes.push(note),
         }
         self.focus_page(window, cx);
+        self.redraw_layer(window, cx);
         cx.notify();
     }
 
     fn drop_card(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.browser.annotations.card = None;
         self.focus_page(window, cx);
+        self.redraw_layer(window, cx);
         cx.notify();
     }
 
@@ -174,21 +215,159 @@ impl Workbench {
         cx.notify();
     }
 
-    /// The notes to the agent; what it was told is no longer kept.
-    fn send_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// "Send notes to" an agent of this workspace; what it was told is no longer kept.
+    pub(super) fn send_annotations(
+        &mut self,
+        tab: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let found = self.workspace().tabs.iter().position(|t| t.id == tab);
+        let pane = found.and_then(|at| {
+            let pane = self.panes.get(&self.workspace().tabs[at].active)?;
+            let asks = pane.status == Some(Status::Waiting)
+                || pane.status_file.as_deref().and_then(Status::read) == Some(Status::Waiting);
+            Some((at, pane.view.clone(), asks))
+        });
         let text = self.notes_text();
-        if self.tell_agent(&format!("{text}\n"), window, cx) {
-            self.browser.annotations.notes.remove(&self.browser.shown);
-            self.browser.annotations.on = false;
+        if text.is_empty() {
+            return;
+        }
+        let refused = match &pane {
+            None => Some(tr("Terminal is no longer available")),
+            // Enter would answer what the agent asks.
+            Some((_, _, true)) => Some(tr("Agent needs permission")),
+            Some((_, view, false)) => {
+                (!view.read(cx).say(&self.reader(None), &format!("{text}\n")))
+                    .then(|| tr("The agent cannot be given text without sending it right now"))
+            }
+        };
+        if let Some(why) = refused {
+            self.browser.said = Some(why.into());
+            return cx.notify();
+        }
+        if let Some((at, ..)) = pane {
+            self.browser.said = Some(tr("Notes sent.").into());
+            self.forget_sent(&self.browser.shown.clone(), window, cx);
+            self.show_tab(at, window, cx);
         }
     }
 
-    pub(super) fn delete_note(&mut self, at: usize, cx: &mut Context<Self>) {
+    /// Start a new agent on the notes. They are kept until it has them.
+    fn send_annotations_to_new(
+        &mut self,
+        mut launch: Launch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.notes_text();
+        if text.is_empty() {
+            return;
+        }
+        let tab = self.browser.shown.clone();
+        let at_once = prompt_is_argument(launch.id, &text);
+        if !at_once {
+            self.browser.annotations.sending = Some((tab.clone(), text.clone()));
+        }
+        launch.prompt = Some(text);
+        self.start_agent(launch, window, cx);
+        if at_once {
+            self.forget_sent(&tab, window, cx);
+        }
+    }
+
+    /// A prompt was entered into an agent that was started for it.
+    pub(super) fn prompt_entered(&mut self, prompt: &str, window: &Window, cx: &mut Context<Self>) {
+        let sending = self
+            .browser
+            .annotations
+            .sending
+            .take_if(|(_, sent)| sent == prompt);
+        if let Some((tab, _)) = sending {
+            self.forget_sent(&tab, window, cx);
+        }
+    }
+
+    fn forget_sent(&mut self, tab: &str, window: &Window, cx: &mut Context<Self>) {
+        self.browser.annotations.notes.remove(tab);
+        self.browser.annotations.on = false;
+        self.leave_selection();
+        self.redraw_layer(window, cx);
+        cx.notify();
+    }
+
+    /// The agents of this workspace the notes can go to, and whether each asks something.
+    pub(super) fn note_targets(&self) -> Vec<(Id, String, bool)> {
+        let tabs = self.workspace().tabs.iter();
+        let agents = tabs.filter_map(|tab| {
+            tab.agent.as_ref()?;
+            let name = tab
+                .custom_title
+                .as_ref()
+                .or(tab.chat_name.as_ref())
+                .or(tab.name.as_ref());
+            let asks = self
+                .panes
+                .get(&tab.active)
+                .is_some_and(|pane| pane.status == Some(Status::Waiting));
+            Some((tab.id, name.cloned().unwrap_or_default(), asks))
+        });
+        agents.collect()
+    }
+
+    /// The menu of "Send to agent": the agents of the workspace, and those that can be started.
+    fn send_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let workbench = cx.weak_entity();
+        let targets = self.note_targets();
+        let launches: Vec<Launch> = self
+            .launches()
+            .into_iter()
+            .filter(|launch| launch.id.is_some() && launch.host.is_none())
+            .collect();
+        Button::new("notes-send")
+            .label(tr("Send to agent"))
+            .primary()
+            .dropdown_menu(move |mut menu, _, _| {
+                menu = menu.label(tr("Send notes to"));
+                for (tab, name, asks) in targets.clone() {
+                    let workbench = workbench.clone();
+                    let said = if asks {
+                        format!("{name} · {}", tr("Agent needs permission"))
+                    } else {
+                        name
+                    };
+                    menu = menu.item(PopupMenuItem::new(said).disabled(asks).on_click(
+                        move |_, window, cx| {
+                            // A window that is gone has no menu to press.
+                            let _ = workbench.update(cx, |this, cx| {
+                                this.send_annotations(tab, window, cx);
+                            });
+                        },
+                    ));
+                }
+                menu = menu.separator().label(tr("New agent"));
+                for launch in launches.clone() {
+                    let workbench = workbench.clone();
+                    menu = menu.item(PopupMenuItem::new(launch.name.clone()).on_click(
+                        move |_, window, cx| {
+                            let launch = launch.clone();
+                            let _ = workbench.update(cx, |this, cx| {
+                                this.send_annotations_to_new(launch, window, cx);
+                            });
+                        },
+                    ));
+                }
+                menu
+            })
+    }
+
+    pub(super) fn delete_note(&mut self, at: usize, window: &Window, cx: &mut Context<Self>) {
         let shown = &self.browser.shown;
         if let Some(notes) = self.browser.annotations.notes.get_mut(shown)
             && at < notes.len()
         {
             notes.remove(at);
+            self.redraw_layer(window, cx);
             cx.notify();
         }
     }
@@ -236,7 +415,7 @@ impl Workbench {
         };
         let entity = cx.entity().downgrade();
         let name = if card.at.is_some() { "Save" } else { "Add" };
-        let title = div().truncate().child(card.picked.label());
+        let title = div().truncate().child(called(&card.picked, &card.more));
         let comment = div()
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" {
@@ -249,12 +428,31 @@ impl Workbench {
                     .update(cx, |this, cx| this.paste_into_card(item, cx))
                     .unwrap_or(false)
             }));
-        let images = card.images.iter().map(|image| {
-            let name = image.file_name().unwrap_or_default().to_string_lossy();
+        // The pasted pictures as they look, each with what takes it out again.
+        let images = card.images.iter().enumerate().map(|(at, image)| {
             div()
-                .truncate()
-                .text_color(cx.theme().muted_foreground)
-                .child(name.into_owned())
+                .flex()
+                .items_start()
+                .child(img(image.clone()).h(px(56.)).max_w(px(120.)))
+                .child(
+                    button(("card-image-remove", at), "×", false, cx).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if let Some(card) = &mut this.browser.annotations.card
+                                && at < card.images.len()
+                            {
+                                card.images.remove(at);
+                                cx.notify();
+                            }
+                        },
+                    )),
+                )
+        });
+        let images = (!card.images.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .children(images)
                 .into_any_element()
         });
         let choices = div()
@@ -313,7 +511,7 @@ impl Workbench {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().truncate().child(note.picked.label()))
+                        .child(div().truncate().child(called(&note.picked, &note.more)))
                         .child(div().child(note.comment.clone())),
                 )
                 .child(
@@ -324,8 +522,11 @@ impl Workbench {
                     )),
                 )
                 .child(
-                    button(("note-delete", at), tr("Delete"), false, cx)
-                        .on_click(cx.listener(move |this, _, _, cx| this.delete_note(at, cx))),
+                    button(("note-delete", at), tr("Delete"), false, cx).on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.delete_note(at, window, cx);
+                        },
+                    )),
                 )
         });
         rows.push(
@@ -367,9 +568,10 @@ impl Workbench {
                 .child(button("notes-keep", tr("Cancel"), false, cx).on_click(clearing(false)))
                 .child(
                     button("notes-clear-yes", tr("Clear notes"), true, cx).on_click(cx.listener(
-                        |this, _, _, cx| {
+                        |this, _, window, cx| {
                             this.browser.annotations.notes.remove(&this.browser.shown);
                             this.browser.annotations.clearing = false;
+                            this.redraw_layer(window, cx);
                             cx.notify();
                         },
                     )),
@@ -380,9 +582,6 @@ impl Workbench {
                 button("notes-copy", tr("Copy"), false, cx)
                     .on_click(cx.listener(|this, _, _, cx| this.copy_annotations(cx))),
             )
-            .child(
-                button("notes-send", tr("Send to agent"), true, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.send_annotations(window, cx))),
-            )
+            .child(self.send_menu(cx))
     }
 }

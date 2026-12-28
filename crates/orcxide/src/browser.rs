@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use serde::Serialize;
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
@@ -111,6 +112,21 @@ pub const ANNOTATE: &str = r"((whole) => {
 pub const UNANNOTATE: &str = r"(() => {
   for (const layer of document.querySelectorAll('[data-orcxide-annotations]')) layer.remove();
 })()";
+
+/// A box over the page, in the coordinates of the whole page.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Outline {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    /// It stays where it is in the screen when the page is scrolled.
+    pub fixed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<usize>,
+}
 
 /// How long the page is given to begin what an input asked of it, before it is waited for and looked at.
 const SETTLE: Duration = Duration::from_millis(200);
@@ -997,12 +1013,18 @@ impl Session {
     }
 
     /// The element at a point of the page, described for an agent.
-    pub fn element_at(&mut self, x: f32, y: f32) -> Result<Picked, String> {
-        let script = format!("({})({x}, {y})", design::GRAB);
+    pub fn element_at(&mut self, x: f32, y: f32, steps: &str) -> Result<Picked, String> {
+        let script = format!("({})({x}, {y}, {})", design::GRAB, json!(steps));
         let said = self.evaluate(&script)?;
         said.as_str()
             .and_then(Picked::read)
             .ok_or_else(|| tr("there is no element there").to_owned())
+    }
+
+    /// Draw outlines and numbers over the page, or take them away with none.
+    pub fn draw_layer(&mut self, boxes: &[Outline]) -> Result<(), String> {
+        let script = format!("({})({})", design::LAYER.trim_end(), json!(boxes));
+        self.evaluate(&script).map(drop)
     }
 
     /// A picture of what of the element the page shows, as PNG; none when it shows nothing of it or it is large.

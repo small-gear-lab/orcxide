@@ -1697,9 +1697,31 @@ with Orca's intents "Change" and "Question", and "Add" (Ctrl and Enter). The not
 over the page to be edited, deleted, cleared after a question, copied or sent to the agent, as Orca's Markdown, with the
 page details when asked for. What was sent is dropped. Pictures pasted into a card are sent as files.
 
-The notes are kept in the window only and are gone when it closes. Missing from Orca's design mode: drawing on the
-page, markers on the annotated elements, selecting several elements for one note, moving to a parent or child element,
-reaching into frames and shadow roots, previews of pasted pictures, and choosing among several agents to send to.
+The notes are kept in the window only and are gone when it closes.
+
+As in Orca while elements are picked or annotated:
+
+- The element under the pointer is outlined and named. The arrows go to its parent, its child (the one come from
+  first) and its siblings; Enter picks it. Open shadow roots and frames of the same origin are reached into with
+  Orca's own `pickerFrameDom`. The page is asked what is there each time: nothing of the picker stays in it between
+  asks but what is drawn.
+- Shift or Ctrl and a press add elements, at most 32, or take them out. They can be copied, cut (copied and no longer
+  chosen) and, when annotating, given one comment together.
+- The annotated and chosen elements are numbered on the page.
+- "Send to agent" asks which: an agent of the workspace, or a new one. The notes are dropped only once an agent has
+  them; one that asks something is not offered.
+
+Where it differs: the outlines and numbers are boxes drawn into the page at the place the element had, so one that is
+moved by scrolling a box inside the page, or by a change of the page, is not followed; the arrows work while the page
+has the keyboard (turning a picker on gives it that), not from anywhere in the window.
+
+"Draw on screenshot" freezes the page as a picture to draw on with Orca's tools, colors and sizes (pen, highlighter,
+arrow, rectangle, ellipse, text, eraser; undo, redo, clear) and "Copy Markup" puts the result on the clipboard. What
+is shown and what is copied are drawn by one renderer (`resvg`, which GPUI brings anyway), as Orca draws both with one.
+A drawing that is left without being copied can be had back.
+
+Where it differs: the tools are written out rather than shown as icons with popovers; a text is typed into a field of
+the window's own look rather than in place as it will appear; the hint that offers the tool once is not shown.
 
 ## Dragging cards on the workspace board (#420)
 

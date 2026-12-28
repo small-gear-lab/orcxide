@@ -1,17 +1,260 @@
 // Ported from Orca (https://github.com/stablyai/orca) at commit f1b33602821c:
-// src/main/browser/element-grab/grab-guest-{foundation,content,element-context,react}-script.ts
+// src/main/browser/element-grab/grab-guest-{foundation,content,element-context,react,dom-nav}-script.ts,
+// src/shared/browser/element-grab/browser-picker-frame-dom.ts
 // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
 //
 // The element at a point of the page, described as Orca describes a picked element.
-(x, y) => {
+(x, y, steps) => {
   'use strict';
-  // Orca reaches into frames; only the page itself is described here.
-  var pickerFrameDom = {
-    ownerDocument: function(el) { return el.ownerDocument; },
-    parentElement: function(el) { return el.parentElement; },
-    framesTo: function() { return []; },
-    rect: function(el) { return el.getBoundingClientRect(); }
-  };
+  // Orca's `browser-picker-frame-dom.ts`: into open shadow roots and into frames of the same origin.
+  var pickerFrameDom = (function() {
+  return {
+    isNode(value) {
+      return typeof value === 'object' && value !== null && 'nodeType' in value
+    },
+    isElement(value) {
+      return this.isNode(value) && value.nodeType === 1
+    },
+    isDocument(value) {
+      return this.isNode(value) && value.nodeType === 9
+    },
+    isShadowRoot(value) {
+      return this.isNode(value) && value.nodeType === 11 && 'host' in value
+    },
+    nativeProp(key, target) {
+      try {
+        if (!target) {
+          return undefined
+        }
+        const proto = (key === 'assignedSlot' ? globalThis.Element : globalThis.Node)?.prototype
+        const getter = proto ? Object.getOwnPropertyDescriptor(proto, key)?.get : undefined
+        const value = getter ? getter.call(target) : undefined
+        return value !== undefined
+          ? value
+          : key === 'assignedSlot'
+            ? this.isElement(target)
+              ? target.assignedSlot
+              : undefined
+            : target[key]
+      } catch {
+        return undefined
+      }
+    },
+    eachSafe(items, fn) {
+      for (const item of items) {
+        try {
+          fn(item)
+        } catch {}
+      }
+    },
+    px(a, b) {
+      return Number.parseFloat(a) + (b ? Number.parseFloat(b) : 0)
+    },
+    ownerDocument(node) {
+      const doc = this.nativeProp('ownerDocument', node)
+      return this.isDocument(doc) ? doc : null
+    },
+    isConnected(node) {
+      return Boolean(this.nativeProp('isConnected', node))
+    },
+    parentNode(node) {
+      const p = this.nativeProp('parentNode', node)
+      return this.isNode(p) && typeof p.nodeType === 'number' ? p : null
+    },
+    parentElement(node) {
+      const p = this.parentNode(node)
+      return this.isElement(p) ? p : null
+    },
+    shadowRoot(el) {
+      try {
+        return this.isShadowRoot(el.shadowRoot) ? el.shadowRoot : null
+      } catch {
+        return null
+      }
+    },
+    parent(el) {
+      const slot = this.nativeProp('assignedSlot', el)
+      const parent = this.isElement(slot) && slot.localName === 'slot' ? slot : this.parentNode(el)
+      const resolved = this.isShadowRoot(parent) ? parent.host : parent
+      return this.isElement(resolved) ? resolved : null
+    },
+    childDocument(element) {
+      try {
+        const isFrame =
+          element.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+          (element.localName === 'iframe' || element.localName === 'frame')
+        const doc = isFrame && 'contentDocument' in element ? element.contentDocument : null
+        return this.isDocument(doc) ? doc : null
+      } catch {
+        return null
+      }
+    },
+    framesTo(owner, root) {
+      if (!this.isDocument(owner)) {
+        return null
+      }
+      const frames = []
+      const seen = new Set()
+      try {
+        for (let current = owner; current !== root;) {
+          if (!current || seen.has(current)) {
+            return null
+          }
+          seen.add(current)
+          const frame = current.defaultView?.frameElement ?? null
+          if (!frame || !this.isConnected(frame) || this.childDocument(frame) !== current) {
+            return null
+          }
+          frames.push(frame)
+          current = this.ownerDocument(frame)
+        }
+        return frames
+      } catch {
+        return null
+      }
+    },
+    frameBounds(frame, child, cache) {
+      if (cache?.has(frame)) {
+        return cache.get(frame) ?? null
+      }
+      const bounds = this.measureFrame(frame, child)
+      cache?.set(frame, bounds)
+      return bounds
+    },
+    measureFrame(frame, child) {
+      const view = child.defaultView
+      const outer = this.ownerDocument(frame)?.defaultView
+      if (!view?.innerWidth || !view.innerHeight || !outer) {
+        return null
+      }
+      try {
+        const box = frame.getBoundingClientRect()
+        const style = outer.getComputedStyle(frame)
+        // A bounding rectangle can map translation and positive scale, including CSS zoom.
+        const seen = new Set()
+        for (let node = frame; node && !seen.has(node); node = this.parent(node)) {
+          seen.add(node)
+          const computed = node === frame ? style : outer.getComputedStyle(node)
+          const transform = computed.transform
+          if (transform && transform !== 'none') {
+            const m =
+              typeof DOMMatrixReadOnly === 'function' ? new DOMMatrixReadOnly(transform) : null
+            if (!m?.is2D || m.b || m.c || m.a <= 0 || m.d <= 0) {
+              return null
+            }
+          }
+          if (
+            (computed.rotate && computed.rotate !== 'none' && computed.rotate !== '0deg') ||
+            computed.scale?.split(/\s+/).some((v) => Number.parseFloat(v) <= 0) ||
+            (computed.perspective && computed.perspective !== 'none') ||
+            (computed.offsetPath && computed.offsetPath !== 'none')
+          ) {
+            return null
+          }
+        }
+        const left = this.px(style.borderLeftWidth, style.paddingLeft)
+        const right = this.px(style.borderRightWidth, style.paddingRight)
+        const top = this.px(style.borderTopWidth, style.paddingTop)
+        const bottom = this.px(style.borderBottomWidth, style.paddingBottom)
+        const width = this.px(style.width) + (style.boxSizing === 'border-box' ? 0 : left + right)
+        const height = this.px(style.height) + (style.boxSizing === 'border-box' ? 0 : top + bottom)
+        if (!(width > left + right && height > top + bottom && box.width > 0 && box.height > 0)) {
+          return null
+        }
+        const sx = box.width / width
+        const sy = box.height / height
+        const vw = (width - left - right) * sx
+        const vh = (height - top - bottom) * sy
+        return {
+          x: box.x + left * sx,
+          y: box.y + top * sy,
+          width: vw,
+          height: vh,
+          scaleX: vw / view.innerWidth,
+          scaleY: vh / view.innerHeight
+        }
+      } catch {
+        return null
+      }
+    },
+    hit(root, x, y, boundsCache) {
+      let scope = root
+      let last = null
+      let backgroundHost = null
+      try {
+        for (let depth = 0; depth < 64; depth += 1) {
+          if (typeof scope.elementFromPoint !== 'function') {
+            return last
+          }
+          const element = scope.elementFromPoint(x, y)
+          if (!element || element === last || element === backgroundHost) {
+            return last
+          }
+          backgroundHost = null
+          const doc = this.ownerDocument(element)
+          const shadow = this.shadowRoot(element)
+          if (scope !== root && doc && (element === doc.body || element === doc.documentElement)) {
+            if (!shadow) {
+              return last
+            }
+            backgroundHost = element
+            scope = shadow
+            continue
+          }
+          last = element
+          if (shadow) {
+            scope = shadow
+            continue
+          }
+          const child = this.childDocument(element)
+          const bounds = child && this.frameBounds(element, child, boundsCache)
+          if (!child || !bounds) {
+            return last
+          }
+          x = (x - bounds.x) / bounds.scaleX
+          y = (y - bounds.y) / bounds.scaleY
+          scope = child
+        }
+      } catch {}
+      return last
+    },
+    rect(element, root, clip = 'visible', boundsCache) {
+      const owner = this.isConnected(element) ? this.ownerDocument(element) : null
+      const frames = this.framesTo(owner, root)
+      if (!frames || !owner) {
+        return null
+      }
+      try {
+        let rect = element.getBoundingClientRect()
+        let child = owner
+        for (const frame of frames) {
+          const bounds = this.frameBounds(frame, child, boundsCache)
+          const frameOwner = bounds ? this.ownerDocument(frame) : null
+          if (!bounds || !frameOwner) {
+            return null
+          }
+          const left = Math.min(bounds.width, Math.max(0, rect.left * bounds.scaleX))
+          const top = Math.min(bounds.height, Math.max(0, rect.top * bounds.scaleY))
+          const right = Math.max(0, Math.min(bounds.width, rect.right * bounds.scaleX))
+          const bottom = Math.max(0, Math.min(bounds.height, rect.bottom * bounds.scaleY))
+          if (clip === 'visible' && (right <= left || bottom <= top)) {
+            return null
+          }
+          rect = new DOMRect(
+            bounds.x + left,
+            bounds.y + top,
+            Math.max(0, right - left),
+            Math.max(0, bottom - top)
+          )
+          child = frameOwner
+        }
+        return rect
+      } catch {
+        return null
+      }
+    }
+  }
+  })();
   function composedParent(el) {
     if (el.parentElement) return el.parentElement;
     var root = el.getRootNode ? el.getRootNode() : null;
@@ -712,8 +955,93 @@
     };
   }
 
-  var element = document.elementFromPoint(x, y);
+  // `grab-guest-dom-nav-script.ts`: from the element at the point to a parent, a child or a sibling.
+  var NAV_SKIP_TAGS = { HTML: 1, BODY: 1, HEAD: 1, SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1, LINK: 1, META: 1 };
+  var navDescentHistory = [];
+
+  function isSelectableNavEl(el) {
+    if (!el || !pickerFrameDom.isConnected(el) || el.nodeType !== 1) return false;
+    var tag = el.tagName ? el.tagName.toUpperCase() : '';
+    if (NAV_SKIP_TAGS[tag]) return false;
+    return !el.hasAttribute('data-orcxide-picker');
+  }
+
+  function hasVisibleNavBox(el) {
+    try {
+      var r = el.getBoundingClientRect();
+      return r.width > 0 || r.height > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function findFirstSelectableChild(el) {
+    var lists = [];
+    var shadow = pickerFrameDom.shadowRoot(el);
+    if (shadow && shadow.children && shadow.children.length > 0) lists.push(shadow.children);
+    if (el.children) lists.push(el.children);
+    var fallback = null;
+    for (var l = 0; l < lists.length; l++) {
+      for (var i = 0; i < lists[l].length; i++) {
+        var child = lists[l][i];
+        if (!isSelectableNavEl(child)) continue;
+        if (!fallback) fallback = child;
+        if (hasVisibleNavBox(child)) return child;
+      }
+    }
+    return fallback;
+  }
+
+  function findSelectableSibling(el, dir) {
+    var cursor = dir === 'l' ? el.previousElementSibling : el.nextElementSibling;
+    var fallback = null;
+    while (cursor) {
+      if (isSelectableNavEl(cursor)) {
+        if (!fallback) fallback = cursor;
+        if (hasVisibleNavBox(cursor)) return cursor;
+      }
+      cursor = dir === 'l' ? cursor.previousElementSibling : cursor.nextElementSibling;
+    }
+    return fallback;
+  }
+
+  // One step: `u` to the parent, `d` to a child, `l` and `r` to a sibling.
+  function stepDomNav(direction, base) {
+    var next = null;
+    if (direction === 'u') {
+      var parent = composedParent(base);
+      while (parent && !isSelectableNavEl(parent)) {
+        var parentDoc = pickerFrameDom.ownerDocument(parent);
+        if (parentDoc && (parent === parentDoc.body || parent === parentDoc.documentElement)) {
+          parent = null;
+          break;
+        }
+        parent = composedParent(parent);
+      }
+      if (parent) {
+        if (navDescentHistory.length >= 64) navDescentHistory.shift();
+        navDescentHistory.push(base);
+        next = parent;
+      }
+    } else if (direction === 'd') {
+      while (navDescentHistory.length > 0) {
+        var remembered = navDescentHistory.pop();
+        if (isSelectableNavEl(remembered) && composedParent(remembered) === base) {
+          next = remembered;
+          break;
+        }
+      }
+      if (!next) next = findFirstSelectableChild(base);
+    } else {
+      next = findSelectableSibling(base, direction);
+      if (next) navDescentHistory = [];
+    }
+    return next || base;
+  }
+
+  var element = pickerFrameDom.hit(document, x, y);
   if (!element) return null;
+  for (var step = 0; step < (steps || '').length; step++) element = stepDomNav(steps[step], element);
   var payload = extractPayload(element);
   // What was typed into a field for a secret is not told, also where the markup holds it.
   if (element.matches('input[type=password]') || element.querySelector('input[type=password][value]')) {

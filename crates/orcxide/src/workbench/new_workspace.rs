@@ -563,10 +563,15 @@ impl Workbench {
                 if !send {
                     return;
                 }
+                // Notes of the browser that waited for this are sent now.
+                let entered_it = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                    this.prompt_entered(&prompt, window, cx);
+                };
                 // Some do not take a return that arrives with the paste.
                 cx.background_executor().timer(LOOK).await;
                 let entered = view.update(cx, |view, _| view.type_to(&reader, &b"\r"[..]));
                 if matches!(entered, Ok(true)) {
+                    let _ = this.update_in(cx, entered_it);
                     return;
                 }
                 break;

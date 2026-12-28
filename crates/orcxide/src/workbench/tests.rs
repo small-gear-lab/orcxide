@@ -9294,8 +9294,8 @@ fn annotations_are_added_changed_copied_and_deleted(cx: &mut TestAppContext) {
     let copied = copied.expect("copied");
     assert!(copied.contains("### 1. button \"Go\""), "{copied}");
     assert!(copied.ends_with("**Feedback:** Make it blue"), "{copied}");
-    view.update_in(cx, |this, _, cx| {
-        this.delete_note(0, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.delete_note(0, window, cx);
         assert_eq!(this.browser.annotations.notes[&this.browser.shown], []);
     });
 }
@@ -14643,4 +14643,66 @@ fn a_new_window_brings_back_the_messages_that_wait(
     assert!(kept.paused);
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(directory.path());
+}
+
+#[gpui_kit::test]
+fn chosen_elements_make_one_annotation_that_is_kept_until_an_agent_has_it(cx: &mut TestAppContext) {
+    use crate::design::{Picked, tests::BUTTON};
+
+    let (view, cx) = workbench(cx);
+    let first = Picked::read(BUTTON).expect("read");
+    let mut second = first.clone();
+    second.target.selector = "a.stop".to_owned();
+    view.update_in(cx, |this, window, cx| {
+        this.toggle_annotating(window, cx);
+        this.browser.selecting.toggle(first);
+        this.browser.selecting.toggle(second);
+        this.copy_selection(false, cx);
+        this.annotate_selection(window, cx);
+        assert_eq!(this.browser.selecting.selected, []);
+        let card = this.browser.annotations.card.as_ref().expect("card");
+        card.comment.clone().update(cx, |input, cx| {
+            input.set_value("Line them up", window, cx);
+        });
+        this.keep_annotation(window, cx);
+        let shown = this.browser.shown.clone();
+        assert_eq!(this.browser.annotations.notes[&shown][0].more.len(), 1);
+
+        // Nothing is dropped for an agent that is not there, or for a prompt that was not ours.
+        this.send_annotations(u64::MAX, window, cx);
+        this.prompt_entered("something else", window, cx);
+        assert_eq!(this.browser.annotations.notes[&shown].len(), 1);
+        assert_eq!(
+            this.browser.said.as_deref(),
+            Some("Terminal is no longer available")
+        );
+    });
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    let copied = copied.expect("copied");
+    assert!(
+        copied.starts_with("Attached browser context (2 elements)"),
+        "{copied}"
+    );
+}
+
+#[gpui_kit::test]
+fn a_drawing_that_is_left_can_be_had_back(cx: &mut TestAppContext) {
+    use crate::design::markup::{COLORS, Tool};
+
+    let (view, cx) = workbench(cx);
+    view.update_in(cx, |this, window, cx| {
+        // One with nothing on it is not worth keeping.
+        this.freeze_for_test();
+        this.discard_markup(window, cx);
+        assert!(this.browser.marking.discarded.is_none());
+
+        let drawing = this.freeze_for_test();
+        drawing.press(Tool::Pen, COLORS[0], 4., (1., 1.));
+        drawing.release();
+        this.discard_markup(window, cx);
+        assert!(this.browser.marking.open.is_none());
+        this.restore_markup(window, cx);
+        let open = this.browser.marking.open.as_ref().expect("restored");
+        assert_eq!(open.drawing.seen().len(), 1);
+    });
 }
