@@ -16,6 +16,7 @@ pub mod new_ticket;
 pub mod projects;
 pub mod query;
 pub mod tickets;
+pub mod timeline;
 pub mod trackers;
 pub mod viewed;
 pub mod write;

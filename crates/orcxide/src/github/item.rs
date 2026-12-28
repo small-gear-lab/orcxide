@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use super::Gh;
 use super::items::Checks;
+use super::timeline;
 use super::viewed::{self, Mark};
 use crate::i18n::trf;
 
@@ -165,6 +166,8 @@ pub struct Detail {
     /// What the reviews come to.
     pub decision: String,
     pub entries: Vec<Entry>,
+    /// What else happened to an issue.
+    pub events: Vec<timeline::Event>,
     pub checks: Vec<Check>,
     /// The changed files, or why they are not there.
     pub files: Vec<(String, Vec<DiffLine>)>,
@@ -433,6 +436,9 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
         if !detail.files.is_empty() {
             detail.marks = viewed::read(gh, target);
         }
+    }
+    if !target.pull {
+        detail.events = timeline::read(gh, target);
     }
     detail.entries.sort_by(|a, b| a.when.cmp(&b.when));
     offered(gh, target, &mut detail);

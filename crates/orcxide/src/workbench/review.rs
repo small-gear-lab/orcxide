@@ -27,6 +27,7 @@ use crate::github::trackers::Preset;
 use crate::github::viewed;
 use crate::i18n::{tr, trf};
 
+mod activity;
 mod duplicate;
 mod files;
 
@@ -380,21 +381,55 @@ impl Workbench {
                 .flex_none()
                 .child(untrusted("item-body", &detail.body))
         };
-        let entries = detail.entries.iter().enumerate().map(|(index, entry)| {
+        let entry = |(index, entry): (usize, &Entry)| {
             Self::entry(index, entry, cx).children(self.reactions(
                 index + 1,
                 &entry.subject,
                 detail,
                 cx,
             ))
+        };
+        // Of a pull request only what was said; of an issue also what happened, each at its time.
+        let pull = self
+            .review
+            .open
+            .as_ref()
+            .is_some_and(|open| open.target.pull);
+        let count = detail.entries.len() + detail.events.len();
+        let heading = (!pull).then(|| {
+            let mut text = tr("Activity").to_owned();
+            if count > 0 {
+                text = format!("{text} · {count}");
+            }
+            div()
+                .flex_none()
+                .font_weight(FontWeight::MEDIUM)
+                .child(text)
         });
+        let nothing = (!pull && count == 0).then(|| {
+            div()
+                .flex_none()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("No activity yet."))
+        });
+        let mut said = detail.entries.iter().enumerate().peekable();
+        let mut shown = Vec::with_capacity(count);
+        for (index, event) in detail.events.iter().enumerate() {
+            while let Some(before) = said.next_if(|(_, one)| one.when <= event.when) {
+                shown.push(entry(before));
+            }
+            shown.push(activity::row(index, event, cx));
+        }
+        shown.extend(said.map(entry));
         Self::scrolled("item-said")
             .child(body)
             .children(
                 self.reactions(0, &detail.subject, detail, cx)
                     .map(Styled::flex_none),
             )
-            .children(entries)
+            .children(heading)
+            .children(nothing)
+            .children(shown)
             .into_any_element()
     }
 
@@ -421,6 +456,7 @@ impl Workbench {
             EntryKind::Line { path, line, .. } => heading.push(format!("{path}:{line}")),
         }
         div()
+            .debug_selector(move || format!("item-entry-box-{index}"))
             .flex_none()
             .flex()
             .flex_col()

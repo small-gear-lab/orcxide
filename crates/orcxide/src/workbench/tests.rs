@@ -14763,3 +14763,39 @@ fn a_drawing_that_is_left_can_be_had_back(cx: &mut TestAppContext) {
         assert_eq!(open.drawing.seen().len(), 1);
     });
 }
+
+const TIMELINE_ANSWERS: &str = r#"
+"issue view 3 "*) printf '%s' '{"id":"I_3","title":"Same","state":"CLOSED","url":"https://github.com/o/n/issues/3","comments":[{"id":"C_1","author":{"login":"bea"},"createdAt":"2026-01-02T00:00:00Z","body":"Yes."}]}';;
+*"issues/3/timeline"*) printf '%s' '[{"event":"assigned","node_id":"A_1","created_at":"2026-01-01T00:00:00Z","actor":{"login":"ann"},"assignee":{"login":"bea"}},{"event":"closed","node_id":"CE_1","created_at":"2026-01-03T00:00:00Z","actor":{"login":"ann"}}]';;
+*timelineItems*) printf '%s' '{"data":{"repository":{"issue":{"timelineItems":{"nodes":[{"id":"CE_1","stateReason":"COMPLETED","closer":{"number":7,"title":"Do it","url":"https://github.com/o/n/pull/7"}}]}}}}}';;
+"api "*) echo '{}';;
+"#;
+
+#[gpui_kit::test]
+fn the_page_of_an_issue_tells_what_happened_among_what_was_said(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "issue-timeline", TIMELINE_ANSWERS, cx);
+    let target = Target::of("https://github.com/o/n/issues/3").expect("an issue");
+    view.update_in(cx, |this, window, cx| {
+        this.open_item(target, root.clone(), window, cx);
+    });
+    cx.run_until_parked();
+
+    let (events, said) = view.read_with(cx, |this, _| {
+        let open = this.review.open.as_ref().expect("shown");
+        let detail = open.detail.as_ref().expect("read");
+        (detail.events.len(), detail.entries.len())
+    });
+    assert_eq!((events, said), (2, 1));
+    // Each stands at its time: the comment between the two events.
+    let top = |cx: &mut VisualTestContext, part: &'static str| {
+        cx.debug_bounds(part).expect("shown").top()
+    };
+    let assigned = top(cx, "item-activity-0");
+    let comment = top(cx, "item-entry-box-0");
+    let closed = top(cx, "item-activity-1");
+    assert!(assigned < comment && comment < closed);
+    let _ = std::fs::remove_dir_all(&root);
+}

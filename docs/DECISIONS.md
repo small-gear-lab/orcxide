@@ -2437,6 +2437,13 @@ changed since it was marked counts as not viewed. A file beyond those has no tic
   on lines stand under them.
 - Not built: selecting several lines for one comment, resizing the tree, restoring where the list was scrolled to.
 
+## The activity of an issue (ported from Orca)
+
+The page of an issue puts what happened to it among the comments, each at its time: assigning and unassigning, being
+mentioned by another issue or pull request, closing (with the reason and the pull request that did it), reopening and
+moving between the columns of a project; "mentioned" is left out, as in Orca. At most 300 events are read, and when
+they cannot be read the page is shown without them. A pull request shows no events, as in Orca. Without the avatars.
+
 ## Closing an issue as a duplicate
 
 As in Orca, the page of an open issue closes it as a duplicate of another one of the repository: the number is typed,
