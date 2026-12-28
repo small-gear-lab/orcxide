@@ -14,6 +14,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use markdown::mdast::Node;
 
+use super::carousel::Gallery;
 use super::viewer::{self, Zoom, ZoomOf};
 use super::{FileView, preview, reading};
 use crate::i18n::tr;
@@ -32,6 +33,8 @@ pub(super) struct Lightbox {
     /// What "Copy" puts on the clipboard; `None` where the picture cannot be read here.
     png: Option<Arc<Vec<u8>>>,
     pub(super) zoom: Zoom,
+    /// The slides it is one of, when it is of a carousel.
+    gallery: Option<Gallery>,
 }
 
 /// The address and the alternative text of the picture that starts at `at` in `text`, unless it is a link, which
@@ -125,10 +128,64 @@ fn shown(source: ImageSource, read: Option<Vec<u8>>, vector: bool, title: String
         bytes: read.map_or(0, |bytes| u64::try_from(bytes.len()).unwrap_or(u64::MAX)),
         png,
         zoom: Zoom::default(),
+        gallery: None,
+    }
+}
+
+/// The slide that a carousel shows, large.
+fn of_slide(gallery: Gallery) -> Lightbox {
+    let slide = gallery.slides.get(gallery.at());
+    let (src, caption) = slide.map_or(("", ""), |slide| (&slide.src, slide.caption()));
+    of(&gallery.directory, src, caption).among(gallery)
+}
+
+impl Lightbox {
+    fn among(mut self, gallery: Gallery) -> Self {
+        self.gallery = Some(gallery);
+        self
     }
 }
 
 impl Workbench {
+    pub(super) fn show_slides(
+        &mut self,
+        id: Id,
+        gallery: Gallery,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
+            return;
+        };
+        file.lightbox = Some(Box::new(of_slide(gallery)));
+        self.overlay_focus.focus(window, cx);
+        cx.notify();
+    }
+
+    /// Show large the slide `by` further on, if the picture that is large is one of a carousel.
+    pub(super) fn step_preview_picture(
+        &mut self,
+        id: Id,
+        by: isize,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
+            return false;
+        };
+        let gallery = file
+            .lightbox
+            .as_ref()
+            .and_then(|shown| shown.gallery.clone())
+            .filter(|gallery| gallery.slides.len() > 1);
+        let Some(gallery) = gallery else {
+            return false;
+        };
+        gallery.step(by);
+        file.lightbox = Some(Box::new(of_slide(gallery)));
+        cx.notify();
+        true
+    }
+
     /// Show large the picture of the preview that was pressed at `point`, if one was.
     pub(super) fn show_picture_at(
         &mut self,
@@ -185,6 +242,21 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The keys of a picture that is large: the arrows step through a carousel and Escape closes it.
+    pub(super) fn preview_picture_key(
+        &mut self,
+        id: Id,
+        stroke: &Keystroke,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match stroke.key.as_str() {
+            "left" => self.step_preview_picture(id, -1, cx),
+            "right" => self.step_preview_picture(id, 1, cx),
+            "escape" => self.close_preview_picture(id, cx),
+            _ => false,
+        }
+    }
+
     pub(super) fn close_preview_picture(&mut self, id: Id, cx: &mut Context<Self>) -> bool {
         let closed = self
             .files
@@ -223,6 +295,39 @@ impl Workbench {
                     .truncate()
                     .child(shown.title.clone()),
             )
+            .children(shown.gallery.as_ref().and_then(|gallery| {
+                let count = gallery.slides.len();
+                let step = |name: &'static str, icon, label: &'static str, by: isize| {
+                    Button::new(name)
+                        .debug_selector(move || name.to_owned())
+                        .ghost()
+                        .xsmall()
+                        .icon(icon)
+                        .tooltip(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.step_preview_picture(id, by, cx);
+                        }))
+                };
+                (count > 1).then(|| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(step(
+                            "picture-previous",
+                            IconName::ChevronLeft,
+                            tr("Previous image"),
+                            -1,
+                        ))
+                        .child(format!("{} / {count}", gallery.at() + 1))
+                        .child(step(
+                            "picture-next",
+                            IconName::ChevronRight,
+                            tr("Next image"),
+                            1,
+                        ))
+                })
+            }))
             .children(copy)
             .child(
                 Button::new("picture-close")

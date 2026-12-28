@@ -126,3 +126,37 @@ fn a_picture_of_the_preview_is_shown_large(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("lightbox").is_none());
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_carousel_of_the_preview_steps_through_its_pictures(cx: &mut TestAppContext) {
+    let root = directory("carousel");
+    for name in ["a.png", "b.png"] {
+        image::RgbaImage::new(40, 30)
+            .save(root.join(name))
+            .expect("picture");
+    }
+    let file = root.join("page.md");
+    std::fs::write(
+        &file,
+        "```carousel\n![A](a.png)\n<!-- slide -->\n![B](b.png)\n```\n",
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &file, cx);
+    assert!(cx.debug_bounds("carousel").is_some());
+    click_selector("carousel-expand", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("lightbox").is_some());
+    click_selector("picture-next", cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("lightbox").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("lightbox").is_none());
+    click_selector("carousel-next", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("carousel").is_some());
+    std::fs::remove_dir_all(&root).expect("remove");
+}

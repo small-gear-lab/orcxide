@@ -4405,3 +4405,11 @@ what makes a workspace one of an SSH host.
   tree opens it with that character (`/` opens it empty).
 - The keys are those of the list and of the field, as its other keys are: they are not among the shortcuts that can
   be changed, and elsewhere in the right panel Ctrl+F does not reach the explorer.
+
+## The preview of Markdown: a carousel of pictures
+
+- A `carousel` block whose slides, parted by `<!-- slide -->` lines, are each one picture from the web or a file is
+  shown one slide at a time, as in Orca; any other stays a block of code.
+- A slide is read with the Markdown parser rather than with Orca's own, so a picture written in a way that the two
+  read differently may differ. The button that expands is always shown, not only under the pointer.
+- The exported HTML and PDF keep such a block as code. Orca draws the carousel there too: that is not built.

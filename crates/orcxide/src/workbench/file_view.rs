@@ -3,6 +3,7 @@
 
 mod aids;
 mod ambiguous;
+mod carousel;
 mod commands;
 mod conflicts;
 mod default_app;
@@ -1371,6 +1372,12 @@ impl Workbench {
             .markdown_extensions(
                 math::extensions()
                     .frontmatter()
+                    .plugin(carousel::Carousel {
+                        directory: file.path.parent().map_or_default(Path::to_path_buf),
+                        view: this.clone(),
+                        id,
+                        shown: reading.slides.clone(),
+                    })
                     .plugin(front_matter::Block {
                         name: "yaml-front-matter",
                         shown: !reading.front_matter_hidden,
@@ -1757,7 +1764,7 @@ impl Workbench {
             this.toggle_markdown_preview(window, cx);
         }))
         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-            if event.keystroke.key == "escape" && this.close_preview_picture(id, cx) {
+            if this.preview_picture_key(id, &event.keystroke, cx) {
                 cx.stop_propagation();
                 return;
             }

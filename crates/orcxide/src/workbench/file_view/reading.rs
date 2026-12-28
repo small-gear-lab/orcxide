@@ -9,6 +9,7 @@
 
 //! The Markdown preview of a file: its text as it is rendered, and the table of contents beside it.
 
+use super::carousel;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
@@ -164,6 +165,8 @@ pub(super) struct Reading {
     pub(super) headings: Vec<Heading>,
     pub(super) contents_shown: bool,
     pub(super) front_matter_hidden: bool,
+    /// Which slide each carousel shows.
+    pub(super) slides: carousel::Shown,
     collapsed: BTreeSet<String>,
     pub(super) editing: Option<Editing>,
     /// What the preview renders: the text with its links between documents written out.
@@ -182,6 +185,7 @@ impl Reading {
             text,
             contents_shown: false,
             front_matter_hidden: false,
+            slides: carousel::Shown::default(),
             collapsed: BTreeSet::new(),
             editing: None,
             shown,
