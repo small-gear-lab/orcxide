@@ -2307,7 +2307,7 @@ fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
     // Stands in for `notify-send`.
     let notify = root.join("notify");
     let said = root.join("said");
-    let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+    let script = format!("#!/bin/sh\necho \"$5|$6\" >> '{}'\n", said.display());
     crate::stand_in::write(&notify, &script);
     let options = shell_in_the_root();
     let (view, cx) = cx.add_window_view(|window, cx| {
@@ -2372,7 +2372,7 @@ fn an_installed_agent_is_started_from_the_list(cx: &mut TestAppContext) {
     let said = root.join("said");
     let script = format!(
         "#!/bin/sh
-echo \"$4|$5\" >> '{}'
+echo \"$5|$6\" >> '{}'
 ",
         said.display()
     );
@@ -11852,7 +11852,7 @@ fn a_bot_that_replies_only_no_reply_is_not_unread_and_notifies_nothing(cx: &mut 
     let (view, cx, root) = with_bots("bot-quiet", cx);
     let notify = root.join("notify");
     let notified = root.join("notified");
-    let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", notified.display());
+    let script = format!("#!/bin/sh\necho \"$5|$6\" >> '{}'\n", notified.display());
     crate::stand_in::write(&notify, &script);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

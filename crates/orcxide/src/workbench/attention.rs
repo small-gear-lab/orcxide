@@ -10,7 +10,7 @@ use crate::i18n::{tr, trf};
 use crate::launcher_badge::LauncherBadge;
 use crate::outcome::Outcome;
 use std::collections::HashMap;
-use std::io;
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -27,6 +27,7 @@ use gpui_kit::{
 };
 use orcxide_core::{BotSettings, limit_cut};
 
+use super::announced::Announced;
 use super::chat::meters::clock;
 use super::listing::{hidden, name_of};
 use super::rates::Provider;
@@ -75,6 +76,8 @@ impl Burst {
 /// The programs that are run for this; others stand in for them in tests.
 pub(super) struct Programs {
     pub(super) notify: PathBuf,
+    /// Closes the notification whose number is put after these.
+    pub(super) close: Vec<String>,
     /// Holds off sleep for as long as its standard input is open.
     pub(super) inhibit: Vec<String>,
     /// As `inhibit`, for the screen.
@@ -91,6 +94,23 @@ impl Default for Programs {
         Self {
             badge: LauncherBadge::default(),
             notify: real("notify-send").into(),
+            close: if cfg!(test) {
+                vec!["true".to_owned()]
+            } else {
+                [
+                    "gdbus",
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.freedesktop.Notifications",
+                    "--object-path",
+                    "/org/freedesktop/Notifications",
+                    "--method",
+                    "org.freedesktop.Notifications.CloseNotification",
+                ]
+                .map(str::to_owned)
+                .to_vec()
+            },
             inhibit: [
                 "systemd-inhibit",
                 // As Orca, the lid does not put it to sleep either.
@@ -159,6 +179,7 @@ pub(super) struct Attention {
     pub(super) sleep: Option<Awake>,
     screen: Option<Awake>,
     burst: Burst,
+    pub(super) announced: Announced,
 }
 
 /// The program that holds the machine awake; closing its input ends it, also when orcxide dies.
@@ -172,7 +193,7 @@ impl Drop for Awake {
 }
 
 /// Start a program and forget it.
-fn run(mut command: Command) {
+pub(super) fn run(mut command: Command) {
     command.stdout(Stdio::null()).stderr(Stdio::null());
     match command.spawn() {
         Ok(mut child) => {
@@ -182,33 +203,56 @@ fn run(mut command: Command) {
     }
 }
 
-/// Show a notification, and wait for what is done with it: whether it was clicked. A `quiet` one has no sound of
-/// the desktop.
-pub(super) fn notify(program: &Path, title: &str, body: &str, quiet: bool) -> io::Result<bool> {
+/// Show a notification, and wait for what is done with it: whether it was clicked. `shown` is given its number
+/// once it is on the desktop. A `quiet` one has no sound of the desktop.
+pub(super) fn notify(
+    program: &Path,
+    title: &str,
+    body: &str,
+    quiet: bool,
+    shown: impl FnOnce(u32),
+) -> io::Result<bool> {
     let hint: &[&str] = if quiet {
         &["--hint=boolean:suppress-sound:true"]
     } else {
         &[]
     };
-    let ask = |actions: &[&str]| {
-        Command::new(program)
+    let ask = |asked: &[&str]| {
+        let mut command = Command::new(program);
+        command
             .arg("--app-name=orcxide")
             .args(hint)
-            .args(actions)
+            .args(asked)
             .arg("--")
             .args([title, body])
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
+            .stderr(Stdio::null());
+        command
     };
-    // The action of a click on the notification itself; its name is printed once it is chosen.
-    let output = ask(&["--action=default=Show"])?;
-    if !output.status.success() {
+    // The number to close it by, and the action of a click on the notification itself, whose name is printed once it
+    // is chosen.
+    let mut child = ask(&["--print-id", "--action=default=Show"])
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut shown = Some(shown);
+    let mut clicked = false;
+    let printed = child.stdout.take().map(BufReader::new);
+    for line in printed.into_iter().flat_map(BufRead::lines) {
+        let line = line?;
+        if let Ok(number) = line.trim().parse() {
+            if let Some(shown) = shown.take() {
+                shown(number);
+            }
+        } else if line.trim() == "default" {
+            clicked = true;
+        }
+    }
+    if !child.wait()?.success() && shown.is_some() {
         // A `notify-send` that knows no actions still shows the notification.
-        ask(&[])?;
+        ask(&[]).stdout(Stdio::null()).status()?;
         return Ok(false);
     }
-    Ok(output.stdout.trim_ascii() == b"default")
+    Ok(clicked)
 }
 
 /// Whether the switches of a bot let this be said.
@@ -517,7 +561,7 @@ impl Workbench {
         }
     }
 
-    pub(super) fn send_test_notification(&self, window: &Window, cx: &Context<Self>) {
+    pub(super) fn send_test_notification(&mut self, window: &Window, cx: &Context<Self>) {
         let title = tr("orcxide notifications are on").to_owned();
         let body = tr("This is a test notification from orcxide.").to_owned();
         self.show_notification(None, title, body, window, cx);
@@ -525,7 +569,7 @@ impl Workbench {
 
     /// Show it, with its sound; a click on it leads to the tab `tab`.
     pub(super) fn show_notification(
-        &self,
+        &mut self,
         tab: Option<Id>,
         title: String,
         body: String,
@@ -535,11 +579,20 @@ impl Workbench {
         let program = self.programs.notify.clone();
         let quiet = sounds::chosen(&self.notifications) != "system";
         let (clicked, click) = async_channel::bounded(1);
+        let looking = window.is_window_active();
+        let announced = tab.map(|tab| self.announce(tab, looking));
         // A thread of its own: it waits for as long as the notification is there.
-        thread::spawn(move || match notify(&program, &title, &body, quiet) {
-            Ok(true) => drop(clicked.send_blocking(())),
-            Ok(false) => {}
-            Err(error) => eprintln!("orcxide: {}: {error}", program.display()),
+        thread::spawn(move || {
+            let numbered = |number| {
+                if let Some(announced) = &announced {
+                    announced.numbered(number);
+                }
+            };
+            match notify(&program, &title, &body, quiet, numbered) {
+                Ok(true) => drop(clicked.send_blocking(())),
+                Ok(false) => {}
+                Err(error) => eprintln!("orcxide: {}: {error}", program.display()),
+            }
         });
         if let Some(tab) = tab {
             cx.spawn_in(window, async move |this, cx| {
@@ -743,21 +796,21 @@ mod tests {
         let file = root.join("notify");
         let stand_in = |script: &str| crate::stand_in::write(&file, script);
         stand_in("#!/bin/sh\necho default\n");
-        assert!(notify(&file, "a", "b", false).expect("run"));
+        assert!(notify(&file, "a", "b", false, |_| {}).expect("run"));
         // Closed without a click.
         stand_in("#!/bin/sh\n");
-        assert!(!notify(&file, "a", "b", false).expect("run"));
+        assert!(!notify(&file, "a", "b", false, |_| {}).expect("run"));
         let said = root.join("said");
         stand_in(&format!(
-            "#!/bin/sh\ncase \"$2\" in --action*) exit 1;; esac\necho \"$*\" > {}\n",
+            "#!/bin/sh\ncase \"$2\" in --print*) exit 1;; esac\necho \"$*\" > {}\n",
             said.display()
         ));
-        assert!(!notify(&file, "a", "b", false).expect("run"));
+        assert!(!notify(&file, "a", "b", false, |_| {}).expect("run"));
         let said = std::fs::read_to_string(said).expect("said");
         assert_eq!(said, "--app-name=orcxide -- a b\n");
         let said = root.join("quiet");
         stand_in(&format!("#!/bin/sh\necho \"$*\" > {}\n", said.display()));
-        assert!(!notify(&file, "a", "b", true).expect("run"));
+        assert!(!notify(&file, "a", "b", true, |_| {}).expect("run"));
         let said = std::fs::read_to_string(said).expect("said");
         assert!(
             said.contains("--hint=boolean:suppress-sound:true"),
@@ -786,7 +839,7 @@ mod tests {
         std::fs::create_dir_all(&root).expect("directory");
         let said = root.join("said");
         let notify = root.join("notify");
-        let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+        let script = format!("#!/bin/sh\necho \"$5|$6\" >> '{}'\n", said.display());
         crate::stand_in::write(&notify, &script);
         let status = root.join("a.status");
         let transcript = root.join("session.jsonl");
@@ -863,7 +916,7 @@ mod tests {
         std::fs::create_dir_all(&root).expect("directory");
         let said = root.join("said");
         let notify = root.join("notify");
-        let script = format!("#!/bin/sh\necho \"$4|$5\" >> '{}'\n", said.display());
+        let script = format!("#!/bin/sh\necho \"$5|$6\" >> '{}'\n", said.display());
         crate::stand_in::write(&notify, &script);
         let status = root.join("a.status");
         let (view, cx) = workbench(cx);
@@ -894,6 +947,74 @@ mod tests {
             });
         });
         assert!(!said.exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[gpui_kit::test]
+    fn what_was_seen_or_answered_is_taken_back(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-retire-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        // Each notification gets the next number, and stays up.
+        let notify = root.join("notify");
+        let script = format!(
+            "#!/bin/sh\necho x >> '{0}/count'\nwc -l < '{0}/count'\n",
+            root.display()
+        );
+        crate::stand_in::write(&notify, &script);
+        let closed = root.join("closed");
+        let close = root.join("close");
+        let script = format!("#!/bin/sh\necho \"$1\" >> '{}'\n", closed.display());
+        crate::stand_in::write(&close, &script);
+        let (view, cx) = workbench(cx);
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.dispatch_action(crate::workbench::NewTab);
+        cx.run_until_parked();
+        let status = [root.join("a.status"), root.join("b.status")];
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.programs.notify = notify.clone();
+                this.programs.close = vec![close.to_string_lossy().into_owned()];
+                this.notifications.suppress_when_focused = false;
+                let pane = this.workspaces[0].tabs[0].active;
+                this.panes.get_mut(&pane).expect("pane").status_file = Some(status[0].clone());
+                for told in ["working", "done"] {
+                    std::fs::write(&status[0], told).expect("status");
+                    this.read_statuses(window, cx);
+                }
+                // Nothing of it has changed: it stays.
+                this.read_statuses(window, cx);
+                assert!(!closed.exists());
+                // The user comes to the tab.
+                this.show_tab(0, window, cx);
+                this.read_statuses(window, cx);
+            });
+        });
+        assert_eq!(told(&closed, 1), ["1"]);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                // One that waits for input, answered while the user looks on.
+                this.attention.burst = super::Burst::default();
+                for told in ["waiting", "working"] {
+                    std::fs::write(&status[0], told).expect("status");
+                    this.read_statuses(window, cx);
+                }
+            });
+        });
+        assert_eq!(told(&closed, 2), ["1", "2"]);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                // One whose tab is closed.
+                this.attention.burst = super::Burst::default();
+                std::fs::write(&status[0], "waiting").expect("status");
+                this.read_statuses(window, cx);
+                let pane = this.workspaces[0].tabs[0].active;
+                this.close_pane(pane, window, cx);
+                this.read_statuses(window, cx);
+            });
+        });
+        assert_eq!(told(&closed, 3), ["1", "2", "3"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

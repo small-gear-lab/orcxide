@@ -208,7 +208,7 @@ impl Workbench {
         let program = self.programs.notify.clone();
         let body = tr("orcxide is still running in the system tray");
         thread::spawn(move || {
-            if let Err(error) = notify(&program, "orcxide", body, false) {
+            if let Err(error) = notify(&program, "orcxide", body, false, |_| {}) {
                 eprintln!("orcxide: {}: {error}", program.display());
             }
         });

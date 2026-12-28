@@ -4583,3 +4583,6 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   also of its other tabs; what comes within 5 seconds of a notification of the same workspace is left out, except
   that a tab that waits for input yields only to its own; and a bell marks the icon of the tray too, whatever the
   switches say. Orca keeps the panes of a split apart in this; a tab is one here, as its status is.
+- As Orca, a notification is closed once its tab is looked at, read, answered (the agent works again) or closed. The
+  number comes from `notify-send --print-id`, and `gdbus` closes it (`org.freedesktop.Notifications`). A
+  `notify-send` that knows no `--print-id` shows the notification all the same, which then stays.

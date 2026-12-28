@@ -755,6 +755,8 @@ impl Workbench {
 
     /// Tell the user of what the agents came to: `told` is where each of them reports.
     fn call_all(&mut self, looking: bool, calls: Vec<Call>, window: &Window, cx: &Context<Self>) {
+        // Before what is new: what was seen or answered since is taken back.
+        self.retire_announced(looking);
         if !looking && !calls.is_empty() {
             self.mark_tray();
         }

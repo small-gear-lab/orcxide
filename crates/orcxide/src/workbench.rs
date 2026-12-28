@@ -42,6 +42,7 @@ mod agent_input;
 mod agent_menu;
 mod agents;
 mod annotate;
+mod announced;
 mod app_actions;
 mod artifacts;
 mod attention;
