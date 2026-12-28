@@ -10952,6 +10952,7 @@ fn subagents_and_workers_are_listed_under_their_agent(cx: &mut TestAppContext) {
     std::fs::write(&file, "working").expect("status");
     crate::subagents::keep(
         &file,
+        "claude",
         "SubagentStart",
         r#"{"agent_id":"a1","agent_type":"Explore"}"#,
     )

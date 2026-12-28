@@ -28,12 +28,14 @@ use crate::agent_hooks::{self, Places};
 use crate::folder_trust::{self, ClaudeHome};
 
 /// The events of Codex that orcxide hooks, as Codex names them in its trust keys.
-const LABELS: [(&str, &str); 5] = [
+const LABELS: [(&str, &str); 7] = [
     ("UserPromptSubmit", "user_prompt_submit"),
     ("PostToolUse", "post_tool_use"),
     ("PermissionRequest", "permission_request"),
     ("Stop", "stop"),
     ("Interrupt", "interrupt"),
+    ("SubagentStart", "subagent_start"),
+    ("SubagentStop", "subagent_stop"),
 ];
 
 /// What the agent is started with and where it looks for what is its own.

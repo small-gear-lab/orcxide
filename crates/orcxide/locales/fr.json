@@ -2438,7 +2438,6 @@
   "Asks to use {}": "Demande à utiliser {}",
   "First request": "Première demande",
   "Subagent": "Sous-agent",
-  "Subagent: {}": "Sous-agent : {}",
   "the terminal of this worker is closed": "le terminal de ce worker est fermé",
   "Keep: main": "Conserver : principal",
   "Keep: git not checked": "Conserver : état Git non vérifié",

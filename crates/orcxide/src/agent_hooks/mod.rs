@@ -294,6 +294,8 @@ const CODEX: Events = &[
     ("PermissionRequest", None),
     ("Stop", None),
     ("Interrupt", None),
+    ("SubagentStart", None),
+    ("SubagentStop", None),
 ];
 const GROK: Events = &[
     ("SessionStart", None),

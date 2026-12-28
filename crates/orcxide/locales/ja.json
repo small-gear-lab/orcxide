@@ -2477,7 +2477,6 @@
   "Asks to use {}": "{} の使用を求めています",
   "First request": "最初の依頼",
   "Subagent": "サブエージェント",
-  "Subagent: {}": "サブエージェント: {}",
   "the terminal of this worker is closed": "このワーカーのターミナルは閉じられています",
   "Keep: main": "保持: メイン",
   "Keep: git not checked": "保持: Git 未確認",

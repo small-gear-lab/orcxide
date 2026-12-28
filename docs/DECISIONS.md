@@ -5265,3 +5265,13 @@ narrower than 260 pixels.
 - Not built: Orca's separate Terminals tab (with the details of one terminal and End all of a workspace) and the
   figures of other machines. Orca keeps a history of the memory of each workspace but draws none of it, so neither does
   orcxide.
+
+## Subagents are named as Orca names them (ported from Orca)
+
+- A row says what the subagent was named or launched to do, and without that its kind with the end of its id. Claude
+  Code notes the description beside the transcript of the session; Codex names its subagent in the first record of the
+  subagent's own transcript. Both are read when the row is made, not kept.
+- Codex now tells orcxide of `SubagentStart` and `SubagentStop` through its installed hooks, which orcxide trusts again
+  because the set changed. A Codex whose hooks are not trusted yet tells nothing of its subagents.
+- Not built: the subagents of the other agents (Droid, DeepSeek Harness, Muse, Pi, OpenCode and the agents over ACP),
+  which Orca each follows in its own way; a waiting state of a child; and what a subagent says.

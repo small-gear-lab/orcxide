@@ -17,7 +17,7 @@ use super::agent_menu::AgentRow;
 use super::{Tab, Workbench};
 use crate::backend::Backend;
 use crate::cli::Started;
-use crate::i18n::{tr, trf};
+use crate::i18n::tr;
 use crate::layout::{Id, Node};
 use crate::status::Status;
 
@@ -102,11 +102,7 @@ impl Workbench {
             .into_iter()
             .flat_map(|file| crate::subagents::running(file))
             .map(|one| Child {
-                title: if one.kind.is_empty() {
-                    tr("Subagent").to_owned()
-                } else {
-                    trf("Subagent: {}", &[&one.kind])
-                },
+                title: one.name(),
                 status: Status::Working,
                 terminal: None,
             })

@@ -124,15 +124,7 @@ fn told(file: Option<&Path>, status: Status, now: u64) -> Told {
             .flatten(),
         subagents: file.map_or_default(|file| {
             let running = crate::subagents::running(file).into_iter();
-            running
-                .map(|one| {
-                    if one.kind.is_empty() {
-                        tr("Subagent").to_owned()
-                    } else {
-                        one.kind
-                    }
-                })
-                .collect()
+            running.map(|one| one.name()).collect()
         }),
         started: file.map_or(0, made),
         quiet: file

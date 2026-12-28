@@ -2438,7 +2438,6 @@
   "Asks to use {}": "Просит использовать {}",
   "First request": "Первый запрос",
   "Subagent": "Субагент",
-  "Subagent: {}": "Субагент: {}",
   "the terminal of this worker is closed": "терминал этого исполнителя закрыт",
   "Keep: main": "Сохранить: основное",
   "Keep: git not checked": "Сохранить: Git не проверен",

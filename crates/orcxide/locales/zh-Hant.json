@@ -2438,7 +2438,6 @@
   "Asks to use {}": "要求使用 {}",
   "First request": "第一個要求",
   "Subagent": "子代理",
-  "Subagent: {}": "子代理：{}",
   "the terminal of this worker is closed": "此工作代理的終端機已關閉",
   "Keep: main": "保留：主工作樹",
   "Keep: git not checked": "保留：git 未檢查",
