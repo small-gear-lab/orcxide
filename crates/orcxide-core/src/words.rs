@@ -26,6 +26,7 @@ pub const MESSAGES: &[&str] = &[
     "Notebook root must be a JSON object",
     "Reference URLs must use HTTP or HTTPS and must not contain credentials.",
     "Reference numbers must be positive safe integers.",
+    "Refusing to add unrecognized folder to .gitignore: {}",
     "Say what it waits on.",
     "That suggestion is no longer listed.",
     "The last tidy-up added too many new lines at once, so nothing changed.",

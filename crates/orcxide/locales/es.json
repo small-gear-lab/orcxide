@@ -5668,5 +5668,10 @@
   "Explorer": "Explorador",
   "Downloaded '{}'": "Se descargó '{}'",
   "Failed to download '{}'.": "No se pudo descargar '{}'.",
-  "{} changed while the file was downloaded": "{} cambió mientras se descargaba el archivo"
+  "{} changed while the file was downloaded": "{} cambió mientras se descargaba el archivo",
+  "Too many changes detected. Only the first {} changes are shown.": "Se detectaron demasiados cambios. Solo se muestran los primeros {}.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "Este repositorio tiene demasiados cambios activos. ¿Agregar \"{}\" a .gitignore?",
+  "Add to .gitignore": "Agregar a .gitignore",
+  "Stage All": "Agregar todo al stage",
+  "Refusing to add unrecognized folder to .gitignore: {}": "No se añadirá una carpeta no reconocida a .gitignore: {}"
 }

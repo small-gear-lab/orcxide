@@ -2453,6 +2453,14 @@ A file in the view of a workspace of a host has "Download" in its menu, as in Or
 `cat`s it over `ssh` into a file beside that place, and moves it there when all of it arrived, unless what was there
 changed meanwhile. "Open" then opens it. Folders are not offered, as in Orca.
 
+## Too many changes (ported from Orca)
+
+The uncommitted changes of a workspace are listed up to 1,000: what is staged or in conflict always, then what git
+knows, then new files. A banner says so, with "Stage All" (which stages everything, also what is not listed) and
+"Retry". Where one of Orca's known folders (`node_modules`, `target`, `vendor`, …) is there and not ignored, it is
+offered to be added to `.gitignore`. Orca offers that in a toast once; here it stands under the banner until it is
+answered.
+
 ## The files of a pull request (ported from Orca)
 
 - The changes of all files stand under each other, with the tree of the files beside them (filter by name, by ending

@@ -5661,5 +5661,10 @@
   "Explorer": "Dateiübersicht",
   "Downloaded '{}'": "„{}“ heruntergeladen",
   "Failed to download '{}'.": "„{}“ konnte nicht heruntergeladen werden.",
-  "{} changed while the file was downloaded": "{} wurde während des Downloads geändert"
+  "{} changed while the file was downloaded": "{} wurde während des Downloads geändert",
+  "Too many changes detected. Only the first {} changes are shown.": "Zu viele Änderungen erkannt. Nur die ersten {} Änderungen werden angezeigt.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "Dieses Repository enthält zu viele aktive Änderungen. „{}“ zu .gitignore hinzufügen?",
+  "Add to .gitignore": "Zu .gitignore hinzufügen",
+  "Stage All": "Alle vormerken",
+  "Refusing to add unrecognized folder to .gitignore: {}": "Unbekannter Ordner wird nicht zu .gitignore hinzugefügt: {}"
 }

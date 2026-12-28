@@ -5,6 +5,7 @@ mod conflict;
 mod discard;
 mod editing;
 mod history;
+mod huge;
 mod listing;
 mod notes;
 mod picture;
@@ -76,6 +77,10 @@ pub(super) struct Review {
     pub(super) problem: Option<SharedString>,
     /// Why the changes could not be read the last time.
     pub(super) unreadable: Option<SharedString>,
+    /// Set when there are too many changes to list: the folder that is offered to be ignored, or nothing.
+    pub(super) huge: Option<String>,
+    /// Where that offer was answered.
+    offers_answered: std::collections::BTreeSet<PathBuf>,
     /// How many reads were started: only the last one is shown.
     reads: std::cell::Cell<u64>,
     /// Reads again while the view is shown.
@@ -314,8 +319,17 @@ impl Workbench {
                 let recurses =
                     !source.submodules.is_empty() && orcxide_core::restores_submodules(&directory);
                 let mut files = changed_files(&directory, scope)?;
+                let mut huge = None;
                 if scope == Scope::Uncommitted {
                     conflict::with_conflicts(&mut files, &source.conflicts);
+                    let must_stay = |file: &ChangedFile| {
+                        source.staged.contains(&file.path)
+                            || source.conflicts.iter().any(|one| one.path == file.path)
+                    };
+                    if orcxide_core::cap(&mut files, orcxide_core::CHANGES_LIMIT, must_stay) {
+                        huge = orcxide_core::huge_folders(&top).into_iter().next();
+                        huge = Some(huge.unwrap_or_default());
+                    }
                 }
                 let within = read_within(&directory, unfolded);
                 let (file, inside) = chosen_of(&files, &within, chosen, inside);
@@ -343,7 +357,7 @@ impl Workbench {
                         .map_err(|error| SharedString::from(error.to_string()))
                 });
                 Ok::<_, orcxide_core::Error>((
-                    (files, committed, within),
+                    (files, committed, within, huge),
                     (chosen, inside),
                     read,
                     (source, top, recurses),
@@ -365,7 +379,8 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok(((files, committed, within), (chosen, inside), read, at, listed)) => {
+                    Ok(((files, committed, within, huge), (chosen, inside), read, at, listed)) => {
+                        this.diff.huge = huge;
                         let (source, top, recurses) = at;
                         this.diff.recurses = recurses;
                         this.diff.within = within;
@@ -666,6 +681,7 @@ impl Workbench {
             .children(self.failure_cards(cx))
             .children(self.diff.problem.clone())
             .children(self.diff.unreadable.clone())
+            .children(self.huge_banner(cx))
             .children(
                 (self.diff.files.is_empty()
                     && self.diff.problem.is_none()

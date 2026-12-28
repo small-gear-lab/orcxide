@@ -5843,5 +5843,10 @@
   "Explorer": "Проводник",
   "Downloaded '{}'": "Файл «{}» скачан",
   "Failed to download '{}'.": "Не удалось скачать «{}».",
-  "{} changed while the file was downloaded": "{} изменился во время скачивания"
+  "{} changed while the file was downloaded": "{} изменился во время скачивания",
+  "Too many changes detected. Only the first {} changes are shown.": "Обнаружено слишком много изменений. Показаны только первые {}.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "В этом репозитории слишком много активных изменений. Добавить «{}» в .gitignore?",
+  "Add to .gitignore": "Добавить в .gitignore",
+  "Stage All": "Добавить всё в индекс",
+  "Refusing to add unrecognized folder to .gitignore: {}": "Неизвестная папка не будет добавлена в .gitignore: {}"
 }

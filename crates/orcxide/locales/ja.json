@@ -5563,5 +5563,10 @@
   "Explorer": "エクスプローラー",
   "Downloaded '{}'": "「{}」をダウンロードしました",
   "Failed to download '{}'.": "「{}」のダウンロードに失敗しました。",
-  "{} changed while the file was downloaded": "ダウンロード中に {} が変更された"
+  "{} changed while the file was downloaded": "ダウンロード中に {} が変更された",
+  "Too many changes detected. Only the first {} changes are shown.": "検出された変更が多すぎます。最初の {} 件のみ表示しています。",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "このリポジトリにはアクティブな変更が多すぎます。「{}」を .gitignore に追加しますか？",
+  "Add to .gitignore": ".gitignore に追加",
+  "Stage All": "すべてステージ",
+  "Refusing to add unrecognized folder to .gitignore: {}": "認識できないフォルダは .gitignore に追加しない: {}"
 }

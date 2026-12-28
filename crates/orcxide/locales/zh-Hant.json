@@ -5564,5 +5564,10 @@
   "Explorer": "檔案總管",
   "Downloaded '{}'": "已下載「{}」",
   "Failed to download '{}'.": "無法下載「{}」。",
-  "{} changed while the file was downloaded": "下載檔案時 {} 已變更"
+  "{} changed while the file was downloaded": "下載檔案時 {} 已變更",
+  "Too many changes detected. Only the first {} changes are shown.": "偵測到過多變更。僅顯示前 {} 項。",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "此存放庫目前的變更過多。是否將「{}」新增到 .gitignore？",
+  "Add to .gitignore": "新增到 .gitignore",
+  "Stage All": "暫存全部",
+  "Refusing to add unrecognized folder to .gitignore: {}": "拒絕將無法辨識的資料夾加入 .gitignore：{}"
 }

@@ -5590,5 +5590,10 @@
   "Explorer": "Gezgin",
   "Downloaded '{}'": "'{}' indirildi",
   "Failed to download '{}'.": "'{}' indirilemedi.",
-  "{} changed while the file was downloaded": "{} dosya indirilirken değişti"
+  "{} changed while the file was downloaded": "{} dosya indirilirken değişti",
+  "Too many changes detected. Only the first {} changes are shown.": "Çok fazla değişiklik algılandı. Yalnızca ilk {} değişiklik gösteriliyor.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "Bu repository çok fazla etkin değişikliğe sahip. \"{}\" .gitignore'a eklensin mi?",
+  "Add to .gitignore": ".gitignore'a ekle",
+  "Stage All": "Tümünü Stage Et",
+  "Refusing to add unrecognized folder to .gitignore: {}": "Tanınmayan klasör .gitignore dosyasına eklenmez: {}"
 }

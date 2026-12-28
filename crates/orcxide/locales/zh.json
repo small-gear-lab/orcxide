@@ -5564,5 +5564,10 @@
   "Explorer": "资源管理器",
   "Downloaded '{}'": "下载“{}”",
   "Failed to download '{}'.": "无法下载“{}”",
-  "{} changed while the file was downloaded": "下载文件时 {} 已发生变化"
+  "{} changed while the file was downloaded": "下载文件时 {} 已发生变化",
+  "Too many changes detected. Only the first {} changes are shown.": "已检测过多更改，仅显示前 {} 项",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "此存储库的活动更改过多，是否将“{}”添加到 .gitignore？",
+  "Add to .gitignore": "添加到 .gitignore",
+  "Stage All": "全部暂存",
+  "Refusing to add unrecognized folder to .gitignore: {}": "拒绝将无法识别的文件夹添加到 .gitignore：{}"
 }

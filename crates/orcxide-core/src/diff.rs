@@ -347,7 +347,8 @@ pub fn unknown(git: &dyn Git, top: &Path) -> Result<Vec<ChangedFile>, Error> {
     let mut files = Vec::new();
     for path in new.split('\0').filter(|p| !p.is_empty()) {
         // A text in any encoding has lines; what holds a NUL is binary.
-        let text = if git.counts_new_files() {
+        // Among more new files than are listed, the rest is not read.
+        let text = if git.counts_new_files() && files.len() < crate::CHANGES_LIMIT {
             git.content(&top.join(path))?
                 .filter(|bytes| !bytes.contains(&0))
         } else {

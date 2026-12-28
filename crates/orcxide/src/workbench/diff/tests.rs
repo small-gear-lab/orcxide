@@ -655,3 +655,21 @@ fn a_submodule_is_unfolded_and_what_is_inside_is_only_looked_at(cx: &mut TestApp
     assert!(cx.debug_bounds("changed-inside-2").is_none());
     let _ = std::fs::remove_dir_all(&scratched);
 }
+
+#[gpui_kit::test]
+fn too_many_changes_are_cut_off_and_the_folder_is_offered_to_be_ignored(cx: &mut TestAppContext) {
+    let root = scratch("huge");
+    repository(&root);
+    std::fs::create_dir_all(root.join("node_modules")).expect("directory");
+    for at in 0..1_005 {
+        std::fs::write(root.join(format!("node_modules/{at}")), "x\n").expect("write");
+    }
+    let (view, cx) = window(&root, cx);
+    assert!(cx.debug_bounds("too-many-changes").is_some());
+    view.read_with(cx, |this, _| assert_eq!(this.diff.files.len(), 1_000));
+    click_on("huge-ignore", cx);
+    assert!(cx.debug_bounds("too-many-changes").is_none());
+    let ignored = std::fs::read_to_string(root.join(".gitignore")).expect("read");
+    assert_eq!(ignored, "node_modules/\n");
+    let _ = std::fs::remove_dir_all(&root);
+}

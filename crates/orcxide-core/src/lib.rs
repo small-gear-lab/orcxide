@@ -49,6 +49,7 @@ mod graph;
 mod handoff;
 mod history;
 mod hooks;
+mod huge;
 mod kept;
 mod kept_branch;
 mod limits;
@@ -203,6 +204,7 @@ pub use graph::{
 pub use handoff::{Handoff, bounded_transcript};
 pub use history::{Commit, CommitId, HISTORY_LIMIT, History, commit_message, history};
 pub use hooks::{Hooks, Step, Trust, brought_setup, environment, run as run_script};
+pub use huge::{CHANGES_LIMIT, cap, huge_folders, ignore_folder};
 pub use kept_branch::{
     Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
 };

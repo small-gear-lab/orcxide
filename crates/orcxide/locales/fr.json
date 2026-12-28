@@ -5661,5 +5661,10 @@
   "Explorer": "Explorateur",
   "Downloaded '{}'": "« {} » téléchargé",
   "Failed to download '{}'.": "Échec du téléchargement de « {} ».",
-  "{} changed while the file was downloaded": "{} a changé pendant le téléchargement"
+  "{} changed while the file was downloaded": "{} a changé pendant le téléchargement",
+  "Too many changes detected. Only the first {} changes are shown.": "Trop de modifications détectées. Seules les {} premières modifications sont affichées.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "Ce dépôt contient trop de modifications actives. Ajouter « {} » à .gitignore ?",
+  "Add to .gitignore": "Ajouter à .gitignore",
+  "Stage All": "Tout indexer",
+  "Refusing to add unrecognized folder to .gitignore: {}": "Refus d’ajouter un dossier inconnu à .gitignore : {}"
 }

@@ -5564,5 +5564,10 @@
   "Explorer": "탐색기",
   "Downloaded '{}'": "'{}'을(를) 다운로드했습니다.",
   "Failed to download '{}'.": "'{}'을(를) 다운로드하지 못했습니다.",
-  "{} changed while the file was downloaded": "파일을 다운로드하는 동안 {} 이(가) 변경되었습니다"
+  "{} changed while the file was downloaded": "파일을 다운로드하는 동안 {} 이(가) 변경되었습니다",
+  "Too many changes detected. Only the first {} changes are shown.": "변경 사항이 너무 많이 감지되었습니다. 처음 {}개만 표시됩니다.",
+  "This repository has too many active changes. Add “{}” to .gitignore?": "이 저장소에 활성 변경 사항이 너무 많습니다. \"{}\"을(를) .gitignore에 추가하시겠습니까?",
+  "Add to .gitignore": ".gitignore에 추가",
+  "Stage All": "모두 스테이징",
+  "Refusing to add unrecognized folder to .gitignore: {}": "알 수 없는 폴더는 .gitignore에 추가하지 않습니다: {}"
 }
