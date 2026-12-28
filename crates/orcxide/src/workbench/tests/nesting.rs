@@ -315,4 +315,58 @@ fn projects_are_grouped_renamed_and_let_go_of_after_a_question(cx: &mut TestAppC
     cx.run_until_parked();
     assert_eq!(group(&scratch), None);
     assert_eq!(scratch.projects().list().len(), 1);
+
+    // Ticked, the projects leave the list with their group, and stay on disk.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_group_name(Naming::New(repository.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let again = group(&scratch).expect("grouped");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.ask_project_group_deletion(again.id.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    // Cancel, "Delete", and then the box: by keys too.
+    for key in ["tab", "tab", "space"] {
+        cx.simulate_keystrokes(key);
+    }
+    cx.run_until_parked();
+    assert_eq!(scratch.projects().list().len(), 1);
+    click_selector("delete-project-group", cx);
+    cx.run_until_parked();
+    assert_eq!(scratch.projects().list().len(), 0);
+    assert!(repository.join(".git").exists());
+}
+
+#[gpui_kit::test]
+fn a_workspace_dropped_onto_another_is_nested_under_it_unless_that_makes_a_loop(
+    cx: &mut TestAppContext,
+) {
+    let scratch = Scratch::new("nest-drop", &["top", "mid"]);
+    let (_view, cx) = scratch.window(cx);
+    cx.refresh().expect("drawn");
+    let drag = |from: &'static str, onto: &'static str, cx: &mut VisualTestContext| {
+        cx.refresh().expect("drawn");
+        let from = cx.debug_bounds(from).expect("row").center();
+        let onto = cx.debug_bounds(onto).expect("zone").center();
+        let none = gpui_kit::Modifiers::none();
+        cx.simulate_mouse_down(from, gpui_kit::MouseButton::Left, none);
+        cx.simulate_mouse_move(onto, gpui_kit::MouseButton::Left, none);
+        cx.simulate_mouse_move(onto, gpui_kit::MouseButton::Left, none);
+        cx.simulate_mouse_up(onto, gpui_kit::MouseButton::Left, none);
+        cx.run_until_parked();
+    };
+    // The rows after the primary checkout are those of "mid" and "top", by their names.
+    drag("workspace-0-1", "nest-onto:top", cx);
+    assert_eq!(parent_of(&scratch, "mid"), Some(scratch.worktree("top")));
+    // "top" cannot go under its own child, which is drawn under it now.
+    drag("workspace-0-2", "nest-onto:mid", cx);
+    assert_eq!(parent_of(&scratch, "top"), None);
 }

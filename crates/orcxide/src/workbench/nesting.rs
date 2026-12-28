@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use orcxide_core::{Removal, can_nest, descendants, resolved_parents, whole_loss};
@@ -21,7 +22,13 @@ use super::details::name_of;
 use super::palette::{Kind, Target};
 use super::sidebar_menu::entry;
 use super::sidebar_select::Agreed;
+use super::view_menu::Row;
 use crate::i18n::{tr, trf};
+
+fn name_in(path: &Path) -> String {
+    path.file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+}
 
 impl Workbench {
     /// Every workspace that is nested under another, by its path. Only where both are listed.
@@ -87,6 +94,59 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.change_details(child, |details| details.parent = parent, window, cx);
+    }
+
+    /// What a drag of `dragged` onto `parent` would nest: the picked rows with a picked one. Nothing when one of
+    /// them cannot go there, as then none does.
+    fn nested_by_a_drop(&self, dragged: &Path, parent: &Path, cx: &App) -> Vec<PathBuf> {
+        let picked = self.picked_workspaces(cx);
+        let children = if picked.iter().any(|p| p == dragged) {
+            picked
+        } else {
+            vec![dragged.to_owned()]
+        };
+        let parents = self.parents();
+        let fits = |child: &PathBuf| {
+            parents.get(child).map(PathBuf::as_path) != Some(parent)
+                && can_nest(&parents, child, parent)
+        };
+        if children.iter().all(fits) {
+            children
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// The middle of a row, where a dropped workspace is put under this one; at its edges the drop is the row's, as
+    /// Orca's gutters of at most 8 pixels are.
+    pub(super) fn nesting_zone(parent: &Path, cx: &Context<Self>) -> Div {
+        let (of, onto, dropped_on) = (cx.weak_entity(), parent.to_owned(), parent.to_owned());
+        let lit = cx.theme().drop_target;
+        let selector = format!("nest-onto:{}", name_in(parent));
+        let fits = move |dragged: &dyn std::any::Any, _: &mut Window, cx: &mut App| {
+            let row = dragged.downcast_ref::<Row>().filter(|row| !row.project);
+            row.zip(of.upgrade()).is_some_and(|(row, this)| {
+                !this
+                    .read(cx)
+                    .nested_by_a_drop(&row.path, &onto, cx)
+                    .is_empty()
+            })
+        };
+        div()
+            .debug_selector(move || selector)
+            .absolute()
+            .left_0()
+            .right_0()
+            .top_2()
+            .bottom_2()
+            .rounded_md()
+            .can_drop(fits)
+            .drag_over::<Row>(move |style, _, _, _| style.bg(lit).border_1())
+            .on_drop(cx.listener(move |this, row: &Row, window, cx| {
+                for child in this.nested_by_a_drop(&row.path, &dropped_on, cx) {
+                    this.set_parent(child, Some(dropped_on.clone()), window, cx);
+                }
+            }))
     }
 
     /// Ask for a workspace of `repository` that is made under the one at `parent`.

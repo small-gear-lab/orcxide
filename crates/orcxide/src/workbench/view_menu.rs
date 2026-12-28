@@ -25,8 +25,8 @@ use crate::i18n::{tr, trf};
 /// A workspace, or else a repository, that is dragged to another place in the list.
 #[derive(Clone)]
 pub(super) struct Row {
-    path: PathBuf,
-    project: bool,
+    pub(super) path: PathBuf,
+    pub(super) project: bool,
 }
 
 impl Row {
@@ -375,8 +375,8 @@ impl Workbench {
         );
     }
 
-    /// The row of a workspace can be dragged to the columns of the board, and to another place in the list while that
-    /// is sorted by hand.
+    /// The row of a workspace can be dragged onto another to be nested under it, to the columns of the board, and to
+    /// another place in the list while that is sorted by hand.
     pub(super) fn draggable_workspace(
         &self,
         row: Stateful<Div>,
@@ -384,10 +384,9 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Stateful<Div> {
         let manual = self.kept.view.list.sort_by == SortBy::Manual;
-        if !manual && !self.prefs.board.available {
-            return row;
-        }
         draggable(row, path, false, manual, cx)
+            .relative()
+            .child(Self::nesting_zone(path, cx))
     }
 
     /// The heading of a repository can be dragged while the repositories are in an order of their own.

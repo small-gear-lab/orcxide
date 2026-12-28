@@ -8036,7 +8036,10 @@ fn the_list_is_folded_grouped_and_dragged_into_an_order(cx: &mut TestAppContext)
     });
     cx.run_until_parked();
     let row = |name, cx: &mut VisualTestContext| cx.debug_bounds(name).expect("a row").center();
-    let (first, other) = (row("workspace-0-0", cx), row("workspace-0-1", cx));
+    // At its edge: a drop onto the middle of a row nests under it.
+    let top = cx.debug_bounds("workspace-0-0").expect("a row");
+    let first = gpui_kit::point(top.center().x, top.top() + px(3.));
+    let other = row("workspace-0-1", cx);
     let none = gpui_kit::Modifiers::default();
     cx.simulate_mouse_down(other, gpui_kit::MouseButton::Left, none);
     cx.simulate_mouse_move(first, gpui_kit::MouseButton::Left, none);

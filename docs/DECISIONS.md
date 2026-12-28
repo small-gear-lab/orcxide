@@ -820,16 +820,18 @@ reports `parentWorktreeId` and `childWorktreeIds`. A worktree made inside anothe
 --worktree new-child` makes a child and `new-top-level` does not. Orca also infers the parent from its environment
 variables, the calling terminal and the task of an orchestration; orcxide goes by the directory alone.
 
-Not ported: nesting by dragging a row onto another, parents on other machines, the "Nest under" picker of the dialog of
+A row dropped onto the middle of another is nested under it, with the other picked rows, where that makes no loop;
+at its edges the drop stays a reorder.
+
+Not ported: parents on other machines, the "Nest under" picker of the dialog of
 a new workspace (the menu entry names the parent, and the dialog can only take it back), and a toggle by key.
 
 ## Groups of projects (#634)
 
 As in Orca, "Project Group" in the menu of a project or workspace makes a group of it, moves it to another or takes it
 out. Grouped by project, the sidebar lists the projects of a group together under its name, which folds them away and
-has "Rename group" and "Delete group"; deleting asks first, and the projects stay. A group is kept as what its projects
-say (`group` in their settings in the registry), so one without projects is gone. Missing: groups within groups, "Remove
-contained projects" when a group is deleted, "Refresh projects", dragging groups and projects into them, and groups
+has "Rename group" and "Delete group"; deleting asks first, and the projects stay unless the question is told otherwise. A group is kept as what its projects
+say (`group` in their settings in the registry), so one without projects is gone. Missing: groups within groups, "Refresh projects", dragging groups and projects into them, and groups
 for projects of hosts. An older daemon reads a change without the group, or without the parent of a workspace, and
 says it made it: the list is read back, and the user is told to end that daemon.
 
@@ -5145,3 +5147,8 @@ While no workspace is shown, a card at the foot of the sidebar says that git is 
 on GitHub, that the GitHub CLI is not installed or not signed in. It is asked again at each activation of the window,
 when the projects change, and every thirty seconds while something is missing. A nudge about the GitHub CLI can be
 dismissed until a GitHub project appears that was not there then. Orca shows this on its start page; orcxide has none.
+
+## Deleting a group can take its projects off the list (ported from Orca)
+
+The question that deletes a group of projects has Orca's box "Remove N contained projects". Ticked, the projects leave
+orcxide as "Remove" of each would, with their terminals, which the question names; their folders stay.
