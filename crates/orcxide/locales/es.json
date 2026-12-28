@@ -5852,5 +5852,9 @@
   "Install GitHub CLI": "Instalar GitHub CLI",
   "GitHub CLI is not authenticated": "La CLI de GitHub no está autenticada",
   "Run {} in a terminal to connect your GitHub account.": "Ejecuta {} en una terminal para conectar tu cuenta de GitHub.",
-  "Learn more": "Más información"
+  "Learn more": "Más información",
+  "Remove {} contained project": "Quitar {} proyecto del grupo",
+  "Remove {} contained projects": "Quitar {} proyectos del grupo",
+  "Terminals and agents that are closed when the projects are removed: {}": "Terminales y agentes que se cierran al quitar los proyectos: {}",
+  "Unsaved changes of {} are lost when the projects are removed": "Los cambios sin guardar de {} se pierden al quitar los proyectos"
 }

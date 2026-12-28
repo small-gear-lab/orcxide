@@ -5774,5 +5774,9 @@
   "Install GitHub CLI": "GitHub CLI'yi yükle",
   "GitHub CLI is not authenticated": "GitHub CLI kimlik doğrulaması yapılmamış",
   "Run {} in a terminal to connect your GitHub account.": "GitHub hesabınızı bağlamak için bir terminalde {} komutunu çalıştırın.",
-  "Learn more": "Daha fazla bilgi"
+  "Learn more": "Daha fazla bilgi",
+  "Remove {} contained project": "İçerdiği {} projeyi kaldır",
+  "Remove {} contained projects": "İçerdiği {} projeyi kaldır",
+  "Terminals and agents that are closed when the projects are removed: {}": "Projeler kaldırıldığında kapatılan terminaller ve ajanlar: {}",
+  "Unsaved changes of {} are lost when the projects are removed": "Projeler kaldırıldığında {} dosyasındaki kaydedilmemiş değişiklikler kaybolur"
 }

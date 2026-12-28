@@ -20,11 +20,11 @@ use crate::i18n::{tr, trf};
 /// What a removal of a project would close or lose.
 pub(super) struct Lost {
     /// The names of its terminals and agents, in every window.
-    terminals: Vec<String>,
+    pub(super) terminals: Vec<String>,
     /// Its files with changes that are not on disk.
-    unsaved: Vec<PathBuf>,
+    pub(super) unsaved: Vec<PathBuf>,
     /// Videos with notes that were not sent.
-    noted: Vec<PathBuf>,
+    pub(super) noted: Vec<PathBuf>,
     /// Tells each of them apart from one that was opened since: titles change while programs run.
     pub(super) marks: Vec<String>,
 }
@@ -153,7 +153,7 @@ impl Workbench {
     }
 
     /// Forget the project, and then close what was open of it in every window.
-    fn remove_project(
+    pub(super) fn remove_project(
         &mut self,
         repository: PathBuf,
         paths: Vec<PathBuf>,

@@ -1,6 +1,7 @@
 //! The question asked before something is thrown away: what would be lost, and what can be done. Cancel comes first
 //! and is chosen at the start, so that no key pressed by habit destroys anything.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -130,6 +131,8 @@ pub(super) struct Confirmation {
     cancel: &'static str,
     /// The setting that says whether to ask this, and whether "Don't ask again" is ticked.
     skip: Option<(&'static str, bool)>,
+    /// A box that widens what an answer does: what it says, and whether it is ticked, which the answer reads.
+    option: Option<(String, Rc<Cell<bool>>)>,
 }
 
 impl Confirmation {
@@ -151,6 +154,7 @@ impl Confirmation {
             back: None,
             cancel: "Cancel",
             skip: None,
+            option: None,
         }
     }
 
@@ -172,6 +176,12 @@ impl Confirmation {
         self
     }
 
+    /// Offer to do more than the answer alone does, when the box is ticked.
+    pub(super) fn with_option(mut self, label: String, ticked: Rc<Cell<bool>>) -> Self {
+        self.option = Some((label, ticked));
+        self
+    }
+
     /// Say what would be lost, now that it is known, and offer the answers.
     pub(super) fn answerable(&mut self, lines: Vec<Line>, choices: Vec<Choice>) {
         self.lines = lines;
@@ -179,9 +189,12 @@ impl Confirmation {
         self.waiting = false;
     }
 
-    /// How many things the keys move between: the buttons, and the box when there is one.
+    /// How many things the keys move between: the buttons, and the boxes there are.
     fn stops(&self) -> usize {
-        self.choices.len() + 1 + usize::from(self.skip.is_some())
+        self.choices.len()
+            + 1
+            + usize::from(self.option.is_some())
+            + usize::from(self.skip.is_some())
     }
 
     /// Give the keys back to what had them when it is cancelled.
@@ -231,9 +244,13 @@ impl Workbench {
             self.cancel_confirmation(window, cx);
             return;
         }
-        // The box comes after the buttons.
+        // The boxes come after the buttons.
         if at > confirmation.choices.len() {
-            self.tick_skip(cx);
+            if at == confirmation.choices.len() + 1 && confirmation.option.is_some() {
+                self.tick_option(cx);
+            } else {
+                self.tick_skip(cx);
+            }
             return;
         }
         if confirmation.waiting {
@@ -249,6 +266,34 @@ impl Workbench {
             self.stop_asking(setting);
         }
         run(self, window, cx);
+    }
+
+    fn tick_option(&self, cx: &mut Context<Self>) {
+        if let Some((_, ticked)) = self.confirmation.as_ref().and_then(|c| c.option.as_ref()) {
+            ticked.set(!ticked.get());
+            cx.notify();
+        }
+    }
+
+    fn option_view(confirmation: &Confirmation, cx: &Context<Self>) -> Option<Div> {
+        let (label, ticked) = confirmation.option.as_ref()?;
+        let chosen = confirmation.chosen == confirmation.choices.len() + 1;
+        let outline = if chosen {
+            cx.theme().foreground
+        } else {
+            cx.theme().transparent
+        };
+        let toggle = Checkbox::new("confirmation-option")
+            .label(label.clone())
+            .checked(ticked.get())
+            .on_click(cx.listener(|this, _: &bool, _, cx| this.tick_option(cx)));
+        Some(
+            div()
+                .debug_selector(|| "confirmation-option".to_owned())
+                .border_1()
+                .border_color(outline)
+                .child(toggle),
+        )
     }
 
     fn tick_skip(&mut self, cx: &mut Context<Self>) {
@@ -352,6 +397,7 @@ impl Workbench {
                     .overflow_y_scroll()
                     .children(lines),
             )
+            .children(Self::option_view(confirmation, cx))
             .children(Self::skip_view(confirmation, cx))
             // Long choices take a line of their own rather than push Cancel out of the dialog.
             .child(
@@ -367,7 +413,9 @@ impl Workbench {
 
     fn skip_view(confirmation: &Confirmation, cx: &Context<Self>) -> Option<Div> {
         let (_, ticked) = confirmation.skip?;
-        let chosen = confirmation.chosen > confirmation.choices.len();
+        // It is the last stop.
+        let chosen = confirmation.chosen == confirmation.stops() - 1
+            && confirmation.chosen > confirmation.choices.len();
         let outline = if chosen {
             cx.theme().foreground
         } else {

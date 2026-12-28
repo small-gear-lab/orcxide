@@ -8,7 +8,9 @@
 //! `src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeContextMenuSubMenus.tsx`.
 //! Copyright (c) 2026 Lovecast Inc. MIT License: see `licenses/orca-MIT.txt`.
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -17,7 +19,8 @@ use gpui_kit::*;
 use orcxide_core::ProjectGroup;
 
 use super::Workbench;
-use super::confirm::{Choice, Confirmation, Line};
+use super::confirm::{Choice, Confirmation, Line, listed};
+use super::removal::file_name;
 use super::sidebar::Question;
 use crate::backend::Change;
 use crate::i18n::{tr, trf};
@@ -191,7 +194,7 @@ impl Workbench {
         self.close_field(window, cx);
     }
 
-    /// Ask before a group goes: its projects stay.
+    /// Ask before a group goes. Its projects stay, unless the box says to take them off the list with it.
     pub(super) fn ask_project_group_deletion(
         &mut self,
         id: String,
@@ -201,28 +204,75 @@ impl Workbench {
         let Some(group) = self.project_groups().into_iter().find(|g| g.id == id) else {
             return;
         };
+        let members = self.members(&id);
+        let paths: Vec<PathBuf> = self
+            .sidebar
+            .projects
+            .iter()
+            .filter(|p| members.iter().any(|(m, _)| *m == p.repository.path))
+            .flat_map(|p| p.worktrees.iter().map(|w| w.path.clone()))
+            .collect();
+        let lost = self.lost_with(&paths, cx);
         let mut lines = vec![Line::Heading(tr("Contained projects").to_owned())];
-        lines.extend(
-            self.members(&id)
-                .into_iter()
-                .map(|(_, name)| Line::Item(name)),
-        );
+        lines.extend(members.iter().map(|(_, name)| Line::Item(name.clone())));
         lines.push(Line::Text(
             tr("Project folders on disk are not deleted.").to_owned(),
         ));
+        lines.extend(listed(
+            "Terminals and agents that are closed when the projects are removed: {}",
+            &lost.terminals,
+        ));
+        for file in &lost.unsaved {
+            lines.push(Line::Warning(trf(
+                "Unsaved changes of {} are lost when the projects are removed",
+                &[&file_name(file)],
+            )));
+        }
+        for file in &lost.noted {
+            lines.push(Line::Warning(trf(
+                "Unsent notes on {} will be lost",
+                &[&file_name(file)],
+            )));
+        }
         let title = trf("Delete “{}”?", &[&group.name]);
+        let remove = Rc::new(Cell::new(false));
+        let removing = Rc::clone(&remove);
+        let count = members.len().to_string();
+        let label = if members.len() == 1 {
+            trf("Remove {} contained project", &[&count])
+        } else {
+            trf("Remove {} contained projects", &[&count])
+        };
+        let named = lost.marks;
         let delete = Choice::new(
             "delete-project-group",
             "Delete",
             true,
             move |this, window, cx| {
-                for (repository, _) in this.members(&id) {
-                    this.set_project_group(&repository, None, window, cx);
+                if !removing.get() {
+                    for (repository, _) in this.members(&id) {
+                        this.set_project_group(&repository, None, window, cx);
+                    }
+                    return;
+                }
+                // Only what the question named is closed: with more since, it is asked again.
+                let now = this.lost_with(&paths, cx).marks;
+                if now.iter().any(|mark| !named.contains(mark)) {
+                    this.ask_project_group_deletion(id.clone(), window, cx);
+                    return;
+                }
+                for (repository, _) in &members {
+                    let project = this.project_at(repository);
+                    let of = project.map_or_else(Vec::new, |p| {
+                        p.worktrees.iter().map(|w| w.path.clone()).collect()
+                    });
+                    this.remove_project(repository.clone(), of, window, cx);
                 }
             },
         );
         let ticket = self.next_id();
-        let confirmation = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        let confirmation =
+            Confirmation::new(title, lines, vec![delete], ticket, cx).with_option(label, remove);
         self.ask_confirmation(confirmation, window, cx);
     }
 

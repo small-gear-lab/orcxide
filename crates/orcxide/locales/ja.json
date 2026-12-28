@@ -5747,5 +5747,9 @@
   "Install GitHub CLI": "GitHub CLI をインストール",
   "GitHub CLI is not authenticated": "GitHub CLI が認証されていません",
   "Run {} in a terminal to connect your GitHub account.": "ターミナルで{}を実行して、GitHub アカウントに接続します。",
-  "Learn more": "詳しく見る"
+  "Learn more": "詳しく見る",
+  "Remove {} contained project": "含まれる {} 件のプロジェクトを削除",
+  "Remove {} contained projects": "含まれる {} 件のプロジェクトを削除",
+  "Terminals and agents that are closed when the projects are removed: {}": "プロジェクトを削除すると閉じられるターミナルとエージェント: {}",
+  "Unsaved changes of {} are lost when the projects are removed": "プロジェクトを削除すると、{} の未保存の変更は失われます"
 }

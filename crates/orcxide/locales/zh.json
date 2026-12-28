@@ -5748,5 +5748,9 @@
   "Install GitHub CLI": "安装 GitHub CLI",
   "GitHub CLI is not authenticated": "GitHub CLI 未经过身份验证",
   "Run {} in a terminal to connect your GitHub account.": "在终端中运行{}以连接你的 GitHub 账户",
-  "Learn more": "了解更多"
+  "Learn more": "了解更多",
+  "Remove {} contained project": "移除包含的 {} 个项目",
+  "Remove {} contained projects": "移除包含的 {} 个项目",
+  "Terminals and agents that are closed when the projects are removed: {}": "移除项目时会关闭的终端和代理：{}",
+  "Unsaved changes of {} are lost when the projects are removed": "移除项目时，{} 的未保存更改将丢失"
 }
