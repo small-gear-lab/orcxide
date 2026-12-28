@@ -5320,5 +5320,9 @@
   "Unmark viewed": "Görüldü işaretini kaldır",
   "{} / {} files viewed": "{} / {} dosya görüntülendi",
   "{} / {} file viewed": "{} / {} dosya görüntülendi",
-  "Failed to sync viewed state with GitHub.": "Görülme durumu GitHub ile eşitlenemedi."
+  "Failed to sync viewed state with GitHub.": "Görülme durumu GitHub ile eşitlenemedi.",
+  "Stage folder": "Klasörü stage'e ekle",
+  "Unstage folder": "Klasörü stage'den çıkar",
+  "Discard folder": "Klasörü at",
+  "Delete untracked in folder": "Klasördeki izlenmeyenleri sil"
 }

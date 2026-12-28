@@ -9821,6 +9821,25 @@ fn the_groups_of_changes_are_staged_and_unstaged_at_once(cx: &mut TestAppContext
     press("stage-group-Changes", cx);
     assert_eq!(staged(), ["a", "new", "sub/b"]);
 
+    // In the tree, a folder is staged, unstaged and discarded as one.
+    press("unstage-group-Staged", cx);
+    press("view-as-tree", cx);
+    press("stage-folder-1", cx);
+    assert_eq!(staged(), ["sub/b"]);
+    press("unstage-folder-4", cx);
+    assert_eq!(staged(), [] as [String; 0]);
+    let text = || std::fs::read_to_string(root.join("sub/b")).expect("read");
+    press("discard-folder-1", cx);
+    let asked = view.read_with(cx, |workbench, _| workbench.asked());
+    let asked = asked.expect("asked");
+    assert!(asked.contains("will be lost: 1\nsub/b"), "{asked}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(text(), "new\n");
+    press("discard-folder-1", cx);
+    press("discard", cx);
+    assert_eq!(text(), "old\n");
+
     // "Open in File Explorer" of a change.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

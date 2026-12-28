@@ -5571,5 +5571,9 @@
   "Unmark viewed": "Снять отметку о просмотре",
   "{} / {} files viewed": "Просмотрено файлов: {} / {}",
   "{} / {} file viewed": "Просмотрено файлов: {} / {}",
-  "Failed to sync viewed state with GitHub.": "Не удалось синхронизировать отметки о просмотре файлов с GitHub."
+  "Failed to sync viewed state with GitHub.": "Не удалось синхронизировать отметки о просмотре файлов с GitHub.",
+  "Stage folder": "Добавить папку в индекс",
+  "Unstage folder": "Убрать папку из индекса",
+  "Discard folder": "Отменить изменения в папке",
+  "Delete untracked in folder": "Удалить неотслеживаемые файлы в папке"
 }

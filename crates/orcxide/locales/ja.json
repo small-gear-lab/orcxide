@@ -5294,5 +5294,9 @@
   "Unmark viewed": "閲覧済みのマークを外す",
   "{} / {} files viewed": "{} / {} ファイルを閲覧済み",
   "{} / {} file viewed": "{} / {} 個のファイルを確認済み",
-  "Failed to sync viewed state with GitHub.": "閲覧済み状態を GitHub と同期できませんでした。"
+  "Failed to sync viewed state with GitHub.": "閲覧済み状態を GitHub と同期できませんでした。",
+  "Stage folder": "フォルダーをステージ",
+  "Unstage folder": "フォルダーのステージを解除",
+  "Discard folder": "フォルダー内の変更を破棄",
+  "Delete untracked in folder": "フォルダー内の未追跡ファイルを削除"
 }

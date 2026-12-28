@@ -5295,5 +5295,9 @@
   "Unmark viewed": "取消標記已檢視",
   "{} / {} files viewed": "已檢視 {} / {} 個檔案",
   "{} / {} file viewed": "已檢視 {} / {} 個檔案",
-  "Failed to sync viewed state with GitHub.": "無法與 GitHub 同步已檢視狀態。"
+  "Failed to sync viewed state with GitHub.": "無法與 GitHub 同步已檢視狀態。",
+  "Stage folder": "暫存資料夾",
+  "Unstage folder": "取消暫存資料夾",
+  "Discard folder": "放棄資料夾中的變更",
+  "Delete untracked in folder": "刪除資料夾中未追蹤的內容"
 }

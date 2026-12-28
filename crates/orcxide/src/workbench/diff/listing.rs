@@ -369,6 +369,74 @@ impl Workbench {
             .item(reveal)
     }
 
+    /// The files of `group` under the directory `path`.
+    fn under(&self, group: Group, path: &str) -> Vec<&ChangedFile> {
+        let inside = format!("{path}/");
+        (self.diff.files.iter())
+            .filter(|file| file.path.starts_with(&inside))
+            .filter(|file| group.holds(file, (&self.diff.source, &self.diff.committed)))
+            .collect()
+    }
+
+    /// What is done with all the files of a directory, as in Orca: under "Changes" they are discarded or staged, under
+    /// "Staged" unstaged. Nothing while the list is narrowed, which shows only some of them.
+    fn directory_actions(&self, row: &Row, at: usize, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        if self.diff.scope != Scope::Uncommitted || !self.files_filter(cx).trim().is_empty() {
+            return Vec::new();
+        }
+        let Some(group @ (Group::Changes | Group::Staged)) = row.group else {
+            return Vec::new();
+        };
+        let files = self.under(group, &row.path);
+        let untracked = files.iter().all(|file| file.status == '?');
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        if paths.is_empty() {
+            return Vec::new();
+        }
+        let button = |id: &'static str, name: &'static str, icon: IconName| {
+            div()
+                .id((id, at))
+                .debug_selector(move || format!("{id}-{at}"))
+                .flex_none()
+                .size_5()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_sm()
+                .hover(|button| button.bg(cx.theme().sidebar_accent))
+                .child(Icon::new(icon).size_3p5())
+                .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
+        };
+        let act = |act: Act| {
+            cx.listener(move |this, _: &ClickEvent, window: &mut Window, cx| {
+                cx.stop_propagation();
+                this.act(act.clone(), window, cx);
+            })
+        };
+        if group == Group::Staged {
+            return vec![
+                button("unstage-folder", "Unstage folder", IconName::Minus)
+                    .on_click(act(Act::UnstageMany(paths))),
+            ];
+        }
+        let (name, icon) = if untracked {
+            ("Delete untracked in folder", IconName::Trash)
+        } else {
+            ("Discard folder", IconName::Undo2)
+        };
+        let lost = paths.clone();
+        let discard = button("discard-folder", name, icon).on_click(cx.listener(
+            move |this, _, window, cx| {
+                cx.stop_propagation();
+                // As for a row under "Changes", what is staged stays.
+                this.ask_discard_unstaged(lost.clone(), window, cx);
+            },
+        ));
+        let stage = button("stage-folder", "Stage folder", IconName::Plus)
+            .on_click(act(Act::StageMany(paths)));
+        vec![discard, stage]
+    }
+
     /// The title of a group, which folds it, and what is done with all its files.
     fn change_group_row(
         &self,
@@ -470,7 +538,16 @@ impl Workbench {
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(Icon::new(chevron).size_3())
-            .child(name)
+            .child(div().flex_1().min_w_0().truncate().child(name))
+            .children(self.directory_actions(row, at, cx))
+            .children(row.group.map(|group| {
+                div()
+                    .flex_none()
+                    .pr_1()
+                    .text_xs()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(self.under(group, &row.path).len().to_string())
+            }))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if !this.diff.listing.folded.remove(&path) {
                     this.diff.listing.folded.insert(path.clone());

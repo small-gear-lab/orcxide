@@ -5393,5 +5393,9 @@
   "Unmark viewed": "Desmarcar como visualizado",
   "{} / {} files viewed": "{} / {} arquivos visualizados",
   "{} / {} file viewed": "{} / {} arquivo visualizado",
-  "Failed to sync viewed state with GitHub.": "Falha ao sincronizar o estado visualizado com o GitHub."
+  "Failed to sync viewed state with GitHub.": "Falha ao sincronizar o estado visualizado com o GitHub.",
+  "Stage folder": "Adicionar pasta ao stage",
+  "Unstage folder": "Remover pasta do stage",
+  "Discard folder": "Descartar pasta",
+  "Delete untracked in folder": "Excluir não rastreados na pasta"
 }

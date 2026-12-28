@@ -5295,5 +5295,9 @@
   "Unmark viewed": "본 것으로 표시 해제",
   "{} / {} files viewed": "파일 {}개 중 {}개 확인함",
   "{} / {} file viewed": "파일 {}개 중 {}개 확인함",
-  "Failed to sync viewed state with GitHub.": "본 상태를 GitHub와 동기화하지 못했습니다."
+  "Failed to sync viewed state with GitHub.": "본 상태를 GitHub와 동기화하지 못했습니다.",
+  "Stage folder": "폴더 스테이징",
+  "Unstage folder": "폴더 언스테이징",
+  "Discard folder": "폴더 변경 사항 버리기",
+  "Delete untracked in folder": "폴더의 추적되지 않은 파일 삭제"
 }

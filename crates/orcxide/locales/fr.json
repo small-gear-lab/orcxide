@@ -5390,5 +5390,9 @@
   "Unmark viewed": "Ne plus marquer comme consulté",
   "{} / {} files viewed": "{} / {} fichiers consultés",
   "{} / {} file viewed": "{} / {} fichier consulté",
-  "Failed to sync viewed state with GitHub.": "Échec de la synchronisation de l'état consulté avec GitHub."
+  "Failed to sync viewed state with GitHub.": "Échec de la synchronisation de l'état consulté avec GitHub.",
+  "Stage folder": "Stager le dossier",
+  "Unstage folder": "Déstager le dossier",
+  "Discard folder": "Abandonner le dossier",
+  "Delete untracked in folder": "Supprimer les non suivis du dossier"
 }
