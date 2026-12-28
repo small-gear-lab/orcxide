@@ -4838,5 +4838,11 @@
   "Don't show CI result lines": "不顯示 CI 結果行",
   "passed": "通過",
   "Localhost worktree labels": "localhost 工作樹標籤",
-  "Give each worktree its own localhost URLs to distinguish tabs.": "為各工作樹使用獨立的 localhost 網址，方便區分分頁。"
+  "Give each worktree its own localhost URLs to distinguish tabs.": "為各工作樹使用獨立的 localhost 網址，方便區分分頁。",
+  "Predict typing in remote terminals": "在遠端終端機預測輸入",
+  "Display text before the remote host confirms each keystroke to reduce typing lag.": "在遠端主機確認每次按鍵前顯示文字，以減少輸入延遲。",
+  "Always": "一律",
+  "Predicted text style": "預測文字樣式",
+  "Style typed text until the remote host confirms it.": "設定輸入文字在遠端主機確認前的樣式。",
+  "Dim": "淡化"
 }

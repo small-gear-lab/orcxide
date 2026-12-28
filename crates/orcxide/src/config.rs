@@ -1600,12 +1600,34 @@ impl LinkClick {
     }
 }
 
+/// When what is typed into a terminal on a host is shown before the host echoes it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PredictiveEcho {
+    #[default]
+    Off,
+    Auto,
+    Always,
+}
+
+/// How what the host has not yet echoed is told apart.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PredictiveEchoStyle {
+    #[default]
+    Underline,
+    Dim,
+    None,
+}
+
 /// The cursor and the history of the terminal. The names and the defaults are those of Orca.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 // The switches of the file are each on or off by themselves.
 #[allow(clippy::struct_excessive_bools)]
 pub struct TerminalConfig {
+    pub predictive_echo: PredictiveEcho,
+    pub predictive_echo_style: PredictiveEchoStyle,
     pub cursor_style: CursorStyle,
     pub cursor_blink: bool,
     /// From 0, unseen, to 1.
@@ -1706,6 +1728,8 @@ pub enum CursorStyle {
 impl Default for TerminalConfig {
     fn default() -> Self {
         Self {
+            predictive_echo: PredictiveEcho::Off,
+            predictive_echo_style: PredictiveEchoStyle::Underline,
             cursor_style: CursorStyle::Block,
             cursor_blink: true,
             cursor_opacity: 1.0,

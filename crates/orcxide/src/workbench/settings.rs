@@ -34,8 +34,9 @@ use crate::config::LinkPlacement;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, IdleStop, KeepAwake, KeyCasing,
-    Ligatures, Percentage, PrRefresh, PrefixChoice, SendShortcut, ShortcutPriority,
-    SidebarAppearance, SuggestionPredictor, Surface, TabOrder, ThemeChoice, UnreadBadge,
+    Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
+    SendShortcut, ShortcutPriority, SidebarAppearance, SuggestionPredictor, Surface, TabOrder,
+    ThemeChoice, UnreadBadge,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1113,6 +1114,34 @@ const SETTINGS: &[Setting] = &[
         title: "Line height",
         said: "The height of a line of the terminal, as a multiple of the height of the font.",
         control: Control::Number(terminal::Number::LINE_HEIGHT),
+    },
+    Setting {
+        key: "terminal.predictive_echo",
+        section: Section::Terminal,
+        title: "Predict typing in remote terminals",
+        said: "Display text before the remote host confirms each keystroke to reduce typing lag.",
+        control: Control::Named(
+            &[("off", "Off"), ("auto", "Auto"), ("always", "Always")],
+            |c| match c.terminal.predictive_echo {
+                PredictiveEcho::Off => "off",
+                PredictiveEcho::Auto => "auto",
+                PredictiveEcho::Always => "always",
+            },
+        ),
+    },
+    Setting {
+        key: "terminal.predictive_echo_style",
+        section: Section::Terminal,
+        title: "Predicted text style",
+        said: "Style typed text until the remote host confirms it.",
+        control: Control::Named(
+            &[("underline", "Underline"), ("dim", "Dim"), ("none", "None")],
+            |c| match c.terminal.predictive_echo_style {
+                PredictiveEchoStyle::Underline => "underline",
+                PredictiveEchoStyle::Dim => "dim",
+                PredictiveEchoStyle::None => "none",
+            },
+        ),
     },
     Setting {
         key: "terminal.cursor_style",

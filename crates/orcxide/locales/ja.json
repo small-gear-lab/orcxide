@@ -4837,5 +4837,11 @@
   "Don't show CI result lines": "CI 結果の行を表示しない",
   "passed": "成功",
   "Localhost worktree labels": "ローカルホストのワークツリーのラベル",
-  "Give each worktree its own localhost URLs to distinguish tabs.": "ワークツリーごとに専用の localhost URL を割り当て、タブを区別しやすくします。"
+  "Give each worktree its own localhost URLs to distinguish tabs.": "ワークツリーごとに専用の localhost URL を割り当て、タブを区別しやすくします。",
+  "Predict typing in remote terminals": "リモートターミナルの入力を予測表示",
+  "Display text before the remote host confirms each keystroke to reduce typing lag.": "リモートホストが各キー入力を確認する前に文字を表示し、入力の遅延を減らします。",
+  "Always": "常に",
+  "Predicted text style": "予測テキストのスタイル",
+  "Style typed text until the remote host confirms it.": "リモートホストが確認するまでの入力文字の表示形式を設定します。",
+  "Dim": "薄く表示"
 }

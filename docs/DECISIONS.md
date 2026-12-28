@@ -3992,6 +3992,15 @@ the protocol, so both act on that program.
   workspace on a host. A request that does not change the protocol ends its connection, so that each is routed by its
   own name. The proxy listens while orcxide runs.
 
+## Predictive echo for terminals on hosts (#649)
+
+- "Predict typing in remote terminals" (`terminal.predictive_echo`: off, auto, always; off) and "Predicted text
+  style" (underline, dim, none; underline) are Orca's, and so are the rules: nothing is drawn before one typed
+  character was echoed where expected, so that a password prompt shows nothing; "auto" draws only where echoes are slow.
+- Differences: there is one choice for all hosts, not one for each ("Apply to"). The program that runs on the host is
+  not known, so predictions stop on the alternate screen (editors, pagers, `tmux`) and not by Orca's list of programs.
+  The underline is solid, not dotted. A prediction is given up by time alone, as no host says which input it has taken.
+
 ## Automations: a worktree for each run, and how a run is started (#659)
 
 As in Orca, an automation says either to work in its directory or to make a new worktree for each run

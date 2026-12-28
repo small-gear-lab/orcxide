@@ -639,3 +639,41 @@ fn a_click_on_a_link_does_what_is_chosen_for_it(cx: &mut TestAppContext) {
     cx.simulate_click(link, Modifiers::default());
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/x"));
 }
+
+#[gpui_kit::test]
+fn typing_on_a_host_is_shown_before_it_is_echoed(cx: &mut TestAppContext) {
+    // A program that echoes the first key and no other.
+    let script = "stty raw -echo; printf '$ '; head -c 1 >/dev/null; printf a; sleep 30";
+    let (view, cx) = pane(script, cx);
+    wait_for(&view, "$", cx);
+    view.update(cx, |view, _| {
+        view.settings.predictive_echo = crate::config::PredictiveEcho::Always;
+        view.host = Some(super::drop::HostFiles {
+            reach: crate::remotes::Reach {
+                options: Vec::new(),
+                sshfs_options: Vec::new(),
+                destination: "nowhere".to_owned(),
+            },
+            ssh: "ssh".into(),
+            directory: None,
+        });
+    });
+    let shown = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let view = view.read(cx);
+            let session = view.session.as_ref().expect("running");
+            let mut snapshot = session.snapshot();
+            let style = view.settings.predictive_echo_style;
+            view.echo.draw(&mut snapshot, &view.palette(cx), style);
+            snapshot.row_text(0)
+        })
+    };
+    cx.simulate_input("a");
+    wait_for(&view, "$ a", cx);
+    cx.run_until_parked();
+    cx.simulate_input("b");
+    assert_eq!(shown(cx), "$ ab");
+    // Something else that is sent takes the prediction back.
+    view.update(cx, |view, _| view.send_bytes(b"x".to_vec()));
+    assert_eq!(shown(cx), "$ a");
+}

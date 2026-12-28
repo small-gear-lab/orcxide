@@ -4838,5 +4838,11 @@
   "Don't show CI result lines": "CI sonuç satırlarını gösterme",
   "passed": "başarılı",
   "Localhost worktree labels": "Localhost Worktree Etiketleri",
-  "Give each worktree its own localhost URLs to distinguish tabs.": "Sekmeleri ayırt etmek için her worktree'ye kendi localhost URL'lerini verin."
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Sekmeleri ayırt etmek için her worktree'ye kendi localhost URL'lerini verin.",
+  "Predict typing in remote terminals": "Uzak terminallerde yazmayı tahmin et",
+  "Display text before the remote host confirms each keystroke to reduce typing lag.": "Yazma gecikmesini azaltmak için uzak ana makine her tuş vuruşunu onaylamadan metni gösterin.",
+  "Always": "Her zaman",
+  "Predicted text style": "Tahmin edilen metin stili",
+  "Style typed text until the remote host confirms it.": "Uzak ana makine onaylayana kadar yazılan metni biçimlendirin.",
+  "Dim": "Soluk"
 }

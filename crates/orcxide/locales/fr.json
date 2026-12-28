@@ -4838,5 +4838,11 @@
   "Don't show CI result lines": "Ne pas afficher les lignes de résultat CI",
   "passed": "réussi",
   "Localhost worktree labels": "Libellés localhost des worktrees",
-  "Give each worktree its own localhost URLs to distinguish tabs.": "Donnez à chaque worktree ses propres URL localhost pour distinguer les onglets."
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Donnez à chaque worktree ses propres URL localhost pour distinguer les onglets.",
+  "Predict typing in remote terminals": "Prédire la saisie dans les terminaux distants",
+  "Display text before the remote host confirms each keystroke to reduce typing lag.": "Affichez le texte avant que l’hôte distant confirme chaque frappe pour réduire la latence de saisie.",
+  "Always": "Toujours",
+  "Predicted text style": "Style du texte prédit",
+  "Style typed text until the remote host confirms it.": "Appliquez un style au texte saisi jusqu’à sa confirmation par l’hôte distant.",
+  "Dim": "Atténué"
 }

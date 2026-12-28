@@ -2,6 +2,7 @@
 
 mod cursor;
 mod drop;
+mod echo;
 mod ended;
 mod find;
 mod link_actions;
@@ -192,6 +193,8 @@ pub struct TerminalView {
     images: pictures::Images,
     /// Set when the program runs on a host.
     pub host: Option<HostFiles>,
+    /// What is typed and not yet echoed by a host.
+    echo: echo::Echo,
     /// The keys that were sent and are still down.
     held: Vec<String>,
     /// The pictures that were last given to the program, the latest first.
@@ -277,6 +280,7 @@ impl TerminalView {
     fn heard(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Changed => {
+                self.echo_heard(cx);
                 self.recount(cx);
                 cx.notify();
             }
@@ -357,6 +361,7 @@ impl TerminalView {
             menu_known: None,
             images: pictures::Images::default(),
             host: None,
+            echo: echo::Echo::new(),
             held: Vec::new(),
             life: ended::Life::default(),
             recent: Vec::new(),
@@ -482,6 +487,7 @@ impl TerminalView {
         session
             .inspect(|session| {
                 self.life.draft();
+                self.echo.reset();
                 session.paste(text);
             })
             .is_some()
@@ -491,13 +497,19 @@ impl TerminalView {
     #[must_use]
     pub fn type_to(&self, reader: &Reader, keys: impl Into<Cow<'static, [u8]>>) -> bool {
         let session = self.session.as_ref().filter(|_| self.read_by(reader));
-        session.inspect(|session| session.input(keys)).is_some()
+        session
+            .inspect(|session| {
+                self.echo.reset();
+                session.input(keys);
+            })
+            .is_some()
     }
 
     /// Put text that the user dictated into the terminal they chose.
     pub fn paste(&self, text: &str) {
         if let Some(session) = &self.session {
             self.life.draft();
+            self.echo.reset();
             session.paste(text);
         }
     }
@@ -506,6 +518,7 @@ impl TerminalView {
     pub fn send_bytes(&self, keys: Vec<u8>) {
         if let Some(session) = &self.session {
             self.life.draft();
+            self.echo.reset();
             session.input(keys);
         }
     }
@@ -603,6 +616,7 @@ impl TerminalView {
         if let Some(text) = item.text().filter(|text| !text.is_empty()) {
             if let Some(session) = &self.session {
                 self.life.put();
+                self.echo.reset();
                 session.paste(&text);
                 cx.notify();
             }
@@ -713,7 +727,10 @@ impl TerminalView {
         let key = event.keystroke.key.clone();
         if let Some(bytes) = encode_stroke(&key, held_with(pressed), session.keyboard(), stroke) {
             self.life.put();
-            session.input(bytes);
+            self.predict(&bytes, cx);
+            if let Some(session) = &self.session {
+                session.input(bytes);
+            }
             if stroke == Stroke::Press {
                 self.held.push(key);
             }
@@ -765,7 +782,9 @@ impl TerminalView {
             cell_width: whole(cell.width / px(1.0)),
             cell_height: whole(cell.height / px(1.0)),
         });
-        let snapshot = session.snapshot_in(palette);
+        let mut snapshot = session.snapshot_in(palette);
+        let style = self.settings.predictive_echo_style;
+        self.echo.draw(&mut snapshot, palette, style);
         // Looked at with every frame: the screen may change under a pointer that stays.
         self.link = self.hovered.and_then(|(row, column)| {
             let position = Position {
@@ -1344,6 +1363,7 @@ impl EntityInputHandler for TerminalView {
         cx: &mut Context<Self>,
     ) {
         self.preedit.clear();
+        self.predict(text.as_bytes(), cx);
         self.send(text.as_bytes().to_vec());
         cx.notify();
     }
@@ -1357,6 +1377,7 @@ impl EntityInputHandler for TerminalView {
         cx: &mut Context<Self>,
     ) {
         new_text.clone_into(&mut self.preedit);
+        self.echo.reset();
         cx.notify();
     }
 

@@ -4838,5 +4838,11 @@
   "Don't show CI result lines": "Не показывать строки с результатами CI",
   "passed": "пройдено",
   "Localhost worktree labels": "Метки рабочих деревьев для localhost",
-  "Give each worktree its own localhost URLs to distinguish tabs.": "Выделять каждому рабочему дереву собственные URL localhost, чтобы различать вкладки."
+  "Give each worktree its own localhost URLs to distinguish tabs.": "Выделять каждому рабочему дереву собственные URL localhost, чтобы различать вкладки.",
+  "Predict typing in remote terminals": "Предсказывать ввод в удалённых терминалах",
+  "Display text before the remote host confirms each keystroke to reduce typing lag.": "Показывать текст до подтверждения каждого нажатия удалённым сервером, чтобы снизить задержку ввода.",
+  "Always": "Всегда",
+  "Predicted text style": "Стиль предсказанного текста",
+  "Style typed text until the remote host confirms it.": "Оформление введённого текста до подтверждения удалённым сервером.",
+  "Dim": "Приглушённый"
 }
