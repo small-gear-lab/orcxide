@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "Le chemin du dossier ne peut pas être vide",
   "Folder must be inside the current workspace": "Le dossier doit se trouver dans l'espace de travail actuel",
   "A file with that name already exists": "Un fichier portant ce nom existe déjà",
-  "Failed to save file": "Impossible d'enregistrer le fichier"
+  "Failed to save file": "Impossible d'enregistrer le fichier",
+  "Previous change": "Modification précédente",
+  "Next change": "Modification suivante"
 }

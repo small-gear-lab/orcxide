@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "O caminho da pasta não pode estar vazio",
   "Folder must be inside the current workspace": "A pasta deve estar dentro do espaço de trabalho atual",
   "A file with that name already exists": "Já existe um arquivo com esse nome",
-  "Failed to save file": "Não foi possível salvar o arquivo"
+  "Failed to save file": "Não foi possível salvar o arquivo",
+  "Previous change": "Alteração anterior",
+  "Next change": "Próxima alteração"
 }

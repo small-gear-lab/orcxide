@@ -6,8 +6,10 @@ use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::diff::{Diff, DiffFile, DiffMode, DiffParseOptions, DiffState};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::text_encoding::Reading;
@@ -145,6 +147,40 @@ impl Workbench {
         }
     }
 
+    /// The buttons to the change before and after, as in the header of Orca's diffs.
+    fn change_buttons(&self, cx: &Context<Self>) -> Div {
+        let changes = self
+            .diff
+            .shown
+            .iter()
+            .any(|shown| shown.patch.lines().any(|line| line.starts_with("@@")));
+        let button = |id: &'static str, icon| {
+            Button::new(id)
+                .debug_selector(move || id.to_owned())
+                .ghost()
+                .xsmall()
+                .icon(icon)
+                .disabled(!changes)
+        };
+        div()
+            .flex()
+            .flex_none()
+            .child(
+                button("previous-change", IconName::ArrowUp)
+                    .tooltip_with_action(
+                        tr("Previous change"),
+                        &PreviousChange,
+                        Some(super::CONTEXT),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.step_change(false, cx))),
+            )
+            .child(
+                button("next-change", IconName::ArrowDown)
+                    .tooltip_with_action(tr("Next change"), &NextChange, Some(super::CONTEXT))
+                    .on_click(cx.listener(|this, _, _, cx| this.step_change(true, cx))),
+            )
+    }
+
     fn mode_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let side_by_side = self.side_by_side;
         div()
@@ -270,7 +306,10 @@ impl Workbench {
                             .children(title),
                     )
                     .children(self.edit_button(cx))
-                    .children(edited.is_none().then(|| self.mode_button(cx))),
+                    .children(edited.is_none().then(|| self.mode_button(cx)))
+                    .children(
+                        (edited.is_none() && pictures.is_none()).then(|| self.change_buttons(cx)),
+                    ),
             )
             .children(left_out)
             .child(

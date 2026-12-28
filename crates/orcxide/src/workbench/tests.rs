@@ -2879,6 +2879,31 @@ fn check_all_files(view: &Entity<Workbench>, root: &Path, cx: &mut VisualTestCon
 }
 
 #[gpui_kit::test]
+fn the_diff_has_buttons_to_its_changes(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-change-buttons-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    git(&root, &["init", "-q", "-b", "main"]);
+    std::fs::write(root.join("a"), "old\n").expect("write");
+    git(&root, &["add", "."]);
+    git(&root, &["commit", "-q", "-m", "a"]);
+    std::fs::write(root.join("a"), "new\n").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.workspaces[workbench.active].path = Some(root.clone());
+            workbench.open_changes(window, cx);
+            workbench.show_all(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("previous-change").is_some());
+    click_selector("next-change", cx);
+    std::fs::remove_dir_all(&root).expect("remove");
+}
+
+#[gpui_kit::test]
 fn the_changes_of_a_workspace_are_read_in_the_window(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {

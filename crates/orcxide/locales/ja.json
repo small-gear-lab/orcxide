@@ -4909,5 +4909,7 @@
   "Folder path cannot be empty": "フォルダーパスを空にすることはできません",
   "Folder must be inside the current workspace": "フォルダーは現在のワークスペース内に指定してください",
   "A file with that name already exists": "同じ名前のファイルがすでに存在します",
-  "Failed to save file": "ファイルを保存できませんでした"
+  "Failed to save file": "ファイルを保存できませんでした",
+  "Previous change": "前の変更",
+  "Next change": "次の変更"
 }

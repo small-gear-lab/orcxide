@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "文件夹路径不能为空",
   "Folder must be inside the current workspace": "文件夹必须位于当前工作区内",
   "A file with that name already exists": "已存在同名文件",
-  "Failed to save file": "无法保存文件"
+  "Failed to save file": "无法保存文件",
+  "Previous change": "上一个更改",
+  "Next change": "下一个更改"
 }

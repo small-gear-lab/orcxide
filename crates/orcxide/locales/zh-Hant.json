@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "資料夾路徑不可為空白",
   "Folder must be inside the current workspace": "資料夾必須位於目前的工作區內",
   "A file with that name already exists": "已存在同名檔案",
-  "Failed to save file": "無法儲存檔案"
+  "Failed to save file": "無法儲存檔案",
+  "Previous change": "上一個變更",
+  "Next change": "下一個變更"
 }

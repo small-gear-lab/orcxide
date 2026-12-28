@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "Klasör yolu boş olamaz",
   "Folder must be inside the current workspace": "Klasör mevcut çalışma alanının içinde olmalı",
   "A file with that name already exists": "Bu adda bir dosya zaten var",
-  "Failed to save file": "Dosya kaydedilemedi"
+  "Failed to save file": "Dosya kaydedilemedi",
+  "Previous change": "Önceki değişiklik",
+  "Next change": "Sonraki değişiklik"
 }

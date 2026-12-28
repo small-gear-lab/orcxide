@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "Путь к папке не может быть пустым",
   "Folder must be inside the current workspace": "Папка должна находиться в текущем рабочем пространстве",
   "A file with that name already exists": "Файл с таким именем уже существует",
-  "Failed to save file": "Не удалось сохранить файл"
+  "Failed to save file": "Не удалось сохранить файл",
+  "Previous change": "Предыдущее изменение",
+  "Next change": "Следующее изменение"
 }

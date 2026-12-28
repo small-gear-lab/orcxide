@@ -4910,5 +4910,7 @@
   "Folder path cannot be empty": "폴더 경로는 비워 둘 수 없습니다",
   "Folder must be inside the current workspace": "폴더는 현재 워크스페이스 안에 있어야 합니다",
   "A file with that name already exists": "같은 이름의 파일이 이미 있습니다",
-  "Failed to save file": "파일을 저장하지 못했습니다"
+  "Failed to save file": "파일을 저장하지 못했습니다",
+  "Previous change": "이전 변경",
+  "Next change": "다음 변경"
 }
