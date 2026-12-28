@@ -78,8 +78,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree create",
         summary: "Create a new orcxide-managed worktree",
-        usage: "worktree create --name <name> [--repo <selector>] [--member <id-or-name>...] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
-        flags: "name repo member base-branch branch comment parent-worktree no-parent",
+        usage: "worktree create --name <name> [--repo <selector>|--project <id-or-name>] [--member <id-or-name>...] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
+        flags: "name repo project member base-branch branch comment parent-worktree no-parent",
         switches: "no-parent",
         notes: &[
             "If --repo is omitted, orcxide infers the repo from the current worktree.",
@@ -582,7 +582,14 @@ fn parent_of_new(repositories: &Repositories, call: &Call) -> Result<Option<Path
 fn create(call: &Call) -> Result<Reply, Failure> {
     let name = call.required("name")?;
     let repositories = repositories().map_err(Failure::runtime)?;
-    let project = if let Some(selector) = call.optional("repo") {
+    if call.has("repo") && call.has("project") {
+        return Err(Failure::argument(
+            "Choose either --repo or --project, not both.",
+        ));
+    }
+    // A project of orcxide is one repository, or a folder with several: its id and name are those of the repository.
+    let project = if let Some(selector) = call.optional("repo").or_else(|| call.optional("project"))
+    {
         repo::selected(&repositories, call.here, selector)?
     } else {
         let here = select(&repositories, call.here, "current").map_err(|_| {

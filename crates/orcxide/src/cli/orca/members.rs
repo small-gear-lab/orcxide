@@ -7,6 +7,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use orcxide_core::{ProjectMember, Repository};
+use serde_json::json;
 
 use super::Failure;
 
@@ -64,12 +65,28 @@ fn one<'a>(
         let hints: Vec<String> = git.map(|member| hint(member, &project.path)).collect();
         hints.join(", ")
     };
+    // As Orca's `knownMembers`: the path is the id.
+    let summaries = |of: &mut dyn Iterator<Item = &ProjectMember>| {
+        of.map(|member| {
+            let kind = if member.folder { "folder" } else { "git" };
+            let mut summary = json!({"id": member.path, "name": member.name, "kind": kind});
+            if let Some(relative) = relative(member, &project.path) {
+                summary["relativePath"] = json!(relative);
+            }
+            summary
+        })
+        .collect()
+    };
     match found[..] {
-        [] => Err(Failure::argument(format!(
-            "Unknown --member \"{selector}\" in project \"{}\". Available Git repositories: {}.",
-            project.name,
-            known()
-        ))),
+        [] => {
+            let mut failure = Failure::argument(format!(
+                "Unknown --member \"{selector}\" in project \"{}\". Available Git repositories: {}.",
+                project.name,
+                known()
+            ));
+            failure.known_members = summaries(&mut members.iter().filter(|member| !member.folder));
+            Err(failure)
+        }
         [member] if member.folder => Err(Failure::argument(format!(
             "Member \"{}\" is a shared folder. --member only selects Git repositories.",
             member.name
@@ -80,6 +97,7 @@ fn one<'a>(
                 "Ambiguous --member \"{selector}\" in project \"{}\". Use an explicit member ID.",
                 project.name
             ));
+            failure.known_members = summaries(&mut found.iter().copied());
             for member in found.iter().filter(|member| !member.folder) {
                 failure = failure.next(format!(
                     "Use --member id:{} for {}.",
@@ -138,6 +156,8 @@ pub fn selected(project: &Repository, selectors: &[&str]) -> Result<Vec<PathBuf>
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use std::path::PathBuf;
 
     use orcxide_core::{ProjectMember, Repository, RepositorySettings};
@@ -179,5 +199,16 @@ mod tests {
         assert!(refused(&["web", "cli"]).starts_with("Unknown --member \"cli\""));
         assert!(refused(&["/code/api"]).contains("is the required Git root"));
         assert_eq!(refused(&[" "]), "Missing value for --member");
+        let known = |selectors: &[&str]| {
+            let failure = selected(&project, selectors).expect_err("refused");
+            failure.known_members
+        };
+        let summaries = known(&["web", "cli"]);
+        assert_eq!(summaries.len(), 3, "the folder is not offered");
+        assert_eq!(
+            summaries[1],
+            json!({"id": "/code/api", "name": "API", "kind": "git"})
+        );
+        assert_eq!(known(&["web", "api"]).len(), 2);
     }
 }

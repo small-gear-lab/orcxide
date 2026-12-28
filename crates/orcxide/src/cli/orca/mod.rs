@@ -166,6 +166,8 @@ pub struct Failure {
     pub code: &'static str,
     pub message: String,
     pub next: Vec<String>,
+    /// The repositories of a project that a wrong `--member` could have meant.
+    pub known_members: Vec<Value>,
 }
 
 impl Failure {
@@ -174,6 +176,7 @@ impl Failure {
             code,
             message: message.into(),
             next: Vec::new(),
+            known_members: Vec::new(),
         }
     }
 
@@ -436,9 +439,12 @@ fn answer(done: Result<Reply, Failure>, json: bool, out: &mut impl Write) -> Res
         }
         Ok(reply) => writeln!(out, "{}", reply.text).map_err(written),
         Err(failure) if json => {
+            let mut data = json!({"nextSteps": failure.next});
+            if !failure.known_members.is_empty() {
+                data["knownMembers"] = failure.known_members.into();
+            }
             let envelope = json!({"id": "local", "ok": false,
-                "error": {"code": failure.code, "message": failure.message,
-                    "data": {"nextSteps": failure.next}},
+                "error": {"code": failure.code, "message": failure.message, "data": data},
                 "_meta": {"runtimeId": null}});
             writeln!(out, "{envelope:#}").map_err(written)?;
             Err(String::new())
