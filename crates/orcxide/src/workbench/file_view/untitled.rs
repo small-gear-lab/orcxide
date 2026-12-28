@@ -181,7 +181,7 @@ impl Workbench {
             self.follow_files(&root, &from, &to);
         }
         if let Some(file) = self.files.iter_mut().find(|file| file.id == id) {
-            file.untitled = false;
+            file.untitled = None;
         }
         self.drop_save_as(id, window, cx);
         self.keep_drafts(cx);

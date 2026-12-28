@@ -10,6 +10,7 @@ use super::Workbench;
 use super::palette_actions::Do;
 use crate::i18n::{tr, trf};
 use crate::plugins;
+use crate::saved::Untitled;
 
 impl Workbench {
     /// Where a new file goes: the top of the workspace.
@@ -77,9 +78,11 @@ impl Workbench {
         match new_markdown(&root, &root, template) {
             Ok(path) => {
                 self.view_file(&path, window, cx);
-                if let Some(file) = self.file_mut() {
-                    file.untitled = true;
-                }
+                self.mark_untitled(if template.is_some() {
+                    Untitled::Filled
+                } else {
+                    Untitled::Empty
+                });
                 self.show_source(window, cx);
             }
             Err(error) => {

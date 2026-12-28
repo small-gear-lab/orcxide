@@ -33,6 +33,7 @@ use super::{Overlay, Workbench};
 use crate::groups::{Group, Item};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
+use crate::saved::{SavedFile, Untitled};
 
 /// What is done after tabs of files were closed.
 pub(super) type Then = Rc<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
@@ -151,6 +152,50 @@ impl Workbench {
         }
     }
 
+    /// The file that was just opened is a new one that has no name of its own yet.
+    pub(super) fn mark_untitled(&mut self, made: Untitled) {
+        if let Some(file) = self.file_mut() {
+            file.untitled = Some(made);
+            self.remember();
+        }
+    }
+
+    pub(super) fn restore_untitled(&mut self, id: Id, saved: &SavedFile) {
+        if let Some(file) = self.files.iter_mut().find(|file| file.id == id) {
+            file.untitled = saved.untitled;
+        }
+    }
+
+    /// Close the tabs of `ids`, whose changes are saved or given up. A new file that nothing was ever put into goes
+    /// with its tab, as in Orca.
+    pub(super) fn close_tabs_of(&mut self, ids: &[Id], window: &Window, cx: &mut Context<Self>) {
+        let untouched: Vec<PathBuf> = self
+            .files
+            .iter()
+            .filter(|file| ids.contains(&file.id) && file.untitled == Some(Untitled::Empty))
+            .map(|file| file.path.clone())
+            .collect();
+        self.drop_files(|file| ids.contains(&file.id), cx);
+        let mut removed = false;
+        for path in untouched {
+            // Another window may have it open.
+            let others = self.other_windows(cx);
+            let elsewhere = others.iter().any(|other| {
+                let files = &other.workbench.read(cx).files;
+                files.iter().any(|file| file.path == path)
+            });
+            // Only what is still an empty file: an agent or another editor may have written to it.
+            let empty = std::fs::symlink_metadata(&path)
+                .is_ok_and(|found| found.is_file() && found.len() == 0);
+            if !elsewhere && empty {
+                removed |= std::fs::remove_file(&path).is_ok();
+            }
+        }
+        if removed {
+            self.read_tree(window, cx).detach();
+        }
+    }
+
     /// Take the tabs away that `gone` names, with what was typed there. A neighbor is shown in place of the one
     /// that was.
     pub(super) fn drop_files(&mut self, gone: impl Fn(&FileView) -> bool, cx: &mut Context<Self>) {
@@ -236,7 +281,7 @@ impl Workbench {
             .filter(|file| ids.contains(&file.id) && !file.unsaved(cx) && !file.has_notes(cx))
             .map(|file| file.id)
             .collect();
-        self.drop_files(|file| clean.contains(&file.id), cx);
+        self.close_tabs_of(&clean, window, cx);
         ids.retain(|id| self.files.iter().any(|file| file.id == *id));
         if ids.is_empty() {
             then(self, window, cx);
@@ -271,13 +316,13 @@ impl Workbench {
         let discard = Choice::new("discard", "Don't Save", true, {
             let (ids, then) = (ids.clone(), then.clone());
             move |this, window, cx| {
-                this.drop_files(|file| file.id == id, cx);
+                this.close_tabs_of(&[id], window, cx);
                 this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
             }
         });
         let save = Choice::new("save", "Save", false, move |this, window, cx| {
             if this.write_file(id, window, cx) {
-                this.drop_files(|file| file.id == id, cx);
+                this.close_tabs_of(&[id], window, cx);
                 this.close_files_then(ids[1..].to_vec(), then.clone(), window, cx);
             } else {
                 // Why it could not be saved is said beside the file.

@@ -24,6 +24,7 @@ use crate::i18n::{tr, trf};
 use crate::layout::Direction;
 use crate::layout::Id;
 use crate::plugins;
+use crate::saved::Untitled;
 
 /// An action of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,7 +219,14 @@ impl Workbench {
             return;
         };
         match new_untitled(&root, &extension, &content) {
-            Ok(path) => self.view_file(&path, window, cx),
+            Ok(path) => {
+                self.view_file(&path, window, cx);
+                self.mark_untitled(if content.is_empty() {
+                    Untitled::Empty
+                } else {
+                    Untitled::Filled
+                });
+            }
             Err(error) => {
                 eprintln!("orcxide: a new file: {error}");
                 self.sidebar

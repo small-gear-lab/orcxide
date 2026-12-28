@@ -654,6 +654,7 @@ impl Workbench {
             for file in &packed.files {
                 let id = self.reopen_file(at, &file.path, file.preview, window, cx);
                 self.restore_pin(id, file.pinned);
+                self.restore_untitled(id, file);
                 if packed.shows_file {
                     shown_file = Some((at, id));
                 }

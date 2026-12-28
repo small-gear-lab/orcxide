@@ -22,6 +22,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use markdown::mdast::Node;
 
+use super::export::{escaped, unescaped};
 use super::viewer;
 use crate::i18n::tr;
 use crate::layout::Id;
@@ -294,20 +295,6 @@ impl MarkdownPlugin for Diagrams {
                 ),
         )
     }
-}
-
-fn unescaped(html: &str) -> String {
-    html.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&amp;", "&")
-}
-
-fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// The HTML `page` with each diagram drawn, as the preview shows it: the picture, or what is wrong above the source.

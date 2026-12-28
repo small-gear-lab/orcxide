@@ -4448,7 +4448,9 @@ what makes a workspace one of an SSH host.
 
 - A file of "New Markdown" asks for a name and a folder of the workspace when it is saved, as in Orca; autosave
   keeps writing it under `untitled.md` until then. Nothing that has the chosen name is written over.
-- That a file is still untitled is not kept: after a restart, or after its tab was closed, it saves as `untitled.md`.
+- As in Orca, that a file is still untitled is kept over a restart, and renaming it ends that. An untitled file that
+  is still empty on disk when its tab is closed (or its changes are given up) is deleted without a question, as Orca
+  deletes it: there is nothing in it. One that was made with something in it (a template, a plugin's content) stays.
   Orca keeps it with the session, and removes such a file when it is closed untouched: neither is built.
 
 ## "Refresh" of a browser profile and the import hint

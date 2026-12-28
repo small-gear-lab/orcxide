@@ -53,6 +53,7 @@ use crate::i18n::{tr, trf};
 use crate::look::code_colored;
 use crate::pages::{self, What};
 use crate::requests::{self, Asked};
+use crate::saved::Untitled;
 use crate::vim;
 use encoding::read_text;
 pub(in crate::workbench) use encoding::{append_line_end, cannot_hold};
@@ -184,7 +185,7 @@ pub(super) struct FileView {
     /// The cells and the kernel, of a notebook.
     notebook: Option<Box<notebook::NotebookView>>,
     /// It was made by "New Markdown" and has not been given a name: saving it asks for one.
-    pub(super) untitled: bool,
+    pub(super) untitled: Option<Untitled>,
     save_as: Option<Box<untitled::SaveAs>>,
     /// The picture of the preview that is shown large.
     lightbox: Option<Box<lightbox::Lightbox>>,
@@ -771,7 +772,7 @@ impl Workbench {
             vim: vim::Vim::default(),
             notebook: None,
             lightbox: None,
-            untitled: false,
+            untitled: None,
             save_as: None,
             table: None,
             diagram: None,
@@ -994,7 +995,7 @@ impl Workbench {
     }
 
     pub(super) fn save_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(file) = self.file().filter(|file| file.untitled) {
+        if let Some(file) = self.file().filter(|file| file.untitled.is_some()) {
             return self.ask_name(file.id, window, cx);
         }
         if let Some(id) = self.file().map(|file| file.id)

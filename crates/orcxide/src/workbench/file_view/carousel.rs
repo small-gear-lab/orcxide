@@ -1,12 +1,14 @@
 // The carousel of pictures is ported from Orca (https://github.com/stablyai/orca), commit ac959917b:
 //   src/shared/markdown/markdown-carousel.ts
 //   src/renderer/src/components/editor/document-images/MarkdownImageCarousel.tsx
+//   src/renderer/src/components/editor/document-images/markdown-image-carousel-export.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A `carousel` block of code whose slides are pictures, shown one at a time.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui_kit::assets::IconName;
@@ -16,6 +18,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use markdown::mdast::Node;
 
+use super::export::{escaped, unescaped};
 use super::preview;
 use crate::i18n::tr;
 use crate::layout::Id;
@@ -123,6 +126,61 @@ fn slides(source: &str) -> Option<Vec<Slide>> {
         }
     }
     parts.iter().map(|part| slide(part)).collect()
+}
+
+/// The HTML `page` of a document in `directory` with each carousel as its pictures one below the other. What cannot
+/// be shown is named instead.
+pub(super) fn exported(page: &str, directory: &Path) -> String {
+    const OPEN: &str = "<pre><code class=\"language-";
+    const CLOSE: &str = "</code></pre>";
+    let mut done = String::with_capacity(page.len());
+    let mut rest = page;
+    while let Some(at) = rest.find(OPEN) {
+        let (before, from) = rest.split_at(at);
+        done.push_str(before);
+        let Some(end) = from.find(CLOSE).map(|end| end + CLOSE.len()) else {
+            rest = from;
+            break;
+        };
+        let (block, after) = from.split_at(end);
+        let parts = block[OPEN.len()..block.len() - CLOSE.len()].split_once("\">");
+        let shown = parts
+            .filter(|(language, _)| language.eq_ignore_ascii_case("carousel"))
+            .and_then(|(_, source)| slides(&unescaped(source)));
+        match shown {
+            Some(slides) => {
+                for slide in slides {
+                    write_slide(&mut done, &slide, directory);
+                }
+            }
+            None => done.push_str(block),
+        }
+        rest = after;
+    }
+    done.push_str(rest);
+    done
+}
+
+fn write_slide(into: &mut String, slide: &Slide, directory: &Path) {
+    let missing = preview::named_file(directory, &slide.src).is_some_and(|file| !file.is_file());
+    if missing {
+        let named = if slide.alt.is_empty() {
+            &slide.src
+        } else {
+            &slide.alt
+        };
+        let _ = writeln!(into, "<p>{}</p>", escaped(named));
+        return;
+    }
+    let title = slide.title.as_ref().map_or_else(String::new, |title| {
+        format!(" title=\"{}\"", escaped(title))
+    });
+    let _ = writeln!(
+        into,
+        "<p><img src=\"{}\" alt=\"{}\"{title} /></p>",
+        escaped(&slide.src),
+        escaped(&slide.alt)
+    );
 }
 
 /// The picture of the slide that is shown.
@@ -336,7 +394,21 @@ impl MarkdownPlugin for Carousel {
 
 #[cfg(test)]
 mod tests {
-    use super::slides;
+    use std::path::Path;
+
+    use super::{exported, slides};
+
+    #[test]
+    fn a_printed_carousel_is_all_of_its_pictures() {
+        let page = "<p>a</p>\n<pre><code class=\"language-carousel\">![one](https://x/a.png?b&amp;c)\n\
+                    &lt;!-- slide --&gt;\n![&lt;gone&gt;](no-such.png &quot;Two&quot;)\n</code></pre>\n\
+                    <pre><code class=\"language-carousel\">text\n</code></pre>\n";
+        let done = exported(page, Path::new("/nowhere"));
+        assert!(done.contains("<p><img src=\"https://x/a.png?b&amp;c\" alt=\"one\" /></p>"));
+        assert!(done.contains("<p>&lt;gone&gt;</p>"));
+        // One that is no carousel stays code.
+        assert!(done.contains("<code class=\"language-carousel\">text"));
+    }
 
     #[test]
     fn a_carousel_is_pictures_and_nothing_else() {

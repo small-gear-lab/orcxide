@@ -781,6 +781,10 @@ impl Workbench {
     pub(in crate::workbench) fn follow_files(&mut self, root: &Path, from: &str, to: &str) {
         let (old, new) = (root.join(from), root.join(to));
         for file in &mut self.files {
+            // A file that is given a name has one; one that only goes elsewhere with its folder does not.
+            if file.path == old {
+                file.untitled = None;
+            }
             if let Ok(rest) = file.path.strip_prefix(&old) {
                 file.path = if rest.as_os_str().is_empty() {
                     new.clone()

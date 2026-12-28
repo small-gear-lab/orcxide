@@ -51,7 +51,7 @@ impl Workbench {
         let discard = Choice::new("discard", "Don't Save", true, {
             let panes = panes.clone();
             move |this, window, cx| {
-                this.drop_files(|file| file.id == id, cx);
+                this.close_tabs_of(&[id], window, cx);
                 this.ask_or_end(panes.clone(), window, cx);
             }
         });

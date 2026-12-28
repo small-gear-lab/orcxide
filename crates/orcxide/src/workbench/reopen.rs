@@ -26,6 +26,7 @@ impl Workbench {
                 path: file.path.clone(),
                 preview: file.preview,
                 pinned: file.pinned,
+                untitled: file.untitled,
             })
             .collect()
     }

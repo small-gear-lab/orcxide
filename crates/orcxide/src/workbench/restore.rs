@@ -128,6 +128,7 @@ impl Workbench {
                 .map(|file| {
                     let id = self.reopen_file(at, &file.path, file.preview, window, cx);
                     self.restore_pin(id, file.pinned);
+                    self.restore_untitled(id, file);
                     id
                 })
                 .collect();

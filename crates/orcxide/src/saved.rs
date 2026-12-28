@@ -104,6 +104,18 @@ pub struct SavedFile {
     pub preview: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
+    /// A new file that was not named yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untitled: Option<Untitled>,
+}
+
+/// How a new file that was not named yet was made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Untitled {
+    /// Empty: it goes with its tab when nothing was ever put into it.
+    Empty,
+    /// With something in it, from a template or a plugin: it stays.
+    Filled,
 }
 
 /// A tab of a group.

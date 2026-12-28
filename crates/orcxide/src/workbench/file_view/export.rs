@@ -1,6 +1,8 @@
 // The document that is printed and its look are ported from Orca (https://github.com/stablyai/orca), commit 482c3f76:
 // src/renderer/src/components/editor/markdown/export/markdown-export-html.ts,
 // src/renderer/src/components/editor/markdown/export/export-css.ts.
+// The carousels are laid out as src/renderer/src/components/editor/document-images/markdown-image-carousel-export.ts
+// does, at commit ac959917b.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! "Export as PDF" of a Markdown preview: the document as HTML, printed by a Chromium of its own without a window.
@@ -17,7 +19,7 @@ use markdown::{CompileOptions, Constructs, Options, ParseOptions};
 
 use super::super::Workbench;
 use super::super::confirm::{Choice, Confirmation, Line};
-use super::{diagrams, linked, math};
+use super::{carousel, diagrams, linked, math};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
@@ -60,14 +62,14 @@ hr { border: 0; border-top: 1px solid #d0d7de; margin: 1.5em 0; }
 @media print { pre, code, table, img, svg { page-break-inside: avoid; }
   h1, h2, h3, h4, h5, h6 { page-break-after: avoid; } }";
 
-fn escaped(text: &str) -> String {
+pub(super) fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
 
-fn unescaped(html: &str) -> String {
+pub(super) fn unescaped(html: &str) -> String {
     html.replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
@@ -157,7 +159,7 @@ pub(super) fn html(title: &str, source: &str, directory: &Path) -> String {
          style-src 'unsafe-inline'; font-src data: https:;\" />\n\
          <base href=\"{base}/\" />\n<title>{}</title>\n<style>{CSS}</style>\n</head>\n<body>\n{}\n</body>\n</html>\n",
         escaped(title),
-        typeset(&body)
+        typeset(&carousel::exported(&body, directory))
     )
 }
 

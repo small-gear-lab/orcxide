@@ -240,3 +240,73 @@ fn an_untitled_file_is_named_when_it_is_saved_and_nothing_is_written_over(cx: &m
     assert_eq!(std::fs::read_to_string(&taken).expect("read"), "kept");
     std::fs::remove_dir_all(&root).expect("remove");
 }
+
+#[gpui_kit::test]
+fn a_new_file_that_nothing_was_put_into_goes_with_its_tab(cx: &mut TestAppContext) {
+    let root = directory("untouched");
+    std::fs::write(root.join("other.md"), "kept").expect("write");
+    let (view, cx) = workbench(cx);
+    show(&view, &root.join("other.md"), cx);
+    let new = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.workspaces[workbench.active].path = Some(root.clone());
+                workbench.add_markdown(None, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            workbench.file().expect("a file").path.clone()
+        })
+    };
+    let close = |cx: &mut VisualTestContext| {
+        cx.simulate_keystrokes("ctrl-w");
+        cx.run_until_parked();
+    };
+
+    // It is remembered as not named yet, so that it is the same after a restart.
+    let made = new(cx);
+    let saved = cx.read_entity(&view, |workbench, _| {
+        let workspace = workbench.workspace().path.clone();
+        workbench.saved_files(workspace.as_deref())
+    });
+    let remembered = saved.iter().find(|file| file.path == made);
+    assert!(remembered.expect("remembered").untitled.is_some());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let at = workbench.active;
+            workbench.drop_files(|file| file.path == made, cx);
+            let id = workbench.reopen_file(at, &made, false, window, cx);
+            workbench.restore_untitled(id, remembered.expect("remembered"));
+            workbench.show_file_tab(id, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    close(cx);
+    assert!(!made.exists());
+
+    // What was typed is asked about, and giving it up leaves nothing of the file either.
+    let made = new(cx);
+    cx.simulate_input("text");
+    close(cx);
+    assert!(made.exists());
+    click_selector("discard", cx);
+    assert!(!made.exists());
+
+    // Something that was written to it from elsewhere stays, and so does a file that was given a name.
+    let made = new(cx);
+    std::fs::write(&made, "from an agent").expect("write");
+    close(cx);
+    assert!(made.exists());
+    std::fs::remove_file(&made).expect("removed");
+    let made = new(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            std::fs::rename(&made, root.join("named.md")).expect("renamed");
+            workbench.follow_files(&root, "untitled.md", "named.md");
+        });
+    });
+    close(cx);
+    assert!(root.join("named.md").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
