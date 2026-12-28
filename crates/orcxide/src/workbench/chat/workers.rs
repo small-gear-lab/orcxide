@@ -14,6 +14,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Chat;
+use gpui_kit::component::tooltip::Tooltip;
+
 use crate::cli::{Dock, DockRow, DockState, Mail, Started};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -53,6 +55,32 @@ enum Action {
 fn time_left(asked: &crate::cli::Asked, now: i64) -> Option<String> {
     let left = asked.expires_at? - now;
     (left > 0).then(|| format!("{}:{:02}", left / 60, left % 60))
+}
+
+/// A model as its own chat's header says it: `claude-opus-4-1-20250805` is "Opus 4.1".
+fn model_label(model: &str) -> String {
+    let model = model.trim();
+    if let Some(version) = model.strip_prefix("gpt-") {
+        return format!("GPT-{version}");
+    }
+    let Some(rest) = model.strip_prefix("claude-") else {
+        return model.to_owned();
+    };
+    let mut parts = rest
+        .split('-')
+        .filter(|part| part.len() != 8 || part.parse::<u32>().is_err());
+    let Some(family) = parts.next() else {
+        return model.to_owned();
+    };
+    let mut letters = family.chars();
+    let family: String = letters
+        .next()
+        .map(|c| c.to_ascii_uppercase())
+        .into_iter()
+        .chain(letters)
+        .collect();
+    let version = parts.collect::<Vec<_>>().join(".");
+    format!("{family} {version}").trim_end().to_owned()
 }
 
 fn elapsed(seconds: i64) -> String {
@@ -302,8 +330,12 @@ impl Workbench {
         let terminal = row.terminal;
         let key = format!("worker-detail-{}", row.dispatch);
         let open = terminal.is_none() && row.state.failed() && chat.opened.contains(&key);
+        let facts = row.model.as_deref().map(model_label);
         let line = div()
             .id(("docked-worker", at))
+            .when_some(facts, |line, facts| {
+                line.tooltip(move |window, cx| Tooltip::new(facts.clone()).build(window, cx))
+            })
             .debug_selector(move || format!("docked-worker-{at}"))
             .flex()
             .items_center()
@@ -656,6 +688,7 @@ impl Workbench {
                 terminal: None,
                 title: "mend the roof".to_owned(),
                 agent: "codex".to_owned(),
+                model: None,
                 state: DockState::Failed,
                 started_at: None,
                 changed_at: None,
@@ -677,6 +710,7 @@ impl Workbench {
                 terminal: None,
                 title: "mend the roof".to_owned(),
                 agent: "codex".to_owned(),
+                model: None,
                 state: DockState::NeedsYou,
                 started_at: None,
                 changed_at: None,
@@ -691,5 +725,18 @@ impl Workbench {
             }];
         }
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::model_label;
+
+    #[test]
+    fn a_model_is_said_by_its_family_and_version() {
+        assert_eq!(model_label("claude-opus-4-1-20250805"), "Opus 4.1");
+        assert_eq!(model_label("claude-sonnet-5"), "Sonnet 5");
+        assert_eq!(model_label("gpt-5.2"), "GPT-5.2");
+        assert_eq!(model_label("opus"), "opus");
     }
 }

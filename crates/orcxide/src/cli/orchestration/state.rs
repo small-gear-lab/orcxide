@@ -111,6 +111,8 @@ pub struct Worker {
     /// `starting`, `ready`, `succeeded`, `failed`, `stopped` or `abandoned`.
     pub state: String,
     pub agent: String,
+    /// The model it was started with, when one was named.
+    pub model: Option<String>,
     pub directory: String,
     /// The worktree it works in was made for it.
     pub made_worktree: bool,

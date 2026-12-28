@@ -207,7 +207,14 @@ impl Workbench {
                         "Copy install command",
                         INSTALL,
                         cx,
-                    )),
+                    ))
+                    // The files and the agents are read again each time this is drawn.
+                    .child(
+                        button("orchestration-recheck", tr("Re-check"), false, cx)
+                            .text_xs()
+                            .debug_selector(|| "orchestration-recheck".to_owned())
+                            .on_click(cx.listener(|_, _, _, cx| cx.notify())),
+                    ),
             )
             .child(
                 div()

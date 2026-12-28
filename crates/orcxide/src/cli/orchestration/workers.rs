@@ -464,6 +464,7 @@ fn claim(
             state: "starting".to_owned(),
             made_worktree,
             agent,
+            model: call.optional("model").map(str::to_owned),
             directory: elsewhere.unwrap_or_else(|| directory.to_string_lossy().into_owned()),
             own_terminal: start.terminal.is_none(),
             keep_open: call.has("keep-open"),

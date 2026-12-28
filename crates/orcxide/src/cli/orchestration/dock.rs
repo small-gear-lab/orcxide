@@ -50,6 +50,7 @@ pub struct DockRow {
     pub terminal: Option<u64>,
     pub title: String,
     pub agent: String,
+    pub model: Option<String>,
     pub state: DockState,
     /// When it started, in seconds since 1970.
     pub started_at: Option<i64>,
@@ -158,6 +159,7 @@ fn row(state: &State, dispatch: &Dispatch, now: i64) -> Option<DockRow> {
             .task(&dispatch.task_id)
             .map_or_default(super::state::Task::title),
         agent: worker.agent.clone(),
+        model: worker.model.clone(),
         state: dock_state,
         started_at,
         changed_at,

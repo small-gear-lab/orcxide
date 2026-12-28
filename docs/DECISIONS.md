@@ -2119,6 +2119,9 @@ and the card in the chat of the coordinator counts it down, as Orca's does. Wher
   passes `--from` of the coordinator is taken for it.
 - A depth or approval setting is the user's; nothing stops an agent from editing the configuration file.
 
+A row of the dock says the model its worker was started with when it is pointed at (Orca: in the card of the row). The
+model is the one `--model` named; what an agent picks by itself is not known.
+
 ## Tab groups (#483)
 
 The tabs of a workspace stand in groups side by side, as in Orca, each with its own strip and its own tab in front.
