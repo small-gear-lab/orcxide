@@ -4078,6 +4078,42 @@ fn the_window_stays_over_unsaved_changes_until_told_what_to_do(
     let _ = std::fs::remove_file(&file);
 }
 
+#[gpui_kit::test]
+fn ctrl_q_quits_after_the_same_question_even_where_closing_hides(cx: &mut TestAppContext) {
+    let file = std::env::temp_dir().join(format!("orcxide-quit-{}", std::process::id()));
+    std::fs::write(&file, "text").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| this.set_minimize_to_tray(true));
+    });
+    let left = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            this.tray.leaving == super::tray_icon::Leaving::Gone
+        })
+    };
+    edit(&view, &file, cx);
+    cx.simulate_keystrokes("ctrl-q");
+    assert!(
+        asked(&view, cx)
+            .expect("asked")
+            .starts_with("Unsaved Changes\n")
+    );
+    assert!(!left(cx));
+    // To stay is also not to quit later.
+    cx.simulate_keystrokes("escape");
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.tray.leaving, super::tray_icon::Leaving::No);
+    });
+    cx.simulate_keystrokes("ctrl-q");
+    cx.run_until_parked();
+    assert!(asked(&view, cx).is_some());
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert!(left(cx));
+    assert_eq!(std::fs::read_to_string(&file).expect("read"), "text");
+    let _ = std::fs::remove_file(&file);
+}
+
 /// The names of the tabs of files, with `*` on the one that is shown, `?` on a preview and `+` on unsaved ones.
 fn file_tabs(view: &Entity<Workbench>, cx: &VisualTestContext) -> Vec<String> {
     cx.read_entity(view, |workbench, cx| {

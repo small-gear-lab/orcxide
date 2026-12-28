@@ -172,6 +172,7 @@ mod project_settings;
 mod projects;
 mod question;
 mod quick;
+mod quit;
 mod rates;
 mod recent_files;
 mod removal;
@@ -792,6 +793,7 @@ impl Workbench {
         window.on_window_should_close(cx, move |window, cx| {
             asked
                 .update(cx, |this, cx| {
+                    this.tray.leaving = tray_icon::Leaving::No;
                     if this.is_secondary() {
                         // Its tabs go back to the main window, which closes it.
                         if this.may_close_window(window, cx) {
@@ -1888,9 +1890,11 @@ impl Render for Workbench {
             .map(|root| Self::on_commands(root, cx))
             .map(|root| Self::floating_actions(root, cx))
             .map(|root| Self::on_keybound(root, cx))
+            .on_action(cx.listener(|this, _: &quit::Quit, window, cx| this.quit(window, cx)))
             .flex_col()
             .children(frame::title_bar(window.window_decorations()).map(|bar| {
                 bar.on_close_window(cx.listener(|this, _, window, cx| {
+                    this.tray.leaving = tray_icon::Leaving::No;
                     if !this.close_to_tray(window, cx) && this.may_close_window(window, cx) {
                         window.remove_window();
                     }

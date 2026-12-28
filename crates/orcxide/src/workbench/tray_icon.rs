@@ -18,12 +18,24 @@ use crate::i18n::tr;
 use crate::status::Status;
 use crate::tray::{Art, Asked, Tray};
 
+/// How far quitting the program has come.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Leaving {
+    #[default]
+    No,
+    /// What would be lost is being asked about.
+    Asking,
+    Gone,
+}
+
 #[derive(Default)]
 pub(super) struct TrayIcon {
     /// None where there is no bus of a session.
     tray: Option<Tray>,
     /// Whether something came to wait while the window was not looked at.
     waiting: bool,
+    /// Whether the program is being quit.
+    pub(super) leaving: Leaving,
     /// The setting: closing the window keeps the program running.
     keep: bool,
     /// Made when it was said once that the program keeps running.
@@ -79,13 +91,8 @@ impl Workbench {
             while let Ok(asked) = asked.recv().await {
                 let done = this.update_in(cx, |this, window, cx| match asked {
                     Asked::Open => window.activate_window(),
-                    Asked::Quit => {
-                        // What is not saved is asked about first, as at the close of the window.
-                        window.activate_window();
-                        if this.may_close_window(window, cx) {
-                            window.remove_window();
-                        }
-                    }
+                    // What is not saved is asked about first, as at the close of the window.
+                    Asked::Quit => this.quit(window, cx),
                 });
                 if done.is_err() {
                     break;

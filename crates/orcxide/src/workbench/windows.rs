@@ -64,6 +64,17 @@ struct Registry(Vec<Member>);
 
 impl Global for Registry {}
 
+/// The first window of the program, while it is open.
+pub(super) fn main_window(cx: &App) -> Option<Other> {
+    let registry = cx.try_global::<Registry>()?;
+    let main = registry.0.iter().find(|member| member.number == MAIN)?;
+    Some(Other {
+        number: MAIN,
+        workbench: main.workbench.upgrade()?,
+        window: main.window,
+    })
+}
+
 /// Another window.
 pub(super) struct Other {
     pub(super) number: u32,
@@ -721,13 +732,12 @@ impl Workbench {
         self.move_to_window(Moved::All, Destination::Window(MAIN), cx);
     }
 
-    /// Whether another window has a file that is not saved; it is then asked about it.
+    /// Whether another window has a file, of this machine or of a host, that is not saved; it is then asked about it.
     pub(super) fn others_keep_the_window(&self, cx: &mut Context<Self>) -> bool {
-        let Some(other) = self
-            .other_windows(cx)
-            .into_iter()
-            .find(|other| !other.workbench.read(cx).unsaved_files(cx).is_empty())
-        else {
+        let Some(other) = self.other_windows(cx).into_iter().find(|other| {
+            let other = other.workbench.read(cx);
+            !other.unsaved_files(cx).is_empty() || !other.unsaved_on_hosts(cx).is_empty()
+        }) else {
             return false;
         };
         cx.defer(move |cx| {

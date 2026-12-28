@@ -788,6 +788,7 @@ pub fn bind_keys_with(cx: &mut App, chosen: &BTreeMap<String, Keys>, priority: S
 pub fn bind_fixed_keys(cx: &mut App) {
     super::browser::bind_keys(cx);
     super::confirm::bind_keys(cx);
+    super::quit::bind(cx);
     super::file_view::bind_notebook_keys(cx);
     operations::bind_keys(cx);
     file_view::bind_keys(cx);

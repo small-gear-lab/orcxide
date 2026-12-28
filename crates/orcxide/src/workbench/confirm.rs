@@ -208,6 +208,8 @@ impl Workbench {
             return;
         };
         if at == 0 {
+            // To stay is also not to quit.
+            self.tray.leaving = super::tray_icon::Leaving::No;
             self.cancel_confirmation(window, cx);
             return;
         }
@@ -304,6 +306,7 @@ impl Workbench {
             .key_context(CONTEXT)
             .track_focus(&confirmation.focus)
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                this.tray.leaving = super::tray_icon::Leaving::No;
                 this.cancel_confirmation(window, cx);
             }))
             .on_action(cx.listener(|this, _: &Press, window, cx| {

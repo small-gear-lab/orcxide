@@ -4589,3 +4589,6 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - The sound and its volume are set as in Orca: a file of one's own is picked in a file dialog and kept while another
   sound is chosen, a chosen sound is played, and the volume is a slider in steps of 5 for the sounds that orcxide
   plays. The file dialog of GPUI takes no filter, so it does not narrow to audio files as Orca's does.
+- Ctrl+Q quits, as Exit does in Orca's menu: it asks what a close of the window asks (files that are not saved), also
+  where the close would only hide the window to the tray, and the Quit of the tray does the same. Terminals go on in
+  the daemon; without one they end with the program, as they do when the window is closed.
