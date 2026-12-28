@@ -254,9 +254,26 @@ impl Workbench {
         banners
     }
 
-    /// The settings, where the sessions are listed.
+    /// What is good news goes by itself, as Orca's toast does.
+    fn unsay_restarted(cx: &Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(4))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.sidebar.daemon.said == Some("Daemon restarted.") {
+                    this.sidebar.daemon.said = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The settings, at the row where the sessions are listed.
     fn show_sessions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open_settings_at(super::settings::Section::Terminal, window, cx);
+        self.seek_setting(tr("Manage sessions"), window, cx);
     }
 
     /// Ask before the daemon is restarted, naming every terminal that ends with it.
@@ -286,18 +303,25 @@ impl Workbench {
         cx.spawn_in(window, async move |this, cx| {
             let found = reading.await;
             let _ = this.update(cx, |this, cx| {
+                // A daemon that is stuck says nothing: the tabs of the windows are what is known.
+                let mut known = Vec::new();
+                if found.is_err() {
+                    known = this.tab_names(cx);
+                    for other in this.other_windows(cx) {
+                        known.extend(other.workbench.read(cx).tab_names(cx));
+                    }
+                }
                 let Some(asked) = this.confirmation.as_mut().filter(|c| c.ticket == ticket) else {
                     return;
                 };
                 let mut lines = vec![Line::Text(said.to_owned())];
-                match found {
-                    Ok(sessions) => {
-                        let names: Vec<String> = sessions.iter().map(named).collect();
-                        lines.extend(listed("Terminals that will be ended: {}", &names));
-                    }
-                    Err(_) => lines.push(Line::Warning(
-                        tr("What runs in a terminal cannot be told.").to_owned(),
-                    )),
+                if let Ok(sessions) = found {
+                    let names: Vec<String> = sessions.iter().map(named).collect();
+                    lines.extend(listed("Terminals that will be ended: {}", &names));
+                } else {
+                    let untold = tr("What runs in a terminal cannot be told.");
+                    lines.push(Line::Warning(untold.to_owned()));
+                    lines.extend(listed("Terminals that will be ended: {}", &known));
                 }
                 let restart = Choice::new("restart-daemon", "Restart", true, |this, window, cx| {
                     this.restart_daemon(window, cx);
@@ -307,6 +331,14 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    fn tab_names(&self, cx: &App) -> Vec<String> {
+        let tabs = self
+            .workspaces
+            .iter()
+            .flat_map(|w| w.tabs.iter().enumerate());
+        tabs.map(|(at, tab)| self.tab_title(tab, at, cx)).collect()
     }
 
     /// End the daemon, start another, and bring the tabs of every window back in it. As agreed to.
@@ -391,6 +423,7 @@ impl Workbench {
             Ok(client) => {
                 self.backend = Backend::Daemon(client);
                 self.sidebar.daemon.said = Some("Daemon restarted.");
+                Self::unsay_restarted(cx);
             }
             Err(error) => {
                 eprintln!("orcxide: the daemon could not be restarted: {error}");

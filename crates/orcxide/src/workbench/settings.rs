@@ -2515,6 +2515,19 @@ impl Workbench {
         self.put_setting(key, new, window, cx);
     }
 
+    /// Show only the rows that `words` names, as if it had been typed in the search of the settings.
+    pub(super) fn seek_setting(
+        &self,
+        words: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((input, _)) = &self.settings.search {
+            input.update(cx, |input, cx| input.set_value(words, window, cx));
+            cx.notify();
+        }
+    }
+
     pub(super) fn focus_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.settings.search {
             Some((input, _)) => input.update(cx, |input, cx| input.focus(window, cx)),

@@ -12,6 +12,7 @@ use super::super::settings::Section;
 use super::super::{SettingsFiles, Workbench};
 use super::{asked, connected_with, press, serve, shape, stop, until, wait_for, workbench};
 use crate::backend::Backend;
+use crate::i18n::tr;
 use crate::service::Service;
 
 type Daemons = Arc<Mutex<Vec<JoinHandle<std::io::Result<bool>>>>>;
@@ -170,6 +171,44 @@ fn a_session_is_ended_from_the_settings_only_once_agreed(cx: &mut TestAppContext
     press("session-kill-1", cx);
     press("kill-session", cx);
     until(cx, "ended", |cx| shape(&view, cx) == (vec![1], 0));
+
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_stuck_daemon_leads_to_the_sessions_and_the_tabs_are_named(cx: &mut TestAppContext) {
+    let (root, directory) = root("stuck-window");
+    let daemon = serve(&directory, &root);
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let (view, cx) = connected_with(&directory, cx, |workbench| {
+        workbench.set_settings_files(Some(files));
+    });
+    // A service that cannot be asked, as one that is stuck: it hangs up on whoever asks.
+    let silent = RuntimeDirectory::new(root.join("silent"));
+    std::fs::create_dir_all(silent.path()).expect("directory");
+    let listener = std::os::unix::net::UnixListener::bind(silent.socket()).expect("socket");
+    std::thread::spawn(move || while listener.accept().is_ok() {});
+    let managed = service(&silent, &root, &Daemons::default());
+    view.update(cx, |this, cx| {
+        this.set_daemon_service(Some(managed), cx);
+        this.set_stalled(true, cx);
+    });
+    press("daemon-review", cx);
+    until(cx, "listed", |cx| {
+        cx.debug_bounds("sessions-restart").is_some()
+    });
+
+    press("sessions-restart", cx);
+    until(cx, "told", |cx| {
+        let untold = tr("What runs in a terminal cannot be told.");
+        asked(&view, cx).is_some_and(|said| said.contains(untold))
+    });
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("ended: 1"), "{said}");
 
     stop(&directory, daemon);
     let _ = std::fs::remove_dir_all(&root);
