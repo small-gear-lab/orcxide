@@ -1142,6 +1142,18 @@ in Orca. Every page of a PDF is there: `pdfinfo` says how large each is, a page 
 near the view, and the picture of a page that left is dropped from memory. An SVG made much larger than itself is not
 redrawn, so its edges soften.
 
+## Forms of a PDF
+
+- As in Orca, the fields of a PDF in a tab are filled in on its pages, the tab is unsaved until Ctrl+S or autosave
+  writes the file, and Reload discards. A PDF in a diff is only looked at.
+- Orca does this with pdf.js. Here `lopdf` (MIT) reads the fields and writes them, as an incremental update: the file
+  as it was stays in front, byte for byte. The controls are those of orcxide, over the pictures of the pages.
+- pdf.js writes how a filled field looks. Here `NeedAppearances` is set and the reader that opens the file draws the
+  text; a reader that does not honour it shows the field empty.
+- A file that another program wrote since it was read is not written over: the tab says so and stays unsaved.
+- Not filled in: read-only and hidden fields, push buttons (and so a button that resets the form), lists with more than
+  one choice at once, signatures, and encrypted files. Scripts of a form are not run.
+
 ## Search and replace in a file (#352)
 
 The editor of gpui-component finds and replaces: Ctrl-F and Ctrl-H, with match case, whole words, the matches counted,
@@ -1719,8 +1731,8 @@ reaching into frames and shadow roots, previews of pasted pictures, and choosing
 - Orca searches with pdf.js. Here the pages are pictures made by `pdftoppm`, so the words and their places come from
   `pdftotext -bbox`, of the same poppler, and the matches are marked over the pictures.
 - A match inside a word is marked as if the characters of the word were equally wide, so the mark can be off by a
-  little. A match that goes on to another page is not found, and neither is anything in a page that is not shown (only
-  the first 20 are).
+  little. A match that goes on to another page is not found, and neither is what was filled into a form and not
+  drawn in the page.
 
 ## Looking for a newer version (#422)
 

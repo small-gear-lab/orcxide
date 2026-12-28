@@ -17,6 +17,7 @@ pub(in crate::workbench) use export::browser;
 pub(super) mod external;
 mod find;
 mod formatting;
+mod forms;
 mod front_matter;
 mod json_problems;
 mod language;
@@ -52,6 +53,7 @@ use crate::groups::Item;
 use crate::i18n::{tr, trf};
 use crate::look::code_colored;
 use crate::pages::{self, What};
+use crate::pdf_form;
 use crate::requests::{self, Asked};
 use crate::saved::Untitled;
 use crate::vim;
@@ -164,6 +166,8 @@ pub(super) struct FileView {
     /// Of a Markdown file.
     reading: Option<Reading>,
     zoom: viewer::Zoom,
+    /// The form of a PDF that has one.
+    form: Option<Box<forms::Filled>>,
     /// The bar that searches a PDF, while it is open.
     find: Option<find::Find>,
     /// The bar that asks for a line, while it is open.
@@ -320,6 +324,7 @@ impl FileView {
         matches!(&self.content, Content::Text { editor, disk, .. } if !disk.holds(editor.read(cx).text()))
             // A cell that the file does not take yet would be lost with the tab too.
             || self.table.as_ref().is_some_and(|table| table.holds_unwritten())
+            || self.form.as_ref().is_some_and(|form| form.unsaved())
     }
 
     /// The view that it has beside its source.
@@ -769,6 +774,7 @@ impl Workbench {
             look,
             reading,
             zoom: viewer::Zoom::default(),
+            form: None,
             find: None,
             goto: None,
             cursors,
@@ -860,14 +866,23 @@ impl Workbench {
         let into = pages::next_directory(&runtime.path().join("pages"));
         let reading = cx.background_spawn({
             let path = path.clone();
-            async move { pages::pdf_sizes("pdfinfo".as_ref(), &path) }
+            async move {
+                let sizes = pages::pdf_sizes("pdfinfo".as_ref(), &path);
+                // A form that cannot be read is not filled in; the pages are shown all the same.
+                let form = fs::read(&path)
+                    .ok()
+                    .and_then(|bytes| Some((pdf_form::read(&bytes).ok()?, bytes)))
+                    .map(|(form, bytes)| (bytes, form));
+                (sizes, form)
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let read = reading.await;
-            let _ = this.update(cx, |this, cx| {
+            let (read, form) = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
                 let Some(file) = this.files.iter_mut().find(|file| file.path == path) else {
                     return;
                 };
+                let id = file.id;
                 file.content = match read {
                     Ok(sizes) => {
                         file.zoom
@@ -884,6 +899,9 @@ impl Workbench {
                     }
                     Err(why) => Content::Other(why.into()),
                 };
+                if let Some(form) = form {
+                    this.take_form(id, form, window, cx);
+                }
                 cx.notify();
             });
         })
@@ -1120,6 +1138,9 @@ impl Workbench {
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return false;
         };
+        if file.form.is_some() {
+            return self.write_form(id, cx);
+        }
         let Content::Text {
             editor, disk, form, ..
         } = &mut file.content
@@ -1319,7 +1340,10 @@ impl Workbench {
                 Self::pages_view(
                     (("file-body", file.id).into(), ZoomOf::File),
                     &file.zoom,
-                    file.find.as_ref(),
+                    (
+                        file.find.as_ref(),
+                        file.form.as_deref().map(|form| (file.id, form)),
+                    ),
                     pages,
                     pdf,
                     about,

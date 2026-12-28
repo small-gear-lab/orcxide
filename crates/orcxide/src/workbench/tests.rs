@@ -17,6 +17,7 @@ mod launch_picker;
 mod media;
 mod nesting;
 mod passwords;
+mod pdf_forms;
 mod profiles;
 mod sidebar;
 mod source_ai;

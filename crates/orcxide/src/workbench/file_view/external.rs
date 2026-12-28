@@ -102,6 +102,13 @@ impl Workbench {
             Content::Other(_) if What::of(&kind(&file.path)).is_none() => {
                 self.reread_file(id, window, cx);
             }
+            // What was filled into a form is not thrown away for what was written meanwhile.
+            _ if written && file.unsaved(cx) => {
+                if let Some(file) = self.files.iter_mut().find(|file| file.id == id) {
+                    file.outside = Outside::Changed;
+                    cx.notify();
+                }
+            }
             _ if written && now.is_some() => self.reread_file(id, window, cx),
             _ => {}
         }

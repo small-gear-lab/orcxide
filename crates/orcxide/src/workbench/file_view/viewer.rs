@@ -23,8 +23,9 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, ElementExt as _, S
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::super::Workbench;
+use super::super::{Id, Workbench};
 use super::find::{self, Find};
+use super::forms::Filled;
 use crate::i18n::{tr, trf};
 use crate::pages;
 
@@ -619,14 +620,15 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> AnyElement {
         let about = (tr("PDF preview").to_owned(), None);
-        Self::pages_view(place, zoom, None, pages, None, about, cx)
+        Self::pages_view(place, zoom, (None, None), pages, None, about, cx)
     }
 
     /// The pictures of the pages of a file, one under the other, fitted to the width.
     pub(super) fn pages_view(
         (id, of): (ElementId, ZoomOf),
         zoom: &Zoom,
-        find: Option<&Find>,
+        // What is over the pages: the matches of a search, and the fields of a form.
+        (find, form): (Option<&Find>, Option<(Id, &Filled)>),
         pages: &[(PathBuf, (f32, f32))],
         kind: Option<&'static str>,
         about: (String, Option<SharedString>),
@@ -648,7 +650,12 @@ impl Workbench {
             .items_center()
             .gap(px(find::BETWEEN))
             .children(pages.iter().enumerate().map(|(number, page)| {
-                page_of(number, page, scale, seen.contains(&number), find, cx)
+                let near = seen.contains(&number);
+                let fields = form
+                    .filter(|_| near)
+                    .into_iter()
+                    .flat_map(|(id, filled)| Self::form_layer(id, filled, number, scale, cx));
+                page_of(number, page, scale, near, find, cx).children(fields)
             }))
             .children(about.1);
         let smaller = stepped(scale, false, fitted, PAGE);

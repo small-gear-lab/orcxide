@@ -79,6 +79,7 @@ spellbook = "0.4"
 aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 ring = "0.17"
+lopdf = { version = "0.48.0", default-features = false }
 
 [dev-dependencies]
 # A stand-in keyring at the other end of a socket.

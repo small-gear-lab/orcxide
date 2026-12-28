@@ -56,6 +56,7 @@ mod mcp_bridge;
 mod opencode;
 mod outcome;
 mod pages;
+mod pdf_form;
 mod pictures;
 mod plugins;
 mod reader;
