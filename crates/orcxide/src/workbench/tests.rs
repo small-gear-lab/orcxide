@@ -21,6 +21,7 @@ mod nesting;
 mod passwords;
 mod pdf_forms;
 mod profiles;
+mod setup_prompt;
 mod shared_paths;
 mod sidebar;
 mod source_ai;

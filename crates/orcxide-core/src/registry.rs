@@ -60,6 +60,8 @@ pub struct RepositorySettings {
     pub sparse_presets: Vec<SparsePreset>,
     /// Paths of the primary checkout that new worktrees link to, over those of `orca.yaml`.
     pub shared_paths: Vec<String>,
+    /// The card that offers a setup script was dismissed.
+    pub setup_prompt_dismissed: bool,
     /// Also given to them; only the names and where the values are.
     pub secrets: Vec<ProjectSecret>,
     /// Let agents ask whether its workspaces are trusted, rather than saying so before they start.
@@ -136,6 +138,7 @@ impl RepositorySettings {
                 .collect(),
             sparse_presets: self.sparse_presets,
             shared_paths: tidied_paths(self.shared_paths),
+            setup_prompt_dismissed: self.setup_prompt_dismissed,
             secrets: tidied_secrets(self.secrets),
             agents_ask: self.agents_ask,
             color: self.color.filter(|color| {

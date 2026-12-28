@@ -258,6 +258,8 @@ impl Workbench {
         let form_presets = listed.map_or_default(|p| p.repository.settings.sparse_presets.clone());
         let secrets = listed.map_or_default(|p| p.repository.settings.secrets.clone());
         let shared_paths = listed.map_or_default(|p| p.repository.settings.shared_paths.clone());
+        let setup_prompt_dismissed =
+            listed.is_some_and(|p| p.repository.settings.setup_prompt_dismissed);
         let group = listed.and_then(|p| p.repository.settings.group.clone());
         let outside = listed.map_or_default(|p| p.repository.settings.outside.clone());
         let members = listed.map_or_default(|p| {
@@ -288,6 +290,7 @@ impl Workbench {
             sparse_presets: form_presets,
             secrets,
             shared_paths,
+            setup_prompt_dismissed,
             agents_ask: form.agents_ask,
             icon: form.icon,
             color: form.color,

@@ -5116,3 +5116,14 @@ covers the directories of `orca.yaml`. A removal does not name these links as lo
 
 **Not as Orca:** nothing is copied in their place where the file system could (Orca does so on macOS only), and the
 worktrees of hosts over SSH and of task folders take only what `orca.yaml` and `.worktreeinclude` say.
+
+## The card that offers a setup script (ported from Orca)
+
+At the foot of the sidebar, once the project of the shown workspace has a second worktree and neither its settings nor
+its `orca.yaml` set worktrees up. It offers what Superset, Conductor, Codex, cmux, Cursor, Capy, Copilot or a dev
+container say, or else the install command of the package manager, in Orca's order. A guess is shown and can be changed
+before it is saved; an imported script is saved only from a dialog that shows all of it. Both are saved as the local
+script of the project, and the files are only read. Dismissing is kept with the project.
+
+**Not as Orca:** there is no policy to ignore the scripts of `orca.yaml`, so no card for that. The named commands of a
+dev container run in the order of their names. A project on a host over SSH is not looked into.

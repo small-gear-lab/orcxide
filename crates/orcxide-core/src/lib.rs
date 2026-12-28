@@ -80,6 +80,7 @@ mod review_notes;
 mod search;
 mod secrets;
 mod sessions;
+mod setup_imports;
 mod shared_links;
 pub mod side_by_side;
 mod skills;
@@ -258,6 +259,7 @@ pub use sessions::{
     delete_session, limit_cut, listed_subagents, resume_arguments, search_conversations,
     session_cache, session_file_of, sessions, sessions_where, undeletable,
 };
+pub use setup_imports::{SetupCandidate, setup_candidates};
 pub use skills::{
     Deletion, Reader, Skill, SkillRoots, add_skill, remove_skill, skill_deletion, skills,
 };

@@ -193,6 +193,7 @@ mod sections;
 mod settings;
 mod setup_choice;
 mod setup_guide;
+mod setup_prompt;
 mod shared_paths;
 mod shortcuts;
 mod side;

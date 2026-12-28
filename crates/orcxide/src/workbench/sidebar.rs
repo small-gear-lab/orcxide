@@ -119,6 +119,8 @@ pub(super) struct Prompt {
 pub(super) struct Sidebar {
     /// What is known of the daemon, which the bars at the foot say.
     pub(super) daemon: super::daemon_service::DaemonCare,
+    /// The setup scripts that are offered to projects without one.
+    pub(super) setup: super::setup_prompt::SetupPrompt,
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
     /// What is said of the base of a workspace that was just made.
@@ -278,10 +280,15 @@ impl Workbench {
     /// Read the repositories again.
     pub(super) fn refresh(&self, window: &Window, cx: &Context<Self>) {
         let repositories = self.backend.repositories();
-        let listing = cx.background_spawn(async move { repositories.list() });
+        let listing = cx.background_spawn(async move {
+            let projects = repositories.list();
+            let setups = super::setup_prompt::inspect(&projects);
+            (projects, setups)
+        });
         cx.spawn_in(window, async move |this, cx| {
-            let projects = listing.await;
-            let _ = this.update(cx, |this, cx| {
+            let (projects, setups) = listing.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.found_setups(setups, window, cx);
                 this.sidebar.projects = projects;
                 this.hide_external_worktrees();
                 this.read_bots();
@@ -1536,6 +1543,7 @@ impl Workbench {
                 .children(self.upgrade_notice(cx))
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
+                .children(self.setup_prompt_card(cx))
                 .children(self.daemon_banners(cx))
                 .children(self.sidebar_notes(cx).into_iter().flatten())
                 .child(super::view::left_handle(cx)),
