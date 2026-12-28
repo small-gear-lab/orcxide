@@ -162,6 +162,8 @@ pub(super) struct FileView {
     vim: vim::Vim,
     /// The cells and the kernel, of a notebook.
     notebook: Option<Box<notebook::NotebookView>>,
+    /// The grid of a CSV or TSV file.
+    table: Option<Box<table::Table>>,
     /// The picture of a diagram, once it was asked for.
     diagram: Option<Result<Vec<PathBuf>, String>>,
     /// What the schema of a JSON file finds wrong, and the text that was looked at.
@@ -289,6 +291,8 @@ impl FileView {
     pub(super) fn unsaved(&self, cx: &App) -> bool {
         // Not by a copy of the text: this is asked at every frame, of files of many megabytes too.
         matches!(&self.content, Content::Text { editor, disk, .. } if *editor.read(cx).text() != disk.as_str())
+            // A cell that the file does not take yet would be lost with the tab too.
+            || self.table.as_ref().is_some_and(|table| table.holds_unwritten())
     }
 
     /// The view that it has beside its source.
@@ -714,7 +718,7 @@ impl Workbench {
             Content::Text { editor, .. } => navigate::Navigation::of(&editor.read(cx).value()),
             _ => navigate::Navigation::default(),
         };
-        FileView {
+        let mut view = FileView {
             id: self.next_id(),
             workspace: self.workspace().path.clone(),
             preview: false,
@@ -736,12 +740,15 @@ impl Workbench {
             compare: None,
             vim: vim::Vim::default(),
             notebook: None,
+            table: None,
             diagram: None,
             problems: (String::new(), Vec::new()),
             seen: String::new(),
             seen_at: None,
             tried: String::new(),
-        }
+        };
+        self.make_table(&mut view, window, cx);
+        view
     }
 
     /// Check the JSON again when its text changed.
@@ -893,6 +900,11 @@ impl Workbench {
     pub(super) fn focus_file(&self, window: &mut Window, cx: &mut Context<Self>) {
         match self.file() {
             Some(FileView {
+                table: Some(table),
+                look: Look::Preview,
+                ..
+            }) => table.focus().focus(window, cx),
+            Some(FileView {
                 content: Content::Text { editor, .. },
                 look: Look::Source,
                 ..
@@ -918,6 +930,9 @@ impl Workbench {
         if let (Some(new), Some(kept)) = (read.reading.as_mut(), old.reading.take()) {
             new.keep_choices(kept);
         }
+        if let (Some(new), Some(kept)) = (read.table.as_mut(), old.table.take()) {
+            new.keep_choices(*kept);
+        }
         let shown = matches!(old.content, Content::Text { .. });
         *old = FileView {
             id,
@@ -930,6 +945,7 @@ impl Workbench {
             notebook: old.notebook.take(),
             ..read
         };
+        self.sync_table(id, cx);
         self.sync_notebook(id, window, cx);
         cx.notify();
     }
@@ -1147,6 +1163,8 @@ impl Workbench {
                 file.diagram = None;
                 Self::render_pages(What::Diagram, file.path.clone(), window, cx);
             }
+            let id = file.id;
+            self.sync_table(id, cx);
         }
         self.check_file(cx);
         self.follow_notebooks(window, cx);
@@ -1282,6 +1300,9 @@ impl Workbench {
                     .then(|| Self::minimap(editor, cx)),
                 )
                 .into_any_element(),
+            (Content::Text { .. }, Look::Preview) if file.table.is_some() => {
+                Self::table_view(file, cx)
+            }
             (Content::Text { .. }, Look::Preview) if file.notebook.is_some() => {
                 self.notebook_view(file, cx)
             }
@@ -1385,11 +1406,6 @@ impl Workbench {
         let id = ("preview", file.id);
         let directory = file.path.parent().map_or_default(Path::to_path_buf);
         let shown = match Preview::of(&file.path) {
-            Some(Preview::Table(separator)) => {
-                return scrolled
-                    .child(table::view(&text, separator))
-                    .into_any_element();
-            }
             Some(Preview::Svg) => {
                 let size = viewer::svg_size(&text);
                 let bytes = u64::try_from(text.len()).unwrap_or(u64::MAX);
@@ -1404,7 +1420,9 @@ impl Workbench {
             }
             Some(Preview::Mermaid) => return Self::diagram(file),
             Some(Preview::Html) => TextView::html(id, text),
-            Some(Preview::Markdown | Preview::Notebook) | None => TextView::markdown(id, text),
+            Some(Preview::Markdown | Preview::Notebook | Preview::Table(_)) | None => {
+                TextView::markdown(id, text)
+            }
         };
         let shown = shown.image_source(move |uri| preview::picture(&directory, uri));
         scrolled.child(shown).into_any_element()

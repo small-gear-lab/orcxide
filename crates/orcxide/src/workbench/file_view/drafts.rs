@@ -220,5 +220,11 @@ impl Workbench {
         file.look = Look::Source;
         file.reading = (Preview::of(&draft.path) == Some(Preview::Markdown))
             .then(|| Reading::new(draft.text.clone(), cx));
+        let Some(at) = self.files.iter().position(|file| file.id == id) else {
+            return;
+        };
+        let mut file = self.files.remove(at);
+        self.make_table(&mut file, window, cx);
+        self.files.insert(at, file);
     }
 }

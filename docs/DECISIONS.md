@@ -4367,3 +4367,13 @@ what makes a workspace one of an SSH host.
 - A text above 2 MiB is edited plain: no colors, language server, suggested words, minimap, framed letters, wrapped
   lines or blame, each of which reads all of the text at every change or frame. Orca's editor (Monaco) colors such files up to 20 MB, a line as it is shown,
   which the editor component cannot.
+
+## The editor of files: the table of CSV and TSV
+
+- The table is Orca's: cells are typed in, rows and columns are inserted, moved and deleted, sorting and filtering are
+  only looked at, and a file of 1 MiB or more is read-only. The text of the editor of the file is what the table
+  changes, so saving, auto save, the mark of unsaved changes, drafts and conflicts are those of any file.
+- Unlike Orca, deleting rows or columns, clearing cells and pasting over values ask first and name what is lost. They
+  can also be undone.
+- Sorting compares text by its letters and numbers in order, not by the collation of the language as Orca's
+  `Intl.Collator` does: there is none without a large dependency.

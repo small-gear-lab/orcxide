@@ -6,7 +6,7 @@
 
 //! How the user arranged the window, which is no setting: kept in `view.json` beside the registry.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
@@ -42,6 +42,8 @@ pub(super) struct View {
     /// How the list of workspaces is grouped, sorted and filtered.
     pub(super) list: Arrangement,
     pub(super) cards: Cards,
+    /// The widths that were chosen for the columns of tables, by file and separator.
+    pub(super) table_widths: BTreeMap<String, BTreeMap<usize, u16>>,
     /// The long lines of a file run on to the right.
     pub(super) no_wrap: bool,
     /// The long lines of the changes are wrapped.
@@ -79,6 +81,7 @@ impl Default for View {
             side_width: 350,
             list: Arrangement::default(),
             cards: Cards::default(),
+            table_widths: BTreeMap::new(),
             no_wrap: false,
             diff_wrap: false,
             side_closed: false,

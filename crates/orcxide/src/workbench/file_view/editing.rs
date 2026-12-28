@@ -108,7 +108,7 @@ impl Cursors {
 }
 
 /// What a new text changes of the old one: the range of the old, and what takes its place.
-fn difference<'a>(old: &str, new: &'a str) -> (Range<usize>, &'a str) {
+pub(super) fn difference<'a>(old: &str, new: &'a str) -> (Range<usize>, &'a str) {
     let mut start = old
         .bytes()
         .zip(new.bytes())
