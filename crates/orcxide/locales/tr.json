@@ -5900,5 +5900,10 @@
   "background image not supported": "background image not supported",
   "background gradient not supported": "background gradient not supported",
   "accent gradient not supported": "accent gradient not supported",
-  "gradient not supported": "gradient not supported"
+  "gradient not supported": "gradient not supported",
+  "{} of {} ready": "{} öğeden {} tanesi hazır",
+  "Declared in orca.yaml": "orca.yaml içinde tanımlı",
+  "{} required secret(s) unbound": "{} gerekli gizli bilgi bağlanmamış",
+  "{} required secret(s) failed to resolve": "{} gerekli gizli bilgi çözümlenemedi",
+  "{} required secret(s) need attention": "{} gerekli gizli bilgi dikkat gerektiriyor"
 }

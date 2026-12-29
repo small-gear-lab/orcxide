@@ -23,7 +23,9 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
-use orcxide_core::{AgentStart, Project, ProjectIcon, RepositorySettings, SetupRun};
+use orcxide_core::{
+    AgentStart, Project, ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun,
+};
 
 use super::Workbench;
 use super::dialog::button;
@@ -199,6 +201,7 @@ impl Workbench {
         self.keep_recipe_fields(recipes);
         let shared = SharedPaths::new(&repository, window, cx);
         let edited = repository.clone();
+        let declared = RepositoryConfig::load(&repository).map_or_default(|c| c.secrets);
         self.project_form = Some(Form {
             repository,
             name,
@@ -214,7 +217,7 @@ impl Workbench {
             picker,
             hidden: settings.hidden,
             env,
-            secrets: Secrets::default(),
+            secrets: Secrets::declaring(declared),
             members: MemberCards::default(),
             shared,
             agents_ask: settings.agents_ask,

@@ -676,6 +676,7 @@ impl Workbench {
             .gap_2()
             .p_2()
             .overflow_y_scroll()
+            .children(self.missing_secrets_banner(cx))
             .children(self.member_picker(cx))
             .children(self.source_rows(cx))
             .child(self.scope_menu(cx))

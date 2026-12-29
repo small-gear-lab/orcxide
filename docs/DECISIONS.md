@@ -2835,8 +2835,12 @@ terminals.
 - `op read` and `aws secretsmanager get-secret-value` are run as they are on the computer; what they give is kept in
   memory for 5 minutes. Orca's names that a secret cannot take are refused, and those starting with `ORCXIDE_`.
 - Not built from Orca: the page that connects a provider to a project (account, region and profile are fields of the
-  secret instead), declarations in `orca.yaml` and which secrets are required, the banner about missing secrets,
-  secrets of another host, one `op inject` for several references, and a command line for them. A secret that cannot
+  secret instead), secrets of another host and one `op inject` for several references. Orca has no command line for
+  secrets.
+- As in Orca, `secrets:` of `orca.yaml` declares names; no value or reference is read from the file. A declared
+  secret is listed in the settings as "Not set" and can not be removed there. The Source Control panel says which
+  secrets that were added here have no value or can not be had, with "Configure". As Orca's banner, it says nothing
+  of the secrets that the file declares, and every secret added here is required, so `required` changes nothing. A secret that cannot
   be had in time is left out of the terminal without a word; "Check" says why.
 
 ## Editor operations (#547)

@@ -14,8 +14,8 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::*;
 use orcxide_core::{
-    Project, ProjectSecret, SecretSource, SecretTools, check_secrets, env_name_is_valid,
-    secret_name_is_allowed,
+    Project, ProjectSecret, RepositoryConfig, SecretSource, SecretTools, check_secrets,
+    env_name_is_valid, secret_name_is_allowed,
 };
 
 use super::Workbench;
@@ -123,6 +123,43 @@ pub(super) struct Secrets {
     checked: BTreeMap<String, Result<(), String>>,
     checking: bool,
     problem: Option<SharedString>,
+    /// What the `orca.yaml` of the project declares.
+    declared: Vec<String>,
+}
+
+impl Secrets {
+    pub(super) fn declaring(declared: Vec<String>) -> Self {
+        Self {
+            declared,
+            ..Self::default()
+        }
+    }
+}
+
+/// The secrets of a project with what its `orca.yaml` declares: a declared one that is not set up stands with no
+/// value.
+fn listed(declared: &[String], kept: &[ProjectSecret]) -> Vec<ProjectSecret> {
+    let mut all = kept.to_vec();
+    for one in declared {
+        if !all.iter().any(|secret| &secret.name == one) {
+            all.push(ProjectSecret {
+                name: one.clone(),
+                source: None,
+            });
+        }
+    }
+    all
+}
+
+/// The required secrets of the project in front that can not be had, as the Source Control panel says them.
+#[derive(Debug, Default)]
+pub(super) struct Missing {
+    /// The project and the secrets that were looked at.
+    of: Option<(PathBuf, Vec<ProjectSecret>)>,
+    /// Without a value.
+    unbound: Vec<String>,
+    /// With one that could not be had.
+    failed: Vec<String>,
 }
 
 /// What the fields say: the secret, and the value to keep in the keyring. Or what is wrong with them.
@@ -248,7 +285,125 @@ impl Workbench {
             name: project.repository.name.clone(),
             settings: Box::new(settings),
         };
-        self.change(change, window, cx, |_, _, _, _| {});
+        self.change(change, window, cx, |this, _, _, cx| {
+            this.check_missing_secrets(cx);
+        });
+    }
+
+    /// Look whether the required secrets of the project in front can be had, when they or the project are others
+    /// than at the last look.
+    pub(super) fn check_missing_secrets(&mut self, cx: &mut Context<Self>) {
+        let front = self.sidebar.repository_of(self.workspace().path.as_ref());
+        let project = front.and_then(|repository| {
+            let mut projects = self.sidebar.projects.iter();
+            projects.find(|p| p.repository.path == repository)
+        });
+        let of = project.and_then(|project| {
+            let secrets = &project.repository.settings.secrets;
+            (!secrets.is_empty()).then(|| (project.repository.path.clone(), secrets.clone()))
+        });
+        if of == self.sidebar.missing_secrets.of {
+            return;
+        }
+        self.sidebar.missing_secrets = Missing {
+            of: of.clone(),
+            ..Missing::default()
+        };
+        cx.notify();
+        let Some((repository, secrets)) = of.clone() else {
+            return;
+        };
+        let tools = self.prefs.keyring.0.clone();
+        let looked = cx.background_spawn(async move {
+            // As Orca, which looks at what was added here, not at what only the file declares.
+            let declared = RepositoryConfig::load(&repository).map_or_default(|c| c.secrets);
+            let required = secrets
+                .into_iter()
+                .filter(|secret| !declared.contains(&secret.name));
+            let (bound, unbound): (Vec<_>, Vec<_>) = required.partition(|s| s.source.is_some());
+            let failed: Vec<String> = check_secrets(&tools, &repository, &bound)
+                .into_iter()
+                .filter_map(|(name, result)| result.is_err().then_some(name))
+                .collect();
+            let unbound: Vec<String> = unbound.into_iter().map(|s| s.name).collect();
+            (unbound, failed)
+        });
+        cx.spawn(async move |this, cx| {
+            let (unbound, failed) = looked.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.sidebar.missing_secrets.of == of {
+                    this.sidebar.missing_secrets.unbound = unbound;
+                    this.sidebar.missing_secrets.failed = failed;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// What the Source Control panel says of them, with the way to the settings.
+    pub(super) fn missing_secrets_banner(&self, cx: &Context<Self>) -> Option<Div> {
+        let missing = &self.sidebar.missing_secrets;
+        let (repository, _) = missing.of.as_ref()?;
+        // What was looked at for another project is not said here.
+        let front = self.sidebar.repository_of(self.workspace().path.as_ref());
+        if front.as_ref() != Some(repository) {
+            return None;
+        }
+        let (unbound, failed) = (&missing.unbound, &missing.failed);
+        let names: Vec<&str> = unbound.iter().chain(failed).map(String::as_str).collect();
+        if names.is_empty() {
+            return None;
+        }
+        let title = if failed.is_empty() {
+            trf(
+                "{} required secret(s) unbound",
+                &[&unbound.len().to_string()],
+            )
+        } else if unbound.is_empty() {
+            trf(
+                "{} required secret(s) failed to resolve",
+                &[&failed.len().to_string()],
+            )
+        } else {
+            trf(
+                "{} required secret(s) need attention",
+                &[&names.len().to_string()],
+            )
+        };
+        let repository = repository.clone();
+        let configure = button("secrets-configure", tr("Configure"), false, cx)
+            .debug_selector(|| "secrets-configure".to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_project_settings(repository.clone(), window, cx);
+            }));
+        Some(
+            div()
+                .debug_selector(|| "secrets-missing".to_owned())
+                .flex()
+                .items_start()
+                .justify_between()
+                .gap_2()
+                .px_2()
+                .py_2()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().warning.opacity(0.35))
+                .bg(cx.theme().warning.opacity(0.1))
+                .child(
+                    div()
+                        .min_w_0()
+                        .child(div().text_xs().font_weight(FontWeight::MEDIUM).child(title))
+                        .child(
+                            div()
+                                .truncate()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(names.join(", ")),
+                        ),
+                )
+                .child(configure),
+        )
     }
 
     /// Ask the keyring for something off the window, and go on when it worked.
@@ -370,12 +525,15 @@ impl Workbench {
     }
 
     fn check_project_secrets(&mut self, repository: &Path, cx: &mut Context<Self>) {
-        let all = self.secrets_of(repository);
+        let kept = self.secrets_of(repository);
         let tools = self.prefs.keyring.0.clone();
         let Some(secrets) = self.secrets_form(repository) else {
             return;
         };
+        let all = listed(&secrets.declared, &kept);
         secrets.checking = true;
+        // What the Source Control panel said is looked at anew too.
+        self.sidebar.missing_secrets.of = None;
         cx.notify();
         let repository = repository.to_owned();
         let at = repository.clone();
@@ -412,7 +570,7 @@ impl Workbench {
         at: usize,
         repository: &Path,
         secret: &ProjectSecret,
-        checked: Option<&Result<(), String>>,
+        (checked, declared): (Option<&Result<(), String>>, bool),
         cx: &Context<Self>,
     ) -> Div {
         let muted = cx.theme().muted_foreground;
@@ -453,13 +611,20 @@ impl Workbench {
                 },
             )))
             .children(clear)
-            .child(
-                link("secret-remove", at, "Remove secret").on_click(cx.listener(
-                    move |this, _, window, cx| {
+            // One that the file declares can not be taken out here.
+            .child(if declared {
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr("Declared in orca.yaml"))
+                    .into_any_element()
+            } else {
+                link("secret-remove", at, "Remove secret")
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         this.drop_secret(&removed, &gone, true, window, cx);
-                    },
-                )),
-            );
+                    }))
+                    .into_any_element()
+            });
         let problem = checked.and_then(|result| result.as_ref().err());
         div()
             .child(row)
@@ -598,10 +763,18 @@ impl Workbench {
     pub(super) fn secrets_section(secrets: &Secrets, project: &Project, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let repository = &project.repository.path;
-        let all = &project.repository.settings.secrets;
+        let all = listed(&secrets.declared, &project.repository.settings.secrets);
         let rows = all.iter().enumerate().map(|(at, secret)| {
             let checked = secrets.checked.get(&secret.name);
-            Self::secret_row(at, repository, secret, checked, cx)
+            let declared = secrets.declared.contains(&secret.name);
+            Self::secret_row(at, repository, secret, (checked, declared), cx)
+        });
+        let ready = (!secrets.checked.is_empty()).then(|| {
+            let ready = secrets.checked.values().filter(|r| r.is_ok()).count();
+            trf(
+                "{} of {} ready",
+                &[&ready.to_string(), &all.len().to_string()],
+            )
         });
         let check = (!all.is_empty()).then(|| {
             let repository = repository.clone();
@@ -643,6 +816,7 @@ impl Workbench {
                 all.is_empty()
                     .then(|| div().text_color(muted).child(tr("No secrets yet"))),
             )
+            .children(ready)
             .children(rows)
             .children(editor)
             .children(

@@ -5971,5 +5971,10 @@
   "background image not supported": "background image not supported",
   "background gradient not supported": "background gradient not supported",
   "accent gradient not supported": "accent gradient not supported",
-  "gradient not supported": "gradient not supported"
+  "gradient not supported": "gradient not supported",
+  "{} of {} ready": "{} sur {} prêts",
+  "Declared in orca.yaml": "Déclaré dans orca.yaml",
+  "{} required secret(s) unbound": "{} secret(s) requis non lié(s)",
+  "{} required secret(s) failed to resolve": "{} secret(s) requis n’ont pas pu être résolus",
+  "{} required secret(s) need attention": "{} secret(s) requis nécessitent votre attention"
 }

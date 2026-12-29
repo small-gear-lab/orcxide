@@ -11513,6 +11513,40 @@ fn keyring_in(root: &std::path::Path) -> orcxide_core::SecretTools {
     }
 }
 
+/// The value is gone from the keyring: Source Control says so and leads to the settings.
+fn the_panel_says_the_secret_is_gone(
+    root: &std::path::Path,
+    repository: &std::path::Path,
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+) {
+    std::fs::remove_file(root.join("kept")).expect("remove");
+    std::fs::write(root.join("secret-tool"), "#!/bin/sh\nexit 1\n").expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.workspace_mut().path = Some(repository.to_owned());
+            this.overlay = None;
+            this.side = None;
+            this.toggle_side(super::side::Side::Changes, window, cx);
+        });
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while cx.debug_bounds("secrets-missing").is_none() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{:?}",
+            cx.read_entity(view, |this, _| format!(
+                "{:?}",
+                this.sidebar.missing_secrets
+            ))
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        cx.run_until_parked();
+    }
+    press("secrets-configure", cx);
+    assert!(cx.debug_bounds("secret-add").is_some());
+}
+
 #[gpui_kit::test]
 fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
     cx: &mut TestAppContext,
@@ -11534,6 +11568,8 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
         &repository,
         &["commit", "-q", "--allow-empty", "-m", "first"],
     );
+    std::fs::write(repository.join("orca.yaml"), "secrets:\n  - name: DB_URL\n")
+        .expect("orca.yaml");
     let tools = keyring_in(&root);
     let projects = Projects::open(Places {
         registry: root.join("registry.json"),
@@ -11573,6 +11609,9 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
             this.edit_project(repository.clone(), window, cx);
         });
     });
+    // What the file declares is listed, and can not be taken out here.
+    assert!(cx.debug_bounds("secret-edit-0").is_some());
+    assert!(cx.debug_bounds("secret-remove-0").is_none());
     press("secret-add", cx);
     cx.update(|window, cx| {
         view.update(cx, |this, cx| {
@@ -11610,6 +11649,8 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
         });
     });
     wait_for(&view, "got=s3cret-typed", cx);
+
+    the_panel_says_the_secret_is_gone(&root, &repository, &view, cx);
     let _ = std::fs::remove_dir_all(&root);
 }
 

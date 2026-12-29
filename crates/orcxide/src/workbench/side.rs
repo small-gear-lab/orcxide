@@ -59,7 +59,10 @@ impl Workbench {
         }
         let found = match self.shown_side() {
             Some(Side::Files) => self.open_files(window, cx),
-            Some(Side::Changes) => self.open_changes(window, cx),
+            Some(Side::Changes) => {
+                self.check_missing_secrets(cx);
+                self.open_changes(window, cx)
+            }
             Some(Side::Checks) => self.open_checks(window, cx),
             Some(Side::Sessions) => {
                 self.open_past(window, cx);

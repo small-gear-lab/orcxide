@@ -6153,5 +6153,10 @@
   "background image not supported": "background image not supported",
   "background gradient not supported": "background gradient not supported",
   "accent gradient not supported": "accent gradient not supported",
-  "gradient not supported": "gradient not supported"
+  "gradient not supported": "gradient not supported",
+  "{} of {} ready": "Готово: {} из {}",
+  "Declared in orca.yaml": "Задано в orca.yaml",
+  "{} required secret(s) unbound": "Обязательных секретов без привязки: {}",
+  "{} required secret(s) failed to resolve": "Не удалось получить обязательные секреты ({})",
+  "{} required secret(s) need attention": "Обязательных секретов, требующих внимания: {}"
 }

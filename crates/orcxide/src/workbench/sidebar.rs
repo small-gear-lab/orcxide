@@ -119,6 +119,8 @@ pub(super) struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The required secrets of the project in front that Source Control says can not be had.
+    pub(super) missing_secrets: super::project_secrets::Missing,
     /// What is known of the daemon, which the bars at the foot say.
     pub(super) daemon: super::daemon_service::DaemonCare,
     /// The setup scripts that are offered to projects without one.

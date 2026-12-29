@@ -37,6 +37,34 @@ pub struct RepositoryConfig {
     pub shared_directories: Vec<String>,
     /// Files that are copied into the new worktrees of a task folder.
     pub include: Vec<String>,
+    /// The secrets that the project needs, by name. No value or reference is read from the file.
+    pub secrets: Vec<String>,
+}
+
+/// The most secrets that are read, and the longest name.
+const MOST_SECRETS: usize = 100;
+const SECRET_NAME: usize = 128;
+
+/// The names that `secrets:` declares, as `normalizeSecretDeclarations` of Orca takes them
+/// (`src/shared/workspace-setup/orca-yaml-project-fields.ts`, commit ac959917b, Copyright (c) 2026 Lovecast Inc.,
+/// MIT License: see `licenses/orca-MIT.txt`).
+fn declarations(value: Option<&Value>) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let entries = value.and_then(Value::as_array).into_iter().flatten();
+    for entry in entries.take(MOST_SECRETS) {
+        let Some(name) = text(Some(entry)).or_else(|| text(entry.get("name"))) else {
+            continue;
+        };
+        let valid = name.len() <= SECRET_NAME
+            && !name.starts_with(|c: char| c.is_ascii_digit())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+        if valid && !found.contains(&name) {
+            found.push(name);
+        }
+    }
+    found
 }
 
 fn read(path: &Path) -> Result<Option<String>, Error> {
@@ -122,6 +150,7 @@ impl RepositoryConfig {
             .collect();
         Ok(Self {
             include,
+            secrets: declarations(root.get("secrets")),
             agent_waits_for_setup: root.get("setupAgentStartupPolicy").and_then(Value::as_str)
                 == Some("wait-for-setup"),
             setup: text(scripts.and_then(|s| s.get("setup"))),
@@ -245,6 +274,15 @@ pub fn carry_over(primary: &Path, worktree: &Path, own: &[String]) -> Vec<String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn secrets_are_declared_by_name_alone() {
+        let read = super::RepositoryConfig::read_text(
+            "secrets:\n  - API_KEY\n  - name: TOKEN\n    required: false\n    reference: op://a/b/c\n  - bad-name\n  - 1X\n  - API_KEY\n",
+        )
+        .expect("yaml");
+        assert_eq!(read.secrets, ["API_KEY", "TOKEN"]);
+    }
+
     use super::*;
 
     #[test]
