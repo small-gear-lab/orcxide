@@ -413,6 +413,9 @@ impl Workbench {
                     split,
                 } => self.browser_asked(workspace, beside, split, window, cx),
                 Asked::NewWindow(claim) => self.open_claimed(claim, window, cx),
+                asked @ (Asked::Windows { .. }
+                | Asked::FocusWindow { .. }
+                | Asked::MoveTab { .. }) => self.asked_of_windows(asked, cx),
                 Asked::Activate(path) => {
                     self.show_workspace(Some(path), window, cx);
                     window.activate_window();

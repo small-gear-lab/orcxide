@@ -169,6 +169,22 @@ impl Workbench {
         registry.0.push(member);
     }
 
+    pub(super) fn own_window(&self, cx: &App) -> Option<(u32, Entity<Self>, AnyWindowHandle)> {
+        let registry = cx.try_global::<Registry>()?;
+        let number = self.windows.number;
+        let member = registry.0.iter().find(|m| m.number == number)?;
+        Some((number, member.workbench.upgrade()?, member.window))
+    }
+
+    /// The id that Copy Tab ID gives: that of a tab of a window beside the main one says which window.
+    pub(super) fn copied_tab_id(&self, id: Id) -> String {
+        if self.windows.number == MAIN {
+            id.to_string()
+        } else {
+            format!("{}.{id}", self.windows.number)
+        }
+    }
+
     /// The other windows, the main one first.
     pub(super) fn other_windows(&self, cx: &App) -> Vec<Other> {
         let Some(registry) = cx.try_global::<Registry>() else {
@@ -591,24 +607,32 @@ impl Workbench {
             return;
         }
         let source = cx.entity();
-        cx.defer(move |cx| Self::carry(source, moved, to, cx));
+        cx.defer(move |cx| {
+            Self::carry(source, moved, to, true, cx);
+        });
     }
 
-    fn carry(source: Entity<Self>, moved: Moved, to: Destination, cx: &mut App) {
+    /// Carry what is moved over, and give the number of the window it goes to; `raise` brings that window forward.
+    pub(super) fn carry(
+        source: Entity<Self>,
+        moved: Moved,
+        to: Destination,
+        raise: bool,
+        cx: &mut App,
+    ) -> Option<u32> {
         let windows = |cx: &App| cx.try_global::<Registry>().map(|r| r.0.clone());
         let number = source.read(cx).windows.number;
-        let Some(from) = windows(cx).and_then(|all| all.into_iter().find(|m| m.number == number))
-        else {
-            return;
-        };
+        let from = windows(cx).and_then(|all| all.into_iter().find(|m| m.number == number))?;
         match to {
             Destination::Window(number) => {
                 let to = windows(cx).and_then(|all| all.into_iter().find(|m| m.number == number));
                 if let Some(to) = to
                     && let Some(target) = to.workbench.upgrade()
                 {
-                    Self::transfer(&source, from.window, &target, to.window, &moved, cx);
+                    Self::transfer(&source, from.window, &target, to.window, &moved, raise, cx);
+                    return Some(number);
                 }
+                None
             }
             Destination::New => {
                 let number = {
@@ -627,11 +651,12 @@ impl Workbench {
                 cx.spawn(async move |cx| {
                     let (window, target) = opening.await?;
                     cx.update(|cx| {
-                        Self::transfer(&source, from.window, &target, window, &moved, cx);
+                        Self::transfer(&source, from.window, &target, window, &moved, raise, cx);
                     });
                     anyhow::Ok(())
                 })
                 .detach_and_log_err(cx);
+                Some(number)
             }
         }
     }
@@ -642,6 +667,7 @@ impl Workbench {
         target: &Entity<Self>,
         to: AnyWindowHandle,
         moved: &Moved,
+        raise: bool,
         cx: &mut App,
     ) {
         let Ok(parcel) = from.update(cx, |_, _, cx| {
@@ -650,7 +676,9 @@ impl Workbench {
             return;
         };
         let _ = to.update(cx, |_, window, cx| {
-            window.activate_window();
+            if raise {
+                window.activate_window();
+            }
             target.update(cx, |this, cx| this.unpack(parcel, window, cx));
         });
         let _ = from.update(cx, |_, window, cx| {

@@ -5,7 +5,8 @@ use std::fs;
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use crate::groups::Side;
 use serde::{Deserialize, Serialize};
@@ -49,6 +50,17 @@ pub enum Asked {
     Rename { session: u64, title: String },
     /// Show the workspace of a directory.
     Activate(PathBuf),
+    /// Say which windows are open, in the file `reply` beside the socket.
+    Windows { reply: String },
+    /// Come to the window of that key.
+    FocusWindow { window: String, reply: String },
+    /// Move a tab of a workspace to a window of its own, to another window, or back.
+    MoveTab {
+        tab: String,
+        to: TabTarget,
+        focus: bool,
+        reply: String,
+    },
     /// Show the chat of a bot, `session` of its agent, in a tab of the home of the bot.
     Chat { home: PathBuf, session: String },
     /// Open a file as a tab of a workspace, or of the one that is shown; `focus` goes there.
@@ -65,6 +77,59 @@ pub enum Asked {
         path: String,
         focus: bool,
     },
+}
+
+/// Where `tab move` takes a tab.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TabTarget {
+    NewWindow,
+    /// The window of a key.
+    Window(String),
+    Back,
+}
+
+/// How long a window is given to answer.
+const ANSWER: Duration = Duration::from_secs(5);
+
+/// Ask the window something that it answers; nothing when it did not.
+pub fn request(
+    socket: &Path,
+    asked: impl FnOnce(String) -> Asked,
+) -> Result<Option<serde_json::Value>, String> {
+    static ASKED: AtomicU32 = AtomicU32::new(0);
+    let number = ASKED.fetch_add(1, Ordering::Relaxed);
+    let reply = format!("reply-{}-{number}.json", std::process::id());
+    let file = socket.with_file_name(&reply);
+    let _ = fs::remove_file(&file);
+    tell(socket, &asked(reply))?;
+    let since = Instant::now();
+    loop {
+        if let Ok(said) = fs::read(&file) {
+            let _ = fs::remove_file(&file);
+            return Ok(serde_json::from_slice(&said).ok());
+        }
+        if since.elapsed() > ANSWER {
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Answer what was asked by [`request`]. The file is written beside the socket of `listener` and nowhere else.
+pub fn answer(listener: &UnixListener, reply: &str, said: &serde_json::Value) {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '.';
+    if !reply.starts_with("reply-") || !reply.chars().all(plain) {
+        return;
+    }
+    let socket = listener.local_addr().ok();
+    let Some(socket) = socket.as_ref().and_then(|address| address.as_pathname()) else {
+        return;
+    };
+    // Renamed into place, so that it is not read half written.
+    let written = socket.with_file_name(format!("{reply}.part"));
+    if fs::write(&written, said.to_string()).is_ok() {
+        let _ = fs::rename(&written, socket.with_file_name(reply));
+    }
 }
 
 /// What `open --new-window` names.

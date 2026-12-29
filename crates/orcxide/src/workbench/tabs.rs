@@ -189,6 +189,7 @@ impl Workbench {
 
     /// Put what names the tab on the clipboard, in Orca's form.
     fn copy_tab_id(&mut self, id: Id, _: &mut Window, cx: &mut Context<Self>) {
+        let id = self.copied_tab_id(id);
         self.copy_tab_reference(format!("orcxideTabId: {id}\ntabKind: terminal"), cx);
     }
 

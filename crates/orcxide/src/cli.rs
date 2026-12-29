@@ -55,7 +55,7 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 44] = [
+pub const COMMANDS: [&str; 45] = [
     "google",
     "gmail",
     "calendar",
@@ -99,6 +99,7 @@ pub const COMMANDS: [&str; 44] = [
     "artifacts",
     "host",
     "window",
+    "tab",
     teams::SHIM_COMMAND,
 ];
 
@@ -157,7 +158,9 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide artifacts share|update|unshare|list|delete
                                    share HTML or Markdown files by a link; `orcxide help artifacts`
   orcxide host name|list           this machine and the SSH hosts
-  orcxide window list|focus        the window that is open
+  orcxide window list|focus        the windows that are open
+  orcxide tab move --tab ID (--new-window | --window KEY | --back)
+                                   move a tab between windows
   orcxide agent list|show|read|send|wait       the agents in terminals, by session ID, as Orca has them
   orcxide agent installed                      the agents and commands that can be started
   orcxide agent start NAME [--cwd DIR] [-- ARGS...]

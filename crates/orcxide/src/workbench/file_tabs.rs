@@ -505,6 +505,7 @@ impl Workbench {
     fn copy_file_tab_id(&mut self, id: Id, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(file) = self.files.iter().find(|file| file.id == id) {
             let path = file.path.display();
+            let id = self.copied_tab_id(id);
             let reference = format!("orcxideTabId: {id}\ntabKind: editor\nfilePath: {path}");
             self.copy_tab_reference(reference, cx);
         }
