@@ -33,7 +33,7 @@ use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
-use crate::workbench::web_picture::{Signed, by, document, github_avatar, untrusted};
+use crate::workbench::web_picture::{Signed, document, github_avatar, untrusted};
 use crate::workbench::write::Field;
 
 /// How many checks `gh` gives at once.
@@ -902,12 +902,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Div {
         let whole = || {
-            let author = by(
-                &pull_avatar(pull, &said.author),
-                &said.author,
-                said.author.clone(),
-                cx,
-            );
+            let author = self.comment_author(pull, &said.author, &format!("comment-{index}"), cx);
             let queue = (said.hidden.is_none())
                 .then(|| self.queue_button(index, Queued::Comment(index), cx))
                 .flatten();
@@ -1062,7 +1057,7 @@ impl Workbench {
                             .items_center()
                             .justify_between()
                             .text_color(muted)
-                            .child(by(&pull_avatar(pull, author), author, author.clone(), cx))
+                            .child(self.comment_author(pull, author, &menu, cx))
                             .children(self.author_menu(&menu, author, cx)),
                     )
                     .child(untrusted(id, body))
@@ -1159,7 +1154,7 @@ impl Workbench {
 }
 
 /// Where the avatar of an author is; only GitHub has them at a known address.
-fn pull_avatar(pull: &Pull, author: &str) -> String {
+pub(super) fn pull_avatar(pull: &Pull, author: &str) -> String {
     if pull.provider == Provider::GitHub {
         github_avatar(&pull.url, author)
     } else {

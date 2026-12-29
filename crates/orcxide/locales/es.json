@@ -2357,6 +2357,7 @@
   "Loading check details…": "Cargando detalles del check...",
   "Resolved": "Resuelto",
   "Outdated": "Desactualizado",
+  "bot": "bot",
   "Resolve": "Resolver",
   "Unresolve": "Marcar como no resuelto",
   "Add comment": "Añadir comentario",

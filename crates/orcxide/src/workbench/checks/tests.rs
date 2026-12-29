@@ -189,6 +189,38 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn a_comment_of_a_bot_is_said_to_be_one(cx: &mut TestAppContext) {
+    let root = scratch("bot-badge");
+    std::fs::write(root.join("made"), "").expect("write");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let gh = root.join("gh").to_string_lossy().into_owned();
+    // The threads are answered here, the rest by the stand-in of the others.
+    let script = root.join("gh-bots").to_string_lossy().into_owned();
+    let said = |id: u32, login: &str| {
+        format!(r#"{{"databaseId":{id},"author":{{"login":"{login}"}},"body":"x"}}"#)
+    };
+    let threads = format!(
+        r#"{{"data":{{"repository":{{"pullRequest":{{"reviewThreads":{{"nodes":[{{"id":"T1","isResolved":false,"path":"a","line":1,"comments":{{"nodes":[{},{}]}}}}]}}}}}}}}}}"#,
+        said(1, "ann"),
+        said(2, "renovate[bot]"),
+    );
+    let answers = format!(
+        "case \"$*\" in\n*reviewThreads*) cat <<'EOF'\n{threads}\nEOF\n;;\n*) exec sh '{gh}' \"$@\";;\nesac\n"
+    );
+    std::fs::write(&script, answers).expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    wait(cx, "shown", |cx| cx.debug_bounds("thread-0").is_some());
+    assert!(cx.debug_bounds("bot-thread-0-0").is_none(), "a person");
+    assert!(cx.debug_bounds("bot-thread-0-1").is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn an_image_pasted_into_a_comment_is_uploaded_and_linked(cx: &mut TestAppContext) {
     let root = scratch("images");
     std::fs::write(root.join("made"), "").expect("write");

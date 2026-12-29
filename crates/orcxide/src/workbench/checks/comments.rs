@@ -13,9 +13,11 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, IconName, Selectable as _, Sizable as _};
 use gpui_kit::*;
 
+use super::view::pull_avatar;
 use crate::github::branch::Pull;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use crate::workbench::web_picture::by;
 
 /// The most logins that are kept as marked, and the longest login.
 const MARKED: usize = 500;
@@ -172,6 +174,23 @@ impl Workbench {
     pub(super) fn comment_listed(&self, pull: &Pull, author: &str) -> bool {
         self.comment_bots(pull)
             .lists(self.checks.comments.audience, author)
+    }
+
+    /// Who wrote a comment, said to be a bot when counted as one, as Orca says it
+    /// (`src/renderer/src/components/right-sidebar/checks-panel/comments/comment-row.tsx`). `id` names the comment.
+    pub(super) fn comment_author(&self, pull: &Pull, author: &str, id: &str, cx: &App) -> Div {
+        let selector = format!("bot-{id}");
+        let badge = self.comment_bots(pull).is(author).then(|| {
+            div()
+                .debug_selector(move || selector)
+                .px_1()
+                .rounded_sm()
+                .border_1()
+                .border_color(cx.theme().border)
+                .text_xs()
+                .child(tr("bot"))
+        });
+        by(&pull_avatar(pull, author), author, author.to_owned(), cx).children(badge)
     }
 
     fn mark_bot(&mut self, author: &str, bot: bool, cx: &mut Context<Self>) {
