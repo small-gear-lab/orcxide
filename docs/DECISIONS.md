@@ -5573,6 +5573,13 @@ pull request and issues of this workspace, and the sites visited most, which can
 back. A port is listed once `curl` got a page from it. A globe stands where Orca draws the icon of the site, the servers
 of this machine are what is scanned (not those of an SSH host), and the putting back is a line of the page, not a toast.
 
+## Links of a page for other applications (ported from Orca)
+
+A link of a page for another application, as `mailto:`, is asked about, and the answer can be remembered for an HTTPS
+site or one of this machine. The name of the application is not said, as Orca does not say it on Linux. The browser
+does not tell whether a click led to the link, so a remembered answer opens at most one application in three seconds;
+that nothing could be opened is not said.
+
 ## A page of the browser that does not load (ported from Orca)
 
 As in Orca, such a page is covered by what went wrong, "Retry", for a certificate "Open Externally" and "Proceed
