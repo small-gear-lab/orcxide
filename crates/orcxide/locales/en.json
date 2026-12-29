@@ -215,5 +215,6 @@
   "There is no finished response to fork from yet.": "There is no finished response to fork from yet.",
   "No MCP servers.": "No MCP servers.",
   "MCP servers": "MCP servers",
-  "Context: {} of {} tokens": "Context: {} of {} tokens"
+  "Context: {} of {} tokens": "Context: {} of {} tokens",
+  "automations run claude or codex": "automations run claude or codex"
 }

@@ -26,7 +26,7 @@ use crate::webhook;
 
 const EDITED: &str = "name prompt provider trigger schedule time day on precheck workspace enabled \
      disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup workspace-mode base-branch \
-     extra-agent-args timezone precheck-timeout";
+     extra-agent-args timezone precheck-timeout agent model effort";
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -53,8 +53,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations create",
         summary: "Create a scheduled orcxide automation",
-        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider claude|codex [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
-        flags: "name prompt provider trigger schedule time day on once by bot runs-in results-to \
+        usage: "automations create --name <name> (--trigger <preset|cron|rrule> | --on \"<source>.<event> ...\" | --once --by <time> with --bot) --prompt <text> (--provider claude|codex [--workspace <selector>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] | --bot <name> [--agent claude|codex [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--once [--by <time>]]) [--precheck <command>] [--json]",
+        flags: "name prompt provider trigger schedule time day on once by bot agent model effort runs-in results-to \
                 precheck workspace enabled disabled reuse-session fresh-session \
                 missed-run-grace-minutes setup workspace-mode base-branch extra-agent-args timezone \
                 precheck-timeout",
@@ -67,6 +67,7 @@ pub const SPECS: &[Spec] = &[
             "Use --precheck-timeout <seconds> to set the time limit (default 60 seconds).",
             "Use --workspace-mode new-per-run to make a new worktree of the project for each run. Use --setup run|skip for its setup; when omitted on create, setup is skipped.",
             "Use --extra-agent-args=\"--model opus --effort high\" to add arguments on each fresh run. Only model, effort and, of Claude Code, more directories are accepted; extras cannot be combined with --reuse-session.",
+            "Use --agent <agent> [--model <id>] [--effort <level>] (bots only, with --runs-in new) to run a bot's automation on another agent or model than the bot's own; it keeps the bot's folder and memory. Without --agent, --model and --effort apply to the bot's current agent.",
             "Use --once (bots only) for a wait: it runs a single time and is then deleted.",
         ],
         examples: &[
@@ -79,8 +80,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations watch-pr",
         summary: "Wait on a pull request until its next step is due",
-        usage: "automations watch-pr <owner/repo#n> --bot <name> [--by <time> | --for <length>] [--prompt <text>] [--name <name>] [--json]",
-        flags: "pr by for prompt name bot",
+        usage: "automations watch-pr <owner/repo#n> --bot <name> [--by <time> | --for <length>] [--prompt <text>] [--name <name>] [--agent <agent> [--model <id>] [--effort <level>]] [--runs-in new|chat] [--results-to chat|none] [--json]",
+        flags: "pr by for prompt name bot agent model effort runs-in results-to",
         positional: &["pr"],
         notes: &[
             "It runs once, when something happens to the pull request or at its deadline (2 hours unless --by or --for says otherwise), and is then deleted.",
@@ -91,14 +92,15 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations edit",
         summary: "Edit an orcxide automation",
-        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--enabled|--disabled] [--force] [--json]",
+        usage: "automations edit <id> [--name <name>] [--trigger <preset|cron|rrule>] [--on \"<source>.<event>\"] [--prompt <text>] [--workspace-mode existing|new-per-run] [--base-branch <ref>] [--setup run|skip] [--extra-agent-args <args>] [--agent <agent>|bot] [--model <id>] [--effort <level>] [--enabled|--disabled] [--force] [--json]",
         flags: "id name prompt provider trigger schedule time day on precheck workspace enabled \
                 disabled reuse-session fresh-session missed-run-grace-minutes runs-in results-to setup \
-                workspace-mode base-branch extra-agent-args timezone precheck-timeout force",
+                agent model effort workspace-mode base-branch extra-agent-args timezone precheck-timeout force",
         switches: "enabled disabled reuse-session fresh-session force",
         positional: &["id"],
         notes: &[
             "What is written over is lost only with --force.",
+            "--agent, --model and --effort change a bot automation's own agent: --model or --effort alone keeps its agent and other choices; another --agent starts that agent on its defaults; --agent bot goes back to the bot's agent.",
             "--precheck \"\" removes the precheck.",
             "Use --setup run|skip only for new-per-run automations. Omit it to preserve the saved setup choice.",
             "Omit --base-branch to keep the saved base branch; pass --base-branch= to go back to that of the project. --extra-agent-args= clears them.",
@@ -109,9 +111,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "automations trigger-options",
         summary: "List the events an automation can start on",
-        usage: "automations trigger-options [--source github|webhook] [--json]",
-        flags: "source",
-        run: trigger_options,
+        usage: "automations trigger-options [--bot <name>] [--source github|webhook] [--json]",
+        flags: "source bot",
+        run: |call| {
+            if let Some(bot) = call.optional("bot") {
+                bot_named(bots_of_user().as_ref(), bot)?;
+            }
+            trigger_options(call)
+        },
         ..SPEC
     },
     Spec {
@@ -270,6 +277,16 @@ fn shown(automation: &Automation) -> Reply {
         format!("provider: {}", automation.agent),
         format!("enabled: {}", !automation.paused),
     ];
+    let own = &automation.options;
+    for (what, value) in [
+        ("agent", &own.agent),
+        ("model", &own.model),
+        ("effort", &own.effort),
+    ] {
+        if let Some(value) = value {
+            lines.push(format!("{what}: {value}"));
+        }
+    }
     if automation.runs_in == RunsIn::Chat {
         lines.push("runs in: chat".to_owned());
     }
@@ -505,6 +522,15 @@ fn options(call: &Call) -> Result<Vec<String>, Failure> {
         })?;
         push("--grace", minutes);
     }
+    // The agent comes first: another one starts on its own model and effort.
+    if let Some(agent) = call.optional("agent") {
+        push("--bot-agent", agent);
+    }
+    for flag in ["model", "effort"] {
+        if let Some(value) = call.optional(flag) {
+            push(&format!("--{flag}"), value);
+        }
+    }
     for flag in ["setup", "workspace-mode", "timezone", "precheck-timeout"] {
         if let Some(value) = call.optional(flag) {
             push(&format!("--{flag}"), value);
@@ -583,9 +609,17 @@ fn create(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Fail
         let home = bot_named(bots, bot)?.home;
         options.extend(["--cwd".to_owned(), home.to_string_lossy().into_owned()]);
     } else {
-        if let Some(flag) = ["once", "by", "runs-in", "results-to"]
-            .into_iter()
-            .find(|flag| call.has(flag))
+        if let Some(flag) = [
+            "once",
+            "by",
+            "runs-in",
+            "results-to",
+            "agent",
+            "model",
+            "effort",
+        ]
+        .into_iter()
+        .find(|flag| call.has(flag))
         {
             return Err(Failure::argument(format!("--{flag} goes with --bot.")));
         }
@@ -625,6 +659,14 @@ fn watch(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failu
     let now = Timestamp::now().as_second();
     let (name, mut options) = watch_pr(pr, &wanted, now).map_err(Failure::argument)?;
     options.extend(["--cwd".to_owned(), home.to_string_lossy().into_owned()]);
+    if let Some(agent) = call.optional("agent") {
+        options.extend(["--bot-agent".to_owned(), agent.to_owned()]);
+    }
+    for flag in ["model", "effort", "runs-in", "results-to"] {
+        if let Some(value) = call.optional(flag) {
+            options.extend([format!("--{flag}"), value.to_owned()]);
+        }
+    }
     added(store, bots, call.here, &name, &options)
 }
 

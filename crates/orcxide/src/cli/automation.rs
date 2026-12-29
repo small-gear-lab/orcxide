@@ -16,10 +16,11 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bots, CardKind, ChatResults, Places};
+use orcxide_core::{Bots, CardKind, ChatResults, Places, effort_arguments};
 use serde_json::json;
 
 use super::agent::{self, Context};
+use super::orchestration::model_arguments;
 use super::{bot, terminal, usage};
 use crate::automations::SETUP_WITHOUT_A_WORKTREE;
 use crate::automations::{
@@ -568,9 +569,24 @@ fn start(
     }
     let mut out = Vec::new();
     // With the agent and model, the soul and the memory of its bot.
-    if let Some((owner, bots)) = owner {
+    if let Some((mut owner, bots)) = owner {
         let task = Some(automation.prompt.clone());
-        bot::start_as(context, &bots, &owner, directory, task, &mut out)?;
+        let options = &automation.options;
+        // An agent of its own starts on its own defaults, not on the bot's model.
+        if let Some(agent) = &options.agent
+            && *agent != owner.settings.agent
+        {
+            owner.settings.agent.clone_from(agent);
+            owner.settings.model = None;
+        }
+        let kind = owner.settings.agent.split(':').next().unwrap_or_default();
+        let chosen = match (&options.model, &options.effort) {
+            (Some(model), effort) => model_arguments(kind, model, effort.as_deref())
+                .map_err(|failure| failure.message)?,
+            (None, Some(effort)) => effort_arguments(kind, effort),
+            (None, None) => Vec::new(),
+        };
+        bot::start_with(context, &bots, &owner, directory, task, chosen, &mut out)?;
     } else {
         workspace::start_agent(context, automation, made, &mut out)?;
     }
@@ -1110,6 +1126,14 @@ fn fits_places(automation: &Automation) -> Result<(), String> {
 
 /// What the filters and the destination of the results need of the event.
 fn fits(automation: &Automation) -> Result<(), String> {
+    let own = &automation.options;
+    if automation.runs_in == RunsIn::Chat
+        && (own.agent.is_some() || own.model.is_some() || own.effort.is_some())
+        && automation.once.is_none()
+        && bots_of_user().is_some_and(|bots| bots.of_home(&automation.directory).is_some())
+    {
+        return Err("--agent, --model and --effort go with --runs-in new".to_owned());
+    }
     let on = automation.on;
     let filtered = automation.contains.is_some() || automation.label.is_some();
     if filtered && on.is_none() {

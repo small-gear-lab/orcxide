@@ -569,6 +569,21 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
 /// The flags of the commands of one group, where the general words do not fit them: the group, the flag, the help.
 const GROUP_FLAGS: &[(&str, &str, &str)] = &[
     (
+        "automations",
+        "agent",
+        "--agent <agent>        Agent in place of the bot's own: claude or codex, or bot for its own",
+    ),
+    (
+        "automations",
+        "model",
+        "--model <id>           Model of that agent",
+    ),
+    (
+        "automations",
+        "effort",
+        "--effort <level>       Reasoning effort; needs --model",
+    ),
+    (
         "agent",
         "agent",
         "--agent <id>           Agent, as `orcxide agent installed` shows it",

@@ -47,9 +47,11 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree ps",
         summary: "Show a compact orchestration summary across worktrees",
-        usage: "worktree ps [--since <age>] [--limit <n>] [--json]",
-        flags: "since limit",
+        usage: "worktree ps [--since <age>] [--limit <n>] [--agent-wait] [--json]",
+        flags: "since limit agent-wait",
+        switches: "agent-wait",
         notes: &[
+            "JSON omits agentWait by default; pass --agent-wait to add the wait verdict to each agent row.",
             "Each workspace shows its project, its links and the terminals open in it, with the agent of each that orcxide started and what it is doing.",
             "--since 7d (or 30m, 12h, 2w) lists only workspaces active in that time, most recent first.",
         ],
@@ -692,7 +694,18 @@ fn summary(
                 if let Some((name, state)) = &terminal.agent {
                     let _ = write!(line, "  {name}  {state}");
                 }
-                json!({"handle": terminal.handle, "agent": name, "state": state})
+                let mut row = json!({"handle": terminal.handle, "agent": name, "state": &state});
+                // Absent when nothing was reported: it was never looked, which is not "not waiting".
+                if let Some(state) = state.filter(|state| state != "running")
+                    && call.has("agent-wait")
+                {
+                    row["agentWait"] = if state == "waiting" {
+                        json!({"source": "hook"})
+                    } else {
+                        Value::Null
+                    };
+                }
+                row
             })
             .collect();
         records.push(json!({"path": one.worktree.path, "project": project,

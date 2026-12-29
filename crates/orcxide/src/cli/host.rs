@@ -75,8 +75,8 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "agent models",
         summary: "List the models an agent can be started with",
-        usage: "agent models [--agent <agent>] [--json]",
-        flags: "agent",
+        usage: "agent models [--agent <agent>] [--worktree <selector>] [--json]",
+        flags: "agent worktree",
         run: listed_models,
         ..SPEC
     },
@@ -295,6 +295,10 @@ fn select_in(call: &Call, file: &Path) -> Result<Reply, Failure> {
 }
 
 fn listed_models(call: &Call) -> Result<Reply, Failure> {
+    // A workspace runs its agents on this computer, so it has the catalog of this computer.
+    if let Some(selector) = call.optional("worktree") {
+        crate::cli::orca::worktree_path(call.here, selector)?;
+    }
     let agents = call
         .optional("agent")
         .map_or_else(|| vec!["claude", "codex"], |a| vec![a]);

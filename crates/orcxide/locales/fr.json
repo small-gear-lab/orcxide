@@ -6673,5 +6673,6 @@
   "Reconnect on launch": "Se reconnecter au lancement",
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Si désactivé, orcxide laisse cet hôte déconnecté au lancement jusqu’à ce que vous le connectiez.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "L’envoi de l’image à GitHub a expiré ou a été interrompu. Collez à nouveau l’image pour réessayer.",
-  "Edit notes": "Modifier les notes"
+  "Edit notes": "Modifier les notes",
+  "automations run claude or codex": "Les automatisations s’exécutent avec claude ou codex"
 }

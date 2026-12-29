@@ -39,14 +39,16 @@ pub(super) fn not_of_a_bot(options: &RunOptions) -> Result<(), String> {
     let own = RunOptions {
         timezone: options.timezone.clone(),
         precheck_timeout: options.precheck_timeout,
+        agent: options.agent.clone(),
+        model: options.model.clone(),
+        effort: options.effort.clone(),
         ..RunOptions::default()
     };
     if own == *options {
         Ok(())
     } else {
         Err(
-            "a bot runs in its home with its own model: give no --workspace-mode, --base-branch, --setup, --model, \
-             --effort or --extra-agent-args"
+            "a bot runs in its home: give no --workspace-mode, --base-branch, --setup or --extra-agent-args"
                 .to_owned(),
         )
     }

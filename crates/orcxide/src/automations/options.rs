@@ -32,6 +32,8 @@ pub struct RunOptions {
     pub base_branch: Option<String>,
     /// Run the setup script of the project in it, when its commands were accepted.
     pub setup: bool,
+    /// The agent that a bot's automation runs on instead of the bot's own.
+    pub agent: Option<String>,
     pub model: Option<String>,
     pub effort: Option<String>,
     /// Extra arguments for the agent, as typed.
@@ -89,6 +91,11 @@ impl RunOptions {
 
     /// Why these cannot go together with what else the automation says.
     pub fn checked(&self, agent: &str, reuse: bool) -> Result<(), String> {
+        let own = self
+            .agent
+            .as_deref()
+            .and_then(|agent| agent.split(':').next());
+        let agent = own.unwrap_or(agent);
         self.zone()?;
         self.launch_arguments(agent)?;
         if reuse && (self.new_workspace || self.launches()) {
@@ -131,6 +138,19 @@ impl RunOptions {
                     "skip" => false,
                     _ => return Err(crate::i18n::tr("--setup must be run or skip").to_owned()),
                 };
+            }
+            "--bot-agent" => {
+                let agent = given().filter(|agent| agent != "bot");
+                if let Some(agent) = &agent
+                    && !matches!(agent.split(':').next(), Some("claude" | "codex"))
+                {
+                    return Err("automations run claude or codex".to_owned());
+                }
+                // Another agent starts on its own defaults.
+                if agent != self.agent {
+                    (self.model, self.effort) = (None, None);
+                }
+                self.agent = agent;
             }
             "--model" => self.model = given(),
             "--effort" => self.effort = given(),
@@ -239,6 +259,23 @@ pub fn workspace_name(automation: &str, at: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_agent_of_a_bot_starts_on_its_own_defaults() {
+        let mut options = RunOptions::default();
+        options.take("--model", "opus").expect("model");
+        options.take("--bot-agent", "codex").expect("agent");
+        assert_eq!(
+            (options.agent.as_deref(), &options.model),
+            (Some("codex"), &None)
+        );
+        options.take("--model", "gpt-6").expect("model");
+        options.take("--bot-agent", "codex").expect("the same one");
+        assert_eq!(options.model.as_deref(), Some("gpt-6"));
+        options.take("--bot-agent", "bot").expect("its own");
+        assert_eq!((&options.agent, &options.model), (&None, &None));
+        assert!(options.take("--bot-agent", "pi").is_err());
+    }
 
     #[test]
     fn only_a_model_an_effort_and_directories_are_taken_as_extra_arguments() {

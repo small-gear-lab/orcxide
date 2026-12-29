@@ -136,7 +136,7 @@ fn wanted<'a>(options: &[&'a str]) -> Result<Wanted<'a>, String> {
                 wanted.values.push((option, value));
             }
             "--workspace-mode" | "--base-branch" | "--setup" | "--model" | "--effort"
-            | "--extra-agent-args" | "--timezone" | "--precheck-timeout" => {
+            | "--bot-agent" | "--extra-agent-args" | "--timezone" | "--precheck-timeout" => {
                 let value = words.next().ok_or_else(usage)?;
                 wanted.run.push((option, value));
             }
@@ -302,6 +302,7 @@ fn overwritten(was: &Automation, new: &Automation) -> Vec<String> {
     let (old, run) = (&was.options, &new.options);
     let timeout = |options: &RunOptions| options.precheck_timeout.map(|s| s.to_string());
     let said = [
+        ("agent of its own", old.agent.clone(), run.agent.clone()),
         (
             "base branch",
             old.base_branch.clone(),

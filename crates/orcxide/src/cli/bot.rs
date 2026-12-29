@@ -118,7 +118,7 @@ fn start(
         &bot,
         &directory,
         task.map(str::to_owned),
-        owner,
+        (owner, Vec::new()),
         out,
     )
 }
@@ -132,7 +132,28 @@ pub(super) fn start_as(
     task: Option<String>,
     out: &mut impl Write,
 ) -> Result<(), String> {
-    start_told(context, bots, bot, directory, task, false, out)
+    start_told(
+        context,
+        bots,
+        bot,
+        directory,
+        task,
+        (false, Vec::new()),
+        out,
+    )
+}
+
+/// As [`start_as`], with arguments of the agent that come before those of the bot and so stand in their place.
+pub(super) fn start_with(
+    context: &Context,
+    bots: &Bots,
+    bot: &Bot,
+    directory: &Path,
+    task: Option<String>,
+    arguments: Vec<String>,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    start_told(context, bots, bot, directory, task, (false, arguments), out)
 }
 
 /// As [`start_as`]; a chat that the `owner` starts also gets the secrets the bot was granted.
@@ -142,7 +163,7 @@ fn start_told(
     bot: &Bot,
     directory: &Path,
     task: Option<String>,
-    owner: bool,
+    (owner, arguments): (bool, Vec<String>),
     out: &mut impl Write,
 ) -> Result<(), String> {
     agent::start_in(
@@ -151,6 +172,7 @@ fn start_told(
         &[bot.settings.agent.as_str()],
         |launch| {
             launch.prompt = task;
+            launch.arguments.extend(arguments);
             for_bot(launch, bots, bot, false).map_err(|error| said(&error))?;
             if owner {
                 grant_secrets(launch, bot);

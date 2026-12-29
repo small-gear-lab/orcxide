@@ -23,6 +23,7 @@ use crate::config::disabled_agent;
 use crate::config::{AgentsConfig, Config};
 use crate::folder_trust::ClaudeHome;
 use crate::launch::{Launch, for_new_session, launches_of, terminal_command};
+use crate::requests::Asked;
 
 /// What the commands act on; tests give their own.
 pub struct Context {
@@ -378,12 +379,14 @@ fn wait(context: &Context, id: &str, options: &[&str], out: &mut impl Write) -> 
 pub const SPECS: &[Spec] = &[Spec {
     path: "agent launch",
     summary: "Start an agent in an existing workspace",
-    usage: "agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--json]",
-    flags: "agent worktree prompt model effort surface",
+    usage: "agent launch --agent <id> [--worktree <selector>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--focus] [--json]",
+    flags: "agent worktree prompt model effort surface focus",
+    switches: "focus",
     notes: &[
         "--worktree defaults to the workspace of the current directory, else to the directory itself.",
         "--model takes a model id of claude or codex and --effort a reasoning effort for it; --effort requires --model.",
         "The agent starts in a terminal of the daemon. Chat is a view of the window, so --surface chat is refused.",
+        "The tab opens without switching focus; pass --focus to switch to it.",
     ],
     examples: &["orcxide agent launch --agent codex --prompt \"Write the design doc\" --json"],
     run: |call| launch(&Context::of_user().map_err(Failure::runtime)?, call),
@@ -403,11 +406,34 @@ fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
     };
     let prompt = call.optional("prompt").map(str::to_owned);
     let handle = launch_in(context, &directory, agent, prompt, model, effort)?;
+    show(
+        crate::requests::socket().as_deref(),
+        call,
+        &handle,
+        &directory,
+    );
     Ok(Reply {
         result: json!({"outcome": {"kind": "terminal", "terminal": handle},
             "worktreePath": directory}),
         text: format!("Started {agent} in a terminal: {handle}"),
     })
+}
+
+/// Give the terminal of a launched agent a tab of the open window; without one it has none.
+fn show(socket: Option<&Path>, call: &Call, handle: &str, directory: &Path) {
+    let (Some(socket), Ok(session)) = (socket, terminal::number(handle)) else {
+        return;
+    };
+    let workspace = worktree_path(directory, "current").ok();
+    let _ = crate::requests::tell(
+        socket,
+        &Asked::Tab {
+            session,
+            workspace,
+            title: None,
+            focus: call.has("focus"),
+        },
+    );
 }
 
 /// Agents are started in terminals: what `--surface` asks has to be that.

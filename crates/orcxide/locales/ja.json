@@ -6569,5 +6569,6 @@
   "Reconnect on launch": "起動時に再接続",
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "オフの場合、orcxide は起動時にこのホストへ接続せず、手動で接続するまで切断したままにします。",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub への画像アップロードがタイムアウトしたか中断されました。画像をもう一度貼り付けて再試行してください。",
-  "Edit notes": "ノートを編集"
+  "Edit notes": "ノートを編集",
+  "automations run claude or codex": "オートメーションは claude か codex で実行します"
 }
