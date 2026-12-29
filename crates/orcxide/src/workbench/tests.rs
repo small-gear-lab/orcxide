@@ -15506,3 +15506,73 @@ esac
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn themes_are_imported_chosen_and_deleted_only_once_agreed(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-theme-import-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("made");
+    let theme = root.join("night.yaml");
+    let write_theme = |background: &str| {
+        let said = format!(
+            "name: Night\nbackground: '{background}'\nforeground: '#eee'\nterminal_colors:\n  normal:\n    red: '#aa0000'\n"
+        );
+        std::fs::write(&theme, said).expect("write");
+    };
+    write_theme("#101010");
+    let user = root.join("config.toml");
+    std::fs::write(&user, "").expect("write");
+    let files = super::SettingsFiles {
+        user: user.clone(),
+        managed: root.join("managed.toml"),
+    };
+    let (view, cx) = workbench(cx);
+    // Tall enough for the whole of the section.
+    cx.simulate_resize(size(px(1200.), px(6000.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.open_settings_at(super::settings::Section::Terminal, window, cx);
+        });
+    });
+    let kept = || std::fs::read_to_string(&user).expect("settings");
+    let import = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        click_selector("import-yaml", cx);
+        cx.update(|_, cx| {
+            view.update(cx, |_, cx| {
+                super::Workbench::read_themes(vec![theme.clone()], cx);
+            });
+        });
+        cx.run_until_parked();
+        click_selector("themes-import", cx);
+        cx.run_until_parked();
+    };
+    import(cx);
+    assert!(kept().contains("warp:night") && kept().contains("#101010"));
+    // One of the same name is replaced only once agreed.
+    write_theme("#202020");
+    import(cx);
+    assert!(kept().contains("#101010"));
+    click_selector("replace-themes", cx);
+    cx.run_until_parked();
+    assert!(kept().contains("#202020") && !kept().contains("#101010"));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.choose_theme("custom:warp:night", window, cx);
+        });
+    });
+    // The slot is that of the mode of the window.
+    assert!(kept().contains("= \"custom:warp:night\""), "{}", kept());
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.delete_theme("warp:night", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(kept().contains("#202020"), "nothing before the answer");
+    click_selector("delete-theme", cx);
+    cx.run_until_parked();
+    assert!(!kept().contains("warp:night"), "{}", kept());
+    let _ = std::fs::remove_dir_all(&root);
+}

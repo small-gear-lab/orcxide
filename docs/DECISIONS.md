@@ -1073,8 +1073,14 @@ place of a theme's under `[terminal.colors]` and `[terminal.colors_light]`. As i
 colors that were changed for that mode. The pane takes the background, the text, the cursor, the text under a block
 cursor, the selection and the 16 ANSI colors from them; what a program sets for itself wins.
 
-Left out of Orca's terminal appearance: themes imported from files or plugins, the preview of a theme, the color of the
-line between panes and the minimum contrast.
+Left out of Orca's terminal appearance: themes of plugins, the live preview of a theme, the color of the line between
+panes and the minimum contrast.
+
+Themes are imported as in Orca's dialog: "Import from Warp" looks in the folders of its installations, "Import from
+YAML" asks for files; what is found is listed with its eight colors, mode and what its file has that is not shown, each
+selected or not, with what was passed over and why. Up to 200 are kept in `[[terminal.custom_themes]]` and chosen as
+`custom:<id>`. The dialog is a panel under the row. Unlike Orca, replacing an imported theme by another of its name asks
+first, and so does deleting one (Orca deletes at once and offers "Undo"): orcxide has no toast with an undo here.
 
 ## Switching tabs and workspaces (#346)
 

@@ -80,6 +80,7 @@ mod status;
 mod subagents;
 mod tab_title;
 mod terminal_import;
+mod terminal_themes;
 mod terminal_view;
 mod title_status;
 mod tray;

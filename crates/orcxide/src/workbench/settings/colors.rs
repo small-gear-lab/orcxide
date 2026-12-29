@@ -9,7 +9,7 @@
 //! Which theme the terminal has in the dark and in the light mode, and the colors that are changed in it.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Colorize as _, Icon, Sizable as _};
@@ -18,8 +18,8 @@ use gpui_kit::*;
 use orcxide_terminal::{Palette, Rgb, Scheme};
 
 use super::{Workbench, managed, segments_of, switch};
-use crate::config::Config;
-use crate::i18n::tr;
+use crate::config::{Config, TerminalConfig};
+use crate::i18n::{tr, trf};
 
 /// The name of a color in the file, its label and what it is.
 type Named = (&'static str, &'static str, &'static str);
@@ -135,7 +135,10 @@ fn hex(color: Rgb) -> String {
 /// What the field of a color says: what is changed, or nothing, and the color that is seen.
 fn value(config: &Config, slot: Scheme, name: &str) -> (String, String, Hsla) {
     let (theme, changed) = config.terminal.chosen(slot);
-    let theme = Palette::theme(theme).unwrap_or_else(|| Palette::of(slot));
+    let theme = config
+        .terminal
+        .theme(theme, slot)
+        .unwrap_or_else(|| Palette::of(slot));
     let usual = theme.get(name).unwrap_or_else(|| theme.foreground());
     let set = changed.get(name).cloned().unwrap_or_default();
     let seen = Rgb::parse(&set).unwrap_or(usual);
@@ -370,35 +373,38 @@ impl Workbench {
         .child(control)
     }
 
-    /// The row of the chosen theme, and under it the list while it is open.
-    fn theme_rows(&self, config: &Config, slot: Scheme, fixed: bool, cx: &Context<Self>) -> Div {
-        let (title, said) = match slot {
-            Scheme::Dark => ("Dark theme", "Choose the terminal theme used in dark mode."),
-            Scheme::Light => (
-                "Light theme",
-                "Choose the theme used when orcxide is in light mode.",
-            ),
-        };
-        let chosen = config.terminal.chosen(slot).0.to_owned();
-        let button = Button::new("terminal-theme")
-            .outline()
-            .small()
-            .icon(IconName::ChevronsUpDown)
-            .label(SharedString::from(chosen.clone()))
-            .when(!fixed, |button| {
-                button.on_click(cx.listener(|this, _, window, cx| this.open_themes(window, cx)))
-            });
-        let list = self.settings.colors.themes.as_ref().map(|(input, _)| {
-            let sought = input.read(cx).value().to_lowercase();
-            let names: Vec<_> = Palette::themes()
-                .filter(|name| name.to_lowercase().contains(&sought))
-                .collect();
-            let none = names.is_empty();
-            let themes = names.into_iter().map(|name| {
-                let palette = Palette::theme(name).unwrap_or_default();
+    /// The themes to choose from, with the search of them.
+    fn theme_list(
+        input: &Entity<InputState>,
+        terminal: &TerminalConfig,
+        (slot, chosen): (Scheme, &str),
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        let sought = input.read(cx).value().to_lowercase();
+        // The built-in ones, then those that were imported.
+        let built_in = Palette::themes().map(|name| (name.to_owned(), name.to_owned(), None));
+        let imported = terminal.custom_themes.iter().map(|theme| {
+            (
+                theme.selection(),
+                theme.name.clone(),
+                Some(theme.id.clone()),
+            )
+        });
+        let names: Vec<_> = built_in
+            .chain(imported)
+            .filter(|(_, label, _)| label.to_lowercase().contains(&sought))
+            .collect();
+        let none = names.is_empty();
+        let themes = names
+            .into_iter()
+            .enumerate()
+            .map(|(at, (name, label, own))| {
+                let palette = terminal.theme(&name, slot).unwrap_or_default();
                 let blue = palette.get("blue").unwrap_or_else(|| palette.foreground());
                 div()
-                    .id(name)
+                    .id(("terminal-theme", at))
+                    .debug_selector(move || format!("terminal-theme-{at}"))
                     .flex()
                     .items_center()
                     .gap_2()
@@ -419,27 +425,69 @@ impl Workbench {
                             .bg(hsla(palette.background()))
                             .child(div().size_2().bg(hsla(blue))),
                     )
-                    .child(div().flex_1().child(name))
+                    .child(div().flex_1().child(label.clone()))
+                    .children(own.as_ref().map(|_| {
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(tr("Imported Themes"))
+                    }))
                     .children((name == chosen).then(|| Icon::new(IconName::Check).size_4()))
+                    .children(own.filter(|_| !fixed).map(|id| {
+                        Button::new(("delete-theme", at))
+                            .debug_selector(move || format!("delete-theme-{at}"))
+                            .ghost()
+                            .xsmall()
+                            .icon(IconName::Trash)
+                            .tooltip(trf("Delete {}", &[&label]))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.delete_theme(&id, window, cx);
+                            }))
+                    }))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.choose_theme(name, window, cx);
+                        this.choose_theme(&name, window, cx);
                     }))
             });
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .px_4()
-                .pb_3()
-                .child(Input::new(input))
-                .child(
-                    div()
-                        .id("terminal-themes")
-                        .max_h_64()
-                        .overflow_y_scroll()
-                        .children(themes)
-                        .children(none.then(|| tr("No themes found."))),
-                )
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_4()
+            .pb_3()
+            .child(Input::new(input))
+            .child(
+                div()
+                    .id("terminal-themes")
+                    .max_h_64()
+                    .overflow_y_scroll()
+                    .children(themes)
+                    .children(none.then(|| tr("No themes found."))),
+            )
+    }
+
+    /// The row of the chosen theme, and under it the list while it is open.
+    fn theme_rows(&self, config: &Config, slot: Scheme, fixed: bool, cx: &Context<Self>) -> Div {
+        let (title, said) = match slot {
+            Scheme::Dark => ("Dark theme", "Choose the terminal theme used in dark mode."),
+            Scheme::Light => (
+                "Light theme",
+                "Choose the theme used when orcxide is in light mode.",
+            ),
+        };
+        let chosen = config.terminal.chosen(slot).0.to_owned();
+        let button = Button::new("terminal-theme")
+            .outline()
+            .small()
+            .icon(IconName::ChevronsUpDown)
+            .label(SharedString::from(
+                config.terminal.theme_label(&chosen).to_owned(),
+            ))
+            .when(!fixed, |button| {
+                button.on_click(cx.listener(|this, _, window, cx| this.open_themes(window, cx)))
+            });
+        let list = self.settings.colors.themes.as_ref().map(|(input, _)| {
+            Self::theme_list(input, &config.terminal, (slot, &chosen), fixed, cx)
         });
         div()
             .child(row(title, Some(said), cx).child(button))

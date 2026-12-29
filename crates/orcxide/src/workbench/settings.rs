@@ -28,6 +28,7 @@ mod import;
 mod looks;
 mod notifications;
 mod terminal;
+mod themes_import;
 
 use super::{Overlay, Workbench};
 use crate::browser::address::SearchEngine;
@@ -2297,8 +2298,8 @@ pub(super) struct Settings {
     /// The fields of the numbers of the terminal.
     numbers: Vec<terminal::Field>,
     colors: colors::Colors,
-    /// The theme files of Warp that are offered, once they were looked for.
-    themes: Vec<PathBuf>,
+    /// The import of themes, while it is open.
+    importing: Option<themes_import::Importing>,
     /// Another length of the history than the usual ones is being typed.
     custom_rows: bool,
     said: Option<SharedString>,
@@ -3139,9 +3140,11 @@ impl Workbench {
             Section::Voice => self.speech_model_rows(cx),
             Section::Notifications => self.machine_rows(cx),
             Section::Cleanup => self.cleanup_activity(cx),
-            Section::Terminal => [Source::Ghostty, Source::Kitty, Source::Warp]
-                .map(|source| self.import_row(source, cx).into_any_element())
-                .into(),
+            Section::Terminal => [Source::Ghostty, Source::Kitty]
+                .map(|source| Self::import_row(source, cx))
+                .into_iter()
+                .chain([self.theme_import_row(cx)])
+                .collect(),
             _ => Vec::new(),
         }
     }

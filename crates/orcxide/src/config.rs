@@ -1719,6 +1719,45 @@ pub enum PredictiveEchoStyle {
     None,
 }
 
+/// What stands before the id of an imported theme where one is chosen.
+const CUSTOM: &str = "custom:";
+
+/// Whether an imported theme is made for a dark or a light window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    Dark,
+    Light,
+}
+
+/// A theme of the terminal that was imported.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CustomTheme {
+    pub id: String,
+    pub name: String,
+    pub mode: ThemeMode,
+    /// By the names of the settings, as `#rrggbb`.
+    pub colors: BTreeMap<String, String>,
+    /// What its file has that is not shown.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unsupported: Vec<String>,
+}
+
+impl CustomTheme {
+    /// What chooses the theme with this id.
+    #[must_use]
+    pub fn selection_of(id: &str) -> String {
+        format!("{CUSTOM}{id}")
+    }
+
+    #[must_use]
+    pub fn selection(&self) -> String {
+        Self::selection_of(&self.id)
+    }
+}
+
 /// The cursor and the history of the terminal. The names and the defaults are those of Orca.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -1733,7 +1772,7 @@ pub struct TerminalConfig {
     pub cursor_opacity: f32,
     /// Between [`SCROLLBACK_ROWS`]; a number outside of it counts as the nearer end.
     pub scrollback_rows: u32,
-    /// A built-in theme of the dark mode; that of Orca for a name that is none.
+    /// A theme of the dark mode, built in or imported; that of Orca for a name that is none.
     pub theme_dark: String,
     pub theme_light: String,
     /// The light mode has the dark theme and its colors too.
@@ -1742,6 +1781,9 @@ pub struct TerminalConfig {
     pub colors: BTreeMap<String, String>,
     /// As `colors`, for the light theme.
     pub colors_light: BTreeMap<String, String>,
+    /// The themes that were imported; `custom:<id>` chooses one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub custom_themes: Vec<CustomTheme>,
     /// What is selected goes to the clipboard at once.
     pub copy_on_select: bool,
     /// The middle button pastes the primary selection.
@@ -1869,6 +1911,7 @@ impl Default for TerminalConfig {
             max_terminals: 0,
             history_per_workspace: true,
             scroll_on_input: true,
+            custom_themes: Vec::new(),
         }
     }
 }
@@ -1890,7 +1933,7 @@ impl TerminalConfig {
             Scheme::Dark => (&self.theme_dark, &self.colors),
             Scheme::Light => (&self.theme_light, &self.colors_light),
         };
-        let name = if Palette::theme(name).is_some() {
+        let name = if self.theme(name, slot).is_some() {
             name
         } else {
             slot.theme()
@@ -1898,12 +1941,37 @@ impl TerminalConfig {
         (name, colors)
     }
 
+    /// The colors of the theme that `chosen` names, built in or imported, before any that are changed. An imported
+    /// one that lacks a color has that of the usual theme of the slot.
+    #[must_use]
+    pub fn theme(&self, chosen: &str, slot: Scheme) -> Option<Palette> {
+        let Some(id) = chosen.strip_prefix(CUSTOM) else {
+            return Palette::theme(chosen);
+        };
+        let theme = self.custom_themes.iter().find(|theme| theme.id == id)?;
+        let mut palette = Palette::of(slot);
+        for (name, color) in &theme.colors {
+            if let Some(color) = Rgb::parse(color) {
+                palette.set(name, color);
+            }
+        }
+        Some(palette)
+    }
+
+    /// What a chosen theme is called.
+    #[must_use]
+    pub fn theme_label<'a>(&'a self, chosen: &'a str) -> &'a str {
+        let id = chosen.strip_prefix(CUSTOM);
+        let theme = id.and_then(|id| self.custom_themes.iter().find(|theme| theme.id == id));
+        theme.map_or(chosen, |theme| &theme.name)
+    }
+
     /// The colors of the terminal in a mode of the window.
     #[must_use]
     pub fn palette(&self, mode: Scheme) -> Palette {
         let slot = self.slot(mode);
         let (name, colors) = self.chosen(slot);
-        let mut palette = Palette::theme(name).unwrap_or_else(|| Palette::of(slot));
+        let mut palette = self.theme(name, slot).unwrap_or_else(|| Palette::of(slot));
         palette.bold_is_bright = self.bold_bright_colors;
         for (name, color) in colors {
             if let Some(color) = Rgb::parse(color) {

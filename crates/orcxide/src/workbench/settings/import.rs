@@ -28,10 +28,6 @@ const fn wording(source: Source) -> (&'static str, &'static str) {
             "Import from Kitty",
             "One-time import of supported settings from kitty.conf.",
         ),
-        Source::Warp => (
-            "Import from Warp",
-            "Import a theme of Warp, or a YAML file in its format.",
-        ),
     }
 }
 
@@ -39,16 +35,13 @@ const fn id(source: Source) -> &'static str {
     match source {
         Source::Ghostty => "import-ghostty",
         Source::Kitty => "import-kitty",
-        Source::Warp => "import-warp",
     }
 }
 
 impl Workbench {
     /// The row that starts the import of `source`.
-    pub(super) fn import_row(&self, source: Source, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn import_row(source: Source, cx: &Context<Self>) -> AnyElement {
         let (title, said) = wording(source);
-        let themes = (source == Source::Warp && !self.settings.themes.is_empty())
-            .then(|| self.found_themes(cx));
         let row = div()
             .debug_selector(move || format!("setting-{}", id(source)))
             .flex()
@@ -77,54 +70,17 @@ impl Workbench {
                         this.find_import(source, window, cx);
                     })),
             );
-        div().child(row).children(themes).into_any_element()
-    }
-
-    /// The theme files that were found, each to be looked at, and the way to another file.
-    fn found_themes(&self, cx: &Context<Self>) -> Div {
-        let found = self.settings.themes.iter().enumerate().map(|(at, file)| {
-            let name = file.file_stem().unwrap_or_default().to_string_lossy();
-            let file = file.clone();
-            Button::new(("warp-theme", at))
-                .debug_selector(move || format!("warp-theme-{at}"))
-                .outline()
-                .small()
-                .label(name.into_owned())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.offer_import(Source::Warp, std::slice::from_ref(&file), window, cx);
-                }))
-        });
-        let other = Button::new("warp-file")
-            .outline()
-            .small()
-            .label(tr("Choose a file…"))
-            .on_click(cx.listener(|_, _, window, cx| {
-                cx.stop_propagation();
-                Self::pick_config(Source::Warp, window, cx);
-            }));
-        div()
-            .flex()
-            .flex_wrap()
-            .gap_2()
-            .px_4()
-            .pb_3()
-            .children(found)
-            .child(other)
+        row.into_any_element()
     }
 
     /// Read the config that is found; ask for its file when none is.
     fn find_import(&mut self, source: Source, window: &mut Window, cx: &mut Context<Self>) {
         let places = Places::of_user();
         let files = places.found(source);
-        // A config is made of all of its files; a theme is one of them.
-        if source == Source::Warp && !files.is_empty() {
-            self.settings.themes = files;
-            cx.notify();
-        } else if !files.is_empty() {
-            self.offer_import(source, &files, window, cx);
-        } else {
+        if files.is_empty() {
             Self::pick_config(source, window, cx);
+        } else {
+            self.offer_import(source, &files, window, cx);
         }
     }
 
@@ -161,10 +117,6 @@ impl Workbench {
                 let nothing = || match source {
                     Source::Ghostty => tr("No Ghostty settings found to import").to_owned(),
                     Source::Kitty => tr("No Kitty settings found to import").to_owned(),
-                    Source::Warp => {
-                        tr("Not a theme of Warp: it needs a background, a foreground and a color")
-                            .to_owned()
-                    }
                 };
                 self.settings.said = Some(read.err().unwrap_or_else(nothing).into());
                 cx.notify();
