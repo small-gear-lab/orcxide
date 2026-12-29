@@ -493,7 +493,10 @@ fn codex_is_driven_over_its_app_server() {
         "read-only",
     ];
     let (talk, mut types, _) = place.talk(start, &arguments);
-    until("models", || !place.live().models.is_empty());
+    until("thread", || {
+        let live = place.live();
+        !live.models.is_empty() && live.model.is_some()
+    });
     let started = place.read("started-with");
     assert_eq!(
         started.lines().collect::<Vec<_>>(),
