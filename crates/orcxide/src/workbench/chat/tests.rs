@@ -1999,6 +1999,79 @@ fn a_stopped_chat_stays_stopped_when_its_terminal_is_lost(
     super::stop(&directory, daemon);
 }
 
+#[gpui_kit::test]
+fn an_agent_put_to_sleep_goes_on_when_shown_though_its_terminal_was_lost(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    first.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-sleep-lost-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let _place = Place { root: root.clone() };
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(project.join("s-9.jsonl"), TOOLS).expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    crate::stand_in::write(
+        root.join("bin/claude"),
+        "#!/bin/sh\ncase \"$*\" in *'--resume s-9'*) echo went-on;; *) printf s-9 > \"${ORCXIDE_STATUS%.*}.session\"; echo done > \"$ORCXIDE_STATUS\"; echo started;; esac\nexec cat\n",
+    );
+    let directory = orcxide_protocol::RuntimeDirectory::new(root.join("runtime"));
+    let set_up = |workbench: &mut Workbench| {
+        workbench.agent_path = Some(root.join("bin").into_os_string());
+        workbench.status_directory = Some(root.join("status"));
+        workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+    };
+    let daemon = super::serve(&directory, &root);
+    {
+        let (view, cx) = super::connected_with(&directory, first, set_up);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let launch = workbench.launches().remove(0);
+                workbench.start_agent(launch, window, cx);
+            });
+        });
+        wait_for(&view, "started", cx);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.hibernation.after = Some(std::time::Duration::ZERO);
+                workbench.hibernation.confirm = std::time::Duration::ZERO;
+                workbench.show_tab(0, window, cx);
+                workbench.hibernate(window, cx);
+                workbench.hibernate(window, cx);
+            });
+        });
+        let client = crate::backend::Client::connect(&directory).expect("connect");
+        super::until(cx, "saved", |_| {
+            client
+                .layout()
+                .ok()
+                .flatten()
+                .is_some_and(|layout| layout.contains("\"hibernated\""))
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    super::stop(&directory, daemon);
+
+    second.executor().allow_parking();
+    let daemon = super::serve(&directory, &root);
+    let (view, cx) = super::connected_with(&directory, second, set_up);
+    let asleep = |workbench: &Workbench| {
+        let pane = workbench.workspace().tabs[1].active;
+        workbench.panes[&pane].hibernated.is_some()
+    };
+    super::until(cx, "brought back asleep", |cx| {
+        cx.read_entity(&view, |w, _| w.workspace().tabs.len() == 2 && asleep(w))
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.show_tab(1, window, cx));
+    });
+    wait_for(&view, "went-on", cx);
+    assert!(!cx.read_entity(&view, |w, _| asleep(w)));
+    super::stop(&directory, daemon);
+}
+
 /// The name of the tab of the chat.
 fn named(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<String> {
     cx.read_entity(view, |workbench, _| {

@@ -371,6 +371,8 @@ struct Pane {
     title: Option<String>,
     /// What started its program, when it was started for this pane and not brought back.
     born: Option<SpawnOptions>,
+    /// The agent that was stopped here for sitting idle, to be started again when the tab is shown.
+    hibernated: Option<Asleep>,
     _events: Subscription,
 }
 
@@ -911,6 +913,7 @@ impl Workbench {
                 banner: None,
                 title: None,
                 born: None,
+                hibernated: None,
                 _events: events,
             },
         );
@@ -1136,6 +1139,7 @@ impl Workbench {
             working: tab.status == Some(Status::Working),
             chat: self.chat_pane_of(tab).and_then(session),
             resting: tab.resting.clone(),
+            hibernated: self.hibernated_to_save(tab),
             chat_name: tab.chat_name.clone(),
         })
     }
@@ -1309,6 +1313,7 @@ impl Workbench {
     }
 
     fn focus_active(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.wake_shown(window, cx);
         self.prune_chats(cx);
         self.sync_groups();
         self.mark_host_panes(cx);

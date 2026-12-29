@@ -235,7 +235,7 @@ impl Workbench {
     }
 
     /// Put a program in the place of the one of `pane`.
-    fn replace_program(
+    pub(in crate::workbench) fn replace_program(
         &mut self,
         pane: Id,
         options: SpawnOptions,

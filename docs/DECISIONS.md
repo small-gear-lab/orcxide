@@ -5353,9 +5353,15 @@ narrower than 260 pixels.
   its terminal or message box since the last turn began; and it has to stay like that for a minute before it is stopped.
   A turn is seen by the status orcxide reads, so one shorter than a read counts as typed text that may not be sent.
 - orcxide also keeps one that has queued messages, waits for its own workers or lives in the home of a bot.
-- Not as in Orca: only a tab that is one pane is stopped (a sleeping tab is what orcxide keeps, not a pane), tabs of an
-  SSH host are left running (they would be continued on this machine), and text another program sends into a terminal
-  through the daemon, unsubmitted, is not noticed.
+- As in Orca it is done pane by pane: the agent of a split tab stops in its own pane, and so does one that was typed
+  into a shell. The pane stays, and its agent goes on with the conversation by itself once its tab is shown.
+- A tab of an SSH host is put to sleep too: its session on the host is ended, and it goes on there.
+- While it sleeps, its terminal says so and starts it at Return, which is how it looks after orcxide or the machine
+  starts again with the tab hidden. An agent typed into a shell is started again on its own, without the shell.
+- The "zz" name beside the tabs is now only what "Sleep" of a workspace leaves.
+- Not as in Orca: a terminal keeps none of the screen of the stopped program, agents typed into a shell of an SSH host
+  are left running, and text another program sends into a terminal through the daemon, unsubmitted, is not noticed.
+  Text sent into a sleeping one is lost: its Return starts the agent.
 
 ## The Resource Manager: processor shares, itself and several at once (ported from Orca)
 

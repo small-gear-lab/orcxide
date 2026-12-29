@@ -9,18 +9,20 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use orcxide_core::{Worktree, find_command, list_with};
+use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::sidebar::small;
 use super::ssh_hosts::{HostDraft, HostForm, HostKey, HostView, Links, Tab};
 use crate::host_hooks;
 use crate::i18n::tr;
-use crate::launch::Launch;
+use crate::launch::{Launch, terminal_command};
 use crate::layout::Id;
 use crate::relay::{self, Relay};
 use crate::remotes::{Over, Reach, Remote, clean};
 use crate::saved::OnHost;
 use crate::ssh_target::SshTarget;
+use crate::status::FILE_VARIABLE;
 use crate::terminal_view::HostFiles;
 
 /// Runs `ssh`, and offers to run it again when the connection is lost, which `ssh` tells with 255.
@@ -190,6 +192,41 @@ impl Workbench {
         })?;
         self.keep_on_host(&mut launch, place.session.clone());
         Some(launch)
+    }
+
+    /// What goes on with the conversation `session` of the agent of `place` there, which reports in `file`, and
+    /// where on the host it is kept.
+    pub(super) fn resumed_on_host(
+        &mut self,
+        place: &OnHost,
+        session: &str,
+        file: &Path,
+    ) -> Option<(OnHost, SpawnOptions)> {
+        let program = place.agent.as_deref()?;
+        let mut launch = self.agent_on_host(place, program, session)?;
+        self.keep_on_host(&mut launch, None);
+        let mut options = terminal_command(
+            &launch,
+            &self.hook_program,
+            Some(file),
+            None,
+            self.session_roots.as_ref(),
+        );
+        let file = file.to_string_lossy().into_owned();
+        options.environment.push((FILE_VARIABLE.to_owned(), file));
+        self.report_from(&mut options);
+        self.refuse_pictures(&mut options);
+        Some((launch.host?, options))
+    }
+
+    /// The session on its host of the terminal in `pane`, when it is the one of a tab.
+    pub(super) fn session_of_pane(&self, pane: Id) -> Option<(Reach, String)> {
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let place = tabs
+            .find(|tab| tab.layout.panes().contains(&pane))?
+            .host
+            .as_ref()?;
+        Some((self.reach(&place.host), place.session.clone()?))
     }
 
     /// Tell the terminals of hosts where they are, so that files given to them are copied there.

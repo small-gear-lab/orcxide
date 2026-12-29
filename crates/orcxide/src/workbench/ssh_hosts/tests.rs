@@ -1286,6 +1286,67 @@ fn an_agent_on_a_host_is_shown_as_chat_and_given_files_there(cx: &mut TestAppCon
     assert!(host_home.join(".orcxide-remote/hook-cli").is_file());
 }
 
+/// A Claude Code on a host that is done at once, and says which conversation it was asked to go on with.
+const CLAUDE_AFAR_IDLE: &str = r#"#!/bin/sh
+case "$*" in
+*"--resume afar"*) echo 'went on there' ;;
+*) f=$PWD/talk.jsonl
+   : > "$f"
+   printf '{"session_id":"afar","transcript_path":"%s"}' "$f" | "$ORCXIDE_CLI" hook from claude Stop ;;
+esac
+exec cat
+"#;
+
+#[gpui_kit::test]
+fn an_idle_agent_on_a_host_is_stopped_and_goes_on_there_when_shown(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-asleep");
+    let bin = fixture.root.join("bin");
+    let host_home = fixture.root.join("host-home");
+    crate::stand_in::write(bin.join("ssh"), &at_home(WITH_AGENTS, &host_home));
+    crate::stand_in::write(bin.join("claude"), CLAUDE_AFAR_IDLE);
+    let path = bin.display();
+    crate::stand_in::write(
+        bin.join("login"),
+        &format!("#!/bin/sh\nPATH=\"{path}:$PATH\" exec /bin/sh -c \"$2\"\n"),
+    );
+    let (view, cx) = listing(&fixture, cx);
+    let status = fixture.root.join("status");
+    fs::create_dir_all(&status).expect("directory");
+    open(&view, cx, |this, window, cx| {
+        this.status_directory = Some(status.clone());
+        let launches = this.chores().into_iter();
+        let mut claude = launches.filter(|l| l.name.starts_with("SSH: claude on box"));
+        this.start_agent(claude.next().expect("claude there"), window, cx);
+    });
+    let agent = view.read_with(cx, |this, _| this.tab().expect("a tab").active);
+    let done = |this: &Workbench| {
+        let file = this.panes[&agent].status_file.as_deref();
+        file.and_then(crate::status::Status::read) == Some(crate::status::Status::Done)
+    };
+    wait_until(&view, cx, done);
+    open(&view, cx, |this, window, cx| {
+        this.hibernation.after = Some(Duration::ZERO);
+        this.hibernation.confirm = Duration::ZERO;
+        this.show_tab(0, window, cx);
+        this.hibernate(window, cx);
+        this.hibernate(window, cx);
+    });
+    assert!(view.read_with(cx, |this, _| this.panes[&agent].hibernated.is_some()));
+    open(&view, cx, |this, window, cx| {
+        this.hibernation.after = None;
+        this.show_tab(1, window, cx);
+    });
+    wait_until(&view, cx, |this| this.panes[&agent].hibernated.is_none());
+    let shown = view.read_with(cx, |this, _| this.panes[&agent].view.clone());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !shown.read_with(cx, |view, _| view.screen_text().contains("went on there")) {
+        let screen = shown.read_with(cx, |view, _| view.screen_text());
+        assert!(Instant::now() < deadline, "not resumed: {screen:?}");
+        cx.executor().run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 /// Give the repository an `orca.yaml`, what it shares and copies, two directories and a branch.
 fn asking_for_setup(repository: &Path) {
     let file = |name: &str, content: &str| {

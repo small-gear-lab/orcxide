@@ -15,7 +15,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
 use orcxide_core::Bot;
-use orcxide_core::{AGENTS, Roots, claude_limits, find_command, prompt_is_argument, ssh_hosts};
+use orcxide_core::{
+    AGENTS, Roots, add_resume_arguments, claude_limits, find_command, prompt_is_argument, ssh_hosts,
+};
 use orcxide_terminal::SpawnOptions;
 
 use super::bot_tidy::TIDY_EVERY_TICKS;
@@ -239,14 +241,8 @@ impl Workbench {
                     remote.host,
                     remote.repository.display()
                 );
-                let permission = AGENTS
-                    .iter()
-                    .find(|agent| agent.id == program)
-                    .map_or_default(|agent| {
-                        let permissions = permissions_of(&self.agents, agent, &[]);
-                        agent.launch(permissions).0
-                    });
-                let arguments = remote.agent(&reach, program, &permission, &hooks(program));
+                let arguments =
+                    remote.agent(&reach, program, &self.permitted(program), &hooks(program));
                 let place = OnHost {
                     agent: Some(program.to_owned()),
                     ..in_repository(remote)
@@ -256,6 +252,47 @@ impl Workbench {
         });
         let chores = updates.chain(installs).chain(terminals);
         chores.chain(repositories).chain(agents).collect()
+    }
+
+    /// The flags of what `program` of a host may do without asking.
+    fn permitted(&self, program: &str) -> Vec<String> {
+        AGENTS
+            .iter()
+            .find(|agent| agent.id == program)
+            .map_or_default(|agent| {
+                let permissions = permissions_of(&self.agents, agent, &[]);
+                agent.launch(permissions).0
+            })
+    }
+
+    /// What starts `program` of the host of `place` on the conversation `session`.
+    pub(super) fn agent_on_host(
+        &self,
+        place: &OnHost,
+        program: &str,
+        session: &str,
+    ) -> Option<Launch> {
+        let directory = place.directory.clone()?;
+        let remote = self.remotes.iter().find(|r| r.host == place.host)?;
+        let there = Remote {
+            repository: directory,
+            ..remote.clone()
+        };
+        let reach = self.reach(&place.host);
+        let mut arguments = hooks(program);
+        add_resume_arguments(&mut arguments, program, session);
+        let arguments = there.agent(&reach, program, &self.permitted(program), &arguments);
+        let name = format!(
+            "SSH: {program} on {}:{}",
+            there.host,
+            there.repository.display()
+        );
+        let ssh = find_command("ssh", &self.agent_search_path())?;
+        let place = OnHost {
+            session: None,
+            ..place.clone()
+        };
+        Some(on_host(place, name, &ssh, arguments))
     }
 
     /// Continue a past conversation, where it was held.

@@ -36,6 +36,8 @@ struct Panes {
     anew: HashSet<Id>,
     /// What was started again in the pane of the program the tab was opened for.
     again: Option<Again>,
+    /// Where on its host the agent of the tab is now, when that changed.
+    moved: Option<OnHost>,
 }
 
 struct Again {
@@ -64,6 +66,7 @@ impl Banner {
 /// A lost session.
 struct Was<'a> {
     session: Id,
+    saved: &'a SavedTab,
     /// Given when the program of the session was the one the tab was opened for.
     tab: Option<&'a SavedTab>,
     workspace: Option<&'a Path>,
@@ -295,6 +298,7 @@ impl Workbench {
                     });
                     let was = Was {
                         session,
+                        saved,
                         tab,
                         workspace,
                         conversation: lost.conversation,
@@ -315,6 +319,7 @@ impl Workbench {
         let reported = self.restore_reports(saved, &attached, cx);
         self.restore_pane_titles(saved, &panes.shown);
         self.restore_queues(saved, &panes.shown, &panes.anew);
+        self.restore_hibernated(saved, &panes.shown, &panes.anew);
         let active = panes
             .shown
             .get(&saved.active)
@@ -329,7 +334,7 @@ impl Workbench {
                 saved.title.clone(),
                 saved.status_file.clone(),
                 reported,
-                saved.host.clone(),
+                panes.moved.or_else(|| saved.host.clone()),
             ),
         };
         let goes_on = !replaced || status_file.is_some();
@@ -363,7 +368,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.rest_anew(was, panes, window, cx) {
+        if self.rest_anew(was, panes, window, cx) || self.sleep_anew(was, panes, window, cx) {
             return;
         }
         // What the lost program said is about nothing now.
@@ -425,6 +430,43 @@ impl Workbench {
                 status_file,
             });
         }
+    }
+
+    /// An agent that was stopped in its pane stays stopped until its tab is shown.
+    fn sleep_anew(
+        &mut self,
+        was: &Was<'_>,
+        panes: &mut Panes,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let saved = was.saved;
+        let asleep = saved.hibernated.iter().find(|(s, _)| *s == was.session);
+        let Some((_, asleep)) = asleep.cloned() else {
+            return false;
+        };
+        let reports = saved.pane_status.iter().find(|(s, _)| *s == was.session);
+        let Some((_, file)) = reports.cloned() else {
+            return false;
+        };
+        let host = saved
+            .host
+            .as_ref()
+            .filter(|_| saved.status_file.as_ref() == Some(&file));
+        let Some((options, place)) = self.going_on(host, &asleep, &file, cx) else {
+            return false;
+        };
+        let options = Self::held_back(options);
+        panes.moved = place.or_else(|| panes.moved.take());
+        let (opened, number) = self.backend.restore(options.clone(), was.session);
+        let pane = self.add_pane(opened, number, window, cx);
+        if let Some(added) = self.panes.get_mut(&pane) {
+            added.status_file = Some(file.clone());
+            added.born = Some(options);
+        }
+        self.note_asleep(pane, asleep, &file);
+        panes.shown.insert(was.session, pane);
+        true
     }
 
     /// A stopped agent stays stopped: what waited to go on with its conversation is started again.

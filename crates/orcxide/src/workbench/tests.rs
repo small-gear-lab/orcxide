@@ -2533,7 +2533,7 @@ fn a_session_of_opencode_2_is_resumed_by_the_program_named_opencode(cx: &mut Tes
 }
 
 #[gpui_kit::test]
-fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppContext) {
+fn a_done_agent_left_alone_is_stopped_in_its_pane_and_goes_on_when_shown(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -2583,24 +2583,49 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
         cx.executor().advance_clock(Duration::from_secs(2));
         cx.run_until_parked();
     };
-    let counts = |cx: &VisualTestContext| {
+    wait_for(&view, "started", cx);
+    // Beside the agent is a shell: the tab is split.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.split(crate::layout::Direction::Right, window, cx);
+        });
+    });
+    let stopped = |cx: &VisualTestContext| {
         cx.read_entity(&view, |workbench, _| {
-            let workspace = workbench.workspace();
-            (workspace.tabs.len(), workspace.asleep.len())
+            let tab = &workbench.workspace().tabs[1];
+            let panes = tab.layout.panes();
+            let asleep = panes.iter().map(|pane| {
+                let pane = &workbench.panes[pane];
+                pane.hibernated
+                    .as_ref()
+                    .map(|asleep| asleep.session.clone())
+            });
+            asleep.collect::<Vec<_>>()
         })
     };
-    wait_for(&view, "started", cx);
     // Looked at: it stays.
     read(cx);
-    assert_eq!(counts(cx), (2, 0));
+    assert_eq!(stopped(cx), [None, None]);
     cx.simulate_keystrokes("ctrl-shift-[");
     read(cx);
     read(cx);
-    assert_eq!(counts(cx), (1, 1));
+    // Only the pane of the agent is stopped, and it stays where it was.
+    assert_eq!(stopped(cx), [Some("s-1".to_owned()), None]);
+    // A tab that is shown again starts its agent by itself.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.hibernation.after = None;
-            workbench.wake(0, window, cx);
+            workbench.show_tab(1, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(stopped(cx), [None, None]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let pane = workbench.workspace().tabs[1].layout.panes()[0];
+            let view = workbench.panes[&pane].view.clone();
+            view.update(cx, |view, cx| view.focus(window, cx));
+            workbench.tab_mut().expect("a tab").active = pane;
         });
     });
     wait_for(&view, "resumed s-1", cx);
@@ -2610,7 +2635,6 @@ fn a_done_agent_left_alone_is_stopped_and_continued_when_asked(cx: &mut TestAppC
             .clone()),
         Some("claude:work".to_owned())
     );
-    assert_eq!(counts(cx), (2, 0));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -2665,12 +2689,6 @@ fn an_agent_with_something_typed_is_not_put_to_sleep(cx: &mut TestAppContext) {
         cx.executor().advance_clock(Duration::from_secs(2));
         cx.run_until_parked();
     };
-    let counts = |cx: &VisualTestContext| {
-        cx.read_entity(&view, |workbench, _| {
-            let workspace = workbench.workspace();
-            (workspace.tabs.len(), workspace.asleep.len())
-        })
-    };
     wait_for(&view, "started", cx);
     cx.run_until_parked();
     // Typed and not sent: stopping it would lose it.
@@ -2682,7 +2700,12 @@ fn an_agent_with_something_typed_is_not_put_to_sleep(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-shift-[");
     read(cx);
     read(cx);
-    assert_eq!(counts(cx), (2, 0));
+    assert!(cx.read_entity(&view, |workbench, _| {
+        workbench
+            .panes
+            .values()
+            .all(|pane| pane.hibernated.is_none())
+    }));
     let _ = std::fs::remove_dir_all(&root);
 }
 

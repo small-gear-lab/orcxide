@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use orcxide_protocol::SessionId;
 use serde::{Deserialize, Serialize};
 
 use crate::layout::{Id, Node};
@@ -53,6 +54,9 @@ impl Queued {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
+    /// The agents that were stopped for sitting idle, by the sessions of their panes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hibernated: Vec<(SessionId, Asleep)>,
     /// A name the tab keeps, rather than the title of its terminal.
     #[serde(default)]
     pub title: Option<String>,
