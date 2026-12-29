@@ -54,9 +54,9 @@ fn spots(members: usize) -> Vec<(Option<usize>, f32, f32, f32)> {
 }
 
 /// The overlapping faces of a group.
-fn faces(members: &[&Bot], cx: &App) -> Div {
+fn faces(members: &[&Bot], slot: f32, cx: &App) -> Div {
     let theme = cx.theme();
-    let scale = SLOT / 28.;
+    let scale = slot / 28.;
     let circles = spots(members.len())
         .into_iter()
         .map(|(member, x, y, size)| {
@@ -84,7 +84,7 @@ fn faces(members: &[&Bot], cx: &App) -> Div {
     div()
         .relative()
         .flex_none()
-        .size(px(SLOT))
+        .size(px(slot))
         .children(circles)
 }
 
@@ -167,6 +167,17 @@ impl Workbench {
         members.filter_map(|m| self.bot_in(&m.bot)).collect()
     }
 
+    /// The faces before a group chat in the palette, with a dot on them while a member works or asks.
+    pub(super) fn palette_faces(&self, id: u64, cx: &App) -> Option<AnyElement> {
+        let group = self.bots.groups.iter().find(|group| group.id == id)?;
+        let (asks, working) = self.group_status(group);
+        let color = (asks > 0)
+            .then(|| cx.theme().warning)
+            .or_else(|| working.then(|| cx.theme().primary));
+        let picture = faces(&self.members_of(group), 20., cx);
+        Some(super::bot_faces::with_dot(picture, color, cx))
+    }
+
     pub(super) fn bot_group_row(&self, group: &Group, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
@@ -178,7 +189,7 @@ impl Workbench {
         let status = (asks > 0)
             .then_some(Status::Waiting)
             .or_else(|| working.then_some(Status::Working));
-        let picture = faces(&self.members_of(group), cx)
+        let picture = faces(&self.members_of(group), SLOT, cx)
             .children(status.map(|status| corner(&key, status, cx)));
         let end = row_end(group, &key, asks, cx);
         let name = self.row_name_field(&key, cx).unwrap_or_else(|| {

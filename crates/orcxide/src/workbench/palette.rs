@@ -849,7 +849,19 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn found_row(index: usize, found: &Found, selected: bool, cx: &Context<Self>) -> AnyElement {
+    fn found_row(
+        &self,
+        index: usize,
+        found: &Found,
+        selected: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        // Bots and their group chats have their faces before them, as in Orca.
+        let lead = match &found.target {
+            Target::Bot(folder) => self.palette_face(folder, cx),
+            Target::Group(id) => self.palette_faces(*id, cx),
+            _ => None,
+        };
         // A past session also says when it was and what was said last.
         let past = match &found.target {
             Target::Session { session, .. } => Some(session),
@@ -869,7 +881,21 @@ impl Workbench {
             .when(selected, |row| row.bg(cx.theme().accent));
         let small = |text: String| div().truncate().text_xs().opacity(0.6).child(text);
         match past {
-            None => row.child(title).children(found.why.clone().map(small)),
+            None => {
+                let text = div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(title)
+                    .children(found.why.clone().map(small));
+                row.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .children(lead)
+                        .child(text),
+                )
+            }
             Some(session) => row
                 .child(
                     div()
@@ -908,7 +934,7 @@ impl Workbench {
                 under = found.part;
                 rows.extend(under.map(|part| Self::part_heading(part, typed, cx)));
             }
-            rows.push(Self::found_row(index, found, index == palette.selected, cx));
+            rows.push(self.found_row(index, found, index == palette.selected, cx));
         }
         Some(
             div()

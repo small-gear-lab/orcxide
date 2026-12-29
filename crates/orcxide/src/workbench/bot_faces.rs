@@ -41,6 +41,31 @@ enum Signal {
     Quiet,
 }
 
+/// `picture` with a dot of `color` at its lower corner.
+// The pictures of the rows of bots and group chats in the palette are ported from Orca
+// (https://github.com/stablyai/orca), commit ac959917b:
+//   src/renderer/src/components/bots/sidebar/bot-palette-line.tsx
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+pub(super) fn with_dot(picture: Div, color: Option<Hsla>, cx: &App) -> AnyElement {
+    let dot = color.map(|color| {
+        div()
+            .absolute()
+            .right(px(-3.))
+            .bottom(px(-3.))
+            .size_2()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().popover)
+            .bg(color)
+    });
+    div()
+        .relative()
+        .flex_none()
+        .child(picture)
+        .children(dot)
+        .into_any_element()
+}
+
 /// Where the strip is scrolled to, and what it showed last.
 #[derive(Default)]
 pub(super) struct Strip {
@@ -85,6 +110,17 @@ impl Workbench {
         } else {
             Signal::Quiet
         }
+    }
+
+    /// The picture before a bot in the palette, with a dot on it while it works or asks for something.
+    pub(super) fn palette_face(&self, folder: &str, cx: &App) -> Option<AnyElement> {
+        let bot = self.bot_in(folder)?;
+        let color = match self.face_signal(bot) {
+            Signal::NeedsYou => Some(cx.theme().warning),
+            Signal::Working => Some(cx.theme().primary),
+            Signal::Unread | Signal::Quiet => None,
+        };
+        Some(with_dot(avatar_of(bot, px(16.)).text_xs(), color, cx))
     }
 
     /// The faces of the bots on the heading of the folded section.
