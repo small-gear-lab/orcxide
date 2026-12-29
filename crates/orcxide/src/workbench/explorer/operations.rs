@@ -71,11 +71,11 @@ mod keys {
     gpui_kit::actions!(explorer_menu, [MenuUp, MenuDown, MenuChoose, MenuDismiss]);
 }
 pub(in crate::workbench) use keys::{
-    CopyPath, CopyRelativePath, DeleteChosen, RedoFiles, ToggleDotfiles, UndoFiles,
+    CopyPath, CopyRelativePath, DeleteChosen, Down, Fold, Open, RedoFiles, RenameChosen,
+    ToggleDotfiles, UndoFiles, Unfold, Up,
 };
 use keys::{
-    Down, ExtendDown, ExtendUp, FindByName, Fold, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp,
-    Open, RenameChosen, ShowMenu, Unfold, Up,
+    ExtendDown, ExtendUp, FindByName, Leave, MenuChoose, MenuDismiss, MenuDown, MenuUp, ShowMenu,
 };
 
 /// The keys of a list and a menu. Those that can be changed are with the other shortcuts.

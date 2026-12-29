@@ -16,11 +16,15 @@ use orcxide_core::{Error, Git, operations};
 
 use super::Workbench;
 use super::edit::Key;
+use super::viewer::HostView;
 use crate::i18n::{tr, trf};
 use crate::remotes::{Over, quoted};
 use crate::workbench::Overlay;
 use crate::workbench::confirm::{Choice, Confirmation, Line, listed};
-use crate::workbench::explorer::Row;
+use crate::workbench::explorer::operations::{
+    CopyPath, CopyRelativePath, DeleteChosen, Down, Fold, Open, RenameChosen, Unfold, Up,
+};
+use crate::workbench::explorer::{self, Row};
 
 /// How many files of a directory that is deleted are counted.
 const COUNTED: usize = 10_000;
@@ -284,6 +288,19 @@ pub(super) fn menu(
         }))
 }
 
+/// What a key of the explorer asks of the row of the tree of a host that it is on.
+#[derive(Clone, Copy)]
+enum Press {
+    Up,
+    Down,
+    Fold,
+    Unfold,
+    Open,
+    Rename,
+    Delete,
+    CopyPath { relative: bool },
+}
+
 /// The workspace of the view, and how its host is reached.
 struct Shown {
     host: Over,
@@ -304,6 +321,95 @@ impl Workbench {
             path,
             root,
         })
+    }
+
+    /// What holds the tree of a host, so that the keys of the explorer work in it, as in Orca.
+    pub(super) fn host_keys(view: &HostView, cx: &Context<Self>) -> Div {
+        let area = div().size_full().track_focus(&view.keys);
+        // The list of changes has no file to rename or delete, and while a name is typed the keys are the field's.
+        if !view.lists_files() || view.naming.is_some() {
+            return area;
+        }
+        let take = |press: Press| {
+            move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+                this.press_on_host(press, window, cx);
+            }
+        };
+        let (up, down, fold, unfold) = (
+            take(Press::Up),
+            take(Press::Down),
+            take(Press::Fold),
+            take(Press::Unfold),
+        );
+        let (open, rename, delete) = (take(Press::Open), take(Press::Rename), take(Press::Delete));
+        let (full, relative) = (
+            take(Press::CopyPath { relative: false }),
+            take(Press::CopyPath { relative: true }),
+        );
+        area.key_context(explorer::operations::CONTEXT)
+            .on_action(cx.listener(move |this, _: &Up, window, cx| up(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &Down, window, cx| down(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &Fold, window, cx| fold(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &Unfold, window, cx| unfold(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &Open, window, cx| open(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &RenameChosen, window, cx| {
+                rename(this, window, cx);
+            }))
+            .on_action(cx.listener(move |this, _: &DeleteChosen, window, cx| {
+                delete(this, window, cx);
+            }))
+            .on_action(cx.listener(move |this, _: &CopyPath, window, cx| full(this, window, cx)))
+            .on_action(cx.listener(move |this, _: &CopyRelativePath, window, cx| {
+                relative(this, window, cx);
+            }))
+    }
+
+    fn press_on_host(&mut self, press: Press, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = &mut self.hosts.view else {
+            return;
+        };
+        let listed = explorer::rows(&view.files, &view.open);
+        let at = view
+            .cursor
+            .as_ref()
+            .and_then(|path| listed.iter().position(|row| &row.path == path));
+        let Some(at) = at else {
+            // Without a row yet, the arrows start at the top.
+            if matches!(press, Press::Up | Press::Down)
+                && let Some(first) = listed.first()
+            {
+                view.cursor = Some(first.path.clone());
+                cx.notify();
+            }
+            return;
+        };
+        let row = listed[at].clone();
+        let open = view.open.contains(&row.path);
+        let mut go = |to: usize| {
+            view.cursor = Some(listed[to].path.clone());
+            view.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+            cx.notify();
+        };
+        match press {
+            Press::Up => go(at.saturating_sub(1)),
+            Press::Down => go((at + 1).min(listed.len() - 1)),
+            Press::Fold if row.directory && open => self.press_host_row(row.path, true, window, cx),
+            // From inside a folder to the folder.
+            Press::Fold => {
+                if let Some(above) = listed[..at].iter().rposition(|r| r.depth < row.depth) {
+                    go(above);
+                }
+            }
+            Press::Unfold if row.directory && !open => {
+                self.press_host_row(row.path, true, window, cx);
+            }
+            Press::Unfold if row.directory => go((at + 1).min(listed.len() - 1)),
+            Press::Unfold => {}
+            Press::Open => self.press_host_row(row.path, row.directory, window, cx),
+            Press::Rename => self.name_on_host(Kind::Rename, row.path, window, cx),
+            Press::Delete => self.ask_delete_on_host(&row.path, window, cx),
+            Press::CopyPath { relative } => self.copy_host_path(&row.path, relative, cx),
+        }
     }
 
     fn copy_host_path(&self, path: &str, relative: bool, cx: &Context<Self>) {
@@ -361,11 +467,17 @@ impl Workbench {
         cx.notify();
     }
 
+    fn focus_host_tree(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(view) = &self.hosts.view {
+            view.keys.focus(window, cx);
+        }
+    }
+
     fn drop_host_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(view) = &mut self.hosts.view {
             view.naming = None;
         }
-        self.overlay_focus.focus(window, cx);
+        self.focus_host_tree(window, cx);
         cx.notify();
     }
 
@@ -383,7 +495,7 @@ impl Workbench {
         cx.notify();
         let name = input.read(cx).value().trim().to_owned();
         if self.overlay == Some(Overlay::Host) && input.focus_handle(cx).is_focused(window) {
-            self.overlay_focus.focus(window, cx);
+            self.focus_host_tree(window, cx);
         }
         if name.is_empty() {
             return;

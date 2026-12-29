@@ -65,6 +65,10 @@ pub(in crate::workbench) struct HostView {
     /// The directories that are unfolded.
     pub(super) open: BTreeSet<String>,
     pub(super) chosen: Option<String>,
+    /// The row of the tree that the keys act on, and what has them while they do.
+    pub(super) cursor: Option<String>,
+    pub(super) keys: FocusHandle,
+    pub(super) scroll: UniformListScrollHandle,
     /// The file that was downloaded last, which can be opened.
     pub(super) downloaded: Option<PathBuf>,
     content: Content,
@@ -76,6 +80,10 @@ pub(in crate::workbench) struct HostView {
 }
 
 impl HostView {
+    pub(super) fn lists_files(&self) -> bool {
+        self.tab == Tab::Files
+    }
+
     pub(in crate::workbench) fn host(&self) -> &str {
         &self.remote.host
     }
@@ -159,6 +167,9 @@ impl Workbench {
             at: None,
             open: BTreeSet::new(),
             chosen: None,
+            cursor: None,
+            keys: cx.focus_handle(),
+            scroll: UniformListScrollHandle::new(),
             content: Content::Nothing,
             listing: false,
             listed_for: 0,
@@ -322,6 +333,7 @@ impl Workbench {
         };
         view.read_for = ticket;
         view.chosen = Some(chosen.clone());
+        view.cursor = Some(chosen.clone());
         view.content = Content::Loading;
         let (path, scope) = (view.path.clone(), view.scope);
         let file = match view.tab {
@@ -411,16 +423,20 @@ impl Workbench {
         cx.notify();
     }
 
-    fn press_host_row(
+    pub(super) fn press_host_row(
         &mut self,
         path: String,
         directory: bool,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(view) = &mut self.hosts.view else {
             return;
         };
+        view.cursor = Some(path.clone());
+        if view.tab == Tab::Files {
+            view.keys.focus(window, cx);
+        }
         if directory {
             if !view.open.remove(&path) {
                 view.open.insert(path);
@@ -509,8 +525,9 @@ impl Workbench {
                 })
                 .collect(),
         };
-        let chosen = view.chosen.clone();
         let files = view.tab == Tab::Files;
+        let chosen = if files { &view.cursor } else { &view.chosen };
+        let chosen = chosen.clone();
         let this = cx.weak_entity();
         let open = view.open.clone();
         let staged: BTreeSet<String> = (view.status.iter())
@@ -578,6 +595,7 @@ impl Workbench {
                 })
                 .collect()
         })
+        .track_scroll(&view.scroll)
         .size_full()
         .into_any_element()
     }
@@ -748,7 +766,7 @@ impl Workbench {
                             .w(px(240.))
                             .flex_none()
                             .h_full()
-                            .child(Self::host_list(view, cx)),
+                            .child(Self::host_keys(view, cx).child(Self::host_list(view, cx))),
                     )
                     .child(
                         div()

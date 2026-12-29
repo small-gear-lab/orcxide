@@ -1754,3 +1754,41 @@ fn files_of_a_host_are_made_renamed_copied_and_deleted_once_agreed(cx: &mut Test
     click(cx, "delete");
     idle(&view, cx, &|| !there.join("empty").exists());
 }
+
+#[gpui_kit::test]
+fn the_keys_of_the_explorer_work_in_the_tree_of_a_host(cx: &mut TestAppContext) {
+    let fixture = Fixture::new("host-files-keys");
+    fs::write(fixture.repository.join("two"), "2\n").expect("write");
+    let (view, cx) = listing(&fixture, cx);
+    cx.run_until_parked();
+    press(cx, "host-worktree-files-0-0");
+    let cursor = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            this.hosts.view.as_ref().and_then(|v| v.cursor.clone())
+        })
+    };
+    press(cx, "host-file-0");
+    let first = cursor(&view, cx).expect("a row");
+    cx.simulate_keystrokes("down");
+    assert_ne!(cursor(&view, cx), Some(first.clone()));
+    cx.simulate_keystrokes("up");
+    assert_eq!(cursor(&view, cx), Some(first));
+
+    // Return renames, and Escape gives the keys back to the tree.
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let naming = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        view.read_with(cx, |this, _| {
+            (this.hosts.view.as_ref()).is_some_and(|v| v.naming.is_some())
+        })
+    };
+    assert!(naming(&view, cx));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!naming(&view, cx));
+    cx.simulate_keystrokes("delete");
+    wait_until(&view, cx, |this| {
+        this.asked()
+            .is_some_and(|said| said.contains("This permanently deletes"))
+    });
+}

@@ -986,6 +986,9 @@ A link, a file that is not text and one over 1 MiB are not shown. The lines
 of files git does not know yet are not counted in the list, as each would be another call to the host. Each file that
 is opened is one or more `ssh` calls; D15's mount stays what lets local tools work on the files.
 
+As in Orca, the keys of the explorer work in that tree: the arrows, Space to open, Return to rename, Delete (asked
+first) and the two to copy a path. Not there: undo, choosing several rows, and the menu key.
+
 A row of the files has Orca's menu to make a file or folder, rename, duplicate and delete (after asking, as it is gone
 for good), and to copy its path. A folder that git knows nothing in is listed too. Files that git ignores are not listed,
 where Orca lists them; there is no menu below the last row, no key for these, and no undo.
