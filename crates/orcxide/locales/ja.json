@@ -6570,5 +6570,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "オフの場合、orcxide は起動時にこのホストへ接続せず、手動で接続するまで切断したままにします。",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub への画像アップロードがタイムアウトしたか中断されました。画像をもう一度貼り付けて再試行してください。",
   "Edit notes": "ノートを編集",
-  "automations run claude or codex": "オートメーションは claude か codex で実行します"
+  "automations run claude or codex": "オートメーションは claude か codex で実行します",
+  "Local": "ローカル",
+  "User": "ユーザー",
+  "Plugin": "プラグイン",
+  "signing in to {}": "{} にサインイン中",
+  "None set up for this chat": "このチャットには未設定",
+  "{} connected": "接続済み: {}",
+  "{} need sign-in": "サインインが必要: {}",
+  "{} need sign-in#one": "サインインが必要: {}",
+  "Finish on the page that opened": "開いたページで完了してください",
+  "Waiting for your browser…": "ブラウザの応答を待機中…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "サインインはまだ完了していません。開いたページで完了させてから「完了」を押してください。",
+  "Couldn’t do that. Try again.": "操作できませんでした。もう一度お試しください。",
+  "{} tools": "{} 個のツール",
+  "{} tools#one": "{} 個のツール",
+  "Needs sign-in. Send a message to sign in here.": "サインインが必要です。メッセージを送信すると、ここでサインインできます。",
+  "Failed: {}": "失敗: {}",
+  "Not started": "未開始"
 }

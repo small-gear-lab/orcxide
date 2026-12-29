@@ -6571,5 +6571,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "끄면 orcxide는 직접 연결할 때까지 시작 시 이 호스트를 연결 해제 상태로 둡니다.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub 이미지 업로드가 시간 초과되었거나 중단되었습니다. 이미지를 다시 붙여넣어 재시도하세요.",
   "Edit notes": "메모 편집",
-  "automations run claude or codex": "자동화는 claude 또는 codex로 실행됩니다"
+  "automations run claude or codex": "자동화는 claude 또는 codex로 실행됩니다",
+  "Local": "로컬",
+  "User": "사용자",
+  "Plugin": "플러그인",
+  "signing in to {}": "{}에 로그인하는 중",
+  "None set up for this chat": "이 채팅에 설정된 서버 없음",
+  "{} connected": "연결됨: {}",
+  "{} need sign-in": "로그인 필요: {}",
+  "{} need sign-in#one": "로그인 필요: {}",
+  "Finish on the page that opened": "열린 페이지에서 완료하세요",
+  "Waiting for your browser…": "브라우저를 기다리는 중…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "로그인이 아직 완료되지 않았습니다. 열린 페이지에서 완료한 다음 “완료”를 누르세요.",
+  "Couldn’t do that. Try again.": "작업을 수행하지 못했습니다. 다시 시도하세요.",
+  "{} tools": "도구 {}개",
+  "{} tools#one": "도구 {}개",
+  "Needs sign-in. Send a message to sign in here.": "로그인이 필요합니다. 메시지를 보내면 여기서 로그인할 수 있습니다.",
+  "Failed: {}": "실패: {}",
+  "Not started": "시작하지 않음"
 }

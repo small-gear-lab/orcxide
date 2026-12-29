@@ -6674,5 +6674,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Si désactivé, orcxide laisse cet hôte déconnecté au lancement jusqu’à ce que vous le connectiez.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "L’envoi de l’image à GitHub a expiré ou a été interrompu. Collez à nouveau l’image pour réessayer.",
   "Edit notes": "Modifier les notes",
-  "automations run claude or codex": "Les automatisations s’exécutent avec claude ou codex"
+  "automations run claude or codex": "Les automatisations s’exécutent avec claude ou codex",
+  "Local": "Local",
+  "User": "Utilisateur",
+  "Plugin": "Plugin",
+  "signing in to {}": "connexion à {}",
+  "None set up for this chat": "Aucun configuré pour ce chat",
+  "{} connected": "Connectés : {}",
+  "{} need sign-in": "{} connexions requises",
+  "{} need sign-in#one": "{} connexions requises",
+  "Finish on the page that opened": "Terminez sur la page qui s’est ouverte",
+  "Waiting for your browser…": "En attente du navigateur…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "La connexion n’est pas encore terminée. Terminez-la sur la page qui s’est ouverte, puis appuyez sur « Terminé ».",
+  "Couldn’t do that. Try again.": "Impossible d’effectuer cette action. Réessayez.",
+  "{} tools": "{} outils",
+  "{} tools#one": "{} outils",
+  "Needs sign-in. Send a message to sign in here.": "Connexion requise. Envoyez un message pour vous connecter ici.",
+  "Failed: {}": "Échec : {}",
+  "Not started": "Non démarré"
 }

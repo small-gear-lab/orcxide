@@ -6681,5 +6681,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Si está desactivado, orcxide deja este host desconectado al iniciar hasta que lo conectes.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "La subida de la imagen a GitHub superó el tiempo de espera o se interrumpió. Vuelve a pegar la imagen para reintentarlo.",
   "Edit notes": "Editar notas",
-  "automations run claude or codex": "Las automatizaciones se ejecutan con claude o codex"
+  "automations run claude or codex": "Las automatizaciones se ejecutan con claude o codex",
+  "Local": "Local",
+  "User": "Usuario",
+  "Plugin": "Plugin",
+  "signing in to {}": "iniciando sesión en {}",
+  "None set up for this chat": "No hay ninguno configurado para este chat",
+  "{} connected": "Conectados: {}",
+  "{} need sign-in": "{} requieren iniciar sesión",
+  "{} need sign-in#one": "{} requieren iniciar sesión",
+  "Finish on the page that opened": "Completa el proceso en la página que se abrió",
+  "Waiting for your browser…": "Esperando tu navegador…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "El inicio de sesión aún no ha terminado. Complétalo en la página que se abrió y luego pulsa «Listo».",
+  "Couldn’t do that. Try again.": "No se pudo realizar la acción. Inténtalo de nuevo.",
+  "{} tools": "{} herramientas",
+  "{} tools#one": "{} herramientas",
+  "Needs sign-in. Send a message to sign in here.": "Sesión requerida. Envía un mensaje para iniciar sesión aquí.",
+  "Failed: {}": "Error: {}",
+  "Not started": "Sin iniciar"
 }

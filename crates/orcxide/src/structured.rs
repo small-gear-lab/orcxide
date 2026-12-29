@@ -10,6 +10,7 @@
 mod claude;
 mod codex;
 mod live;
+pub mod mcp;
 mod session;
 #[cfg(test)]
 mod tests;
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 pub use live::{Live, file as live_file, marker};
-pub use session::Answered;
+pub use session::{Answered, Order};
 
 use crate::acp::Raw;
 use crate::config::{AgentsConfig, Config, Surface};

@@ -18,6 +18,7 @@ pub(super) mod idle;
 mod issue_links;
 mod link_card;
 mod mail;
+mod mcp_tray;
 pub(super) mod meters;
 mod names;
 pub(super) mod new_rows;
@@ -140,6 +141,8 @@ pub(super) struct Chat {
     unrewindable: Option<&'static str>,
     /// The checks of its pull requests.
     ci: ci::Watch,
+    /// The MCP servers of a structured chat.
+    tray: mcp_tray::Tray,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
 }
@@ -255,6 +258,7 @@ impl Workbench {
             unrewindable: None,
             predicted: predict::Turn::Unseen,
             ci: ci::Watch::default(),
+            tray: mcp_tray::Tray::default(),
         });
     }
 
@@ -365,11 +369,7 @@ impl Workbench {
             } else {
                 chat_window(&agent, &file, limit)
             };
-            if structured && let Some(live) = crate::structured::Live::read(&status_file) {
-                live.add_to(&mut shown.messages);
-                // What was chosen holds before anything was answered with it.
-                shown.model = live.model.or(shown.model);
-            }
+            let mcp = structured.then(|| add_live(&mut shown, &status_file));
             // The files that a host names are fetched, not looked for here.
             let pictures = if let Some((reach, ssh, _)) = &remote {
                 host::pictures(reach, ssh, &status_file, &shown.messages)
@@ -398,10 +398,10 @@ impl Workbench {
                 }
                 paths::linked_messages(&shown.messages, &from)
             });
-            Some(((shown, pictures, linked), (file, modified), asks))
+            Some(((shown, pictures, linked), (file, modified), asks, mcp))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some(((shown, pictures, linked), read, asks)) = reading.await else {
+            let Some(((shown, pictures, linked), read, asks, mcp)) = reading.await else {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
@@ -413,6 +413,9 @@ impl Workbench {
                         chat.read = Some(read);
                     }
                     chat.codex_asks = asks.unwrap_or_default();
+                    if let Some(url) = mcp.flatten().and_then(|mcp| chat.tray.told(mcp)) {
+                        cx.open_url(&url);
+                    }
                     this.with_chat(pane, |this| this.read_question(window, cx));
                     cx.notify();
                 }
@@ -648,6 +651,7 @@ impl Workbench {
                     .flatten(),
             )
             .children(question)
+            .children(Self::mcp_tray(chat, cx))
             .children(self.limit_card(chat, cx))
             // Where the record of the chat does not say it, the watched session does.
             .children(
@@ -780,6 +784,18 @@ impl Workbench {
                     .then_some(tr("Nothing was said yet")),
             )
     }
+}
+
+/// Add to what was `shown` of a structured chat what its client says beside it; its MCP servers.
+fn add_live(
+    shown: &mut orcxide_core::Shown,
+    status: &std::path::Path,
+) -> Option<crate::structured::mcp::Mcp> {
+    let live = crate::structured::Live::read(status)?;
+    live.add_to(&mut shown.messages);
+    // What was chosen holds before anything was answered with it.
+    shown.model = live.model.or_else(|| shown.model.take());
+    Some(live.mcp)
 }
 
 /// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.

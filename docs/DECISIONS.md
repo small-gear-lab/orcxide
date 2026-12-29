@@ -5669,10 +5669,16 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   the one it comes from. `/fork`, `/btw` and `/side` are taken by the composer, as the stream of JSON has no such
   commands: a copy of the conversation up to its last finished response opens in a new tab, asked the question, while
   the first one goes on. Only for Claude Code; a chat of Codex has no forks here yet.
-- **`/mcp` and `/context` answer in the chat.** The client asks the agent (`mcp_status`, `get_context_usage`;
-  `mcpServerStatus/list` for Codex) and the answer stands after the conversation until the next message. Orca has a
-  tray for the servers, with sign-in and switching them, and a ring beside the model for the context; neither is here.
-\n
+- **`/mcp` opens the tray of the MCP servers**, as Orca's: each server under where the agent found it, how it is, a
+  sign-in where the agent takes one, "Reconnect" for a failed one and the switch. The client orders the agent
+  (`mcp_status`, `mcp_authenticate`, `mcp_reconnect`, `mcp_toggle`; for Codex `config/read` with
+  `mcpServerStatus/list`, `mcpServer/oauth/login`, `config/mcpServer/reload` and `config/batchWrite`), and reads the
+  servers again while a sign-in or a connection is under way, for at most five minutes. The page of a sign-in is
+  opened by the window that asked for it. The chat is on this machine, so the field where Orca takes the address the
+  browser landed on is not needed. Not built: the servers of a chat at rest, Orca's own list of servers in the tray
+  with its check and sign-in, and "Manage MCP servers".
+- **`/context` answers in the chat.** The client asks the agent (`get_context_usage`) and the answer stands after the
+  conversation until the next message.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
 

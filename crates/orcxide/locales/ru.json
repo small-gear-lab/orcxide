@@ -6861,5 +6861,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Если выключено, orcxide не подключается к этому хосту при запуске, пока вы не подключите его сами.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "Время загрузки изображения в GitHub истекло, или загрузка была прервана. Вставьте изображение ещё раз.",
   "Edit notes": "Изменить заметки",
-  "automations run claude or codex": "Автоматизации выполняются через claude или codex"
+  "automations run claude or codex": "Автоматизации выполняются через claude или codex",
+  "Local": "Локально",
+  "User": "Пользователь",
+  "Plugin": "Плагин",
+  "signing in to {}": "вход в {}",
+  "None set up for this chat": "Для этого чата ничего не настроено",
+  "{} connected": "Подключено: {}",
+  "{} need sign-in": "{} требуют входа",
+  "{} need sign-in#one": "{} требуют входа",
+  "Finish on the page that opened": "Завершите на открывшейся странице",
+  "Waiting for your browser…": "Ожидание браузера…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "Вход ещё не завершён. Завершите его на открывшейся странице, затем нажмите «Готово».",
+  "Couldn’t do that. Try again.": "Не удалось выполнить действие. Повторите попытку.",
+  "{} tools": "{} инструмента",
+  "{} tools#one": "{} инструмента",
+  "Needs sign-in. Send a message to sign in here.": "Требуется вход. Отправьте сообщение, чтобы войти здесь.",
+  "Failed: {}": "Сбой: {}",
+  "Not started": "Не запущен"
 }

@@ -6571,5 +6571,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "关闭后，orcxide 启动时不连接此主机，直到你手动连接。",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub 图片上传超时或被中断。请重新粘贴图片重试。",
   "Edit notes": "编辑笔记",
-  "automations run claude or codex": "自动化使用 claude 或 codex 运行"
+  "automations run claude or codex": "自动化使用 claude 或 codex 运行",
+  "Local": "本地",
+  "User": "用户",
+  "Plugin": "插件",
+  "signing in to {}": "正在登录 {}",
+  "None set up for this chat": "此聊天未设置任何服务器",
+  "{} connected": "{} 个已连接",
+  "{} need sign-in": "{} 个需要登录",
+  "{} need sign-in#one": "{} 个需要登录",
+  "Finish on the page that opened": "请在打开的页面上完成登录",
+  "Waiting for your browser…": "正在等待浏览器…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "尚未完成登录，请在打开的页面上完成，然后点击“完成”",
+  "Couldn’t do that. Try again.": "无法完成此操作，请重试",
+  "{} tools": "{} 个工具",
+  "{} tools#one": "{} 个工具",
+  "Needs sign-in. Send a message to sign in here.": "需要登录，发送一条消息即可在这里登录",
+  "Failed: {}": "失败：{}",
+  "Not started": "尚未启动"
 }

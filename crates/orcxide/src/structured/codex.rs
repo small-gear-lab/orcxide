@@ -18,11 +18,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::io;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
 use super::live::{Block, Model};
-use super::session::{Answered, Ask, Asked, Core, Protocol, Reply, servers_note};
+use super::mcp;
+use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use crate::i18n::tr;
 use crate::outcome::Outcome;
 
@@ -137,7 +139,17 @@ enum Sent {
     Models,
     TurnStart,
     Steer(String, Vec<PathBuf>),
-    Servers,
+    /// The configuration, read before the servers are listed; `true` to print the list too.
+    McpConfig(bool),
+    /// A page of the servers, with the configuration and the pages before.
+    McpList {
+        config: Value,
+        rows: Vec<Value>,
+        pages: u8,
+        print: bool,
+    },
+    /// An order about a server.
+    Mcp(mcp::Order),
     Other,
 }
 
@@ -170,7 +182,13 @@ pub struct Codex {
     /// The files of each change that was begun, which its request for approval does not name.
     changes: HashMap<String, String>,
     prompt: Option<String>,
+    servers: mcp::Watch,
 }
+
+/// The most pages of servers that are read.
+const PAGES: u8 = 20;
+/// How long Codex listens for a sign-in, in seconds.
+const SIGN_IN: u16 = 300;
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value.get(name).and_then(Value::as_str).unwrap_or_default()
@@ -208,6 +226,133 @@ impl Codex {
         self.next += 1;
         self.sent.insert(self.next, sent);
         core.tell(&json!({"id": self.next, "method": method, "params": params}))
+    }
+
+    fn read_servers(&mut self, core: &mut Core, print: bool) -> io::Result<()> {
+        let params = json!({"includeLayers": true, "cwd": core.start.directory});
+        self.request(core, Sent::McpConfig(print), "config/read", &params)
+    }
+
+    fn list_servers(
+        &mut self,
+        core: &mut Core,
+        cursor: Option<&str>,
+        sent: Sent,
+    ) -> io::Result<()> {
+        let mut params = json!({"detail": "toolsAndAuthOnly"});
+        if let Some(thread) = &self.thread {
+            params["threadId"] = thread.as_str().into();
+        }
+        if let Some(cursor) = cursor {
+            params["cursor"] = cursor.into();
+        }
+        self.request(core, sent, "mcpServerStatus/list", &params)
+    }
+
+    fn order_server(&mut self, core: &mut Core, order: mcp::Order) -> io::Result<()> {
+        if order == mcp::Order::Status {
+            return self.read_servers(core, false);
+        }
+        if order == mcp::Order::Dismiss {
+            core.change(true, |live| {
+                live.mcp.sign_in = None;
+                live.mcp.failure = None;
+            });
+            return Ok(());
+        }
+        // One at a time.
+        if core.live().mcp.pending.is_some() {
+            return Ok(());
+        }
+        let server = order.server().unwrap_or_default().to_owned();
+        let (method, params) = match &order {
+            mcp::Order::Status | mcp::Order::Dismiss => return Ok(()),
+            mcp::Order::SignIn { .. } => {
+                let mut params = json!({"name": server, "timeoutSecs": SIGN_IN});
+                if let Some(thread) = &self.thread {
+                    params["threadId"] = thread.as_str().into();
+                }
+                ("mcpServer/oauth/login", params)
+            }
+            mcp::Order::Reconnect { .. } => ("config/mcpServer/reload", Value::Null),
+            mcp::Order::Toggle { enabled, .. } => {
+                // The key path takes the name as one bare key.
+                if !mcp::toml_key(&server) {
+                    return Ok(());
+                }
+                let edit = json!({
+                    "keyPath": format!("mcp_servers.{server}.enabled"),
+                    "value": enabled,
+                    "mergeStrategy": "upsert",
+                });
+                (
+                    "config/batchWrite",
+                    json!({"edits": [edit], "reloadUserConfig": true}),
+                )
+            }
+        };
+        core.change(true, |live| {
+            live.mcp.pending = Some(order.clone());
+            live.mcp.failure = None;
+        });
+        self.request(core, Sent::Mcp(order), method, &params)
+    }
+
+    /// The answer to an order about a server; where it ended up is read after it.
+    fn ordered(&mut self, core: &mut Core, order: &mcp::Order, message: &Value) -> io::Result<()> {
+        let server = order.server().unwrap_or_default().to_owned();
+        let failed = message
+            .get("error")
+            .map(|error| mcp::failure_words(text(error, "message")));
+        let url = message
+            .pointer("/result/authorizationUrl")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let sign_in =
+            (matches!(order, mcp::Order::SignIn { .. }) && failed.is_none() && mcp::web_url(url))
+                .then(|| mcp::SignIn {
+                    server: server.clone(),
+                    url: url.to_owned(),
+                    callback: true,
+                });
+        core.change(true, |live| {
+            live.mcp.pending = None;
+            live.mcp.failure = failed.map(|error| (server, error));
+            if sign_in.is_some() {
+                live.mcp.sign_in = sign_in;
+            }
+        });
+        self.read_servers(core, false)
+    }
+
+    /// Take a page of the servers, and ask for the next or show them all.
+    fn listed_servers(
+        &mut self,
+        core: &mut Core,
+        config: Value,
+        mut rows: Vec<Value>,
+        pages: u8,
+        print: bool,
+        result: &Value,
+    ) -> io::Result<()> {
+        let data = result.get("data").and_then(Value::as_array);
+        rows.extend(data.into_iter().flatten().cloned());
+        let next = result.get("nextCursor").and_then(Value::as_str);
+        if let Some(cursor) = next.filter(|_| pages < PAGES) {
+            let sent = Sent::McpList {
+                config,
+                rows,
+                pages: pages + 1,
+                print,
+            };
+            return self.list_servers(core, Some(cursor), sent);
+        }
+        let servers = mcp::codex_servers(&config, &rows, self.thread.is_some());
+        if print {
+            core.show(&format!("\n{}\n", servers_note(&servers)))?;
+        }
+        core.change(true, |live| live.mcp.listed(servers));
+        Ok(())
     }
 
     fn respond(core: &mut Core, id: &Value, result: &Value) -> io::Result<()> {
@@ -339,6 +484,10 @@ impl Codex {
         let Some(sent) = self.sent.remove(&id) else {
             return Ok(());
         };
+        let sent = match sent {
+            Sent::Mcp(order) => return self.ordered(core, &order, message),
+            sent => sent,
+        };
         if let Some(error) = message.get("error") {
             let words = text(error, "message");
             return match sent {
@@ -356,7 +505,9 @@ impl Codex {
                     self.go_on(core)
                 }
                 Sent::Models => Ok(()),
-                Sent::Servers | Sent::Other => core.error(words),
+                Sent::McpConfig(_) | Sent::McpList { .. } | Sent::Mcp(_) | Sent::Other => {
+                    core.error(words)
+                }
             };
         }
         let result = message.get("result").unwrap_or(&Value::Null);
@@ -372,19 +523,22 @@ impl Codex {
                 core.change(true, |live| live.models = models);
                 Ok(())
             }
-            Sent::Servers => {
-                let listed = result.get("data").and_then(Value::as_array);
-                let servers: Vec<(String, String)> = listed
-                    .into_iter()
-                    .flatten()
-                    .map(|server| {
-                        let of = |name| text(server, name).to_owned();
-                        (of("name"), of("authStatus"))
-                    })
-                    .collect();
-                core.note(servers_note(&servers))
+            Sent::McpConfig(print) => {
+                let sent = Sent::McpList {
+                    config: result.clone(),
+                    rows: Vec::new(),
+                    pages: 1,
+                    print,
+                };
+                self.list_servers(core, None, sent)
             }
-            Sent::TurnStart | Sent::Steer(..) | Sent::Other => Ok(()),
+            Sent::McpList {
+                config,
+                rows,
+                pages,
+                print,
+            } => self.listed_servers(core, config, rows, pages, print, result),
+            Sent::TurnStart | Sent::Steer(..) | Sent::Mcp(_) | Sent::Other => Ok(()),
         }
     }
 
@@ -718,13 +872,7 @@ impl Protocol for Codex {
                 }
             }
             ("default", "") => self.set_plan(core, false),
-            ("mcp", "") => {
-                let mut params = json!({"detail": "toolsAndAuthOnly"});
-                if let Some(thread) = &self.thread {
-                    params["threadId"] = thread.as_str().into();
-                }
-                self.request(core, Sent::Servers, "mcpServerStatus/list", &params)?;
-            }
+            ("mcp", "") => self.read_servers(core, true)?,
             ("clear" | "new", "") if self.turn.is_none() && !self.starting => {
                 self.thread = None;
                 self.resume = None;
@@ -754,6 +902,19 @@ impl Protocol for Codex {
             }
             Ok(())
         }
+    }
+
+    fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
+        match order {
+            Order::Mcp(order) => self.order_server(core, order),
+        }
+    }
+
+    fn tick(&mut self, core: &mut Core) -> io::Result<()> {
+        if self.servers.due(&core.live().mcp, Instant::now()) {
+            self.read_servers(core, false)?;
+        }
+        Ok(())
     }
 
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {

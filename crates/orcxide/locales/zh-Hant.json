@@ -6571,5 +6571,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "關閉後，orcxide 啟動時不連線此主機，直到你手動連線。",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub 圖片上傳逾時或被中斷。請重新貼上圖片重試。",
   "Edit notes": "編輯筆記",
-  "automations run claude or codex": "自動化以 claude 或 codex 執行"
+  "automations run claude or codex": "自動化以 claude 或 codex 執行",
+  "Local": "本機",
+  "User": "使用者",
+  "Plugin": "外掛",
+  "signing in to {}": "正在登入 {}",
+  "None set up for this chat": "此聊天尚未設定",
+  "{} connected": "已連線：{}",
+  "{} need sign-in": "{} 個需要登入",
+  "{} need sign-in#one": "{} 個需要登入",
+  "Finish on the page that opened": "請在開啟的頁面完成",
+  "Waiting for your browser…": "正在等待瀏覽器…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "登入尚未完成。請先在開啟的頁面上完成登入，再按下「完成」。",
+  "Couldn’t do that. Try again.": "無法執行此操作。請再試一次。",
+  "{} tools": "{} 個工具",
+  "{} tools#one": "{} 個工具",
+  "Needs sign-in. Send a message to sign in here.": "需要登入。傳送訊息後即可在此登入。",
+  "Failed: {}": "失敗：{}",
+  "Not started": "尚未啟動"
 }

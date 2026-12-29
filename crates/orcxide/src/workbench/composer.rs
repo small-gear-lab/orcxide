@@ -683,6 +683,7 @@ impl Workbench {
     fn own_command(&mut self, command: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         command == "/usage" && self.show_chat_usage(window, cx)
             || self.fork_command(command, window, cx)
+            || command == "/mcp" && self.open_mcp_tray(window, cx)
     }
 
     /// Send what is in the field, with what is attached, to the agent.

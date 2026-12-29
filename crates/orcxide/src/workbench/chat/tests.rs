@@ -274,6 +274,79 @@ cat > ROOT/key
     drop(place);
 }
 
+/// `/mcp` opens the tray of a structured chat, whose buttons order the client; the page of a sign-in that was asked
+/// for is opened.
+#[gpui_kit::test]
+fn the_servers_of_a_structured_chat_are_listed_and_signed_in_to(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-mcp-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    let script = r#"#!/bin/sh
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+echo '{"mcp":{"read":true,"servers":[{"name":"docs","state":"needs-auth","source":"user","sign_in":true,"toggle":true}]}}' > "$beside.live"
+printf done > "$ORCXIDE_STATUS"
+stty -echo -icanon
+printf '\033[?2004h'
+cat > ROOT/key
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let until = |cx: &mut VisualTestContext,
+                 what: &str,
+                 done: &mut dyn FnMut(&mut VisualTestContext) -> bool| {
+        let end = Instant::now() + Duration::from_secs(10);
+        while !done(cx) {
+            assert!(Instant::now() < end, "{what}");
+            cx.executor().advance_clock(Duration::from_secs(1));
+            cx.run_until_parked();
+            cx.refresh().expect("drawn");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    until(cx, "no chat", &mut |cx| {
+        view.update(cx, |workbench, _| workbench.chat.is_some())
+            && std::fs::read_dir(root.join("status")).is_ok_and(|mut files| {
+                files.any(|f| f.is_ok_and(|f| f.path().extension().is_some_and(|e| e == "live")))
+            })
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            assert!(workbench.open_mcp_tray(window, cx));
+        });
+    });
+    until(cx, "no server", &mut |cx| {
+        cx.debug_bounds("mcp-sign-in-0").is_some()
+    });
+    click_selector("mcp-sign-in-0", cx);
+    let sent =
+        |what: &str| std::fs::read_to_string(root.join("key")).is_ok_and(|key| key.contains(what));
+    until(cx, "no order", &mut |_| {
+        sent(r#"orcxide;{"mcp":{"sign_in":{"server":"docs"}}}"#)
+    });
+    click_selector("mcp-close", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("mcp-tray").is_none());
+    drop(place);
+}
+
 /// `/btw` of a structured chat starts a copy of the conversation that is asked the question, set as the chat is.
 #[gpui_kit::test]
 fn a_side_question_of_a_structured_chat_goes_to_a_copy_of_it(cx: &mut TestAppContext) {

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::live::{self, Live};
+use super::mcp;
 use crate::acp::input::{Input, Reader};
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
@@ -86,6 +87,13 @@ pub enum Reply {
     Answers(Vec<Answered>),
 }
 
+/// What the window orders of the client, beside the answers to what it asked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    Mcp(mcp::Order),
+}
+
 /// The protocol of one agent.
 pub trait Protocol {
     /// Say what is said first.
@@ -105,6 +113,14 @@ pub trait Protocol {
     /// Give the agent the answer to what it asked.
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()>;
 
+    /// Do what the window orders.
+    fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()>;
+
+    /// Called now and then, for what has to be asked again.
+    fn tick(&mut self, _core: &mut Core) -> io::Result<()> {
+        Ok(())
+    }
+
     /// Take one message of the agent.
     fn heard(&mut self, core: &mut Core, message: &Value) -> io::Result<()>;
 }
@@ -116,18 +132,14 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
-/// The servers of the Model Context Protocol with how each is, as a note.
-pub fn servers_note(servers: &[(String, String)]) -> String {
+/// The servers of the Model Context Protocol with how each is, for the terminal.
+pub fn servers_note(servers: &[mcp::Server]) -> String {
     if servers.is_empty() {
         return tr("No MCP servers.").to_owned();
     }
-    let listed = servers.iter().map(|(name, how)| {
-        if how.is_empty() {
-            format!("- {name}")
-        } else {
-            format!("- {name}: {how}")
-        }
-    });
+    let listed = servers
+        .iter()
+        .map(|server| format!("- {}: {}", server.name, mcp::status_line(server)));
     let listed: Vec<String> = listed.collect();
     format!("{}\n\n{}", tr("MCP servers"), listed.join("\n"))
 }
@@ -282,6 +294,11 @@ impl Core {
             live.effort = saved.effort.or_else(|| live.effort.take());
             live.mode = saved.mode.or_else(|| live.mode.take());
         });
+    }
+
+    /// What is shown of the conversation beside what the agent writes down.
+    pub const fn live(&self) -> &Live {
+        &self.live
     }
 
     /// Say which conversation this is.
@@ -545,8 +562,15 @@ impl Core {
         Ok(())
     }
 
-    /// What the card of a question in the window gives.
+    /// What the window gives: an order, or the answers of the card of a question.
     fn answered(&mut self, told: &str, protocol: &mut dyn Protocol) -> io::Result<()> {
+        if let Ok(order) = serde_json::from_str::<Order>(told) {
+            return if self.ended {
+                Ok(())
+            } else {
+                protocol.order(self, order)
+            };
+        }
         let Ok(answers) = serde_json::from_str::<Vec<Answered>>(told) else {
             return Ok(());
         };
@@ -647,11 +671,18 @@ pub fn talk(
     let mut core = Core::new(start, Box::new(input), screen);
     core.go_on();
     let talked = (|| {
-        protocol.begin(&mut core)?;
+        // An agent that ended at once takes nothing; that it ended is said below.
+        match protocol.begin(&mut core) {
+            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => return Err(error),
+            _ => {}
+        }
         if !core.working {
             core.report(&["done"]);
         }
         loop {
+            if !core.ended {
+                protocol.tick(&mut core)?;
+            }
             let event = match heard.recv_timeout(WRITTEN_EVERY) {
                 Ok(event) => event,
                 Err(mpsc::RecvTimeoutError::Timeout) => {

@@ -16,11 +16,13 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
 use super::live::Block;
-use super::session::{Answered, Ask, Asked, Core, Protocol, Reply, servers_note};
+use super::mcp;
+use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 
@@ -54,7 +56,10 @@ enum Sent {
     Effort(String),
     Mode(String),
     Fast(bool),
-    Servers,
+    /// The list of the servers; `true` to print it too.
+    Servers(bool),
+    /// An order about a server.
+    Server(mcp::Order),
     Context,
 }
 
@@ -81,6 +86,7 @@ pub struct Claude {
     /// The mode that building goes on in once a plan is approved.
     build_mode: String,
     fast: bool,
+    servers: mcp::Watch,
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -118,6 +124,65 @@ impl Claude {
             "type": "control_response",
             "response": {"subtype": "error", "request_id": id, "error": error},
         }))
+    }
+
+    fn read_servers(&mut self, core: &mut Core, print: bool) -> io::Result<()> {
+        let request = json!({"subtype": "mcp_status"});
+        self.control(core, Sent::Servers(print), &request)
+    }
+
+    fn order_server(&mut self, core: &mut Core, order: mcp::Order) -> io::Result<()> {
+        let request = match &order {
+            mcp::Order::Status => return self.read_servers(core, false),
+            mcp::Order::Dismiss => {
+                core.change(true, |live| {
+                    live.mcp.sign_in = None;
+                    live.mcp.failure = None;
+                });
+                return Ok(());
+            }
+            mcp::Order::SignIn { server } => {
+                json!({"subtype": "mcp_authenticate", "serverName": server})
+            }
+            mcp::Order::Reconnect { server } => {
+                json!({"subtype": "mcp_reconnect", "serverName": server})
+            }
+            mcp::Order::Toggle { server, enabled } => {
+                json!({"subtype": "mcp_toggle", "serverName": server, "enabled": enabled})
+            }
+        };
+        // One at a time.
+        if core.live().mcp.pending.is_some() {
+            return Ok(());
+        }
+        core.change(true, |live| {
+            live.mcp.pending = Some(order.clone());
+            live.mcp.failure = None;
+        });
+        self.control(core, Sent::Server(order), &request)
+    }
+
+    /// The answer to an order about a server; where it ended up is read after it.
+    fn ordered(&mut self, core: &mut Core, order: &mcp::Order, response: &Value) -> io::Result<()> {
+        let server = order.server().unwrap_or_default().to_owned();
+        let failed = (text(response, "subtype") == "error")
+            .then(|| mcp::failure_words(text(response, "error")));
+        let url = text(&response["response"], "authUrl");
+        let sign_in =
+            (matches!(order, mcp::Order::SignIn { .. }) && failed.is_none() && mcp::web_url(url))
+                .then(|| mcp::SignIn {
+                    server: server.clone(),
+                    url: url.to_owned(),
+                    callback: response["response"]["callbackExpected"] == true,
+                });
+        core.change(true, |live| {
+            live.mcp.pending = None;
+            live.mcp.failure = failed.map(|error| (server, error));
+            if sign_in.is_some() {
+                live.mcp.sign_in = sign_in;
+            }
+        });
+        self.read_servers(core, false)
     }
 
     fn set_mode(&mut self, core: &mut Core, mode: &str) -> io::Result<()> {
@@ -319,6 +384,10 @@ impl Claude {
         let Some(sent) = self.sent.remove(text(response, "request_id")) else {
             return Ok(());
         };
+        let sent = match sent {
+            Sent::Server(order) => return self.ordered(core, &order, response),
+            sent => sent,
+        };
         if text(response, "subtype") == "error" {
             let error = text(response, "error");
             return match sent {
@@ -340,9 +409,20 @@ impl Claude {
                 self.in_mode(core, &mode);
             }
             Sent::Fast(fast) => self.fast = fast,
-            Sent::Servers => core.note(servers_of(&response["response"]))?,
+            Sent::Servers(print) => {
+                let listed = response["response"]["mcpServers"].as_array();
+                let servers: Vec<mcp::Server> = listed
+                    .into_iter()
+                    .flatten()
+                    .map(mcp::claude_server)
+                    .collect();
+                if print {
+                    core.show(&format!("\n{}\n", servers_note(&servers)))?;
+                }
+                core.change(true, |live| live.mcp.listed(servers));
+            }
             Sent::Context => core.note(context_of(&response["response"]))?,
-            Sent::Initialize | Sent::Interrupt => {}
+            Sent::Initialize | Sent::Interrupt | Sent::Server(_) => {}
         }
         Ok(())
     }
@@ -374,19 +454,6 @@ impl Claude {
             "session_id": "",
         }))
     }
-}
-
-fn servers_of(response: &Value) -> String {
-    let listed = response["mcpServers"].as_array();
-    let servers: Vec<(String, String)> = listed
-        .into_iter()
-        .flatten()
-        .map(|server| {
-            let of = |name| text(server, name).to_owned();
-            (of("name"), of("status"))
-        })
-        .collect();
-    servers_note(&servers)
 }
 
 /// How full the context is, and with what.
@@ -516,7 +583,7 @@ impl Protocol for Claude {
                 let mode = self.build_mode.clone();
                 self.set_mode(core, &mode)?;
             }
-            ("mcp", "") => self.control(core, Sent::Servers, &json!({"subtype": "mcp_status"}))?,
+            ("mcp", "") => self.read_servers(core, true)?,
             ("context", "") => {
                 let request = json!({"subtype": "get_context_usage"});
                 self.control(core, Sent::Context, &request)?;
@@ -533,6 +600,19 @@ impl Protocol for Claude {
         // What was sent and not taken up is not for an agent that was stopped.
         let request = json!({"subtype": "interrupt", "cancel_queued": true});
         self.control(core, Sent::Interrupt, &request)
+    }
+
+    fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
+        match order {
+            Order::Mcp(order) => self.order_server(core, order),
+        }
+    }
+
+    fn tick(&mut self, core: &mut Core) -> io::Result<()> {
+        if self.servers.due(&core.live().mcp, Instant::now()) {
+            self.read_servers(core, false)?;
+        }
+        Ok(())
     }
 
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {

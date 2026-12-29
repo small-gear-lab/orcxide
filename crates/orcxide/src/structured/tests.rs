@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::session::Start;
-use super::{Live, add_prompt, drive_agent, into_chat, is_chat};
+use super::{Live, Order, add_prompt, drive_agent, into_chat, is_chat, mcp};
 use crate::acp::input::told;
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::Launch;
@@ -71,8 +71,16 @@ while read -r line; do
       result ok
       state idle ;;
     *'"subtype":"mcp_status"'*)
+      docs=needs-auth
+      [ -f "$here/signed" ] && docs=connected
       id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
-      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"mcpServers\":[{\"name\":\"files\",\"status\":\"connected\"}]}}}" ;;
+      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"mcpServers\":[{\"name\":\"files\",\"status\":\"connected\"},{\"name\":\"docs\",\"status\":\"$docs\",\"config\":{\"type\":\"http\"}}]}}}" ;;
+    *'"subtype":"mcp_authenticate"'*)
+      id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"authUrl\":\"https://example.com/sign\",\"callbackExpected\":true}}}" ;;
+    *'"subtype":"mcp_toggle"'*)
+      id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"request_id\":\"$id\",\"error\":\"Not allowed\"}}" ;;
     *'"subtype":"get_context_usage"'*)
       id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
       say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"totalTokens\":40,\"maxTokens\":200,\"categories\":[{\"name\":\"Messages\",\"tokens\":12}]}}}" ;;
@@ -353,8 +361,32 @@ fn the_servers_and_the_context_are_said_when_asked() {
     let place = Place::new("structured-notes");
     let (talk, mut types, _) = place.talk(place.start(), &[]);
     let note = || place.live().note.unwrap_or_default();
+    let order = |types: &mut io::PipeWriter, order: mcp::Order| {
+        let words = serde_json::to_string(&Order::Mcp(order)).expect("written");
+        types.write_all(&told(&words)).expect("ordered");
+    };
+    let docs = "docs".to_owned();
     types.write_all(b"/mcp\r").expect("typed");
-    until("servers", || note().contains("- files: connected"));
+    until("servers", || place.live().mcp.servers.len() == 2);
+    let server = place.live().mcp.servers[1].clone();
+    assert!(server.sign_in && server.state == mcp::State::NeedsAuth);
+    let toggle = mcp::Order::Toggle {
+        server: docs.clone(),
+        enabled: false,
+    };
+    order(&mut types, toggle);
+    until("refusal", || place.live().mcp.failure.is_some());
+    let failure = place.live().mcp.failure.expect("failure");
+    assert_eq!(failure, ("docs".to_owned(), "Not allowed".to_owned()));
+    order(&mut types, mcp::Order::SignIn { server: docs });
+    until("page", || place.live().mcp.sign_in.is_some());
+    let sign_in = place.live().mcp.sign_in.expect("sign-in");
+    assert_eq!(sign_in.url, "https://example.com/sign");
+    assert!(sign_in.callback);
+    // The browser comes back to the agent, which only another read tells.
+    std::fs::write(place.0.join("signed"), "").expect("signed");
+    until("signed in", || place.live().mcp.sign_in.is_none());
+    assert_eq!(place.live().mcp.servers[1].state, mcp::State::Connected);
     types.write_all(b"/context\r").expect("typed");
     until("context", || note().contains("40 of 200 tokens"));
     assert!(note().contains("- Messages: 12"));
@@ -487,11 +519,41 @@ while read -r line; do
           printf '%s\n' "$answer" >> "$here/told"
           done_turn completed ;;
       esac ;;
+    *'"method":"config/read"'*)
+      enabled=true
+      [ -f "$here/off" ] && enabled=false
+      result "{\"config\":{\"mcp_servers\":{\"files\":{\"enabled\":$enabled}}},\"layers\":[{\"name\":{\"type\":\"user\"},\"config\":{\"mcp_servers\":{\"files\":{}}}}]}" ;;
+    *'"method":"mcpServerStatus/list"'*'"cursor":"next"'*)
+      result '{"data":[{"name":"docs","authStatus":"notLoggedIn"}]}' ;;
+    *'"method":"mcpServerStatus/list"'*) result '{"data":[{"name":"files","tools":{"a":{}}}],"nextCursor":"next"}' ;;
+    *'"method":"config/batchWrite"'*) : > "$here/off"; result '{}' ;;
     *'"method":"turn/steer"'*) result '{}' ;;
     *'"method":"turn/interrupt"'*) result '{}'; done_turn interrupted ;;
   esac
 done
 "#;
+
+fn codex_lists_and_switches_servers(place: &Place, types: &mut io::PipeWriter) {
+    types.write_all(b"/mcp\r").expect("typed");
+    until("servers", || place.live().mcp.servers.len() == 2);
+    let servers = place.live().mcp.servers;
+    assert_eq!(servers[0].tools, Some(1));
+    assert!(servers[0].toggle && servers[1].sign_in && !servers[1].toggle);
+    let toggle = Order::Mcp(mcp::Order::Toggle {
+        server: "files".to_owned(),
+        enabled: false,
+    });
+    let toggle = serde_json::to_string(&toggle).expect("written");
+    types.write_all(&told(&toggle)).expect("ordered");
+    until("off", || {
+        place.live().mcp.servers[0].state == mcp::State::Disabled
+    });
+    assert!(
+        place
+            .read("told")
+            .contains(r#""keyPath":"mcp_servers.files.enabled""#)
+    );
+}
 
 #[test]
 fn codex_is_driven_over_its_app_server() {
@@ -555,6 +617,8 @@ fn codex_is_driven_over_its_app_server() {
         told_it.contains(r#""answers":{"which":{"answers":["A"]}}"#),
         "{told_it}"
     );
+
+    codex_lists_and_switches_servers(&place, &mut types);
 
     // A new thread is opened in the place of this one.
     types.write_all(b"/clear\r").expect("typed");

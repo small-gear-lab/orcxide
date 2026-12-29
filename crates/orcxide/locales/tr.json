@@ -6598,5 +6598,22 @@
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Kapalıyken orcxide, siz bağlayana kadar bu ana makineyi açılışta bağlantısız bırakır.",
   "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub görsel yüklemesi zaman aşımına uğradı veya kesintiye uğradı. Yeniden denemek için görseli tekrar yapıştırın.",
   "Edit notes": "Notları düzenle",
-  "automations run claude or codex": "Otomasyonlar claude veya codex ile çalışır"
+  "automations run claude or codex": "Otomasyonlar claude veya codex ile çalışır",
+  "Local": "Yerel",
+  "User": "Kullanıcı",
+  "Plugin": "Eklenti",
+  "signing in to {}": "{} için oturum açılıyor",
+  "None set up for this chat": "Bu sohbet için ayarlanmış sunucu yok",
+  "{} connected": "Bağlı: {}",
+  "{} need sign-in": "{} sunucuda oturum açılmalı",
+  "{} need sign-in#one": "{} sunucuda oturum açılmalı",
+  "Finish on the page that opened": "Açılan sayfada tamamlayın",
+  "Waiting for your browser…": "Tarayıcınız bekleniyor…",
+  "Sign-in isn’t finished yet. Finish it on the page that opened, then press Done.": "Oturum açma henüz tamamlanmadı. Açılan sayfada tamamlayıp “Bitti” düğmesine basın.",
+  "Couldn’t do that. Try again.": "İşlem gerçekleştirilemedi. Yeniden deneyin.",
+  "{} tools": "{} araç",
+  "{} tools#one": "{} araç",
+  "Needs sign-in. Send a message to sign in here.": "Oturum açılmalı. Burada oturum açmak için bir mesaj gönderin.",
+  "Failed: {}": "Başarısız: {}",
+  "Not started": "Başlatılmadı"
 }

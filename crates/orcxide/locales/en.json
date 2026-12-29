@@ -216,5 +216,7 @@
   "No MCP servers.": "No MCP servers.",
   "MCP servers": "MCP servers",
   "Context: {} of {} tokens": "Context: {} of {} tokens",
-  "automations run claude or codex": "automations run claude or codex"
+  "automations run claude or codex": "automations run claude or codex",
+  "{} need sign-in#one": "{} needs sign-in",
+  "{} tools#one": "{} tool"
 }

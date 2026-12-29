@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use orcxide_core::{Aside, Message};
 use serde::{Deserialize, Serialize};
 
+use super::mcp::Mcp;
+
 /// The file beside `status` whose being there says that the tab is a structured chat.
 pub fn marker(status: &Path) -> PathBuf {
     status.with_extension("structured")
@@ -60,6 +62,8 @@ pub struct Live {
     pub plan: bool,
     /// The models to choose from, where the agent lists them.
     pub models: Vec<Model>,
+    /// The MCP servers it connects, once they were asked for.
+    pub mcp: Mcp,
 }
 
 impl Live {
