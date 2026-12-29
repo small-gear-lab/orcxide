@@ -6371,5 +6371,13 @@
   "control characters": "제어 문자",
   "other invisible characters": "기타 보이지 않는 문자",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "숨겨진 문자 1개를 제거했습니다({}). 숨겨진 문자에는 보이지 않는 지시가 담길 수 있습니다.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "숨겨진 문자 {}개를 제거했습니다({}). 숨겨진 문자에는 보이지 않는 지시가 담길 수 있습니다."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "숨겨진 문자 {}개를 제거했습니다({}). 숨겨진 문자에는 보이지 않는 지시가 담길 수 있습니다.",
+  "Comment by {} marked as abuse": "{}의 댓글이 남용으로 표시됨",
+  "Comment by {} marked as duplicate": "{}의 댓글이 중복으로 표시됨",
+  "Comment by {} marked as low quality": "{}의 댓글이 품질 낮음으로 표시됨",
+  "Comment by {} marked as off-topic": "{}의 댓글이 주제와 무관함으로 표시됨",
+  "Comment by {} marked as outdated": "{}의 댓글이 오래됨으로 표시됨",
+  "Comment by {} marked as resolved": "{}의 댓글이 해결됨으로 표시됨",
+  "Comment by {} marked as spam": "{}의 댓글이 스팸으로 표시됨",
+  "Hidden comment by {}": "{}의 숨겨진 댓글"
 }

@@ -6474,5 +6474,13 @@
   "control characters": "caractères de contrôle",
   "other invisible characters": "autres caractères invisibles",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 caractère caché supprimé ({}). Les caractères cachés peuvent porter des instructions que vous ne voyez pas.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} caractères cachés supprimés ({}). Les caractères cachés peuvent porter des instructions que vous ne voyez pas."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} caractères cachés supprimés ({}). Les caractères cachés peuvent porter des instructions que vous ne voyez pas.",
+  "Comment by {} marked as abuse": "Commentaire de {} marqué comme abusif",
+  "Comment by {} marked as duplicate": "Commentaire de {} marqué comme doublon",
+  "Comment by {} marked as low quality": "Commentaire de {} marqué comme de faible qualité",
+  "Comment by {} marked as off-topic": "Commentaire de {} marqué comme hors sujet",
+  "Comment by {} marked as outdated": "Commentaire de {} marqué comme obsolète",
+  "Comment by {} marked as resolved": "Commentaire de {} marqué comme résolu",
+  "Comment by {} marked as spam": "Commentaire de {} marqué comme spam",
+  "Hidden comment by {}": "Commentaire masqué de {}"
 }

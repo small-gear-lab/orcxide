@@ -6661,5 +6661,13 @@
   "control characters": "управляющие символы",
   "other invisible characters": "другие невидимые символы",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "Удалён 1 скрытый символ ({}). Скрытые символы могут содержать инструкции, которых вы не видите.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "Удалено скрытых символов: {} ({}). Скрытые символы могут содержать инструкции, которых вы не видите."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "Удалено скрытых символов: {} ({}). Скрытые символы могут содержать инструкции, которых вы не видите.",
+  "Comment by {} marked as abuse": "Комментарий от {} помечен как оскорбительный",
+  "Comment by {} marked as duplicate": "Комментарий от {} помечен как дубликат",
+  "Comment by {} marked as low quality": "Комментарий от {} помечен как некачественный",
+  "Comment by {} marked as off-topic": "Комментарий от {} помечен как не относящийся к теме",
+  "Comment by {} marked as outdated": "Комментарий от {} помечен как устаревший",
+  "Comment by {} marked as resolved": "Комментарий от {} помечен как решённый",
+  "Comment by {} marked as spam": "Комментарий от {} помечен как спам",
+  "Hidden comment by {}": "Скрытый комментарий от {}"
 }

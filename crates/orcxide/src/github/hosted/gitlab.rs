@@ -5,6 +5,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 use super::{Found, NewReview, Place, line, web};
 use crate::github::branch::{Check, Details, State, Thread};
@@ -93,6 +94,7 @@ pub(super) fn conversations(
                 author: author(note),
                 when: line(&note["created_at"]),
                 kind: EntryKind::Comment,
+                hidden: None,
                 body: body(note),
                 subject: String::new(),
             }));
@@ -111,6 +113,7 @@ pub(super) fn conversations(
             start: range_start(position).unwrap_or_default(),
             root: 0,
             comments: notes.iter().map(|n| (author(n), body(n))).collect(),
+            hidden: BTreeMap::new(),
         });
     }
     Ok((threads, comments))

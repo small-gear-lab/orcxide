@@ -12,6 +12,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
+use crate::i18n::trf;
 use orcxide_core::{DiffLine, patch_files, patch_parts};
 use serde_json::Value;
 
@@ -129,6 +130,8 @@ pub struct Entry {
     pub body: String,
     /// What GitHub knows it by, which a reaction is given to; empty when it did not say.
     pub subject: String,
+    /// Why it was hidden on GitHub, when it was: `spam`, `outdated` and so on.
+    pub hidden: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,6 +216,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         kind: EntryKind::Comment,
         body: text(&said["body"]),
         subject: line(&said["id"]),
+        hidden: None,
     });
     let reviews = list(&view["reviews"]).map(|said| Entry {
         author: line(&said["author"]["login"]),
@@ -220,6 +224,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         kind: EntryKind::Review(line(&said["state"])),
         body: text(&said["body"]),
         subject: line(&said["id"]),
+        hidden: None,
     });
     // A review that only comments, with nothing of its own, holds nothing but its comments on lines.
     let reviews = reviews.filter(|entry| {
@@ -288,6 +293,7 @@ fn on_lines(answer: &Value) -> impl Iterator<Item = Entry> {
             },
             body: text(&said["body"]),
             subject: line(&said["node_id"]),
+            hidden: None,
         })
     })
 }
@@ -357,12 +363,52 @@ fn offered(gh: &Gh, target: &Target, detail: &mut Detail) {
         }
         if let Ok(answer) = gh.json(&asked) {
             detail.reactions.extend(reactions(&answer));
+            let hidden = hidden_of(&answer);
+            for entry in &mut detail.entries {
+                if let Some(reason) = hidden.get(&entry.subject) {
+                    entry.hidden = Some(reason.clone());
+                }
+            }
         }
     }
 }
 
 const REACTIONS_QUERY: &str = "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Reactable { id \
-     reactionGroups { content viewerHasReacted reactors { totalCount } } } } }";
+     reactionGroups { content viewerHasReacted reactors { totalCount } } } \
+     ... on Minimizable { id isMinimized minimizedReason } } }";
+
+/// Why each of the hidden ones was hidden. Ported from Orca (<https://github.com/stablyai/orca>) at commit
+/// ac959917bc5a: src/main/github/comments/hidden-comment-fields.ts and src/shared/github/comments/hidden-comment-label.ts.
+/// Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+pub(super) fn hidden_of(answer: &Value) -> HashMap<String, String> {
+    list(&answer["data"]["nodes"])
+        .filter(|node| node["isMinimized"] == true)
+        .filter_map(|node| Some((node["id"].as_str()?.to_owned(), reason(node))))
+        .collect()
+}
+
+/// The line that stands for a hidden comment.
+pub fn hidden_label(reason: &str, author: &str) -> String {
+    let said = match reason {
+        "abuse" => "Comment by {} marked as abuse",
+        "duplicate" => "Comment by {} marked as duplicate",
+        "low-quality" => "Comment by {} marked as low quality",
+        "off-topic" => "Comment by {} marked as off-topic",
+        "outdated" => "Comment by {} marked as outdated",
+        "resolved" => "Comment by {} marked as resolved",
+        "spam" => "Comment by {} marked as spam",
+        _ => "Hidden comment by {}",
+    };
+    trf(said, &[author])
+}
+
+/// The reason of a comment that is known to be hidden.
+pub(super) fn reason(node: &Value) -> String {
+    let said = node["minimizedReason"]
+        .as_str()
+        .filter(|said| !said.is_empty());
+    said.unwrap_or("unknown").to_owned()
+}
 
 fn reactions(answer: &Value) -> HashMap<String, Vec<Reaction>> {
     list(&answer["data"]["nodes"])
@@ -511,6 +557,23 @@ mod tests {
         ] {
             assert_eq!(Target::of(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_hidden_comment_is_known_by_its_reason() {
+        let answer = json!({"data": {"nodes": [
+            {"id": "a", "isMinimized": true, "minimizedReason": "off-topic"},
+            {"id": "b", "isMinimized": false, "minimizedReason": null},
+            {"id": "c", "isMinimized": true, "minimizedReason": null},
+            null,
+        ]}});
+        let hidden = hidden_of(&answer);
+        assert_eq!(hidden.len(), 2);
+        assert_eq!(
+            hidden_label(&hidden["a"], "ann"),
+            "Comment by ann marked as off-topic"
+        );
+        assert_eq!(hidden_label(&hidden["c"], "ann"), "Hidden comment by ann");
     }
 
     #[test]

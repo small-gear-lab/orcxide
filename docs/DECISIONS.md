@@ -2538,6 +2538,10 @@ The panel also acts on a pull request of GitHub (#642), each time asked first wi
 Not built from Orca: sending comments to an agent, reactions from the panel, and these actions for GitLab and the other
 hosts in the panel (a merge request of GitLab has them on its page).
 
+As in Orca, a comment that was hidden on GitHub (spam, outdated, off topic and so on) is one line that says by whom it
+is and why, and opens to it: on the page of an item, on the lines of its changes and in the Checks panel. It counts as
+resolved: it is not put into a prompt for an agent.
+
 ## Whether a pull request can be merged (ported from Orca)
 
 The Checks panel says of a pull request of GitHub what Orca says. The button that merges is named after the way the

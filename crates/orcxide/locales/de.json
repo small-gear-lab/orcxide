@@ -6471,5 +6471,13 @@
   "control characters": "Steuerzeichen",
   "other invisible characters": "andere unsichtbare Zeichen",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 verstecktes Zeichen entfernt ({}). Versteckte Zeichen können Anweisungen enthalten, die du nicht siehst.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} versteckte Zeichen entfernt ({}). Versteckte Zeichen können Anweisungen enthalten, die du nicht siehst."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} versteckte Zeichen entfernt ({}). Versteckte Zeichen können Anweisungen enthalten, die du nicht siehst.",
+  "Comment by {} marked as abuse": "Kommentar von {} als missbräuchlich markiert",
+  "Comment by {} marked as duplicate": "Kommentar von {} als Duplikat markiert",
+  "Comment by {} marked as low quality": "Kommentar von {} als minderwertig markiert",
+  "Comment by {} marked as off-topic": "Kommentar von {} als themenfremd markiert",
+  "Comment by {} marked as outdated": "Kommentar von {} als veraltet markiert",
+  "Comment by {} marked as resolved": "Kommentar von {} als gelöst markiert",
+  "Comment by {} marked as spam": "Kommentar von {} als Spam markiert",
+  "Hidden comment by {}": "Ausgeblendeter Kommentar von {}"
 }

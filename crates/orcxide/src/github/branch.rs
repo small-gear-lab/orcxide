@@ -10,7 +10,7 @@
 
 use orcxide_core::merge_preview::{self, Conflicts};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
@@ -25,12 +25,13 @@ const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!, $cursor
      reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { \
      id isResolved isOutdated path line originalLine startLine originalStartLine \
      comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { \
-     databaseId author { login } body } } } } } } }";
+     databaseId author { login } body isMinimized minimizedReason } } } } } } }";
 
 /// The further comments of one thread.
 const REPLIES: &str = "query($thread: ID!, $cursor: String) { node(id: $thread) { \
      ... on PullRequestReviewThread { comments(first: 100, after: $cursor) { \
-     pageInfo { hasNextPage endCursor } nodes { databaseId author { login } body } } } } }";
+     pageInfo { hasNextPage endCursor } nodes { databaseId author { login } body isMinimized \
+     minimizedReason } } } } }";
 
 /// What the repository says about merging into a branch.
 const MERGING: &str = "query($owner: String!, $repo: String!, $branch: String!, $qualified: String!) { \
@@ -74,6 +75,8 @@ pub struct Thread {
     pub root: u64,
     /// Who said what, the oldest first.
     pub comments: Vec<(String, String)>,
+    /// Why those of `comments` that are hidden on GitHub were hidden, by their place in it.
+    pub hidden: BTreeMap<usize, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,6 +199,10 @@ fn thread(value: &Value) -> Option<Thread> {
         line: at,
         start: start.filter(|start| *start != at).unwrap_or_default(),
         root: comments.first()?["databaseId"].as_u64()?,
+        hidden: (comments.iter().enumerate())
+            .filter(|(_, said)| said["isMinimized"] == true)
+            .map(|(at, said)| (at, item::reason(said)))
+            .collect(),
         comments: comments
             .iter()
             .map(|said| {

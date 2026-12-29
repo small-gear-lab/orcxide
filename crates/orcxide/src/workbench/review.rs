@@ -7,7 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Icon;
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -23,7 +25,7 @@ use super::ticket::Shown;
 use super::web_picture::{Signed, by, document, github_avatar};
 use super::write::{Field, Form};
 use crate::github::Gh;
-use crate::github::item::{Detail, Entry, EntryKind, Target, read};
+use crate::github::item::{Detail, Entry, EntryKind, Target, hidden_label, read};
 use crate::github::query::Filter;
 use crate::github::trackers::Preset;
 use crate::github::viewed;
@@ -102,10 +104,69 @@ pub(super) struct Review {
     pub(super) sending: bool,
     /// The files whose mark is on its way to GitHub.
     marking: HashSet<(Target, String)>,
+    /// The hidden comments that were opened.
+    pub(super) revealed: HashSet<String>,
     /// What the list shows; kept while the window lives.
     pub(super) filter: Filter,
     /// The field that the list is searched with, made when the list is first shown.
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
+}
+
+/// A comment that was hidden on GitHub: a line that says by whom it is and why it is hidden, which opens to it, as
+/// Orca's fold. Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917bc5a:
+/// src/renderer/src/components/github/HiddenCommentFold.tsx.
+/// Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+pub(super) fn hidden_fold<E: IntoElement>(
+    key: &str,
+    reason: &str,
+    author: &str,
+    open: bool,
+    content: impl FnOnce() -> E,
+    workbench: WeakEntity<Workbench>,
+    cx: &App,
+) -> Div {
+    let (key, id) = (key.to_owned(), SharedString::from(format!("hidden-{key}")));
+    let selector = id.to_string();
+    let chevron = if open {
+        IconName::ChevronUp
+    } else {
+        IconName::ChevronDown
+    };
+    let head = div()
+        .id(id)
+        .debug_selector(move || selector)
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .px_2()
+        .py_1()
+        .cursor_pointer()
+        .text_color(cx.theme().muted_foreground)
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(hidden_label(reason, author)),
+        )
+        .child(Icon::new(chevron).size_4().flex_none())
+        .on_click(move |_, _, cx| {
+            let _ = workbench.update(cx, |this, cx| {
+                if !this.review.revealed.remove(&key) {
+                    this.review.revealed.insert(key.clone());
+                }
+                cx.notify();
+            });
+        });
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .rounded_md()
+        .border_1()
+        .border_color(cx.theme().border)
+        .child(head)
+        .children(open.then(content))
 }
 
 /// What GitHub calls a state, in the words of the window.
@@ -387,12 +448,18 @@ impl Workbench {
                 .child(document("item-body", &detail.body, &Signed::default()))
         };
         let entry = |(index, entry): (usize, &Entry)| {
-            Self::entry(index, entry, &detail.url, cx).children(self.reactions(
-                index + 1,
-                &entry.subject,
-                detail,
-                cx,
-            ))
+            let whole = || {
+                Self::entry(index, entry, &detail.url, cx).children(self.reactions(
+                    index + 1,
+                    &entry.subject,
+                    detail,
+                    cx,
+                ))
+            };
+            let Some(reason) = &entry.hidden else {
+                return whole();
+            };
+            self.folded(&entry.subject, reason, &entry.author, whole, cx)
         };
         // Of a pull request only what was said; of an issue also what happened, each at its time.
         let pull = self
@@ -436,6 +503,19 @@ impl Workbench {
             .children(nothing)
             .children(shown)
             .into_any_element()
+    }
+
+    /// [`hidden_fold`] with what the window remembers of it.
+    pub(super) fn folded<E: IntoElement>(
+        &self,
+        key: &str,
+        reason: &str,
+        author: &str,
+        content: impl FnOnce() -> E,
+        cx: &Context<Self>,
+    ) -> Div {
+        let open = self.review.revealed.contains(key);
+        hidden_fold(key, reason, author, open, content, cx.weak_entity(), cx)
     }
 
     fn entry(index: usize, entry: &Entry, page: &str, cx: &Context<Self>) -> Div {

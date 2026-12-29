@@ -6398,5 +6398,13 @@
   "control characters": "denetim karakterleri",
   "other invisible characters": "diğer görünmez karakterler",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 gizli karakter kaldırıldı ({}). Gizli karakterler göremediğiniz talimatlar taşıyabilir.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} gizli karakter kaldırıldı ({}). Gizli karakterler göremediğiniz talimatlar taşıyabilir."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} gizli karakter kaldırıldı ({}). Gizli karakterler göremediğiniz talimatlar taşıyabilir.",
+  "Comment by {} marked as abuse": "{} tarafından yazılan yorum kötüye kullanım olarak işaretlendi",
+  "Comment by {} marked as duplicate": "{} tarafından yazılan yorum yinelenen olarak işaretlendi",
+  "Comment by {} marked as low quality": "{} tarafından yazılan yorum düşük kaliteli olarak işaretlendi",
+  "Comment by {} marked as off-topic": "{} tarafından yazılan yorum konu dışı olarak işaretlendi",
+  "Comment by {} marked as outdated": "{} tarafından yazılan yorum güncel değil olarak işaretlendi",
+  "Comment by {} marked as resolved": "{} tarafından yazılan yorum çözüldü olarak işaretlendi",
+  "Comment by {} marked as spam": "{} tarafından yazılan yorum spam olarak işaretlendi",
+  "Hidden comment by {}": "{} tarafından yazılan gizli yorum"
 }

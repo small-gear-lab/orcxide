@@ -6371,5 +6371,13 @@
   "control characters": "控制字符",
   "other invisible characters": "其他不可见字符",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "已移除 1 个隐藏字符（{}）。隐藏字符可能携带您看不到的指令。",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "已移除 {} 个隐藏字符（{}）。隐藏字符可能携带您看不到的指令。"
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "已移除 {} 个隐藏字符（{}）。隐藏字符可能携带您看不到的指令。",
+  "Comment by {} marked as abuse": "{} 的评论已被标记为滥用",
+  "Comment by {} marked as duplicate": "{} 的评论已被标记为重复",
+  "Comment by {} marked as low quality": "{} 的评论已被标记为低质量",
+  "Comment by {} marked as off-topic": "{} 的评论已被标记为偏题",
+  "Comment by {} marked as outdated": "{} 的评论已被标记为过时",
+  "Comment by {} marked as resolved": "{} 的评论已被标记为已解决",
+  "Comment by {} marked as spam": "{} 的评论已被标记为垃圾内容",
+  "Hidden comment by {}": "{} 的已隐藏评论"
 }

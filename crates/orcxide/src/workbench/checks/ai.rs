@@ -84,6 +84,8 @@ fn chosen(pull: &Pull, queued: Option<&[Queued]>) -> (Vec<CommentThread>, Vec<Sa
                 .comments
                 .iter()
                 .enumerate()
+                // A hidden one counts as resolved, as in Orca.
+                .filter(|(at, _)| !thread.hidden.contains_key(at))
                 .map(|(at, (author, body))| Said {
                     id: (at == 0 && thread.root > 0).then_some(thread.root),
                     author: author.clone(),
@@ -96,7 +98,7 @@ fn chosen(pull: &Pull, queued: Option<&[Queued]>) -> (Vec<CommentThread>, Vec<Sa
         .comments
         .iter()
         .enumerate()
-        .filter(|(at, _)| wanted(&Queued::Comment(*at)))
+        .filter(|(at, entry)| entry.hidden.is_none() && wanted(&Queued::Comment(*at)))
         .map(|(_, entry)| Said {
             id: None,
             author: entry.author.clone(),

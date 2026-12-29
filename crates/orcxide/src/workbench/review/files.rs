@@ -29,7 +29,7 @@ use sha2::{Digest as _, Sha256};
 use super::super::Workbench;
 use super::super::diff::view_mode;
 use super::super::item_edit::{OnLine, reaction_row};
-use super::{Open, Tab, day};
+use super::{Open, Tab, day, hidden_fold};
 use crate::github::contents::{self, Sides};
 use crate::github::item::{Detail, Entry, EntryKind};
 use crate::i18n::{tr, trf};
@@ -382,6 +382,7 @@ impl Workbench {
                 })
                 .collect(),
         );
+        let revealed = self.review.revealed.clone();
         let url = detail.url.clone();
         let (replying, commenting, marking) = (this.clone(), this.clone(), this.clone());
         let (ranging, reacting) = (this.clone(), this);
@@ -406,7 +407,15 @@ impl Workbench {
                             reacting.clone(),
                             cx,
                         );
-                        comment(*index, entry, &replying, row, cx)
+                        let Some(reason) = &entry.hidden else {
+                            return comment(*index, entry, &replying, row, cx);
+                        };
+                        let open = revealed.contains(&entry.subject);
+                        let whole = || comment(*index, entry, &replying, row, cx);
+                        let (subject, author) = (&entry.subject, &entry.author);
+                        hidden_fold(subject, reason, author, open, whole, replying.clone(), cx)
+                            .m_1()
+                            .into_any_element()
                     },
                 )
             })

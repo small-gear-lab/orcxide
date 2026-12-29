@@ -736,24 +736,36 @@ impl Workbench {
             .child(self.comments_heading(pull, cx))
             .children(threads)
             .children(pull.comments.iter().enumerate().map(|(index, said)| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .text_color(muted)
-                            .child(by(
-                                &pull_avatar(pull, &said.author),
-                                &said.author,
-                                said.author.clone(),
-                                cx,
-                            ))
-                            .children(self.queue_button(index, Queued::Comment(index), cx)),
-                    )
-                    .child(untrusted(("checks-comment", index), &said.body))
+                let whole = || {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .text_color(muted)
+                                .child(by(
+                                    &pull_avatar(pull, &said.author),
+                                    &said.author,
+                                    said.author.clone(),
+                                    cx,
+                                ))
+                                .children(
+                                    (said.hidden.is_none())
+                                        .then(|| {
+                                            self.queue_button(index, Queued::Comment(index), cx)
+                                        })
+                                        .flatten(),
+                                ),
+                        )
+                        .child(untrusted(("checks-comment", index), &said.body))
+                };
+                let Some(reason) = &said.hidden else {
+                    return whole();
+                };
+                self.folded(&said.subject, reason, &said.author, whole, cx)
             }))
             // GitLab's is only read and resolved here, as in Orca.
             .children((pull.provider == Provider::GitHub).then(|| self.comment_field(pull, cx)))
@@ -866,16 +878,23 @@ impl Workbench {
         let said = thread.comments.iter().enumerate();
         let said = said.map(|(one, (author, body))| {
             let id = SharedString::from(format!("thread-{index}-{one}"));
-            div()
-                .flex()
-                .flex_col()
-                .child(div().text_color(muted).child(by(
-                    &pull_avatar(pull, author),
-                    author,
-                    author.clone(),
-                    cx,
-                )))
-                .child(untrusted(id, body))
+            let key = id.to_string();
+            let whole = || {
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(div().text_color(muted).child(by(
+                        &pull_avatar(pull, author),
+                        author,
+                        author.clone(),
+                        cx,
+                    )))
+                    .child(untrusted(id, body))
+            };
+            let Some(reason) = thread.hidden.get(&one) else {
+                return whole();
+            };
+            self.folded(&key, reason, author, whole, cx)
         });
         block
             .children(said)

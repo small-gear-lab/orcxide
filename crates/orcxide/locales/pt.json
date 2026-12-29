@@ -6477,5 +6477,13 @@
   "control characters": "caracteres de controle",
   "other invisible characters": "outros caracteres invisíveis",
   "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 caractere oculto removido ({}). Caracteres ocultos podem carregar instruções que você não vê.",
-  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} caracteres ocultos removidos ({}). Caracteres ocultos podem carregar instruções que você não vê."
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} caracteres ocultos removidos ({}). Caracteres ocultos podem carregar instruções que você não vê.",
+  "Comment by {} marked as abuse": "Comentário de {} marcado como abuso",
+  "Comment by {} marked as duplicate": "Comentário de {} marcado como duplicado",
+  "Comment by {} marked as low quality": "Comentário de {} marcado como de baixa qualidade",
+  "Comment by {} marked as off-topic": "Comentário de {} marcado como fora do tema",
+  "Comment by {} marked as outdated": "Comentário de {} marcado como desatualizado",
+  "Comment by {} marked as resolved": "Comentário de {} marcado como resolvido",
+  "Comment by {} marked as spam": "Comentário de {} marcado como spam",
+  "Hidden comment by {}": "Comentário oculto de {}"
 }
