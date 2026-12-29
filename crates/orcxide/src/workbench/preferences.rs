@@ -77,6 +77,8 @@ pub(super) struct Hidden {
     pub(super) automations: bool,
     /// The other way around than its neighbours: the button of Skills is off until it is asked for.
     pub(super) skills_shown: bool,
+    /// Likewise.
+    pub(super) artifacts_shown: bool,
     pub(super) status_bar: bool,
     pub(super) app_name: bool,
     pub(super) status_ssh: bool,
@@ -170,6 +172,7 @@ impl Workbench {
             tasks: !config.appearance.show_tasks_button,
             automations: !config.appearance.show_automations_button,
             skills_shown: config.appearance.show_skills_button,
+            artifacts_shown: config.appearance.show_artifacts_button,
             status_bar: !config.appearance.show_status_bar,
             app_name: !config.appearance.show_titlebar_app_name,
             status_ssh: !config.appearance.status_bar_ssh,

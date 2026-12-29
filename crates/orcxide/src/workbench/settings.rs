@@ -969,6 +969,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.show_automations_button),
     },
     Setting {
+        key: "appearance.show_artifacts_button",
+        section: Section::Appearance,
+        title: "Show Artifacts button",
+        said: "Show the Artifacts button at the top of the left sidebar.",
+        control: Control::Switch(|c| c.appearance.show_artifacts_button),
+    },
+    Setting {
         key: "appearance.show_skills_button",
         section: Section::Appearance,
         title: "Show Skills button",

@@ -302,6 +302,8 @@ pub struct AppearanceConfig {
     pub reduce_visual_effects: bool,
     pub show_tasks_button: bool,
     pub show_automations_button: bool,
+    /// Off until asked for, as in Orca.
+    pub show_artifacts_button: bool,
     pub show_skills_button: bool,
     /// The rail of icons is hidden until the pointer is at the left edge of the window.
     pub app_rail_auto_hide: bool,
@@ -335,6 +337,7 @@ impl Default for AppearanceConfig {
             reduce_visual_effects: false,
             show_tasks_button: true,
             show_automations_button: true,
+            show_artifacts_button: false,
             show_skills_button: false,
             app_rail_auto_hide: false,
             show_status_bar: true,

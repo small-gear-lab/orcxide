@@ -175,7 +175,12 @@ impl Workbench {
                 // These are pages of their own, without the projects and the tabs.
                 if matches!(
                     self.overlay,
-                    Some(Overlay::Tasks | Overlay::Automations | Overlay::Skills)
+                    Some(
+                        Overlay::Tasks
+                            | Overlay::Automations
+                            | Overlay::Skills
+                            | Overlay::Artifacts
+                    )
                 ) {
                     let page = card.bg(cx.theme().background);
                     return body.child(page.child(self.middle(shown, cx)));

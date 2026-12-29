@@ -49,6 +49,7 @@ mod announced;
 mod app_actions;
 mod app_menu;
 mod artifacts;
+mod artifacts_page;
 mod attention;
 mod automations;
 mod base_notice;
@@ -289,6 +290,7 @@ mod keys {
             ShowDiff,
             SearchText,
             ShowSkills,
+            ShowArtifacts,
             ShowAutomations,
             ShowBrowser,
             ShowSettings,
@@ -305,10 +307,10 @@ use keys::{
 };
 use keys::{
     ClosePane, JumpTo, NewTab, NextPane, NextTab, OpenExternally, OpenFile, PreviousPane,
-    PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowAutomations,
-    ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks, SplitDown, SplitRight,
-    StartAgent, ToggleBoard, ToggleChat, ToggleDictation, ToggleFloatingTerminal, ToggleSidebar,
-    ZoomPane,
+    PreviousTab, ReopenClosedTab, ResumeSession, SearchText, ShowActivity, ShowArtifacts,
+    ShowAutomations, ShowBrowser, ShowDiff, ShowFiles, ShowSettings, ShowSkills, ShowTasks,
+    SplitDown, SplitRight, StartAgent, ToggleBoard, ToggleChat, ToggleDictation,
+    ToggleFloatingTerminal, ToggleSidebar, ZoomPane,
 };
 
 use keys::{ClearPaneTitle, CopySessionId, EqualizePanes, SetPaneTitle};
@@ -421,6 +423,7 @@ enum Overlay {
     Search,
     File,
     Skills,
+    Artifacts,
     Settings,
     Guide,
     /// The checklist of what is left to set up.
@@ -1786,6 +1789,7 @@ impl Workbench {
             Some(Overlay::Graph) => self.graph_view(cx),
             Some(Overlay::Search) => self.search_view(cx),
             Some(Overlay::Skills) => self.skills_view(cx),
+            Some(Overlay::Artifacts) => self.artifacts_view(cx),
             Some(Overlay::Settings) => self.settings_view(cx),
             Some(Overlay::Tasks) => self.tasks_view(cx),
             Some(Overlay::Automations) => self.automations_view(cx),
@@ -1852,6 +1856,9 @@ impl Workbench {
             }))
             .on_action(cx.listener(|this, _: &ShowBrowser, window, cx| {
                 this.toggle_browser(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ShowArtifacts, window, cx| {
+                this.toggle_artifacts(window, cx);
             }))
             .on_action(cx.listener(|this, _: &ShowSkills, window, cx| {
                 this.toggle_skills(window, cx);

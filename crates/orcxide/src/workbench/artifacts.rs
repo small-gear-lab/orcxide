@@ -26,6 +26,8 @@ pub(super) struct Artifacts {
     records: Option<PathBuf>,
     links: BTreeMap<PathBuf, String>,
     busy: bool,
+    /// The page of what was published.
+    pub(super) listed: super::artifacts_page::Listed,
 }
 
 /// What is asked of the service.
@@ -46,7 +48,7 @@ impl Workbench {
         self.read_artifact_links();
     }
 
-    fn sharing(&self) -> Option<Sharing> {
+    pub(super) fn sharing(&self) -> Option<Sharing> {
         let records = self.artifacts.records.clone()?;
         let token = self
             .settings_files()?
@@ -55,7 +57,7 @@ impl Workbench {
         Sharing::new(&self.artifacts.url, token, records).ok()
     }
 
-    fn read_artifact_links(&mut self) {
+    pub(super) fn read_artifact_links(&mut self) {
         self.artifacts.links = self.sharing().map_or_default(|s| s.links());
     }
 

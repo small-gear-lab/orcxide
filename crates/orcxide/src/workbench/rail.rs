@@ -20,8 +20,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{
-    Overlay, ShowActivity, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills, ShowTasks,
-    ToggleBoard, ToggleSidebar, Workbench,
+    Overlay, ShowActivity, ShowArtifacts, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills,
+    ShowTasks, ToggleBoard, ToggleSidebar, Workbench,
 };
 use crate::i18n::tr;
 
@@ -62,16 +62,23 @@ enum Held {
 enum Page {
     Tasks,
     Automations,
+    Artifacts,
     Skills,
 }
 
-const PAGES: [Page; 3] = [Page::Tasks, Page::Automations, Page::Skills];
+const PAGES: [Page; 4] = [
+    Page::Tasks,
+    Page::Automations,
+    Page::Artifacts,
+    Page::Skills,
+];
 
 impl Page {
     const fn id(self) -> &'static str {
         match self {
             Self::Tasks => "rail-tasks",
             Self::Automations => "rail-automations",
+            Self::Artifacts => "rail-artifacts",
             Self::Skills => "rail-skills",
         }
     }
@@ -80,6 +87,7 @@ impl Page {
         match self {
             Self::Tasks => "Tasks",
             Self::Automations => "Automations",
+            Self::Artifacts => "Artifacts",
             Self::Skills => "Skills",
         }
     }
@@ -88,6 +96,7 @@ impl Page {
         match self {
             Self::Tasks => IconName::ListTodo,
             Self::Automations => IconName::CalendarClock,
+            Self::Artifacts => IconName::Files,
             Self::Skills => IconName::Blocks,
         }
     }
@@ -96,6 +105,7 @@ impl Page {
         match self {
             Self::Tasks => "appearance.show_tasks_button",
             Self::Automations => "appearance.show_automations_button",
+            Self::Artifacts => "appearance.show_artifacts_button",
             Self::Skills => "appearance.show_skills_button",
         }
     }
@@ -104,6 +114,7 @@ impl Page {
         match self {
             Self::Tasks => Overlay::Tasks,
             Self::Automations => Overlay::Automations,
+            Self::Artifacts => Overlay::Artifacts,
             Self::Skills => Overlay::Skills,
         }
     }
@@ -112,6 +123,7 @@ impl Page {
         match self {
             Self::Tasks => Box::new(ShowTasks),
             Self::Automations => Box::new(ShowAutomations),
+            Self::Artifacts => Box::new(ShowArtifacts),
             Self::Skills => Box::new(ShowSkills),
         }
     }
@@ -162,6 +174,7 @@ impl Workbench {
         match page {
             Page::Tasks => !self.prefs.hidden.tasks,
             Page::Automations => !self.prefs.hidden.automations,
+            Page::Artifacts => self.prefs.hidden.artifacts_shown,
             Page::Skills => self.prefs.hidden.skills_shown,
         }
     }
@@ -281,7 +294,7 @@ impl Workbench {
     }
 
     /// The buttons above the menu of the rail.
-    fn rail_pages(&self, on_rail: &[Page], cx: &Context<Self>) -> [Option<Stateful<Div>>; 6] {
+    fn rail_pages(&self, on_rail: &[Page], cx: &Context<Self>) -> [Option<Stateful<Div>>; 7] {
         let shown = |overlay| self.overlay == Some(overlay);
         let page = |page: Page| {
             on_rail.contains(&page).then(|| {
@@ -311,6 +324,7 @@ impl Workbench {
             )),
             page(Page::Tasks),
             page(Page::Automations),
+            page(Page::Artifacts),
             Some(entry(
                 "rail-browser",
                 IconName::Globe,
@@ -356,6 +370,7 @@ impl Workbench {
                     Overlay::Activity
                         | Overlay::Tasks
                         | Overlay::Automations
+                        | Overlay::Artifacts
                         | Overlay::Skills
                         | Overlay::Settings
                         | Overlay::Guide

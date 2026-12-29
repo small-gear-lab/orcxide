@@ -11723,6 +11723,61 @@ fn the_floating_terminal_keeps_markdown_notes_and_stays_open_without_a_tab(
     assert!(cx.debug_bounds("floating-panel").is_none());
 }
 
+#[gpui_kit::test]
+fn the_artifacts_page_says_how_to_set_up_sharing_without_a_service(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| this.toggle_artifacts(window, cx));
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("artifacts").is_some());
+    assert!(cx.debug_bounds("artifacts-refresh").is_none());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("artifacts").is_none());
+}
+
+#[gpui_kit::test]
+fn the_artifacts_page_lists_what_was_shared_and_deletes_it_after_a_yes(cx: &mut TestAppContext) {
+    let root = crate::speech::tests::tempfile_directory("artifact-page");
+    let (url, seen) = crate::artifacts::tests::service();
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.set_settings_files(Some(SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            this.set_artifact_records(root.join("shares.json"));
+            this.set_artifact_service(url.clone());
+            this.toggle_artifacts(window, cx);
+        });
+    });
+    let wait = |cx: &mut VisualTestContext, what: &'static str, shown: bool| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            cx.run_until_parked();
+            if cx.debug_bounds(what).is_some() == shown {
+                break;
+            }
+            assert!(Instant::now() < deadline, "{what}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    wait(cx, "artifact-0", true);
+    let sent = || seen.lock().expect("seen").len();
+    assert_eq!(sent(), 1);
+    press("artifact-row-delete-0", cx);
+    assert_eq!(sent(), 1);
+    press("artifact-delete-confirm", cx);
+    wait(cx, "artifact-0", false);
+    assert!(
+        seen.lock().expect("seen")[1]
+            .0
+            .starts_with("delete /v1/artifacts/one")
+    );
+}
+
 /// A keyring that keeps the one value it is given in a file of `root`.
 fn keyring_in(root: &std::path::Path) -> orcxide_core::SecretTools {
     let keyring = root.join("secret-tool");

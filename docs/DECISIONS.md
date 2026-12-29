@@ -2207,7 +2207,11 @@ published, and its link can then be copied, its content updated and the sharing 
   what Orca's client reads is not known.
 - The edit tokens are kept in `artifact-shares.json` in the data directory, readable by the user only. Requests are
   sent with `curl`, which is given the tokens on its standard input.
-- Not built from Orca: the list of artifacts, the sign-in, the command line, the retry after a rate limit.
+- The Artifacts page is on the rail once "Show Artifacts button" is turned on, as in Orca: the list of what the token's
+  account published, searched, filtered, sorted, and deleted one by one or together, after a yes. Not as in Orca: the
+  details show no preview of the page, which needs a web view inside the window (the link opens in the browser), and a
+  service that is not named is said instead of the sign-in.
+- Not built from Orca: the sign-in, the retry after a rate limit.
 
 ## Bringing tabs back after a restart (#461)
 
@@ -5332,8 +5336,9 @@ narrower than 260 pixels.
   left, not while its menu or the help menu is open. The handle at its edge hides it and keeps it open.
 - As in Orca, Skills is not on the rail until it is chosen. The browser is a button of orcxide's own, which cannot be
   taken off.
-- Not built: Orca's Artifacts and Mobile pages, its account menu and the tour of the rail; moving along the rail with
-  the keys.
+- Not built: Orca's Mobile page, which pairs the Orca Mobile app with a server of the desktop app that orcxide does not
+  have (pairing on a local network needs no Orca account, the relay does); its account menu and the tour of the rail;
+  moving along the rail with the keys.
 
 ## Agents spawned, time worked and pull requests made (ported from Orca)
 

@@ -392,6 +392,12 @@ pub mod tests {
                     )
                 } else if request.starts_with("delete ") {
                     ("204 No Content", String::new())
+                } else if request.starts_with("get ") {
+                    let artifact = json!({ "slug": "one", "title": "Listed",
+                        "sourceContentType": "text/markdown", "byteSize": 6 });
+                    let listed =
+                        json!({ "artifacts": [{ "artifact": artifact, "shareUrl": shared }] });
+                    ("200 OK", listed.to_string())
                 } else {
                     ("200 OK", "{}".to_owned())
                 };
