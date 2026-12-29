@@ -1479,6 +1479,11 @@ impl Workbench {
                         }
                         Event::Dialog(tab, None) => _ = this.browser.dialogs.remove(&tab),
                         Event::Chooser(tab, chooser) => this.choose_files(tab, chooser, window, cx),
+                        // As for the other answers about a page, only the one in front is asked about.
+                        Event::External(tab, url) if tab == this.browser.shown => {
+                            this.ask_external_app(url, window, cx);
+                        }
+                        Event::External(..) => {}
                     }
                     cx.notify();
                 });

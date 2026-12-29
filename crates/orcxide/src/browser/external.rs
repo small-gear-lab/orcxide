@@ -39,6 +39,25 @@ pub fn scheme_of(url: &str) -> Option<String> {
     (!NEVER.contains(&scheme) && scheme != "vnd.ms.radio").then(|| scheme.to_owned())
 }
 
+/// The world of a page that [`script`] runs in, where the page does not reach [`BINDING`].
+pub const WORLD: &str = "orcxide";
+
+/// What [`script`] tells the address of such a link by.
+pub const BINDING: &str = "orcxideExternalApp";
+
+/// Keeps a page from going to a link for another application, and tells of it by [`BINDING`]. Left to go there, the
+/// browser asks in a dialog of its own, which nobody sees, and the tab takes no click or key from then on.
+pub fn script() -> String {
+    let never = serde_json::json!(NEVER);
+    format!(
+        "navigation.addEventListener('navigate', event => {{ \
+         const url = event.destination.url; \
+         const scheme = url.slice(0, url.indexOf(':')).toLowerCase(); \
+         if ({never}.includes(scheme) || scheme === 'vnd.ms.radio' || !event.cancelable) return; \
+         event.preventDefault(); {BINDING}(url); }})"
+    )
+}
+
 /// The site of the page at `url` that an answer may be remembered for: one that nobody on the way can pass for.
 pub fn site_of(url: &str) -> Option<String> {
     let parsed = url::Url::parse(url).ok()?;

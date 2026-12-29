@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tungstenite::{Error, Message};
 
-use super::Session;
+use super::{Session, external};
 
 /// How often an answer is looked for while the page says nothing.
 const TICK: Duration = Duration::from_millis(100);
@@ -65,6 +65,8 @@ pub enum Event {
     Dialog(String, Option<Dialog>),
     /// A field for files was pressed on the tab.
     Chooser(String, Chooser),
+    /// The tab would open this address with another application.
+    External(String, String),
 }
 
 /// What the window says back.
@@ -100,6 +102,8 @@ impl Watcher {
             "Fetch.enable",
             &json!({ "handleAuthRequests": true, "patterns": [{ "urlPattern": "*" }] }),
         );
+        // Without it the browser asks in a dialog that is not to be seen, and the tab takes nothing more.
+        let _ = take_external(&mut session);
         session.timeout(TICK)?;
         let (answers, answered) = channel();
         let tab = tab.to_owned();
@@ -136,6 +140,20 @@ fn take_choosers(session: &mut Session) -> Result<(), String> {
     session.send(
         "Target.setAutoAttach",
         &json!({ "autoAttach": true, "waitForDebuggerOnStart": false, "flatten": true }),
+    )
+}
+
+/// Have the links of the tab that are for other applications come here, in place of the dialog of the browser.
+fn take_external(session: &mut Session) -> Result<(), String> {
+    // Without it what the script calls is told to nobody.
+    session.send("Runtime.enable", &json!({}))?;
+    session.send(
+        "Runtime.addBinding",
+        &json!({ "name": external::BINDING, "executionContextName": external::WORLD }),
+    )?;
+    session.send(
+        "Page.addScriptToEvaluateOnNewDocument",
+        &json!({ "source": external::script(), "worldName": external::WORLD, "runImmediately": true }),
     )
 }
 
@@ -371,6 +389,14 @@ fn follow(
                 }
                 continue;
             }
+            Some("Runtime.bindingCalled") if params["name"] == external::BINDING => {
+                let url = params["payload"].as_str().unwrap_or_default();
+                let asked = Event::External(tab.to_owned(), url.to_owned());
+                if external::scheme_of(url).is_some() && events.send_blocking(asked).is_err() {
+                    break;
+                }
+                continue;
+            }
             _ => {}
         }
         match choosers.heard(&mut session, &said) {
@@ -425,8 +451,9 @@ mod tests {
                 let id = asked(&mut socket)["id"].clone();
                 tell(&mut socket, json!({ "id": id, "result": result }));
             }
-            // What attaches the frames, and what has the sign-ins come here.
-            for _ in 0..2 {
+            // What attaches the frames, what has the sign-ins come here, and what has the links for other applications
+            // come here.
+            for _ in 0..5 {
                 let id = asked(&mut socket)["id"].clone();
                 tell(&mut socket, json!({ "id": id, "result": {} }));
             }
@@ -471,6 +498,55 @@ mod tests {
     }
 
     #[test]
+    fn a_link_for_another_application_is_kept_from_the_browser_and_told_of() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
+        let port = listener.local_addr().expect("address").port();
+        let profile = std::env::temp_dir().join(format!("orcxide-outside-{}", std::process::id()));
+        std::fs::create_dir_all(&profile).expect("directory");
+        std::fs::write(
+            profile.join("DevToolsActivePort"),
+            format!("{port}\n/devtools/browser/x"),
+        )
+        .expect("write");
+        let browser = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept");
+            let mut socket = tungstenite::accept(stream).expect("handshake");
+            let mut all = Vec::new();
+            for _ in 0..8 {
+                let text = socket.read().expect("read").into_text().expect("text");
+                let request: Value = serde_json::from_str(&text).expect("json");
+                let answer = json!({ "id": request["id"], "result": { "sessionId": "s" } });
+                let answer = Message::text(answer.to_string());
+                socket.send(answer).expect("send");
+                all.push(request);
+            }
+            // A page can not pass an address of its own as one for another application.
+            for url in ["file:///etc/passwd", "zoommtg://join"] {
+                let said = json!({ "sessionId": "s", "method": "Runtime.bindingCalled",
+                    "params": { "name": external::BINDING, "payload": url } });
+                socket.send(Message::text(said.to_string())).expect("send");
+            }
+            all
+        });
+        let (events, told) = async_channel::unbounded();
+        let watcher = Watcher::watch(&profile, "tab", Arc::default(), events).expect("watch");
+        assert_eq!(
+            told.recv_blocking(),
+            Ok(Event::External(
+                "tab".to_owned(),
+                "zoommtg://join".to_owned()
+            ))
+        );
+        let asked = browser.join().expect("the stand-in");
+        assert_eq!(asked[6]["params"]["executionContextName"], external::WORLD);
+        assert_eq!(asked[7]["params"]["runImmediately"], true);
+        let source = asked[7]["params"]["source"].as_str().unwrap_or_default();
+        assert!(source.contains("event.preventDefault()"), "{source}");
+        drop(watcher);
+        let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    #[test]
     fn the_field_that_is_pressed_gets_the_files_that_are_chosen() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("listen");
         let port = listener.local_addr().expect("address").port();
@@ -500,6 +576,9 @@ mod tests {
             let attached = json!({ "sessionId": "s" });
             for result in [attached, json!({}), json!({}), json!({}), json!({})] {
                 asked(&mut socket, result);
+            }
+            for _ in 0..3 {
+                asked(&mut socket, json!({}));
             }
             // A frame of another site comes, and its field is pressed.
             tell(
@@ -549,12 +628,15 @@ mod tests {
                 INTERCEPT,
                 "Target.setAutoAttach",
                 "Fetch.enable",
+                "Runtime.enable",
+                "Runtime.addBinding",
+                "Page.addScriptToEvaluateOnNewDocument",
                 INTERCEPT,
                 "DOM.describeNode",
                 "DOM.setFileInputFiles",
             ]
         );
-        let set = &asked[7];
+        let set = &asked[10];
         assert_eq!(set["sessionId"], "f");
         assert_eq!(
             set["params"],

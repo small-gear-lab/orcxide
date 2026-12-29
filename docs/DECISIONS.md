@@ -5580,6 +5580,10 @@ site or one of this machine. The name of the application is not said, as Orca do
 does not tell whether a click led to the link, so a remembered answer opens at most one application in three seconds;
 that nothing could be opened is not said.
 
+The page is kept from going to such a link by a script in a world of its own, which tells of the address. Left to go
+there, a headless Chromium asks in a dialog of its own that nobody sees, and the tab takes no click or key from then
+on. A frame of another site, a link that opens a new tab and a redirect of a server are not reached by the script.
+
 ## A page of the browser that does not load (ported from Orca)
 
 As in Orca, such a page is covered by what went wrong, "Retry", for a certificate "Open Externally" and "Proceed
