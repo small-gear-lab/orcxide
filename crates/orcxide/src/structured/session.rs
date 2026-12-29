@@ -27,6 +27,9 @@ use crate::status::{FILE_VARIABLE, keep_session, permission_file, question_file,
 /// The most of a picture that is sent with a message.
 const PICTURE: u64 = 10 * 1024 * 1024;
 
+/// The most of a reply that a group chat takes.
+const GROUP_TEXT: usize = 20_000;
+
 /// How often what is still coming is written for the window to read.
 const WRITTEN_EVERY: Duration = Duration::from_millis(80);
 
@@ -37,6 +40,22 @@ pub struct Saved {
     pub model: Option<String>,
     pub effort: Option<String>,
     pub mode: Option<String>,
+    /// The group chat whose turn runs, so that its reply is posted also when the chat is gone on with.
+    pub room: Option<Room>,
+}
+
+/// A thread of a group chat, or its first room.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Room {
+    pub group: u64,
+    pub thread: Option<u64>,
+}
+
+/// The turn of a member of a group chat: what it is told is in `file`, which only the owner can read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Turn {
+    pub room: Room,
+    pub file: PathBuf,
 }
 
 /// How a conversation is to be started.
@@ -48,6 +67,8 @@ pub struct Start {
     /// Of Codex: the turn that a fork of the conversation goes up to.
     pub fork: Option<String>,
     pub prompt: Option<String>,
+    /// The group turn that `prompt` was read for.
+    pub turn: Option<Turn>,
     pub directory: PathBuf,
     /// Where it is kept which conversations are structured chats.
     pub records: PathBuf,
@@ -102,6 +123,8 @@ pub enum Order {
     Mcp(mcp::Order),
     /// Stop one background task of Claude Code, by the name it has for it.
     StopTask(String),
+    /// Take a turn in a group chat.
+    Turn(Turn),
 }
 
 /// The protocol of one agent.
@@ -201,6 +224,8 @@ pub struct Core {
     pub saved: Saved,
     /// The last words of the turn, for what a notification says.
     pub reply: String,
+    /// The last message of the turn, which is the reply of a member of a group chat.
+    pub last: String,
 }
 
 impl Core {
@@ -221,6 +246,7 @@ impl Core {
             kept: false,
             saved: Saved::default(),
             reply: String::new(),
+            last: String::new(),
         }
     }
 
@@ -388,6 +414,7 @@ impl Core {
         let prompt = without_context(prompt);
         if !self.working {
             self.reply.clear();
+            self.last.clear();
             self.change(true, Live::clear_turn);
         }
         self.working = true;
@@ -413,11 +440,54 @@ impl Core {
     pub fn turn_over(&mut self, outcome: Option<Outcome>) {
         self.working = false;
         self.forget_asked();
+        if let Some(room) = self.saved.room.take() {
+            self.save();
+            // A turn that was stopped or failed has no reply.
+            if outcome.is_none() {
+                self.post(room);
+            }
+        }
         self.said("done", &json!({"last_assistant_message": self.reply}));
         match outcome {
             Some(outcome) => self.report(&["done", outcome.word()]),
             None => self.report(&["done"]),
         }
+    }
+
+    /// Post the last message of the turn to the group chat, as Orca takes it for the member's reply.
+    fn post(&mut self, room: Room) {
+        let words: String = self.last.trim().chars().take(GROUP_TEXT).collect();
+        let Some((bots, own)) = self.start.bots.as_ref().zip(self.start.bot.as_deref()) else {
+            return;
+        };
+        if words.is_empty() {
+            return;
+        }
+        let posted = bots
+            .get(own)
+            .map_err(|error| error.to_string())
+            .and_then(|bot| {
+                let now = jiff::Timestamp::now().as_second();
+                let groups = bots.groups();
+                groups.reply(room.group, room.thread, &bot, &words, &bots.list(), now)
+            });
+        if let Err(error) = posted {
+            // What can not be shown is lost with the terminal.
+            let _ = self.error(&error);
+        }
+    }
+
+    /// Give the agent the turn of a group chat.
+    fn take_turn(&mut self, turn: &Turn, protocol: &mut dyn Protocol) -> io::Result<()> {
+        let words = match fs::read_to_string(&turn.file) {
+            Ok(words) => words,
+            Err(error) => return self.error(&format!("{}: {error}", turn.file.display())),
+        };
+        self.saved.room = Some(turn.room);
+        self.save();
+        self.show(&format!("\n> {words}\n"))?;
+        let told = self.told(&words);
+        protocol.send(self, told, Vec::new())
     }
 
     /// The agent asks something of the user.
@@ -632,10 +702,10 @@ impl Core {
     /// What the window gives: an order, or the answers of the card of a question.
     fn answered(&mut self, told: &str, protocol: &mut dyn Protocol) -> io::Result<()> {
         if let Ok(order) = serde_json::from_str::<Order>(told) {
-            return if self.ended {
-                Ok(())
-            } else {
-                protocol.order(self, order)
+            return match order {
+                _ if self.ended => Ok(()),
+                Order::Turn(turn) => self.take_turn(&turn, protocol),
+                order => protocol.order(self, order),
             };
         }
         let Ok(answers) = serde_json::from_str::<Vec<Answered>>(told) else {
@@ -741,6 +811,9 @@ pub fn talk(
     }
     let mut core = Core::new(start, Box::new(input), screen);
     core.go_on();
+    if let Some(turn) = &core.start.turn {
+        core.saved.room = Some(turn.room);
+    }
     let talked = (|| {
         // An agent that ended at once takes nothing; that it ended is said below.
         match protocol.begin(&mut core) {

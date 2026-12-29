@@ -1668,12 +1668,14 @@ address no one. The room, its members and what was said are `bots.groups.json` b
 only, at most 2000 messages a group. Deleting a group asks first, says how many messages go and keeps the bots;
 deleting a bot takes it out of its groups.
 
-Orca gives a member its turn through a structured session and takes the last message of the turn as its reply. orcxide
-runs agents in terminals: each member has a chat of the group in its home, started without leaving the room when there
-is none. The turn, with what was said since the member's last one quoted as data, is written to `.groups/ID-POST.md` of
-the home, and one line that names the file is typed into the chat, so that what others wrote is never typed at an
-agent. The member replies with `"$ORCXIDE_CLI" bot group reply ID --body TEXT`; an agent that is not allowed to run
-that asks its owner, and one that does not run it has not replied. `@Name` in a reply asks that member, with no limit
+As in Orca, a member whose chat is structured (Claude Code and Codex on this machine) is given its turn through the
+session, and the last message of the turn is its reply; a turn that is stopped or fails posts nothing. Each member has a
+chat of the group in its home, started without leaving the room when there is none. The turn, with what was said since
+the member's last one quoted as data, is written to `.groups/ID-POST.md` of the home, and the window hands the client
+that file, so that what others wrote is on no command line. The client keeps which turn runs, so that the reply is
+posted also when no window is open or the chat was gone on with. Members of other agents, and chats that are in a
+terminal, are typed one line that names the file and reply with `"$ORCXIDE_CLI" bot group reply ID --body TEXT`; an
+agent that is not allowed to run that asks its owner, and one that does not run it has not replied. `@Name` in a reply asks that member, with no limit
 on such hand-offs, as in Orca: two bots that keep naming each other go on until the owner stops them. A group that an
 older build paused says so until the owner replies. With two windows open each may give a member a turn in a chat of its own.
 

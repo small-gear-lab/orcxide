@@ -646,6 +646,8 @@ impl Protocol for Claude {
                 let request = json!({"subtype": "stop_task", "task_id": task});
                 self.control(core, Sent::StopTask, &request)
             }
+            // A turn of a group chat is taken before.
+            Order::Turn(_) => Ok(()),
         }
     }
 
@@ -748,6 +750,13 @@ impl Protocol for Claude {
                 let content = message
                     .pointer("/message/content")
                     .and_then(Value::as_array);
+                let parts = content.into_iter().flatten();
+                let words: String = parts
+                    .filter_map(|part| part.get("text")?.as_str())
+                    .collect();
+                if !words.is_empty() {
+                    core.last = words;
+                }
                 for part in content.into_iter().flatten() {
                     if text(part, "type") == "tool_use" {
                         core.show(&format!("\n• {}\n", text(part, "name")))?;

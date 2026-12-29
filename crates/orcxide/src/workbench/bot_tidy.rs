@@ -131,6 +131,7 @@ fn ask(
 fn scripted(text: &str, automations: &[String]) -> bool {
     text.contains(GITHUB_ASKED)
         || (text.contains(".groups/") && text.contains("answer in the group chat"))
+        || text.starts_with("You are responding in the shared group ")
         || automations
             .iter()
             .any(|prompt| !prompt.is_empty() && text.contains(prompt.as_str()))

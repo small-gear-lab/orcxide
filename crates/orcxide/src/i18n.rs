@@ -497,6 +497,8 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // The fields that Linear is asked for.
         "identifier title url state ",
+        // How the turn that a structured member of a group chat is given begins.
+        "You are responding in the shared group ",
         // What the agent of a forked session is given, in Orca's English.
         "This is a fork of an existing ",
         // What Jira is asked for, and the languages that its server markup colors.

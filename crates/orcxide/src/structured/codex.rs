@@ -687,6 +687,9 @@ impl Codex {
     fn item(&mut self, core: &mut Core, item: &Value, done: bool) -> io::Result<()> {
         let kind = text(item, "type");
         if done {
+            if kind == "agentMessage" && !text(item, "text").is_empty() {
+                text(item, "text").clone_into(&mut core.last);
+            }
             // The rollout has the reasoning in other words than came here.
             if kind == "reasoning"
                 && let Some(&at) = self.blocks.get(text(item, "id"))
@@ -956,8 +959,8 @@ impl Protocol for Codex {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
-            // Its app server has nothing that stops one of them.
-            Order::StopTask(_) => Ok(()),
+            // Its app server has nothing that stops one of them; a turn of a group chat is taken before.
+            Order::StopTask(_) | Order::Turn(_) => Ok(()),
         }
     }
 

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 pub use live::{Live, file as live_file, marker};
-pub use session::{Answered, Order};
+pub use session::{Answered, Order, Room, Turn};
 
 use crate::acp::Raw;
 use crate::config::{AgentsConfig, Config, Surface};
@@ -76,10 +76,15 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     drive(launch, orcxide);
 }
 
+/// Whether a chat of `launch` that a bot starts is a structured one.
+pub fn drives(launch: &Launch) -> bool {
+    is_chat(launch) || launch.id.is_some_and(is_driven) && launch.host.is_none()
+}
+
 /// Make the launch of a chat of a bot into that of its structured chat. In Orca the chats of bots are its native
 /// ones, whatever new agents open as.
 pub fn into_bot_chat(launch: &mut Launch, orcxide: &str) {
-    if launch.id.is_some_and(is_driven) && launch.host.is_none() && !is_chat(launch) {
+    if drives(launch) && !is_chat(launch) {
         drive(launch, orcxide);
     }
 }
@@ -88,6 +93,13 @@ pub fn into_bot_chat(launch: &mut Launch, orcxide: &str) {
 pub fn add_prompt(arguments: &mut Vec<String>, prompt: &str) {
     let at = arguments.iter().position(|a| a == RUN).unwrap_or(0);
     arguments.splice(at..at, ["--prompt".to_owned(), prompt.to_owned()]);
+}
+
+/// Have a structured chat that starts take the turn of a group chat first.
+pub fn add_turn(arguments: &mut Vec<String>, turn: &Turn) {
+    let at = arguments.iter().position(|a| a == RUN).unwrap_or(0);
+    let turn = serde_json::to_string(turn).unwrap_or_default();
+    arguments.splice(at..at, ["--turn".to_owned(), turn]);
 }
 
 /// Where it is kept which conversations are structured chats.
@@ -147,6 +159,7 @@ pub fn carry_over(agent: &str, from: &Path, session: &str) -> io::Result<()> {
         model: live.model,
         effort: live.effort,
         mode: live.mode,
+        room: None,
     };
     session::keep_record(&records, kind, session, &saved)
 }
@@ -165,6 +178,11 @@ fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
             "--resume" => start.resume = Some(options.next()?.clone()),
             "--fork" => start.fork = Some(options.next()?.clone()),
             "--prompt" => start.prompt = Some(options.next()?.clone()),
+            "--turn" => {
+                let turn: Turn = serde_json::from_str(options.next()?).ok()?;
+                start.prompt = Some(std::fs::read_to_string(&turn.file).ok()?);
+                start.turn = Some(turn);
+            }
             _ => return None,
         }
     }

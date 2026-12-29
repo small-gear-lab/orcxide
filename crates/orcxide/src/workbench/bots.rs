@@ -390,6 +390,18 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.start_bot_chat_with(bot, first, None, window, cx)
+    }
+
+    /// The same, for a chat that takes the turn of a group chat first.
+    pub(super) fn start_bot_chat_with(
+        &mut self,
+        bot: &Bot,
+        first: Option<&str>,
+        turn: Option<crate::structured::Turn>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(mut launch) = self.bot_launch(bot) else {
             self.sidebar
                 .report(trf("{} is not installed", &[&bot.settings.agent]));
@@ -402,6 +414,10 @@ impl Workbench {
         };
         launch.prompt = first.map(str::to_owned);
         crate::structured::into_bot_chat(&mut launch, &self.hook_program);
+        if let Some(turn) = turn {
+            crate::structured::add_turn(&mut launch.arguments, &turn);
+            launch.head = launch.arguments.len();
+        }
         self.start_agent(launch, window, cx);
         true
     }

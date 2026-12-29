@@ -6189,7 +6189,8 @@ fn with_bots<'a>(
     let client = root.join("client");
     crate::stand_in::write(
         &client,
-        "#!/bin/sh\np=\nwhile [ \"$1\" != --run ]; do [ \"$1\" = --prompt ] && p=$2; shift; done\nshift\n\
+        "#!/bin/sh\np=\nwhile [ \"$1\" != --run ]; do [ \"$1\" = --prompt ] && p=$2; \
+         [ \"$1\" = --turn ] && printf 'turn %s\\n' \"$2\" >> \"$(dirname \"$0\")/told\"; shift; done\nshift\n\
          exec \"$@\" ${p:+\"$p\"}\n",
     );
     let (view, cx) = workbench(cx);
@@ -8988,7 +8989,8 @@ fn a_group_chat_gives_the_mentioned_bot_a_turn_and_deleting_it_asks(cx: &mut Tes
     let before = active_path(&view, cx);
     cx.simulate_input("@Rex look at this");
     cx.simulate_keystrokes("enter");
-    let said = told(&root, "answer in the group chat", cx);
+    // The turn is given to the structured chat that starts, not typed into it.
+    let said = told(&root, "turn {", cx);
     assert!(said.contains(".groups/1-1.md"), "{said}");
     let turn = std::fs::read_to_string(root.join("bots/rex/.groups/1-1.md")).expect("turn");
     assert!(turn.contains("@Rex look at this"), "{turn}");
@@ -9065,7 +9067,7 @@ fn a_new_thread_of_a_group_starts_the_members_on_chats_of_their_own(cx: &mut Tes
     cx.run_until_parked();
     cx.simulate_input("@Rex in the room");
     cx.simulate_keystrokes("enter");
-    told(&root, "answer in the group chat", cx);
+    told(&root, "turn {", cx);
 
     press("thread-new", cx);
     assert!(cx.debug_bounds("thread-1").is_some(), "the thread");
@@ -9077,7 +9079,7 @@ fn a_new_thread_of_a_group_starts_the_members_on_chats_of_their_own(cx: &mut Tes
     assert_eq!(group.threads[0].title, "@Rex about the release");
     let turn = std::fs::read_to_string(root.join("bots/rex/.groups/1-2.md")).expect("turn");
     assert!(!turn.contains("in the room"), "{turn}");
-    assert!(turn.contains("reply 1 --thread 1 --body"), "{turn}");
+    assert!(turn.contains("in your final message"), "{turn}");
     let chats = |members: &[orcxide_core::Member]| {
         members
             .iter()
@@ -9101,7 +9103,7 @@ fn a_member_that_asks_is_answered_in_the_room_and_can_be_stopped(cx: &mut TestAp
     cx.run_until_parked();
     cx.simulate_input("@Rex look");
     cx.simulate_keystrokes("enter");
-    told(&root, "answer in the group chat", cx);
+    told(&root, "turn {", cx);
     let chat = groups.list().expect("read")[0].members[1].chat.clone();
     let chat = chat.expect("a chat");
     let request = r#"{"tool_name":"Bash","tool_input":{"command":"npm test"}}"#;
@@ -9187,7 +9189,7 @@ fn a_group_in_a_window_of_its_own_posts_there_and_leads_back(cx: &mut TestAppCon
     }
     assert_eq!(groups.list().expect("read")[0].messages.len(), 1);
     // The main window gives the turn, in the chats it has.
-    told(&root, "answer in the group chat", cx);
+    told(&root, "turn {", cx);
     // Its row shows that window and not the room here.
     press("group-1", cx);
     assert!(cx.debug_bounds("group-popout").is_none());

@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::session::{Core, Start};
-use super::{Live, Order, add_prompt, drive_agent, into_chat, is_chat, mcp};
+use super::{Live, Order, Room, Turn, add_prompt, drive_agent, into_chat, is_chat, mcp};
 use crate::acp::input::told;
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::Launch;
@@ -28,6 +28,12 @@ result() { say "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,
 while read -r line; do
   printf '%s\n' "$line" >> "$here/told"
   case "$line" in
+    *'shared group'*)
+      state running
+      say '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"Let me see."}]}}'
+      say '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"text","text":"Looked."}]}}'
+      result Looked.
+      state idle ;;
     *'"subtype":"initialize"'*)
       say '{"type":"control_response","response":{"subtype":"success","request_id":"orcxide-1","response":{}}}' ;;
     *'rm it'*)
@@ -808,6 +814,68 @@ fn a_bot_of_codex_is_given_its_preamble_over_the_app_server() {
             .read("started-with")
             .contains("developer_instructions")
     );
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn a_turn_of_a_group_chat_is_given_over_the_protocol_and_its_last_message_is_the_reply() {
+    let place = Place::new("structured-group");
+    let bots = orcxide_core::Bots::new(place.0.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
+        items_stale: None,
+    };
+    let bot = bots.create("Rex", settings.clone()).expect("bot");
+    bots.create("Scout", settings).expect("bot");
+    let groups = bots.groups();
+    let members = ["rex".to_owned(), "scout".to_owned()];
+    let id = groups
+        .create("Duo", &members, orcxide_core::ReplyMode::Mentions)
+        .expect("made");
+    let turn = |post: &str, at| {
+        groups
+            .post(id, None, post, &[], &bots.list(), at)
+            .expect("posted");
+        let words = groups.take_turn(id, None, &bot, true).expect("taken");
+        let words = words.expect("owed");
+        assert!(!words.contains("bot group reply"), "{words}");
+        let file = place.0.join(format!("turn-{at}"));
+        std::fs::write(&file, words).expect("written");
+        Turn {
+            room: Room {
+                group: id,
+                thread: None,
+            },
+            file,
+        }
+    };
+    let replies = || {
+        let group = groups.list().expect("read").remove(0);
+        let from_rex = group.messages.into_iter().filter(|m| m.from.is_some());
+        from_rex.map(|m| m.text).collect::<Vec<_>>()
+    };
+    let first = turn("@Rex look", 1);
+    let start = Start {
+        prompt: Some(std::fs::read_to_string(&first.file).expect("read")),
+        turn: Some(first),
+        bots: Some(bots.clone()),
+        bot: Some("rex".to_owned()),
+        ..place.start()
+    };
+    let (talk, mut types, _) = place.talk(start, &[]);
+    until("reply", || replies() == ["Looked."]);
+    let order = serde_json::to_string(&Order::Turn(turn("@Rex again", 2))).expect("written");
+    types.write_all(&told(&order)).expect("ordered");
+    until("second reply", || replies() == ["Looked.", "Looked."]);
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

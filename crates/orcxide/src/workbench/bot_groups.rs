@@ -70,11 +70,12 @@ struct Work {
     lines: Vec<String>,
 }
 
-/// What an agent said and called in the turn that was given for the file named `told`.
-fn turn_lines(messages: &[Message], told: &str) -> Vec<String> {
+/// What an agent said and called in the turn that was given with one of `told`: the file that a terminal chat was
+/// pointed at, or the post that the turn of a structured chat names.
+fn turn_lines(messages: &[Message], told: &[String]) -> Vec<String> {
     let Some(start) = messages
         .iter()
-        .rposition(|m| m.from_user && m.text.contains(told))
+        .rposition(|m| m.from_user && told.iter().any(|told| m.text.contains(told)))
     else {
         return Vec::new();
     };
@@ -276,6 +277,14 @@ impl Workbench {
             super::bot_items::To::Pane(view) => Some(view),
             super::bot_items::To::Gone => None,
         };
+        // Where the chat is driven over the protocol, the turn is given through it.
+        let structured = if view.is_some() {
+            chat.as_deref()
+                .is_some_and(|chat| crate::structured::marker(chat).exists())
+        } else {
+            self.bot_launch(&bot)
+                .is_some_and(|launch| crate::structured::drives(&launch))
+        };
         // A turn that cannot be taken up stays owed.
         if view.is_none() && !self.can_start(&bot) {
             self.room_mut(id).said =
@@ -286,7 +295,7 @@ impl Workbench {
             return;
         };
         let groups = store.groups();
-        let file = match groups.take_turn(id, thread, &bot) {
+        let file = match groups.take_turn(id, thread, &bot, structured) {
             Ok(Some(turn)) => write_turn(&bot.home, id, post, &turn),
             Ok(None) => return,
             Err(error) => {
@@ -302,13 +311,27 @@ impl Workbench {
                 return;
             }
         };
-        let said = pointer(&file, &name);
+        let turn = structured.then(|| crate::structured::Turn {
+            room: crate::structured::Room { group: id, thread },
+            file: file.clone(),
+        });
         if let Some(view) = view {
-            if !view.read(cx).say(&self.reader(None), &said) {
+            let reader = self.reader(None);
+            let said = turn.map_or_else(
+                || view.read(cx).say(&reader, &pointer(&file, &name)),
+                |turn| {
+                    let order = crate::structured::Order::Turn(turn);
+                    let order = serde_json::to_string(&order).unwrap_or_default();
+                    view.read(cx)
+                        .type_to(&reader, crate::acp::input::told(&order))
+                },
+            );
+            if !said {
                 self.room_mut(id).said = Some(tr(MESSAGE_NOT_SENT).into());
             }
         } else {
-            let chat = self.start_behind(&bot, &said, window, cx);
+            let said = turn.is_none().then(|| pointer(&file, &name));
+            let chat = self.start_behind(&bot, said.as_deref(), turn, window, cx);
             if let Some(store) = self.bots.shown()
                 && let Err(error) = store.groups().set_chat(id, thread, &bot.folder, chat)
             {
@@ -330,12 +353,13 @@ impl Workbench {
     fn start_behind(
         &mut self,
         bot: &Bot,
-        first: &str,
+        first: Option<&str>,
+        turn: Option<crate::structured::Turn>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<PathBuf> {
         self.in_home(&bot.home, window, cx, |this, window, cx| {
-            this.start_bot_chat(bot, Some(first), window, cx);
+            this.start_bot_chat_with(bot, first, turn, window, cx);
             this.tab().and_then(|tab| tab.status_file.clone())
         })
     }
@@ -1022,7 +1046,10 @@ impl Workbench {
         let file = self
             .chat_roots(&agent)
             .and_then(|roots| session_file_of(&roots, &kind, &turn.session));
-        let told = format!("{}-{}.md", id, turn.post);
+        let told = [
+            format!("{}-{}.md", id, turn.post),
+            format!("(room message {}):", turn.post),
+        ];
         let lines = file.map_or_default(|file| {
             turn_lines(&chat_window(&kind, &file, TURN_MESSAGES).messages, &told)
         });
@@ -1497,7 +1524,10 @@ mod tests {
             said(true, "something else"),
             said(false, "other"),
         ];
-        assert_eq!(turn_lines(&messages, "1-3.md"), ["looking"]);
-        assert_eq!(turn_lines(&messages, "1-9.md"), Vec::<String>::new());
+        assert_eq!(turn_lines(&messages, &["1-3.md".to_owned()]), ["looking"]);
+        assert_eq!(
+            turn_lines(&messages, &["1-9.md".to_owned()]),
+            Vec::<String>::new()
+        );
     }
 }
