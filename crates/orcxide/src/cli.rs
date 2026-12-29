@@ -2,7 +2,7 @@
 
 pub mod accounts;
 mod agent;
-mod app;
+pub mod app;
 mod artifacts;
 pub mod automation;
 pub mod bot;

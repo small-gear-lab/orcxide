@@ -6812,5 +6812,19 @@
   "Show folder and branch": "Показывать папку и ветку",
   "Settings → Agents": "Настройки → Агенты",
   "Permissions for new chats, by agent": "Разрешения для новых чатов по агентам",
-  "Own settings": "Свои настройки"
+  "Own settings": "Свои настройки",
+  "Uninstall orcxide": "Удалить orcxide",
+  "Checking what orcxide installed…": "Проверка того, что установила orcxide…",
+  "Nothing outside the app to remove.": "За пределами приложения удалять нечего.",
+  "Projects, worktrees and orcxide settings stay.": "Проекты, рабочие деревья и настройки orcxide сохранятся.",
+  "Uninstall": "Удаление",
+  "Removed. Delete the app to finish.": "Удалено. Удалите приложение, чтобы завершить.",
+  "Open terminals will close.": "Открытые терминалы будут закрыты.",
+  "Quit orcxide": "Выйти из orcxide",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "Удаляет хуки агентов, команду orcxide, её ярлык приложения и хуки на SSH-хостах.",
+  "Uninstall…": "Удалить…",
+  "Agent hooks that will be removed: {}": "Будут удалены хуки агентов: {}",
+  "SSH hosts whose hooks will be removed: {}": "SSH-хосты, с которых будут удалены хуки: {}",
+  "Files that will be removed: {}": "Будут удалены файлы: {}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Статус агентов выключен. orcxide не будет снова добавлять хуки, пока вы не включите его в «Настройки → Агенты»."
 }

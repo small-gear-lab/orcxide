@@ -6522,5 +6522,19 @@
   "Show folder and branch": "显示文件夹和分支",
   "Settings → Agents": "设置 → 智能体",
   "Permissions for new chats, by agent": "新聊天的权限（按智能体）",
-  "Own settings": "自己的设置"
+  "Own settings": "自己的设置",
+  "Uninstall orcxide": "卸载 orcxide",
+  "Checking what orcxide installed…": "正在检查 orcxide 安装了哪些内容…",
+  "Nothing outside the app to remove.": "应用之外没有需要移除的内容",
+  "Projects, worktrees and orcxide settings stay.": "项目、工作树和 orcxide 设置会保留",
+  "Uninstall": "卸载",
+  "Removed. Delete the app to finish.": "已移除，删除应用即可完成卸载",
+  "Open terminals will close.": "打开的终端将会关闭",
+  "Quit orcxide": "退出 orcxide",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "移除代理钩子、orcxide 命令、其桌面条目以及 SSH 主机上的钩子。",
+  "Uninstall…": "卸载…",
+  "Agent hooks that will be removed: {}": "将移除的代理钩子：{}",
+  "SSH hosts whose hooks will be removed: {}": "将移除钩子的 SSH 主机：{}",
+  "Files that will be removed: {}": "将删除的文件：{}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "代理状态已关闭。除非在“设置 → 代理”中开启，否则 orcxide 不会再添加钩子。"
 }

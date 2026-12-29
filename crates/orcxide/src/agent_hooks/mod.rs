@@ -33,7 +33,7 @@ use serde_json::{Map, Value, json};
 use crate::launch::Launch;
 
 /// What the files of the plugins that orcxide writes say of themselves. A file without it is the user's.
-const MARKER: &str = "Managed by orcxide";
+pub const MARKER: &str = "Managed by orcxide";
 
 /// Marks a terminal whose agent was given its hooks for the run, so that the installed ones stay silent.
 pub const GIVEN_VARIABLE: &str = "ORCXIDE_HOOKS_GIVEN";
@@ -84,11 +84,11 @@ impl Places {
     }
 
     /// Where orcxide keeps what the agents are given.
-    fn own(&self) -> PathBuf {
+    pub fn own(&self) -> PathBuf {
         self.config.join("orcxide/agent-hooks")
     }
 
-    fn script(&self) -> PathBuf {
+    pub fn script(&self) -> PathBuf {
         self.config.join("orcxide").join(json::SCRIPT)
     }
 

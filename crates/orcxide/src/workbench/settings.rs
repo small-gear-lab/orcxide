@@ -33,6 +33,7 @@ mod notifications;
 mod terminal;
 mod themes_import;
 
+use super::dialog::button;
 use super::{Overlay, Workbench};
 use crate::browser::address::SearchEngine;
 use crate::config::LinkPlacement;
@@ -80,6 +81,8 @@ enum Control {
     Kept(fn(&View) -> bool, fn(&mut View)),
     /// The permission that new chats start with, agent by agent, and the way to where it is set.
     ChatPermissions,
+    /// The button that uninstalls.
+    Uninstall,
     /// A button that gives these settings their defaults back.
     Reset(&'static [&'static str]),
     /// The icon in the tray: one of the built in ones, or an image of the user.
@@ -929,6 +932,13 @@ const SETTINGS: &[Setting] = &[
         title: "Automatically rename branches and worktrees",
         said: "Rename the auto-generated branch based on the work once an agent starts.",
         control: Control::Switch(|c| c.drafts.auto_rename_branch),
+    },
+    Setting {
+        key: "uninstall",
+        section: Section::General,
+        title: "Uninstall orcxide",
+        said: "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.",
+        control: Control::Uninstall,
     },
     Setting {
         key: "updates.check_automatically",
@@ -2404,6 +2414,7 @@ impl Setting {
             | Control::Looks(_)
             | Control::Kept(..)
             | Control::ChatPermissions
+            | Control::Uninstall
             | Control::AppIcon => None,
         }
     }
@@ -2443,6 +2454,7 @@ impl Setting {
                 | Control::Sessions
                 | Control::Looks(_)
                 | Control::ChatPermissions
+                | Control::Uninstall
         )
     }
 
@@ -3312,6 +3324,10 @@ impl Workbench {
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
             Control::ChatPermissions => Self::chat_permissions(config, cx),
+            Control::Uninstall => div().child(
+                button("uninstall-orcxide", tr("Uninstall…"), false, cx)
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_uninstall(window, cx))),
+            ),
             Control::Kept(on, _) => {
                 let values = [("false", tr("Off")), ("true", tr("On"))];
                 let chosen = if on(&self.kept.view) { "true" } else { "false" };

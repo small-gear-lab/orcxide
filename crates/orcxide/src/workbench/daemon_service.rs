@@ -46,7 +46,7 @@ impl Global for Dismissed {}
 #[derive(Default)]
 pub(super) struct DaemonCare {
     /// The daemon of this computer; none in a window of a test, which must not reach the one of who runs it.
-    service: Option<Service>,
+    pub(super) service: Option<Service>,
     stalled: bool,
     /// A restart is under way.
     restarting: bool,
@@ -90,7 +90,7 @@ fn short(place: Option<&Path>) -> String {
 }
 
 /// What a session is called in the question of a restart.
-fn named(session: &SessionInfo) -> String {
+pub(super) fn named(session: &SessionInfo) -> String {
     let title = session.title.as_ref().filter(|title| !title.is_empty());
     let place = short(session.working_directory.as_deref());
     let name = title.map_or_else(|| place.clone(), |title| format!("{title} — {place}"));

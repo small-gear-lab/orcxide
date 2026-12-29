@@ -16,7 +16,7 @@ pub struct Places {
 
 impl Places {
     /// Under `~/.local`, or `XDG_DATA_HOME` for the entry of the desktop.
-    fn new(home: &Path, data: Option<OsString>) -> Self {
+    pub fn new(home: &Path, data: Option<OsString>) -> Self {
         let data = data
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
@@ -33,6 +33,21 @@ impl Places {
         let mark = format!("X-Orcxide-Binary={}\n", self.binary.display());
         fs::read_to_string(&self.entry).is_ok_and(|entry| entry.contains(&mark))
     }
+}
+
+/// The files that [`uninstall`] would remove; none where this command installed nothing.
+pub fn installed(places: &Places) -> Vec<PathBuf> {
+    if !places.ours() {
+        return Vec::new();
+    }
+    let others = crate::relay::built_beside(&places.binary);
+    [&places.binary, &places.relay]
+        .into_iter()
+        .chain(&others)
+        .chain([&places.entry])
+        .filter(|path| path.exists())
+        .cloned()
+        .collect()
 }
 
 fn entry(binary: &Path) -> String {
@@ -90,7 +105,7 @@ fn install(from: &Path, places: &Places) -> Result<(), String> {
     fs::write(&places.entry, entry(&places.binary)).map_err(|error| failed(&places.entry, error))
 }
 
-fn uninstall(places: &Places) -> Result<(), String> {
+pub fn uninstall(places: &Places) -> Result<(), String> {
     if !places.ours() {
         return Err("there is no installation of this command".to_owned());
     }

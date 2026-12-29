@@ -6622,5 +6622,19 @@
   "Show folder and branch": "Ordner und Branch anzeigen",
   "Settings → Agents": "Einstellungen → Agenten",
   "Permissions for new chats, by agent": "Berechtigungen für neue Chats, nach Agent",
-  "Own settings": "Eigene Einstellungen"
+  "Own settings": "Eigene Einstellungen",
+  "Uninstall orcxide": "orcxide deinstallieren",
+  "Checking what orcxide installed…": "Es wird geprüft, was orcxide installiert hat…",
+  "Nothing outside the app to remove.": "Außerhalb der App gibt es nichts zu entfernen.",
+  "Projects, worktrees and orcxide settings stay.": "Projekte, Worktrees und orcxide-Einstellungen bleiben erhalten.",
+  "Uninstall": "Deinstallieren",
+  "Removed. Delete the app to finish.": "Entfernt. Lösche die App, um den Vorgang abzuschließen.",
+  "Open terminals will close.": "Geöffnete Terminals werden geschlossen.",
+  "Quit orcxide": "orcxide beenden",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "Agent-Hooks, den Befehl orcxide, seinen Desktop-Eintrag und Hooks auf SSH-Hosts entfernen.",
+  "Uninstall…": "Deinstallieren …",
+  "Agent hooks that will be removed: {}": "Agent-Hooks, die entfernt werden: {}",
+  "SSH hosts whose hooks will be removed: {}": "SSH-Hosts, deren Hooks entfernt werden: {}",
+  "Files that will be removed: {}": "Dateien, die entfernt werden: {}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Der Agent-Status ist aus. orcxide fügt keine Hooks mehr hinzu, solange du ihn nicht unter Einstellungen → Agenten einschaltest."
 }

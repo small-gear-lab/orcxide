@@ -6521,5 +6521,19 @@
   "Show folder and branch": "フォルダーとブランチを表示",
   "Settings → Agents": "設定 → Agent",
   "Permissions for new chats, by agent": "新しいチャットの権限（Agent 別）",
-  "Own settings": "独自の設定"
+  "Own settings": "独自の設定",
+  "Uninstall orcxide": "orcxide をアンインストール",
+  "Checking what orcxide installed…": "orcxide がインストールしたものを確認中…",
+  "Nothing outside the app to remove.": "アプリ以外に削除するものはありません。",
+  "Projects, worktrees and orcxide settings stay.": "プロジェクト、ワークツリー、orcxide の設定は残ります。",
+  "Uninstall": "アンインストール",
+  "Removed. Delete the app to finish.": "削除しました。最後にアプリを削除してください。",
+  "Open terminals will close.": "開いているターミナルは閉じられます。",
+  "Quit orcxide": "orcxide を終了",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "エージェントのフック、orcxide コマンド、デスクトップエントリ、SSH ホスト上のフックを削除します。",
+  "Uninstall…": "アンインストール…",
+  "Agent hooks that will be removed: {}": "削除されるエージェントのフック: {}",
+  "SSH hosts whose hooks will be removed: {}": "フックが削除される SSH ホスト: {}",
+  "Files that will be removed: {}": "削除されるファイル: {}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "エージェントステータスはオフです。設定 → エージェントでオンにしない限り、orcxide はフックを再び追加しません。"
 }

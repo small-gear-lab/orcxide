@@ -6549,5 +6549,19 @@
   "Show folder and branch": "Klasör ve dalı göster",
   "Settings → Agents": "Ayarlar → Ajanlar",
   "Permissions for new chats, by agent": "Yeni sohbetlerin izinleri, ajana göre",
-  "Own settings": "Kendi ayarları"
+  "Own settings": "Kendi ayarları",
+  "Uninstall orcxide": "orcxide’yı kaldır",
+  "Checking what orcxide installed…": "orcxide’nın kurduğu bileşenler denetleniyor…",
+  "Nothing outside the app to remove.": "Uygulama dışında kaldırılacak bir şey yok.",
+  "Projects, worktrees and orcxide settings stay.": "Projeler, worktree'ler ve orcxide ayarları korunur.",
+  "Uninstall": "Kaldır",
+  "Removed. Delete the app to finish.": "Kaldırıldı. Bitirmek için uygulamayı silin.",
+  "Open terminals will close.": "Açık terminaller kapanacak.",
+  "Quit orcxide": "orcxide’dan çık",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "Aracı kancalarını, orcxide komutunu, masaüstü girdisini ve SSH ana bilgisayarlarındaki kancaları kaldırır.",
+  "Uninstall…": "Kaldır…",
+  "Agent hooks that will be removed: {}": "Kaldırılacak aracı kancaları: {}",
+  "SSH hosts whose hooks will be removed: {}": "Kancaları kaldırılacak SSH ana bilgisayarları: {}",
+  "Files that will be removed: {}": "Kaldırılacak dosyalar: {}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Aracı durumu kapalı. Ayarlar → Aracılar bölümünden açmadığınız sürece orcxide yeniden kanca eklemez."
 }

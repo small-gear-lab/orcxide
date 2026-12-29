@@ -86,6 +86,7 @@ mod terminal_themes;
 mod terminal_view;
 mod title_status;
 mod tray;
+mod uninstall;
 mod updates;
 mod vim;
 mod webhook;

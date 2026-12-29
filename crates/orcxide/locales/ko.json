@@ -6522,5 +6522,19 @@
   "Show folder and branch": "폴더 및 브랜치 표시",
   "Settings → Agents": "설정 → 에이전트",
   "Permissions for new chats, by agent": "새 채팅의 권한(에이전트별)",
-  "Own settings": "자체 설정"
+  "Own settings": "자체 설정",
+  "Uninstall orcxide": "orcxide 제거",
+  "Checking what orcxide installed…": "orcxide가 설치한 항목을 확인하는 중…",
+  "Nothing outside the app to remove.": "앱 밖에서 제거할 항목이 없습니다.",
+  "Projects, worktrees and orcxide settings stay.": "프로젝트, 워크트리, orcxide 설정은 유지됩니다.",
+  "Uninstall": "제거",
+  "Removed. Delete the app to finish.": "제거했습니다. 앱을 삭제하면 완료됩니다.",
+  "Open terminals will close.": "열려 있는 터미널이 닫힙니다.",
+  "Quit orcxide": "orcxide 종료",
+  "Remove agent hooks, the orcxide command, its desktop entry and hooks on SSH hosts.": "에이전트 훅, orcxide 명령, 데스크톱 항목, SSH 호스트의 훅을 제거합니다.",
+  "Uninstall…": "제거…",
+  "Agent hooks that will be removed: {}": "제거될 에이전트 훅: {}",
+  "SSH hosts whose hooks will be removed: {}": "훅이 제거될 SSH 호스트: {}",
+  "Files that will be removed: {}": "제거될 파일: {}",
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "에이전트 상태가 꺼져 있습니다. 설정 → 에이전트에서 켜지 않는 한 orcxide는 훅을 다시 추가하지 않습니다."
 }

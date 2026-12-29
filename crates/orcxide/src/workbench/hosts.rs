@@ -272,7 +272,7 @@ impl Workbench {
         }
     }
 
-    fn hosts_of_tabs(&self) -> BTreeSet<String> {
+    pub(super) fn hosts_of_tabs(&self) -> BTreeSet<String> {
         let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
         tabs.filter_map(|tab| Some(tab.host.as_ref()?.host.clone()))
             .collect()

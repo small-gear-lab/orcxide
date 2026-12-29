@@ -240,6 +240,7 @@ mod ticket;
 mod tips;
 mod tours;
 mod tray_icon;
+mod uninstall;
 mod unsaved;
 mod updates;
 mod usage;
