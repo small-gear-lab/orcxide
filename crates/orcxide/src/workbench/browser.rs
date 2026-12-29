@@ -18,6 +18,7 @@ use gpui_kit::*;
 use super::annotate::Annotations;
 use super::confirm::{Choice, Confirmation, Line};
 use super::design::Grabbed;
+use super::floating::FLOATING;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
@@ -510,6 +511,11 @@ impl Browser {
     pub(super) const fn is_made(&self) -> bool {
         self.fields.is_some()
     }
+}
+
+/// What the browser keeps the tabs of the floating terminal as.
+fn floating_key() -> String {
+    FLOATING.to_owned()
 }
 
 /// What a tab is called, from what its page says of itself, which may be anything.
@@ -1967,13 +1973,13 @@ impl Workbench {
 
     /// What the tab of the browser is called: the page that is shown.
     pub(super) fn browser_url(&self) -> Option<String> {
-        let spot = self.browser_spot();
+        let spot = self.workspace_spot();
         let shown = self.browser.front_in(spot.through(), &spot.key);
         shown.map(|tab| tab.url.clone())
     }
 
     pub(super) fn browser_title(&self) -> SharedString {
-        let spot = self.browser_spot();
+        let spot = self.workspace_spot();
         let shown = self.browser.front_in(spot.through(), &spot.key);
         shown.map_or_else(|| tr("Browser").into(), |tab| tab_title(tab).into())
     }
@@ -2086,7 +2092,27 @@ impl Workbench {
         self.browse(Ask::Open(url), window, cx);
     }
 
-    fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// What the tab of the browser of the floating terminal is called.
+    pub(super) fn floating_browser_title(&self) -> String {
+        let key = floating_key();
+        let shown = self.browser.front_in(None, &key);
+        shown.map_or_else(|| tr("Browser").to_owned(), tab_title)
+    }
+
+    /// Close the pages of the floating terminal, whose tab goes.
+    pub(super) fn close_floating_pages(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let key = floating_key();
+        let ids = self.browser.tabs_of(&key);
+        let ids: Vec<String> = ids.into_iter().map(|tab| tab.id.clone()).collect();
+        self.close_browser_tabs(ids, window, cx);
+    }
+
+    /// Load what the view of the browser shows, in the workspace it was turned to.
+    pub(super) fn load_browser(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.browse(Ask::Turn, window, cx);
+    }
+
+    pub(super) fn new_tab(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(fields) = &self.browser.fields {
             fields
                 .address

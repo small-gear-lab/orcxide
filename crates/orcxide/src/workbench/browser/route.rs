@@ -30,6 +30,7 @@ use crate::relay::Relay;
 use crate::saved::SavedBrowser;
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
+use crate::workbench::floating::FLOATING;
 use crate::workbench::settings::Section;
 
 /// The setting of the hosts whose workspaces browse from this computer.
@@ -301,6 +302,13 @@ impl Workbench {
 
     /// What the tabs of the workspace in front are kept as.
     pub(super) fn browser_key(&self) -> String {
+        if self.browser_shown_in_panel() {
+            return FLOATING.to_owned();
+        }
+        self.workspace_key()
+    }
+
+    fn workspace_key(&self) -> String {
         let host = self.tab().and_then(|tab| tab.host.as_ref());
         host.map_or_else(
             || tabs::key(self.workspace().path.as_deref()),
@@ -311,6 +319,18 @@ impl Workbench {
     /// The workspace in front, as the browser takes it: that of the terminal that is shown, which may be on an SSH
     /// host.
     pub(in crate::workbench) fn browser_spot(&self) -> Spot {
+        if self.browser_shown_in_panel() {
+            return Spot {
+                key: self.browser_key(),
+                host: None,
+                routed: false,
+            };
+        }
+        self.workspace_spot()
+    }
+
+    /// The workspace in front, whatever the floating terminal shows.
+    pub(in crate::workbench) fn workspace_spot(&self) -> Spot {
         let host = self.tab().and_then(|tab| tab.host.as_ref());
         let host = host.map(|place| place.host.clone());
         // Settings that cannot be read leave a host's pages with the host.
@@ -319,7 +339,7 @@ impl Workbench {
             config.through_host(host)
         });
         Spot {
-            key: self.browser_key(),
+            key: self.workspace_key(),
             host,
             routed,
         }

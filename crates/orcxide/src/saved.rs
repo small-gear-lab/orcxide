@@ -247,6 +247,12 @@ pub struct SavedWindow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedFloating {
     pub sessions: Vec<Id>,
+    /// Its notes, each with the place of its tab.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<(usize, SavedFile)>,
+    /// The place of the tab of the browser.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub browser: Option<usize>,
     pub current: usize,
     pub open: bool,
     pub maximized: bool,

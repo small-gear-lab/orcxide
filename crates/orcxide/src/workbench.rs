@@ -30,7 +30,7 @@ use crate::config::{AgentsConfig, CleanupConfig, DraftsConfig, NotificationsConf
 use crate::config::{FontConfig, TabOrder, TabsConfig, TasksConfig, TerminalConfig};
 use crate::groups::{Groups, Item};
 use crate::layout::{Direction, Id, Node};
-use crate::saved::{Asleep, OnHost, Saved, SavedTab, SavedWorkspace};
+use crate::saved::{Asleep, OnHost, Saved, SavedFile, SavedTab, SavedWorkspace};
 use crate::status::Status;
 use crate::terminal_view::{Opened, PaneEvent, TerminalView, WebLinks};
 use orcxide_core::{Roots, SkillRoots};
@@ -1173,7 +1173,15 @@ impl Workbench {
             workspaces,
             active: self.active,
             browser: self.saved_browser(),
-            floating: self.prefs.floating.saved(session),
+            floating: self.prefs.floating.saved(session, |id| {
+                let file = self.files.iter().find(|file| file.id == id)?;
+                Some(SavedFile {
+                    path: file.path.clone(),
+                    preview: false,
+                    pinned: false,
+                    untitled: file.untitled,
+                })
+            }),
             windows: Vec::new(),
         };
         if let Some(mut whole) = self.with_the_others(mine) {
@@ -1296,6 +1304,7 @@ impl Workbench {
     }
 
     fn toggle_overlay(&mut self, overlay: Overlay) {
+        self.prefs.floating.blur();
         self.overlay = (self.overlay != Some(overlay)).then_some(overlay);
     }
 
@@ -1331,6 +1340,8 @@ impl Workbench {
             || self.focus_mcp_form(window, cx)
             || self.focus_next(window, cx)
         {
+        } else if self.prefs.floating.has_keys() {
+            self.focus_floating(window, cx);
         } else if let Some(board) = self.dashboard_drawer() {
             board.focus_handle(cx).focus(window, cx);
         } else if let Some(chat) = self.chat.as_ref().filter(|chat| {

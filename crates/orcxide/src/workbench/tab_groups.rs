@@ -163,6 +163,7 @@ impl Workbench {
     /// Whether a group shows the tab, or it is the one in front.
     pub(super) fn view_shown(&self, item: Item) -> bool {
         self.front_item() == Some(item)
+            || item == Item::Browser && self.browser_shown_in_panel()
             || self.split_shown()
                 && self
                     .workspace()
@@ -531,6 +532,8 @@ impl Workbench {
             }
             Some(Item::Diff) => self.diff_view(focused, cx).into_any_element(),
             Some(Item::Graph) => self.graph_view(cx),
+            // The one browser of the window is in the floating terminal while that shows it.
+            Some(Item::Browser) if self.browser_shown_in_panel() => div().into_any_element(),
             Some(Item::Browser) => self.browser_view(focused, cx),
             None => div().into_any_element(),
         }

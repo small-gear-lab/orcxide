@@ -349,6 +349,9 @@ pub(super) fn is_markdown(path: &Path) -> bool {
 impl Workbench {
     /// The file that was shown last, when its tab is of the workspace that is shown.
     pub(super) fn file(&self) -> Option<&FileView> {
+        if let Some(note) = self.floating_note() {
+            return self.files.iter().find(|file| file.id == note);
+        }
         self.files_here()
             .find(|file| Some(file.id) == self.shown_file)
     }

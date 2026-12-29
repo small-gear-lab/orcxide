@@ -2881,8 +2881,11 @@ terminals.
 - `terminal create`, `list` and `close --all` take Orca's name of the panel, `--worktree global-floating-terminal`. A
   new tab needs an open window, as a split does, and does not show the panel. It is refused while the panel is off,
   as a shell that nobody can see would be left behind.
-- Not built: Orca's notes and browser tabs in the panel. The editor and the browser act on the tab that is shown of
-  the workspace that is shown, so a second place for them has to come with that being made per panel.
+- The panel opens without a tab and stays when its last one is closed, and then offers a terminal, a new or an existing
+  Markdown note, a browser and hiding it, as Orca's. New notes are made in the directory of the panel.
+- The window has one editor per file and one browser. A file that is opened as a note leaves the groups of the
+  workspaces, and while the panel shows its browser the browser tab of a workspace is empty (Orca has a page for each).
+  The pages of the panel are its own, as under Orca's `global-floating-terminal`.
 
 ## Secrets of a project (#516)
 

@@ -77,7 +77,14 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let here = self.workspace().path.clone();
-        // One file has one editor, which comes to where it is asked for.
+        // One file has one editor, which comes to where it is asked for; a note of the floating terminal stays there.
+        let note = self.files.iter().find(|file| file.path == path);
+        if let Some(id) = note
+            .map(|file| file.id)
+            .filter(|&id| self.is_floating_note(id))
+        {
+            return self.show_floating_note(id, window, cx);
+        }
         if let Some(file) = self.files.iter_mut().find(|file| file.path == path) {
             file.workspace = here;
             file.preview &= preview;
@@ -113,6 +120,7 @@ impl Workbench {
 
     /// Show the file of a tab.
     pub(super) fn show_file_tab(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.prefs.floating.blur();
         self.shown_file = Some(id);
         self.overlay = Some(Overlay::File);
         self.cleanup = None;
@@ -170,6 +178,7 @@ impl Workbench {
     /// Close the tabs of `ids`, whose changes are saved or given up. A new file that nothing was ever put into goes
     /// with its tab, as in Orca.
     pub(super) fn close_tabs_of(&mut self, ids: &[Id], window: &Window, cx: &mut Context<Self>) {
+        self.drop_floating_notes(ids);
         let untouched: Vec<PathBuf> = self
             .files
             .iter()
@@ -304,7 +313,9 @@ impl Workbench {
         let (id, path, workspace) = (file.id, file.path.clone(), file.workspace.clone());
         let file_has_notes = file.has_notes(cx);
         // The one that is asked about is seen.
-        if workspace == self.workspace().path {
+        if self.is_floating_note(id) {
+            self.show_floating_note(id, window, cx);
+        } else if workspace == self.workspace().path {
             self.show_file_tab(id, window, cx);
         }
         if file_has_notes {

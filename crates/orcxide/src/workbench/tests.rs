@@ -11614,8 +11614,9 @@ fn the_default_agent_the_zoom_and_the_apps_follow_the_settings(cx: &mut TestAppC
 #[gpui_kit::test]
 fn the_floating_terminal_has_tabs_of_its_own_over_the_workspace(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
-    let floating =
-        |cx: &VisualTestContext| cx.read_entity(&view, |this, _| this.prefs.floating.saved(Some));
+    let floating = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| this.prefs.floating.saved(Some, |_| None))
+    };
     // Off until it is turned on.
     cx.simulate_keystrokes("ctrl-alt-a");
     cx.run_until_parked();
@@ -11631,6 +11632,7 @@ fn the_floating_terminal_has_tabs_of_its_own_over_the_workspace(cx: &mut TestApp
         });
     });
     press("floating-button", cx);
+    press("floating-empty-terminal", cx);
     let opened = floating(cx).expect("a tab");
     assert!(opened.open);
     assert_eq!(opened.sessions.len(), 1);
@@ -11664,6 +11666,60 @@ fn the_floating_terminal_has_tabs_of_its_own_over_the_workspace(cx: &mut TestApp
     assert!(floating(cx).is_some_and(|f| f.open && f.maximized));
     press("floating-close-0", cx);
     assert_eq!(floating(cx), None);
+    assert!(cx.debug_bounds("floating-panel").is_some());
+}
+
+#[gpui_kit::test]
+fn the_floating_terminal_keeps_markdown_notes_and_stays_open_without_a_tab(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx) = workbench(cx);
+    let notes = std::env::temp_dir().join(format!("orcxide-notes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&notes);
+    std::fs::create_dir_all(&notes).expect("directory");
+    let floating = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            this.prefs.floating.saved(
+                |id| this.panes.contains_key(&id).then_some(id),
+                |id| {
+                    let file = this.files.iter().find(|file| file.id == id)?;
+                    Some(crate::saved::SavedFile {
+                        path: file.path.clone(),
+                        preview: false,
+                        pinned: false,
+                        untitled: file.untitled,
+                    })
+                },
+            )
+        })
+    };
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.set_floating(crate::config::FloatingConfig {
+                enabled: true,
+                directory: notes.display().to_string(),
+                ..Default::default()
+            });
+            cx.notify();
+        });
+    });
+    // Without a tab it says what can be opened.
+    press("floating-button", cx);
+    assert!(cx.debug_bounds("floating-panel").is_some());
+    assert_eq!(floating(cx), None);
+    press("floating-empty-note", cx);
+    let saved = floating(cx).expect("a note");
+    assert_eq!(saved.sessions, [] as [u64; 0]);
+    assert_eq!(saved.notes.len(), 1);
+    assert!(saved.notes[0].1.path.starts_with(&notes));
+    assert!(saved.notes[0].1.path.is_file());
+    // The keys of files are about it, and closing it, untouched, takes the file away.
+    let made = saved.notes[0].1.path.clone();
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(floating(cx), None);
+    assert!(!made.exists());
+    press("floating-empty-minimize", cx);
     assert!(cx.debug_bounds("floating-panel").is_none());
 }
 
