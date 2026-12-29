@@ -94,6 +94,18 @@ pub fn arguments(command: &[String]) -> Vec<String> {
     kept
 }
 
+/// Take out of `arguments` the setting that has Codex read the preamble in `file` itself.
+pub fn without_preamble_setting(arguments: &mut Vec<String>, file: &str) {
+    let named =
+        |value: &String| value.starts_with("developer_instructions=") && value.contains(file);
+    if let Some(at) = arguments
+        .windows(2)
+        .position(|two| two[0] == "-c" && named(&two[1]))
+    {
+        arguments.drain(at..at + 2);
+    }
+}
+
 /// The permission mode that the flags of the command line ask for; none when they leave it to the configuration.
 pub fn mode_of(command: &[String]) -> Option<&'static str> {
     let has = |flag: &str| command.iter().any(|word| word == flag);
@@ -186,6 +198,8 @@ pub struct Codex {
     /// The files of each change that was begun, which its request for approval does not name.
     changes: HashMap<String, String>,
     prompt: Option<String>,
+    /// What the thread is told beside its configuration: the preamble of a bot.
+    pub instructions: Option<String>,
     servers: mcp::Watch,
 }
 
@@ -377,6 +391,9 @@ impl Codex {
         }
         if let Some(model) = &core.saved.model {
             params["model"] = model.as_str().into();
+        }
+        if let Some(instructions) = &self.instructions {
+            params["developerInstructions"] = instructions.as_str().into();
         }
         if let Some(id) = &self.resume {
             params["threadId"] = id.as_str().into();

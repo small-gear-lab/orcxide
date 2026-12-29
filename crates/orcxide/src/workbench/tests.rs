@@ -6185,9 +6185,17 @@ fn with_bots<'a>(
         let file = root.join("bin").join(agent);
         crate::stand_in::write(&file, &script);
     }
+    // The client of a structured chat, which only starts the agent with the first message as its last word.
+    let client = root.join("client");
+    crate::stand_in::write(
+        &client,
+        "#!/bin/sh\np=\nwhile [ \"$1\" != --run ]; do [ \"$1\" = --prompt ] && p=$2; shift; done\nshift\n\
+         exec \"$@\" ${p:+\"$p\"}\n",
+    );
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
+            workbench.hook_program = client.to_string_lossy().into_owned();
             workbench.agent_path = Some(root.join("bin").into_os_string());
             workbench.status_directory = Some(root.join("status"));
             workbench.bots.store = Some(orcxide_core::Bots::new(root.join("bots")));
@@ -6248,6 +6256,11 @@ fn the_first_bot_is_made_from_the_card_and_greets_in_its_home(cx: &mut TestAppCo
     assert_eq!(bot_names(&view, cx), ["Scout"]);
     assert_eq!(active_path(&view, cx), Some(home));
     assert_eq!(shape(&view, cx), (vec![1], 0));
+    // Its chat is a structured one, though new agents open in terminals here.
+    let status = cx.read_entity(&view, |workbench, _| {
+        workbench.tab().and_then(|tab| tab.status_file.clone())
+    });
+    assert!(crate::structured::marker(&status.expect("a file")).exists());
 
     // A name that another bot has is refused, and nothing is made.
     menu_item("new-bot", "down enter", cx);

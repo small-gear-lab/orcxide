@@ -76,6 +76,14 @@ pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
     drive(launch, orcxide);
 }
 
+/// Make the launch of a chat of a bot into that of its structured chat. In Orca the chats of bots are its native
+/// ones, whatever new agents open as.
+pub fn into_bot_chat(launch: &mut Launch, orcxide: &str) {
+    if launch.id.is_some_and(is_driven) && launch.host.is_none() && !is_chat(launch) {
+        drive(launch, orcxide);
+    }
+}
+
 /// Give a launch of a structured chat its first message, which may be chosen after it was made one.
 pub fn add_prompt(arguments: &mut Vec<String>, prompt: &str) {
     let at = arguments.iter().position(|a| a == RUN).unwrap_or(0);
@@ -182,9 +190,15 @@ fn drive_agent(
         .ok_or_else(|| io::Error::other("no command"))?;
     let mut agent = Command::new(program);
     if start.agent == "codex" {
-        agent.args(codex::arguments(arguments));
+        let mut kept = codex::arguments(arguments);
         let flags = codex::mode_of(arguments);
         let mut protocol = codex::Codex::new(start.resume.clone(), flags, start.prompt.take());
+        // The preamble of a bot goes over the protocol, as Orca gives it through the session.
+        if let Some(text) = preamble_of(&start) {
+            codex::without_preamble_setting(&mut kept, orcxide_core::BOT_PREAMBLE);
+            protocol.instructions = Some(text);
+        }
+        agent.args(kept);
         protocol.fork = start.fork.take();
         return talk(start, agent, protocol, typed, screen);
     }
@@ -210,6 +224,12 @@ fn drive_agent(
     };
     let protocol = Claude::new(session, full_access, start.prompt.take());
     talk(start, agent, protocol, typed, screen)
+}
+
+/// What the bot that the agent is, is told at its start.
+fn preamble_of(start: &Start) -> Option<String> {
+    let bot = start.bots.as_ref()?.get(start.bot.as_deref()?).ok()?;
+    std::fs::read_to_string(bot.home.join(orcxide_core::BOT_PREAMBLE)).ok()
 }
 
 /// `orcxide structured AGENT [--resume ID] [--prompt TEXT] --run PROGRAM [ARGUMENTS]`.

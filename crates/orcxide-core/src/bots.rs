@@ -44,7 +44,8 @@ const LOADED_BYTES: usize = 64 * 1024;
 
 /// What the bot is in the list of its home: a folder without this file is not one.
 const RECORD: &str = "bot.toml";
-const PREAMBLE: &str = ".preamble.md";
+/// The file of a home that holds what a chat of its bot is told.
+pub const BOT_PREAMBLE: &str = ".preamble.md";
 /// Only a file that holds this line was written here and may be written again.
 const OURS: &str = "orcxide writes this file";
 
@@ -500,7 +501,7 @@ pub fn bot_kickoff() -> String {
 /// preamble in `home`. A title may have been cut short.
 #[must_use]
 pub fn is_bot_opening(title: &str, home: &Path) -> bool {
-    let read = format!("Read {}", home.join(PREAMBLE).display());
+    let read = format!("Read {}", home.join(BOT_PREAMBLE).display());
     title.starts_with("orcxide: you were just created")
         || (title.starts_with("Read ") && (title.starts_with(&read) || read.starts_with(title)))
 }
@@ -1051,7 +1052,7 @@ impl Bots {
             text.push_str(&section);
             text.push('\n');
         }
-        let file = bot.home.join(PREAMBLE);
+        let file = bot.home.join(BOT_PREAMBLE);
         OpenOptions::new()
             .write(true)
             .create(true)
@@ -1080,7 +1081,7 @@ impl Bots {
     ///
     /// When the file cannot be written.
     pub fn refresh_preamble(&self, bot: &Bot) -> Result<(), BotError> {
-        if bot.home.join(PREAMBLE).exists() {
+        if bot.home.join(BOT_PREAMBLE).exists() {
             self.write_preamble(bot)?;
         }
         Ok(())

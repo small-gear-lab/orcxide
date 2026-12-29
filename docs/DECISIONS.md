@@ -1001,9 +1001,10 @@ the folder. The folder is named from the bot once and stays when the bot is rena
 a bot without a name is "New bot". As in Orca, deleting a bot takes it off the list and keeps the folder; a new bot of
 the same name gets a folder of its own. Of the guides, only those orcxide wrote are written again.
 
-Orca gives a chat its preamble through the structured session of the agent. orcxide runs agents in terminals, so it
-writes the preamble to `.preamble.md` in the home at each start and points the agent at it: Claude Code with
-`--append-system-prompt-file`, Pi with `--append-system-prompt`, Codex with a `developer_instructions` that names the
+Orca gives a chat its preamble through the structured session of the agent. orcxide writes the preamble to
+`.preamble.md` in the home at each start. The structured chat of Codex is given its text over the app server; else the
+agent is pointed at the file: Claude Code with `--append-system-prompt-file`, Pi with `--append-system-prompt`, Codex
+in a terminal with a `developer_instructions` that names the
 file (which takes the place of one in the user's settings), and any other agent with a first prompt that names it. The
 text is not put on the command line, which others on the machine can read. The preamble is Orca's without the rules
 about the `orca` command, its connectors, items and automations; at most 200 lines of `MEMORY.md` are loaded, as in
@@ -5653,7 +5654,12 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **A conversation keeps its form.** `$XDG_STATE_HOME/orcxide/structured/claude/ID.json` says that it was structured;
   resuming it, restoring it after a restart or waking a resting one starts the client again with `--resume`. A new
   conversation gets its id from orcxide (`--session-id`) and is kept only once something was said.
-- **Not on SSH hosts** (as Orca without its managed server) **and not for bots**, whose runs rest on their hooks.
+- **Not on SSH hosts** (as Orca without its managed server).
+- **The chats of bots are structured whatever the default surface is**, as in Orca, where they are native chats.
+  Claude Code takes the preamble into its system prompt as before; Codex is given it as the developer instructions of
+  the thread. An agent that is started by hand in a bot's home follows the default surface. The chats of bots of other
+  agents stay terminals: the client of the Agent Client Protocol has no place for a bot's preamble, permissions and
+  servers yet.
 - **The menus under the composer speak to the client.** `/model`, `/effort`, `/fast` and `/permissions MODE` are
   control requests (`set_model`, `apply_flag_settings`, `set_permission_mode`), not keys, so there is no question
   about the cache to agree to and no screen to read the mode from: the mode is a menu, not Shift+Tab. `/plan` and

@@ -439,9 +439,15 @@ impl Workbench {
         if !resumed {
             for_new_session(&mut launch, chosen.unwrap_or(&self.agents));
         }
-        if !resumed && bot.is_none() {
+        if !resumed {
             let agents = chosen.unwrap_or(&self.agents);
-            crate::acp::into_chat(&mut launch, agents, &self.hook_program);
+            if bot.is_none() {
+                crate::acp::into_chat(&mut launch, agents, &self.hook_program);
+            } else {
+                // The client of the Agent Client Protocol has no place for the preamble, the permissions and the
+                // servers of a bot yet.
+                crate::structured::into_chat(&mut launch, agents, &self.hook_program);
+            }
         }
         let over_protocol = crate::acp::is_chat(&launch);
         let structured = crate::structured::is_chat(&launch);

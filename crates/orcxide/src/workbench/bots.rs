@@ -401,6 +401,7 @@ impl Workbench {
             return false;
         };
         launch.prompt = first.map(str::to_owned);
+        crate::structured::into_bot_chat(&mut launch, &self.hook_program);
         self.start_agent(launch, window, cx);
         true
     }

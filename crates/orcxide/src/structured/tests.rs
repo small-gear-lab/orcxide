@@ -768,3 +768,46 @@ fn a_bot_is_told_beside_the_words_what_its_hooks_would_tell_it() {
     assert_eq!(core.told("go on"), "go on");
     assert_eq!(core.told("/compact @Rex"), "/compact @Rex");
 }
+
+#[test]
+fn a_bot_of_codex_is_given_its_preamble_over_the_app_server() {
+    let place = Place::new("structured-codex-bot");
+    crate::stand_in::write(place.0.join("claude"), CODEX);
+    let bots = orcxide_core::Bots::new(place.0.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "codex".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
+        items_stale: None,
+    };
+    let bot = bots.create("Rex", settings).expect("bot");
+    let file = bots.write_preamble(&bot).expect("written");
+    let (given, _) = orcxide_core::bot_instructions(Some("codex"), &file);
+    let arguments: Vec<&str> = given.iter().map(String::as_str).collect();
+    let start = Start {
+        agent: "codex".to_owned(),
+        bots: Some(bots),
+        bot: Some(bot.folder),
+        ..place.start()
+    };
+    let (talk, types, _) = place.talk(start, &arguments);
+    until("thread", || place.read("told").contains("thread/start"));
+    let told_it = place.read("told");
+    assert!(
+        told_it.contains(r#""developerInstructions":"You are Rex,"#),
+        "{told_it}"
+    );
+    assert!(
+        !place
+            .read("started-with")
+            .contains("developer_instructions")
+    );
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
