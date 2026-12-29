@@ -72,7 +72,7 @@ fn jsonc(root: &Path, file: &str) -> Option<Table> {
     object(serde_json::from_str(&plain).ok())
 }
 
-fn without_comments(text: &str) -> Option<String> {
+pub fn without_comments(text: &str) -> Option<String> {
     let mut plain = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     let mut in_text = false;

@@ -1,20 +1,34 @@
-//! How much of the usage limits of an account is used, asked for as Orca asks: Claude, Kimi and Grok with the token
-//! of their own login at the endpoint of their service, Codex through its app server.
+//! How much of the usage limits of an account is used, asked for as Orca asks: with the login or the key that each
+//! service has here, at its endpoint or through its own command.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>), commit f1b336028,
 //! `src/shared/agent-usage/rate-limits/rate-limit-types.ts`, `src/main/rate-limits/service/service-result-policy.ts`,
 //! `service-types.ts`, `service-poll-scheduler.ts` and `src/main/rate-limits/providers/claude/claude-usage-window.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod antigravity;
 pub mod claude;
 pub mod codex;
 mod codex_backend;
+pub mod copilot;
+pub mod cursor;
+pub mod deepseek;
+pub mod gemini;
 pub mod grok;
 pub mod kimi;
+pub mod minimax;
+pub mod mistral;
+pub mod muse;
+pub mod opencode_go;
+pub mod zcode;
 
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
+use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use rustix::process::{Pid, Signal, kill_process_group};
 
 use serde_json::Value;
 
@@ -67,6 +81,15 @@ pub struct Extra {
     pub unlimited: bool,
 }
 
+/// Money that was paid in ahead.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Balance {
+    pub currency: String,
+    pub total: f64,
+    pub granted: f64,
+    pub topped_up: f64,
+}
+
 /// One answer about one account.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Reading {
@@ -77,6 +100,9 @@ pub struct Reading {
     /// The week of the model Fable alone.
     pub fable: Option<Limit>,
     pub monthly: Option<Limit>,
+    /// The windows that have names of their own, as those of single models.
+    pub buckets: Vec<(String, Limit)>,
+    pub balances: Vec<Balance>,
     pub extra: Option<Extra>,
     pub plan: Option<String>,
     /// Resets that Codex lets the user spend.
@@ -111,6 +137,8 @@ impl Reading {
     #[must_use]
     pub fn has_data(&self) -> bool {
         self.windows().next().is_some()
+            || !self.buckets.is_empty()
+            || !self.balances.is_empty()
             || self.extra.as_ref().is_some_and(|extra| {
                 extra.currency.is_some()
                     && extra.enabled
@@ -155,6 +183,13 @@ impl Reading {
             weekly: running(before.weekly),
             fable: running(before.fable),
             monthly: running(before.monthly),
+            buckets: before
+                .buckets
+                .iter()
+                .filter(|(_, limit)| running(Some(*limit)).is_some())
+                .cloned()
+                .collect(),
+            balances: before.balances.clone(),
             extra: before.extra.clone(),
             plan: before.plan.clone(),
             reset_credits: before.reset_credits,
@@ -254,6 +289,89 @@ pub(crate) fn curl(curl: &[&str], config: &str) -> Option<(u16, String, String)>
     let (body, last) = text.rsplit_once('\n')?;
     let (code, wait) = last.split_once(' ').unwrap_or((last, ""));
     Some((code.parse().ok()?, wait.to_owned(), body.to_owned()))
+}
+
+/// [`curl`] for `url` with the headers, and with `body` in a POST.
+fn send(
+    with: &[&str],
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&str>,
+) -> Option<(u16, String, String)> {
+    let mut config = format!("url = \"{}\"\n", quoted(url)?);
+    for (header, value) in headers {
+        let line = quoted(&format!("{header}: {value}"))?;
+        let _ = writeln!(config, "header = \"{line}\"");
+    }
+    if let Some(body) = body {
+        let _ = writeln!(config, "data = \"{}\"", quoted(body)?);
+    }
+    curl(with, &config)
+}
+
+/// What a command of an agent came to.
+struct Ran {
+    /// None when it did not end in time.
+    code: Option<i32>,
+    stdout: String,
+    stderr: String,
+}
+
+/// Run `program` with `args` and `input`, for `seconds` at most; none when it can not be started. It and what it
+/// started are ended afterwards.
+fn run(
+    program: &[&str],
+    args: &[&str],
+    env: &[(&str, &str)],
+    input: &str,
+    seconds: u64,
+) -> Option<Ran> {
+    /// What is more than this is not read.
+    const MOST: u64 = 512 * 1024;
+    let (program, before) = program.split_first()?;
+    let mut child = Command::new(program)
+        .args(before)
+        .args(args)
+        .envs(env.iter().copied())
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .ok()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let reader = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut text = Vec::new();
+            if let Some(pipe) = pipe {
+                let _ = pipe.take(MOST).read_to_end(&mut text);
+            }
+            String::from_utf8_lossy(&text).into_owned()
+        })
+    };
+    let stdout = reader(child.stdout.take().map(|p| Box::new(p) as _));
+    let stderr = reader(child.stderr.take().map(|p| Box::new(p) as _));
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    let code = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status.code().unwrap_or(-1)),
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            _ => break None,
+        }
+    };
+    if let Some(group) = i32::try_from(child.id()).ok().and_then(Pid::from_raw) {
+        let _ = kill_process_group(group, Signal::KILL);
+    }
+    let _ = child.wait();
+    Some(Ran {
+        code,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
 }
 
 /// Ask `url` with the headers, and read the JSON of a good answer. A failure is told in the words of Orca, about the
