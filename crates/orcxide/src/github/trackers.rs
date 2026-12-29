@@ -371,22 +371,22 @@ pub enum Preset {
 
 impl Preset {
     /// What Linear is asked, and where in the answer the issues are.
-    fn linear(self) -> (String, &'static [&'static str]) {
+    fn linear(self, limit: usize) -> (String, &'static [&'static str]) {
         let states = if self == Self::Done { "in" } else { "nin" };
         let of = format!(
-            "(first: 50, filter: {{state: {{type: {{{states}: [\"completed\", \"canceled\"]}}}}}}) \
-             {{ nodes {{ identifier title url state {{ name }} }} }}"
+            "(first: {limit}, filter: {{state: {{type: {{{states}: [\"completed\", \"canceled\"]}}}}}}) \
+             {{ nodes {{ identifier title url state {{ name }} }} pageInfo {{ hasNextPage }} }}"
         );
         match self {
             Self::Assigned | Self::Done => (
                 format!("query {{ viewer {{ assignedIssues{of} }} }}"),
-                &["viewer", "assignedIssues", "nodes"],
+                &["viewer", "assignedIssues"],
             ),
             Self::Reported => (
                 format!("query {{ viewer {{ createdIssues{of} }} }}"),
-                &["viewer", "createdIssues", "nodes"],
+                &["viewer", "createdIssues"],
             ),
-            Self::All => (format!("query {{ issues{of} }}"), &["issues", "nodes"]),
+            Self::All => (format!("query {{ issues{of} }}"), &["issues"]),
         }
     }
 
@@ -403,13 +403,7 @@ impl Preset {
 
 fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticket>, String> {
     let found = match tracker {
-        Tracker::Linear => {
-            let (query, path) = preset.linear();
-            let mut answer = graphql(service, &query, &json!({}))?;
-            path.iter()
-                .fold(&mut answer, |at, key| &mut at[*key])
-                .take()
-        }
+        Tracker::Linear => return linear_page(service, preset, 50).map(|(found, _)| found),
         Tracker::Jira => {
             let url = format!(
                 "{}/rest/api/3/search/jql?jql={}%20ORDER%20BY%20updated%20DESC&fields=summary,status&maxResults=50",
@@ -424,11 +418,24 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
         .ok_or_else(|| tr("the answer has no list of issues"))?;
     Ok(found
         .iter()
-        .filter_map(|issue| match tracker {
-            Tracker::Linear => linear_ticket(issue),
-            Tracker::Jira => jira_ticket(service, issue),
-        })
+        .filter_map(|issue| jira_ticket(service, issue))
         .collect())
+}
+
+/// The first `limit` issues of `preset` in Linear, and whether there are more.
+pub(super) fn linear_page(
+    service: &Service,
+    preset: Preset,
+    limit: usize,
+) -> Result<(Vec<Ticket>, bool), String> {
+    let (query, path) = preset.linear(limit);
+    let answer = graphql(service, &query, &json!({}))?;
+    let list = path.iter().fold(&answer, |at, key| &at[*key]);
+    let found = list["nodes"]
+        .as_array()
+        .ok_or_else(|| tr("the answer has no list of issues"))?;
+    let more = list["pageInfo"]["hasNextPage"] == true;
+    Ok((found.iter().filter_map(linear_ticket).collect(), more))
 }
 
 /// An issue as Jira says it.

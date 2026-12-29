@@ -5980,5 +5980,18 @@
   "Key": "Anahtar",
   "Parent": "Üst öğe",
   "Sprint": "Sprint",
-  "Points": "Puanlar"
+  "Points": "Puanlar",
+  "Linear did not answer with a project": "Linear bir proje döndürmedi",
+  "Showing the first {} projects. Search or open Linear for the full set.": "İlk {} proje gösteriliyor. Tümünü görmek için arama yapın veya Linear'ı açın.",
+  "Showing the first {} views. Search or open Linear for the full set.": "İlk {} görünüm gösteriliyor. Tümünü görmek için arama yapın veya Linear'ı açın.",
+  "{} scoped issues": "Seçili kapsamda {} sorun",
+  "No project description.": "Proje açıklaması yok.",
+  "Planning": "Planlama",
+  "Resources": "Kaynaklar",
+  "Latest update": "Son güncelleme",
+  "Health": "Sağlık",
+  "Target": "Hedef",
+  "Teams": "Takımlar",
+  "Backlog": "İş birikimi",
+  "{} scoped issues#one": "Seçili kapsamda {} sorun"
 }

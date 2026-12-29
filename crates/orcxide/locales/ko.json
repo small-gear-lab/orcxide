@@ -5954,5 +5954,17 @@
   "Key": "키",
   "Parent": "상위",
   "Sprint": "스프린트",
-  "Points": "포인트"
+  "Points": "포인트",
+  "Linear did not answer with a project": "Linear가 프로젝트를 반환하지 않았습니다",
+  "Showing the first {} projects. Search or open Linear for the full set.": "처음 {}개의 프로젝트를 표시합니다. 전체 목록을 보려면 검색하거나 Linear를 여세요.",
+  "Showing the first {} views. Search or open Linear for the full set.": "처음 {}개의 보기를 표시합니다. 전체 목록을 보려면 검색하거나 Linear를 여세요.",
+  "{} scoped issues": "선택 범위의 이슈 {}개",
+  "No project description.": "프로젝트 설명이 없습니다.",
+  "Planning": "계획",
+  "Resources": "리소스",
+  "Latest update": "최신 업데이트",
+  "Health": "진행 현황",
+  "Target": "목표",
+  "Teams": "팀",
+  "Backlog": "백로그"
 }

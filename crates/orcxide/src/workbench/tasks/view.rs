@@ -128,6 +128,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.review.preset = preset;
+        self.review.linear.page = 0;
         // A view takes the place of what was searched for.
         self.leave_jira_search(window, cx);
         self.tasks.tickets.clear();

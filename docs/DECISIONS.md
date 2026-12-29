@@ -232,9 +232,13 @@ listed, 50 of each. The window lists them, moves them, makes a workspace, and ch
 - As in Orca: "Issues" with the presets, "Projects" with a search, "Views" (the custom views of issues and of
   projects) and "Has Workspace". A project or a view that is opened lists what is in it, and "Back" leaves it. What
   was chosen of the four is kept.
-- At most 50 projects and views and 100 issues are read, without pages. A project shows its description and
-  "Open in Linear", not Orca's overview of its members, milestones and history, and projects and issues are not
-  created from here. "Has Workspace" takes the identifiers that the names of the branches begin with.
+- As in Orca, the issues are shown 36 to a page, and a page that was not read yet is read when it is asked for, up to
+  216 issues. Of projects and views the first 36 are read, and the list says so when there are more. "Has Workspace"
+  takes the identifiers that the names of the branches begin with, and reads 100 of them.
+- A project opens on its overview: the text, the progress, the milestones, resources and latest update, and the
+  status, health, priority, lead, dates, teams, members and labels. "Issues" lists its issues, from where "Back"
+  returns to the overview. A new issue made while a project is open starts in it and in its first team. The dates
+  are shown as Linear says them (Orca writes them as the language does), and the text as plain text, as in Orca.
 
 ## Viewers of #105
 

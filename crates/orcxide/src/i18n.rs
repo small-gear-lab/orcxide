@@ -506,6 +506,7 @@ mod tests {
         "the page ended",
         "the page was left",
         "id name url description health priorityLabel targetDate status { name } ",
+        "content progress scope startDate",
         "identifier title url state { name }",
         // JQL, which is sent to Jira.
         "sprint in openSprints()",

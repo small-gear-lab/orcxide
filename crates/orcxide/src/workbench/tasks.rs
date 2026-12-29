@@ -22,6 +22,7 @@ use crate::github::hosted::item::{self, Reference, Todo};
 use crate::github::hosted::{self, Provider};
 use crate::github::item::clean;
 use crate::github::items::{Act, Item, Kind, Listing, feedback, fetch_pull, list};
+use crate::github::linear_browse::PAGE;
 use crate::github::trackers::{self, Ticket, Tracker};
 
 pub(super) mod jira;
@@ -576,6 +577,7 @@ impl Workbench {
         let url = ticket.url.clone();
         let (tracker, key, wanted) = (ticket.tracker, ticket.key.clone(), ticket.clone());
         let row = div()
+            .debug_selector(move || format!("ticket-row-{index}"))
             .flex()
             .gap_3()
             .whitespace_nowrap()
@@ -888,6 +890,10 @@ impl Workbench {
         });
         let heading = (!jira.is_empty()).then(|| self.jira_heading(cx));
         let columns = self.jira_columns_shown();
+        // Those of Linear are shown a page at a time.
+        let loaded = tickets.len();
+        let page = (self.review.linear.page).min(loaded.div_ceil(PAGE).saturating_sub(1));
+        let pages = self.linear_pages(loaded, cx);
         items
             .map(|(index, item)| self.task_row(index, item, cx))
             .chain(
@@ -899,8 +905,11 @@ impl Workbench {
             .chain(
                 tickets
                     .into_iter()
+                    .skip(page * PAGE)
+                    .take(PAGE)
                     .map(|(index, ticket)| self.ticket_row(index, ticket, &[], cx)),
             )
+            .chain(pages)
             .chain(heading)
             .chain(
                 jira.into_iter()

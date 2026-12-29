@@ -6060,5 +6060,18 @@
   "Key": "Clave",
   "Parent": "Padre",
   "Sprint": "Sprint",
-  "Points": "Puntos"
+  "Points": "Puntos",
+  "Linear did not answer with a project": "Linear no respondió con un proyecto",
+  "Showing the first {} projects. Search or open Linear for the full set.": "Se muestran los primeros {} proyectos. Busca o abre Linear para ver la lista completa.",
+  "Showing the first {} views. Search or open Linear for the full set.": "Se muestran las primeras {} vistas. Busca o abre Linear para ver la lista completa.",
+  "{} scoped issues": "{} issues en el ámbito seleccionado",
+  "No project description.": "Sin descripción del proyecto.",
+  "Planning": "Planificación",
+  "Resources": "Recursos",
+  "Latest update": "Última actualización",
+  "Health": "Salud",
+  "Target": "Objetivo",
+  "Teams": "Equipos",
+  "Backlog": "Backlog",
+  "{} scoped issues#one": "{} issue en el ámbito seleccionado"
 }

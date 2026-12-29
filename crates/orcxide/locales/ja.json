@@ -5953,5 +5953,17 @@
   "Key": "キー",
   "Parent": "親",
   "Sprint": "スプリント",
-  "Points": "ポイント"
+  "Points": "ポイント",
+  "Linear did not answer with a project": "Linear からプロジェクトが返されませんでした",
+  "Showing the first {} projects. Search or open Linear for the full set.": "最初の {} 件のプロジェクトを表示しています。全件を確認するには、検索するか Linear を開いてください。",
+  "Showing the first {} views. Search or open Linear for the full set.": "最初の {} 件のビューを表示しています。全件を確認するには、検索するか Linear を開いてください。",
+  "{} scoped issues": "対象範囲内の Issue {} 件",
+  "No project description.": "プロジェクトの説明はありません。",
+  "Planning": "計画",
+  "Resources": "リソース",
+  "Latest update": "最新のアップデート",
+  "Health": "健全性",
+  "Target": "目標日",
+  "Teams": "チーム",
+  "Backlog": "バックログ"
 }

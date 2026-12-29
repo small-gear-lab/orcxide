@@ -5954,5 +5954,17 @@
   "Key": "議題代碼",
   "Parent": "上層",
   "Sprint": "衝刺",
-  "Points": "點數"
+  "Points": "點數",
+  "Linear did not answer with a project": "Linear 未傳回專案",
+  "Showing the first {} projects. Search or open Linear for the full set.": "僅顯示前 {} 個專案。請搜尋或開啟 Linear 以查看完整清單。",
+  "Showing the first {} views. Search or open Linear for the full set.": "僅顯示前 {} 個檢視。請搜尋或開啟 Linear 以查看完整清單。",
+  "{} scoped issues": "範圍內有 {} 個議題",
+  "No project description.": "無專案描述。",
+  "Planning": "規劃",
+  "Resources": "資源",
+  "Latest update": "最新更新",
+  "Health": "健康",
+  "Target": "目標",
+  "Teams": "團隊",
+  "Backlog": "待辦清單"
 }

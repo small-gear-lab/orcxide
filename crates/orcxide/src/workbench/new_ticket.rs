@@ -20,6 +20,7 @@ use gpui_kit::*;
 use super::Workbench;
 use super::dialog::button;
 use super::finder::Sought;
+use super::tasks::linear::Opened;
 use super::write::Field;
 use crate::github::new_ticket::{self, Draft, Extra, Options};
 use crate::github::ticket_text;
@@ -82,13 +83,18 @@ fn toggled(list: &str, one: &str) -> String {
 }
 
 impl Workbench {
-    /// Start to write a new issue of a tracker.
+    /// Start to write a new issue of a tracker. One of Linear starts in the project that is open, and in its team, as
+    /// in Orca.
     pub(super) fn new_ticket(
         &mut self,
         tracker: Tracker,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let project = match self.review.linear.open.last() {
+            Some(Opened::Project(project)) if tracker == Tracker::Linear => Some(project.clone()),
+            _ => None,
+        };
         let title = Field::NewTicketTitle(tracker.name());
         if !self.review.lines.contains_key(&title) {
             let said = match tracker {
@@ -156,7 +162,10 @@ impl Workbench {
         self.review.new_ticket = Some(NewTicket {
             tracker,
             options: None,
-            draft: Draft::default(),
+            draft: Draft {
+                project: project.as_ref().map(|project| project.id.clone()),
+                ..Draft::default()
+            },
             problem: None,
             sending: false,
             generating: None,
@@ -165,7 +174,8 @@ impl Workbench {
             typed: 0,
             ticket: 0,
         });
-        self.read_options(None, None, window, cx);
+        let team = project.map(|project| project.team);
+        self.read_options(team.filter(|team| !team.is_empty()), None, window, cx);
     }
 
     /// Ask what can be chosen in a team or project.

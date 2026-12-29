@@ -5954,5 +5954,17 @@
   "Key": "标识",
   "Parent": "父级",
   "Sprint": "冲刺",
-  "Points": "点数"
+  "Points": "点数",
+  "Linear did not answer with a project": "Linear 未返回项目",
+  "Showing the first {} projects. Search or open Linear for the full set.": "仅显示前 {} 个项目。请搜索或打开 Linear 查看完整列表",
+  "Showing the first {} views. Search or open Linear for the full set.": "仅显示前 {} 个视图。请搜索或打开 Linear 查看完整列表",
+  "{} scoped issues": "范围内有 {} 个议题",
+  "No project description.": "无项目描述",
+  "Planning": "规划",
+  "Resources": "资源",
+  "Latest update": "最新更新",
+  "Health": "健康",
+  "Target": "目标",
+  "Teams": "团队",
+  "Backlog": "待办"
 }

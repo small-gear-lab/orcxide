@@ -6237,5 +6237,18 @@
   "Key": "Ключ",
   "Parent": "Родительская задача",
   "Sprint": "Спринт",
-  "Points": "Баллы"
+  "Points": "Баллы",
+  "Linear did not answer with a project": "Linear не вернул проект",
+  "Showing the first {} projects. Search or open Linear for the full set.": "Показано {} проекта с начала списка. Для полного списка воспользуйтесь поиском или откройте Linear.",
+  "Showing the first {} views. Search or open Linear for the full set.": "Показано {} представления с начала списка. Для полного списка воспользуйтесь поиском или откройте Linear.",
+  "{} scoped issues": "{} задачи в выбранной области",
+  "No project description.": "У проекта нет описания.",
+  "Planning": "Планирование",
+  "Resources": "Ресурсы",
+  "Latest update": "Последнее обновление",
+  "Health": "Состояние",
+  "Target": "Цель",
+  "Teams": "Команды",
+  "Backlog": "Бэклог",
+  "{} scoped issues#one": "{} задача в выбранной области"
 }

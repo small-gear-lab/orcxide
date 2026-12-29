@@ -186,5 +186,6 @@
   "Imported {} themes#one": "Imported {} theme",
   "Importing these themes would exceed the {} custom terminal theme limit. Deselect {} new themes and try again.#one": "Importing these themes would exceed the {} custom terminal theme limit. Deselect {} new theme and try again.",
   "{} labels#one": "{} label",
-  "{} members#one": "{} member"
+  "{} members#one": "{} member",
+  "{} scoped issues#one": "{} scoped issue"
 }

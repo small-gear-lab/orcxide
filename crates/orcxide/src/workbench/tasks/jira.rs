@@ -176,6 +176,7 @@ impl Workbench {
         let sources = self.settings.integrations.sources;
         let jira = self.jira_listed();
         let linear = self.linear_ask();
+        let limit = self.linear_limit();
         // The keys of the workspaces are known by the projects, and so is a search by a number.
         let projects = jira && self.review.jira.projects.is_empty();
         self.review.jira.asked += 1;
@@ -212,7 +213,7 @@ impl Workbench {
                     .unwrap_or_default();
             let answered = cx
                 .background_spawn(async move {
-                    let linear = linear_browse::ask(&shown, &linear);
+                    let linear = linear_browse::ask(&shown, &linear, limit);
                     let jira = jira.then(|| jira_search::list(&env, &query));
                     (linear, jira)
                 })
@@ -221,8 +222,9 @@ impl Workbench {
                 if this.review.jira.asked != asked {
                     return;
                 }
-                let ((got, mut errors), jira) = answered;
-                let mut tickets = this.take_linear(got);
+                let (mut linear, jira) = answered;
+                let mut errors = std::mem::take(&mut linear.errors);
+                let mut tickets = this.take_linear(linear);
                 this.review.jira.rejection = None;
                 match jira {
                     Some(Ok(found)) => {

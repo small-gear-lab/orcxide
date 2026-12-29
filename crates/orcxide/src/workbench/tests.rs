@@ -15528,9 +15528,11 @@ fn a_project_and_a_view_of_linear_list_what_is_in_them(cx: &mut TestAppContext) 
         "modelName":"Issue"},{"id":"v2","name":"Other","modelName":"Initiative"}]}}}"#;
     const OF_VIEW: &str = r#"{"data":{"customView":{"issues":{"nodes":[{"identifier":"EN-2",
         "title":"Fix","url":"https://linear.app/x/issue/EN-2","state":{"name":"Todo"}}]}}}}"#;
+    const OVERVIEW: &str = r#"{"data":{"project":{"id":"p1","name":"Launch"}}}"#;
     let (view, cx) = workbench(cx);
-    let (url, served) =
-        crate::github::trackers::tests::answering(&[NONE, PROJECTS, OF_PROJECT, VIEWS, OF_VIEW]);
+    let (url, served) = crate::github::trackers::tests::answering(&[
+        NONE, PROJECTS, OVERVIEW, OF_PROJECT, VIEWS, OF_VIEW,
+    ]);
     view.update_in(cx, |this, _, _| {
         this.review.variables = vec![
             ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
@@ -15567,6 +15569,10 @@ fn a_project_and_a_view_of_linear_list_what_is_in_them(cx: &mut TestAppContext) 
     view.update_in(cx, |this, window, cx| {
         this.open_in_linear(super::tasks::linear::Opened::Project(project), window, cx);
     });
+    settle(cx, &|this| this.review.linear.detail.is_some());
+    view.update_in(cx, |this, window, cx| {
+        this.show_project_issues(true, window, cx);
+    });
     settle(cx, &|this| keys(this) == ["EN-1"]);
     assert!(cx.debug_bounds("linear-back").is_some());
     view.update_in(cx, |this, window, cx| {
@@ -15583,8 +15589,122 @@ fn a_project_and_a_view_of_linear_list_what_is_in_them(cx: &mut TestAppContext) 
     });
     settle(cx, &|this| keys(this) == ["EN-2"]);
     let asked = served.join().expect("served");
-    assert!(asked[2].contains(r#""id":"p1""#), "{}", asked[2]);
-    assert!(asked[4].contains(r#""id":"v1""#), "{}", asked[4]);
+    assert!(asked[3].contains(r#""id":"p1""#), "{}", asked[3]);
+    assert!(asked[5].contains(r#""id":"v1""#), "{}", asked[5]);
+}
+
+#[gpui_kit::test]
+fn a_project_of_linear_shows_its_overview_and_an_issue_made_there_starts_in_it(
+    cx: &mut TestAppContext,
+) {
+    const NONE: &str = r#"{"data":{"viewer":{"assignedIssues":{"nodes":[]}}}}"#;
+    const PROJECTS: &str = r#"{"data":{"projects":{"nodes":[{"id":"p1","name":"Launch",
+        "teams":{"nodes":[{"id":"t1"}]}}],"pageInfo":{"hasNextPage":true}}}}"#;
+    const OVERVIEW: &str = r#"{"data":{"project":{"id":"p1","name":"Launch","progress":0.5,"scope":1,
+        "teams":{"nodes":[{"id":"t1","name":"Engine"}]},"projectMilestones":{"nodes":[{"name":"Beta"}]}}}}"#;
+    let (view, cx) = workbench(cx);
+    let (url, served) = crate::github::trackers::tests::answering(&[NONE, PROJECTS, OVERVIEW]);
+    view.update_in(cx, |this, _, _| {
+        this.review.variables = vec![
+            ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
+            ("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone()),
+        ];
+    });
+    let settle = |cx: &mut VisualTestContext, shown: &dyn Fn(&Workbench) -> bool| {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if view.read_with(cx, |this, _| shown(this)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("nothing came");
+    };
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    view.update_in(cx, |this, window, cx| {
+        this.show_linear(super::tasks::linear::Mode::Projects, window, cx);
+    });
+    settle(cx, &|this| this.review.linear.projects.is_some());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("linear-cut-off").is_some());
+    let row = cx.debug_bounds("linear-project-0").expect("a project");
+    cx.simulate_click(
+        gpui_kit::point(row.left() + px(5.), row.center().y),
+        gpui_kit::Modifiers::default(),
+    );
+    settle(cx, &|this| this.review.linear.detail.is_some());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("linear-overview").is_some());
+    view.read_with(cx, |this, _| {
+        let detail = this.review.linear.detail.as_ref().expect("read");
+        assert_eq!(detail.progress, Some(50));
+        assert_eq!(detail.milestones, ["Beta"]);
+    });
+    // What the form asks next is not answered by the stand-in.
+    let asked = served.join().expect("served");
+    assert!(asked[2].contains("projectMilestones"), "{}", asked[2]);
+    view.update_in(cx, |this, window, cx| {
+        this.new_ticket(Tracker::Linear, window, cx);
+        let new = this.review.new_ticket.as_ref().expect("a form");
+        assert_eq!(new.draft.project.as_deref(), Some("p1"));
+    });
+}
+
+#[gpui_kit::test]
+fn the_issues_of_linear_are_shown_a_page_at_a_time_and_read_as_they_are_asked_for(
+    cx: &mut TestAppContext,
+) {
+    let list = |count: usize, more: bool| {
+        let nodes: Vec<String> = (1..=count)
+            .map(|number| {
+                format!(
+                    r#"{{"identifier":"EN-{number}","title":"T","url":"https://linear.app/x/{number}"}}"#
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"data":{{"viewer":{{"assignedIssues":{{"nodes":[{}],"pageInfo":{{"hasNextPage":{more}}}}}}}}}}}"#,
+            nodes.join(",")
+        )
+    };
+    // The stand-in holds on to what it answers.
+    let first: &'static str = list(36, true).leak();
+    let second: &'static str = list(40, false).leak();
+    let bodies: &'static [&'static str] = vec![first, second].leak();
+    let (view, cx) = workbench(cx);
+    let (url, served) = crate::github::trackers::tests::answering(bodies);
+    view.update_in(cx, |this, _, _| {
+        this.review.variables = vec![
+            ("ORCXIDE_LINEAR_API_KEY".to_owned(), "k".to_owned()),
+            ("ORCXIDE_LINEAR_API_URL".to_owned(), url.clone()),
+        ];
+    });
+    let settle = |cx: &mut VisualTestContext, count: usize| {
+        for _ in 0..500 {
+            cx.run_until_parked();
+            if view.read_with(cx, |this, _| this.tasks.tickets.len() == count) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("nothing came");
+    };
+    // Tall enough for the pages under the rows to be pressed.
+    cx.simulate_resize(size(px(1200.), px(2000.)));
+    cx.dispatch_action(super::ShowTasks);
+    settle(cx, 36);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("ticket-row-35").is_some());
+    let next = cx.debug_bounds("linear-page-1").expect("a second page");
+    cx.simulate_click(next.center(), gpui_kit::Modifiers::default());
+    settle(cx, 40);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("ticket-row-35").is_none());
+    assert!(cx.debug_bounds("ticket-row-36").is_some());
+    let asked = served.join().expect("served");
+    assert!(asked[0].contains("first: 36"), "{}", asked[0]);
+    assert!(asked[1].contains("first: 72"), "{}", asked[1]);
 }
 
 /// The login is invented and `codex` is a script: it tells of two resets, and keeps what it is asked to spend.

@@ -9,15 +9,23 @@
 use serde_json::{Value, json};
 
 use super::forges::Env;
-use super::trackers::{Preset, Service, Ticket, Tracker, configured, graphql, linear_ticket, list};
+use super::trackers::{self, Preset, Service, Ticket, Tracker, configured, graphql, linear_ticket};
 use crate::i18n::tr;
 
-/// How much of a list is read, as Orca does.
-const PROJECTS: usize = 50;
-const ISSUES: usize = 100;
+/// How many projects, views and issues are read and shown at once, as Orca does.
+pub const PAGE: usize = 36;
+/// How many issues of one list are read at most, as Orca does.
+pub const MOST: usize = 216;
+/// How many of the issues that have a workspace are read.
+const KEYS: usize = 100;
 
 const PROJECT_FIELDS: &str = "id name url description health priorityLabel targetDate status { name } \
-                              lead { displayName }";
+                              lead { displayName } teams(first: 10) { nodes { id } }";
+/// What the overview of a project shows besides.
+const DETAIL_FIELDS: &str = "content progress scope startDate teams(first: 10) { nodes { id name } } \
+                             members(first: 10) { nodes { displayName } } labels(first: 20) { nodes { name } } \
+                             projectMilestones(first: 20) { nodes { name } } \
+                             externalLinks(first: 20) { nodes { label url } } lastUpdate { body }";
 const ISSUE_FIELDS: &str = "identifier title url state { name }";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -31,6 +39,27 @@ pub struct Project {
     pub priority: String,
     pub lead: String,
     pub target: String,
+    /// The id of its first team; an issue made in it starts there.
+    pub team: String,
+}
+
+/// What the overview of a project shows.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Detail {
+    pub project: Project,
+    /// What is written about it at length.
+    pub content: String,
+    /// In percent.
+    pub progress: Option<u32>,
+    /// How many issues are in it, as Linear counts them.
+    pub scope: Option<u64>,
+    pub start: String,
+    pub teams: Vec<String>,
+    pub members: Vec<String>,
+    pub labels: Vec<String>,
+    pub milestones: Vec<String>,
+    pub resources: Vec<String>,
+    pub update: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +82,8 @@ pub enum Ask {
     /// The projects with these words; without any, the last changed.
     Projects(String),
     ProjectIssues(String),
+    /// What the overview of a project shows.
+    Project(String),
     Views,
     ViewIssues(String),
     ViewProjects(String),
@@ -65,6 +96,7 @@ pub enum Got {
     Tickets(Vec<Ticket>),
     Projects(Vec<Project>),
     Views(Vec<View>),
+    Project(Box<Detail>),
 }
 
 impl Default for Got {
@@ -93,91 +125,180 @@ fn nodes(value: &Value) -> Result<&Vec<Value>, String> {
         .ok_or_else(|| tr("Linear did not answer with a list").to_owned())
 }
 
+fn project(one: &Value) -> Project {
+    Project {
+        id: text(&one["id"]),
+        name: text(&one["name"]),
+        url: web(&one["url"]),
+        description: text(&one["description"]),
+        status: text(&one["status"]["name"]),
+        health: text(&one["health"]),
+        priority: text(&one["priorityLabel"]),
+        lead: text(&one["lead"]["displayName"]),
+        target: text(&one["targetDate"]),
+        team: text(&one["teams"]["nodes"][0]["id"]),
+    }
+}
+
 fn projects(value: &Value) -> Result<Vec<Project>, String> {
-    Ok(nodes(value)?
-        .iter()
-        .map(|one| Project {
-            id: text(&one["id"]),
-            name: text(&one["name"]),
-            url: web(&one["url"]),
-            description: text(&one["description"]),
-            status: text(&one["status"]["name"]),
-            health: text(&one["health"]),
-            priority: text(&one["priorityLabel"]),
-            lead: text(&one["lead"]["displayName"]),
-            target: text(&one["targetDate"]),
+    Ok(nodes(value)?.iter().map(project).collect())
+}
+
+/// The names in a list of an answer, without those that have none.
+fn names(value: &Value, field: &str) -> Vec<String> {
+    let nodes = value["nodes"].as_array().into_iter().flatten();
+    nodes
+        .map(|one| text(&one[field]))
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+fn detail(one: &Value) -> Detail {
+    // Linear says it as a part of 1.
+    let progress = one["progress"]
+        .as_f64()
+        .filter(|progress| progress.is_finite());
+    let progress = progress.map(|progress| {
+        let percent = if progress <= 1. {
+            progress * 100.
+        } else {
+            progress
+        };
+        // Between 0 and 100.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let percent = percent.round().clamp(0., 100.) as u32;
+        percent
+    });
+    let links = one["externalLinks"]["nodes"]
+        .as_array()
+        .into_iter()
+        .flatten();
+    let resources = links
+        .map(|link| {
+            let label = text(&link["label"]);
+            if label.is_empty() {
+                text(&link["url"])
+            } else {
+                label
+            }
         })
-        .collect())
+        .filter(|one| !one.is_empty())
+        .collect();
+    Detail {
+        project: project(one),
+        content: text(&one["content"]),
+        progress,
+        scope: one["scope"].as_f64().map(|scope| {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let scope = scope.max(0.).round() as u64;
+            scope
+        }),
+        start: text(&one["startDate"]),
+        teams: names(&one["teams"], "name"),
+        members: names(&one["members"], "displayName"),
+        labels: names(&one["labels"], "name"),
+        milestones: names(&one["projectMilestones"], "name"),
+        resources,
+        update: text(&one["lastUpdate"]["body"]),
+    }
+}
+
+/// Whether there is more of a list than was read.
+fn more(value: &Value) -> bool {
+    value["pageInfo"]["hasNextPage"] == true
 }
 
 fn tickets(value: &Value) -> Result<Vec<Ticket>, String> {
     Ok(nodes(value)?.iter().filter_map(linear_ticket).collect())
 }
 
-fn asked(service: &Service, what: &Ask) -> Result<Got, String> {
+fn views(service: &Service) -> Result<(Got, bool), String> {
+    let query = format!(
+        "query {{ customViews(first: {PAGE}, orderBy: updatedAt) {{ nodes \
+         {{ id name modelName shared updatedAt owner {{ displayName }} }} \
+         pageInfo {{ hasNextPage }} }} }}"
+    );
+    let answer = graphql(service, &query, &json!({}))?;
+    let found = &answer["customViews"];
+    let views = Got::Views(
+        nodes(found)?
+            .iter()
+            // Views of other things, as of initiatives, are not offered.
+            .filter(|one| matches!(one["modelName"].as_str(), Some("Issue" | "Project")))
+            .map(|one| View {
+                id: text(&one["id"]),
+                name: text(&one["name"]),
+                of_projects: one["modelName"] == "Project",
+                shared: one["shared"] == true,
+                owner: text(&one["owner"]["displayName"]),
+                updated: text(&one["updatedAt"]).chars().take(10).collect(),
+            })
+            .collect(),
+    );
+    Ok((views, more(found)))
+}
+
+fn asked(service: &Service, what: &Ask, limit: usize) -> Result<(Got, bool), String> {
     let with_id = |id: &str| json!({ "id": id });
     match what {
-        Ask::Preset(_) => Ok(Got::default()),
+        Ask::Preset(preset) => trackers::linear_page(service, *preset, limit)
+            .map(|(tickets, more)| (Got::Tickets(tickets), more)),
+        Ask::Project(id) => {
+            let query = format!(
+                "query($id: String!) {{ project(id: $id) {{ {PROJECT_FIELDS} {DETAIL_FIELDS} }} }}"
+            );
+            let answer = graphql(service, &query, &with_id(id))?;
+            let found = &answer["project"];
+            if !found.is_object() {
+                return Err(tr("Linear did not answer with a project").to_owned());
+            }
+            Ok((Got::Project(Box::new(detail(found))), false))
+        }
         Ask::Projects(term) if term.trim().is_empty() => {
             let query = format!(
-                "query {{ projects(first: {PROJECTS}, orderBy: updatedAt) {{ nodes {{ {PROJECT_FIELDS} }} }} }}"
+                "query {{ projects(first: {PAGE}, orderBy: updatedAt) \
+                 {{ nodes {{ {PROJECT_FIELDS} }} pageInfo {{ hasNextPage }} }} }}"
             );
             let answer = graphql(service, &query, &json!({}))?;
-            projects(&answer["projects"]).map(Got::Projects)
+            let found = &answer["projects"];
+            projects(found).map(|list| (Got::Projects(list), more(found)))
         }
         Ask::Projects(term) => {
             let query = format!(
-                "query($term: String!) {{ searchProjects(term: $term, first: {PROJECTS}) \
-                 {{ nodes {{ {PROJECT_FIELDS} }} }} }}"
+                "query($term: String!) {{ searchProjects(term: $term, first: {PAGE}) \
+                 {{ nodes {{ {PROJECT_FIELDS} }} pageInfo {{ hasNextPage }} }} }}"
             );
             let answer = graphql(service, &query, &json!({ "term": term.trim() }))?;
-            projects(&answer["searchProjects"]).map(Got::Projects)
+            let found = &answer["searchProjects"];
+            projects(found).map(|list| (Got::Projects(list), more(found)))
         }
         Ask::ProjectIssues(id) => {
             let query = format!(
-                "query($id: String!) {{ project(id: $id) {{ issues(first: {ISSUES}, orderBy: updatedAt) \
-                 {{ nodes {{ {ISSUE_FIELDS} }} }} }} }}"
+                "query($id: String!) {{ project(id: $id) {{ issues(first: {limit}, orderBy: updatedAt) \
+                 {{ nodes {{ {ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
             );
             let answer = graphql(service, &query, &with_id(id))?;
-            tickets(&answer["project"]["issues"]).map(Got::Tickets)
+            let found = &answer["project"]["issues"];
+            tickets(found).map(|list| (Got::Tickets(list), more(found)))
         }
-        Ask::Views => {
-            let query = format!(
-                "query {{ customViews(first: {PROJECTS}, orderBy: updatedAt) {{ nodes \
-                 {{ id name modelName shared updatedAt owner {{ displayName }} }} }} }}"
-            );
-            let answer = graphql(service, &query, &json!({}))?;
-            Ok(Got::Views(
-                nodes(&answer["customViews"])?
-                    .iter()
-                    // Views of other things, as of initiatives, are not offered.
-                    .filter(|one| matches!(one["modelName"].as_str(), Some("Issue" | "Project")))
-                    .map(|one| View {
-                        id: text(&one["id"]),
-                        name: text(&one["name"]),
-                        of_projects: one["modelName"] == "Project",
-                        shared: one["shared"] == true,
-                        owner: text(&one["owner"]["displayName"]),
-                        updated: text(&one["updatedAt"]).chars().take(10).collect(),
-                    })
-                    .collect(),
-            ))
-        }
+        Ask::Views => views(service),
         Ask::ViewIssues(id) => {
             let query = format!(
-                "query($id: String!) {{ customView(id: $id) {{ issues(first: {ISSUES}, orderBy: updatedAt) \
-                 {{ nodes {{ {ISSUE_FIELDS} }} }} }} }}"
+                "query($id: String!) {{ customView(id: $id) {{ issues(first: {limit}, orderBy: updatedAt) \
+                 {{ nodes {{ {ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
             );
             let answer = graphql(service, &query, &with_id(id))?;
-            tickets(&answer["customView"]["issues"]).map(Got::Tickets)
+            let found = &answer["customView"]["issues"];
+            tickets(found).map(|list| (Got::Tickets(list), more(found)))
         }
         Ask::ViewProjects(id) => {
             let query = format!(
-                "query($id: String!) {{ customView(id: $id) {{ projects(first: {PROJECTS}, orderBy: updatedAt) \
-                 {{ nodes {{ {PROJECT_FIELDS} }} }} }} }}"
+                "query($id: String!) {{ customView(id: $id) {{ projects(first: {PAGE}, orderBy: updatedAt) \
+                 {{ nodes {{ {PROJECT_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
             );
             let answer = graphql(service, &query, &with_id(id))?;
-            projects(&answer["customView"]["projects"]).map(Got::Projects)
+            let found = &answer["customView"]["projects"];
+            projects(found).map(|list| (Got::Projects(list), more(found)))
         }
         Ask::Keys(keys) => {
             // `EN-12` is the issue with the number 12 of the team with the key `EN`.
@@ -190,31 +311,45 @@ fn asked(service: &Service, what: &Ask) -> Result<Got, String> {
                 })
                 .collect();
             if wanted.is_empty() {
-                return Ok(Got::default());
+                return Ok((Got::default(), false));
             }
             let query = format!(
-                "query($filter: IssueFilter) {{ issues(first: {ISSUES}, filter: $filter) \
+                "query($filter: IssueFilter) {{ issues(first: {KEYS}, filter: $filter) \
                  {{ nodes {{ {ISSUE_FIELDS} }} }} }}"
             );
             let filter = json!({ "filter": { "or": wanted } });
             let answer = graphql(service, &query, &filter)?;
-            tickets(&answer["issues"]).map(Got::Tickets)
+            tickets(&answer["issues"]).map(|list| (Got::Tickets(list), false))
         }
     }
 }
 
-/// What Linear answers, and what went wrong; nothing when it is not set up.
-pub fn ask(env: Env, what: &Ask) -> (Got, Vec<String>) {
+/// What Linear answered.
+#[derive(Debug, Default)]
+pub struct Answer {
+    pub got: Got,
+    pub errors: Vec<String>,
+    /// There is more of the list than was read.
+    pub more: bool,
+}
+
+/// What Linear answers, with at most `limit` issues; nothing when it is not set up.
+pub fn ask(env: Env, what: &Ask, limit: usize) -> Answer {
     if env("ORCXIDE_LINEAR_API_KEY").is_none() {
-        return (Got::default(), Vec::new());
+        return Answer::default();
     }
-    if let Ask::Preset(preset) = what {
-        let (tickets, errors) = list(env, *preset);
-        return (Got::Tickets(tickets), errors);
-    }
-    match configured(Tracker::Linear, env).and_then(|service| asked(&service, what)) {
-        Ok(got) => (got, Vec::new()),
-        Err(error) => (Got::default(), vec![error]),
+    let answered = configured(Tracker::Linear, env)
+        .and_then(|service| asked(&service, what, limit.clamp(1, MOST)));
+    match answered {
+        Ok((got, more)) => Answer {
+            got,
+            errors: Vec::new(),
+            more,
+        },
+        Err(error) => Answer {
+            errors: vec![error],
+            ..Answer::default()
+        },
     }
 }
 
