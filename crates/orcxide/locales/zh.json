@@ -5950,5 +5950,9 @@
   "Short summary": "简短摘要",
   "What's going on?": "这是怎么回事？",
   "Comma-separated values": "逗号分隔值",
-  "Enter {}": "输入 {}"
+  "Enter {}": "输入 {}",
+  "Key": "标识",
+  "Parent": "父级",
+  "Sprint": "冲刺",
+  "Points": "点数"
 }

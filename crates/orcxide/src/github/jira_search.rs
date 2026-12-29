@@ -43,6 +43,8 @@ pub struct Query {
     pub projects: Vec<String>,
     /// Only the issues with these keys: those that have a workspace.
     pub only: Option<Vec<String>>,
+    /// The sprint and the story points are wanted, which each site keeps in fields of its own.
+    pub agile: bool,
 }
 
 /// Why the search shows the issues that have the words in place of the answer to the JQL.
@@ -332,24 +334,106 @@ fn by_input(query: &str, projects: &[String], search: &Search) -> Result<Found, 
 
 /// The issues of Jira that `query` lists.
 ///
+/// The fields of a site for the sprint and the story points, as Orca's `jira-agile-fields.ts` picks them.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct AgileFields {
+    sprint: Option<String>,
+    points: Vec<String>,
+}
+
+impl AgileFields {
+    fn of(fields: &Value) -> Self {
+        let mut found = Self::default();
+        for field in fields.as_array().into_iter().flatten() {
+            let Some(id) = field["id"].as_str() else {
+                continue;
+            };
+            let kind = field["schema"]["custom"].as_str().unwrap_or_default();
+            if found.sprint.is_none() && kind == "com.pyxis.greenhopper.jira:gh-sprint" {
+                found.sprint = Some(id.to_owned());
+            }
+            let number = "com.atlassian.jira.plugin.system.customfieldtypes:float";
+            let named = || {
+                let name = field["name"].as_str().unwrap_or_default();
+                name.to_lowercase().contains("story point")
+            };
+            if kind == "com.pyxis.greenhopper.jira:jsw-story-points" || (kind == number && named())
+            {
+                found.points.push(id.to_owned());
+            }
+        }
+        found
+    }
+
+    /// The sprint that is running, and else the last of them.
+    fn sprint_of(&self, fields: &Value) -> String {
+        let Some(value) = self.sprint.as_ref().map(|id| &fields[id.as_str()]) else {
+            return String::new();
+        };
+        let sprints: Vec<&Value> = match value {
+            Value::Array(all) => all.iter().collect(),
+            Value::Null => Vec::new(),
+            one => vec![one],
+        };
+        let running = |one: &&&Value| {
+            let state = one["state"].as_str().unwrap_or_default();
+            state.eq_ignore_ascii_case("active")
+        };
+        let chosen = sprints.iter().find(running).or_else(|| sprints.last());
+        chosen
+            .and_then(|one| one["name"].as_str())
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    fn points_of(&self, fields: &Value) -> String {
+        self.points
+            .iter()
+            .find_map(|id| fields[id.as_str()].as_f64())
+            .map_or_default(|points| points.to_string())
+    }
+}
+
 /// # Errors
 ///
 /// What is missing to ask Jira, or what it answered.
 pub fn list(env: Env, query: &Query) -> Result<Found, String> {
     let service = configured(Tracker::Jira, env)?;
+    // Without the list of fields the two columns stay empty, and the rest is listed.
+    let agile = if query.agile {
+        ask(
+            &service,
+            "GET",
+            &format!("{}/rest/api/3/field", service.base),
+            None,
+        )
+        .map_or_default(|fields| AgileFields::of(&fields))
+    } else {
+        AgileFields::default()
+    };
     let asked = |jql: &str| -> Result<Vec<Ticket>, String> {
-        let url = format!(
-            "{}/rest/api/3/search/jql?jql={}&fields=summary,status&maxResults={LIMIT}",
+        let mut url = format!(
+            "{}/rest/api/3/search/jql?jql={}&fields=summary,status,priority,assignee,parent,updated,\
+             timeoriginalestimate,timeestimate",
             service.base,
             encoded(jql)
         );
+        for field in agile.sprint.iter().chain(&agile.points) {
+            let _ = write!(url, ",{}", encoded(field));
+        }
+        let _ = write!(url, "&maxResults={LIMIT}");
         let answer = ask(&service, "GET", &url, None)?;
         let issues = answer["issues"]
             .as_array()
             .ok_or_else(|| tr("the answer has no list of issues"))?;
         Ok(issues
             .iter()
-            .filter_map(|issue| jira_ticket(&service, issue))
+            .filter_map(|issue| {
+                let mut ticket = jira_ticket(&service, issue)?;
+                ticket.cells.sprint = agile.sprint_of(&issue["fields"]);
+                ticket.cells.points = agile.points_of(&issue["fields"]);
+                Some(ticket)
+            })
             .collect())
     };
     let project = query.project.as_ref();
@@ -681,9 +765,7 @@ pub fn transitions(env: Env, key: &str) -> Result<Vec<Transition>, String> {
                 }
                 let mut field = field.clone();
                 field["key"] = Value::from(field_key.clone());
-                // A person cannot be picked here.
-                let person = field["schema"]["type"] == "user";
-                match extra(&field, &[]).filter(|_| !person) {
+                match extra(&field, &[]) {
                     Some(extra) => required.push(extra),
                     None => unsupported.push(text(&field["name"])),
                 }

@@ -5950,5 +5950,9 @@
   "Short summary": "간략한 요약",
   "What's going on?": "무슨 일이 있나요?",
   "Comma-separated values": "쉼표로 구분된 값",
-  "Enter {}": "{}을(를) 입력하세요"
+  "Enter {}": "{}을(를) 입력하세요",
+  "Key": "키",
+  "Parent": "상위",
+  "Sprint": "스프린트",
+  "Points": "포인트"
 }

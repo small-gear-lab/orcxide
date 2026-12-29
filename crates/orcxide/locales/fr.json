@@ -6049,5 +6049,9 @@
   "Short summary": "Résumé court",
   "What's going on?": "Que se passe-t-il ?",
   "Comma-separated values": "Valeurs séparées par des virgules",
-  "Enter {}": "Saisissez {}"
+  "Enter {}": "Saisissez {}",
+  "Key": "Clé",
+  "Parent": "Parent",
+  "Sprint": "Sprint",
+  "Points": "Points"
 }

@@ -5950,5 +5950,9 @@
   "Short summary": "簡短摘要",
   "What's going on?": "這是怎麼回事？",
   "Comma-separated values": "逗號分隔值",
-  "Enter {}": "輸入 {}"
+  "Enter {}": "輸入 {}",
+  "Key": "議題代碼",
+  "Parent": "上層",
+  "Sprint": "衝刺",
+  "Points": "點數"
 }

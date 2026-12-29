@@ -28,6 +28,7 @@ fn a_prompt_is_made_from_a_template_and_copied(cx: &mut TestAppContext) {
             url: format!("{url}/browse/AB-1"),
             category: String::new(),
             status: String::new(),
+            cells: crate::github::trackers::Cells::default(),
         };
         this.prompt_from_template(&ticket, window, cx);
     });

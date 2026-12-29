@@ -5949,5 +5949,9 @@
   "Short summary": "短い要約",
   "What's going on?": "状況や詳細を入力してください…",
   "Comma-separated values": "カンマ区切りの値",
-  "Enter {}": "{} を入力"
+  "Enter {}": "{} を入力",
+  "Key": "キー",
+  "Parent": "親",
+  "Sprint": "スプリント",
+  "Points": "ポイント"
 }

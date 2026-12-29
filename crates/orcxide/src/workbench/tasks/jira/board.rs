@@ -15,6 +15,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::collections::BTreeMap;
 
 use crate::github::jira_search::{self, Column, Section, Transition};
 use crate::github::new_ticket::Extra;
@@ -22,6 +23,7 @@ use crate::github::trackers::{Ticket, Tracker};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
+use crate::workbench::finder::Sought;
 
 /// The width of a column.
 const LANE: f32 = 280.0;
@@ -73,6 +75,8 @@ pub(in crate::workbench) struct Move {
     pub(in crate::workbench) offered: Option<Vec<Transition>>,
     /// The one that was chosen, with a field for each thing it asks for.
     chosen: Option<(Transition, Fields)>,
+    /// The names of those who were chosen for fields of one person, by the key of the field.
+    people: BTreeMap<String, String>,
     pub(in crate::workbench) error: Option<SharedString>,
     sending: bool,
 }
@@ -208,6 +212,7 @@ impl Workbench {
             column: section.name.clone(),
             offered: None,
             chosen: None,
+            people: BTreeMap::new(),
             error: None,
             sending: false,
         });
@@ -391,12 +396,13 @@ impl Workbench {
             }
             (Some((_, inputs)), _) if !inputs.is_empty() => {
                 content = content
-                    .children(inputs.iter().map(|(field, input)| {
-                        div()
-                            .flex()
-                            .flex_col()
-                            .child(field.name.clone())
-                            .child(Input::new(input))
+                    .children(inputs.iter().enumerate().map(|(number, (field, input))| {
+                        let room = div().flex().flex_col().child(field.name.clone());
+                        if field.takes_person() {
+                            room.child(self.mover(moving, number, field, input, cx))
+                        } else {
+                            room.child(Input::new(input))
+                        }
                     }))
                     .child(
                         button("jira-move-send", tr("Move"), true, cx)
@@ -427,6 +433,69 @@ impl Workbench {
                 ),
         );
         Some((title, content.into_any_element()))
+    }
+
+    /// The button that searches for who fills a field of one person, with the list while it is open.
+    fn mover(
+        &self,
+        moving: &Move,
+        number: usize,
+        field: &Extra,
+        input: &Entity<InputState>,
+        cx: &Context<Self>,
+    ) -> Div {
+        let sought = Sought::Mover {
+            key: moving.key.clone(),
+            field: field.key.clone(),
+        };
+        let shown = (moving.people.get(&field.key).cloned())
+            .unwrap_or_else(|| trf("Select {}", &[&field.name]));
+        let list = (self.review.finder.as_ref()).filter(|finder| finder.sought == sought);
+        let list = list.map(|finder| {
+            let (input, key) = (input.clone(), field.key.clone());
+            Self::finder_view(
+                finder,
+                Vec::new(),
+                move |this, chosen, window, cx| {
+                    let id = chosen.id.clone();
+                    input.update(cx, |input, cx| input.set_value(id, window, cx));
+                    if let Some(moving) = &mut this.review.jira.moving {
+                        moving.people.insert(key.clone(), chosen.name.clone());
+                    }
+                },
+                cx,
+            )
+        });
+        let open = button(("jira-mover", number), shown, false, cx)
+            .debug_selector(move || format!("jira-mover-{number}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.toggle_finder(sought.clone(), window, cx);
+            }));
+        div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(open)
+            .children(list.map(Styled::w_full))
+    }
+
+    /// Move the column `key` one place to the side.
+    fn step_jira_column(&mut self, key: &str, right: bool, cx: &mut Context<Self>) {
+        let keys: Vec<String> = (self.jira_sections().into_iter())
+            .map(|section| section.key)
+            .collect();
+        let at = keys.iter().position(|one| one == key);
+        let beside = at.and_then(|at| {
+            let beside = if right {
+                at.checked_add(1)
+            } else {
+                at.checked_sub(1)
+            };
+            keys.get(beside?)
+        });
+        if let Some(beside) = beside {
+            self.move_jira_column(key, beside, cx);
+        }
     }
 
     fn jira_card(ticket: &Ticket, column: &str, cx: &Context<Self>) -> Stateful<Div> {
@@ -495,13 +564,15 @@ impl Workbench {
                 name: section.name.clone(),
             };
             let (dropped, lane) = (section.key.clone(), section.key.clone());
+            let stepped = section.key.clone();
             let empty = section.tickets.is_empty().then(|| {
                 div()
                     .text_color(cx.theme().muted_foreground)
                     .child(tr("No issues"))
             });
             div()
-                .id(("jira-lane", number))
+                // By its column, as is its title, so that the focus goes along when it is moved.
+                .id(SharedString::from(format!("jira-lane-{}", section.key)))
                 .debug_selector(move || format!("jira-lane-{number}"))
                 .w(px(LANE))
                 .flex_none()
@@ -524,7 +595,23 @@ impl Workbench {
                 }))
                 .child(
                     div()
-                        .id(("jira-lane-title", number))
+                        .id(SharedString::from(format!(
+                            "jira-lane-title-{}",
+                            section.key
+                        )))
+                        .debug_selector(move || format!("jira-lane-title-{number}"))
+                        .focusable()
+                        .tab_index(0)
+                        .focus_visible(|title| title.bg(cx.theme().accent))
+                        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                            let right = match event.keystroke.key.as_str() {
+                                "left" => false,
+                                "right" => true,
+                                _ => return,
+                            };
+                            cx.stop_propagation();
+                            this.step_jira_column(&stepped, right, cx);
+                        }))
                         .flex()
                         .justify_between()
                         .font_weight(FontWeight::SEMIBOLD)

@@ -48,6 +48,42 @@ pub struct Ticket {
     pub category: String,
     /// The id of the state in Jira, which the columns of a board are of.
     pub status: String,
+    /// What the other columns of the list of Jira show.
+    pub cells: Cells,
+}
+
+/// What a row of the list of Jira shows besides; empty where Jira has nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Cells {
+    pub priority: String,
+    pub assignee: String,
+    /// The title of the parent.
+    pub parent: String,
+    pub sprint: String,
+    pub points: String,
+    /// The estimates, in seconds.
+    pub original: Option<u64>,
+    pub remaining: Option<u64>,
+    /// When it was last changed, as Jira writes it.
+    pub updated: String,
+}
+
+fn cells(fields: &Value) -> Cells {
+    let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    Cells {
+        priority: said(&fields["priority"]["name"]),
+        assignee: said(&fields["assignee"]["displayName"]),
+        parent: fields["parent"]["fields"]["summary"]
+            .as_str()
+            .or_else(|| fields["parent"]["key"].as_str())
+            .unwrap_or_default()
+            .to_owned(),
+        sprint: String::new(),
+        points: String::new(),
+        original: fields["timeoriginalestimate"].as_u64(),
+        remaining: fields["timeestimate"].as_u64(),
+        updated: said(&fields["updated"]),
+    }
 }
 
 impl Ticket {
@@ -413,6 +449,7 @@ pub(super) fn jira_ticket(service: &Service, issue: &Value) -> Option<Ticket> {
             .unwrap_or_default()
             .to_owned(),
         status: status["id"].as_str().unwrap_or_default().to_owned(),
+        cells: cells(&issue["fields"]),
     })
 }
 
@@ -432,6 +469,7 @@ pub(super) fn linear_ticket(issue: &Value) -> Option<Ticket> {
             .to_owned(),
         category: String::new(),
         status: String::new(),
+        cells: Cells::default(),
     })
 }
 

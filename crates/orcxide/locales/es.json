@@ -6056,5 +6056,9 @@
   "Short summary": "Breve resumen",
   "What's going on?": "¿Qué está sucediendo?",
   "Comma-separated values": "Valores separados por comas",
-  "Enter {}": "Ingresa {}"
+  "Enter {}": "Ingresa {}",
+  "Key": "Clave",
+  "Parent": "Padre",
+  "Sprint": "Sprint",
+  "Points": "Puntos"
 }

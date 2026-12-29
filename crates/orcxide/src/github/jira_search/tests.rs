@@ -11,6 +11,7 @@ fn found(key: &str) -> Ticket {
         state: "To Do".to_owned(),
         category: "new".to_owned(),
         status: "1".to_owned(),
+        cells: crate::github::trackers::Cells::default(),
     }
 }
 

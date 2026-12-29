@@ -563,7 +563,13 @@ impl Workbench {
         self.change(change, window, cx, |_, _, _, _| {});
     }
 
-    fn ticket_row(&self, index: usize, ticket: &Ticket, cx: &Context<Self>) -> Div {
+    fn ticket_row(
+        &self,
+        index: usize,
+        ticket: &Ticket,
+        columns: &[jira::ListColumn],
+        cx: &Context<Self>,
+    ) -> Div {
         let button = |id: (&'static str, usize), label: SharedString| {
             div().id(id).px_2().cursor_pointer().child(label)
         };
@@ -581,7 +587,8 @@ impl Workbench {
                     .truncate()
                     .child(ticket.title.clone()),
             )
-            .child(ticket.state.clone())
+            .children((tracker != Tracker::Jira).then(|| ticket.state.clone()))
+            .children(jira::cells(columns, ticket))
             .children((tracker == Tracker::Jira).then(|| Self::jira_copy_menu(index, ticket, cx)))
             .child(
                 button(("ticket-show", index), tr("Show").into()).on_click(cx.listener(
@@ -869,8 +876,18 @@ impl Workbench {
         let items = self.tasks.items.iter().enumerate();
         // Those of Jira may stand in the columns of a board.
         let board = self.review.jira.kept.board && self.jira_listed();
-        let tickets = self.tasks.tickets.iter().enumerate();
-        let tickets = tickets.filter(|(_, ticket)| !(board && ticket.tracker == Tracker::Jira));
+        let (mut jira, tickets): (Vec<_>, Vec<_>) = (self.tasks.tickets.iter().enumerate())
+            .partition(|(_, ticket)| ticket.tracker == Tracker::Jira);
+        if board {
+            jira.clear();
+        }
+        let (by, up) = self.jira_order();
+        jira.sort_by(|(_, a), (_, b)| {
+            let order = jira::compare(by, a, b);
+            if up { order } else { order.reverse() }
+        });
+        let heading = (!jira.is_empty()).then(|| self.jira_heading(cx));
+        let columns = self.jira_columns_shown();
         items
             .map(|(index, item)| self.task_row(index, item, cx))
             .chain(
@@ -879,7 +896,16 @@ impl Workbench {
                     .clone()
                     .map(|said| div().child(said)),
             )
-            .chain(tickets.map(|(index, ticket)| self.ticket_row(index, ticket, cx)))
+            .chain(
+                tickets
+                    .into_iter()
+                    .map(|(index, ticket)| self.ticket_row(index, ticket, &[], cx)),
+            )
+            .chain(heading)
+            .chain(
+                jira.into_iter()
+                    .map(|(index, ticket)| self.ticket_row(index, ticket, &columns, cx)),
+            )
             .chain(board.then(|| self.jira_board(cx)))
             .collect()
     }

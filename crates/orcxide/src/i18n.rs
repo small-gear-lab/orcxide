@@ -495,6 +495,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What a field of Jira for the story points is called.
+        "story point",
         // A heading of what an agent is told, and the fonts that are looked for.
         "### ",
         "Noto Sans",

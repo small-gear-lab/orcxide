@@ -6052,5 +6052,9 @@
   "Short summary": "Resumo curto",
   "What's going on?": "O que está acontecendo?",
   "Comma-separated values": "Valores separados por vírgula",
-  "Enter {}": "Digite {}"
+  "Enter {}": "Digite {}",
+  "Key": "Chave",
+  "Parent": "Item pai",
+  "Sprint": "Sprint",
+  "Points": "Pontos"
 }

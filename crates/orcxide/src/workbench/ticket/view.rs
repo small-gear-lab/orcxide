@@ -460,6 +460,7 @@ impl Workbench {
             state: detail.state.clone(),
             category: String::new(),
             status: String::new(),
+            cells: crate::github::trackers::Cells::default(),
         }
     }
 

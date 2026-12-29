@@ -6049,5 +6049,9 @@
   "Short summary": "Kurze Zusammenfassung",
   "What's going on?": "Was ist los?",
   "Comma-separated values": "Durch Kommas getrennte Werte",
-  "Enter {}": "{} eingeben"
+  "Enter {}": "{} eingeben",
+  "Key": "Schlüssel",
+  "Parent": "Übergeordnetes Issue",
+  "Sprint": "Sprint",
+  "Points": "Punkte"
 }

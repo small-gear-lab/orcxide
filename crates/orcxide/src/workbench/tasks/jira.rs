@@ -10,6 +10,7 @@
 //! saved filters, the favourites and the issues that have a workspace.
 
 mod board;
+mod columns;
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -31,6 +32,7 @@ use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::confirm::{Choice, Confirmation, Line};
 use crate::workbench::dialog::button;
+pub(in crate::workbench) use columns::{ListColumn, cells, compare};
 
 /// What is kept of the narrowing over a restart.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,6 +50,8 @@ pub(in crate::workbench) struct Kept {
     pub(in crate::workbench) board: bool,
     /// The order the user gave the columns of a project, by its key.
     pub(in crate::workbench) columns: BTreeMap<String, Vec<String>>,
+    /// The columns of the list that were chosen, by what Orca calls them; none as long as nothing was.
+    pub(in crate::workbench) shown: Option<Vec<String>>,
 }
 
 /// The favourites and whether some were left out, or what went wrong.
@@ -87,6 +91,8 @@ pub(in crate::workbench) struct Jira {
     /// The columns of the board of a project, by its key.
     pub(in crate::workbench) columns: Option<(String, Vec<Column>)>,
     pub(in crate::workbench) moving: Option<board::Move>,
+    /// What the list was chosen to be sorted by, and whether upwards.
+    order: Option<(columns::ListColumn, bool)>,
     /// Tells the last question about the issues from those before.
     asked: u64,
 }
@@ -157,6 +163,10 @@ impl Workbench {
                 .map(|(_, key, _)| key.clone())
                 .collect(),
             only,
+            agile: self
+                .jira_columns_shown()
+                .into_iter()
+                .any(columns::ListColumn::is_agile),
         }
     }
 

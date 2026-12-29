@@ -5976,5 +5976,9 @@
   "Short summary": "Kısa özet",
   "What's going on?": "Neler oluyor?",
   "Comma-separated values": "Virgülle ayrılmış değerler",
-  "Enter {}": "{} girin"
+  "Enter {}": "{} girin",
+  "Key": "Anahtar",
+  "Parent": "Üst öğe",
+  "Sprint": "Sprint",
+  "Points": "Puanlar"
 }
