@@ -32,7 +32,7 @@ fancy-regex = "0.16"
 # Renaming that does not overwrite, and stopping a clone with what it started; `unsafe` is not allowed here.
 rustix = { version = "1.1", features = ["fs", "process"] }
 # The lines two texts differ in; the window has it for its diffs already.
-similar = "2.7"
+similar = "3.3"
 # Text in other encodings than UTF-8, and the guess of which (the detector of Firefox).
 encoding_rs = "0.8"
 chardetng = "1.0"
