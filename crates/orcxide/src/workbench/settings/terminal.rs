@@ -339,7 +339,7 @@ impl Workbench {
         }
     }
 
-    fn input_of(&self, key: &str) -> Option<&Entity<InputState>> {
+    pub(in crate::workbench) fn input_of(&self, key: &str) -> Option<&Entity<InputState>> {
         let field = self.settings.numbers.iter().find(|f| f.key == key)?;
         Some(&field.input)
     }

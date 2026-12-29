@@ -5,10 +5,13 @@
 //! `src/renderer/src/components/status-bar/`, `composition/status-bar-usage-sections.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod keys;
+mod keys_view;
+mod others;
 mod reset;
 pub(super) mod view;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -19,20 +22,50 @@ use orcxide_core::rate_limits::{
 };
 use orcxide_core::{Limit, find_command};
 
+pub use others::Others;
+
 use super::Workbench;
-use crate::config::UsageConfig;
+use crate::config::{UsageAccounts, UsageConfig};
+
+/// How long what was found of the other providers is believed, in seconds.
+const LOOK_EVERY: u64 = 60;
 
 /// Who the figures are about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Provider {
     Claude,
     Codex,
+    Gemini,
+    Antigravity,
+    OpenCodeGo,
     Kimi,
+    MiniMax,
     Grok,
+    Cursor,
+    Copilot,
+    ZCode,
+    Muse,
+    DeepSeek,
+    MistralVibe,
 }
 
 impl Provider {
-    pub(super) const ALL: [Self; 4] = [Self::Claude, Self::Codex, Self::Kimi, Self::Grok];
+    pub(super) const ALL: [Self; 14] = [
+        Self::Claude,
+        Self::Codex,
+        Self::Gemini,
+        Self::Antigravity,
+        Self::OpenCodeGo,
+        Self::Kimi,
+        Self::MiniMax,
+        Self::Grok,
+        Self::Cursor,
+        Self::Copilot,
+        Self::ZCode,
+        Self::Muse,
+        Self::DeepSeek,
+        Self::MistralVibe,
+    ];
 
     pub(super) const fn id(self) -> &'static str {
         match self {
@@ -40,6 +73,16 @@ impl Provider {
             Self::Codex => "codex",
             Self::Kimi => "kimi",
             Self::Grok => "grok",
+            Self::Gemini => "gemini",
+            Self::Antigravity => "antigravity",
+            Self::OpenCodeGo => "opencode-go",
+            Self::MiniMax => "minimax",
+            Self::Cursor => "cursor",
+            Self::Copilot => "copilot",
+            Self::ZCode => "zcode",
+            Self::Muse => "muse",
+            Self::DeepSeek => "deepseek",
+            Self::MistralVibe => "mistral-vibe",
         }
     }
 
@@ -49,6 +92,16 @@ impl Provider {
             Self::Codex => "Codex",
             Self::Kimi => "Kimi",
             Self::Grok => "Grok",
+            Self::Gemini => "Gemini",
+            Self::Antigravity => "Antigravity",
+            Self::OpenCodeGo => "OpenCode Go",
+            Self::MiniMax => "MiniMax",
+            Self::Cursor => "Cursor",
+            Self::Copilot => "Copilot",
+            Self::ZCode => "ZCode",
+            Self::Muse => "Muse",
+            Self::DeepSeek => "DeepSeek",
+            Self::MistralVibe => "Mistral Vibe",
         }
     }
 
@@ -59,6 +112,16 @@ impl Provider {
             Self::Codex => "usage.codex",
             Self::Kimi => "usage.others.kimi",
             Self::Grok => "usage.others.grok",
+            Self::Gemini => "usage.others.gemini",
+            Self::Antigravity => "usage.others.antigravity",
+            Self::OpenCodeGo => "usage.others.opencode_go",
+            Self::MiniMax => "usage.others.minimax",
+            Self::Cursor => "usage.others.cursor",
+            Self::Copilot => "usage.others.copilot",
+            Self::ZCode => "usage.others.zcode",
+            Self::Muse => "usage.others.muse",
+            Self::DeepSeek => "usage.others.deepseek",
+            Self::MistralVibe => "usage.others.mistral_vibe",
         }
     }
 
@@ -69,6 +132,16 @@ impl Provider {
             Self::Codex => usage.codex,
             Self::Kimi => usage.others.kimi,
             Self::Grok => usage.others.grok,
+            Self::Gemini => usage.others.gemini,
+            Self::Antigravity => usage.others.antigravity,
+            Self::OpenCodeGo => usage.others.opencode_go,
+            Self::MiniMax => usage.others.minimax,
+            Self::Cursor => usage.others.cursor,
+            Self::Copilot => usage.others.copilot,
+            Self::ZCode => usage.others.zcode,
+            Self::Muse => usage.others.muse,
+            Self::DeepSeek => usage.others.deepseek,
+            Self::MistralVibe => usage.others.mistral_vibe,
         }
     }
 }
@@ -85,6 +158,8 @@ pub struct Source {
     pub kimi: Option<PathBuf>,
     /// The folder of Grok, when it is installed.
     pub grok: Option<PathBuf>,
+    /// What the other providers are asked with.
+    pub others: Others,
 }
 
 impl Source {
@@ -103,6 +178,12 @@ impl Source {
             codex: vec!["codex".to_owned()],
             claude_installed: find_command("claude", path).is_some(),
             codex_installed: find_command("codex", path).is_some(),
+            others: Others {
+                home: std::env::var_os("HOME").map(PathBuf::from),
+                path: path.clone(),
+                gh: vec!["gh".to_owned()],
+                secret_tool: vec!["secret-tool".to_owned()],
+            },
         }
     }
 }
@@ -114,6 +195,8 @@ impl Source {
             Provider::Codex => self.codex_installed,
             Provider::Kimi => self.kimi.is_some(),
             Provider::Grok => self.grok.is_some(),
+            // These are looked for by `others`.
+            _ => false,
         }
     }
 }
@@ -179,6 +262,18 @@ pub(super) struct Rates {
     pub(super) of_chat: Option<ChatAccount>,
     source: Option<Source>,
     pub(super) shown: UsageConfig,
+    /// How the settings have the other providers asked.
+    keys: UsageAccounts,
+    /// Their keys and cookies, as the keyring gave them; where their names are kept; which are kept; why one could
+    /// not be read or written; and how many readings were begun.
+    secrets: keys::Secrets,
+    keys_file: Option<PathBuf>,
+    kept_keys: BTreeSet<keys::Secret>,
+    key_problems: BTreeMap<keys::Secret, String>,
+    keys_reads: u64,
+    /// The other providers that have something to be asked with, and when that was looked for.
+    found: BTreeSet<Provider>,
+    looked: u64,
     accounts: BTreeMap<Key, Account>,
     resets: BTreeMap<Key, reset::Attempt>,
     /// The provider whose details are open.
@@ -191,16 +286,35 @@ impl Rates {
     }
 
     pub(super) fn installed(&self, provider: Provider) -> bool {
-        self.source.as_ref().is_some_and(|s| s.installed(provider))
+        self.found.contains(&provider)
+            || self.source.as_ref().is_some_and(|s| s.installed(provider))
+    }
+
+    fn look(&mut self) {
+        if let Some(source) = &self.source {
+            self.found = others::found(&source.others, &self.keys, &self.secrets);
+            self.looked = now();
+        }
+    }
+
+    /// What was answered under other keys or settings says nothing now.
+    fn forget_answers(&mut self) {
+        self.accounts.retain(|key, _| {
+            matches!(
+                key.0,
+                Provider::Claude | Provider::Codex | Provider::Kimi | Provider::Grok
+            )
+        });
+        self.look();
     }
 
     /// Whether the provider has a place in the status bar. `added` says that there are accounts beside the usual one.
     pub(super) fn visible(&self, provider: Provider, added: bool) -> bool {
-        let Some(source) = &self.source else {
+        if self.source.is_none() {
             return false;
-        };
+        }
         let on = provider.chosen(self.shown);
-        let installed = source.installed(provider);
+        let installed = self.installed(provider);
         let reading = self
             .account(provider, None)
             .and_then(|a| a.reading.as_ref());
@@ -282,6 +396,15 @@ impl Workbench {
     /// Where the figures come from; without it nothing is asked.
     pub fn set_usage_source(&mut self, source: Source) {
         self.rates.source = Some(source);
+        self.rates.look();
+    }
+
+    pub fn set_usage_accounts(&mut self, keys: &UsageAccounts) {
+        if *keys == self.rates.keys {
+            return;
+        }
+        self.rates.keys = keys.clone();
+        self.rates.forget_answers();
     }
 
     pub fn set_usage(&mut self, usage: UsageConfig) {
@@ -303,6 +426,9 @@ impl Workbench {
             Provider::Codex => roots.map(|r| r.codex.clone()),
             Provider::Kimi => source.and_then(|s| s.kimi.clone()),
             Provider::Grok => source.and_then(|s| s.grok.clone()),
+            _ => source
+                .filter(|_| self.rates.found.contains(&provider))
+                .and_then(|s| s.others.home.clone()),
         };
         let usual = usual.into_iter().map(|folder| (None, folder));
         let added = self
@@ -327,6 +453,9 @@ impl Workbench {
             return;
         }
         let now = now();
+        if now.saturating_sub(self.rates.looked) >= LOOK_EVERY {
+            self.rates.look();
+        }
         for provider in Provider::ALL {
             if !provider.chosen(self.rates.shown) {
                 continue;
@@ -373,6 +502,8 @@ impl Workbench {
             return;
         };
         let checks = self.rates.shown.claude_checks;
+        let keys = self.rates.keys.clone();
+        let secrets = self.rates.secrets.clone();
         let account = self.rates.accounts.entry(key.clone()).or_default();
         // Only what the status line tells is shown without the checks.
         if key.0 == Provider::Claude && !checks {
@@ -435,6 +566,8 @@ impl Workbench {
                     },
                     now(),
                 ),
+                _ => others::ask(provider, &source.others, &keys, &secrets, &curl, refusals)
+                    .map_or_else(Reading::default, |ask| ask(now())),
             }
         });
         cx.spawn_in(window, async move |this, cx| {

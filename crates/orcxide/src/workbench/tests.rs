@@ -7540,6 +7540,7 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
                 codex_installed: false,
                 kimi: Some(root.join("kimi")),
                 grok: None,
+                others: super::rates::Others::default(),
             });
             workbench.poll_usage_limits(window, cx);
         });
@@ -7601,6 +7602,92 @@ fn the_limits_are_in_the_status_bar_and_open_a_card(cx: &mut TestAppContext) {
     let written = std::fs::read_to_string(&config).expect("config");
     assert!(written.contains("claude = false"), "{written}");
     assert!(cx.debug_bounds("usage-claude").is_none());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The key and the answer are invented, `curl` is a script that gives them, and the keyring is a stand-in.
+#[gpui_kit::test]
+fn a_provider_with_a_key_of_the_settings_is_asked_and_shown(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-balance-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("home")).expect("directory");
+    let (config, named) = (root.join("config.toml"), root.join("usage-keys.json"));
+    let script = root.join("curl.sh");
+    std::fs::write(
+        &script,
+        "cat >/dev/null\nprintf '%s\\n200 ' '{\"is_available\":true,\"balance_infos\":[{\"currency\":\"USD\",\"total_balance\":\"2.50\",\"granted_balance\":\"0\",\"topped_up_balance\":\"2.50\"}]}'\n",
+    )
+    .expect("write");
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(size(px(1200.), px(800.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.set_usage_source(super::UsageSource {
+                curl: vec!["sh".to_owned(), script.display().to_string()],
+                codex: Vec::new(),
+                claude_installed: false,
+                codex_installed: false,
+                kimi: None,
+                grok: None,
+                others: super::rates::Others {
+                    home: Some(root.join("home")),
+                    ..super::rates::Others::default()
+                },
+            });
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: config.clone(),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.set_usage_keys_file(Some(named.clone()), window, cx);
+        });
+    });
+    let save = |key: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.enter_setting("usage_accounts.deepseek_api_key", key, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    // Without a keyring nothing is kept anywhere.
+    save("stand-in-key", cx);
+    assert!(!named.exists() && !config.exists());
+    assert!(cx.debug_bounds("usage-deepseek").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.prefs.keyring.0 = keyring_in(&root);
+        });
+    });
+    save("stand-in-key", cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while cx.debug_bounds("usage-deepseek").is_none() {
+        assert!(Instant::now() < deadline, "no chip");
+        std::thread::sleep(Duration::from_millis(10));
+        cx.update(|_, cx| view.update(cx, |_, cx| cx.notify()));
+        cx.run_until_parked();
+    }
+    click_selector("usage-deepseek", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-card").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    // The key is in the keyring and in no file of orcxide.
+    let written = std::fs::read_to_string(&named).expect("names");
+    assert_eq!(written, r#"["deepseek-api-key"]"#);
+    assert!(!config.exists());
+    // The rows of the accounts are all drawn.
+    cx.simulate_resize(size(px(1200.), px(2400.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_settings(window, cx));
+    });
+    cx.run_until_parked();
+    click_selector("section-Accounts", cx);
+    cx.run_until_parked();
+    click_selector("forget-usage_accounts.deepseek_api_key", cx);
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked first");
+    assert!(said.contains("DeepSeek API"), "{said}");
+    assert_eq!(std::fs::read_to_string(&named).expect("names"), written);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -15792,6 +15879,7 @@ esac
                 codex_installed: true,
                 kimi: None,
                 grok: None,
+                others: super::rates::Others::default(),
             });
             workbench.poll_usage_limits(window, cx);
         });

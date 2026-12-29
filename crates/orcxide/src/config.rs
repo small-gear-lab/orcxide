@@ -74,6 +74,7 @@ pub struct Config {
     pub source_control_ai: SourceAiConfig,
     pub bots: BotsConfig,
     pub usage: UsageConfig,
+    pub usage_accounts: UsageAccounts,
     pub usage_history: UsageHistoryConfig,
     pub computer: ComputerConfig,
     pub browser: BrowserConfig,
@@ -584,18 +585,40 @@ pub struct UsageConfig {
 }
 
 /// The other agents whose usage limits the status bar shows.
+// Each provider is one switch of the status bar.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct OtherUsage {
+    pub gemini: bool,
+    pub antigravity: bool,
+    pub opencode_go: bool,
     pub kimi: bool,
+    pub minimax: bool,
     pub grok: bool,
+    pub cursor: bool,
+    pub copilot: bool,
+    pub zcode: bool,
+    pub muse: bool,
+    pub deepseek: bool,
+    pub mistral_vibe: bool,
 }
 
 impl Default for OtherUsage {
     fn default() -> Self {
         Self {
+            gemini: true,
+            antigravity: true,
+            opencode_go: true,
             kimi: true,
+            minimax: true,
             grok: true,
+            cursor: true,
+            copilot: true,
+            zcode: true,
+            muse: true,
+            deepseek: true,
+            mistral_vibe: true,
         }
     }
 }
@@ -610,6 +633,22 @@ impl Default for UsageConfig {
             others: OtherUsage::default(),
         }
     }
+}
+
+/// How the usage of some providers is asked. Their keys and cookies are not here: they are in the keyring.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UsageAccounts {
+    pub minimax_group_id: String,
+    /// The models whose figures are shown, separated by commas; `general` when empty.
+    pub minimax_models: String,
+    /// Ask the service of mainland China in place of the one for abroad.
+    pub minimax_mainland: bool,
+    pub opencode_go_workspace: String,
+    /// The saved key of the GLM Coding Plan is one of Zhipu (`BigModel`) in place of Z.AI.
+    pub zcode_zhipu: bool,
+    /// Use the Google sign-in of Gemini CLI to ask for its quota.
+    pub gemini_cli_oauth: bool,
 }
 
 /// The floating terminal, which is off until it is turned on, as in Orca.

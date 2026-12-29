@@ -105,7 +105,7 @@ use orcxide_terminal::SpawnOptions;
 use crate::backend::Backend;
 use crate::config::Config;
 use crate::workbench::{
-    SettingsFiles, StatsFile, UsageSource, Workbench, follow_desktop, set_theme,
+    SettingsFiles, StatsFile, UsageSource, Workbench, follow_desktop, set_theme, usage_keys_file,
 };
 
 /// What Codex runs when a turn ends: the notify command of the user as JSON, then what Codex says.
@@ -660,6 +660,7 @@ fn apply(
     );
     workbench.set_bots_enabled(config.bots.enabled);
     workbench.set_usage(config.usage);
+    workbench.set_usage_accounts(&config.usage_accounts);
     workbench.set_usage_history(config.usage_history);
     workbench.set_updates(config.updates, cx);
     workbench.set_voice(config.voice);
@@ -669,6 +670,7 @@ fn apply(
     workbench.set_education_file(education::file_of_user(), window, cx);
     let path = std::env::var_os("PATH").unwrap_or_default();
     workbench.set_usage_source(UsageSource::system(&path));
+    workbench.set_usage_keys_file(usage_keys_file(), window, cx);
     workbench.set_accounts_home(launch::accounts_of_user());
     workbench.set_hosts(config.ssh_hosts, config.remotes);
     workbench.set_relay(relay::Relay::of_this_program());

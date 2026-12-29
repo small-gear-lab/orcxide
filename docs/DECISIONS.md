@@ -3248,17 +3248,26 @@ than that of the repository (that of a to-do) can be read too.
 - Mermaid diagrams are in the PDF as the preview shows them.
 - Not built from Orca: the colours of code in the PDF, and the rich editor (#400).
 
-## Usage of Kimi and Grok (#372)
+## Usage of the other providers (#372)
 
 The status bar also shows the limits of Kimi Code and Grok, read as Orca reads them: the token that `kimi` or `grok`
 keeps, sent to the address that program asks (`config.toml` and the variables of Kimi, the variable of the proxy of
 Grok), handed to `curl` on its input and never renewed. They are asked for when the program is installed, and shown
-when someone is signed in. A right click on the status bar chooses which providers it has (`usage.claude`,
-`usage.codex`, `usage.others.kimi`, `usage.others.grok`).
+when someone is signed in.
 
-Not as in Orca yet: the other providers (Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse,
-DeepSeek, Mistral Vibe), their history and cost, the compact status bar and the format of its items, spending a reset
-of Codex, and renewing a lapsed Grok sign-in through its command.
+Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse, DeepSeek and Mistral Vibe are ported from
+Orca's readers. Each is asked only when there is something here to ask it with: its program, its sign-in, or a key
+entered in the settings. A right click on the status bar chooses which providers it has (`usage.claude`,
+`usage.codex`, `usage.others.*`). Keys and cookies are under "Accounts" in the settings and are kept in the keyring of
+the desktop, as the tokens of the trackers are; `usage-keys.json` beside the registry only names those that are there.
+Without a keyring nothing is kept and the row says why, where Orca would write the value unencrypted. Gemini is asked only
+after "Use Gemini CLI credentials" is turned on, and a renewed sign-in is written back to `~/.gemini/oauth_creds.json`
+only if the file has not changed in the meantime.
+
+Not as in Orca yet: the encrypted sign-in of the Cursor IDE, the credential database and console sign-in of
+OpenCode 2, the credentials of the ZCode 2 CLI, accounts other than the active one and the system proxy for
+Antigravity, retrying OpenCode Go, the account status page of Copilot, the history and cost of these providers, the
+compact status bar and the format of its items, and renewing a lapsed Grok sign-in through its command.
 
 ## The e-mail address of an account (#384)
 

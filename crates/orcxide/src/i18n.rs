@@ -497,6 +497,9 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // What a field of Jira for the story points is called.
         "story point",
+        // Names of services, the same in every language.
+        "OpenCode Go",
+        "Mistral Vibe",
         // A heading of what an agent is told, and the fonts that are looked for.
         "### ",
         // Pieces of the scripts that a host runs.

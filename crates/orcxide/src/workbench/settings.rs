@@ -10,6 +10,7 @@ mod shortcuts;
 pub(in crate::workbench) mod source_ai;
 
 use super::keybound::SearchSettings;
+use super::rates::keys::Secret;
 use crate::i18n::{Language, set_language, tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -66,6 +67,8 @@ enum Control {
     Rows,
     /// A text that is typed.
     Text(fn(&Config) -> String),
+    /// A key or a cookie that is typed and kept in the keyring.
+    Secret(Secret),
     /// A color that is typed.
     Color(fn(&Config) -> String),
     /// The icon in the tray: one of the built in ones, or an image of the user.
@@ -1163,6 +1166,164 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.usage.others.grok),
     },
     Setting {
+        key: "usage.others.gemini",
+        section: Section::Appearance,
+        title: "Gemini usage",
+        said: "Show Gemini token and cost usage in the status bar.",
+        control: Control::Switch(|c| c.usage.others.gemini),
+    },
+    Setting {
+        key: "usage.others.antigravity",
+        section: Section::Appearance,
+        title: "Antigravity usage",
+        said: "Show Antigravity subscription usage in the status bar.",
+        control: Control::Switch(|c| c.usage.others.antigravity),
+    },
+    Setting {
+        key: "usage.others.opencode_go",
+        section: Section::Appearance,
+        title: "OpenCode Go usage",
+        said: "Show OpenCode Go token and cost usage in the status bar.",
+        control: Control::Switch(|c| c.usage.others.opencode_go),
+    },
+    Setting {
+        key: "usage.others.minimax",
+        section: Section::Appearance,
+        title: "MiniMax usage",
+        said: "Show MiniMax subscription usage in the status bar.",
+        control: Control::Switch(|c| c.usage.others.minimax),
+    },
+    Setting {
+        key: "usage.others.cursor",
+        section: Section::Appearance,
+        title: "Cursor usage",
+        said: "Show Cursor plan usage from the Cursor sign-in on this computer.",
+        control: Control::Switch(|c| c.usage.others.cursor),
+    },
+    Setting {
+        key: "usage.others.copilot",
+        section: Section::Appearance,
+        title: "Copilot usage",
+        said: "Show Copilot usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.others.copilot),
+    },
+    Setting {
+        key: "usage.others.zcode",
+        section: Section::Appearance,
+        title: "ZCode usage",
+        said: "Show ZCode Coding Plan quota usage in the status bar.",
+        control: Control::Switch(|c| c.usage.others.zcode),
+    },
+    Setting {
+        key: "usage.others.muse",
+        section: Section::Appearance,
+        title: "Muse usage",
+        said: "Show Muse subscription quota in the status bar.",
+        control: Control::Switch(|c| c.usage.others.muse),
+    },
+    Setting {
+        key: "usage.others.deepseek",
+        section: Section::Appearance,
+        title: "DeepSeek balance",
+        said: "Show your DeepSeek API prepaid balance in the status bar.",
+        control: Control::Switch(|c| c.usage.others.deepseek),
+    },
+    Setting {
+        key: "usage.others.mistral_vibe",
+        section: Section::Appearance,
+        title: "Mistral Vibe usage",
+        said: "Show Mistral Vibe usage limits in the status bar.",
+        control: Control::Switch(|c| c.usage.others.mistral_vibe),
+    },
+    Setting {
+        key: "usage_accounts.gemini_cli_oauth",
+        section: Section::Accounts,
+        title: "Use Gemini CLI credentials (experimental)",
+        said: "Show Gemini token and cost usage in the status bar.",
+        control: Control::Switch(|c| c.usage_accounts.gemini_cli_oauth),
+    },
+    Setting {
+        key: "usage_accounts.deepseek_api_key",
+        section: Section::Accounts,
+        title: "DeepSeek API",
+        said: "Track your DeepSeek API prepaid balance in the status bar and on mobile.",
+        control: Control::Secret(Secret::DeepSeek),
+    },
+    Setting {
+        key: "usage_accounts.minimax_api_key",
+        section: Section::Accounts,
+        title: "MiniMax API key",
+        said: "Paste the API key from your MiniMax console → API keys. Stored locally and sent to the selected MiniMax endpoint for usage refreshes. The API key takes priority over the cookie.",
+        control: Control::Secret(Secret::MiniMaxKey),
+    },
+    Setting {
+        key: "usage_accounts.minimax_cookie",
+        section: Section::Accounts,
+        title: "MiniMax session cookie",
+        said: "Paste your MiniMax session cookie for local rate-limit fetching.",
+        control: Control::Secret(Secret::MiniMaxCookie),
+    },
+    Setting {
+        key: "usage_accounts.minimax_group_id",
+        section: Section::Accounts,
+        title: "MiniMax group ID",
+        said: "Change only if MiniMax reports usage for the wrong workspace or model.",
+        control: Control::Text(|c| c.usage_accounts.minimax_group_id.clone()),
+    },
+    Setting {
+        key: "usage_accounts.minimax_models",
+        section: Section::Accounts,
+        title: "MiniMax models",
+        said: "Optional comma-separated model names. Leave as general unless MiniMax returns a model-specific error.",
+        control: Control::Text(|c| c.usage_accounts.minimax_models.clone()),
+    },
+    Setting {
+        key: "usage_accounts.minimax_mainland",
+        section: Section::Accounts,
+        title: "MiniMax endpoint",
+        said: "Stored locally and sent to the selected MiniMax endpoint for usage refreshes.",
+        control: Control::Either(["platform.minimax.io", "www.minimax.cn"], |c| {
+            c.usage_accounts.minimax_mainland
+        }),
+    },
+    Setting {
+        key: "usage_accounts.opencode_go_api_key",
+        section: Section::Accounts,
+        title: "OpenCode Go API key",
+        said: "Show OpenCode Go usage in the status bar. Only legacy OpenCode Black accounts need a session cookie.",
+        control: Control::Secret(Secret::OpenCodeGoKey),
+    },
+    Setting {
+        key: "usage_accounts.opencode_go_cookie",
+        section: Section::Accounts,
+        title: "OpenCode Go session cookie",
+        said: "Configure OpenCode Go provider settings.",
+        control: Control::Secret(Secret::OpenCodeGoCookie),
+    },
+    Setting {
+        key: "usage_accounts.opencode_go_workspace",
+        section: Section::Accounts,
+        title: "OpenCode Go workspace ID",
+        said: "Configure OpenCode Go provider settings.",
+        control: Control::Text(|c| c.usage_accounts.opencode_go_workspace.clone()),
+    },
+    Setting {
+        key: "usage_accounts.zcode_api_key",
+        section: Section::Accounts,
+        title: "GLM Coding Plan",
+        said: "Show GLM Coding Plan usage in the status bar with a Z.AI or Zhipu API key. No ZCode CLI required.",
+        control: Control::Secret(Secret::ZCode),
+    },
+    Setting {
+        key: "usage_accounts.zcode_zhipu",
+        section: Section::Accounts,
+        title: "GLM Coding Plan site",
+        said: "Choose Z.AI for international plans or Zhipu BigModel for mainland China.",
+        control: Control::Either(["Z.AI", "Zhipu · BigModel (open.bigmodel.cn)"], |c| {
+            c.usage_accounts.zcode_zhipu
+        }),
+    },
+    Setting {
         key: "usage_history.claude",
         section: Section::Usage,
         title: "Enable Claude usage analytics",
@@ -2120,6 +2281,7 @@ impl Setting {
             Control::Number(_)
             | Control::Rows
             | Control::Text(_)
+            | Control::Secret(_)
             | Control::Color(_)
             | Control::Font(_)
             | Control::Sound
@@ -2155,6 +2317,7 @@ impl Setting {
         !matches!(
             self.control,
             Control::Font(_)
+                | Control::Secret(_)
                 | Control::AppIcon
                 | Control::Sound
                 | Control::Volume
@@ -2201,11 +2364,19 @@ const DRAWN: &[&str] = &[
     "appearance.app_rail_auto_hide",
 ];
 
-/// The key of the one value that is a secret.
 const KAGI_LINK: &str = "browser.kagi_session_link";
 
 const VALUES: &[&str] = &[
     KAGI_LINK,
+    "usage_accounts.deepseek_api_key",
+    "usage_accounts.minimax_api_key",
+    "usage_accounts.minimax_cookie",
+    "usage_accounts.minimax_group_id",
+    "usage_accounts.minimax_models",
+    "usage_accounts.opencode_go_api_key",
+    "usage_accounts.opencode_go_cookie",
+    "usage_accounts.opencode_go_workspace",
+    "usage_accounts.zcode_api_key",
     "appearance.app_icon_file",
     "notifications.sources.muted_hosts",
     "font.fallbacks",
@@ -2518,15 +2689,15 @@ impl Workbench {
             .iter()
             .map(|&key| {
                 let input = cx.new(|cx| {
-                    let secret = key == KAGI_LINK;
-                    let placeholder = if secret {
-                        "https://kagi.com/search?token=..."
-                    } else {
-                        tr("not set")
+                    let secret = Secret::of_setting(key);
+                    let placeholder = match secret {
+                        Some(secret) => secret.placeholder(),
+                        None if key == KAGI_LINK => "https://kagi.com/search?token=...",
+                        None => tr("not set"),
                     };
                     let mut input = InputState::new(window, cx)
                         .placeholder(placeholder)
-                        .masked(secret);
+                        .masked(secret.is_some() || key == KAGI_LINK);
                     input.set_value(shown(&config, key), window, cx);
                     input
                 });
@@ -2550,6 +2721,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Never to the file.
+        if let Some(secret) = Secret::of_setting(key) {
+            return self.save_usage_key(secret, text, window, cx);
+        }
         let mut text = text.trim();
         let link;
         if key == KAGI_LINK && !text.is_empty() {
@@ -2835,6 +3010,7 @@ impl Workbench {
         self.set_dashboard(config.dashboard, cx);
         crate::look::set_interface(cx, &config.appearance);
         self.set_usage(config.usage);
+        self.set_usage_accounts(&config.usage_accounts);
         self.set_usage_history(config.usage_history);
         self.set_updates(config.updates, cx);
         self.set_agent_updates(&config.agents.cli_updates, cx);
@@ -3033,6 +3209,7 @@ impl Workbench {
             Control::Number(number) => self.number_control(key, number, config, fixed, cx),
             Control::Rows => self.rows_control(config, fixed, cx),
             Control::Text(_) | Control::Color(_) => self.text_control(key, fixed),
+            Control::Secret(secret) => self.usage_key_control(secret, setting.title, cx),
             Control::Font(_) => self.font_control(key, fixed, cx),
             Control::AppIcon => Self::app_icon_control(config, fixed, cx),
             Control::Sound => Self::sound_control(config, fixed, cx),
@@ -3106,13 +3283,48 @@ impl Workbench {
             Section::Projects => self.project_cards(sought, cx),
             Section::McpServers => self.mcp_card(sought, cx),
             Section::Plugins => self.plugin_cards(sought, cx),
-            Section::Accounts => self.account_cards(sought, cx),
+            Section::Accounts => self.accounts_page(files, config, sought, cx),
             Section::Integrations => self.integration_cards(sought, cx),
             _ => {
                 let priority = self.priority_row(files, config, sought, cx);
                 self.shortcut_list(files, config, sought, priority, cx)
             }
         }
+    }
+
+    /// The accounts, and under them the rows of the providers whose usage is asked with a key or a switch.
+    fn accounts_page(
+        &self,
+        files: &SettingsFiles,
+        config: &Config,
+        sought: &str,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let cards = self.account_cards(sought, cx);
+        let rows: Vec<_> = SETTINGS
+            .iter()
+            .filter(|s| s.section == Section::Accounts && s.matches(sought) && s.applies(config))
+            .enumerate()
+            .map(|(at, setting)| {
+                let fixed = managed(&files.managed, setting.key);
+                div()
+                    .when(at > 0, |line| {
+                        line.border_t_1().border_color(cx.theme().border)
+                    })
+                    .child(self.setting_row(setting, config, fixed, cx))
+            })
+            .collect();
+        if rows.is_empty() {
+            return cards;
+        }
+        let card = div()
+            .flex()
+            .flex_col()
+            .rounded_xl()
+            .border_1()
+            .border_color(cx.theme().border)
+            .children(rows);
+        Some(div().flex().flex_col().gap_6().children(cards).child(card))
     }
 
     /// What stands under the settings of a section.

@@ -92,6 +92,59 @@ fn money(amount: f64, currency: &str) -> String {
     }
 }
 
+/// The windows of the card with their names, in the order of Orca: the ones that have names of their own first.
+fn sections(provider: Provider, reading: &Reading) -> Vec<(String, Limit)> {
+    let named = |span, limit: Option<Limit>| limit.map(|l| (long_name(span, &l), l));
+    let monthly = reading.monthly.map(|limit| {
+        let name = match provider {
+            Provider::Cursor => tr("Plan").to_owned(),
+            Provider::ZCode => "MCP".to_owned(),
+            _ => tr("Monthly").to_owned(),
+        };
+        (name, limit)
+    });
+    if reading.buckets.is_empty() {
+        return [
+            named(Span::Session, reading.session),
+            named(Span::Weekly, reading.weekly),
+            named(Span::Fable, reading.fable),
+            monthly,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+    }
+    let mut shown: Vec<(String, Limit)> = reading
+        .buckets
+        .iter()
+        .map(|(name, limit)| (tr_bucket(name), *limit))
+        .collect();
+    // The total of the plan says nothing beside its pools.
+    let pools = provider == Provider::Cursor
+        && reading
+            .buckets
+            .iter()
+            .any(|(name, _)| name == "Cursor Models" || name == "Other Models");
+    shown.extend(monthly.filter(|_| !pools));
+    let listed = reading
+        .weekly
+        .is_some_and(|week| reading.buckets.iter().any(|(_, limit)| *limit == week));
+    if !listed && provider != Provider::Copilot {
+        shown.extend(named(Span::Weekly, reading.weekly));
+    }
+    shown
+}
+
+/// The names of pools that are words, in the chosen language; those of models stay.
+fn tr_bucket(name: &str) -> String {
+    match name {
+        "Cursor Models" => tr("Cursor Models").to_owned(),
+        "Other Models" => tr("Other Models").to_owned(),
+        "On-demand" => tr("On-demand").to_owned(),
+        other => other.to_owned(),
+    }
+}
+
 /// The short word for what went wrong.
 fn label(provider: Provider, failure: Option<Failure>) -> &'static str {
     match (provider, failure) {
@@ -140,33 +193,79 @@ fn message(provider: Provider, reading: &Reading) -> String {
     said.to_owned()
 }
 
+/// The errors that have a translation, as Orca translates them; `{}` stands for what changes.
+const KNOWN: &[&str] = &[
+    "No subscription plan — API key billing",
+    "Codex not signed in",
+    "Codex CLI not found",
+    "Claude usage is unavailable.",
+    "Sign in again to use this account.",
+    "Claude usage updates the next time Claude runs.",
+    "Kimi session expired — run kimi on the computer running orcxide, then retry usage.",
+    "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.",
+    "Grok usage is not available yet for Grok Build 2.0 sign-ins",
+    "Gemini CLI credentials not found",
+    "Gemini CLI OAuth is disabled in settings",
+    "Gemini project ID not found",
+    "MiniMax auth cookie not found — paste a Cookie header with _token",
+    "MiniMax session cookie not configured",
+    "Invalid MiniMax usage response",
+    "MiniMax usage data for the configured model was not found",
+    "MiniMax returned an error",
+    "MiniMax usage fetch failed ({})",
+    "No auth cookie found — paste the full Cookie header from opencode.ai DevTools",
+    "Quota fetch failed ({})",
+    "Token refresh failed",
+    "Workspaces fetch failed ({})",
+    "No GitHub Copilot CLI sign-in found on this computer — run `copilot login` in a terminal.",
+    "Copilot CLI login found, but AI credits could not be read yet. Run a Copilot CLI command or sign in to the same account with `gh auth login`.",
+    "Showing Copilot CLI's cached usage. Sign in with `gh auth login` to refresh.",
+    "Showing Copilot CLI's cached usage. Install GitHub CLI and sign in to refresh.",
+    "Showing Copilot CLI's cached usage for @{}. GitHub CLI is signed in as @{}.",
+    "GitHub CLI could not refresh Copilot CLI's cached usage.",
+    "Muse usage is unavailable. Muse is signed in with an API key, not a subscription.",
+    "Muse usage is unavailable. This account has no Muse subscription allowance.",
+    "Muse usage is unavailable. Muse did not report a subscription allowance.",
+    "Muse has not reported usage in this window yet. Usage appears after you next use Muse.",
+    "OpenCode Go usage request failed ({})",
+    "OpenCode Go usage request failed (network error)",
+    "Could not parse OpenCode Go usage response",
+    "This OpenCode account has no OpenCode Go subscription. Subscribe at opencode.ai to see Go usage.",
+    "The OpenCode Go API key was rejected. Run /connect in OpenCode, or replace the key in Settings.",
+    "No OpenCode Go API key or session cookie configured",
+    "Antigravity usage is not available. Sign in with `agy` to report this account’s quota.",
+    "Antigravity usage needs agy {} or newer (found {}). Update the agy CLI to show quota in the status bar.",
+    "Antigravity usage is unavailable because the agy CLI version could not be read. Update agy to {} or newer.",
+    "Antigravity usage needs agy {} or newer for the active unified session (found {}). Run `agy update` to show accurate quota.",
+    "Antigravity usage is not available. The Antigravity CLI did not report a quota.",
+];
+
 /// The texts that the reading itself has, in the chosen language; what a service said stays as it is.
 fn known(error: &str) -> String {
-    [
-        tr("No subscription plan — API key billing"),
-        tr("Codex not signed in"),
-        tr("Codex CLI not found"),
-        tr("Claude usage is unavailable."),
-        tr("Sign in again to use this account."),
-        tr("Claude usage updates the next time Claude runs."),
-        tr("Kimi session expired — run kimi on the computer running orcxide, then retry usage."),
-        tr("Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed."),
-        tr("Grok usage is not available yet for Grok Build 2.0 sign-ins"),
-    ]
-    .iter()
-    .zip([
-        "No subscription plan — API key billing",
-        "Codex not signed in",
-        "Codex CLI not found",
-        "Claude usage is unavailable.",
-        "Sign in again to use this account.",
-        "Claude usage updates the next time Claude runs.",
-        "Kimi session expired — run kimi on the computer running orcxide, then retry usage.",
-        "Grok sign-in expired — run grok on the computer running orcxide; sign in if prompted. No chat message is needed.",
-        "Grok usage is not available yet for Grok Build 2.0 sign-ins",
-    ])
-    .find(|(_, english)| *english == error)
-    .map_or_else(|| error.to_owned(), |(said, _)| (*said).to_owned())
+    KNOWN
+        .iter()
+        .find_map(|english| Some(trf(english, &parts(english, error)?)))
+        .unwrap_or_else(|| error.to_owned())
+}
+
+/// What stands in `text` where `template` has `{}`; none when `text` is not of that form.
+fn parts<'a>(template: &str, text: &'a str) -> Option<Vec<&'a str>> {
+    let mut pieces = template.split("{}");
+    let mut rest = text.strip_prefix(pieces.next()?)?;
+    let mut found = Vec::new();
+    let mut pieces = pieces.peekable();
+    while let Some(piece) = pieces.next() {
+        let at = if pieces.peek().is_none() {
+            rest.len()
+                .checked_sub(piece.len())
+                .filter(|_| rest.ends_with(piece))?
+        } else {
+            rest.find(piece)?
+        };
+        found.push(&rest[..at]);
+        rest = &rest[at + piece.len()..];
+    }
+    rest.is_empty().then_some(found)
 }
 
 /// Not set up or unavailable is no failure to be flagged.
@@ -231,7 +330,28 @@ impl Workbench {
             return chip.child("···");
         };
         let windows = in_status_bar(reading, now);
+        let named = || {
+            let percentage = self.rates.shown.percentage;
+            let balance = reading.balances.first();
+            let bucket = reading.buckets.first();
+            balance
+                .map(|b| money(b.total, &b.currency))
+                .or_else(|| {
+                    bucket.map(|(name, limit)| {
+                        format!("{}% {name}", shown(limit.used_percent, percentage))
+                    })
+                })
+                .or_else(|| {
+                    reading
+                        .extra
+                        .as_ref()
+                        .and_then(|e| Some(money(e.balance?, e.currency.as_ref()?)))
+                })
+        };
         if windows.is_empty() {
+            if let Some(said) = named() {
+                return chip.child(said);
+            }
             return match reading.status {
                 Status::Error if is_notice(provider, reading) => chip.child("--"),
                 // Waiting for the agent is nothing to flag.
@@ -308,6 +428,16 @@ impl Workbench {
                     Provider::Codex => tr("Codex Usage"),
                     Provider::Kimi => tr("Kimi Usage"),
                     Provider::Grok => tr("Grok Usage"),
+                    Provider::Gemini => tr("Gemini Usage"),
+                    Provider::Antigravity => tr("Antigravity Usage"),
+                    Provider::OpenCodeGo => tr("OpenCode Go Usage"),
+                    Provider::MiniMax => tr("MiniMax Usage"),
+                    Provider::Cursor => tr("Cursor Usage"),
+                    Provider::Copilot => tr("Copilot Usage"),
+                    Provider::ZCode => tr("ZCode Usage"),
+                    Provider::Muse => tr("Muse Usage"),
+                    Provider::DeepSeek => tr("DeepSeek Balance"),
+                    Provider::MistralVibe => tr("Mistral Vibe Usage"),
                 };
                 let item = PopupMenuItem::new(label).checked(shown);
                 menu = menu.item(item.on_click(move |_, window, cx| {
@@ -457,60 +587,55 @@ impl Workbench {
         }
     }
 
-    fn window_sections(&self, reading: &Reading, cx: &Context<Self>) -> Vec<Div> {
+    fn window_sections(
+        &self,
+        provider: Provider,
+        reading: &Reading,
+        cx: &Context<Self>,
+    ) -> Vec<Div> {
         let muted = cx.theme().muted_foreground;
         let now = now();
         let percentage = self.rates.shown.percentage;
-        [
-            (Span::Session, reading.session),
-            (Span::Weekly, reading.weekly),
-            (Span::Fable, reading.fable),
-            (Span::Monthly, reading.monthly),
-        ]
-        .into_iter()
-        .filter_map(|(span, limit)| Some((span, limit?)))
-        .map(|(span, limit)| {
-            let resets = limit.resets.map(|at| {
-                if at <= now {
-                    format!(" · {}", tr("resets now"))
-                } else {
-                    format!(" · {}", trf("resets in {}", &[&duration(at - now)]))
-                }
-            });
-            div()
-                .flex()
-                .flex_col()
-                .gap_1p5()
-                .child(
-                    div()
-                        .flex()
-                        .justify_between()
-                        .child(
-                            div()
-                                .flex()
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(long_name(span, &limit)),
-                                )
-                                .children(resets.map(|r| div().text_color(muted).child(r))),
-                        )
-                        .child(
-                            div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(format!("{}%", shown(limit.used_percent, percentage))),
-                        ),
-                )
-                .child(
-                    bar(
-                        shown(limit.used_percent, percentage),
-                        health(limit.used_percent, cx),
-                        cx.theme().muted,
+        sections(provider, reading)
+            .into_iter()
+            .map(|(title, limit)| {
+                let resets = limit.resets.map(|at| {
+                    if at <= now {
+                        format!(" · {}", tr("resets now"))
+                    } else {
+                        format!(" · {}", trf("resets in {}", &[&duration(at - now)]))
+                    }
+                });
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                                    .children(resets.map(|r| div().text_color(muted).child(r))),
+                            )
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(format!("{}%", shown(limit.used_percent, percentage))),
+                            ),
                     )
-                    .w_full(),
-                )
-        })
-        .collect()
+                    .child(
+                        bar(
+                            shown(limit.used_percent, percentage),
+                            health(limit.used_percent, cx),
+                            cx.theme().muted,
+                        )
+                        .w_full(),
+                    )
+            })
+            .collect()
     }
 
     /// What one account of `provider` was answered.
@@ -531,10 +656,35 @@ impl Workbench {
             ];
         };
         let mut parts: Vec<AnyElement> = self
-            .window_sections(reading, cx)
+            .window_sections(provider, reading, cx)
             .into_iter()
             .map(IntoElement::into_any_element)
             .collect();
+        for balance in &reading.balances {
+            let detail = format!(
+                "{} · {}",
+                trf(
+                    "Topped up {}",
+                    &[&money(balance.topped_up, &balance.currency)]
+                ),
+                trf("Granted {}", &[&money(balance.granted, &balance.currency)])
+            );
+            parts.push(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .flex()
+                            .justify_between()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr("Balance"))
+                            .child(money(balance.total, &balance.currency)),
+                    )
+                    .child(div().text_color(muted).child(detail))
+                    .into_any_element(),
+            );
+        }
         if let Some(extra) = &reading.extra {
             parts.extend(
                 self.extra_section(provider, extra, cx)
@@ -738,7 +888,25 @@ fn percent_said(used: f64, percentage: Percentage) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Percentage, duration, length, shown};
+    use super::{Percentage, duration, length, parts, shown};
+
+    #[test]
+    fn what_changes_in_an_error_is_found_again() {
+        assert_eq!(
+            parts("Quota fetch failed ({})", "Quota fetch failed (503)"),
+            Some(vec!["503"])
+        );
+        assert_eq!(
+            parts("found {}. As {}.", "found 1.2. As me."),
+            Some(vec!["1.2", "me"])
+        );
+        assert_eq!(
+            parts("Token refresh failed", "Token refresh failed"),
+            Some(vec![])
+        );
+        assert_eq!(parts("Token refresh failed", "Token refresh failed!"), None);
+        assert_eq!(parts("Quota fetch failed ({})", "Quota fetch failed"), None);
+    }
 
     #[test]
     fn numbers_are_said_as_orca_says_them() {
