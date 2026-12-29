@@ -765,7 +765,9 @@ pub fn transitions(env: Env, key: &str) -> Result<Vec<Transition>, String> {
                 }
                 let mut field = field.clone();
                 field["key"] = Value::from(field_key.clone());
-                match extra(&field, &[]) {
+                // Orca cannot collect a person here.
+                let person = field["schema"]["type"] == "user";
+                match extra(&field, &[]).filter(|_| !person) {
                     Some(extra) => required.push(extra),
                     None => unsupported.push(text(&field["name"])),
                 }

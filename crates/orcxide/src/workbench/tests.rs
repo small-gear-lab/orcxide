@@ -15434,7 +15434,7 @@ fn a_card_of_the_board_of_jira_is_moved_by_the_change_that_leads_to_the_column(
 }
 
 #[gpui_kit::test]
-fn a_person_that_a_change_of_status_requires_is_searched_for(cx: &mut TestAppContext) {
+fn a_person_that_a_change_of_status_requires_is_not_collected_as_in_orca(cx: &mut TestAppContext) {
     const PROJECTS: &str = r#"{"values":[{"id":"10","key":"AB","name":"Alpha"}]}"#;
     const ISSUES: &str = r#"{"issues":[{"key":"AB-1","fields":{"summary":"Fix it",
         "status":{"id":"1","name":"To Do","statusCategory":{"key":"new"}}}}]}"#;
@@ -15444,7 +15444,6 @@ fn a_person_that_a_change_of_status_requires_is_searched_for(cx: &mut TestAppCon
     const TRANSITIONS: &str = r#"{"transitions":[{"id":"31","name":"Finish",
         "to":{"id":"9","name":"Done"},"fields":{"c1":{"required":true,"name":"Reviewer",
         "schema":{"type":"user"}}}}]}"#;
-    const PEOPLE: &str = r#"[{"accountId":"a1","displayName":"Kim"}]"#;
     let (view, cx) = workbench(cx);
     let (url, served) = crate::github::trackers::tests::answering(&[
         PROJECTS,
@@ -15452,9 +15451,6 @@ fn a_person_that_a_change_of_status_requires_is_searched_for(cx: &mut TestAppCon
         BOARDS,
         COLUMNS,
         TRANSITIONS,
-        PEOPLE,
-        "",
-        ISSUES,
     ]);
     view.update_in(cx, |this, _, _| {
         this.review.variables = vec![
@@ -15466,7 +15462,6 @@ fn a_person_that_a_change_of_status_requires_is_searched_for(cx: &mut TestAppCon
     });
     let settle = |cx: &mut VisualTestContext, shown: &dyn Fn(&Workbench) -> bool| {
         for _ in 0..500 {
-            cx.executor().advance_clock(Duration::from_millis(300));
             cx.run_until_parked();
             if view.read_with(cx, |this, _| shown(this)) {
                 return;
@@ -15490,30 +15485,19 @@ fn a_person_that_a_change_of_status_requires_is_searched_for(cx: &mut TestAppCon
             .as_ref()
             .is_some_and(|one| one.offered.is_some())
     });
-    cx.run_until_parked();
-    let open = cx
-        .debug_bounds("jira-mover-0")
-        .expect("the field of a person");
-    cx.simulate_click(open.center(), gpui_kit::Modifiers::default());
-    settle(cx, &|this| {
-        this.review
-            .finder
-            .as_ref()
-            .is_some_and(|finder| finder.found.is_some())
+    view.read_with(cx, |this, _| {
+        let moving = this.review.jira.moving.as_ref().expect("asked");
+        let offered = &moving.offered.as_ref().expect("read")[0];
+        assert_eq!(offered.required.len(), 0);
+        assert_eq!(offered.unsupported, ["Reviewer"]);
     });
     cx.run_until_parked();
-    let person = cx.debug_bounds("found-0").expect("Kim");
-    cx.simulate_click(person.center(), gpui_kit::Modifiers::default());
-    cx.run_until_parked();
-    let send = cx.debug_bounds("jira-move-send").expect("Move");
-    cx.simulate_click(send.center(), gpui_kit::Modifiers::default());
-    settle(cx, &|this| this.review.jira.moving.is_none());
+    // Nothing to fill in and nothing to send.
+    assert!(cx.debug_bounds("jira-move-send").is_none());
     let asked = served.join().expect("served");
-    assert!(asked[5].contains("issueKey=AB-1"), "{}", asked[5]);
     assert!(
-        asked[6].contains(r#""c1":{"accountId":"a1"}"#),
-        "{}",
-        asked[6]
+        !asked.iter().any(|one| one.starts_with("POST")),
+        "{asked:?}"
     );
 }
 

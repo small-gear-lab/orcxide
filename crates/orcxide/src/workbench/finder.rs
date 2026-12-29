@@ -26,8 +26,6 @@ pub(super) enum Sought {
         project: String,
         field: Option<String>,
     },
-    /// Who fills a field that a change of status of the issue with this key asks for.
-    Mover { key: String, field: String },
     /// The project of Linear to put the issue that is shown into.
     Project,
 }
@@ -35,7 +33,7 @@ pub(super) enum Sought {
 impl Sought {
     const fn placeholder(&self) -> &'static str {
         match self {
-            Self::Assignee { .. } | Self::Person { .. } | Self::Mover { .. } => "Search users",
+            Self::Assignee { .. } | Self::Person { .. } => "Search users",
             Self::Project => "Search projects",
         }
     }
@@ -47,9 +45,7 @@ impl Sought {
 
     const fn pause(&self) -> Duration {
         match self {
-            Self::Assignee { .. } | Self::Person { .. } | Self::Mover { .. } => {
-                Duration::from_millis(250)
-            }
+            Self::Assignee { .. } | Self::Person { .. } => Duration::from_millis(250),
             Self::Project => Duration::from_millis(150),
         }
     }
@@ -128,9 +124,6 @@ impl Workbench {
                         Sought::Person { project, .. } => {
                             tickets::assignable(&Assigned::Project(project), &words, None, &env)
                         }
-                        Sought::Mover { key, .. } => {
-                            tickets::assignable(&Assigned::Issue(key), &words, None, &env)
-                        }
                         Sought::Project => tickets::projects(&words, &env),
                     }
                 })
@@ -177,16 +170,12 @@ impl Workbench {
         let said = match &finder.found {
             None => Some(match finder.sought {
                 Sought::Project => tr("Loading projects").to_owned(),
-                Sought::Assignee { .. } | Sought::Person { .. } | Sought::Mover { .. } => {
-                    tr("Asking…").to_owned()
-                }
+                Sought::Assignee { .. } | Sought::Person { .. } => tr("Asking…").to_owned(),
             }),
             Some(Err(error)) => Some(error.clone()),
             Some(Ok(found)) if found.is_empty() => Some(
                 tr(match finder.sought {
-                    Sought::Assignee { .. } | Sought::Person { .. } | Sought::Mover { .. } => {
-                        "No users found"
-                    }
+                    Sought::Assignee { .. } | Sought::Person { .. } => "No users found",
                     Sought::Project if words.trim().is_empty() => "Search for a project to add.",
                     Sought::Project => "No projects found.",
                 })
@@ -197,10 +186,8 @@ impl Workbench {
         let found = finder.found.as_ref().and_then(|found| found.as_ref().ok());
         // Orca takes an id that is typed for a required field, when the search does not give it.
         let typed = words.trim();
-        let known = matches!(
-            finder.sought,
-            Sought::Person { field: Some(_), .. } | Sought::Mover { .. }
-        ) && !typed.is_empty()
+        let known = matches!(finder.sought, Sought::Person { field: Some(_), .. })
+            && !typed.is_empty()
             && !found.is_some_and(|found| found.iter().any(|one| one.id == typed));
         let known = known.then(|| {
             let choice = Choice {

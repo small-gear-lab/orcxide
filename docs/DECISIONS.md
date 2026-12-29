@@ -220,9 +220,8 @@ listed, 50 of each. The window lists them, moves them, makes a workspace, and ch
   issues shown are of one project; else in a column for each status. A card dragged into a column is moved by the
   change of status that leads there; with several, or when fields are required, it is asked. A column is dragged by
   its title to another place, or moved with the left and right arrows while the title has the focus, which is kept
-  for the project. A field of one person that a change of status requires is searched for among those who can be given
-  the issue, or takes an account id that is typed. Orca collects only a resolution and a comment there, and says that
-  it cannot collect the others.
+  for the project. A person that a change
+  of status requires is not collected, as in Orca: the dialog names the field, and the issue is changed in Jira.
 - As in Orca, a menu chooses the columns of the list, and a press on a heading sorts by it. The key and the title are
   always shown. The sprint and the story points are fields that each site has under its own name: the fields of the
   site are asked for them only while one of the two is shown.
