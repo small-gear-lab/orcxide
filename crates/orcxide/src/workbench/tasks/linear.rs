@@ -9,6 +9,7 @@
 
 //! The list of Linear: its issues, its projects, its custom views, and the issues that have a workspace.
 
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -23,6 +24,8 @@ use crate::github::trackers::Ticket;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
+
+pub(in crate::workbench) mod list;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(in crate::workbench) enum Mode {
@@ -57,6 +60,8 @@ pub(in crate::workbench) struct Linear {
     pub(in crate::workbench) detail: Option<Box<Detail>>,
     /// The page of issues that is shown, from 0.
     pub(in crate::workbench) page: usize,
+    /// The sections of a grouped list that are folded.
+    folded: BTreeSet<String>,
     /// How many issues are asked for; 0 is the first page.
     limit: usize,
     /// There is more of the list that is shown than was read.
@@ -577,6 +582,7 @@ impl Workbench {
             matches!(linear.open.last(), Some(Opened::View(view)) if view.of_projects);
         let shows_projects = of_projects || (top && linear.mode == Mode::Projects);
         let rows = self.linear_rows(shows_projects, cx);
+        let of_issues = !(shows_projects || top && linear.mode == Mode::Views);
         let notice = self.cut_off(shows_projects, cx);
         Some(
             div()
@@ -593,6 +599,7 @@ impl Workbench {
                         .child("Linear")
                         .children(modes)
                         .children(search)
+                        .children(of_issues.then(|| self.linear_view_menu(cx)))
                         .children((top && linear.mode == Mode::Projects).then(|| {
                             button("linear-new-project", tr("New Linear project"), false, cx)
                                 .debug_selector(|| "linear-new-project".to_owned())

@@ -21,6 +21,7 @@ fn a_prompt_is_made_from_a_template_and_copied(cx: &mut TestAppContext) {
             ("ORCXIDE_JIRA_API_TOKEN".to_owned(), "t".to_owned()),
         ];
         let ticket = Ticket {
+            linear: crate::github::trackers::LinearFields::default(),
             tracker: Tracker::Jira,
             key: "AB-1".to_owned(),
             title: "Fix it".to_owned(),

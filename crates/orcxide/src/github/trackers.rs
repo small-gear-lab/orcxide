@@ -50,6 +50,45 @@ pub struct Ticket {
     pub status: String,
     /// What the other columns of the list of Jira show.
     pub cells: Cells,
+    pub linear: LinearFields,
+}
+
+/// What a row of the list of Linear shows besides, and is grouped and sorted by; empty for Jira.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LinearFields {
+    /// From 1, urgent, to 4, low; 0 for none.
+    pub priority: u8,
+    pub assignee_id: String,
+    pub assignee: String,
+    pub team_id: String,
+    pub team: String,
+    pub labels: Vec<String>,
+    /// The kind of the state in its workflow, as `started`.
+    pub state_kind: String,
+    pub updated: String,
+}
+
+/// What Linear is asked of an issue of a list.
+pub(super) const LINEAR_ISSUE_FIELDS: &str = "identifier title url state { name type } priority \
+     assignee { id displayName } team { id name } labels { nodes { name } } updatedAt";
+
+fn linear_fields(issue: &Value) -> LinearFields {
+    let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    LinearFields {
+        priority: issue["priority"]
+            .as_u64()
+            .and_then(|priority| u8::try_from(priority).ok())
+            .unwrap_or_default(),
+        assignee_id: said(&issue["assignee"]["id"]),
+        assignee: said(&issue["assignee"]["displayName"]),
+        team_id: said(&issue["team"]["id"]),
+        team: said(&issue["team"]["name"]),
+        labels: (issue["labels"]["nodes"].as_array().into_iter().flatten())
+            .filter_map(|label| label["name"].as_str().map(ToOwned::to_owned))
+            .collect(),
+        state_kind: said(&issue["state"]["type"]),
+        updated: said(&issue["updatedAt"]),
+    }
 }
 
 /// What a row of the list of Jira shows besides; empty where Jira has nothing.
@@ -458,7 +497,7 @@ impl Preset {
         let states = if self == Self::Done { "in" } else { "nin" };
         let of = format!(
             "(first: {limit}, filter: {{state: {{type: {{{states}: [\"completed\", \"canceled\"]}}}}}}) \
-             {{ nodes {{ identifier title url state {{ name }} }} pageInfo {{ hasNextPage }} }}"
+             {{ nodes {{ {LINEAR_ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }}"
         );
         match self {
             Self::Assigned | Self::Done => (
@@ -540,6 +579,7 @@ pub(super) fn jira_ticket(service: &Service, issue: &Value) -> Option<Ticket> {
             .to_owned(),
         status: status["id"].as_str().unwrap_or_default().to_owned(),
         cells: cells(&issue["fields"]),
+        linear: LinearFields::default(),
     })
 }
 
@@ -560,6 +600,7 @@ pub(super) fn linear_ticket(issue: &Value) -> Option<Ticket> {
         category: String::new(),
         status: String::new(),
         cells: Cells::default(),
+        linear: linear_fields(issue),
     })
 }
 

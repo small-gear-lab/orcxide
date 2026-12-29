@@ -6559,5 +6559,10 @@
   "Usage display": "用量显示",
   "Show one headline number per provider in the status bar, or every limit.": "在状态栏中为每个提供商显示一个主要数值，或显示全部限额。",
   "Go to comment": "前往评论",
-  "This will permanently remove the comment from the PR.": "这将从 PR 中永久删除该评论"
+  "This will permanently remove the comment from the PR.": "这将从 PR 中永久删除该评论",
+  "Grouping": "分组",
+  "Ordering": "排序",
+  "Display properties": "显示属性",
+  "No grouping": "没有分组",
+  "Identifier": "标识符"
 }

@@ -6586,5 +6586,10 @@
   "Usage display": "Kullanım görünümü",
   "Show one headline number per provider in the status bar, or every limit.": "Durum çubuğunda sağlayıcı başına tek bir ana sayı ya da tüm sınırları gösterir.",
   "Go to comment": "Yoruma git",
-  "This will permanently remove the comment from the PR.": "Bu, yorumu PR'dan kalıcı olarak kaldırır."
+  "This will permanently remove the comment from the PR.": "Bu, yorumu PR'dan kalıcı olarak kaldırır.",
+  "Grouping": "Gruplama",
+  "Ordering": "Sıralama",
+  "Display properties": "Görüntülenecek özellikler",
+  "No grouping": "Gruplama yok",
+  "Identifier": "Tanımlayıcı"
 }

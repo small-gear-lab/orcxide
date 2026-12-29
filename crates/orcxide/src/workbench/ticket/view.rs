@@ -453,6 +453,7 @@ impl Workbench {
     /// The issue as a workspace is made for it.
     fn wanted(detail: &Detail) -> Ticket {
         Ticket {
+            linear: crate::github::trackers::LinearFields::default(),
             tracker: detail.tracker,
             key: detail.key.clone(),
             title: detail.title.clone(),

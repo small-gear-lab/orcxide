@@ -4,6 +4,7 @@ use super::*;
 
 fn found(key: &str) -> Ticket {
     Ticket {
+        linear: crate::github::trackers::LinearFields::default(),
         tracker: Tracker::Jira,
         key: key.to_owned(),
         title: "t".to_owned(),

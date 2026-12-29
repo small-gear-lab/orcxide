@@ -608,7 +608,12 @@ impl Workbench {
                     .truncate()
                     .child(ticket.title.clone()),
             )
-            .children((tracker != Tracker::Jira).then(|| ticket.state.clone()))
+            .children(
+                (tracker == Tracker::Linear)
+                    .then(|| self.linear_cells(ticket))
+                    .into_iter()
+                    .flatten(),
+            )
             .children(jira::cells(columns, ticket))
             .children((tracker == Tracker::Jira).then(|| Self::jira_copy_menu(index, ticket, cx)))
             .child(
@@ -921,13 +926,11 @@ impl Workbench {
                     .clone()
                     .map(|said| div().child(said)),
             )
-            .chain(
-                tickets
-                    .into_iter()
-                    .skip(page * PAGE)
-                    .take(PAGE)
-                    .map(|(index, ticket)| self.ticket_row(index, ticket, &[], cx)),
-            )
+            .chain(self.linear_grouped(
+                tickets.into_iter().skip(page * PAGE).take(PAGE).collect(),
+                |index, ticket| self.ticket_row(index, ticket, &[], cx),
+                cx,
+            ))
             .chain(pages)
             .chain(heading)
             .chain(

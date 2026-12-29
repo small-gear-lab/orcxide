@@ -51,6 +51,8 @@ pub(super) struct View {
     pub(super) bot_authors: Vec<String>,
     /// The long lines of the changes are wrapped.
     pub(super) diff_wrap: bool,
+    /// How the issues of Linear are listed.
+    pub(super) linear_list: super::tasks::linear::list::Options,
     /// The sidebar at the right was closed. It is open on the first start, as in Orca.
     pub(super) side_closed: bool,
     /// The order of the tabs of the sidebar at the right, and of those in the home of a bot. Empty until one is moved.
@@ -96,6 +98,7 @@ impl Default for View {
             no_wrap: false,
             bot_authors: Vec::new(),
             diff_wrap: false,
+            linear_list: super::tasks::linear::list::Options::default(),
             side_closed: false,
             side_order: Vec::new(),
             side_bot_order: Vec::new(),

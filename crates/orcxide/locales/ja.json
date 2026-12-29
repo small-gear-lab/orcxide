@@ -6558,5 +6558,10 @@
   "Usage display": "使用状況の表示",
   "Show one headline number per provider in the status bar, or every limit.": "ステータスバーに、プロバイダーごとの代表的な数値を 1 つ表示するか、すべての上限を表示します。",
   "Go to comment": "コメントに移動",
-  "This will permanently remove the comment from the PR.": "これにより、PR からコメントが完全に削除されます。"
+  "This will permanently remove the comment from the PR.": "これにより、PR からコメントが完全に削除されます。",
+  "Grouping": "グループ化",
+  "Ordering": "並べ替え",
+  "Display properties": "表示プロパティ",
+  "No grouping": "グループ化なし",
+  "Identifier": "識別子"
 }

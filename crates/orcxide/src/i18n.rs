@@ -495,6 +495,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // The fields that Linear is asked for.
+        "identifier title url state ",
         // What the agent of a forked session is given, in Orca's English.
         "This is a fork of an existing ",
         "Use the captured transcript ",

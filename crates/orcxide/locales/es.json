@@ -6669,5 +6669,10 @@
   "Usage display": "Vista de uso",
   "Show one headline number per provider in the status bar, or every limit.": "Muestra en la barra de estado un número principal por proveedor, o todos los límites.",
   "Go to comment": "Ir al comentario",
-  "This will permanently remove the comment from the PR.": "Esto eliminará permanentemente el comentario del PR."
+  "This will permanently remove the comment from the PR.": "Esto eliminará permanentemente el comentario del PR.",
+  "Grouping": "Agrupación",
+  "Ordering": "Orden",
+  "Display properties": "Propiedades de visualización",
+  "No grouping": "Sin agrupación",
+  "Identifier": "Identificador"
 }

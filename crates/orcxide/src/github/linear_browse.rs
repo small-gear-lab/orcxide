@@ -9,7 +9,9 @@
 use serde_json::{Value, json};
 
 use super::forges::Env;
-use super::trackers::{self, Preset, Service, Ticket, Tracker, configured, graphql, linear_ticket};
+use super::trackers::{
+    self, LINEAR_ISSUE_FIELDS, Preset, Service, Ticket, Tracker, configured, graphql, linear_ticket,
+};
 use crate::i18n::tr;
 
 /// How many projects, views and issues are read and shown at once, as Orca does.
@@ -26,7 +28,6 @@ const DETAIL_FIELDS: &str = "content progress scope startDate teams(first: 10) {
                              members(first: 10) { nodes { displayName } } labels(first: 20) { nodes { name } } \
                              projectMilestones(first: 20) { nodes { name } } \
                              externalLinks(first: 20) { nodes { label url } } lastUpdate { body }";
-const ISSUE_FIELDS: &str = "identifier title url state { name }";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Project {
@@ -275,7 +276,7 @@ fn asked(service: &Service, what: &Ask, limit: usize) -> Result<(Got, bool), Str
         Ask::ProjectIssues(id) => {
             let query = format!(
                 "query($id: String!) {{ project(id: $id) {{ issues(first: {limit}, orderBy: updatedAt) \
-                 {{ nodes {{ {ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
+                 {{ nodes {{ {LINEAR_ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
             );
             let answer = graphql(service, &query, &with_id(id))?;
             let found = &answer["project"]["issues"];
@@ -285,7 +286,7 @@ fn asked(service: &Service, what: &Ask, limit: usize) -> Result<(Got, bool), Str
         Ask::ViewIssues(id) => {
             let query = format!(
                 "query($id: String!) {{ customView(id: $id) {{ issues(first: {limit}, orderBy: updatedAt) \
-                 {{ nodes {{ {ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
+                 {{ nodes {{ {LINEAR_ISSUE_FIELDS} }} pageInfo {{ hasNextPage }} }} }} }}"
             );
             let answer = graphql(service, &query, &with_id(id))?;
             let found = &answer["customView"]["issues"];
@@ -315,7 +316,7 @@ fn asked(service: &Service, what: &Ask, limit: usize) -> Result<(Got, bool), Str
             }
             let query = format!(
                 "query($filter: IssueFilter) {{ issues(first: {KEYS}, filter: $filter) \
-                 {{ nodes {{ {ISSUE_FIELDS} }} }} }}"
+                 {{ nodes {{ {LINEAR_ISSUE_FIELDS} }} }} }}"
             );
             let filter = json!({ "filter": { "or": wanted } });
             let answer = graphql(service, &query, &filter)?;

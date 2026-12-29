@@ -6559,5 +6559,10 @@
   "Usage display": "사용량 표시",
   "Show one headline number per provider in the status bar, or every limit.": "상태 표시줄에 제공자별 대표 수치 하나 또는 모든 한도를 표시합니다.",
   "Go to comment": "댓글로 이동",
-  "This will permanently remove the comment from the PR.": "이렇게 하면 PR에서 해당 댓글이 영구적으로 제거됩니다."
+  "This will permanently remove the comment from the PR.": "이렇게 하면 PR에서 해당 댓글이 영구적으로 제거됩니다.",
+  "Grouping": "그룹화",
+  "Ordering": "정렬 순서",
+  "Display properties": "표시 속성",
+  "No grouping": "그룹화 없음",
+  "Identifier": "식별자"
 }

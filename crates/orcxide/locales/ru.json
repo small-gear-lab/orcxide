@@ -6849,5 +6849,10 @@
   "Usage display": "Вид использования",
   "Show one headline number per provider in the status bar, or every limit.": "Показывать в строке состояния одно главное число на провайдера или все лимиты.",
   "Go to comment": "Перейти к комментарию",
-  "This will permanently remove the comment from the PR.": "Комментарий будет безвозвратно удалён из PR."
+  "This will permanently remove the comment from the PR.": "Комментарий будет безвозвратно удалён из PR.",
+  "Grouping": "Группировка",
+  "Ordering": "Порядок",
+  "Display properties": "Отображаемые свойства",
+  "No grouping": "Без группировки",
+  "Identifier": "Идентификатор"
 }
