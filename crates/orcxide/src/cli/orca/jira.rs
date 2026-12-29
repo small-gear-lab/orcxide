@@ -66,8 +66,8 @@ pub const SPECS: &[Spec] = &[
     jira!(
         "jira create",
         "Create a Jira issue",
-        "jira create --project <idOrKey> --type <issueTypeId> --title <text> [--body <text> | --body-file <path|->] [--fields-json <json>] [--json]",
-        "project type title body body-file fields-json",
+        "jira create --project <idOrKey> --type <issueTypeId> --title <text> [--body <text> | --body-file <path|->] [--fields-json <json>] [--user-field <key>...] [--json]",
+        "project type title body body-file fields-json user-field",
         &[],
         create
     ),
@@ -422,6 +422,22 @@ fn create(call: &Call, env: Env) -> Result<Reply, Failure> {
         Some(text) => serde_json::from_str(text)
             .map_err(|_| Failure::argument("--fields-json must be a JSON object"))?,
     };
+    let user = if call.all("user-field").is_empty() || !service(env)?.server {
+        "accountId"
+    } else {
+        "name"
+    };
+    for key in call.all("user-field") {
+        let Some(value) = fields.get_mut(key) else {
+            return Err(Failure::argument(format!(
+                "--user-field {key} is not in --fields-json."
+            )));
+        };
+        *value = match value.take() {
+            Value::Array(users) => users.into_iter().map(|one| json!({ user: one })).collect(),
+            one => json!({ user: one }),
+        };
+    }
     fields.insert("project".to_owned(), json!({ by: project }));
     fields.insert(
         "issuetype".to_owned(),

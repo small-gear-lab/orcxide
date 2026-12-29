@@ -352,6 +352,7 @@ fn repeats(spec: &Spec, flag: &str) -> bool {
         "member",
         "file",
         "reference",
+        "user-field",
     ]
     .contains(&flag)
         || ((spec.path.starts_with("gmail ") || spec.path.starts_with("calendar "))

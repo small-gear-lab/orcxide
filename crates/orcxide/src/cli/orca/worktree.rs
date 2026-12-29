@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    Details, NewWorktree, Project, Removal, Status, TaskFolder, Worktree, member_losses,
-    resolved_parents,
+    Details, LinkSource, NewWorktree, Project, Removal, Status, TaskFolder, Worktree,
+    member_losses, resolved_parents,
 };
 use serde_json::{Value, json};
 
@@ -350,6 +350,18 @@ impl Found {
             _ => self.id() == value || self.name() == value || by_branch() || by_path(),
         }
     }
+}
+
+/// The Linear issue that the workspace here is linked to, for `--current`.
+pub(super) fn linked_linear(here: &Path) -> Result<String, Failure> {
+    let repositories = repositories().map_err(Failure::runtime)?;
+    let found = select(&repositories, here, "current")?;
+    let links = found.details.links.iter();
+    let mut linear = links.filter(|link| link.source == LinkSource::Linear);
+    linear
+        .next_back()
+        .map(|link| link.key.clone())
+        .ok_or_else(|| Failure::argument("This workspace has no linked Linear issue: give its id."))
 }
 
 pub(super) fn select(

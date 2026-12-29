@@ -8,9 +8,11 @@ use std::fmt::Write as _;
 
 use serde_json::{Map, Value, json};
 
-use super::{Call, Failure, Reply, SPEC, Spec, body, confirmed, environment, safe};
+use super::{Call, Failure, Reply, SPEC, Spec, body, confirmed, environment, safe, worktree};
 use crate::github::forges::Env;
 use crate::github::trackers::{Service, Tracker, configured, graphql};
+
+mod more;
 
 macro_rules! linear {
     ($path:literal, $summary:literal, $usage:literal, $flags:literal, $positional:expr, $run:ident) => {
@@ -19,7 +21,8 @@ macro_rules! linear {
             summary: $summary,
             usage: $usage,
             flags: $flags,
-            switches: "comments me force",
+            switches: "comments children attachments relations activity full current parent-current \
+                       include-archived me force",
             positional: $positional,
             run: |call| $run(call, &environment),
             ..SPEC
@@ -33,8 +36,8 @@ pub const SPECS: &[Spec] = &[
     linear!(
         "linear issue",
         "Read Linear issue context for agents",
-        "linear issue <id> [--comments] [--json]",
-        "id comments",
+        "linear issue [<id>] [--current] [--comments] [--children] [--depth <n>] [--attachments] [--relations] [--activity] [--full] [--json]",
+        "id current comments children depth attachments relations activity full",
         ID,
         issue
     ),
@@ -97,104 +100,104 @@ pub const SPECS: &[Spec] = &[
     linear!(
         "linear status set",
         "Set a Linear issue status",
-        "linear status set <id> --to <state> [--json]",
-        "id to",
+        "linear status set [<id>] [--current] --to <state> [--json]",
+        "id current to",
         ID,
         set_status
     ),
     linear!(
         "linear assignee set",
         "Assign a Linear issue",
-        "linear assignee set <id> (--me | --to-id <userId>) [--json]",
-        "id me to-id",
+        "linear assignee set [<id>] [--current] (--me | --to-id <userId>) [--json]",
+        "id current me to-id",
         ID,
         set_assignee
     ),
     linear!(
         "linear assignee clear",
         "Clear a Linear issue assignee",
-        "linear assignee clear <id> [--force] [--json]",
-        "id force",
+        "linear assignee clear [<id>] [--current] [--force] [--json]",
+        "id current force",
         ID,
         clear_assignee
     ),
     linear!(
         "linear priority set",
         "Set a Linear issue priority",
-        "linear priority set <id> --to none|low|medium|high|urgent [--json]",
-        "id to",
+        "linear priority set [<id>] [--current] --to none|low|medium|high|urgent [--json]",
+        "id current to",
         ID,
         set_priority
     ),
     linear!(
         "linear priority clear",
         "Clear a Linear issue priority",
-        "linear priority clear <id> [--force] [--json]",
-        "id force",
+        "linear priority clear [<id>] [--current] [--force] [--json]",
+        "id current force",
         ID,
         clear_priority
     ),
     linear!(
         "linear estimate set",
         "Set a Linear issue estimate",
-        "linear estimate set <id> --to <number> [--json]",
-        "id to",
+        "linear estimate set [<id>] [--current] --to <number> [--json]",
+        "id current to",
         ID,
         set_estimate
     ),
     linear!(
         "linear estimate clear",
         "Clear a Linear issue estimate",
-        "linear estimate clear <id> [--force] [--json]",
-        "id force",
+        "linear estimate clear [<id>] [--current] [--force] [--json]",
+        "id current force",
         ID,
         clear_estimate
     ),
     linear!(
         "linear due-date set",
         "Set a Linear issue due date",
-        "linear due-date set <id> --to <yyyy-mm-dd> [--json]",
-        "id to",
+        "linear due-date set [<id>] [--current] --to <yyyy-mm-dd> [--json]",
+        "id current to",
         ID,
         set_due
     ),
     linear!(
         "linear due-date clear",
         "Clear a Linear issue due date",
-        "linear due-date clear <id> [--force] [--json]",
-        "id force",
+        "linear due-date clear [<id>] [--current] [--force] [--json]",
+        "id current force",
         ID,
         clear_due
     ),
     linear!(
         "linear label add",
         "Add labels to a Linear issue",
-        "linear label add <id> --label <labelId-or-exact-name>... [--json]",
-        "id label",
+        "linear label add [<id>] [--current] --label <labelId-or-exact-name>... [--json]",
+        "id current label",
         ID,
         add_labels
     ),
     linear!(
         "linear label remove",
         "Remove labels from a Linear issue",
-        "linear label remove <id> --label <labelId-or-exact-name>... [--force] [--json]",
-        "id label force",
+        "linear label remove [<id>] [--current] --label <labelId-or-exact-name>... [--force] [--json]",
+        "id current label force",
         ID,
         remove_labels
     ),
     linear!(
         "linear label set",
         "Replace labels on a Linear issue",
-        "linear label set <id> --label <labelId-or-exact-name>... [--force] [--json]",
-        "id label force",
+        "linear label set [<id>] [--current] --label <labelId-or-exact-name>... [--force] [--json]",
+        "id current label force",
         ID,
         set_labels
     ),
     linear!(
         "linear comment add",
         "Add a comment to a Linear issue",
-        "linear comment add <id> (--body <text> | --body-file <path|->) [--reply-to <commentId>] [--json]",
-        "id body body-file reply-to",
+        "linear comment add [<id>] [--current] (--body <text> | --body-file <path|->) [--reply-to <commentId>] [--write-id <uuid>] [--json]",
+        "id current body body-file reply-to write-id",
         ID,
         add_comment
     ),
@@ -223,20 +226,102 @@ pub const SPECS: &[Spec] = &[
     linear!(
         "linear attach",
         "Attach a link to a Linear issue",
-        "linear attach <id> --url <url> [--title <title>] [--json]",
-        "id url title",
+        "linear attach [<id>] [--current] --url <url> [--title <title>] [--json]",
+        "id current url title",
         ID,
         attach
     ),
     linear!(
         "linear create",
         "Create a Linear issue",
-        "linear create --title <title> [--body <text> | --body-file <path|->] [--team <key|id>] [--state <stateId|exact-name>] [--assignee me|<userId>] [--priority none|low|medium|high|urgent] [--estimate <number>] [--due-date <yyyy-mm-dd>] [--label <labelId-or-exact-name>]... [--parent <id>] [--json]",
-        "title body body-file team state assignee priority estimate due-date label parent",
+        "linear create --title <title> [--body <text> | --body-file <path|->] [--team <key|id>] [--project <projectId-or-exact-name>] [--state <stateId|exact-name>] [--assignee me|<userId>] [--priority none|low|medium|high|urgent] [--estimate <number>] [--due-date <yyyy-mm-dd>] [--label <labelId-or-exact-name>]... [--parent <id> | --parent-current] [--write-id <uuid>] [--json]",
+        "title body body-file team state assignee priority estimate due-date label parent parent-current project write-id",
         &[],
         create
     ),
+    Spec {
+        path: "linear connect",
+        summary: "Connect a Linear workspace with an API key read from standard input",
+        usage: "linear connect [--json] < key-file",
+        notes: &[
+            "The key is kept in the keyring, as the window keeps it. It is never taken as an argument.",
+        ],
+        run: more::connect,
+        ..SPEC
+    },
+    linear!(
+        "linear save-issue",
+        "Create or update a Linear issue",
+        "linear save-issue [<id>] [--current] [--team <key|id>] [--title <title>] [--description <text> | --body-file <path|->] [--state <state>] [--assignee me|<user>|null] [--priority none|low|medium|high|urgent] [--estimate <number>|null] [--due-date <yyyy-mm-dd>|null] [--label <label>...] [--project <project>|null] [--parent-id <issue>|null] [--write-id <uuid>] [--force] [--json]",
+        "id current team title description body body-file state assignee priority estimate due-date label project parent-id write-id force",
+        ID,
+        save_more
+    ),
+    linear!(
+        "linear list-issues",
+        "List Linear issues with MCP-compatible filters",
+        "linear list-issues [--team <team>] [--cycle <cycle>] [--label <label>] [--limit <n>] [--query <text>] [--state <state>] [--cursor <cursor>] [--order-by createdAt|updatedAt] [--project <project>] [--release <release>] [--assignee <user|me|null>] [--delegate <user|me|null>] [--parent-id <issue|null>] [--priority <0-4>] [--created-at <datetime|duration>] [--updated-at <datetime|duration>] [--include-archived] [--json]",
+        "team cycle label limit query state cursor order-by project release assignee delegate parent-id priority created-at updated-at include-archived",
+        &[],
+        list_more
+    ),
+    linear!(
+        "linear relation add",
+        "Add a Linear issue relation",
+        "linear relation add [<id>] [--current] --related <issue> --type blocks|blocked-by|related|duplicate-of [--json]",
+        "id current related type",
+        ID,
+        add_relation
+    ),
+    Spec {
+        path: "linear relation remove",
+        aliases: &["linear relation rm"],
+        summary: "Remove a Linear issue relation",
+        usage: "linear relation remove [<id>] [--current] --related <issue> --type blocks|blocked-by|related|duplicate-of --force [--json]",
+        flags: "id current related type force",
+        switches: "current force",
+        positional: ID,
+        run: |call| more::remove_relation(call, &environment),
+        ..SPEC
+    },
+    linear!(
+        "linear view list",
+        "List Linear custom views",
+        "linear view list [--model issue|project|all] [--limit <n>] [--json]",
+        "model limit",
+        &[],
+        view_list
+    ),
+    linear!(
+        "linear view show",
+        "Show details for a Linear custom view",
+        "linear view show <id|url> [--model issue|project] [--json]",
+        "id model",
+        ID,
+        view_show
+    ),
+    linear!(
+        "linear view issues",
+        "List issues in a Linear custom view",
+        "linear view issues <id|url> [--limit <n>] [--json]",
+        "id limit",
+        ID,
+        view_issues
+    ),
+    linear!(
+        "linear view projects",
+        "List projects in a Linear custom view",
+        "linear view projects <id|url> [--limit <n>] [--json]",
+        "id limit",
+        ID,
+        view_projects
+    ),
 ];
+
+use more::{
+    add_relation, list_issues as list_more, save_issue as save_more, view_issues, view_projects,
+    view_show, views as view_list,
+};
 
 fn service(env: Env) -> Result<Service, Failure> {
     configured(Tracker::Linear, env).map_err(|error| {
@@ -266,12 +351,16 @@ const fn reply(result: Value, text: String) -> Reply {
 }
 
 /// The issue that `<id>` names: a key, an id, or the address of one.
-fn identifier<'a>(call: &'a Call) -> Result<&'a str, Failure> {
+fn identifier(call: &Call) -> Result<String, Failure> {
+    if call.has("current") && !call.has("id") {
+        return worktree::linked_linear(call.here);
+    }
     let given = call.required("id")?;
     Ok(given
         .split_once("/issue/")
         .and_then(|(_, rest)| rest.split('/').next())
-        .unwrap_or(given))
+        .unwrap_or(given)
+        .to_owned())
 }
 
 const ROW: &str = "identifier title url priority estimate dueDate state { id name type } assignee { id displayName } team { id key }";
@@ -306,14 +395,49 @@ fn priority_of(name: &str) -> Result<u64, Failure> {
         .ok_or_else(|| Failure::argument("The priority is none, low, medium, high or urgent."))
 }
 
-fn issue(call: &Call, env: Env) -> Result<Reply, Failure> {
-    let comments = call.has("comments");
-    let more = if comments {
-        "description project { name } labels { nodes { id name } } comments(first: 50) { nodes { id body createdAt user { displayName } } }"
+/// The parts of an issue that the flags ask for, in the order they are counted.
+const SECTIONS: [(&str, &str); 4] = [
+    ("children", "Children"),
+    ("attachments", "Attachments"),
+    ("relations", "Relations"),
+    ("activity", "Activity"),
+];
+
+/// The deepest children that are asked for: Linear refuses a query that is too complex.
+const DEPTH: u64 = 4;
+
+fn children(depth: u64) -> String {
+    let below = if depth > 1 {
+        children(depth - 1)
     } else {
-        "description project { name } labels { nodes { id name } }"
+        String::new()
     };
-    let issue = found(env, identifier(call)?, more)?;
+    format!("children(first: 50) {{ nodes {{ identifier title url state {{ name }} {below} }} }}")
+}
+
+fn issue(call: &Call, env: Env) -> Result<Reply, Failure> {
+    let full = call.has("full");
+    let comments = full || call.has("comments");
+    let depth = call.positive("depth")?;
+    let asked = |part: &str| full || call.has(part) || (part == "children" && depth.is_some());
+    let mut more = "description project { name } labels { nodes { id name } }".to_owned();
+    if comments {
+        more += " comments(first: 50) { nodes { id body createdAt user { displayName } } }";
+    }
+    if asked("children") {
+        let _ = write!(more, " {}", children(depth.unwrap_or(1).min(DEPTH)));
+    }
+    if asked("attachments") {
+        more += " attachments(first: 50) { nodes { id title url } }";
+    }
+    if asked("relations") {
+        more += " relations(first: 50) { nodes { id type relatedIssue { identifier title } } } inverseRelations(first: 50) { nodes { id type issue { identifier title } } }";
+    }
+    if asked("activity") {
+        more += " history(first: 50) { nodes { createdAt actor { displayName } fromState { name } toState { name } } }";
+    }
+    let more = more.as_str();
+    let issue = found(env, &identifier(call)?, more)?;
     let mut text = format!(
         "{} {}\nURL: {}\nState: {}\nAssignee: {}\nProject: {}\nPriority: {}\nEstimate: {}",
         string(&issue["identifier"]),
@@ -335,6 +459,18 @@ fn issue(call: &Call, env: Env) -> Result<Reply, Failure> {
         .collect();
     if !labels.is_empty() {
         let _ = write!(text, "\nLabels: {}", labels.join(", "));
+    }
+    for (part, name) in SECTIONS {
+        if !asked(part) {
+            continue;
+        }
+        let count = |field: &str| array(&issue[field]["nodes"]).len();
+        let count = match part {
+            "relations" => count("relations") + count("inverseRelations"),
+            "activity" => count("history"),
+            part => count(part),
+        };
+        let _ = write!(text, "\n{name}: {count}");
     }
     if let Some(due) = issue["dueDate"].as_str() {
         let _ = write!(text, "\nDue: {}", safe(due));
@@ -604,7 +740,7 @@ fn change(
     operation: &str,
     input: impl FnOnce(&Value) -> Result<Value, Failure>,
 ) -> Result<Reply, Failure> {
-    let issue = found(env, identifier(call)?, "labels { nodes { id name } }")?;
+    let issue = found(env, &identifier(call)?, "labels { nodes { id name } }")?;
     let input = input(&issue)?;
     update(env, &issue["id"], &input)?;
     let identifier = string(&issue["identifier"]);
@@ -644,7 +780,7 @@ fn id_of(found: &[Value], wanted: &str, what: &str) -> Result<Value, Failure> {
 
 fn set_status(call: &Call, env: Env) -> Result<Reply, Failure> {
     let wanted = call.required("to")?;
-    let issue = found(env, identifier(call)?, "")?;
+    let issue = found(env, &identifier(call)?, "")?;
     let team = issue["team"]["id"].as_str().unwrap_or_default();
     let before = or(&issue["state"]["name"], "unknown");
     let (_, states) = of_team(env, team, "states", "id name type")?;
@@ -803,10 +939,13 @@ fn comment_body(call: &Call) -> Result<String, Failure> {
 
 fn add_comment(call: &Call, env: Env) -> Result<Reply, Failure> {
     let body = comment_body(call)?;
-    let issue = found(env, identifier(call)?, "")?;
+    let issue = found(env, &identifier(call)?, "")?;
     let mut input = json!({"issueId": issue["id"], "body": body});
     if let Some(parent) = call.optional("reply-to") {
         input["parentId"] = json!(parent);
+    }
+    if let Some(write) = call.optional("write-id") {
+        input["id"] = json!(write);
     }
     let answer = ask(
         env,
@@ -888,7 +1027,7 @@ fn attach(call: &Call, env: Env) -> Result<Reply, Failure> {
         return Err(Failure::argument("--url must be an absolute http(s) link"));
     }
     let title = call.optional("title").unwrap_or(url);
-    let issue = found(env, identifier(call)?, "")?;
+    let issue = found(env, &identifier(call)?, "")?;
     let answer = ask(
         env,
         "mutation($id: String!, $url: String!, $title: String) { attachmentLinkURL(issueId: $id, url: $url, title: $title) { success } }",
@@ -938,8 +1077,24 @@ fn new_issue(call: &Call, env: Env, team: &str, title: &str) -> Result<Value, Fa
     if !call.all("label").is_empty() {
         input["labelIds"] = json!(label_ids(env, team, &call.all("label"))?);
     }
-    if let Some(parent) = call.optional("parent") {
-        input["parentId"] = found(env, parent, "")?["id"].take();
+    let parent = match (call.optional("parent"), call.has("parent-current")) {
+        (Some(_), true) => {
+            return Err(Failure::argument(
+                "Pass --parent or --parent-current, not both.",
+            ));
+        }
+        (Some(parent), false) => Some(parent.to_owned()),
+        (None, true) => Some(worktree::linked_linear(call.here)?),
+        (None, false) => None,
+    };
+    if let Some(parent) = parent {
+        input["parentId"] = found(env, &parent, "")?["id"].take();
+    }
+    if let Some(project) = call.optional("project") {
+        input["projectId"] = more::project_id(env, project)?;
+    }
+    if let Some(write) = call.optional("write-id") {
+        input["id"] = json!(write);
     }
     Ok(input)
 }
