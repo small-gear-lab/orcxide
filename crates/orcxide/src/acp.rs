@@ -10,6 +10,7 @@
 mod bridge;
 mod input;
 mod specs;
+mod subagents;
 #[cfg(test)]
 mod tests;
 

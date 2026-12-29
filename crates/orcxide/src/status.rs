@@ -2,6 +2,7 @@
 
 use crate::i18n::trf;
 use crate::outcome::{self, Outcome};
+use crate::subagents::others;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -72,14 +73,23 @@ pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
 /// `orcxide hook from AGENT EVENT`: write what an event of an agent means, if it means anything.
 pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Result<()> {
     let payload: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
-    if matches!(agent, "claude" | "openclaude" | "codex") {
+    if matches!(
+        agent,
+        "claude" | "openclaude" | "codex" | "pi" | "omp" | "prime-agent"
+    ) {
         crate::subagents::keep(file, agent, event, input)?;
+    }
+    let sifted = others::sift(file, agent, event, &payload)?;
+    if let others::Sifted::Child(said) = sifted {
+        return said.map_or(Ok(()), |words| report(file, &words));
     }
     let Some(state) = crate::hook_events::state(agent, event, &payload) else {
         return Ok(());
     };
     let mut words = vec![state.to_owned()];
-    report_session(file, agent, input)?;
+    if sifted == others::Sifted::Own {
+        report_session(file, agent, input)?;
+    }
     if matches!(agent, "claude" | "codex") {
         words = report_question(file, input, words)?;
     }
@@ -91,6 +101,7 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     {
         words.push(ending.word().to_owned());
     }
+    others::hold(file, agent, &mut words)?;
     report(file, &words)
 }
 

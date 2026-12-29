@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use orcxide_core::{Aside, chat_window};
 
-use super::bridge::{Start, choices, marker};
+use super::bridge::{Bridge, Start, choices, marker};
 use super::{asked, into_chat, is_chat, resume_in, talk};
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::Launch;
@@ -274,4 +274,24 @@ fn after_the_agent_ended_what_is_typed_stays_in_the_chat() {
     drop(types);
     assert_eq!(talk.join().expect("joined").expect("talked"), 3);
     assert!(says(&status, "done"));
+}
+
+#[test]
+fn the_subagents_of_a_chat_show_while_they_run() {
+    let place = Place::new("acp-subagents");
+    let status = place.0.join("tab");
+    let mut bridge = Bridge::new(place.start(), Vec::new(), Vec::new());
+    let child = |state: &str| {
+        serde_json::json!({
+            "jsonrpc": "2.0",
+            "method": "_opencode/session/child_update",
+            "params": {"type": "status", "childSessionId": "c", "status": state, "title": "Look"},
+        })
+    };
+    bridge.heard(&child("running")).expect("heard");
+    let running = crate::subagents::running(&status);
+    assert_eq!(running.len(), 1);
+    assert_eq!(running[0].label, "Look");
+    bridge.heard(&child("completed")).expect("heard");
+    assert_eq!(crate::subagents::running(&status).len(), 0);
 }

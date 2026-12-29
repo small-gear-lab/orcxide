@@ -802,6 +802,8 @@ fn muse(places: &Places, on: bool) -> Result<(), String> {
             "Stop",
             "StopFailure",
             "Interrupt",
+            "SubagentStart",
+            "SubagentStop",
         ]
         .iter()
         .map(|event| {
@@ -924,6 +926,8 @@ fn dsh(places: &Places, on: bool) -> Result<(), String> {
             "PreToolUse",
             "PostToolUse",
             "Stop",
+            "SubagentStart",
+            "SubagentStop",
         ]
         .iter()
         .map(|event| {

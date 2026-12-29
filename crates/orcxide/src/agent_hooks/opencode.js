@@ -4,8 +4,11 @@
 // Copyright (c) 2026 Lovecast Inc. MIT License.
 import { execFileSync } from "node:child_process";
 
-// Sessions of subagents, whose turns end while the turn of the user goes on.
+// Sessions of subagents, whose turns end while the turn of the user goes on; those of them at work, and whether the
+// turn of the user ended and waits for them.
 const children = new Set();
+const busy = new Set();
+let held = false;
 
 function state(type, properties) {
   if (type === "session.status") return properties.status?.type === "idle" ? "done" : "working";
@@ -20,9 +23,18 @@ export const OrcxideStatus = async () => {
     event: async ({ event }) => {
       const properties = event.properties ?? {};
       if (event.type === "session.created" && properties.info?.parentID) children.add(properties.info.id);
-      const told = state(event.type, properties);
-      // A subagent can ask the user too; only its turns are not those of the user.
-      if (!told || (event.type.startsWith("session.") && children.has(properties.sessionID))) return;
+      let told = state(event.type, properties);
+      // A subagent can ask the user too; only its turns are not those of the user. The turn of the user is not over
+      // while one of them works.
+      if (event.type.startsWith("session.") && children.has(properties.sessionID)) {
+        if (told === "working") busy.add(properties.sessionID);
+        if (told !== "done" || !busy.delete(properties.sessionID) || busy.size > 0 || !held) return;
+        held = false;
+      } else if (event.type.startsWith("session.") && told) {
+        held = told === "done" && busy.size > 0;
+        if (held) return;
+      }
+      if (!told) return;
       try {
         // Said before the end itself, which keeps it.
         if (event.type === "session.error") {

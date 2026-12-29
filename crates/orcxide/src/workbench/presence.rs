@@ -100,11 +100,16 @@ fn settle(pane: &mut Pane, launched: Option<&str>, seen: bool) {
     let Some(file) = &pane.status_file else {
         return;
     };
+    // What waited for subagents that have been silent too long ends now.
+    let agent = pane.recognised.or(launched);
+    let base = agent.and_then(|a| a.split(':').next()).unwrap_or_default();
+    if let Some(words) = crate::subagents::others::expired(file, base) {
+        let _ = crate::status::report(file, &words);
+    }
     let mut found = Status::read(file);
     // Codex does not say when it starts again: what was seen done is only running, so that the next end of a turn
     // is news.
-    let agent = pane.recognised.or(launched);
-    let codex = agent.and_then(|a| a.split(':').next()) == Some("codex");
+    let codex = base == "codex";
     if codex
         && seen
         && found == Some(Status::Done)

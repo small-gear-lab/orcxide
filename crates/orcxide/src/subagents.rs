@@ -13,6 +13,8 @@
 //! The subagents of an agent, kept beside its status. Each event is a line of its own, added at the end, so that
 //! hooks that run at once do not lose each other's.
 
+pub mod others;
+
 use std::fs;
 use std::io::{self, BufRead as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
@@ -92,6 +94,10 @@ fn named_in(id: &str) -> Option<&str> {
 }
 
 fn label(id: &str, source: &str) -> Option<String> {
+    // Pi says the name with the start.
+    if let Some(said) = source.strip_prefix('=') {
+        return usable(said);
+    }
     if let Some(named) = named_in(id).and_then(usable) {
         return Some(named);
     }
@@ -146,11 +152,45 @@ fn word<'a>(payload: &'a Value, field: &str) -> &'a str {
     text
 }
 
+fn is_pi(agent: &str) -> bool {
+    matches!(agent, "pi" | "omp" | "prime-agent")
+}
+
+/// A subagent that is not told of by a hook begins.
+pub fn started(status_file: &Path, id: &str, label: &str) -> io::Result<()> {
+    let payload = serde_json::json!({ "agent_id": id, "description": label });
+    keep(status_file, "pi", "SubagentStart", &payload.to_string())
+}
+
+/// And ends.
+pub fn ended(status_file: &Path, id: &str) -> io::Result<()> {
+    let payload = serde_json::json!({ "agent_id": id });
+    keep(status_file, "pi", "SubagentStop", &payload.to_string())
+}
+
+/// Forget every subagent: the session that had them is over.
+pub fn forget(status_file: &Path) -> io::Result<()> {
+    match fs::remove_file(roster_file(status_file)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// Keep what `event` of Claude Code, or of an agent whose hooks are like its, says of its subagents.
 pub fn keep(status_file: &Path, agent: &str, event: &str, input: &str) -> io::Result<()> {
     let payload: Value = serde_json::from_str(input).unwrap_or_default();
     let id = word(&payload, "agent_id");
     let line = match event {
+        // Pi and its kind say the name themselves, and end their subagents with their session.
+        "SubagentStart" if !id.is_empty() && is_pi(agent) => format!(
+            "+\t{id}\t{}\t={}\n",
+            word(&payload, "agent_type"),
+            payload["description"]
+                .as_str()
+                .and_then(usable)
+                .unwrap_or_default()
+        ),
+        "session_start" if is_pi(agent) => return forget(status_file),
         "SubagentStart" if !id.is_empty() => format!(
             "+\t{id}\t{}\t{}\n",
             word(&payload, "agent_type"),
@@ -160,10 +200,7 @@ pub fn keep(status_file: &Path, agent: &str, event: &str, input: &str) -> io::Re
         "SubagentStop" | "StopFailure" if !id.is_empty() => format!("-\t{id}\n"),
         // A new turn of the agent itself: what was stopped with `Escape` told no end.
         "UserPromptSubmit" if id.is_empty() => {
-            return match fs::remove_file(roster_file(status_file)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
+            return forget(status_file);
         }
         _ => return Ok(()),
     };

@@ -9,7 +9,7 @@
 //! the agent, what the agent says is printed and kept in a record that the chat view reads, and the state of the
 //! conversation is reported as the hooks of other agents report theirs.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -20,6 +20,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 use super::input::Input;
+use super::subagents;
 use crate::i18n::{tr, trf};
 use crate::status::{keep_session, permission_file, report};
 
@@ -92,6 +93,8 @@ pub struct Bridge<A: Write, S: Write> {
     reply: String,
     /// The id and the choices of the setting that chooses the model, when there is one.
     model_option: Option<String>,
+    /// The calls of Droid that are subagents.
+    tasks: BTreeSet<String>,
 }
 
 fn now() -> u64 {
@@ -184,7 +187,12 @@ impl<A: Write, S: Write> Bridge<A, S> {
             replaying: false,
             reply: String::new(),
             model_option: None,
+            tasks: BTreeSet::new(),
         }
+    }
+
+    fn of_agent(&self) -> &str {
+        self.start.agent.split(':').next().unwrap_or_default()
     }
 
     pub fn begin(&mut self) -> io::Result<()> {
@@ -193,16 +201,21 @@ impl<A: Write, S: Write> Bridge<A, S> {
             self.show(&format!("> {prompt}\n"))?;
             self.queue.push_back((prompt, Vec::new()));
         }
+        if let Some(status) = &self.start.status {
+            crate::subagents::forget(status)?;
+        }
         self.show(&format!("{}\n", tr("Connecting…")))?;
+        let mut client = json!({
+            "fs": {"readTextFile": false, "writeTextFile": false},
+            "terminal": false,
+        });
+        subagents::capabilities(self.of_agent(), &mut client);
         self.ask(
             Asked::Initialize,
             "initialize",
             &json!({
                 "protocolVersion": 1,
-                "clientCapabilities": {
-                    "fs": {"readTextFile": false, "writeTextFile": false},
-                    "terminal": false,
-                },
+                "clientCapabilities": client,
                 "clientInfo": {
                     "name": "orcxide",
                     "title": "orcxide",
@@ -564,6 +577,10 @@ impl<A: Write, S: Write> Bridge<A, S> {
             (Some("session/request_permission"), Some(id)) => {
                 self.permission_asked(id.clone(), params)
             }
+            (Some(method), None) => {
+                self.subagent(subagents::of_message(method, params));
+                Ok(())
+            }
             // Nothing else was offered to the agent.
             (Some(_), Some(id)) => self.tell(&json!({
                 "jsonrpc": "2.0",
@@ -585,8 +602,8 @@ impl<A: Write, S: Write> Bridge<A, S> {
                     self.answered(&asked, result)
                 }
             }
-            // Notices of other kinds, and what is no message.
-            (_, None) => Ok(()),
+            // What is no message.
+            (None, None) => Ok(()),
         }
     }
 
@@ -687,6 +704,9 @@ impl<A: Write, S: Write> Bridge<A, S> {
     }
 
     fn over(&mut self) {
+        if let Some(status) = &self.start.status {
+            let _ = crate::subagents::forget(status);
+        }
         self.ended = true;
         self.working = false;
         self.permission = None;
@@ -742,9 +762,23 @@ impl<A: Write, S: Write> Bridge<A, S> {
                     self.models(&Value::Null, options);
                 }
             }
-            _ => {}
+            _ => self.subagent(subagents::of_grok(update)),
         }
         Ok(())
+    }
+
+    /// Show a subagent with the agent while it runs; what is told again of the past starts none.
+    fn subagent(&self, change: Option<subagents::Change>) {
+        let Some(status) = self.start.status.as_ref().filter(|_| !self.replaying) else {
+            return;
+        };
+        let _ = match change {
+            Some(subagents::Change::Started { id, label }) => {
+                crate::subagents::started(status, &id, &label)
+            }
+            Some(subagents::Change::Ended { id }) => crate::subagents::ended(status, &id),
+            None => Ok(()),
+        };
     }
 
     fn tool(&mut self, update: &Value) -> io::Result<()> {
@@ -764,6 +798,21 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 self.show(&format!("\n• {name}\n"))?;
             }
             self.keep(json!({"type": "call", "id": id, "name": name, "input": input}));
+        }
+        if self.of_agent() == "droid" {
+            let (name, input) = call_of(update);
+            // An update that says nothing of the call is of the one that was told.
+            let name = if first || told {
+                name
+            } else if self.tasks.contains(&id) {
+                "Task".to_owned()
+            } else {
+                name
+            };
+            if name == "Task" {
+                self.tasks.insert(id.clone());
+                self.subagent(subagents::of_droid_tool(update, &name, &input));
+            }
         }
         let status = update.get("status").and_then(Value::as_str);
         if matches!(status, Some("completed" | "failed")) {

@@ -5385,8 +5385,23 @@ narrower than 260 pixels.
   subagent's own transcript. Both are read when the row is made, not kept.
 - Codex now tells orcxide of `SubagentStart` and `SubagentStop` through its installed hooks, which orcxide trusts again
   because the set changed. A Codex whose hooks are not trusted yet tells nothing of its subagents.
-- Not built: the subagents of the other agents (Droid, DeepSeek Harness, Muse, Pi, OpenCode and the agents over ACP),
-  which Orca each follows in its own way; a waiting state of a child; and what a subagent says.
+- Not built: a waiting state of a row of a child, and what a subagent says.
+
+## The subagents of the other agents (ported from Orca)
+
+- As Orca: a worker session of Droid neither begins nor ends the turn of Droid nor becomes its conversation. DeepSeek
+  Harness and Muse work on while their children do, after their own turn ended, and what a child says is not taken
+  for the agent's; Muse asks for a child once it says that the user is asked. A child that says nothing for 45 minutes
+  (4 hours with a tool running) or, of Muse, 10 minutes is no longer waited for. The hooks of both now also tell of
+  `SubagentStart` and `SubagentStop`.
+- Pi, OMP and Prime Agent: the extension tells of their subagents, which have rows, and holds back the end of the turn
+  while one runs. OpenCode's turn goes on while a session of a subagent is busy.
+- Chats over ACP: the subagents of Droid, Grok, Hermes, OpenCode and Antigravity have rows while they run.
+- What differs: the rows of a chat over ACP have no state but running, and no tokens, reply or stop button of their
+  own; a resting child of Hermes or Antigravity stays as working. Muse's session log is not read, so a child of Muse
+  that ends without a hook is waited for until it is silent for long enough. The silence is noticed while the tab is
+  watched.
+- Tried with stand-ins and by running the extensions in Node, not with any of these agents.
 
 ## Pictures, skills and file names in the chat of an agent on a host (#556)
 
