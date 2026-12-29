@@ -3,6 +3,7 @@
 mod channel;
 mod connectors;
 pub mod github;
+mod google_setup;
 mod group;
 mod import;
 mod item;
@@ -217,6 +218,9 @@ fn act(
             group::run(bots, caller.as_ref(), here, rest, as_json, out)
         }
         ["channel", ref rest @ ..] => owners_only(bots, here, rest, as_json, out),
+        ["google-setup", ref rest @ ..] => {
+            google_setup::of_user(&item::Caller::here(bots, here), rest, as_json, out)
+        }
         ["connectors", ref rest @ ..] => {
             connectors::run(bots, &item::Caller::here(bots, here), rest, out)
         }

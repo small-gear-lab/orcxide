@@ -223,6 +223,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide bot list|show NAME|remove NAME
   orcxide bot start NAME [TASK]    an agent that reads the soul and memory of the bot
   orcxide bot connectors --offer github|google [--workspace OWNER/NAME]           show the owner a card that connects it
+  orcxide bot google-setup show|start|step|need-user|set|answer|done|fail    from a chat of a bot, its setup of Google
   orcxide bot tools [--bot NAME]|add --source URL_OR_COMMAND [--name NAME]|rm --name NAME    MCP servers of one bot
   orcxide bot look-around set [--bot NAME] [--on|--off] [--every HOW-OFTEN] [--weekdays-only|--every-day] [--focus TEXT]
                                                            whether a bot looks for next steps; `bot suggest` is for a look

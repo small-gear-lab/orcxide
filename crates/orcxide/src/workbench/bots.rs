@@ -955,7 +955,10 @@ impl Workbench {
                     .detach();
                 // A bot that is made later with the same folder does not get its use of Google.
                 if let Ok(google) = crate::google::Host::of_user()
-                    && let Err(error) = google.store.set_bot(&bot.folder, None)
+                    && let Err(error) = google
+                        .store
+                        .set_bot(&bot.folder, None)
+                        .and_then(|()| google.store.forget_setup_run(&bot.folder))
                 {
                     eprintln!("orcxide: the use of Google by {}: {error}", bot.name);
                 }

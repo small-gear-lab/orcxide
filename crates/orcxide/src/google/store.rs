@@ -131,7 +131,10 @@ impl Store {
     }
 
     /// Run `change` while no other program changes these files.
-    fn locked<T>(&self, change: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    pub(super) fn locked<T>(
+        &self,
+        change: impl FnOnce() -> Result<T, String>,
+    ) -> Result<T, String> {
         self.folder()?;
         let path = self.dir.join("lock");
         let file = File::options()
@@ -145,7 +148,7 @@ impl Store {
         change()
     }
 
-    fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T, String> {
+    pub(super) fn read<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T, String> {
         let path = self.dir.join(name);
         match fs::read_to_string(&path) {
             // A damaged file is said, never taken for none and written over.
@@ -156,7 +159,7 @@ impl Store {
         }
     }
 
-    fn write<T: Serialize>(&self, name: &str, value: &T) -> Result<(), String> {
+    pub(super) fn write<T: Serialize>(&self, name: &str, value: &T) -> Result<(), String> {
         let path = self.dir.join(name);
         let written = self.dir.join(format!("{name}.new"));
         let text = serde_json::to_string_pretty(value).map_err(|error| error.to_string())?;

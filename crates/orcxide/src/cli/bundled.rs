@@ -27,7 +27,7 @@ pub const BUNDLED: [Bundled; 4] = [
         name: "orcxide-cli",
         guide: include_str!("SKILL.md"),
         installed: include_str!("SKILL.md"),
-        references: &[],
+        references: &[("google-setup", include_str!("bundled/google-setup.md"))],
     },
     Bundled {
         name: "orchestration",

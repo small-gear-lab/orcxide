@@ -329,6 +329,17 @@ pub fn places_of(
     Ok((profile, config.program))
 }
 
+/// Whether the tab `page` is one of the workspace that `here` is in.
+pub fn own_tab(here: &Path, page: &str) -> Result<bool, String> {
+    let workspace = workspace_key(here)?;
+    let (profile, _) = places_of(Some(&workspace), Some(page))?;
+    let Ok(mut session) = Session::connect(&profile) else {
+        return Ok(false);
+    };
+    session.in_workspace(workspace);
+    Ok(session.own_pages()?.iter().any(|tab| tab.id == page))
+}
+
 fn has_page(profile: &Path, page: &str) -> bool {
     let pages = Session::connect(profile).and_then(|session| {
         let mut session = session;

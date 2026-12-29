@@ -19,6 +19,7 @@ pub mod mail;
 mod markdown;
 pub mod readiness;
 pub mod scopes;
+pub mod setup;
 pub mod sheets;
 pub mod signin;
 pub mod store;

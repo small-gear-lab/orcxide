@@ -21,6 +21,7 @@ use crate::i18n::trf;
 use crate::integrations::Stored;
 
 mod browser;
+pub use browser::own_tab;
 mod context;
 mod jira;
 mod linear;

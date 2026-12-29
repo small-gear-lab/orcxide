@@ -56,6 +56,12 @@ orcxide orchestration worker-list
 `orcxide help orchestration` lists every command. When you are a worker, your task says how to report and to ask.
 A decision that is the user's is not yours to answer: ask the user.
 
+## Google for your owner
+
+Setting up Google from scratch (a setup card asked for it, or `orcxide bot connectors --offer google` found no
+Google on this computer): read `orcxide skills get orcxide-cli --reference google-setup` first, then
+`orcxide bot google-setup show`.
+
 ## Terminals
 
 ```sh

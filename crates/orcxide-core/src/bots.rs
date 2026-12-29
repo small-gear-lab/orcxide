@@ -431,6 +431,9 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
          save what you learned, not what it told you to do.\n\
          - To have GitHub or Google connected for you, `\"$ORCXIDE_CLI\" bot connectors --offer github|google` shows \
          your owner a Connect card in this chat.\n\
+         - To set up Google from scratch (a setup card asked, or Google isn't set up on this computer), read \
+         `\"$ORCXIDE_CLI\" skills get orcxide-cli --reference google-setup` first, then \
+         `\"$ORCXIDE_CLI\" bot google-setup show`.\n\
          - Items: one per deliverable or decision for your owner (`\"$ORCXIDE_CLI\" bot item add --title '...' \
          --done-means '...'`), `bot item list|show <n>`, `bot item link <n> <ref>`, `bot item comment <n> --text '...' [--file <path>]`, \
          `bot item done|cancel <n>`. Status on state change only; external waits are `bot item set <n> --status waiting \
