@@ -11,6 +11,8 @@
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::{TcpListener, TcpStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
@@ -41,6 +43,8 @@ pub struct SignIn<'a> {
     verifier: String,
     /// The page to open.
     pub page: String,
+    /// Set from elsewhere to give the sign-in up.
+    pub cancelled: Arc<AtomicBool>,
 }
 
 /// The parameters of an address, decoded; `None` when one is there twice.
@@ -205,6 +209,7 @@ impl Host {
             state,
             verifier,
             page,
+            cancelled: Arc::default(),
         })
     }
 }
@@ -251,6 +256,9 @@ impl SignIn<'_> {
         self.listener.set_nonblocking(true).map_err(failed)?;
         let until = Instant::now() + TTL;
         let (code, tab) = loop {
+            if self.cancelled.load(Ordering::Relaxed) {
+                return Err("The Google sign-in was cancelled.".to_owned());
+            }
             if Instant::now() > until {
                 return Err("The Google sign-in expired. Start again in orcxide.".to_owned());
             }

@@ -4617,8 +4617,15 @@ and its entry stays in the keyring.
   by `ORCXIDE_BOT`, else by its folder, as for the other commands of bots.
 - **More than Orca asks** (as orcxide does elsewhere): `disconnect` needs `--force`, and so do a client that replaces
   another and an export over a file.
-- **Not built:** Orca's guided set-up of the client in the Google Cloud Console (its cards and watchers), the pages of
-  Google in the settings, sign-in from a paired phone.
+- **Settings › Bots** is Orca's page for the switches of bots, which moved there from General, and for Google: import
+  the file of the team's app (or let it go on the card), pick services and connect (the address of a page that can't
+  load is pasted in the field, with Enter), the accounts with what mends each, the default, adding a service, removal,
+  "Use another account" and "Share setup". The rest of Orca's page (connectors, the list of bots, Composio) is not on
+  it. It differs where the guided set-up is missing: there is no "Set up Google", and "Use another account" signs in
+  through the app at once, without Orca's menu that also offers a new app. Adding a service opens in the page, not in
+  a dialog, and the services have no product logos (they are Google's).
+- **Not built:** Orca's guided set-up of the client in the Google Cloud Console (its cards and watchers), and sign-in
+  from a paired phone (orcxide has no pairing).
 - `gmail …`, `calendar …` and `contacts find` print what others wrote fenced as content, and are Orca's commands with
   Orca's guards: mail is saved as a draft and sent as its own step, a draft goes to Trash (never deleted), Spam and
   Trash are not moved to, a download never writes over a file, and a change of a meeting asks Google to refuse it when

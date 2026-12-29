@@ -153,6 +153,24 @@ impl Host {
         })
     }
 
+    /// Ask Google again what each service of the account `email` can do, and keep the answer.
+    pub fn recheck(&self, email: &str) -> Result<(), String> {
+        let (mut fresh, token) = self.fresh(email, false)?;
+        let tokens = self.store.tokens(&fresh.email)?;
+        fresh.services = readiness::check(
+            self,
+            &token,
+            &fresh.granted,
+            &fresh.choices,
+            fresh.project_id.as_deref(),
+        );
+        fresh.checked_at = Some(now());
+        let refresh = tokens.refresh_token.as_ref();
+        refresh.map_or(Ok(()), |refresh| {
+            self.store.replace(&fresh, &tokens, refresh)
+        })
+    }
+
     /// The accounts that the bot in `folder` may use; `None` while Google is off for it.
     pub fn bot_access(&self, folder: &str) -> Result<Option<Access>, String> {
         Ok(self.store.bots()?.remove(folder))

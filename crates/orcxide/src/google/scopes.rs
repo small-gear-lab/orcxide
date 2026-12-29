@@ -53,7 +53,7 @@ impl Service {
         }
     }
 
-    const fn api(self) -> &'static str {
+    pub const fn api(self) -> &'static str {
         match self {
             Self::Gmail => "gmail.googleapis.com",
             Self::Calendar => "calendar-json.googleapis.com",

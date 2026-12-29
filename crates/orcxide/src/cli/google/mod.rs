@@ -209,23 +209,8 @@ fn account_lines(account: &Account, default: Option<&str>) -> Vec<String> {
 /// Read each account's services anew; a grant that Google ended shows as Reconnect.
 fn check(world: &World, accounts: &[Account]) {
     for account in accounts {
-        let Ok((mut fresh, token)) = world.host.fresh(&account.email, false) else {
-            continue;
-        };
-        let Ok(tokens) = world.host.store.tokens(&fresh.email) else {
-            continue;
-        };
-        fresh.services = crate::google::readiness::check(
-            &world.host,
-            &token,
-            &fresh.granted,
-            &fresh.choices,
-            fresh.project_id.as_deref(),
-        );
-        fresh.checked_at = Some(crate::google::now());
-        if let Some(refresh) = &tokens.refresh_token {
-            let _ = world.host.store.replace(&fresh, &tokens, refresh);
-        }
+        // What can't be checked now keeps what was found before.
+        let _ = world.host.recheck(&account.email);
     }
 }
 

@@ -24,6 +24,7 @@ use toml_edit::{DocumentMut, Item, Table, value};
 mod cleanup;
 mod colors;
 mod general;
+mod google;
 mod import;
 mod looks;
 mod notifications;
@@ -113,6 +114,8 @@ pub(super) enum Section {
     Terminal,
     /// The agents: which there are, and how each is started.
     Agents,
+    /// The switches of bots, and what their computer holds for them.
+    Bots,
     /// The chat view of agents.
     Chat,
     SourceControl,
@@ -139,12 +142,13 @@ pub(super) enum Section {
 }
 
 impl Section {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::General,
         Self::Appearance,
         Self::Editor,
         Self::Terminal,
         Self::Agents,
+        Self::Bots,
         Self::Chat,
         Self::SourceControl,
         Self::Notifications,
@@ -172,6 +176,7 @@ impl Section {
             Self::Editor => "Editor",
             Self::Terminal => "Terminal",
             Self::Agents => "Agents",
+            Self::Bots => "Bots",
             Self::Chat => "Chat",
             Self::SourceControl => "Source Control",
             Self::Notifications => "Notifications",
@@ -215,6 +220,7 @@ impl Section {
             Self::Editor => IconName::File,
             Self::Terminal => IconName::SquareTerminal,
             Self::Agents => IconName::Bot,
+            Self::Bots => IconName::Users,
             Self::Chat => IconName::MessageSquare,
             Self::SourceControl => IconName::GitBranch,
             Self::Notifications => IconName::Bell,
@@ -716,21 +722,21 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "bots.enabled",
-        section: Section::General,
+        section: Section::Bots,
         title: "Enable bots",
         said: "Show local and remote bots and let local bots receive messages and run automations. Turning this off hides bots but keeps files, memory and chats.",
         control: Control::Switch(|c| c.bots.enabled),
     },
     Setting {
         key: "confirmations.bot_agent_switch",
-        section: Section::General,
+        section: Section::Bots,
         title: "Ask before switching a bot’s agent",
         said: "Switching agents in Home Chat also changes the bot’s default agent.",
         control: Control::Switch(|c| c.confirmations.bot_agent_switch),
     },
     Setting {
         key: "bots.queue_follow_ups",
-        section: Section::General,
+        section: Section::Bots,
         title: "Queue follow-ups while a bot works",
         said: "Wait until the bot finishes. When off, it reads follow-ups at its next step. Slack is unaffected.",
         control: Control::Switch(|c| c.bots.queue_follow_ups),
@@ -2308,6 +2314,7 @@ pub(super) struct Settings {
     shortcuts: shortcuts::Editing,
     pub(super) profiles: profiles::Page,
     pub(super) passwords: passwords::State,
+    pub(super) google: google::Page,
     pub(super) mcp: super::mcp_servers::Servers,
     pub(super) accounts: super::accounts::Accounts,
     pub(super) integrations: super::integrations::Integrations,
@@ -2448,6 +2455,9 @@ impl Workbench {
             self.toggle_settings(window, cx);
         }
         self.settings.section = section;
+        if section == Section::Bots {
+            self.settings.google.changed();
+        }
         self.focus_settings(window, cx);
         cx.notify();
     }
@@ -2944,6 +2954,9 @@ impl Workbench {
                     if section == Section::McpServers {
                         this.read_mcp();
                     }
+                    if section == Section::Bots {
+                        this.settings.google.changed();
+                    }
                     this.settings.shortcuts.stop();
                     if section == Section::Integrations {
                         this.check_integrations(window, cx);
@@ -3106,10 +3119,16 @@ impl Workbench {
     fn under_settings(
         &self,
         section: Section,
+        config: &Config,
         sought: &str,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         match section {
+            Section::Bots if config.bots.enabled => self
+                .google_card(sought, cx)
+                .map(IntoElement::into_any_element)
+                .into_iter()
+                .collect(),
             Section::Browser if !sought.is_empty() => {
                 let mut cards = Vec::new();
                 if self.profiles_sought(sought) {
@@ -3225,7 +3244,7 @@ impl Workbench {
             } else {
                 Vec::new()
             };
-            let under = self.under_settings(section, &sought, cx);
+            let under = self.under_settings(section, &config, &sought, cx);
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought) && s.applies(&config))

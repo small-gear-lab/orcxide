@@ -100,7 +100,7 @@ pub fn lines(asked: &Arc<Mutex<Vec<Asked>>>) -> Vec<String> {
 const CLIENT: &str =
     r#"{"installed":{"client_id":"c.apps.googleusercontent.com","client_secret":"client-secret"}}"#;
 
-fn signing_in(method: &str, path: &str, request: &Asked) -> Answer {
+pub fn signing_in(method: &str, path: &str, request: &Asked) -> Answer {
     let claims = json!({"sub": "7", "email": "Me@Example.org", "email_verified": true});
     let id = format!("x.{}.x", URL_SAFE_NO_PAD.encode(claims.to_string()));
     let all = super::scopes::asked(&Choice::ALL);
@@ -121,7 +121,7 @@ fn signing_in(method: &str, path: &str, request: &Asked) -> Answer {
 }
 
 /// Ask the server of a sign-in for `target` as a browser does.
-fn visit(port: u16, target: &str) -> String {
+pub fn visit(port: u16, target: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("listening");
     write!(stream, "GET {target} HTTP/1.1\r\n\r\n").expect("sent");
     let mut said = String::new();
@@ -129,7 +129,7 @@ fn visit(port: u16, target: &str) -> String {
     said
 }
 
-fn part(page: &str, name: &str) -> String {
+pub fn part(page: &str, name: &str) -> String {
     let found = page.split(['?', '&']).find_map(|p| p.strip_prefix(name));
     found.expect("part").replace("%3A", ":").replace("%2F", "/")
 }
