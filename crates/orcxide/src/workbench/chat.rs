@@ -685,7 +685,7 @@ impl Workbench {
     fn show_terminal_row(&self, chat: &Chat, cx: &Context<Self>) -> Div {
         let row = div().flex().justify_end().items_center().gap_2();
         row.children(self.agent_options(chat, cx))
-            .children(chat.context.map(meters::ring))
+            .children(chat.context.map(|used| meters::ring(used, cx)))
             .child(
                 Button::new("show-terminal")
                     .debug_selector(|| "show-terminal".to_owned())

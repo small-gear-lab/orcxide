@@ -67,7 +67,7 @@ pub(in crate::workbench) fn clock(at: i64) -> String {
 }
 
 /// The ring of the context used, with the numbers under the pointer.
-pub(super) fn ring(used: Used) -> impl IntoElement {
+pub(super) fn ring(used: Used, cx: &App) -> impl IntoElement {
     let percent = used.percentage();
     let mut said = trf(
         "Context {} of {} tokens, {}% used",
@@ -92,7 +92,14 @@ pub(super) fn ring(used: Used) -> impl IntoElement {
         .items_center()
         .gap_1()
         .text_xs()
-        .child(ProgressCircle::new("context-used").value(filled).xsmall())
+        // Red says that the window is nearly spent.
+        .when(percent >= 90, |ring| ring.text_color(cx.theme().danger))
+        .child(
+            ProgressCircle::new("context-used")
+                .value(filled)
+                .xsmall()
+                .when(percent >= 90, |circle| circle.color(cx.theme().danger)),
+        )
         .child(format!("{percent}%"))
         .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
 }
