@@ -22,6 +22,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -330,10 +331,24 @@ impl Workbench {
             layout.folders.iter_mut().for_each(|f| f.folded = false);
         }
         let (rows, roots) = layout.arrange(&keys);
-        rows.into_iter()
+        let rows: Vec<FolderRow> = rows
+            .into_iter()
+            .filter(|row| match row {
+                FolderRow::Folder(_, members) => query.is_empty() || !members.is_empty(),
+                FolderRow::Entry(..) => true,
+            })
+            .collect();
+        let pinned = layout.arrange_pins(&rows, &keys);
+        let (rows, heading) = match pinned {
+            Some(pinned) => (pinned.rows, Some((pinned.listed, pinned.top))),
+            None => (rows, None),
+        };
+        let mut shown: Vec<AnyElement> = rows
+            .into_iter()
             .filter_map(|row| match row {
-                FolderRow::Folder(folder, members) => (query.is_empty() || !members.is_empty())
-                    .then(|| self.folder_row(&folder, &members, &roots, cx)),
+                FolderRow::Folder(folder, members) => {
+                    Some(self.folder_row(&folder, &members, &roots, cx))
+                }
                 FolderRow::Entry(key, inside) => {
                     let row = self.entry_row(&key, cx)?;
                     Some(
@@ -345,7 +360,138 @@ impl Workbench {
                     )
                 }
             })
+            .collect();
+        if let Some((listed, _)) = heading {
+            shown.insert(0, self.pinned_heading(&listed, cx));
+        }
+        shown
+    }
+
+    /// Heads the pinned rows. Folded, it says how many pins it holds and what waits on the owner.
+    fn pinned_heading(&self, listed: &[String], cx: &Context<Self>) -> AnyElement {
+        let folded = self.bots.layout.pins_folded;
+        let members = |key: &String| {
+            key.strip_prefix("folder:").map_or_else(
+                || vec![key.clone()],
+                |id| {
+                    let filed = self.bots.layout.folder(id);
+                    filed.map_or_default(|f| f.keys.clone())
+                },
+            )
+        };
+        let reached: BTreeSet<String> = listed.iter().flat_map(members).collect();
+        let needs: usize = reached.iter().map(|key| self.need_you(key)).sum();
+        let needs = match (folded, needs) {
+            (true, 1) => Some(tr("1 needs you").to_owned()),
+            (true, 2..) => Some(trf("{} need you", &[&needs.to_string()])),
+            _ => None,
+        };
+        let chevron = if folded {
+            IconName::ChevronRight
+        } else {
+            IconName::ChevronDown
+        };
+        div()
+            .id("bot-pins")
+            .debug_selector(|| "bot-pins".to_owned())
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1p5()
+            .h_7()
+            .px_3()
+            .text_xs()
+            .cursor_pointer()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr("Pinned"))
+            .children(folded.then(|| listed.len().to_string()))
+            .child(Icon::new(chevron).size_3())
+            .children(needs.map(|needs| div().ml_auto().child(needs)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.change_folders(|layout| layout.pins_folded = !folded, cx);
+            }))
+            .into_any_element()
+    }
+
+    /// The pins that are listed, in their order.
+    fn listed_pins(&self) -> Vec<String> {
+        let keys = self.bot_keys();
+        let folders = &self.bots.layout.folders;
+        (self.bots.layout.pins.iter())
+            .filter(|pin| keys.contains(pin) || folders.iter().any(|f| f.row_key() == **pin))
+            .cloned()
             .collect()
+    }
+
+    fn move_pin(&mut self, key: &str, to: usize, cx: &mut Context<Self>) {
+        let (listed, key) = (self.listed_pins(), key.to_owned());
+        self.change_folders(move |layout| layout.move_pin(&listed, &key, to), cx);
+    }
+
+    /// "Pin" or "Unpin" in the menu of a row, and for a pinned one the two moves.
+    fn pin_entries(
+        workbench: &WeakEntity<Self>,
+        key: &str,
+        mut menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        let this = this.read(cx);
+        let pinned = this.bots.layout.pins.iter().any(|pin| pin == key);
+        let listed = this.listed_pins();
+        let (label, icon) = if pinned {
+            ("Unpin", IconName::PinOff)
+        } else {
+            ("Pin", IconName::Pin)
+        };
+        let toggled = key.to_owned();
+        let opens = listed.is_empty();
+        menu = menu.item(
+            entry(workbench, label, move |this, _, cx| {
+                this.change_folders(|layout| layout.toggle_pin(&toggled, opens), cx);
+            })
+            .icon(icon),
+        );
+        let Some(at) = listed.iter().position(|pin| pin == key) else {
+            return menu;
+        };
+        for (label, icon, to) in [
+            ("Move up", IconName::ArrowUp, at.checked_sub(1)),
+            (
+                "Move down",
+                IconName::ArrowDown,
+                (at + 1 < listed.len()).then_some(at + 1),
+            ),
+        ] {
+            let moved = key.to_owned();
+            let item = entry(workbench, label, move |this, _, cx| {
+                if let Some(to) = to {
+                    this.move_pin(&moved, to, cx);
+                }
+            });
+            menu = menu.item(item.icon(icon).disabled(to.is_none()));
+        }
+        menu
+    }
+
+    /// A drop on a pinned row, or of one. Pins move among themselves, and a row that is not pinned has no place
+    /// beside a pinned one, except that a pinned folder files it. True when the drop is done with.
+    fn drop_among_pins(&mut self, key: &str, onto: &str, cx: &mut Context<Self>) -> bool {
+        let pins = &self.bots.layout.pins;
+        let pinned = |one: &str| pins.iter().any(|pin| pin == one);
+        match (pinned(key), pinned(onto)) {
+            (true, true) => {
+                if let Some(to) = self.listed_pins().iter().position(|pin| pin == onto) {
+                    self.move_pin(key, to, cx);
+                }
+                true
+            }
+            (true, false) => true,
+            (false, true) => !onto.starts_with("folder:") || key.starts_with("folder:"),
+            (false, false) => false,
+        }
     }
 
     fn row_matches(&self, key: &str, words: &[String]) -> bool {
@@ -425,7 +571,7 @@ impl Workbench {
     /// Drop the dragged row on the row of `onto`: below it when it was dragged down, else above.
     pub(super) fn drop_on_entry(&mut self, key: &str, onto: &str, cx: &mut Context<Self>) {
         let moving = self.dragged_keys(key);
-        if key == onto || moving.iter().any(|k| k == onto) {
+        if key == onto || moving.iter().any(|k| k == onto) || self.drop_among_pins(key, onto, cx) {
             return;
         }
         let keys = self.bot_keys();
@@ -465,6 +611,9 @@ impl Workbench {
 
     /// Drop the dragged row on a folder: a bot or group goes into it, a folder goes beside it.
     fn drop_on_folder(&mut self, key: &str, folder: &str, cx: &mut Context<Self>) {
+        if self.drop_among_pins(key, &format!("folder:{folder}"), cx) {
+            return;
+        }
         let entries = self.bot_keys();
         let moving = self.dragged_keys(key);
         let (key, folder) = (key.to_owned(), folder.to_owned());
@@ -520,6 +669,7 @@ impl Workbench {
             name: folder.name.clone().into(),
         };
         let was_folded = folder.folded;
+        let pinned_key = row_key.clone();
         let (fold, dropped, menued) = (id.clone(), id.clone(), id);
         let workbench = cx.weak_entity();
         let index = roots.iter().position(|k| *k == row_key);
@@ -579,7 +729,10 @@ impl Workbench {
             .on_drop(cx.listener(move |this, dragged: &Dragged, _, cx| {
                 this.drop_on_folder(&dragged.key, &dropped, cx);
             }))
-            .context_menu(move |menu, _, _| folder_menu(&workbench, &menued, (up, down), menu))
+            .context_menu(move |menu, _, cx| {
+                let menu = Self::pin_entries(&workbench, &pinned_key, menu, cx);
+                folder_menu(&workbench, &menued, (up, down), menu.separator())
+            })
             .into_any_element()
     }
 
@@ -803,6 +956,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
+        let menu = match &keys[..] {
+            [key] => Self::pin_entries(workbench, key, menu, cx),
+            _ => menu,
+        };
         let workbench = workbench.clone();
         menu.submenu(tr("Move to folder"), window, cx, move |menu, _, _| {
             let moved = keys.clone();

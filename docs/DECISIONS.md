@@ -1646,6 +1646,10 @@ JPEG kept inside `bots.folders.json` at 64 px at most; the dialog says when savi
 it came from stays). A color of one's own can be picked. Orca also has an emoji picker, suggests letters from the name,
 takes WebP and offers more icons, and filters that hide paused or sleeping bots.
 
+As in Orca, a bot, a group chat or a folder can be pinned from its menu. Pins stand above the rest under "Pinned",
+which folds, keep their own order (moved from the menu or by dragging one onto another) and are kept in
+`bots.folders.json`; a pinned folder brings its members. Unlike Orca, a pin is not moved with Alt and an arrow.
+
 A group chat has at least two bots, a name ("A & B" when none is typed) and who replies to a post without a mention:
 all bots, only who is mentioned, or one of them. `@Name` and `@everyone` are read as Orca reads them; code and quotes
 address no one. The room, its members and what was said are `bots.groups.json` beside the homes, readable by the owner

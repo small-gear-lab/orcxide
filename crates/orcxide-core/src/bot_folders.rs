@@ -3,6 +3,8 @@
 //   src/renderer/src/components/bots/bot-sidebar-folders.ts
 //   src/renderer/src/components/bots/bot-folder-drop-plan.ts
 //   src/shared/bots/bot-sidebar-view.ts (the order is by hand unless another is chosen)
+// and the pinned rows, at commit ac959917bc5a:
+//   src/renderer/src/components/bots/sidebar/ordering/bot-pins.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Folders of bots and group chats, and their order. A bot or a group is told apart by a key; a folder lists the keys
@@ -65,6 +67,12 @@ pub struct FolderLayout {
     /// The order by hand from the first entry that is in no folder.
     #[serde(default)]
     pub loose: Vec<String>,
+    /// The pinned bots, group chats and folders (`folder:ID`), in the order of the owner.
+    #[serde(default)]
+    pub pins: Vec<String>,
+    /// Whether the pinned rows are folded away under their heading.
+    #[serde(default)]
+    pub pins_folded: bool,
     /// Which bots the list leaves out.
     #[serde(default)]
     pub hidden: HiddenBots,
@@ -457,6 +465,96 @@ impl FolderLayout {
     }
 }
 
+/// The rows with the pinned ones above the others.
+#[derive(Debug, Clone)]
+pub struct Pinned {
+    /// The pins that are listed, in their order.
+    pub listed: Vec<String>,
+    pub rows: Vec<FolderRow>,
+    /// How many of `rows`, from the first, stand under "Pinned".
+    pub top: usize,
+}
+
+impl FolderLayout {
+    /// Pin, or unpin. A new pin opens the folded section when nothing was listed in it.
+    pub fn toggle_pin(&mut self, key: &str, opens: bool) {
+        if let Some(at) = self.pins.iter().position(|pin| pin == key) {
+            self.pins.remove(at);
+        } else {
+            self.pins.push(key.to_owned());
+        }
+        self.pins_folded &= !opens;
+    }
+
+    /// Move the pin `key` to the place `to` among those `listed`. Pins that are not listed keep their places.
+    pub fn move_pin(&mut self, listed: &[String], key: &str, to: usize) {
+        let mut next: Vec<&String> = listed.iter().filter(|one| *one != key).collect();
+        let Some(moved) = listed.iter().find(|one| *one == key) else {
+            return;
+        };
+        next.insert(to.min(next.len()), moved);
+        let mut next = next.into_iter();
+        for pin in &mut self.pins {
+            if listed.contains(pin)
+                && let Some(one) = next.next()
+            {
+                pin.clone_from(one);
+            }
+        }
+    }
+
+    /// List each pin once, above the rest of `rows`. A pinned folder brings its open members, less those pinned
+    /// themselves. `entries` are all bots and group chats that are shown. None when nothing pinned is shown.
+    #[must_use]
+    pub fn arrange_pins(&self, rows: &[FolderRow], entries: &[String]) -> Option<Pinned> {
+        let folder = |key: &str| {
+            rows.iter()
+                .find(|row| matches!(row, FolderRow::Folder(folder, _) if folder.row_key() == key))
+        };
+        let listed: Vec<String> = (self.pins.iter())
+            .filter(|key| entries.contains(key) || folder(key).is_some())
+            .cloned()
+            .collect();
+        if listed.is_empty() {
+            return None;
+        }
+        let mut above: HashSet<&str> = listed.iter().map(String::as_str).collect();
+        let mut top = Vec::new();
+        for key in &listed {
+            let Some(FolderRow::Folder(pinned, members)) = folder(key) else {
+                above.insert(key);
+                if !self.pins_folded {
+                    top.push(FolderRow::Entry(key.clone(), false));
+                }
+                continue;
+            };
+            above.extend(members.iter().map(String::as_str));
+            if self.pins_folded {
+                continue;
+            }
+            top.push(FolderRow::Folder(pinned.clone(), members.clone()));
+            if !pinned.folded {
+                let own = members.iter().filter(|member| !self.pins.contains(member));
+                top.extend(own.map(|member| FolderRow::Entry(member.clone(), true)));
+            }
+        }
+        let count = top.len();
+        top.extend(
+            (rows.iter())
+                .filter(|row| match row {
+                    FolderRow::Folder(folder, _) => !above.contains(folder.row_key().as_str()),
+                    FolderRow::Entry(key, _) => !above.contains(key.as_str()),
+                })
+                .cloned(),
+        );
+        Some(Pinned {
+            listed,
+            rows: top,
+            top: count,
+        })
+    }
+}
+
 /// The folders as they are kept beside the homes of the bots.
 #[derive(Debug, Clone)]
 pub struct Folders {
@@ -651,6 +749,41 @@ mod tests {
         layout.drop_entry("a", &place, &keys(&["a", "b", "c"]));
         assert_eq!(layout.sort, BotSort::Manual);
         assert_eq!(shown(&layout, &["c", "b", "a"]), ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn pins_stand_above_the_rest_and_move_among_themselves() {
+        let mut layout = FolderLayout {
+            folders: vec![folder("f", &["a", "b"])],
+            ..FolderLayout::default()
+        };
+        let entries = keys(&["a", "b", "c", "d"]);
+        let said = |rows: &[FolderRow]| -> Vec<String> {
+            rows.iter()
+                .map(|row| match row {
+                    FolderRow::Folder(folder, _) => folder.row_key(),
+                    FolderRow::Entry(key, _) => key.clone(),
+                })
+                .collect()
+        };
+        let (rows, _) = layout.arrange(&entries);
+        assert!(layout.arrange_pins(&rows, &entries).is_none());
+        layout.pins_folded = true;
+        layout.toggle_pin("d", true);
+        assert!(!layout.pins_folded);
+        layout.toggle_pin("gone", false);
+        layout.toggle_pin("folder:f", false);
+        layout.toggle_pin("a", false);
+        let pinned = layout.arrange_pins(&rows, &entries).expect("pinned");
+        assert_eq!(pinned.listed, keys(&["d", "folder:f", "a"]));
+        // The member that is pinned itself is listed once, in its own place.
+        assert_eq!(said(&pinned.rows), keys(&["d", "folder:f", "b", "a", "c"]));
+        assert_eq!(pinned.top, 4);
+        layout.move_pin(&pinned.listed, "a", 0);
+        assert_eq!(layout.pins, keys(&["a", "gone", "d", "folder:f"]));
+        layout.pins_folded = true;
+        let pinned = layout.arrange_pins(&rows, &entries).expect("pinned");
+        assert_eq!((said(&pinned.rows), pinned.top), (keys(&["c"]), 0));
     }
 
     #[test]

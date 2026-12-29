@@ -6329,7 +6329,17 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
     told(&root, "you were just created", cx);
-    // Open in New Window, Rename, Move to folder, Bot settings, Pause, Copy Path, Mark Unread, Mute, Delete bot.
+    // Open in New Window, Rename, Pin, Move to folder, Bot settings, Pause, Copy Path, Mark Unread, Mute,
+    // Delete bot.
+    menu_of("bot-0", "down down down enter", cx);
+    let pins = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.bots.layout.pins.clone())
+    };
+    assert_eq!(pins(cx), ["scout"]);
+    assert!(cx.debug_bounds("bot-pins").is_some());
+    menu_of("bot-0", "down down down enter", cx);
+    assert_eq!(pins(cx), [] as [String; 0]);
+    assert!(cx.debug_bounds("bot-pins").is_none());
     menu_of("bot-0", "down down enter", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Ranger");
@@ -6350,7 +6360,7 @@ fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppConte
         });
     });
     // Its settings are a view beside its terminals; a switch there leaves the rest as it was.
-    menu_of("bot-0", "down down down down enter", cx);
+    menu_of("bot-0", "down down down down down enter", cx);
     press("bot-active", cx);
     assert!(bot(cx).settings.paused);
     assert_eq!(
@@ -6398,7 +6408,7 @@ fn a_bot_is_named_and_pictured_in_its_settings_and_replacing_asks(cx: &mut TestA
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
     told(&root, "you were just created", cx);
-    menu_of("bot-0", "down down down down enter", cx);
+    menu_of("bot-0", "down down down down down enter", cx);
     press("bot-name", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Ranger");
@@ -14757,7 +14767,7 @@ fn the_row_of_a_group_chat_has_its_card_and_is_renamed_muted_and_marked(cx: &mut
     );
     cx.executor().advance_clock(Duration::from_secs(1));
     cx.run_until_parked();
-    // Open in New Window, Rename, Move to folder, Manage members, Mark, Mute, Delete group.
+    // Open in New Window, Rename, Pin, Move to folder, Manage members, Mark, Mute, Delete group.
     menu_of("group-1", "down down enter", cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Release");
@@ -14765,15 +14775,15 @@ fn the_row_of_a_group_chat_has_its_card_and_is_renamed_muted_and_marked(cx: &mut
     cx.run_until_parked();
     assert_eq!(group().name, "Release");
 
-    menu_of("group-1", "down down down down down down enter", cx);
+    menu_of("group-1", "down down down down down down down enter", cx);
     assert!(group().muted);
-    menu_of("group-1", "down down down down down down enter", cx);
+    menu_of("group-1", "down down down down down down down enter", cx);
     assert!(!group().muted);
 
     let marked = |cx: &VisualTestContext| {
         cx.read_entity(&view, |this, _| this.bots.layout.unread.contains("group:1"))
     };
-    menu_of("group-1", "down down down down down enter", cx);
+    menu_of("group-1", "down down down down down down enter", cx);
     assert!(marked(cx));
     press("group-1", cx);
     assert!(!marked(cx), "seen once opened");
