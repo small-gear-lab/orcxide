@@ -5,8 +5,9 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use orcxide_core::{Project, Repository};
+use orcxide_core::{Project, Repository, RepositorySettings};
 use serde_json::{Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed};
@@ -39,6 +40,57 @@ pub const SPECS: &[Spec] = &[
         usage: "repo show --repo <selector> [--json]",
         flags: "repo",
         run: show,
+        ..SPEC
+    },
+    Spec {
+        path: "repo set",
+        summary: "Set whether a repo lists the worktrees made outside orcxide",
+        usage: "repo set --repo <selector> --external-worktree-visibility show|hide|inherit [--json]",
+        flags: "repo external-worktree-visibility",
+        notes: &[
+            "show and hide override the global non-orcxide worktree visibility default for this repo; inherit clears the override.",
+            "Per-worktree visibility rules still apply.",
+        ],
+        examples: &[
+            "orcxide repo set --repo path:/path/to/repo --external-worktree-visibility show --json",
+        ],
+        run: |call| set(&repositories().map_err(Failure::runtime)?, call),
+        ..SPEC
+    },
+    Spec {
+        path: "repo hide",
+        summary: "Hide a project from the sidebar",
+        usage: "repo hide --repo <selector> [--json]",
+        flags: "repo",
+        notes: &[
+            "Only the view changes: open terminals, agents, automations and scripts keep running, and repo list still lists the repo with hiddenAt set.",
+        ],
+        examples: &["orcxide repo hide --repo name:orca --json"],
+        run: |call| set_hidden(&repositories().map_err(Failure::runtime)?, call, true),
+        ..SPEC
+    },
+    Spec {
+        path: "repo unhide",
+        summary: "Show a hidden project in the sidebar again",
+        usage: "repo unhide --repo <selector> [--json]",
+        flags: "repo",
+        run: |call| set_hidden(&repositories().map_err(Failure::runtime)?, call, false),
+        ..SPEC
+    },
+    Spec {
+        path: "project list",
+        summary: "List projects",
+        usage: "project list [--json]",
+        run: |_| Ok(project_list(&repositories().map_err(Failure::runtime)?)),
+        ..SPEC
+    },
+    Spec {
+        path: "project setups",
+        summary: "List the host setups of projects",
+        usage: "project setups [--project <id>] [--host local] [--json]",
+        flags: "project host",
+        notes: &["A project of orcxide is set up once, on this computer."],
+        run: |call| project_setups(&repositories().map_err(Failure::runtime)?, call),
         ..SPEC
     },
     Spec {
@@ -80,7 +132,156 @@ fn record(repository: &Repository) -> Value {
     if let Some(base) = orcxide_core::chosen_base_ref(&repository.path) {
         record["worktreeBaseRef"] = json!(base);
     }
+    if repository.settings.hidden {
+        record["hiddenAt"] = json!(repository.settings.hidden_at);
+    }
     record
+}
+
+/// Keep the settings of a repository as `change` makes them.
+fn configure(
+    repositories: &Repositories,
+    project: Project,
+    change: impl FnOnce(&mut RepositorySettings),
+) -> Result<Reply, Failure> {
+    let mut repository = project.repository;
+    change(&mut repository.settings);
+    repositories
+        .change(Change::Configure {
+            repository: repository.path.clone(),
+            name: repository.name.clone(),
+            settings: Box::new(repository.settings.clone()),
+        })
+        .map_err(Failure::runtime)?;
+    Ok(shown(&repository))
+}
+
+fn set(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
+    let selector = call.required("repo")?;
+    let show = match call.optional("external-worktree-visibility") {
+        Some("show") => Some(true),
+        Some("hide") => Some(false),
+        Some("inherit") => None,
+        Some(_) => {
+            return Err(Failure::argument(
+                "--external-worktree-visibility must be show, hide, or inherit.",
+            ));
+        }
+        None => {
+            return Err(Failure::argument("Pass --external-worktree-visibility."));
+        }
+    };
+    let project = selected(repositories, call.here, selector)?;
+    configure(repositories, project, |settings| {
+        settings.outside.show = show;
+    })
+}
+
+fn set_hidden(repositories: &Repositories, call: &Call, hidden: bool) -> Result<Reply, Failure> {
+    let project = selected(repositories, call.here, call.required("repo")?)?;
+    let at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    configure(repositories, project, |settings| {
+        settings.hidden = hidden;
+        settings.hidden_at = if hidden { at } else { 0 };
+    })
+}
+
+fn project_list(repositories: &Repositories) -> Reply {
+    let projects: Vec<Value> = repositories
+        .list()
+        .into_iter()
+        .map(|project| {
+            let repository = project.repository;
+            let identity =
+                orcxide_core::origin_remote(&repository.path).and_then(|(host, path)| {
+                    let provider = match host.as_str() {
+                        "github.com" => "github",
+                        "gitlab.com" => "gitlab",
+                        _ => return None,
+                    };
+                    let (owner, name) = path.rsplit_once('/')?;
+                    Some(json!({"provider": provider, "owner": owner, "repo": name}))
+                });
+            json!({"id": id(&repository.path), "displayName": repository.name,
+                "providerIdentity": identity})
+        })
+        .collect();
+    let text = if projects.is_empty() {
+        "No projects found.".to_owned()
+    } else {
+        projects
+            .iter()
+            .map(|project| {
+                let identity = &project["providerIdentity"];
+                let identity = identity["provider"].as_str().map_or_else(
+                    || "no-provider".to_owned(),
+                    |provider| {
+                        let part = |name: &str| identity[name].as_str().unwrap_or_default();
+                        format!("{provider}:{}/{}", part("owner"), part("repo"))
+                    },
+                );
+                let said = |name: &str| project[name].as_str().unwrap_or_default().to_owned();
+                format!("{}  {}  {identity}", said("id"), said("displayName"))
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Reply {
+        result: json!({ "projects": projects }),
+        text,
+    }
+}
+
+fn project_setups(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
+    if call.optional("host").is_some_and(|host| host != "local") {
+        return Err(Failure::argument(
+            "orcxide sets up projects on this computer only: --host local.",
+        ));
+    }
+    let wanted = call.optional("project");
+    let setups: Vec<Value> = repositories
+        .list()
+        .into_iter()
+        .map(|project| project.repository)
+        .filter(|repository| {
+            wanted.is_none_or(|wanted| id(&repository.path) == wanted || repository.name == wanted)
+        })
+        .map(|repository| {
+            let id = id(&repository.path);
+            let state = if repository.path.is_dir() {
+                "ready"
+            } else {
+                "error"
+            };
+            json!({"id": id, "projectId": id, "hostId": "local", "setupState": state,
+                "path": repository.path})
+        })
+        .collect();
+    let text = if setups.is_empty() {
+        "No project host setups found.".to_owned()
+    } else {
+        setups
+            .iter()
+            .map(|setup| {
+                let said = |name: &str| setup[name].as_str().unwrap_or_default().to_owned();
+                format!(
+                    "{}  project:{}  host:{}  {}  {}",
+                    said("id"),
+                    said("projectId"),
+                    said("hostId"),
+                    said("setupState"),
+                    said("path")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    Ok(Reply {
+        result: json!({ "setups": setups }),
+        text,
+    })
 }
 
 /// The project that `selector` names: `id:`, `name:`, `path:`, or any of the three without a prefix.
