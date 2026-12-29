@@ -254,6 +254,7 @@ impl Workbench {
             agent: None,
             idle_since: None,
             resting: None,
+            to_resume: false,
             name: None,
             custom_title: None,
             chat_name: None,

@@ -255,6 +255,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .children(self.resume_offer_segment(cx))
                     .children(self.agent_updates_segment(cx))
                     .children(self.floating_status(cx))
                     .children(self.blame_segment())

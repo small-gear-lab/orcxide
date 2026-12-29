@@ -6899,5 +6899,8 @@
   "Resume in New Chat": "Продолжить в новом чате",
   "Open a copy in terminal": "Открыть копию в терминале",
   "This chat keeps its own session and any running work.": "Этот чат сохраняет свою сессию и выполняемую работу.",
-  "There is no conversation to copy yet.": "Пока нечего копировать: разговора нет."
+  "There is no conversation to copy yet.": "Пока нечего копировать: разговора нет.",
+  "{} agent to resume": "{} агент для возобновления",
+  "{} agents to resume": "{} агента для возобновления",
+  "Dismiss all": "Скрыть все"
 }

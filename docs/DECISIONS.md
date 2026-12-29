@@ -4088,6 +4088,10 @@ client file of the owner, signs the bot in to read with it, and tells the bot wh
   also remembers it with its layout; a turn that ended after the window was closed, followed by a reboot, is asked
   about needlessly, which the words allow for.
 - Claude Code and Codex only, which take the prompt on the command line that resumes. A tab's first pane only.
+- With the setting off, the status bar says how many agents were cut off ("N agents to resume", Orca's words). Its
+  menu lists them, Resume asks all of them to carry on by typing the same words, and Dismiss all forgets them. It is
+  kept with the layout, so it stands until an agent works again. Unlike Orca there is no toast beside it, no choosing
+  of single ones and no list of what failed; one that does not read yet goes on waiting.
 
 ## Replies and selections in the chat (ported from Orca)
 

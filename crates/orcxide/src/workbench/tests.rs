@@ -386,6 +386,59 @@ fn an_agent_that_was_working_is_asked_to_carry_on(
 }
 
 #[gpui_kit::test]
+fn with_the_setting_off_the_status_bar_offers_to_resume_what_was_cut_off(
+    first: &mut TestAppContext,
+    second: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-offer-{}", std::process::id()));
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    // Says it works, and tells whether it was asked to carry on.
+    let script = "#!/bin/sh\nprintf c-1 > \"$ORCXIDE_STATUS.session\"\nprintf claude > \"$ORCXIDE_STATUS.agent\"\n\
+        printf working > \"$ORCXIDE_STATUS\"\nprintf '\\033[?2004h'\n\
+        case \" $* \" in *\"cut off partway\"*) echo carried-on;; *\" --resume c-1 \"*) echo went-on;; *) echo started;; esac\ncat\n:\n";
+    crate::stand_in::write(bin.join("claude"), script);
+    let directory = RuntimeDirectory::new(root.join("runtime"));
+    let set_up = |workbench: &mut Workbench| {
+        workbench.agent_path = Some(bin.clone().into_os_string());
+        workbench.status_directory = Some(root.join("status"));
+        workbench.prefs.chat.resume_interrupted = false;
+    };
+    let daemon = serve(&directory, &root);
+    {
+        let (view, cx) = connected_with(&directory, first, set_up);
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let launch = workbench.launches().remove(0);
+                workbench.start_agent(launch, window, cx);
+            });
+        });
+        wait_for(&view, "started", cx);
+        until(cx, "heard", |cx| {
+            cx.update(|window, cx| view.update(cx, |this, cx| this.read_statuses(window, cx)));
+            cx.read_entity(&view, |this, _| {
+                this.tab().is_some_and(|tab| tab.status.is_some())
+            })
+        });
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+    }
+    stop(&directory, daemon);
+
+    let daemon = serve(&directory, &root);
+    let (view, cx) = connected_with(&directory, second, set_up);
+    wait_for(&view, "went-on", cx);
+    assert!(!cx.read_entity(&view, screen).contains("cut off partway"));
+    // It is listed, then comes Resume.
+    assert!(cx.debug_bounds("status-resume").is_some(), "offered");
+    menu_item("status-resume", "down down enter", cx);
+    wait_for(&view, "Then carry on.", cx);
+    assert!(cx.debug_bounds("status-resume").is_none());
+    stop(&directory, daemon);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_restarted_daemon_resumes_the_conversations_of_agents(
     first: &mut TestAppContext,
     second: &mut TestAppContext,

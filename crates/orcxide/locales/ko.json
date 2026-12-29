@@ -6609,5 +6609,8 @@
   "Resume in New Chat": "새 채팅에서 재개",
   "Open a copy in terminal": "터미널에서 복사본 열기",
   "This chat keeps its own session and any running work.": "이 채팅은 자체 세션과 실행 중인 작업을 그대로 유지합니다.",
-  "There is no conversation to copy yet.": "아직 복사할 대화가 없습니다."
+  "There is no conversation to copy yet.": "아직 복사할 대화가 없습니다.",
+  "{} agent to resume": "재개할 에이전트 {}개",
+  "{} agents to resume": "재개할 에이전트 {}개",
+  "Dismiss all": "모두 무시"
 }

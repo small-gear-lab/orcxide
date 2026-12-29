@@ -52,8 +52,12 @@ impl Queued {
     }
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is a thing of its own")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {
+    /// Its agent was cut off by a restart and waits to be asked to carry on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub to_resume: bool,
     /// The agents that were stopped for sitting idle, by the sessions of their panes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hibernated: Vec<(SessionId, Asleep)>,

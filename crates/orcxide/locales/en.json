@@ -218,5 +218,8 @@
   "Context: {} of {} tokens": "Context: {} of {} tokens",
   "automations run claude or codex": "automations run claude or codex",
   "{} need sign-in#one": "{} needs sign-in",
-  "{} tools#one": "{} tool"
+  "{} tools#one": "{} tool",
+  "{} agent to resume": "{} agent to resume",
+  "{} agents to resume": "{} agents to resume",
+  "Dismiss all": "Dismiss all"
 }

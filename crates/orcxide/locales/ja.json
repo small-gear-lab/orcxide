@@ -6608,5 +6608,8 @@
   "Resume in New Chat": "新しいチャットで再開",
   "Open a copy in terminal": "ターミナルでコピーを開く",
   "This chat keeps its own session and any running work.": "このチャットのセッションと実行中の作業はそのまま残ります。",
-  "There is no conversation to copy yet.": "コピーできる会話はまだありません。"
+  "There is no conversation to copy yet.": "コピーできる会話はまだありません。",
+  "{} agent to resume": "再開可能な Agent {} 個",
+  "{} agents to resume": "再開する Agent {} 件",
+  "Dismiss all": "すべて非表示"
 }

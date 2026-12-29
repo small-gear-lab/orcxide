@@ -202,6 +202,7 @@ mod removal;
 mod reopen;
 mod resources;
 mod restore;
+mod resume_offer;
 mod reveal;
 mod review;
 mod search;
@@ -329,7 +330,10 @@ pub fn bind_keys(cx: &mut App) {
     bind_keys_with(cx, &BTreeMap::new(), ShortcutPriority::default());
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is a thing of its own")]
 struct Tab {
+    /// Its agent was cut off by a restart and waits to be asked to carry on.
+    to_resume: bool,
     id: Id,
     /// Where the agent of the tab reports, and what it said last.
     status_file: Option<PathBuf>,
@@ -1152,6 +1156,7 @@ impl Workbench {
             resting: tab.resting.clone(),
             hibernated: self.hibernated_to_save(tab),
             chat_name: tab.chat_name.clone(),
+            to_resume: tab.to_resume,
         })
     }
 
@@ -1229,6 +1234,7 @@ impl Workbench {
             agent: None,
             idle_since: None,
             resting: None,
+            to_resume: false,
             name: None,
             custom_title: None,
             chat_name: None,

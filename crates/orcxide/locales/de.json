@@ -6709,5 +6709,8 @@
   "Resume in New Chat": "In neuem Chat fortsetzen",
   "Open a copy in terminal": "Kopie im Terminal öffnen",
   "This chat keeps its own session and any running work.": "Dieser Chat behält seine eigene Sitzung und alle laufenden Aufgaben.",
-  "There is no conversation to copy yet.": "Es gibt noch kein Gespräch zum Kopieren."
+  "There is no conversation to copy yet.": "Es gibt noch kein Gespräch zum Kopieren.",
+  "{} agent to resume": "{} Agent zum Fortsetzen",
+  "{} agents to resume": "{} Agenten zum Fortsetzen",
+  "Dismiss all": "Alle verwerfen"
 }

@@ -725,6 +725,7 @@ fn run_tab(
         agent,
         idle_since: None,
         resting: None,
+        to_resume: false,
         name: title.filter(|title| !title.is_empty()),
         custom_title: None,
         chat_name: None,

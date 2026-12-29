@@ -739,6 +739,11 @@ impl Workbench {
                     tab.cleared = None;
                 }
                 tab.status = found;
+                // What begins to work was taken up, by whoever. A status that stood from before the restart is
+                // read first, and says nothing.
+                if found == Some(Status::Working) && tab.status.is_some() {
+                    tab.to_resume = false;
+                }
                 self.sidebar.dismissed.remove(&tab.id);
                 if found == Some(Status::Working)
                     && let (Some(path), Some(file)) = (&workspace.path, &spoke)

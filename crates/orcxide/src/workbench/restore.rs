@@ -24,7 +24,7 @@ use crate::status::{Status, keep_session};
 
 /// What an agent is asked when its turn was cut off, as Orca asks it
 /// (`src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation.ts`, commit 2f15851a3).
-const CARRY_ON: &str = "orcxide restarted, so your previous reply was cut off partway through. Before continuing, \
+pub(super) const CARRY_ON: &str = "orcxide restarted, so your previous reply was cut off partway through. Before continuing, \
     check whether your most recent action completed — don't repeat it if it did. Then carry on.";
 
 /// What came back of a remembered tab.
@@ -38,6 +38,8 @@ struct Panes {
     again: Option<Again>,
     /// Where on its host the agent of the tab is now, when that changed.
     moved: Option<OnHost>,
+    /// The agent was cut off, and is offered to be asked to carry on.
+    to_resume: bool,
 }
 
 struct Again {
@@ -83,6 +85,8 @@ struct Resumption {
     /// The agent and its conversation, when that is taken up.
     goes_on: Option<(String, String)>,
     banner: Banner,
+    /// Cut off, and not asked to carry on by itself.
+    offered: bool,
 }
 
 /// The session in which the program the tab was opened for ran.
@@ -340,6 +344,7 @@ impl Workbench {
         let goes_on = !replaced || status_file.is_some();
         let resting = saved.resting.clone().filter(|_| goes_on);
         Some(Tab {
+            to_resume: goes_on && (saved.to_resume || panes.to_resume),
             id: self.next_id(),
             name,
             custom_title: saved.custom_title.clone(),
@@ -384,6 +389,7 @@ impl Workbench {
         let resumed = (free && remote.is_none())
             .then(|| self.resumption(was))
             .flatten();
+        panes.to_resume |= resumed.as_ref().is_some_and(|resumed| resumed.offered);
         let (launch, banner) = if let Some((host, name)) = remote {
             let Some(launch) = self.again_on_host(host, name) else {
                 return;
@@ -534,6 +540,7 @@ impl Workbench {
                 launch: None,
                 goes_on: None,
                 banner: Banner::Unavailable,
+                offered: false,
             });
         };
         let there = conversation.transcript.as_ref().is_none_or(|t| t.exists());
@@ -547,14 +554,12 @@ impl Workbench {
         self.told_by_bot(&mut launch, bot.as_ref(), there);
         launch.directory = directory;
         // Both take a prompt after the conversation they go on with.
-        if there
-            && was.interrupted
-            && self.prefs.chat.resume_interrupted
-            && matches!(launch.id, Some("claude" | "codex"))
-        {
+        let cut_off = there && was.interrupted && matches!(launch.id, Some("claude" | "codex"));
+        if cut_off && self.prefs.chat.resume_interrupted {
             launch.prompt = Some(CARRY_ON.to_owned());
         }
         Some(Resumption {
+            offered: cut_off && !self.prefs.chat.resume_interrupted,
             goes_on: there.then(|| (agent.to_owned(), conversation.id.clone())),
             launch: Some(launch),
             banner: if there {

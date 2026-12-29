@@ -278,6 +278,7 @@ impl Workbench {
             agent: Some(wanted.agent.clone()),
             idle_since: None,
             resting: None,
+            to_resume: false,
             name: None,
             custom_title: None,
             chat_name: None,

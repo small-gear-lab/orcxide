@@ -6609,5 +6609,8 @@
   "Resume in New Chat": "在新聊天中恢復",
   "Open a copy in terminal": "在終端機中開啟副本",
   "This chat keeps its own session and any running work.": "此聊天會保留自己的工作階段和執行中的工作。",
-  "There is no conversation to copy yet.": "目前還沒有可複製的對話。"
+  "There is no conversation to copy yet.": "目前還沒有可複製的對話。",
+  "{} agent to resume": "{} 個代理程式待恢復",
+  "{} agents to resume": "{} 個代理程式待恢復",
+  "Dismiss all": "全部忽略"
 }
