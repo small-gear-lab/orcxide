@@ -112,13 +112,28 @@ pub struct Pull {
     pub problems: Vec<String>,
 }
 
+/// What a check says of one place of a file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Annotation {
+    /// From the root of the repository; empty when it names no file.
+    pub path: String,
+    /// The line it starts at; 0 when it names none.
+    pub line: u64,
+    pub level: String,
+    pub title: String,
+    pub message: String,
+    pub raw: String,
+}
+
 /// What is known of one check.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Details {
     pub status: String,
     pub title: String,
     pub summary: String,
-    pub annotations: Vec<String>,
+    /// What the output says beside its summary.
+    pub text: String,
+    pub annotations: Vec<Annotation>,
     pub failed_steps: Vec<String>,
     pub log: Option<String>,
 }
@@ -470,6 +485,7 @@ pub fn details(gh: &Gh, target: &Target, job: u64) -> Result<Details, String> {
         }),
         title: line(&run["output"]["title"]),
         summary: clean(run["output"]["summary"].as_str().unwrap_or_default()),
+        text: clean(run["output"]["text"].as_str().unwrap_or_default()),
         failed_steps: list(&steps["steps"])
             .filter(|step| step["conclusion"] == "failure")
             .map(|step| line(&step["name"]))
@@ -480,9 +496,13 @@ pub fn details(gh: &Gh, target: &Target, job: u64) -> Result<Details, String> {
         && let Ok(found) = api(&format!("check-runs/{job}/annotations?per_page=20"))
     {
         details.annotations = list(&found)
-            .map(|one| {
-                let at = one["start_line"].as_u64().unwrap_or_default();
-                format!("{}:{at} {}", line(&one["path"]), line(&one["message"]))
+            .map(|one| Annotation {
+                path: line(&one["path"]),
+                line: one["start_line"].as_u64().unwrap_or_default(),
+                level: line(&one["annotation_level"]),
+                title: line(&one["title"]),
+                message: clean(one["message"].as_str().unwrap_or_default()),
+                raw: clean(one["raw_details"].as_str().unwrap_or_default()),
             })
             .collect();
     }

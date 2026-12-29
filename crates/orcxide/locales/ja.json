@@ -6475,5 +6475,11 @@
   "Code breakdown": "コードの内訳",
   "Lines of code": "コード行数",
   "Tests": "テスト",
-  "Generated": "自動生成"
+  "Generated": "自動生成",
+  "Copy output": "出力をコピー",
+  "Copy annotations": "注釈をコピー",
+  "Copy log excerpt": "ログの抜粋をコピー",
+  "Annotation": "注釈",
+  "Open file at this line": "この行でファイルを開く",
+  "Showing first 20 annotations": "最初の 20 件の注釈を表示"
 }

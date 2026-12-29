@@ -231,6 +231,7 @@ pub(super) fn details(place: &Place, job: u64) -> Result<Details, String> {
     Ok(Details {
         title: line(&said["failure_reason"]),
         summary: String::new(),
+        text: String::new(),
         annotations: Vec::new(),
         failed_steps: Vec::new(),
         log,

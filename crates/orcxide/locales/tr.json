@@ -6503,5 +6503,11 @@
   "Code breakdown": "Kod dağılımı",
   "Lines of code": "Kod satırları",
   "Tests": "Testler",
-  "Generated": "Üretilen"
+  "Generated": "Üretilen",
+  "Copy output": "Çıktıyı kopyala",
+  "Copy annotations": "Ek açıklamaları kopyala",
+  "Copy log excerpt": "Log alıntısını kopyala",
+  "Annotation": "Ek Açıklama",
+  "Open file at this line": "Dosyayı bu satırda aç",
+  "Showing first 20 annotations": "İlk 20 ek not gösteriliyor"
 }

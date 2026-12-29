@@ -6476,5 +6476,11 @@
   "Code breakdown": "程式碼分類統計",
   "Lines of code": "程式碼行數",
   "Tests": "測試",
-  "Generated": "自動產生"
+  "Generated": "自動產生",
+  "Copy output": "複製輸出",
+  "Copy annotations": "複製註解",
+  "Copy log excerpt": "複製記錄摘錄",
+  "Annotation": "註解",
+  "Open file at this line": "在此行開啟檔案",
+  "Showing first 20 annotations": "顯示前 20 個註解"
 }

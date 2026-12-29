@@ -36,7 +36,8 @@ END
     ;;
   *actions/jobs/22/logs) echo 'error: it broke' ;;
   *actions/jobs/22) echo '{"id":22,"conclusion":"failure","steps":[{"name":"test","conclusion":"failure"}]}' ;;
-  *check-runs/22) echo '{"conclusion":"failure","output":{"annotations_count":0}}' ;;
+  *check-runs/22/annotations*) echo '[{"path":"src/main.rs","start_line":2,"annotation_level":"failure","message":"broke here"}]' ;;
+  *check-runs/22) echo '{"conclusion":"failure","output":{"annotations_count":1}}' ;;
   *resolveReviewThread*) echo '{}' ;;
   *"--method POST"*) echo '{}' ;;
   *"--method PATCH"*) cat >> "$here/given"; echo '{}' ;;
@@ -161,6 +162,8 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
 
     click("check-0", cx);
     wait(cx, "the log", |cx| cx.debug_bounds("check-log").is_some());
+    assert!(cx.debug_bounds("annotation-0").is_some());
+    assert!(cx.debug_bounds("check-log-copy").is_some());
 
     click("resolve-0", cx);
     wait(cx, "resolved", |_| {

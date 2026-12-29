@@ -6576,5 +6576,11 @@
   "Code breakdown": "Code-Aufschlüsselung",
   "Lines of code": "Codezeilen",
   "Tests": "Tests",
-  "Generated": "Generiert"
+  "Generated": "Generiert",
+  "Copy output": "Ausgabe kopieren",
+  "Copy annotations": "Anmerkungen kopieren",
+  "Copy log excerpt": "Protokollauszug kopieren",
+  "Annotation": "Anmerkung",
+  "Open file at this line": "Datei an dieser Zeile öffnen",
+  "Showing first 20 annotations": "Die ersten 20 Anmerkungen werden angezeigt"
 }

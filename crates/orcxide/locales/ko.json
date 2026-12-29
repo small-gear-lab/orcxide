@@ -6476,5 +6476,11 @@
   "Code breakdown": "코드 분석",
   "Lines of code": "코드 줄 수",
   "Tests": "테스트",
-  "Generated": "자동 생성"
+  "Generated": "자동 생성",
+  "Copy output": "출력 복사",
+  "Copy annotations": "주석 복사",
+  "Copy log excerpt": "로그 발췌 복사",
+  "Annotation": "주석",
+  "Open file at this line": "이 줄에서 파일 열기",
+  "Showing first 20 annotations": "처음 20개의 주석 표시 중"
 }

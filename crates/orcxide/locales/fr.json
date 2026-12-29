@@ -6579,5 +6579,11 @@
   "Code breakdown": "Répartition du code",
   "Lines of code": "Lignes de code",
   "Tests": "Tests",
-  "Generated": "Généré"
+  "Generated": "Généré",
+  "Copy output": "Copier la sortie",
+  "Copy annotations": "Copier les annotations",
+  "Copy log excerpt": "Copier l'extrait de log",
+  "Annotation": "Annotation",
+  "Open file at this line": "Ouvrir le fichier à cette ligne",
+  "Showing first 20 annotations": "Affichage des 20 premières annotations"
 }

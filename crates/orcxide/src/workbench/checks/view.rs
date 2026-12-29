@@ -8,8 +8,11 @@
 
 //! What the Checks panel shows.
 
+use std::path::{Component, Path};
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
@@ -20,7 +23,7 @@ use orcxide_core::Removal;
 use orcxide_core::merge_preview::RECALCULATE;
 
 use super::ai::Queued;
-use crate::github::branch::{Check, Details, Pull, State, Thread};
+use crate::github::branch::{Annotation, Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
 use crate::github::item::{Target, clean};
 use crate::github::items::Act;
@@ -80,6 +83,129 @@ fn heading(said: &'static str) -> Div {
         .child(tr(said))
 }
 
+/// A button that copies `text`, at the right.
+fn copy(id: &'static str, label: &'static str, text: String) -> Div {
+    div()
+        .debug_selector(move || id.to_owned())
+        .flex()
+        .justify_end()
+        .child(Clipboard::new(id).value(text).tooltip(label).xsmall())
+}
+
+fn copy_output(read: &Details) -> Option<Div> {
+    let parts = [&read.title, &read.summary, &read.text];
+    let said: Vec<&str> = parts
+        .iter()
+        .filter(|p| !p.is_empty())
+        .map(|p| p.as_str())
+        .collect();
+    (!said.is_empty()).then(|| copy("check-output-copy", tr("Copy output"), said.join("\n\n")))
+}
+
+/// Where an annotation points, as `path:line`.
+fn location(one: &Annotation) -> String {
+    let path = if one.path.is_empty() {
+        tr("Annotation")
+    } else {
+        &one.path
+    };
+    match one.line {
+        0 => path.to_owned(),
+        line => format!("{path}:{line}"),
+    }
+}
+
+fn copied(all: &[Annotation]) -> String {
+    let one = |one: &Annotation| {
+        let parts = [
+            &location(one),
+            &one.level,
+            &one.title,
+            &one.message,
+            &one.raw,
+        ];
+        let parts: Vec<&str> = parts
+            .iter()
+            .filter(|p| !p.is_empty())
+            .map(|p| p.as_str())
+            .collect();
+        parts.join("\n")
+    };
+    all.iter().map(one).collect::<Vec<_>>().join("\n\n")
+}
+
+/// The annotations of a check, each with its place, which opens the file there.
+fn annotations(all: &[Annotation], cx: &Context<Workbench>) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let heading = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(div().text_color(muted).child(tr("Annotations")))
+        .child(copy(
+            "check-annotations-copy",
+            tr("Copy annotations"),
+            copied(all),
+        ));
+    let rows = all.iter().enumerate().map(|(at, one)| {
+        let place = div()
+            .id(("annotation", at))
+            .debug_selector(move || format!("annotation-{at}"))
+            .text_xs()
+            .font_family(cx.theme().mono_font_family.clone())
+            .child(location(one));
+        // Only a line of a file that is in the workspace can be opened.
+        let place = if one.path.is_empty() || one.line == 0 {
+            place.text_color(muted)
+        } else {
+            let (path, line) = (one.path.clone(), one.line);
+            place
+                .cursor_pointer()
+                .text_color(cx.theme().link)
+                .tooltip(|window, cx| Tooltip::new(tr("Open file at this line")).build(window, cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_annotation(&path, line, window, cx);
+                }))
+        };
+        let said = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+        div()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .child(place)
+                    .child(div().text_xs().text_color(muted).child(one.level.clone())),
+            )
+            .children(
+                said(&one.title).map(|title| div().font_weight(FontWeight::MEDIUM).child(title)),
+            )
+            .child(one.message.clone())
+            .children(said(&one.raw).map(|raw| {
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .font_family(cx.theme().mono_font_family.clone())
+                    .child(raw)
+            }))
+    });
+    // As many as are asked for.
+    let cut = (all.len() >= 20).then(|| {
+        div()
+            .text_xs()
+            .text_color(muted)
+            .child(tr("Showing first 20 annotations"))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(heading)
+        .children(rows)
+        .children(cut)
+}
+
 /// What there is of one check.
 fn details(read: &Details, cx: &Context<Workbench>) -> Div {
     let muted = cx.theme().muted_foreground;
@@ -96,7 +222,8 @@ fn details(read: &Details, cx: &Context<Workbench>) -> Div {
         && read.summary.is_empty()
         && read.annotations.is_empty()
         && read.failed_steps.is_empty()
-        && read.log.is_none();
+        && read.log.is_none()
+        && read.text.is_empty();
     let empty = nothing_more.then(|| {
         let said = if read.status == "action_required" {
             tr("Needs a manual action on GitHub (e.g. approving the run) to unblock merging.")
@@ -110,13 +237,22 @@ fn details(read: &Details, cx: &Context<Workbench>) -> Div {
         .flex_col()
         .gap_1()
         .child(trf("Status: {}", &[&read.status]))
+        .children(copy_output(read))
         .children((!read.title.is_empty()).then(|| read.title.clone()))
         .children(
             (!read.summary.is_empty())
                 .then(|| document("check-summary", &read.summary, &Signed::default())),
         )
         .children(listed("Failed steps", &read.failed_steps))
-        .children(listed("Annotations", &read.annotations))
+        .children(
+            (!read.text.is_empty()).then(|| document("check-text", &read.text, &Signed::default())),
+        )
+        .children((!read.annotations.is_empty()).then(|| annotations(&read.annotations, cx)))
+        .children(
+            read.log
+                .as_ref()
+                .map(|log| copy("check-log-copy", tr("Copy log excerpt"), log.clone())),
+        )
         .children(read.log.as_ref().map(|log| {
             div()
                 .id("check-log")
@@ -135,6 +271,27 @@ fn details(read: &Details, cx: &Context<Workbench>) -> Div {
 }
 
 impl Workbench {
+    /// Open the file of an annotation at its line, when it is a file of the workspace.
+    fn open_annotation(
+        &mut self,
+        path: &str,
+        line: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.workspace().path.clone() else {
+            return;
+        };
+        // What the forge names must not lead out of the workspace.
+        let inside = Path::new(path)
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+        let file = root.join(path);
+        if inside && file.is_file() {
+            self.view_file_at(&file, u32::try_from(line).ok(), None, window, cx);
+        }
+    }
+
     pub(in crate::workbench) fn checks_panel(
         &self,
         cx: &Context<Self>,
