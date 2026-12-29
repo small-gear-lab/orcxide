@@ -223,6 +223,7 @@ pub(super) fn start_in(
     launch.arguments.extend(added.iter().map(|&a| a.to_owned()));
     adjust(&mut launch)?;
     trust_folder(context, &launch, &directory);
+    give_hooks(context, &mut launch);
     trust_hooks(context, &launch);
 
     let records = context.records();
@@ -258,7 +259,21 @@ pub(super) fn start_in(
     writeln!(out, "{id}").map_err(|error| error.to_string())
 }
 
-/// Say that the workspace Claude Code starts in is trusted, when its project wants that.
+/// Give the agent that is about to start its hooks or its plugin, which the window may not have done for it.
+fn give_hooks(context: &Context, launch: &mut Launch) {
+    let off = !context.agents.status_hooks
+        || (launch.id).is_some_and(|id| context.agents.disabled.iter().any(|d| d == id));
+    // Nothing of the user is touched in tests.
+    if off || context.trusting.is_none() {
+        return;
+    }
+    if let Some(places) = crate::agent_hooks::Places::of_user()
+        && let Err(error) = crate::agent_hooks::give_to(&places, launch)
+    {
+        eprintln!("orcxide: hooks: {error}");
+    }
+}
+
 /// Have the hooks of orcxide run by the Codex that is about to start.
 fn trust_hooks(context: &Context, launch: &Launch) {
     let off =
@@ -275,6 +290,7 @@ fn trust_hooks(context: &Context, launch: &Launch) {
     }
 }
 
+/// Say that the workspace Claude Code starts in is trusted, when its project wants that.
 fn trust_folder(context: &Context, launch: &Launch, directory: &Path) {
     let Some((claude, registry)) = &context.trusting else {
         return;

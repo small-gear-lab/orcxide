@@ -273,3 +273,44 @@ fn only_the_files_of_installed_agents_are_made() {
     );
     assert_eq!(value(&home.0.home.join(".gemini/settings.json")), json!({}));
 }
+
+#[test]
+fn a_start_is_given_what_the_window_had_not_put_in_for_it() {
+    let home = std::env::temp_dir().join(format!("orcxide-give-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&home);
+    fs::create_dir_all(&home).expect("home");
+    let places = Places {
+        home: home.clone(),
+        config: home.join(".config"),
+        variables: std::collections::BTreeMap::new(),
+    };
+    let mut launch = Launch {
+        id: Some("mimo-code"),
+        directory: None,
+        key: None,
+        name: "MiMo".to_owned(),
+        program: home.join("mimo"),
+        arguments: Vec::new(),
+        head: 0,
+        environment: Vec::new(),
+        mcp_servers: Vec::new(),
+        prompt: None,
+        host: None,
+    };
+    give_to(&places, &mut launch).expect("given");
+    let [(variable, directory)] = launch.environment.as_slice() else {
+        panic!("{:?}", launch.environment);
+    };
+    assert_eq!(variable, "MIMOCODE_CONFIG_DIR");
+    assert!(
+        Path::new(directory)
+            .join("plugins/orcxide-status.js")
+            .is_file()
+    );
+
+    launch.id = Some("gemini");
+    give_to(&places, &mut launch).expect("given");
+    assert!(home.join(".gemini/settings.json").is_file());
+    assert!(places.script().is_file());
+    let _ = fs::remove_dir_all(home);
+}

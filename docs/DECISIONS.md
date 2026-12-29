@@ -4759,8 +4759,9 @@ terminal there.
 - **An agent that was installed later** gets its hooks at its next start, which waits for them, on this machine and on
   a host: only one that was not found the last time. Orca does this for agents of this machine
   (`managed-agent-hook-launch-reconcile.ts`); Codex is left to its own launch preparation there, and here on this
-  machine, where the run is given its hooks. Not for agents started from the command line of orcxide, and not for the
-  plugin of OpenCode on this machine, which the terminals are told of when the window starts.
+  machine, where the run is given its hooks. An agent started with `orcxide agent start` is given its hooks, or the
+  plugin of OpenCode 1 and MiMo Code, at each start, since the command does not know what the window found; a start of
+  one of those two from the list names the plugin when the terminals were not told of it at the window's start.
 - Claude Code and Codex started from the list are also given hooks for the run, so they report before anything is
   installed. A Codex typed into a shell reports once its hooks are installed, which also trusts them.
 - Anything that prints to the terminal of a host can write such a title. It is taken from terminals of hosts only; the

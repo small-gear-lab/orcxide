@@ -416,7 +416,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.hooks_before_start(&launch);
+        self.hooks_before_start(&mut launch);
         // Every chat in the home of a bot is told who it is and what it remembers.
         let bot = self.bot_of(launch.directory.as_deref());
         self.told_by_bot(&mut launch, bot.as_ref(), resumed);

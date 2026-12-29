@@ -30,6 +30,8 @@ use std::sync::OnceLock;
 use orcxide_core::AGENTS;
 use serde_json::{Map, Value, json};
 
+use crate::launch::Launch;
+
 /// What the files of the plugins that orcxide writes say of themselves. A file without it is the user's.
 const MARKER: &str = "Managed by orcxide";
 
@@ -500,6 +502,26 @@ pub fn apply(places: &Places, agent: &str, on: bool) -> Result<(), String> {
         "pi" | "omp" | "prime-agent" => pi(places, agent, on),
         _ => Ok(()),
     }
+}
+
+/// Give one start of the agent of `launch` what the window gives at its own start: its hooks, or the plugin that it
+/// takes from its environment. For an agent that the window has not seen installed.
+pub fn give_to(places: &Places, launch: &mut Launch) -> Result<(), String> {
+    let (Some(id), None) = (launch.id, &launch.host) else {
+        return Ok(());
+    };
+    // `OpenCode` 2 is told of its plugin on the command line, and so is Codex of its hooks.
+    if id == "mimo-code" || (id == "opencode" && !crate::opencode::is_2(&launch.program)) {
+        let named = |name: &str| launch.environment.iter().any(|(n, _)| n == name);
+        let added = plugin_variable(places, id).filter(|(name, _)| !named(name));
+        launch.environment.extend(added);
+        return Ok(());
+    }
+    if id == "codex" || !AGENTS_WITH_FILES.contains(&id) {
+        return Ok(());
+    }
+    write_script(places)?;
+    apply(places, id, true)
 }
 
 /// Put the script that the installed commands run where they look for it.
@@ -1015,6 +1037,30 @@ pub fn environment() -> &'static [(String, String)] {
     ENVIRONMENT.get().map_or(&[], Vec::as_slice)
 }
 
+/// The variable that makes `agent`, `opencode` 1 or `mimo-code`, load our plugin, which is written for it. Nothing
+/// for another agent, or when the user named a directory of their own.
+pub fn plugin_variable(places: &Places, agent: &str) -> Option<(String, String)> {
+    let variable = match agent {
+        "opencode" => "OPENCODE_CONFIG_DIR",
+        "mimo-code" => "MIMOCODE_CONFIG_DIR",
+        _ => return None,
+    };
+    if places.variables.contains_key(variable) {
+        return None;
+    }
+    let directory = places.own().join(agent);
+    match plugin_directory(&directory, agent, true) {
+        Ok(()) => Some((
+            variable.to_owned(),
+            directory.to_string_lossy().into_owned(),
+        )),
+        Err(error) => {
+            eprintln!("orcxide: {error}");
+            None
+        }
+    }
+}
+
 /// What the terminals are given so that agents that take their plugins from a directory in the environment load
 /// ours, without their own files being changed. A directory that the user named is not replaced.
 pub fn terminal_environment(places: &Places, search: &OsStr) -> Vec<(String, String)> {
@@ -1023,25 +1069,12 @@ pub fn terminal_environment(places: &Places, search: &OsStr) -> Vec<(String, Str
     let opencode_1 = here.contains(&"opencode")
         && orcxide_core::find_command("opencode", search)
             .is_some_and(|program| !crate::opencode::is_2(&program));
-    for (wanted, agent, variable) in [
-        (opencode_1, "opencode", "OPENCODE_CONFIG_DIR"),
-        (
-            here.contains(&"mimo-code"),
-            "mimo-code",
-            "MIMOCODE_CONFIG_DIR",
-        ),
+    for (wanted, agent) in [
+        (opencode_1, "opencode"),
+        (here.contains(&"mimo-code"), "mimo-code"),
     ] {
-        if !wanted || places.variables.contains_key(variable) {
-            continue;
-        }
-        let directory = places.own().join(agent);
-        let plugin = OPENCODE_PLUGIN.replace("__AGENT__", agent);
-        match own_file(&directory.join("plugins/orcxide-status.js"), Some(&plugin)) {
-            Ok(()) => environment.push((
-                variable.to_owned(),
-                directory.to_string_lossy().into_owned(),
-            )),
-            Err(error) => eprintln!("orcxide: {error}"),
+        if wanted {
+            environment.extend(plugin_variable(places, agent));
         }
     }
     environment

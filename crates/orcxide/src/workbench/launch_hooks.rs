@@ -29,7 +29,8 @@ impl Workbench {
     }
 
     /// Give the agent of `launch` its hooks, when it was not found the last time and is there now.
-    pub(super) fn hooks_before_start(&mut self, launch: &Launch) {
+    pub(super) fn hooks_before_start(&mut self, launch: &mut Launch) {
+        self.plugin_before_start(launch);
         let (Some(places), Some(id), None) = (&self.hook_places, launch.id, &launch.host) else {
             return;
         };
@@ -45,6 +46,28 @@ impl Workbench {
                 self.hosts.missing_here.remove(id);
             }
             Err(error) => eprintln!("orcxide: hooks: {error}"),
+        }
+    }
+
+    /// The plugin of `OpenCode` 1 and of `MiMo` Code is named to the terminals when the window starts, for those that
+    /// are installed then; one that appeared later is named to its own start.
+    fn plugin_before_start(&self, launch: &mut Launch) {
+        let (Some(places), Some(id @ ("opencode" | "mimo-code")), None) =
+            (&self.hook_places, launch.id, &launch.host)
+        else {
+            return;
+        };
+        let given = crate::agent_hooks::environment();
+        let variable = if id == "opencode" {
+            "OPENCODE_CONFIG_DIR"
+        } else {
+            "MIMOCODE_CONFIG_DIR"
+        };
+        if !self.hooks_wanted(id) || given.iter().any(|(name, _)| name == variable) {
+            return;
+        }
+        if let Err(error) = crate::agent_hooks::give_to(places, launch) {
+            eprintln!("orcxide: hooks: {error}");
         }
     }
 
@@ -137,13 +160,13 @@ mod tests {
                 });
                 this.agent_path = Some(bin.clone().into_os_string());
                 this.note_missing_agents();
-                this.hooks_before_start(&launch);
+                this.hooks_before_start(&mut launch.clone());
                 assert!(!settings.exists(), "it is not installed yet");
 
                 let program = bin.join("gemini");
                 fs::write(&program, "#!/bin/sh\n").expect("program");
                 fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("mode");
-                this.hooks_before_start(&launch);
+                this.hooks_before_start(&mut launch.clone());
                 assert!(settings.exists());
                 assert!(!this.hosts.missing_here.contains("gemini"));
             });
