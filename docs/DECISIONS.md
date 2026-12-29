@@ -3350,8 +3350,8 @@ being asked for, only github.com has one, and the letters are not suggested.
 
 ## Orca's `bot set`, `bot chats` and `bot memory forget` (#577)
 
-- A chat of a bot is a record of its agent whose directory is the home of the bot, as the window lists them. There is
-  no Home Chat, so `bot new-chat` is not there.
+- A chat of a bot is a record of its agent whose directory is the home of the bot, as the window lists them.
+  `bot new-chat` asks the open window for a new chat there.
 - `chats close` takes a chat off the list and keeps its name so that `chats open` brings it back; unlike *Delete
   chat* it can be undone. A program in its terminal goes on: the command line cannot tell which tab of the window holds which chat, so
   only the chat it is given in is refused.
@@ -3369,10 +3369,15 @@ being asked for, only github.com has one, and the letters are not suggested.
   elsewhere.
 - `agent launch` starts in a terminal of the daemon. There is no chat surface to start in, and no `--focus` or
   `--retry-launch`.
-- `host name` only shows. `host list` has this machine and the SSH hosts of the configuration; `window` knows the one
-  window.
-- Not built: `webhooks` (no call of a webhook is recorded), `chat rename`, `tab move` (one window) and `speech
-  openai-key` (dictation runs on this machine).
+- `host name --name` writes `machine_name` of the configuration, which only `host name` and `host list` read: no client
+  lists this machine yet. `host list` has this machine and the SSH hosts of the configuration.
+- `window list`, `window focus` and `tab move` ask the open window. orcxide records no kind of window, so it is told by
+  what the window holds, and `--tab` takes what *Copy Tab ID* gives.
+- `ports` tells the listeners of the workspace, those matched by their command line too. It records no address that a
+  terminal printed, and knows no containers.
+- `terminal-daemon status` and `restart` have no line about a ceiling of processes: orcxide sets none.
+- Not built: `webhooks` (no call of a webhook is recorded), `chat rename` and `speech openai-key` (dictation runs on
+  this machine).
 
 ## `--setup`, `--item` and `--pending-questions` of orchestration (#580)
 
