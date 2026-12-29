@@ -65,6 +65,7 @@ mod bot_faces;
 mod bot_folders;
 mod bot_generate;
 mod bot_github;
+mod bot_google_setup;
 mod bot_group_items;
 mod bot_group_row;
 mod bot_group_window;

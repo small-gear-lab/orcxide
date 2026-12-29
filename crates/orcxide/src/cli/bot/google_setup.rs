@@ -19,8 +19,9 @@ use super::item::Caller;
 use super::keep_card;
 use crate::google::scopes::Choice;
 use crate::google::setup::blocker::{self, Blocker};
-use crate::google::setup::runs::{Change, FINISHED_OUTSIDE, Refused};
-use crate::google::setup::{Asked, By, Kind, Mode, NOTE_MAX, Run, RunState, Status, Step};
+use crate::google::setup::cards;
+use crate::google::setup::runs::{Change, Refused};
+use crate::google::setup::{Asked, By, Kind, Mode, NOTE_MAX, Run, Status, Step};
 use crate::google::{Host, now};
 
 const USAGE: &str = "usage:
@@ -357,35 +358,24 @@ impl Told<'_> {
         self.setup.host.store.setup_run(&self.bot.folder)
     }
 
+    /// Change the run and write the cards that the change calls for.
     fn apply(&self, actor: By, change: &Change) -> Result<(Option<Run>, Run), Refused> {
         let store = &self.setup.host.store;
-        store.change_setup_run(&self.bot.folder, actor, change, now())
+        let (before, after) = store.change_setup_run(&self.bot.folder, actor, change, now())?;
+        let from = self.from.chat.as_deref();
+        cards::write(store, &self.bot.home, from, before.as_ref(), &after)?;
+        Ok((before, after))
     }
 
-    /// A working sign-in that shows the last steps finished is recorded, and finishes a run with nothing left.
-    fn reconcile(&self, run: Run, google: &blocker::View) -> Run {
-        let steps = blocker::finished_outside(&run, google);
-        let marked = if steps.is_empty() {
-            run
-        } else {
-            match self.apply(By::User, &Change::FinishedOutside { steps }) {
-                Ok((_, run)) => run,
-                Err(_) => run,
-            }
+    /// The owner's card goes to the bottom of the chat, where only their press moves the setup.
+    fn bring_forward(&self) {
+        let store = &self.setup.host.store;
+        let Ok(Some(run)) = self.run() else {
+            return;
         };
-        let outside = marked
-            .steps
-            .values()
-            .any(|state| state.note.as_deref() == Some(FINISHED_OUTSIDE));
-        if marked.state != RunState::Running
-            || !outside
-            || blocker::done_refusal(&marked, google).is_some()
-        {
-            return marked;
-        }
-        match self.apply(By::User, &Change::Done) {
-            Ok((_, run)) => run,
-            Err(_) => marked,
+        let from = self.from.chat.as_deref();
+        if let Err(error) = cards::restore(store, &self.bot.home, from, &run, true) {
+            eprintln!("orcxide: the setup cards: {error}");
         }
     }
 
@@ -398,7 +388,7 @@ impl Told<'_> {
         if run.running() && run.status(Step::Client).finished() {
             google.client_gone = self.setup.host.client_gone();
         }
-        let run = self.reconcile(run, &google);
+        let run = cards::reconcile(&self.setup.host.store, &self.bot.home, &run, &google);
         // A command from the chat that holds the cards has a turn running.
         let turn = (self.home_chat() == self.from.chat).then_some(true);
         let found = blocker::blocker(&run, Some(&google), turn, now());
@@ -432,6 +422,7 @@ impl Told<'_> {
                         .map_or(run, |(_, marked)| marked)
                 };
                 if let Some(refusal) = blocker::done_refusal(&run, &google) {
+                    self.bring_forward();
                     return Err(format!("{refusal} Run done again once it's sorted."));
                 }
             }
@@ -449,6 +440,7 @@ impl Told<'_> {
                     if run.key_missed.is_none() {
                         let _ = self.apply(By::User, &Change::KeyMissed { reason: None });
                     }
+                    self.bring_forward();
                     return Err(KEY_MISSING.to_owned());
                 }
             }
@@ -536,8 +528,12 @@ pub fn run(
             return writeln!(out, "{text}").map_err(failed);
         }
         told.check(&change)?;
-        told.apply(By::Bot, &change)
-            .map_err(|refused| refused.message)?;
+        told.apply(By::Bot, &change).map_err(|refused| {
+            if refused.owner_card {
+                told.bring_forward();
+            }
+            refused.message
+        })?;
     }
     let (run, found, missing) = told.read()?;
     let text = if as_json {

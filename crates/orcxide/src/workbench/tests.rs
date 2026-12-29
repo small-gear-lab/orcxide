@@ -16137,3 +16137,107 @@ fn themes_are_imported_chosen_and_deleted_only_once_agreed(cx: &mut TestAppConte
     assert!(!kept().contains("warp:night"), "{}", kept());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_setup_of_google_goes_from_card_to_card_as_its_owner_answers(cx: &mut TestAppContext) {
+    use crate::google::setup::runs::Change;
+    use crate::google::setup::{Asked, By, Mode, Status, Step};
+    use orcxide_core::{CardKind, ChatCards};
+
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-google-setup", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let (google, _) = crate::google::tests::host("bot-google-setup-host", |_, _, _| {
+        ("404 Not Found", serde_json::Value::Null)
+    });
+    let bot = orcxide_core::Bots::new(root.join("bots"))
+        .get("scout")
+        .expect("bot");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.settings.google.host = Some(google.clone());
+            this.start_google_setup(&bot, "settings", false, window, cx);
+        });
+    });
+    let cards = || -> Vec<String> {
+        ChatCards::new(&bot.home)
+            .list()
+            .expect("cards")
+            .into_iter()
+            .filter_map(|card| match card.card {
+                CardKind::GoogleSetup { card, .. } => Some(card),
+                _ => None,
+            })
+            .collect()
+    };
+    let run = || google.store.setup_run("scout").expect("read").expect("run");
+    let drawn = |card: &'static str, cx: &mut gpui_kit::VisualTestContext| {
+        for _ in 0..200 {
+            cx.update(|window, cx| view.update(cx, |this, cx| this.follow_results(window, cx)));
+            cx.run_until_parked();
+            if cx.debug_bounds(card).is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        panic!("{card} is not shown");
+    };
+    assert_eq!(cards(), ["path"]);
+    drawn("card-setup-1", cx);
+
+    let answer = |asked: Asked, values: &[&str], cx: &mut gpui_kit::VisualTestContext| {
+        let id = run().id;
+        let values = values.iter().map(|&v| v.to_owned()).collect();
+        cx.update(|_, cx| {
+            view.update(cx, |this, cx| {
+                this.answer_setup("scout", &id, asked, values, cx);
+            });
+        });
+    };
+    answer(Asked::Path, &["guide-browser"], cx);
+    assert_eq!(run().mode, Mode::GuideBrowser);
+    assert_eq!(cards(), ["path", "services"]);
+    drawn("card-setup-2", cx);
+    answer(Asked::Services, &["gmail"], cx);
+    assert_eq!(cards(), ["path", "services", "progress"]);
+
+    // The bot starts a step, which in the owner's own browser is theirs.
+    let change = Change::Step {
+        step: Step::Project,
+        status: Status::Active,
+        note: None,
+    };
+    let (before, after) = google
+        .store
+        .change_setup_run("scout", By::Bot, &change, 1)
+        .expect("active");
+    crate::google::setup::cards::write(&google.store, &bot.home, None, before.as_ref(), &after)
+        .expect("written");
+    assert_eq!(cards().last().map(String::as_str), Some("step:project"));
+    cx.update(|_, cx| view.update(cx, |this, _| this.read_cards()));
+    drawn("card-setup-4", cx);
+    answer(Asked::Step, &["done", "project"], cx);
+    assert_eq!(run().status(Step::Project), Status::Done);
+
+    // Without the key, Done on the key step offers the recovery instead.
+    answer(Asked::Step, &["done", "client"], cx);
+    assert!(run().key_missed.is_some());
+    assert_eq!(run().status(Step::Client), Status::Pending);
+    assert_eq!(cards().last().map(String::as_str), Some("progress"));
+    drawn("card-setup-5", cx);
+
+    // The key arrives by hand: the sign-in is next.
+    let file = root.join("key.json");
+    let key = r#"{"installed":{"client_id":"c.apps.googleusercontent.com","client_secret":"s"}}"#;
+    std::fs::write(&file, key).expect("written");
+    let id = run().id;
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.take_setup_file("scout", &id, false, file, cx);
+        });
+    });
+    assert_eq!(run().status(Step::Client), Status::Done);
+    assert_eq!(cards().last().map(String::as_str), Some("connect"));
+    drawn("card-setup-6", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}

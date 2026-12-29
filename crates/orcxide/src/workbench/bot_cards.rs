@@ -581,6 +581,7 @@ impl Workbench {
             CardKind::Connector { service, workspace } => {
                 return self.connector_card(bot, card, service, workspace.as_deref(), cx);
             }
+            CardKind::GoogleSetup { .. } => return self.setup_card(bot, card, cx),
             CardKind::ImportPlan(plan) => return Some(self.import_plan_card(bot, card, plan, cx)),
             CardKind::ImportDone(done) => return Some(Self::import_done_card(bot, card, done, cx)),
             CardKind::LookOff { count: 1 } => {

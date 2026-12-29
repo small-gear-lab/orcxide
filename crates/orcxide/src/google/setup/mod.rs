@@ -1,11 +1,14 @@
 // A bot's setup of Google, ported from Orca (https://github.com/stablyai/orca), commit 7873f6ff7:
 //   src/shared/google/google-setup-run.ts
+//   src/shared/google/google-console-setup.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! One bot's setup of Google on this computer: which path, where each step stands and who did it, the account, and the
 //! owner's answers to its cards. The bot moves it with `bot google-setup`; the cards draw from it.
 
 pub mod blocker;
+pub mod cards;
+pub mod console;
 pub mod runs;
 
 #[cfg(test)]

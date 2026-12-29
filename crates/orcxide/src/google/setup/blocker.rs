@@ -84,6 +84,14 @@ impl Blocker {
         Self { why, actions }
     }
 
+    /// The key or the account: what the sign-in card shows.
+    pub const fn of_connect(&self) -> bool {
+        !matches!(
+            self.why,
+            Why::Stopped { .. } | Why::Paused(_) | Why::NeedsUser { .. }
+        )
+    }
+
     /// One line on what is true now, in the owner's words.
     pub fn line(&self) -> String {
         match &self.why {

@@ -71,6 +71,13 @@ pub enum CardKind {
         service: String,
         workspace: Option<String>,
     },
+    /// A card of the chat's bot's setup of Google, which draws from that bot's run `run`; only the newest copy
+    /// of a card acts.
+    GoogleSetup {
+        run: String,
+        card: String,
+        copy: u32,
+    },
     /// A kind that a newer orcxide left.
     #[serde(other)]
     Unknown,

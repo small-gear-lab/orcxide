@@ -18,6 +18,7 @@ use orcxide_core::{Bot, ChatCard};
 use super::Workbench;
 use super::bot_cards::Card;
 use super::bot_page::PageView;
+use super::confirm::{self, Confirmation, Line};
 use super::dialog::button;
 use crate::google::Host;
 use crate::google::store::Access;
@@ -192,7 +193,7 @@ impl Workbench {
         &mut self,
         bot: &Bot,
         card: &ChatCard,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let ready = Host::of_user().and_then(|host| {
@@ -202,13 +203,44 @@ impl Workbench {
         match ready {
             Ok((true, _)) => self.turn_google_on(bot, card, cx),
             Ok((false, true)) => self.sign_in_to_google(bot.clone(), card.clone(), None, cx),
-            Ok((false, false)) => Self::pick_google_client(bot, card, window, cx),
+            Ok((false, false)) => self.ask_google_app(bot, card, window, cx),
             Err(why) => {
                 let failed = SignIn::Failed(why);
                 self.bots.sign_ins.insert(bot.folder.clone(), failed);
                 cx.notify();
             }
         }
+    }
+
+    /// Before a setup starts: the team's file, or an app of the owner's own that the bot helps to make.
+    fn ask_google_app(
+        &mut self,
+        bot: &Bot,
+        card: &ChatCard,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let lines = vec![
+            Line::Text(tr("Self hosted").to_owned()),
+            Line::Text(tr("Your own Google app.").to_owned()),
+        ];
+        let (of, asked) = (bot.clone(), card.clone());
+        let import = confirm::Choice::new(
+            "google-app-import",
+            "Import file",
+            false,
+            move |_, window, cx| Self::pick_google_client(&of, &asked, window, cx),
+        );
+        let of = bot.clone();
+        let go = confirm::Choice::new("google-app-continue", "Continue", false, {
+            move |this, window, cx| {
+                this.start_google_setup(&of, "add-connector", false, window, cx);
+            }
+        });
+        let title = tr("Connect Google").to_owned();
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![import, go], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
     }
 
     fn turn_google_on(&mut self, bot: &Bot, card: &ChatCard, cx: &mut Context<Self>) {

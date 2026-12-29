@@ -164,6 +164,8 @@ pub(super) struct Roster {
     pub(super) copied_hooks: HashSet<String>,
     /// What else the chats of the bots show, by the folder of the bot.
     pub(super) cards: HashMap<String, Vec<orcxide_core::ChatCard>>,
+    /// The setups of Google that the chats show.
+    pub(super) setups: super::bot_google_setup::Setups,
     /// The offer that the dialog of a new bot was opened from.
     pub(super) offer_edit: Option<OfferEdit>,
     /// What waits for the message box of a Home Chat.
@@ -209,6 +211,7 @@ impl Default for Roster {
             turns: HashMap::new(),
             unticked: HashMap::new(),
             sign_ins: HashMap::new(),
+            setups: super::bot_google_setup::Setups::default(),
             open_card: None,
             copied_hooks: HashSet::new(),
             offer_edit: None,
@@ -442,6 +445,10 @@ impl Workbench {
             Some(Ok(bot)) => {
                 self.start_made_bot(&bot, edited.as_ref(), window, cx);
                 self.refresh_side(window, cx);
+                // Asked for from the settings of Google, which had no bot to set it up with.
+                if let Some(new_app) = self.bots.setups.for_new_bot.take() {
+                    self.start_google_setup(&bot, "settings", new_app, window, cx);
+                }
             }
             Some(Err(error)) => {
                 if let Some(field) = &mut self.sidebar.field {
@@ -579,6 +586,7 @@ impl Workbench {
     }
 
     pub(super) fn ask_new_bot(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.bots.setups.for_new_bot = None;
         self.ask(Question::Bot, tr("Name"), window, cx);
         self.bots.hand_over = None;
         self.bots.offer_edit = None;

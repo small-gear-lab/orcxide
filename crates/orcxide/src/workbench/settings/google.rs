@@ -31,12 +31,15 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use orcxide_core::Bot;
+
 use super::Workbench;
 use crate::google::Host;
 use crate::google::readiness::{Readiness, State};
 use crate::google::scopes::{Choice, Service};
 use crate::google::store::{Account, Client};
 use crate::i18n::{tr, trf};
+use crate::workbench::Overlay;
 use crate::workbench::confirm::{self, Confirmation, Line};
 
 /// As large as a file of a Google app may be.
@@ -96,7 +99,12 @@ impl Page {
         self.asked.set(false);
     }
 
-    fn host(&self) -> Result<Host, String> {
+    /// Pick services to add to the account `email`.
+    pub(in crate::workbench) fn add_service(&mut self, email: String) {
+        self.adding = Some((email, Vec::new()));
+    }
+
+    pub(in crate::workbench) fn host(&self) -> Result<Host, String> {
         match &self.host {
             Some(host) => Ok(host.clone()),
             // Tests must not read the keyring or the files of whoever runs them.
@@ -377,7 +385,11 @@ impl Workbench {
     }
 
     /// Save the team's app where the person picks. The dialog has asked before it names a file that is there.
-    fn share_google_app(client: &Client, window: &Window, cx: &Context<Self>) {
+    pub(in crate::workbench) fn share_google_app(
+        client: &Client,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let directory = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
         let name = file_name(client.project_id.as_deref());
         let picked = cx.prompt_for_new_path(&directory, Some(&name));
@@ -815,6 +827,56 @@ impl Workbench {
             ))
     }
 
+    /// Where there is no app yet: a setup in the chat of the bot that is shown, else of the first one.
+    fn google_set_up(&self, card: Div, cx: &Context<Self>) -> Div {
+        let bot = self.bot_here().or_else(|| self.bots.list.first()).cloned();
+        let (label, opens) = bot.as_ref().map_or_else(
+            || (tr("New bot"), None),
+            |bot| {
+                let opens = trf("Opens {}’s chat", &[&bot.name]);
+                (tr("Set up Google"), Some(opens))
+            },
+        );
+        let button = marked(
+            "google-set-up",
+            Button::new("google-set-up")
+                .primary()
+                .small()
+                .label(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.set_up_google_from_settings(bot.as_ref(), false, window, cx);
+                })),
+        );
+        card.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(button)
+                .children(opens.map(|opens| muted(opens, cx))),
+        )
+        .child(muted(tr("About 10 minutes"), cx))
+    }
+
+    /// Start a setup in the chat of `bot`; without one, once one is made.
+    fn set_up_google_from_settings(
+        &mut self,
+        bot: Option<&Bot>,
+        new_app: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlay == Some(Overlay::Settings) {
+            self.toggle_settings(window, cx);
+        }
+        if let Some(bot) = bot {
+            self.start_google_setup(bot, "settings", new_app, window, cx);
+        } else {
+            self.ask_new_bot(window, cx);
+            self.bots.setups.for_new_bot = Some(new_app);
+        }
+    }
+
     /// The first sign-in: the services, and "Connect Google".
     fn google_first(&self, card: Div, cx: &Context<Self>) -> Div {
         let page = &self.settings.google;
@@ -911,7 +973,7 @@ impl Workbench {
                     })),
             ),
             Ok(view) => match &view.client {
-                None => Self::google_import(card, cx),
+                None => Self::google_import(self.google_set_up(card, cx), cx),
                 Some(_) if view.accounts.is_empty() => self.google_first(card, cx),
                 Some(client) => self.google_accounts(card, view, client, cx),
             },
@@ -957,15 +1019,11 @@ impl Workbench {
                     .flex()
                     .flex_wrap()
                     .gap_2()
-                    .children(page.waiting.is_none().then(|| {
-                        Button::new("google-another")
-                            .outline()
-                            .small()
-                            .label(tr("Use another account"))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.google_sign_in(None, choices.clone(), window, cx);
-                            }))
-                    }))
+                    .children(
+                        page.waiting
+                            .is_none()
+                            .then(|| self.google_another(choices, cx)),
+                    )
                     .child(
                         Button::new("google-share")
                             .outline()
@@ -977,6 +1035,50 @@ impl Workbench {
                     ),
             )
             .child(muted(on, cx))
+    }
+}
+
+impl Workbench {
+    /// "Use another account": sign in through the app that is here, or set up a new one first.
+    fn google_another(&self, choices: Vec<Choice>, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let bot = self.bot_here().or_else(|| self.bots.list.first()).cloned();
+        let workbench = cx.weak_entity();
+        Button::new("google-another")
+            .outline()
+            .small()
+            .label(tr("Use another account"))
+            .dropdown_caret(true)
+            .dropdown_menu(move |menu, _, _| {
+                let (sign_in, new_app) = (workbench.clone(), workbench.clone());
+                let (choices, bot) = (choices.clone(), bot.clone());
+                let entry = |title: &'static str, detail: &'static str| {
+                    PopupMenuItem::element(move |_, cx| {
+                        div().child(tr(title)).child(muted(tr(detail), cx))
+                    })
+                };
+                menu.item(
+                    entry("Sign in with Google", "Uses your current Google app").on_click(
+                        move |_, window, cx| {
+                            let choices = choices.clone();
+                            let _ = sign_in.update(cx, |this, cx| {
+                                this.google_sign_in(None, choices, window, cx);
+                            });
+                        },
+                    ),
+                )
+                .item(
+                    entry(
+                        "Set up a new Google app",
+                        "If your current app doesn’t work for this account or organization",
+                    )
+                    .on_click(move |_, window, cx| {
+                        let _ = new_app.update(cx, |this, cx| {
+                            this.cancel_google_sign_in(cx);
+                            this.set_up_google_from_settings(bot.as_ref(), true, window, cx);
+                        });
+                    }),
+                )
+            })
     }
 }
 

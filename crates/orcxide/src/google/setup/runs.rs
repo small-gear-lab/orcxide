@@ -571,6 +571,25 @@ impl Store {
         })?
     }
 
+    /// Change what is known of the cards of the run `id`, which no rule guards.
+    pub fn mark_setup_run(
+        &self,
+        bot: &str,
+        id: &str,
+        mark: impl FnOnce(&mut Run),
+    ) -> Result<Option<Run>, String> {
+        self.locked(|| {
+            let mut runs = self.setup_runs()?;
+            let Some(run) = runs.get_mut(bot).filter(|run| run.id == id) else {
+                return Ok(None);
+            };
+            mark(run);
+            let run = run.clone();
+            self.write(FILE, &runs)?;
+            Ok(Some(run))
+        })
+    }
+
     /// Drop the run of a bot that is removed.
     pub fn forget_setup_run(&self, bot: &str) -> Result<(), String> {
         self.locked(|| {

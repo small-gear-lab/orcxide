@@ -442,6 +442,10 @@ impl Workbench {
         let working = Self::works(chat);
         let one = |index: usize| {
             let message = &chat.messages[index];
+            // What a setup card told the bot: the card itself shows the answer.
+            if message.from_user && crate::google::setup::cards::told_by_a_card(&message.text) {
+                return div().into_any_element();
+            }
             let row = match &message.aside {
                 Some(aside) => Self::aside_row(chat, index, aside, message, cx),
                 None if message.tool => Self::given_row(chat, index, message, cx)

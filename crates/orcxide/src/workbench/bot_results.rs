@@ -75,8 +75,10 @@ impl Workbench {
             }
         }
         if self.read_cards() {
+            self.bots.setups.stale();
             cx.notify();
         }
+        self.follow_setups(cx);
         if results != self.bots.results {
             self.bots.results = results;
             cx.notify();
