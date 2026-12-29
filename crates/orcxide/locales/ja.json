@@ -6471,5 +6471,9 @@
   "Remove from history": "履歴から削除",
   "Removed “{}” from history": "履歴から「{}」を削除しました",
   "New Tab": "新規タブ",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "上で検索するかアドレスを入力してください。訪問したサイト、このワークスペースで実行中の開発サーバー、その PR と Issue がここに表示されます。"
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "上で検索するかアドレスを入力してください。訪問したサイト、このワークスペースで実行中の開発サーバー、その PR と Issue がここに表示されます。",
+  "Code breakdown": "コードの内訳",
+  "Lines of code": "コード行数",
+  "Tests": "テスト",
+  "Generated": "自動生成"
 }

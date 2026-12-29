@@ -6582,5 +6582,9 @@
   "Remove from history": "Eliminar del historial",
   "Removed “{}” from history": "Se eliminó “{}” del historial",
   "New Tab": "Nueva pestaña",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Busca o introduce una dirección arriba. Aquí aparecerán los sitios que visites, los servidores de desarrollo que se ejecuten en este espacio de trabajo, y su PR e incidencia."
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Busca o introduce una dirección arriba. Aquí aparecerán los sitios que visites, los servidores de desarrollo que se ejecuten en este espacio de trabajo, y su PR e incidencia.",
+  "Code breakdown": "Desglose del código",
+  "Lines of code": "Líneas de código",
+  "Tests": "Pruebas",
+  "Generated": "Generado"
 }

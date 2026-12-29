@@ -6572,5 +6572,9 @@
   "Remove from history": "Aus dem Verlauf entfernen",
   "Removed “{}” from history": "„{}“ aus dem Verlauf entfernt",
   "New Tab": "Neuer Tab",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Oben suchen oder eine Adresse eingeben. Besuchte Websites, laufende Entwicklungsserver dieses Arbeitsbereichs sowie sein PR und Issue werden hier angezeigt."
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Oben suchen oder eine Adresse eingeben. Besuchte Websites, laufende Entwicklungsserver dieses Arbeitsbereichs sowie sein PR und Issue werden hier angezeigt.",
+  "Code breakdown": "Code-Aufschlüsselung",
+  "Lines of code": "Codezeilen",
+  "Tests": "Tests",
+  "Generated": "Generiert"
 }

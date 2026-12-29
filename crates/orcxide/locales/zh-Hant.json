@@ -6472,5 +6472,9 @@
   "Remove from history": "從歷史記錄中移除",
   "Removed “{}” from history": "已從歷史記錄中移除「{}」",
   "New Tab": "新分頁",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "在上方搜尋或輸入網址。造訪過的網站、此工作區中執行的開發伺服器，以及工作區的 PR 和議題都會顯示在這裡。"
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "在上方搜尋或輸入網址。造訪過的網站、此工作區中執行的開發伺服器，以及工作區的 PR 和議題都會顯示在這裡。",
+  "Code breakdown": "程式碼分類統計",
+  "Lines of code": "程式碼行數",
+  "Tests": "測試",
+  "Generated": "自動產生"
 }

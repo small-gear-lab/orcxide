@@ -6472,5 +6472,9 @@
   "Remove from history": "기록에서 제거",
   "Removed “{}” from history": "기록에서 “{}”을(를) 제거했습니다",
   "New Tab": "새 탭",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "위에서 검색하거나 주소를 입력하세요. 방문한 사이트, 이 워크스페이스에서 실행 중인 개발 서버, 해당 PR 및 이슈가 여기에 표시됩니다."
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "위에서 검색하거나 주소를 입력하세요. 방문한 사이트, 이 워크스페이스에서 실행 중인 개발 서버, 해당 PR 및 이슈가 여기에 표시됩니다.",
+  "Code breakdown": "코드 분석",
+  "Lines of code": "코드 줄 수",
+  "Tests": "테스트",
+  "Generated": "자동 생성"
 }

@@ -7,6 +7,7 @@ mod discard;
 mod editing;
 mod history;
 mod huge;
+mod line_total;
 mod listing;
 mod notes;
 mod picture;
@@ -75,6 +76,8 @@ pub(super) struct Review {
     pub(super) graph: super::graph::GraphView,
     /// Of the files of all changes, those that have nothing uncommitted.
     committed: Vec<String>,
+    /// The lines that the branch changes.
+    line_total: line_total::Total,
     /// The sizes that were chosen for the two sides of a picture.
     pub(super) zooms: [super::file_view::Zoom; 2],
     /// The bars that search the two sides of a PDF.
@@ -138,6 +141,23 @@ fn chosen_of<'a>(
         let file = chosen.and_then(|path| files.iter().find(|f| f.path == path));
         (file.or_else(|| files.first()), None)
     })
+}
+
+/// Among all changes, what is only committed is listed apart: those files.
+fn only_committed(
+    directory: &Path,
+    scope: Scope,
+    files: &[ChangedFile],
+) -> Result<Vec<String>, orcxide_core::Error> {
+    if !matches!(scope, Scope::Branch | Scope::Upstream) {
+        return Ok(Vec::new());
+    }
+    let uncommitted = changed_files(directory, Scope::Uncommitted)?;
+    Ok(files
+        .iter()
+        .filter(|file| !uncommitted.iter().any(|u| u.path == file.path))
+        .map(|file| file.path.clone())
+        .collect())
 }
 
 impl Review {
@@ -349,24 +369,15 @@ impl Workbench {
                 };
                 let shown = inside.map_or(scope, |staged| Scope::Inside { staged });
                 let read = view::read(&directory, shown, wanted, all, whitespace, encoded)?;
-                // Among all changes, what is only committed is listed apart.
-                let committed = if matches!(scope, Scope::Branch | Scope::Upstream) {
-                    let uncommitted = changed_files(&directory, Scope::Uncommitted)?;
-                    files
-                        .iter()
-                        .filter(|file| !uncommitted.iter().any(|u| u.path == file.path))
-                        .map(|file| file.path.clone())
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                let committed = only_committed(&directory, scope, &files)?;
+                let total = line_total::Total::of_branch(&directory);
                 let listed = listing.then(|| {
                     orcxide_core::history(&directory)
                         .map_err(|error| SharedString::from(error.to_string()))
                 });
                 Ok::<_, orcxide_core::Error>((
                     (files, committed, within, huge),
-                    (chosen, inside),
+                    (chosen, inside, total),
                     read,
                     (source, top, recurses),
                     listed,
@@ -387,7 +398,9 @@ impl Workbench {
                     return;
                 }
                 match found {
-                    Ok(((files, committed, within, huge), (chosen, inside), read, at, listed)) => {
+                    Ok(((files, committed, within, huge), shown, read, at, listed)) => {
+                        let (chosen, inside, total) = shown;
+                        this.diff.line_total = total;
                         this.diff.huge = huge;
                         let (source, top, recurses) = at;
                         this.diff.recurses = recurses;
@@ -576,6 +589,7 @@ impl Workbench {
             .child(Icon::new(IconName::GitBranch).size_3p5())
             .child(div().font_weight(FontWeight::BOLD).child(current))
             .child(div().text_color(cx.theme().muted_foreground).child(apart))
+            .children(line_total::chip(self.diff.line_total, cx))
             .children(others);
         let primary = div()
             .flex()

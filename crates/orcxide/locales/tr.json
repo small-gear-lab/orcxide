@@ -6499,5 +6499,9 @@
   "Remove from history": "Geçmişten kaldır",
   "Removed “{}” from history": "“{}” geçmişten kaldırıldı",
   "New Tab": "Yeni Sekme",
-  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Yukarıda arama yapın veya bir adres girin. Ziyaret ettiğiniz siteler, bu çalışma alanında çalışan geliştirme sunucuları, çalışma alanının PR'ı ve sorunu burada görünür."
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Yukarıda arama yapın veya bir adres girin. Ziyaret ettiğiniz siteler, bu çalışma alanında çalışan geliştirme sunucuları, çalışma alanının PR'ı ve sorunu burada görünür.",
+  "Code breakdown": "Kod dağılımı",
+  "Lines of code": "Kod satırları",
+  "Tests": "Testler",
+  "Generated": "Üretilen"
 }
