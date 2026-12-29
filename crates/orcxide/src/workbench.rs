@@ -120,6 +120,7 @@ mod diff;
 mod double_tap;
 mod draft;
 mod editing;
+mod editor_drop;
 mod emoji_field;
 mod explorer;
 mod file_tabs;

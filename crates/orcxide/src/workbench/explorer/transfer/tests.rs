@@ -353,6 +353,57 @@ fn a_folder_that_is_dragged_over_unfolds(cx: &mut TestAppContext) {
     assert_eq!(places.read("workspace/folder/z").as_deref(), Some("z"));
 }
 
+#[gpui_kit::test]
+fn a_file_let_go_on_the_tabs_opens_there_and_one_on_a_terminal_does_not(cx: &mut TestAppContext) {
+    let places = Places::new(
+        "drop-on-editor",
+        &[("workspace/a.txt", "a"), ("workspace/folder/in", "in")],
+    );
+    let (view, cx) = open(&places, cx);
+    let shown = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let files = workbench.files.iter();
+            files
+                .map(|file| (file.path.clone(), file.preview))
+                .collect::<Vec<_>>()
+        })
+    };
+    let group = cx.read_entity(&view, |workbench, _| {
+        workbench.workspace().groups.focused_id()
+    });
+    let part = |name: &str| -> &'static str { format!("{name}-{group}").leak() };
+    let strip = cx
+        .debug_bounds(part("tab-rest"))
+        .expect("the strip")
+        .center();
+
+    // A folder is left out.
+    let folder = at("folder", &view, cx);
+    drag(folder, strip, Modifiers::default(), cx);
+    assert_eq!(shown(cx).len(), 0);
+    // The terminal takes the path instead of the editor.
+    let body = cx
+        .debug_bounds(part("group-body"))
+        .expect("the body")
+        .center();
+    let file = at("a.txt", &view, cx);
+    drag(file, body, Modifiers::default(), cx);
+    assert_eq!(shown(cx).len(), 0);
+
+    let file = at("a.txt", &view, cx);
+    drag(file, strip, Modifiers::default(), cx);
+    assert_eq!(shown(cx), [(places.root.join("a.txt"), false)]);
+    // On the editor too, also from another program.
+    let other = places.top.join("outside/b.txt");
+    std::fs::write(&other, "b").expect("write");
+    let body = cx
+        .debug_bounds(part("group-body"))
+        .expect("the body")
+        .center();
+    drop_outside(std::slice::from_ref(&other), body, cx);
+    assert_eq!(shown(cx).last(), Some(&(other.clone(), false)));
+}
+
 #[test]
 fn the_list_moves_faster_the_nearer_the_pointer_is_to_an_edge() {
     use super::edge_step;

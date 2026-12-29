@@ -575,7 +575,7 @@ impl Workbench {
         // What is of the whole workspace stands in the first group only.
         let first =
             !self.split_shown() || self.workspace().groups.layout().panes().first() == Some(&id);
-        div()
+        Self::takes_files(div(), id, cx)
             .h_9()
             .flex_none()
             .flex()

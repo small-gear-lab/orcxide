@@ -414,8 +414,19 @@ impl Workbench {
             .item
             .filter(|&(group, _)| group == id && cx.has_active_drag())
             .map(|(_, zone)| zone);
-        div()
-            .relative()
+        // A terminal takes the paths itself, and so does a chat.
+        let shows = self
+            .workspace()
+            .groups
+            .get(id)
+            .and_then(|group| group.shown);
+        let body = div();
+        let body = if matches!(shows, Some(Item::Terminal(_))) {
+            body
+        } else {
+            Self::takes_files(body, id, cx)
+        };
+        body.relative()
             .flex_1()
             .min_h_0()
             .debug_selector(move || format!("group-body-{id}"))
