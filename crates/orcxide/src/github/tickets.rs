@@ -309,22 +309,6 @@ fn shown_text(node: &Value, mut pictures: Option<&mut Pictures>) -> String {
     out
 }
 
-/// A document of Atlassian's format that holds `text`, a paragraph for each of its lines.
-pub fn document(text: &str) -> Value {
-    let paragraphs: Vec<Value> = text
-        .trim_end()
-        .lines()
-        .map(|line| {
-            if line.is_empty() {
-                json!({"type": "paragraph"})
-            } else {
-                json!({"type": "paragraph", "content": [{"type": "text", "text": line}]})
-            }
-        })
-        .collect();
-    json!({"type": "doc", "version": 1, "content": paragraphs})
-}
-
 fn linear(service: &Service, key: &str) -> Result<Detail, String> {
     let query = "query($id: String!) { issue(id: $id) { id identifier title url description priority estimate \
         dueDate updatedAt branchName state { name type } assignee { displayName } project { id name url } \

@@ -181,12 +181,22 @@ impl Service {
         })
     }
 
-    /// A body of text: wiki markup for Server, a document of Atlassian's format for Cloud.
+    /// The first `limit` issues that the JQL finds, with these fields of each.
+    ///
+    /// # Errors
+    ///
+    /// What Jira answered.
+    pub fn search(&self, jql: &str, fields: &[&str], limit: usize) -> Result<Value, String> {
+        let asked = json!({"jql": jql, "maxResults": limit, "fields": fields});
+        ask(self, "POST", &self.search_url(), Some(&asked))
+    }
+
+    /// A body of what was typed as Markdown: wiki markup for Server, a document of Atlassian's format for Cloud.
     pub fn body(&self, text: &str) -> Value {
         if self.server {
-            json!(text)
+            json!(super::jira_markup::wiki(text))
         } else {
-            super::tickets::document(text)
+            super::jira_markup::adf(text)
         }
     }
 
@@ -512,13 +522,13 @@ impl Preset {
         }
     }
 
-    /// The JQL of Jira, as it goes into an address. Ported from Orca's `buildJiraPresetJql`.
+    /// The JQL of Jira. Ported from Orca's `buildJiraPresetJql`.
     const fn jira(self) -> &'static str {
         match self {
-            Self::Assigned => "assignee%3DcurrentUser()%20AND%20statusCategory!%3DDone",
-            Self::Reported => "reporter%3DcurrentUser()%20AND%20statusCategory!%3DDone",
-            Self::All => "statusCategory!%3DDone",
-            Self::Done => "assignee%3DcurrentUser()%20AND%20statusCategory%3DDone",
+            Self::Assigned => "assignee = currentUser() AND statusCategory != Done",
+            Self::Reported => "reporter = currentUser() AND statusCategory != Done",
+            Self::All => "statusCategory != Done",
+            Self::Done => "assignee = currentUser() AND statusCategory = Done",
         }
     }
 }
@@ -527,12 +537,8 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
     let found = match tracker {
         Tracker::Linear => return linear_page(service, preset, 50).map(|(found, _)| found),
         Tracker::Jira => {
-            let url = format!(
-                "{}?jql={}%20ORDER%20BY%20updated%20DESC&fields=summary,status&maxResults=50",
-                service.search_url(),
-                preset.jira()
-            );
-            ask(service, "GET", &url, None)?["issues"].take()
+            let jql = format!("{} ORDER BY updated DESC", preset.jira());
+            service.search(&jql, &["summary", "status"], 50)?["issues"].take()
         }
     };
     let found = found
@@ -804,10 +810,11 @@ pub mod tests {
         change(Tracker::Jira, "AB-1", Change::Comment("*done*"), &env).expect("comment");
         let asked = served.join().expect("served");
         assert!(
-            asked[0].starts_with("GET /rest/api/2/search?jql=assignee"),
+            asked[0].starts_with("POST /rest/api/2/search "),
             "{}",
             asked[0]
         );
+        assert!(asked[0].contains(r#""jql":"assignee = "#), "{}", asked[0]);
         assert!(
             asked[0].contains("Authorization: Bearer pat"),
             "{}",
@@ -858,7 +865,7 @@ pub mod tests {
         assert!(change(Tracker::Jira, "../x", Change::Title("t"), &env).is_err());
         let asked = served.join().expect("served");
         assert!(
-            asked[0].starts_with("GET /rest/api/3/search/jql?jql=assignee"),
+            asked[0].starts_with("POST /rest/api/3/search/jql "),
             "{}",
             asked[0]
         );

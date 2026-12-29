@@ -499,6 +499,10 @@ mod tests {
         "identifier title url state ",
         // What the agent of a forked session is given, in Orca's English.
         "This is a fork of an existing ",
+        // What Jira is asked for, and the languages that its server markup colors.
+        "assignee = currentUser()",
+        "reporter = currentUser()",
+        "actionscript ada ",
         "Use the captured transcript ",
         "Original agent: ",
         "Captured terminal transcript:",

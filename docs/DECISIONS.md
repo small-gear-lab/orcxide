@@ -3048,9 +3048,10 @@ than that of the repository (that of a to-do) can be read too.
   Integrations. Linear has one workspace and Jira one site.
 - Jira is connected as in Orca: Atlassian Cloud with an email and an API token, or with a scoped token and no email,
   which is asked at Atlassian's gateway; or a Server or Data Center of one's own with a personal access token, or a
-  username and a password. A Server is asked in version 2 of the REST API, and its descriptions and comments are
-  written and read as wiki markup: what is typed is sent as it is, where Orca first turns Markdown into wiki markup.
-  Tested against stand-ins only.
+  username and a password. A Server is asked in version 2 of the REST API. As in Orca, a JQL is searched with a POST,
+  and what is typed is Markdown: it is sent as a document of Atlassian's format to Cloud and as wiki markup to Server,
+  where typed wiki markup is kept. Orca's extra rules for emphasis beside CJK characters are not ported, and
+  `orcxide jira` still searches with a GET. Tested against stand-ins only.
 
 ## Terminals of an SSH host live in a relay there (#555)
 

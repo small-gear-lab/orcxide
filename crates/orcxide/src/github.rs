@@ -12,6 +12,7 @@ pub mod hosted;
 pub mod images;
 pub mod item;
 pub mod items;
+pub mod jira_markup;
 pub mod jira_search;
 pub mod linear_browse;
 pub mod merge_request;

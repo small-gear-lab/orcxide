@@ -15712,12 +15712,13 @@ fn the_list_of_jira_is_searched_narrowed_and_keeps_named_filters(cx: &mut TestAp
     });
     let asked = served.join().expect("served");
     assert!(
-        asked[1].contains("jql=assignee%20%3D%20currentUser%28%29"),
+        asked[1].contains(r#""jql":"assignee = currentUser()"#),
         "{}",
         asked[1]
     );
-    assert!(asked[2].contains("jql=project%20%3D%20AB&"), "{}", asked[2]);
-    assert!(asked[3].contains("jql=project%20%3D%20AB&"), "{}", asked[3]);
+    for asked in &asked[2..4] {
+        assert!(asked.contains(r#""jql":"project = AB""#), "{asked}");
+    }
 }
 
 #[gpui_kit::test]
@@ -15854,8 +15855,9 @@ fn a_person_that_a_change_of_status_requires_is_not_collected_as_in_orca(cx: &mu
     // Nothing to fill in and nothing to send.
     assert!(cx.debug_bounds("jira-move-send").is_none());
     let asked = served.join().expect("served");
+    // The search is a POST; the change itself would be one to the transitions of the issue.
     assert!(
-        !asked.iter().any(|one| one.starts_with("POST")),
+        !(asked.iter()).any(|one| one.starts_with("POST /rest/api/3/issue/")),
         "{asked:?}"
     );
 }

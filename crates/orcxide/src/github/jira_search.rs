@@ -407,17 +407,18 @@ pub fn list(env: Env, query: &Query) -> Result<Found, String> {
         AgileFields::default()
     };
     let asked = |jql: &str| -> Result<Vec<Ticket>, String> {
-        let mut url = format!(
-            "{}?jql={}&fields=summary,status,priority,assignee,parent,updated,\
-             timeoriginalestimate,timeestimate",
-            service.search_url(),
-            encoded(jql)
-        );
-        for field in agile.sprint.iter().chain(&agile.points) {
-            let _ = write!(url, ",{}", encoded(field));
-        }
-        let _ = write!(url, "&maxResults={LIMIT}");
-        let answer = ask(&service, "GET", &url, None)?;
+        let mut fields = vec![
+            "summary",
+            "status",
+            "priority",
+            "assignee",
+            "parent",
+            "updated",
+            "timeoriginalestimate",
+            "timeestimate",
+        ];
+        fields.extend(agile.sprint.iter().chain(&agile.points).map(String::as_str));
+        let answer = service.search(jql, &fields, LIMIT)?;
         let issues = answer["issues"]
             .as_array()
             .ok_or_else(|| tr("the answer has no list of issues"))?;
