@@ -12340,6 +12340,38 @@ fn the_general_settings_change_what_the_window_shows(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_keys_move_along_the_rail_and_press_an_entry(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.run_until_parked();
+    // The activity, which the keys are on.
+    cx.update(|window, cx| {
+        let keys = view.read(cx).rail_keys(cx)[1].clone();
+        keys.focus(window, cx);
+    });
+    cx.run_until_parked();
+    let at = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let keys = view.read(cx).rail_keys(cx);
+            keys.iter().position(|key| key.is_focused(window))
+        })
+    };
+    cx.simulate_keystrokes("down");
+    assert_eq!(at(cx), Some(2), "the tasks are below it");
+    cx.simulate_keystrokes("home");
+    assert_eq!(at(cx), Some(0));
+    cx.simulate_keystrokes("end down down");
+    assert_eq!(at(cx), Some(1), "it goes round");
+    cx.simulate_keystrokes("enter");
+    // A key presses as it is let go.
+    let keystroke = gpui_kit::Keystroke::parse("enter").expect("a key");
+    cx.simulate_event(gpui_kit::KeyUpEvent { keystroke });
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.overlay, Some(super::Overlay::Activity));
+    });
+}
+
+#[gpui_kit::test]
 fn the_rail_is_customized_hidden_and_comes_out_at_the_edge(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-rail-{}", std::process::id()));
     std::fs::create_dir_all(&root).expect("a folder");

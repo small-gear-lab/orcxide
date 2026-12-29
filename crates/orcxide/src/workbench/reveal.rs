@@ -19,7 +19,7 @@ use crate::i18n::tr;
 
 impl Workbench {
     /// The button on the rail, above the board's. Off, with its reason, when there is nothing to show.
-    pub(super) fn reveal_button(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn reveal_button(&self, cx: &Context<Self>) -> Stateful<Div> {
         let nothing = self.workspace().path.is_none();
         rail_button("rail-reveal-current", IconName::Crosshair)
             .debug_selector(|| "reveal-current".to_owned())

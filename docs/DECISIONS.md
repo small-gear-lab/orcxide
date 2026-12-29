@@ -5343,8 +5343,10 @@ narrower than 260 pixels.
   taken off.
 - Not built: Orca's Mobile page, which pairs the Orca Mobile app with a server of the desktop app that orcxide does not
   have (pairing on a local network needs no Orca account, the relay does); the introduction of the rail and its tour,
-  which Orca shows to those who do not have the rail yet, while orcxide has no other layout; moving along the rail with
-  the keys.
+  which Orca shows to those who do not have the rail yet, while orcxide has no other layout.
+- Up, Down, Home and End move along the entries of the rail, which is one stop of Tab, as in Orca. The application
+  menu, the menu of the rail and the gear are stops of their own and the arrows pass them by; a press of the pointer
+  does not give an entry the keys, so that those of a terminal stay with it.
 - The foot of the rail has one gear, as Orca's account button when nobody is signed in: its menu has the milestones that
   are left, Settings and Resources. There is no account, sign-in or "Send Feedback", which are Orca's cloud. Orca keeps
   "Restart" in the menu at the foot of its sidebar, which the rail replaces; orcxide has it in the Help menu of the

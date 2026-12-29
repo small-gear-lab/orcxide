@@ -5,10 +5,12 @@
 //   src/renderer/src/components/app-rail/AppRailHideHandle.tsx
 //   src/renderer/src/components/app-rail/use-app-rail-auto-hide.ts
 //   src/renderer/src/components/app-rail/app-rail-overflow.ts
+//   src/renderer/src/components/app-rail/app-rail-roving-focus.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The rail of icons at the left edge: which pages are on it, what no longer fits, and hiding it.
 
+use std::cell::{Cell, OnceCell};
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
@@ -46,6 +48,37 @@ pub(super) struct Rail {
     held: Option<Held>,
     /// What happens once the pointer stayed.
     wait: Option<Task<()>>,
+    /// The focus of each entry, made when the rail is first drawn.
+    keys: OnceCell<[FocusHandle; ENTRIES.len()]>,
+    /// The one of them that had the keys last, which Tab comes back to.
+    last: Cell<usize>,
+}
+
+/// The entries that the arrows move along, from the top down.
+const ENTRIES: [&str; 9] = [
+    "rail-sidebar",
+    "rail-activity",
+    "rail-tasks",
+    "rail-automations",
+    "rail-artifacts",
+    "rail-browser",
+    "rail-skills",
+    "rail-reveal",
+    "rail-board",
+];
+
+/// The entry that `key` moves to from the one at `current` of `count`, as in a vertical toolbar.
+fn moved(key: &str, current: usize, count: usize) -> Option<usize> {
+    if count == 0 {
+        return None;
+    }
+    match key {
+        "down" => Some((current + 1) % count),
+        "up" => Some((current + count - 1) % count),
+        "home" => Some(0),
+        "end" => Some(count - 1),
+        _ => None,
+    }
 }
 
 /// Which menu of the rail is open.
@@ -239,8 +272,24 @@ impl Workbench {
         )]
         let room = (height / SLOT).max(0.) as usize;
         let (on_rail, folded) = pages.split_at(staying(pages.len(), room, fixed));
+        let shown: Vec<usize> = ENTRIES
+            .iter()
+            .enumerate()
+            .filter(|&(_, &id)| match id {
+                "rail-reveal" => reveal,
+                "rail-board" => board,
+                "rail-tasks" | "rail-automations" | "rail-artifacts" | "rail-skills" => {
+                    on_rail.iter().any(|page| page.id() == id)
+                }
+                _ => true,
+            })
+            .map(|(at, _)| at)
+            .collect();
         div()
             .id("rail")
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                this.move_along_rail(&shown, event, window, cx);
+            }))
             .group("rail")
             .relative()
             .flex()
@@ -272,8 +321,8 @@ impl Workbench {
             .child(self.rail_menu(folded.to_vec(), cx))
             .child(div().flex_1())
             // As on Orca's rail, while the list of workspaces is in front: Reveal current, then the board.
-            .children(reveal.then(|| self.reveal_button(cx)))
-            .children(board.then(|| self.board_entry(cx)))
+            .children(reveal.then(|| self.rail_stop(self.reveal_button(cx), "rail-reveal", cx)))
+            .children(board.then(|| self.rail_stop(self.board_entry(cx), "rail-board", cx)))
             .child(
                 div()
                     .on_mouse_down(
@@ -285,45 +334,93 @@ impl Workbench {
             .child(self.hide_handle(cx))
     }
 
+    /// The focus of each of `ENTRIES`.
+    pub(super) fn rail_keys(&self, cx: &App) -> &[FocusHandle] {
+        let keys = &self.prefs.rail.keys;
+        keys.get_or_init(|| std::array::from_fn(|_| cx.focus_handle()))
+    }
+
+    /// Up, Down, Home and End on the rail.
+    fn move_along_rail(
+        &self,
+        shown: &[usize],
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let keys = self.rail_keys(cx);
+        let Some(current) = shown.iter().position(|&at| keys[at].is_focused(window)) else {
+            return;
+        };
+        let Some(next) = moved(&event.keystroke.key, current, shown.len()) else {
+            return;
+        };
+        cx.stop_propagation();
+        self.prefs.rail.last.set(shown[next]);
+        keys[shown[next]].focus(window, cx);
+        cx.notify();
+    }
+
+    /// Let the keys reach an entry of the rail. Only one of them is a stop of Tab, and a press of the pointer
+    /// leaves the keys where they are.
+    fn rail_stop(&self, entry: Stateful<Div>, id: &str, cx: &App) -> Stateful<Div> {
+        let Some(at) = ENTRIES.iter().position(|&one| one == id) else {
+            return entry;
+        };
+        let last = self.prefs.rail.last.get();
+        let handle = self.rail_keys(cx)[at].clone().tab_stop(at == last);
+        let ring = cx.theme().ring;
+        entry
+            .track_focus(&handle)
+            .border_1()
+            .border_color(transparent_black())
+            .focus_visible(move |this| this.border_color(ring))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+    }
+
     /// The buttons above the menu of the rail.
     fn rail_pages(&self, on_rail: &[Page], cx: &Context<Self>) -> [Option<Stateful<Div>>; 7] {
         let shown = |overlay| self.overlay == Some(overlay);
         let page = |page: Page| {
             on_rail.contains(&page).then(|| {
-                entry(
+                let entry = entry(
                     page.id(),
                     page.icon(),
                     shown(page.overlay()),
                     page.action(),
                     cx,
-                )
+                );
+                self.rail_stop(entry, page.id(), cx)
             })
         };
+        let fixed = |id, icon, shown, action| {
+            Some(self.rail_stop(entry(id, icon, shown, action, cx), id, cx))
+        };
         [
-            Some(entry(
+            fixed(
                 "rail-sidebar",
                 IconName::PanelLeft,
                 false,
                 Box::new(ToggleSidebar),
-                cx,
-            )),
-            Some(entry(
+            ),
+            fixed(
                 "rail-activity",
                 IconName::Bell,
                 shown(Overlay::Activity),
                 Box::new(ShowActivity),
-                cx,
-            )),
+            ),
             page(Page::Tasks),
             page(Page::Automations),
             page(Page::Artifacts),
-            Some(entry(
+            fixed(
                 "rail-browser",
                 IconName::Globe,
                 shown(Overlay::Browser),
                 Box::new(ShowBrowser),
-                cx,
-            )),
+            ),
             page(Page::Skills),
         ]
     }
@@ -531,7 +628,17 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::staying;
+    use super::{moved, staying};
+
+    #[test]
+    fn the_arrows_go_round_the_rail() {
+        assert_eq!(moved("down", 2, 3), Some(0));
+        assert_eq!(moved("up", 0, 3), Some(2));
+        assert_eq!(moved("home", 2, 3), Some(0));
+        assert_eq!(moved("end", 0, 3), Some(2));
+        assert_eq!(moved("left", 0, 3), None);
+        assert_eq!(moved("down", 0, 0), None);
+    }
 
     #[test]
     fn pages_leave_a_low_rail_from_the_bottom_up() {
