@@ -187,8 +187,9 @@ impl Workbench {
             Said::Moved { place, title } if shown => self.page_moved(place, &title, window, cx),
             Said::Loaded(failure) if shown => self.take_failure(failure, window, cx),
             Said::Opened(tab) if shown => self.browse(Ask::ShowTab(tab), window, cx),
+            Said::External(url) if shown => self.ask_external_app(url, window, cx),
             // Of a tab that is no longer the one looked at.
-            Said::Moved { .. } | Said::Loaded(_) | Said::Opened(_) => {}
+            Said::Moved { .. } | Said::Loaded(_) | Said::Opened(_) | Said::External(_) => {}
             Said::Closed => {
                 self.browser.live.stream = None;
                 self.browser.live.lost = Some(told.tab);

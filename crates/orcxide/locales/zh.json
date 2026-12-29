@@ -6482,5 +6482,9 @@
   "Copy log excerpt": "复制日志摘录",
   "Annotation": "批注",
   "Open file at this line": "在此行打开文件",
-  "Showing first 20 annotations": "显示前 20 个注释"
+  "Showing first 20 annotations": "显示前 20 个注释",
+  "{} wants to open another application.": "{} 想要打开另一个应用程序",
+  "A page in the browser wants to open another application.": "浏览器中的某个页面想要打开另一个应用程序",
+  "Always allow {} to open {} links": "始终允许 {} 打开 {} 链接",
+  "Open this {} link?": "打开此 {} 链接？"
 }

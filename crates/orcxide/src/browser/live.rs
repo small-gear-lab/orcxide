@@ -53,6 +53,8 @@ pub enum Said {
     Loaded(Option<Failure>),
     /// The page opened this tab.
     Opened(String),
+    /// The page follows a link that another application is for.
+    External(String),
     /// The tab is no more.
     Closed,
     /// The page is not to be had: its process ended, or the browser did.
@@ -303,6 +305,12 @@ impl Stream {
         let of_own = |value: &Value| own.as_deref() == value.as_str();
         match said["method"].as_str() {
             Some("Page.screencastFrame") => return self.frame(params, to),
+            Some("Page.frameRequestedNavigation") if of_own(&said["sessionId"]) => {
+                let url = params["url"].as_str().unwrap_or_default();
+                if super::external::scheme_of(url).is_some() {
+                    return Ok(to.say(Said::External(url.to_owned())));
+                }
+            }
             Some("Page.loadEventFired") if of_own(&said["sessionId"]) => {
                 self.session
                     .send("Runtime.evaluate", &failure::question())?;

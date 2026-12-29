@@ -6482,5 +6482,9 @@
   "Copy log excerpt": "複製記錄摘錄",
   "Annotation": "註解",
   "Open file at this line": "在此行開啟檔案",
-  "Showing first 20 annotations": "顯示前 20 個註解"
+  "Showing first 20 annotations": "顯示前 20 個註解",
+  "{} wants to open another application.": "{} 要求開啟另一個應用程式。",
+  "A page in the browser wants to open another application.": "瀏覽器中的網頁要求開啟另一個應用程式。",
+  "Always allow {} to open {} links": "一律允許 {} 開啟 {} 連結",
+  "Open this {} link?": "要開啟此 {} 連結嗎？"
 }

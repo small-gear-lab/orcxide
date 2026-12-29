@@ -6772,5 +6772,9 @@
   "Copy log excerpt": "Скопировать фрагмент журнала",
   "Annotation": "Аннотация",
   "Open file at this line": "Открыть файл на этой строке",
-  "Showing first 20 annotations": "Показаны первые 20 аннотаций"
+  "Showing first 20 annotations": "Показаны первые 20 аннотаций",
+  "{} wants to open another application.": "{} хочет открыть другое приложение.",
+  "A page in the browser wants to open another application.": "Страница браузера хочет открыть другое приложение.",
+  "Always allow {} to open {} links": "Всегда разрешать {} открывать ссылки {}",
+  "Open this {} link?": "Открыть эту ссылку {}?"
 }

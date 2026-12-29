@@ -6582,5 +6582,9 @@
   "Copy log excerpt": "Protokollauszug kopieren",
   "Annotation": "Anmerkung",
   "Open file at this line": "Datei an dieser Zeile öffnen",
-  "Showing first 20 annotations": "Die ersten 20 Anmerkungen werden angezeigt"
+  "Showing first 20 annotations": "Die ersten 20 Anmerkungen werden angezeigt",
+  "{} wants to open another application.": "{} möchte eine andere Anwendung öffnen.",
+  "A page in the browser wants to open another application.": "Eine Seite im Browser möchte eine andere Anwendung öffnen.",
+  "Always allow {} to open {} links": "{} immer erlauben, {}-Links zu öffnen",
+  "Open this {} link?": "Diesen {}-Link öffnen?"
 }

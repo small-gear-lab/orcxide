@@ -6482,5 +6482,9 @@
   "Copy log excerpt": "로그 발췌 복사",
   "Annotation": "주석",
   "Open file at this line": "이 줄에서 파일 열기",
-  "Showing first 20 annotations": "처음 20개의 주석 표시 중"
+  "Showing first 20 annotations": "처음 20개의 주석 표시 중",
+  "{} wants to open another application.": "{}이(가) 다른 애플리케이션을 열려고 합니다.",
+  "A page in the browser wants to open another application.": "브라우저의 페이지에서 다른 애플리케이션을 열려고 합니다.",
+  "Always allow {} to open {} links": "{}이(가) {} 링크를 열도록 항상 허용",
+  "Open this {} link?": "이 {} 링크를 여시겠습니까?"
 }

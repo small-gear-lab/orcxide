@@ -6509,5 +6509,9 @@
   "Copy log excerpt": "Log alıntısını kopyala",
   "Annotation": "Ek Açıklama",
   "Open file at this line": "Dosyayı bu satırda aç",
-  "Showing first 20 annotations": "İlk 20 ek not gösteriliyor"
+  "Showing first 20 annotations": "İlk 20 ek not gösteriliyor",
+  "{} wants to open another application.": "{} başka bir uygulama açmak istiyor.",
+  "A page in the browser wants to open another application.": "Tarayıcıdaki bir sayfa başka bir uygulama açmak istiyor.",
+  "Always allow {} to open {} links": "{} sitesinin {} bağlantılarını açmasına her zaman izin ver",
+  "Open this {} link?": "Bu {} bağlantısı açılsın mı?"
 }

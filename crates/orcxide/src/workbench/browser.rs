@@ -23,6 +23,7 @@ use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
 mod downloads;
+mod external;
 mod failure;
 mod find;
 pub(super) mod history;
@@ -206,6 +207,8 @@ pub(super) struct Browser {
     find: Find,
     visits: Visits,
     new_tab: new_tab::NewTab,
+    /// When an application was last opened for a page without asking.
+    launched: Option<std::time::Instant>,
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,

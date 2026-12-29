@@ -26,6 +26,7 @@ pub mod cookies;
 pub mod dialogs;
 pub mod display;
 pub mod downloads;
+pub mod external;
 pub mod failure;
 pub mod history;
 pub mod import;
