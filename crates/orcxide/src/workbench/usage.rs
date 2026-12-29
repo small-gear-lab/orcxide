@@ -81,6 +81,13 @@ impl Usage {
         self.sizes.get(path).map(|size| bytes(*size))
     }
 
+    /// What listens in a workspace.
+    pub(super) fn listeners_of(&self, path: &PathBuf) -> &[Listener] {
+        self.running
+            .get(path)
+            .map_or(&[], |running| running.listeners.as_slice())
+    }
+
     /// What the list shows under a workspace.
     pub(super) fn line(&self, path: &PathBuf, ports: bool, rest: bool) -> Option<String> {
         let mut said = Vec::new();

@@ -2715,6 +2715,9 @@ command.
 
 ## Ports (#521)
 
+The card of a workspace has the plug of Orca for its ports, which lists them under the pointer. Orca lists them in the
+hover card that the plug opens with the other details of the workspace; here the card holds the ports alone.
+
 The status bar card and the Ports panel follow Orca, except:
 
 - "Stop Process" acts at once, as in Orca. The process is looked at again behind a `pidfd`, so one that took over its

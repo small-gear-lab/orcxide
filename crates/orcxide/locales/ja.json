@@ -19,6 +19,7 @@
   "Gray": "グレー",
   "It is deleted: the chats of {} and the session history no longer list it, and it can’t be brought back. What the agent recorded stays on this computer.": "削除されます。{} のチャット一覧とセッション履歴に表示されなくなり、元に戻せません。エージェントの記録はこのコンピューターに残ります。",
   "Link expires {}": "リンクの有効期限: {}",
+  "Live ports": "稼働中のポート",
   "Load the next page to continue.": "続行するには次のページを読み込んでください。",
   "Message not sent": "メッセージは送信されませんでした",
   "More artifacts are available": "ほかにもアーティファクトがあります",

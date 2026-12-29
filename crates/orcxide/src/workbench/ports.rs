@@ -16,13 +16,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::hover_card::HoverCard;
 use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{LabelProxy, Listener, Refused, label_of, stop_listener};
 
 use super::Workbench;
+use super::listing::Entry;
 
 use super::sidebar::small;
 use crate::i18n::{tr, trf};
@@ -254,6 +256,49 @@ impl Workbench {
             .child(open)
             .child(copy)
             .children(stop)
+    }
+
+    /// The plug on a card of a workspace with ports. Under the pointer it lists them, with what can be done.
+    pub(super) fn port_mark(
+        &self,
+        entry: Entry,
+        path: &PathBuf,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let count = self.usage.listeners_of(path).len();
+        if count == 0 {
+            return None;
+        }
+        let id = entry.project * 1000 + entry.place;
+        let (workbench, path) = (cx.weak_entity(), path.clone());
+        let mark = div()
+            .id(("port-mark", id))
+            .debug_selector(move || format!("port-mark-{}-{}", entry.project, entry.place))
+            .flex()
+            .text_color(cx.theme().muted_foreground)
+            // A press on it does not choose the workspace.
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(Icon::new(IconName::Plug).size_3p5());
+        let card = HoverCard::new(("port-card", id))
+            .trigger(mark)
+            .content(move |_, _, cx| {
+                let rows = workbench.upgrade().map(|this| {
+                    this.update(cx, |this, cx| {
+                        let listeners = this.usage.listeners_of(&path);
+                        div()
+                            .flex()
+                            .flex_col()
+                            .w(px(320.))
+                            .text_sm()
+                            .child(heading(tr("Live ports").to_owned(), listeners.len(), cx))
+                            .children(listeners.iter().enumerate().map(|(at, listener)| {
+                                Self::port_row(at, Some(&path), listener, cx)
+                            }))
+                    })
+                });
+                div().children(rows)
+            });
+        Some(card.into_any_element())
     }
 
     /// Whether localhost links are opened under the name of their worktree.

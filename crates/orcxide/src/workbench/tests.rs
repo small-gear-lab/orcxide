@@ -10668,6 +10668,7 @@ fn what_listens_on_a_port_of_a_workspace_is_stopped_at_once(cx: &mut TestAppCont
 
     press("status-ports", cx);
     until(cx, "listed", |cx| cx.debug_bounds("port-stop-0").is_some());
+    assert!(cx.debug_bounds("port-mark-0-0").is_some(), "on its card");
     // As in Orca, nothing is asked.
     press("port-stop-0", cx);
     assert_eq!(asked(&view, cx), None);

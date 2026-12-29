@@ -188,6 +188,7 @@
   "Link expires {}": "Срок действия ссылки истекает {}",
   "List background terminals": "Показать список фоновых терминалов",
   "List configured MCP tools": "Показать список настроенных инструментов MCP",
+  "Live ports": "Открытые порты",
   "Load the next page to continue.": "Загрузите следующую страницу, чтобы продолжить.",
   "Log out of Codex": "Выйти из учётной записи Codex",
   "Look around": "Обзор",

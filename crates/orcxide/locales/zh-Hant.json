@@ -188,6 +188,7 @@
   "Link expires {}": "連結將於 {} 到期",
   "List background terminals": "列出背景終端機",
   "List configured MCP tools": "列出已設定的 MCP 工具",
+  "Live ports": "使用中的連接埠",
   "Load the next page to continue.": "載入下一頁以繼續。",
   "Log out of Codex": "登出 Codex",
   "Look around": "四處查看",

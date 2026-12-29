@@ -571,7 +571,11 @@ impl Workbench {
             lines.extend(details.and_then(|d| d.comment.clone()).map(line));
         }
         let ports = cards.shows(Property::Ports);
-        lines.extend(self.usage.line(&worktree.path, ports, detailed).map(line));
+        // The ports are a mark of their own, as on Orca's card.
+        lines.extend(self.usage.line(&worktree.path, false, detailed).map(line));
+        if ports {
+            lines.extend(self.port_mark(entry, &worktree.path, cx));
+        }
         if cards.shows(Property::Agents) {
             lines.extend(self.agent_lines(entry, &worktree.path, cx));
         }
