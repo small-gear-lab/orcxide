@@ -4840,7 +4840,7 @@ are answered in the terminal: Orca draws cards for some of them; not built.
 
 Orca shows the other agents of its chat interface through structured sessions over the Agent Client Protocol (ACP). As
 there, a new agent opens as such a chat when new agents open in the chat interface; in the terminal interface it keeps
-its own program. Claude Code and Codex keep their own programs here, as before.
+its own program. Claude Code and Codex are driven over their own protocols (below).
 
 - The client is `orcxide acp AGENT -- COMMAND…`, run in the tab's terminal in the daemon. So the conversation lives on
   when the window closes, and the chat view, the queue, stopping (Escape), the approval card (keys 1, 2 and Escape),
@@ -5698,4 +5698,7 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   about queued messages, and both on SSH hosts.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
+- **Not built yet:** structured chats for bots and for the members of group chats (their turns are still typed into
+  terminals), Orca's resuming of the chats that were mid-turn when it restarts, with its setting and offer, and the
+  other agents that Orca drives over a protocol of their own.
 
