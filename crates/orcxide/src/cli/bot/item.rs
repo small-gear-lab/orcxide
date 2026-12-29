@@ -35,7 +35,7 @@ impl Caller {
         let bot = named
             .and_then(|folder| bots.get(&folder).ok())
             .or_else(|| here.ancestors().find_map(|at| bots.of_home(at)));
-        let chat = std::env::var_os(crate::status::FILE_VARIABLE).map(PathBuf::from);
+        let chat = crate::status::own_file().map(PathBuf::from);
         let store = crate::cli::automation::store().ok();
         let gh = crate::github::Gh::program();
         Self {

@@ -22,7 +22,9 @@ use crate::acp::input::{Input, Reader};
 use crate::bot_hook;
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
-use crate::status::{FILE_VARIABLE, keep_session, permission_file, question_file, report};
+use crate::status::{
+    CHAT_VARIABLE, FILE_VARIABLE, keep_session, permission_file, question_file, report,
+};
 
 /// The most of a picture that is sent with a message.
 const PICTURE: u64 = 10 * 1024 * 1024;
@@ -785,6 +787,7 @@ pub fn talk(
     let mut child = command
         // The hooks of the agent are to report nothing: this program says how the conversation goes.
         .env_remove(FILE_VARIABLE)
+        .envs(start.status.as_ref().map(|file| (CHAT_VARIABLE, file)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

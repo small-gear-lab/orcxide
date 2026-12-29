@@ -256,6 +256,7 @@ fn lead(setup: Setup, given: &[String]) -> Result<ExitCode, String> {
     let mut theirs = environment.clone();
     // The panes of teammates report nothing: the status of the leader is not theirs to write.
     theirs.push((orcxide_protocol::STATUS_VARIABLE.to_owned(), String::new()));
+    theirs.push((crate::status::CHAT_VARIABLE.to_owned(), String::new()));
     if let Ok(account) = std::env::var("CLAUDE_CONFIG_DIR") {
         theirs.push(("CLAUDE_CONFIG_DIR".to_owned(), account));
     }

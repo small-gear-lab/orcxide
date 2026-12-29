@@ -9,6 +9,16 @@ use std::path::{Path, PathBuf};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
 pub const FILE_VARIABLE: &str = orcxide_protocol::STATUS_VARIABLE;
+
+/// The same file for what an agent of a chat without a terminal runs: its hooks are not to report, so they do not
+/// get `FILE_VARIABLE`, but the commands that the agent runs still have to tell which chat they come from.
+pub const CHAT_VARIABLE: &str = "ORCXIDE_CHAT";
+
+/// The status file of the chat or the terminal that this command was run from.
+pub fn own_file() -> Option<std::ffi::OsString> {
+    let set = |name| std::env::var_os(name).filter(|value| !value.is_empty());
+    set(FILE_VARIABLE).or_else(|| set(CHAT_VARIABLE))
+}
 /// The variable that names the agent a terminal was opened for.
 pub const AGENT_VARIABLE: &str = "ORCXIDE_AGENT";
 

@@ -17,7 +17,7 @@ use super::{Call, Failure, Reply};
 use crate::automations::Store;
 use crate::backend::Backend;
 use crate::config::{Config, OrchestrationConfig};
-use crate::status::{FILE_VARIABLE, Status};
+use crate::status::{Status, own_file};
 
 pub const FILE: &str = "orchestration-state.json";
 
@@ -166,7 +166,7 @@ impl World {
             terminals: Box::new(Daemon),
             environment: Environment {
                 handle: value("ORCXIDE_TERMINAL_HANDLE"),
-                status_file: value(FILE_VARIABLE).map(PathBuf::from),
+                status_file: own_file().map(PathBuf::from),
                 bot: value(crate::launch::BOT_VARIABLE),
                 items: crate::launch::bots_of_user().map(|bots| bots.items()),
             },

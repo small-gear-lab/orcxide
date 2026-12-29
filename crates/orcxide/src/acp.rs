@@ -27,7 +27,7 @@ pub use specs::spec_of;
 
 use crate::config::{AgentsConfig, Config, Surface};
 use crate::launch::{Launch, permissions_of};
-use crate::status::FILE_VARIABLE;
+use crate::status::{CHAT_VARIABLE, FILE_VARIABLE};
 use bridge::{Bridge, Start};
 use input::{Input, Reader};
 
@@ -211,6 +211,7 @@ fn talk(
         .envs(spec.environment.iter().copied())
         // The hooks of the agent are to report nothing: this program says how the conversation goes.
         .env_remove(FILE_VARIABLE)
+        .envs(std::env::var_os(FILE_VARIABLE).map(|file| (CHAT_VARIABLE, file)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

@@ -17,6 +17,7 @@ use crate::status::{permission_file, question_file, session_file};
 const CLAUDE: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 printf '%s\n' "$@" > "$here/started-with"
+printf '%s\n' "${ORCXIDE_CHAT-none}" > "$here/chat"
 say() { printf '%s\n' "$1"; }
 state() { say "{\"type\":\"system\",\"subtype\":\"session_state_changed\",\"state\":\"$1\"}"; }
 event() { say "{\"type\":\"stream_event\",\"parent_tool_use_id\":null,\"event\":$1}"; }
@@ -200,6 +201,8 @@ fn a_turn_streams_asks_in_the_chat_and_retries() {
     assert_eq!(words[..3], ["--model", "opus", "-p"]);
     assert_eq!(words[words.len() - 2], "--session-id");
     let session = words[words.len() - 1].to_owned();
+    // What the agent runs can still tell which chat it is run from.
+    assert_eq!(place.read("chat").trim(), status.to_string_lossy());
     // Nothing is kept of a conversation in which nothing was said.
     assert!(!session_file(&status).exists());
 
