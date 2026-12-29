@@ -8,7 +8,7 @@
 //! found is marked over the pictures.
 
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use gpui_kit::assets::IconName;
@@ -18,8 +18,9 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::*;
 
 use super::super::Workbench;
-use super::Content;
+use super::{Content, Zoom, ZoomOf};
 use crate::i18n::{tr, trf};
+use crate::workbench::diff::PageSizes;
 
 /// The pixels of a point of a page, at the size the page is shown at unscaled.
 const POINT: f32 = 96.0 / 72.0;
@@ -192,12 +193,16 @@ fn read(program: &OsStr, file: &Path) -> Result<Vec<Vec<Word>>, String> {
     Ok(words(&String::from_utf8_lossy(&output.stdout)))
 }
 
-pub(super) struct Find {
+pub(in crate::workbench) struct Find {
+    /// The PDF whose words are sought.
+    path: PathBuf,
     input: Entity<InputState>,
     /// Not there until they were read.
     words: Option<Result<Vec<Vec<Word>>, String>>,
     pub(super) hits: Vec<Hit>,
     pub(super) at: usize,
+    /// What `hits` are of; nothing before the words were searched.
+    sought: Option<String>,
     _events: Subscription,
 }
 
@@ -218,43 +223,96 @@ impl Find {
 }
 
 impl Workbench {
+    /// Where the bar of a PDF is kept: with its tab, or with its side of a diff.
+    fn find_slot(&mut self, of: ZoomOf) -> Option<&mut Option<Find>> {
+        match of {
+            ZoomOf::File => self.file_mut().map(|file| &mut file.find),
+            ZoomOf::Side(side) => self.diff.finds.get_mut(side),
+            ZoomOf::Lightbox => None,
+        }
+    }
+
+    fn find_of(&self, of: ZoomOf) -> Option<&Find> {
+        match of {
+            ZoomOf::File => self.file()?.find.as_ref(),
+            ZoomOf::Side(side) => self.diff.finds.get(side)?.as_ref(),
+            ZoomOf::Lightbox => None,
+        }
+    }
+
+    /// The PDF, its pages and how they are shown.
+    fn pdf_of(&self, of: ZoomOf) -> Option<(&Path, &PageSizes, &Zoom)> {
+        match of {
+            ZoomOf::File => {
+                let file = self.file()?;
+                let Content::Pages(pages) = &file.content else {
+                    return None;
+                };
+                Some((&file.path, pages, &file.zoom))
+            }
+            ZoomOf::Side(side) => {
+                let (source, pages) = self.side_pdf(side)?;
+                Some((source, pages, self.diff.zooms.get(side)?))
+            }
+            ZoomOf::Lightbox => None,
+        }
+    }
+
     /// Open the bar of the PDF that is shown, or take what is typed back to it.
-    pub(super) fn open_pdf_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(file) = self.file() else {
+    pub(in crate::workbench) fn open_pdf_find(
+        &mut self,
+        of: ZoomOf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(path) = self.pdf_of(of).map(|pdf| pdf.0.to_owned()) else {
             return;
         };
-        let (id, path) = (file.id, file.path.clone());
-        if file.find.is_none() {
+        if self.find_of(of).is_none() {
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find in page...")));
-            let events = cx.subscribe_in(&input, window, |this, _, event, _, cx| match event {
-                InputEvent::Change => this.pdf_sought(cx),
-                InputEvent::PressEnter { shift, .. } => this.pdf_step(!*shift, cx),
-                _ => {}
+            let events =
+                cx.subscribe_in(&input, window, move |this, _, event, _, cx| match event {
+                    InputEvent::Change => this.pdf_sought(of, cx),
+                    InputEvent::PressEnter { shift, .. } => this.pdf_step(of, !*shift, cx),
+                    _ => {}
+                });
+            let sought = path.clone();
+            let reading = cx.background_spawn({
+                let path = path.clone();
+                async move { read("pdftotext".as_ref(), &path) }
             });
-            let reading = cx.background_spawn(async move { read("pdftotext".as_ref(), &path) });
             cx.spawn(async move |this, cx| {
                 let words = reading.await;
                 // Fails only when the window is gone.
                 let _ = this.update(cx, |this, cx| {
-                    let file = this.files.iter_mut().find(|file| file.id == id);
-                    if let Some(find) = file.and_then(|file| file.find.as_mut()) {
+                    // Another tab may be shown by now.
+                    let found = match of {
+                        ZoomOf::File => (this.files.iter_mut())
+                            .filter_map(|file| file.find.as_mut())
+                            .find(|find| find.path == sought),
+                        _ => (this.find_slot(of).and_then(Option::as_mut))
+                            .filter(|find| find.path == sought),
+                    };
+                    if let Some(find) = found {
                         find.words = Some(words);
-                        this.pdf_sought(cx);
+                        this.pdf_sought(of, cx);
                     }
                 });
             })
             .detach();
-            if let Some(file) = self.file_mut() {
-                file.find = Some(Find {
+            if let Some(slot) = self.find_slot(of) {
+                *slot = Some(Find {
+                    path,
                     input,
                     words: None,
                     hits: Vec::new(),
                     at: 0,
+                    sought: None,
                     _events: events,
                 });
             }
         }
-        if let Some(find) = self.file().and_then(|file| file.find.as_ref()) {
+        if let Some(find) = self.find_of(of) {
             find.input.update(cx, |input, cx| {
                 input.focus(window, cx);
                 let all = input.value().len();
@@ -264,30 +322,35 @@ impl Workbench {
         cx.notify();
     }
 
-    fn close_pdf_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(file) = self.file_mut() {
-            file.find = None;
+    fn close_pdf_find(&mut self, of: ZoomOf, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(slot) = self.find_slot(of) {
+            *slot = None;
         }
         self.focus_active(window, cx);
         cx.notify();
     }
 
     /// Search for what the field says now, and bring the first match into view.
-    fn pdf_sought(&mut self, cx: &mut Context<Self>) {
-        let Some(find) = self.file_mut().and_then(|file| file.find.as_mut()) else {
+    fn pdf_sought(&mut self, of: ZoomOf, cx: &mut Context<Self>) {
+        let Some(find) = self.find_slot(of).and_then(Option::as_mut) else {
             return;
         };
         let sought = find.input.read(cx).value().to_string();
+        // The field also tells of a change when Enter is pressed in it, which must not start over.
+        if find.sought.as_deref() == Some(&sought) {
+            return;
+        }
+        find.sought = find.words.is_some().then(|| sought.clone());
         find.hits = match &find.words {
             Some(Ok(words)) => hits(words, &sought),
             _ => Vec::new(),
         };
         find.at = 0;
-        self.pdf_show(cx);
+        self.pdf_show(of, cx);
     }
 
-    fn pdf_step(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let Some(find) = self.file_mut().and_then(|file| file.find.as_mut()) else {
+    fn pdf_step(&mut self, of: ZoomOf, forward: bool, cx: &mut Context<Self>) {
+        let Some(find) = self.find_slot(of).and_then(Option::as_mut) else {
             return;
         };
         let count = find.hits.len();
@@ -295,16 +358,13 @@ impl Workbench {
             return;
         }
         find.at = (find.at + if forward { 1 } else { count - 1 }) % count;
-        self.pdf_show(cx);
+        self.pdf_show(of, cx);
     }
 
     /// Scroll the pages so that the current match is in the middle.
-    fn pdf_show(&self, cx: &mut Context<Self>) {
+    fn pdf_show(&self, of: ZoomOf, cx: &mut Context<Self>) {
         cx.notify();
-        let Some(file) = self.file() else {
-            return;
-        };
-        let (Content::Pages(pages), Some(find)) = (&file.content, &file.find) else {
+        let (Some((_, pages, zoom)), Some(find)) = (self.pdf_of(of), self.find_of(of)) else {
             return;
         };
         let Some(hit) = find.hits.get(find.at) else {
@@ -314,26 +374,26 @@ impl Workbench {
             return;
         };
         let widths: Vec<f32> = pages.iter().map(|page| page.1.0).collect();
-        let scale = file.zoom.scale_of(&widths);
+        let scale = zoom.scale_of(&widths);
         let above: f32 = pages
             .iter()
             .take(hit.page)
             .map(|page| page.1.1.mul_add(scale, BETWEEN))
             .sum();
-        let (room_width, room_height) = file.zoom.room();
+        let (room_width, room_height) = zoom.room();
         let widest = widths.iter().copied().fold(0.0, f32::max) * scale;
         let column = widest.max(room_width);
         let left = (area.left * POINT).mul_add(scale, page.1.0.mul_add(-scale, column) / 2.0);
         let top = (area.top * POINT).mul_add(scale, above);
         // The scroll handle keeps it within what there is to scroll.
-        file.zoom.scroll.set_offset(point(
+        zoom.scroll.set_offset(point(
             px((room_width / 2.0 - left).min(0.0)),
             px((room_height / 2.0 - top).min(0.0)),
         ));
     }
 
     /// The bar over the pages, while it is open.
-    pub(super) fn pdf_find_bar(find: Option<&Find>, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn pdf_find_bar(find: Option<&Find>, of: ZoomOf, cx: &Context<Self>) -> Option<Div> {
         let find = find?;
         let button = |id: &'static str, icon: IconName, label: &'static str| {
             Button::new(id)
@@ -362,10 +422,10 @@ impl Workbench {
                 .bg(cx.theme().popover)
                 .text_color(cx.theme().popover_foreground)
                 .shadow_md()
-                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                     if event.keystroke.key == "escape" {
                         cx.stop_propagation();
-                        this.close_pdf_find(window, cx);
+                        this.close_pdf_find(of, window, cx);
                     }
                 }))
                 .child(
@@ -384,18 +444,20 @@ impl Workbench {
                 .child(
                     button("pdf-previous", IconName::ChevronUp, "Previous match")
                         .disabled(none)
-                        .on_click(cx.listener(|this, _, _, cx| this.pdf_step(false, cx))),
+                        .on_click(cx.listener(move |this, _, _, cx| this.pdf_step(of, false, cx))),
                 )
                 .child(
                     button("pdf-next", IconName::ChevronDown, "Next match")
                         .disabled(none)
-                        .on_click(cx.listener(|this, _, _, cx| this.pdf_step(true, cx))),
+                        .on_click(cx.listener(move |this, _, _, cx| this.pdf_step(of, true, cx))),
                 )
                 .child(div().flex_none().w_px().h_4().bg(cx.theme().border))
                 .child(
-                    button("pdf-close", IconName::X, "Close").on_click(
-                        cx.listener(|this, _, window, cx| this.close_pdf_find(window, cx)),
-                    ),
+                    button("pdf-close", IconName::X, "Close").on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.close_pdf_find(of, window, cx);
+                        },
+                    )),
                 ),
         )
     }

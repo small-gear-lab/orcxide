@@ -1,6 +1,7 @@
 //! The diffs in the middle of the window: of one file or of all, in one column or side by side.
 
 use crate::look::code_colored;
+use crate::workbench::file_view::FindInEditor;
 use crate::workbench::keybound::{AddReviewNote, ToggleChangesView};
 use crate::workbench::{NextChange, PreviousChange};
 use std::path::Path;
@@ -118,12 +119,7 @@ impl Workbench {
             && (self.diff.shown.iter().zip(&read.shown))
                 .all(|(old, new)| old.path == new.path && old.patch == new.patch);
         self.diff.left_out = read.left_out;
-        // Another file starts fitted to its place.
-        let path = |pictures: &Option<Pictures>| pictures.as_ref().map(|p| p.path.clone());
-        if path(&self.diff.pictures) != path(&read.pictures) {
-            self.diff.zooms = Default::default();
-        }
-        self.diff.pictures = read.pictures;
+        self.show_pictures(read.pictures);
         self.diff.among = Rc::new(read.among);
         // What did not change keeps its place and what is selected in it.
         if same {
@@ -333,9 +329,17 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &AddReviewNote, window, cx| {
                 this.note_on_selection(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &FindInEditor, window, cx| {
+                this.find_in_diff(window, cx);
+            }))
             .when(focused, |view| {
-                view.key_context(super::CONTEXT)
-                    .track_focus(&self.overlay_focus)
+                // Ctrl+F is for a PDF only; other diffs have no search here.
+                let mut context = KeyContext::default();
+                context.add(super::CONTEXT);
+                if (0..2).any(|side| self.side_pdf(side).is_some()) {
+                    context.add("PdfDiff");
+                }
+                view.key_context(context).track_focus(&self.overlay_focus)
             })
             .size_full()
             .flex()

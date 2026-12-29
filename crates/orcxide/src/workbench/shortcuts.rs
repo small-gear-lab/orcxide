@@ -216,7 +216,7 @@ const TEXT_SHOWN: &str = "FileView || DiffView";
 /// In a chat, before the keys of its composer.
 const IN_CHAT: &str = "(NativeChat > Input) || NativeChat";
 /// In the editor, before its own keys, and in the other views of a file.
-const IN_EDITOR: &str = "(FileView > Input) || FileView";
+const IN_EDITOR: &str = "(FileView > Input) || FileView || PdfDiff";
 const EDITOR_INPUT: &str = "FileView > Input";
 
 /// The strokes of `key`, each as a text that is the same for the same keys; for a row of digits, all nine of them.

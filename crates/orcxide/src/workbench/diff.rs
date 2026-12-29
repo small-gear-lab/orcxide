@@ -10,6 +10,7 @@ mod huge;
 mod listing;
 mod notes;
 mod picture;
+pub(in crate::workbench) use picture::PageSizes;
 mod refresh;
 mod sync;
 #[cfg(test)]
@@ -75,6 +76,10 @@ pub(super) struct Review {
     committed: Vec<String>,
     /// The sizes that were chosen for the two sides of a picture.
     pub(super) zooms: [super::file_view::Zoom; 2],
+    /// The bars that search the two sides of a PDF.
+    pub(super) finds: [Option<super::file_view::Find>; 2],
+    /// The side that was pressed last, which Ctrl+F searches.
+    find_side: usize,
     pub(super) problem: Option<SharedString>,
     /// Why the changes could not be read the last time.
     pub(super) unreadable: Option<SharedString>,

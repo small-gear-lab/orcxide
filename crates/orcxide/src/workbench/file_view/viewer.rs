@@ -51,12 +51,12 @@ pub(in crate::workbench) struct Zoom {
     /// Where a drag of the picture started, and how the place was scrolled then.
     dragged: Rc<Cell<Option<Drag>>>,
     /// Which pages are in view, of pages.
-    pub(super) lazy: Rc<RefCell<Lazy>>,
+    pub(in crate::workbench) lazy: Rc<RefCell<Lazy>>,
 }
 
 /// The pages that are in or near view. Only their pictures are kept, and those of a PDF are made when they come.
 #[derive(Default)]
-pub(super) struct Lazy {
+pub(in crate::workbench) struct Lazy {
     /// The PDF and where the pictures of its pages go; nothing when the pictures are all there.
     from: Option<(PathBuf, PathBuf)>,
     seen: Range<usize>,
@@ -65,8 +65,13 @@ pub(super) struct Lazy {
 }
 
 impl Lazy {
+    /// Whether no pages are being taken from a PDF yet.
+    pub(in crate::workbench) const fn is_idle(&self) -> bool {
+        self.from.is_none()
+    }
+
     /// The pages are those of `pdf`, their pictures to be made in `into`.
-    pub(super) fn take_from(&mut self, pdf: PathBuf, into: PathBuf) {
+    pub(in crate::workbench) fn take_from(&mut self, pdf: PathBuf, into: PathBuf) {
         *self = Self {
             from: Some((pdf, into)),
             ..Self::default()
@@ -617,10 +622,11 @@ impl Workbench {
         place: (ElementId, ZoomOf),
         zoom: &Zoom,
         pages: &[(PathBuf, (f32, f32))],
+        find: Option<&Find>,
         cx: &Context<Self>,
     ) -> AnyElement {
         let about = (tr("PDF preview").to_owned(), None);
-        Self::pages_view(place, zoom, (None, None), pages, None, about, cx)
+        Self::pages_view(place, zoom, (find, None), pages, Some("PDF"), about, cx)
     }
 
     /// The pictures of the pages of a file, one under the other, fitted to the width.
@@ -701,7 +707,9 @@ impl Workbench {
                     .xsmall()
                     .icon(IconName::Search)
                     .tooltip(trf("Find in PDF ({})", &["Ctrl+F"]))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_pdf_find(window, cx)))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_pdf_find(of, window, cx);
+                    }))
             }))
             .child(div().min_w_0().truncate().child(about.0))
             .children(kind);
@@ -718,7 +726,7 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .child(stage((id, of), zoom, scale, fitted, PAGE, column, cx))
-                    .children(Self::pdf_find_bar(find, cx)),
+                    .children(Self::pdf_find_bar(find, of, cx)),
             )
             .child(bar)
             .into_any_element()

@@ -26,17 +26,28 @@ use orcxide_core::{ChangedFile, Scope, Version, file_versions};
 use crate::i18n::tr;
 use crate::pages::{self, What};
 use crate::workbench::Workbench;
-use crate::workbench::file_view::{ZoomOf, is_image, sized, svg_size};
+use crate::workbench::file_view::{ZoomOf, is_image, svg_size};
 
 /// The pictures among the diffs of all files are read until they hold this many bytes together.
 const ALL_BYTES: u64 = 64 * 1024 * 1024;
 /// How tall the pictures of one file are among the diffs of all.
 const AMONG: f32 = 320.0;
 /// The most PDFs whose pages are kept.
-const KEPT: usize = 16;
+const KEPT: usize = 64;
 
-/// The pictures of the pages of a PDF, with their sizes.
-type Pages = Vec<(PathBuf, (f32, f32))>;
+/// The places and sizes of the pictures of the pages of a PDF.
+pub(in crate::workbench) type PageSizes = [(PathBuf, (f32, f32))];
+
+/// A PDF with the places of the pictures of its pages, which are made as they come into view.
+#[derive(Debug, PartialEq)]
+pub(super) struct Pdf {
+    /// A copy of the side that was read.
+    source: PathBuf,
+    /// Where the pictures go.
+    into: PathBuf,
+    /// Their places and sizes.
+    pages: Vec<(PathBuf, (f32, f32))>,
+}
 
 /// One side.
 pub(super) enum Picture {
@@ -49,7 +60,7 @@ pub(super) enum Picture {
         bytes: u64,
     },
     /// Of a PDF.
-    Pages(Pages),
+    Pages(Pdf),
     /// Why it cannot be shown.
     Failed(SharedString),
 }
@@ -92,14 +103,15 @@ pub(super) fn is_picture(file: &ChangedFile) -> bool {
     file.lines.is_none() && (format_of(&file.path).is_some() || kind(&file.path) == "pdf")
 }
 
-/// The pages of the PDF that `bytes` are, made by `program` under `base`. Those that were made before are taken.
-fn pdf_pages(program: &OsStr, base: &Path, bytes: &[u8]) -> Result<Pages, String> {
+/// The PDF that `bytes` are, kept under `base` with the picture of its first page, which stands for it among the
+/// diffs of all files. What was made before is taken. `info` says how large the pages are and `draw` draws one.
+fn pdf_pages(info: &OsStr, draw: &OsStr, base: &Path, bytes: &[u8]) -> Result<Pdf, String> {
     let mut hasher = DefaultHasher::new();
     bytes.hash(&mut hasher);
-    let into = base.join(format!("{:016x}", hasher.finish()));
-    let done = into.join("pages");
+    let directory = base.join(format!("{:016x}", hasher.finish()));
+    let source = directory.join("source.pdf");
     let failed = |error: std::io::Error| error.to_string();
-    if !done.is_dir() {
+    if !source.is_file() {
         let kept = fs::read_dir(base).map(|kept| kept.flatten().collect::<Vec<_>>());
         if let Ok(kept) = kept
             && kept.len() >= KEPT
@@ -108,24 +120,30 @@ fn pdf_pages(program: &OsStr, base: &Path, bytes: &[u8]) -> Result<Pages, String
                 let _ = fs::remove_dir_all(one.path());
             }
         }
-        fs::create_dir_all(&into).map_err(failed)?;
-        let source = into.join("source.pdf");
-        fs::write(&source, bytes).map_err(failed)?;
-        // Each read makes its own, so that one that is half made is never shown.
-        let making = pages::next_directory(&into.join("making"));
-        pages::render(What::Pdf, program, &source, &making)?;
-        if let Err(error) = fs::rename(&making, &done)
-            && !done.is_dir()
-        {
-            return Err(failed(error));
-        }
+        fs::create_dir_all(&directory).map_err(failed)?;
+        // It is there only when it is whole.
+        let part = directory.join(format!("source.{}.part", std::process::id()));
+        fs::write(&part, bytes).map_err(failed)?;
+        fs::rename(&part, &source).map_err(failed)?;
     }
-    let mut made: Vec<PathBuf> = fs::read_dir(&done)
-        .map_err(failed)?
-        .filter_map(|entry| Some(entry.ok()?.path()))
+    let sizes = pages::pdf_sizes(info, &source)?;
+    if !sizes.is_empty() && !pages::page_file(&directory, 0).is_file() {
+        pages::render_page(draw, &source, &directory, 0)?;
+    }
+    let pages = sizes
+        .into_iter()
+        .enumerate()
+        .map(|(number, (width, height))| {
+            // A point is 1/72 of an inch, and a pixel of the screen 1/96.
+            let size = (width * 96.0 / 72.0, height * 96.0 / 72.0);
+            (pages::page_file(&directory, number), size)
+        })
         .collect();
-    made.sort();
-    Ok(sized(What::Pdf, made))
+    Ok(Pdf {
+        source,
+        into: directory,
+        pages,
+    })
 }
 
 fn side(version: Version, path: &str) -> Picture {
@@ -135,13 +153,13 @@ fn side(version: Version, path: &str) -> Picture {
         Version::Held(bytes) => bytes,
     };
     let Some(format) = format_of(path) else {
-        let what = What::Pdf;
-        let pages = orcxide_protocol::runtime_directory().map(|runtime| {
+        let pdf = orcxide_protocol::runtime_directory().map(|runtime| {
             let base = runtime.path().join("diff-pages");
-            pdf_pages(what.program().as_ref(), &base, &bytes)
+            let draw = What::Pdf.program();
+            pdf_pages("pdfinfo".as_ref(), draw.as_ref(), &base, &bytes)
         });
-        return match pages {
-            Some(Ok(pages)) if !pages.is_empty() => Picture::Pages(pages),
+        return match pdf {
+            Some(Ok(pdf)) if !pdf.pages.is_empty() => Picture::Pages(pdf),
             Some(Err(why)) => Picture::Failed(why.into()),
             _ => Picture::Failed(tr("Failed to load PDF preview").into()),
         };
@@ -266,7 +284,7 @@ pub(super) fn among(
                 .object_fit(ObjectFit::ScaleDown)
                 .into_any_element(),
             // The first page stands for the document.
-            Picture::Pages(pages) => pages.first().map_or_else(
+            Picture::Pages(pdf) => pdf.pages.first().map_or_else(
                 || note(id, tr("No preview").into(), cx),
                 |(page, _)| {
                     img(page.clone())
@@ -345,13 +363,17 @@ impl Workbench {
                         .child(view)
                         .into_any_element()
                 }
-                Picture::Pages(pages) => div()
+                Picture::Pages(pdf) => div()
                     .debug_selector(move || id.to_owned())
                     .size_full()
+                    .capture_any_mouse_down(cx.listener(move |this, _, _, _| {
+                        this.diff.find_side = number;
+                    }))
                     .child(Self::side_pages(
                         (("diff-pdf", number).into(), of),
                         zoom,
-                        pages,
+                        &pdf.pages,
+                        self.diff.finds[number].as_ref(),
                         cx,
                     ))
                     .into_any_element(),
@@ -373,6 +395,51 @@ impl Workbench {
         };
         panes.child(before).child(after)
     }
+
+    /// Search the PDF of the side that was pressed last, or else of the one that is a PDF.
+    pub(super) fn find_in_diff(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pressed = self.diff.find_side;
+        let side = if self.side_pdf(pressed).is_some() {
+            pressed
+        } else {
+            1 - pressed
+        };
+        self.open_pdf_find(ZoomOf::Side(side), window, cx);
+    }
+
+    /// The copy and the pages of a side of the diff that is shown, when it is a PDF.
+    pub(in crate::workbench) fn side_pdf(&self, side: usize) -> Option<(&Path, &PageSizes)> {
+        match self.diff.pictures.as_ref()?.sides.get(side)? {
+            Picture::Pages(pdf) => Some((&pdf.source, &pdf.pages)),
+            _ => None,
+        }
+    }
+
+    /// Show `pictures` in place of the diff. A side that did not change keeps its size, its place and its search.
+    pub(super) fn show_pictures(&mut self, pictures: Option<Pictures>) {
+        // Another file starts fitted to its place.
+        let path = |pictures: &Option<Pictures>| pictures.as_ref().map(|p| p.path.clone());
+        if path(&self.diff.pictures) != path(&pictures) {
+            self.diff.zooms = Default::default();
+            self.diff.finds = Default::default();
+            self.diff.find_side = 0;
+        }
+        for side in 0..2 {
+            let held = |pictures: &Option<Pictures>| match pictures.as_ref().map(|p| &p.sides[side])
+            {
+                Some(Picture::Pages(pdf)) => Some((pdf.source.clone(), pdf.into.clone())),
+                _ => None,
+            };
+            let now = held(&pictures);
+            let new =
+                held(&self.diff.pictures) != now || self.diff.zooms[side].lazy.borrow().is_idle();
+            if let Some((source, into)) = now.filter(|_| new) {
+                (self.diff.zooms[side].lazy.borrow_mut()).take_from(source, into);
+                self.diff.finds[side] = None;
+            }
+        }
+        self.diff.pictures = pictures;
+    }
 }
 
 #[cfg(test)]
@@ -382,22 +449,29 @@ mod tests {
     use super::pdf_pages;
 
     #[test]
-    fn the_pages_of_a_pdf_are_made_once() {
+    fn only_the_first_page_of_a_pdf_is_made_before_it_is_seen() {
         let base = std::env::temp_dir().join(format!("orcxide-diff-pages-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         fs::create_dir_all(&base).expect("directory");
-        // Stands in for pdftoppm: a page of 2 by 2 pixels, which says how often it was run.
-        let stand_in = base.join("pdftoppm");
+        // Stand in for pdfinfo, which tells of two pages, and pdftoppm, which says how often it was run.
+        let info = base.join("pdfinfo");
+        crate::stand_in::write(
+            &info,
+            "#!/bin/sh\necho 'Page    1 size: 72 x 144 pts'\necho 'Page    2 size: 72 x 72 pts'\n",
+        );
+        let draw = base.join("pdftoppm");
         let script = format!(
-            "#!/bin/sh\nfor a; do last=$a; done\necho >> {}\nprintf 'P6 2 2 255 000000000000' > \"$last-1.ppm\"\n",
+            "#!/bin/sh\nfor a; do last=$a; done\necho >> {}\n: > \"$last.png\"\n",
             base.join("runs").display()
         );
-        crate::stand_in::write(&stand_in, &script);
-        let into = base.join("made");
-        let pages = pdf_pages(stand_in.as_os_str(), &into, b"%PDF one").expect("pages");
-        let again = pdf_pages(stand_in.as_os_str(), &into, b"%PDF one").expect("pages");
-        assert_eq!(pages, again);
-        assert_eq!(pages.len(), 1);
+        crate::stand_in::write(&draw, &script);
+        let kept = base.join("made");
+        let pdf = pdf_pages(info.as_os_str(), draw.as_os_str(), &kept, b"%PDF one").expect("pdf");
+        let again = pdf_pages(info.as_os_str(), draw.as_os_str(), &kept, b"%PDF one").expect("pdf");
+        assert_eq!(pdf, again);
+        assert_eq!(fs::read(&pdf.source).expect("source"), b"%PDF one");
+        assert_eq!(pdf.pages.len(), 2);
+        assert!(pdf.pages[0].0.is_file() && !pdf.pages[1].0.exists());
         assert_eq!(fs::read(base.join("runs")).expect("runs"), b"\n");
         let _ = fs::remove_dir_all(&base);
     }

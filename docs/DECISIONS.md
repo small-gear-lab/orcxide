@@ -2458,7 +2458,11 @@ makes nothing anew. Among the diffs of all files both sides stand where the diff
 page; they are read up to 64 MiB together. "Expand image" there shows that file alone, where it is zoomed; Orca opens
 a dialog for it.
 
-Not built from Orca: pictures kept by Git LFS, and search and forms in a PDF of a diff.
+A changed PDF is searched as one in a tab is, each side with its own bar: Ctrl+F opens that of the side that was
+pressed last. Its pages are made as they come into view, the first one as the diff is read. As in Orca, its forms are
+only looked at.
+
+Not built from Orca: pictures kept by Git LFS.
 
 ## The runs of an automation (#494)
 

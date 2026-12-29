@@ -37,6 +37,7 @@ mod rope;
 mod table;
 mod untitled;
 pub(in crate::workbench) mod viewer;
+pub(in crate::workbench) use find::Find;
 pub(in crate::workbench) use viewer::{Zoom, ZoomOf, svg_size};
 
 pub(super) use drafts::{Drafts, When};
@@ -1696,7 +1697,7 @@ impl Workbench {
         };
         let pdf = What::of(&kind(&file.path)) == Some(What::Pdf);
         if !replace && pdf && matches!(file.content, Content::Pages(_)) {
-            self.open_pdf_find(window, cx);
+            self.open_pdf_find(ZoomOf::File, window, cx);
             cx.stop_propagation();
             return;
         }
