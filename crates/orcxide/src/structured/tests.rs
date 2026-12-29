@@ -271,7 +271,9 @@ fn a_conversation_that_is_gone_on_with_is_found_at_once() {
     let (talk, types, _) = place.talk(start, &[]);
     until("start", || says(&status, "done"));
     assert_eq!(place.read("tab.session"), "s-7");
-    assert!(place.read("started-with").contains("--resume\ns-7"));
+    until("agent", || {
+        place.read("started-with").contains("--resume\ns-7")
+    });
     drop(types);
     talk.join().expect("joined").expect("talked");
 }
