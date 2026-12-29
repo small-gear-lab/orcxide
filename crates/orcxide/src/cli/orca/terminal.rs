@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use orcxide_protocol::SessionInfo;
 use orcxide_terminal::{Session, SpawnOptions, limit};
@@ -59,12 +59,13 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal send",
         summary: "Send input to a live terminal",
-        usage: "terminal send [--terminal <handle>] [--text <text>] [--enter] [--interrupt] [--json]",
-        flags: "terminal text enter interrupt",
+        usage: "terminal send [--terminal <handle>] [--text <text>] [--enter] [--interrupt] [--wait-submit <seconds>] [--json]",
+        flags: "terminal text enter interrupt wait-submit",
         switches: "enter interrupt",
         notes: &[
             "For shells, dev servers, REPLs and your own pane. To message another agent, use orcxide orchestration; never type into its input.",
             "Without --enter, --text is written to the terminal verbatim, so control bytes pass through.",
+            "--wait-submit only observes the accepted prompt for the requested duration; it never resends. It needs --text with --enter, without --interrupt, and sees the turn of an agent that orcxide started.",
         ],
         examples: &["orcxide terminal send --terminal term_1 --text \"npm test\" --enter --json"],
         run: send,
@@ -86,16 +87,18 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal create",
         summary: "Create a terminal session in the current worktree",
-        usage: "terminal create [--worktree <selector>] [--command <text>] [--json]",
-        flags: "worktree command",
+        usage: "terminal create [--worktree <selector>] [--title <name>] [--command <text>] [--focus] [--json]",
+        flags: "worktree command title focus",
+        switches: "focus",
         notes: &[
-            "The terminal runs in the daemon; no window shows it until one is asked to.",
+            "Creates a visible terminal tab without switching focus when a window is open; without one the terminal runs in the daemon and --title and --focus have nothing to act on. Pass --focus to switch to it.",
             "With --json, pass result.terminal.handle to --terminal.",
             "This creates a terminal and runs --command in it. To start an agent, use `orcxide agent start`.",
         ],
         examples: &[
             "orcxide terminal create --json",
             "orcxide terminal create --worktree active --command \"pnpm dev\" --json",
+            "orcxide terminal create --title \"RUNNER\" --command \"npm test\"",
         ],
         run: create,
         ..SPEC
@@ -418,9 +421,23 @@ fn send(call: &Call) -> Result<Reply, Failure> {
     if message.is_empty() && !enter && !interrupt {
         return Err(Failure::argument("Pass --text, --enter or --interrupt."));
     }
+    let wait = call.positive("wait-submit")?;
+    if wait.is_some() && (message.is_empty() || !enter || interrupt) {
+        return Err(Failure::argument(
+            "--wait-submit requires --text with --enter and without --interrupt.",
+        ));
+    }
+    if wait.is_some_and(|seconds| seconds > 3600) {
+        return Err(Failure::argument(
+            "--wait-submit must be at most 3600 seconds.",
+        ));
+    }
     let client = client()?;
     let id = target(&client, call)?.session;
     let (session, _ended) = attach(&client, id)?;
+    let watched = wait
+        .map(|seconds| Submit::before(id, Duration::from_secs(seconds)))
+        .transpose()?;
     let mut written = message.len();
     if enter && !interrupt {
         // As one paste, so that a program that takes it so does not run it line by line.
@@ -437,10 +454,121 @@ fn send(call: &Call) -> Result<Reply, Failure> {
     // Answered after the input has arrived, so that it is not lost when this process ends.
     client.sessions().map_err(Failure::runtime)?;
     let unit = if written == 1 { "byte" } else { "bytes" };
-    Ok(Reply {
-        result: json!({"send": {"handle": handle(id), "accepted": true, "bytesWritten": written}}),
-        text: format!("Sent {written} {unit} to {}.", handle(id)),
-    })
+    let mut result =
+        json!({"send": {"handle": handle(id), "accepted": true, "bytesWritten": written}});
+    let mut text = format!("Sent {written} {unit} to {}.", handle(id));
+    if let Some(watched) = watched {
+        let observed = watched.observe();
+        let stages = observed.stages();
+        text = format!(
+            "Prompt on {}: {}.\nprovider: {}\ndelivery observation: {}",
+            handle(id),
+            stages.join(" -> "),
+            observed.provider,
+            observed.observation,
+        );
+        result["send"]["prompt"] = json!({"stages": stages, "provider": observed.provider,
+            "observation": observed.observation});
+        if let Some(warning) = observed.warning() {
+            text = format!("{text}\nwarning: {warning}");
+            result["warnings"] = json!([warning]);
+        }
+    }
+    Ok(Reply { result, text })
+}
+
+/// The turn of an agent that a prompt is watched for.
+struct Submit {
+    agent: Option<(PathBuf, String)>,
+    /// What the agent reported before the prompt, and when.
+    before: (String, Option<SystemTime>),
+    limit: Duration,
+}
+
+/// What was seen of the prompt.
+struct Observed {
+    started: bool,
+    provider: String,
+    observation: &'static str,
+}
+
+impl Observed {
+    fn stages(&self) -> Vec<&'static str> {
+        if self.started {
+            vec!["input_accepted", "turn_started"]
+        } else {
+            vec!["input_accepted"]
+        }
+    }
+
+    fn warning(&self) -> Option<&'static str> {
+        match self.observation {
+            "permission" => Some(
+                "delivery was not observed because the provider requires permission. Resolve the permission prompt in the terminal.",
+            ),
+            "unsupported" => Some(
+                "input was accepted, but this provider cannot report delivery. Inspect the terminal before retrying.",
+            ),
+            _ if self.started => None,
+            _ => Some(
+                "input was accepted, but no turn start was observed yet. Inspect the terminal before sending it again.",
+            ),
+        }
+    }
+}
+
+/// What the file in which an agent reports says, and when it was written.
+fn reported(file: &Path) -> (String, Option<SystemTime>) {
+    let said = std::fs::read_to_string(file).unwrap_or_default();
+    let written = std::fs::metadata(file).and_then(|data| data.modified());
+    (said, written.ok())
+}
+
+impl Submit {
+    fn before(id: u64, limit: Duration) -> Result<Self, Failure> {
+        let agents = agent::Context::of_user().map_err(Failure::runtime)?;
+        let agent = agent::status_file(&agents, id).zip(agent::described(&agents, id));
+        let agent = agent.map(|(file, (name, _))| (file, name));
+        let before = agent.as_ref().map(|(file, _)| reported(file));
+        Ok(Self {
+            agent,
+            before: before.unwrap_or_default(),
+            limit,
+        })
+    }
+
+    fn observe(&self) -> Observed {
+        let Some((file, provider)) = &self.agent else {
+            return Observed {
+                started: false,
+                provider: "unsupported".to_owned(),
+                observation: "unsupported",
+            };
+        };
+        let until = Instant::now() + self.limit;
+        let seen = |started, observation| Observed {
+            started,
+            provider: provider.clone(),
+            observation,
+        };
+        loop {
+            let now = reported(file);
+            if now != self.before {
+                match now.0.split_whitespace().next() {
+                    // A turn that was running already says nothing of this prompt.
+                    Some("working") if !self.before.0.starts_with("working") => {
+                        return seen(true, "observed");
+                    }
+                    Some("waiting") => return seen(false, "permission"),
+                    _ => {}
+                }
+            }
+            if Instant::now() >= until {
+                return seen(false, "timeout");
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
 }
 
 fn wait(call: &Call) -> Result<Reply, Failure> {
@@ -517,13 +645,48 @@ fn create(call: &Call) -> Result<Reply, Failure> {
     if floating(call) {
         return create_floating(crate::requests::socket().as_deref(), call);
     }
-    let directory = worktree_path(call)?.unwrap_or_else(|| call.here.to_owned());
+    let named = worktree_path(call)?;
+    let directory = named.clone().unwrap_or_else(|| call.here.to_owned());
+    let workspace = named.or_else(|| {
+        let all = repositories().ok()?;
+        worktree::path_of(&all, call.here, "current").ok()
+    });
     let client = client()?;
     let id = spawn(&client, directory.clone(), call.optional("command"))?;
-    Ok(Reply {
-        result: json!({"terminal": {"handle": handle(id), "worktreePath": directory}}),
-        text: format!("Created terminal {}.", handle(id)),
-    })
+    let socket = crate::requests::socket();
+    Ok(created(socket.as_deref(), call, id, &directory, workspace))
+}
+
+/// Give the new terminal a tab of the open window, and say what was made.
+fn created(
+    socket: Option<&Path>,
+    call: &Call,
+    id: u64,
+    directory: &Path,
+    workspace: Option<PathBuf>,
+) -> Reply {
+    let title = call.optional("title").map(str::to_owned);
+    let focus = call.has("focus");
+    let asked = Asked::Tab {
+        session: id,
+        workspace,
+        title: title.clone(),
+        focus,
+    };
+    let shown = socket.is_some_and(|socket| crate::requests::tell(socket, &asked).is_ok());
+    let surface = if shown { "visible" } else { "background" };
+    let mut result = json!({"terminal": {"handle": handle(id), "worktreePath": directory,
+        "title": title, "surface": surface}});
+    let note = title
+        .as_ref()
+        .map_or_else(String::new, |title| format!(" (title: \"{title}\")"));
+    let mut text = format!("Created terminal {}{note} [{surface}]", handle(id));
+    if !shown && (title.is_some() || focus) {
+        let warning = "No window is open, so it has no tab to title or to switch to.";
+        text = format!("{text}\nwarning: {warning}");
+        result["terminal"]["warning"] = json!(warning);
+    }
+    Reply { result, text }
 }
 
 /// Ask the open window for something.
@@ -876,6 +1039,7 @@ mod tests {
 
         a_command_waits_for_the_prompt(&client, &path);
         the_window_is_asked(&client, &path, id);
+        a_new_terminal_is_given_a_tab(&path);
         let closing = [found];
         let call = super::super::test_call("terminal close", &path, &[]);
         let refused = stop(&client, &call, &closing)
@@ -923,6 +1087,29 @@ mod tests {
             assert!(Instant::now() < deadline, "not ended");
             thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    fn a_new_terminal_is_given_a_tab(path: &Path) {
+        let socket = path.join("tabs.sock");
+        let words = ["--title", "RUNNER", "--focus"];
+        let call = super::super::test_call("terminal create", path, &words);
+        let none = created(Some(&socket), &call, 7, path, None);
+        assert_eq!(none.result["terminal"]["surface"], "background");
+        assert!(none.text.contains("No window is open"), "{}", none.text);
+        let listener = crate::requests::listen(&socket).expect("listen");
+        let made = created(Some(&socket), &call, 7, path, None);
+        assert_eq!(made.result["terminal"]["surface"], "visible");
+        assert_eq!(
+            crate::requests::take(&listener),
+            [Asked::Tab {
+                session: 7,
+                workspace: None,
+                title: Some("RUNNER".to_owned()),
+                focus: true
+            }]
+        );
+        drop(listener);
+        let _ = std::fs::remove_file(&socket);
     }
 
     fn the_window_is_asked(client: &Client, path: &Path, id: u64) {

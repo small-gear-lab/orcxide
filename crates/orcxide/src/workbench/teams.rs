@@ -1,5 +1,7 @@
 //! The panes of the teammates of an agent, which `orcxide claude-teams` asks the window to show.
 
+use std::path::PathBuf;
+
 use gpui_kit::*;
 
 use super::Workbench;
@@ -135,6 +137,40 @@ impl Workbench {
     }
 
     /// Give the tab of a session a title; an empty one gives back the title it has of itself.
+    /// Give a terminal of the daemon that no window has a tab, as `orcxide terminal create` asks. Without `focus`
+    /// what is looked at stays.
+    pub(super) fn tab_asked(
+        &mut self,
+        session: u64,
+        workspace: Option<PathBuf>,
+        title: Option<String>,
+        focus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pane_of_session(session).is_none() {
+            let Ok(opened) = self.backend.attach(session) else {
+                return;
+            };
+            let pane = self.add_pane(Ok(opened), Some(session), window, cx);
+            let at = match workspace {
+                Some(path) => self.workspace_of(Some(path)),
+                None => self.active,
+            };
+            let tab = self.tab_of_pane(pane);
+            self.workspaces[at].stirred = Some(super::now());
+            self.workspaces[at].tabs.push(tab);
+        }
+        if let Some(title) = title {
+            self.name_session(session, &title);
+        }
+        if focus {
+            self.show_session(session, window, cx);
+            window.activate_window();
+        }
+        self.remember();
+    }
+
     pub(super) fn name_session(&mut self, session: u64, title: &str) {
         if let Some((at, index, _)) = self.pane_of_session(session) {
             let title = title.trim();

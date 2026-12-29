@@ -408,6 +408,12 @@ impl Workbench {
                     window.activate_window();
                 }
                 Asked::Rename { session, title } => self.name_session(session, &title),
+                Asked::Tab {
+                    session,
+                    workspace,
+                    title,
+                    focus,
+                } => self.tab_asked(session, workspace, title, focus, window, cx),
                 Asked::Browser {
                     workspace,
                     beside,

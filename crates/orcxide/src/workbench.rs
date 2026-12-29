@@ -1211,11 +1211,18 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let pane = self.open_pane(options, beside, window, cx);
-        let id = self.next_id();
+        let tab = self.tab_of_pane(pane);
         let workspace = self.workspace_mut();
         workspace.stirred = Some(now());
-        workspace.tabs.push(Tab {
-            id,
+        workspace.tabs.push(tab);
+        let index = workspace.tabs.len() - 1;
+        self.show_tab(index, window, cx);
+    }
+
+    /// A new tab that holds `pane` alone.
+    const fn tab_of_pane(&mut self, pane: Id) -> Tab {
+        Tab {
+            id: self.next_id(),
             status_file: None,
             status: None,
             unread: false,
@@ -1232,9 +1239,7 @@ impl Workbench {
             pinned: false,
             color: None,
             cleared: None,
-        });
-        let index = workspace.tabs.len() - 1;
-        self.show_tab(index, window, cx);
+        }
     }
 
     /// The program of a new terminal of this machine: the chosen shell, or else that of the user.

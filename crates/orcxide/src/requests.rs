@@ -44,6 +44,13 @@ pub enum Asked {
     Focus(u64),
     /// Make the terminal of a session a tab of the floating terminal.
     Float(u64),
+    /// Give the terminal of a session a tab of a workspace, or of the one that is shown; `focus` goes there.
+    Tab {
+        session: u64,
+        workspace: Option<PathBuf>,
+        title: Option<String>,
+        focus: bool,
+    },
     /// Show the tab of a session, in whichever workspace it is.
     Show(u64),
     /// Give the tab of a session a title, or with none the one it has of itself.
