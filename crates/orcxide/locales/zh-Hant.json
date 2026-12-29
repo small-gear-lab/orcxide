@@ -6441,5 +6441,8 @@
   "Move up workspace": "選取上一個工作區",
   "Move down workspace": "選取下一個工作區",
   "Add a project to get started.": "新增一個專案即可開始。",
-  "Select a workspace from the sidebar to begin.": "從側邊欄中選擇一個工作區開始。"
+  "Select a workspace from the sidebar to begin.": "從側邊欄中選擇一個工作區開始。",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "這會永久刪除遠端主機上的目錄及其內容。此操作無法復原。",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "這會永久刪除遠端主機上的檔案。此操作無法復原。",
+  "Failed to delete '{}'.": "無法刪除「{}」。"
 }

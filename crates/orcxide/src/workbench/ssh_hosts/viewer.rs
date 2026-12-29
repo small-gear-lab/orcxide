@@ -4,11 +4,10 @@ use crate::look::code_colored;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
 use gpui_kit::component::input::{Editor, Position, TextareaState};
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{ChangedFile, Error, Git, Scope, changed_files_with, file_patches_with};
@@ -16,6 +15,7 @@ use orcxide_core::{ChangedFile, Error, Git, Scope, changed_files_with, file_patc
 use super::Workbench;
 use super::commit::{Status, status};
 use super::edit::{Expected, Key as HostKey};
+use super::files;
 use crate::i18n::tr;
 use crate::remotes::{Over, Remote, clean};
 use crate::workbench::Overlay;
@@ -49,18 +49,20 @@ pub(in crate::workbench) struct HostView {
     pub(super) path: PathBuf,
     tab: Tab,
     scope: Scope,
-    files: Vec<String>,
+    pub(super) files: Vec<String>,
     changed: Vec<ChangedFile>,
     /// What `git status` says, for the changes that are not committed.
     status: Status,
     /// Set while the host does what a button asked.
     pub(super) working: bool,
     pub(super) said: Option<SharedString>,
+    /// The field where the name of a file is typed, in the tree.
+    pub(super) naming: Option<files::Naming>,
     /// The line and column to show once the file is read.
     pub(super) at: Option<(u32, u32)>,
     /// The directories that are unfolded.
-    open: BTreeSet<String>,
-    chosen: Option<String>,
+    pub(super) open: BTreeSet<String>,
+    pub(super) chosen: Option<String>,
     /// The file that was downloaded last, which can be opened.
     pub(super) downloaded: Option<PathBuf>,
     content: Content,
@@ -104,6 +106,7 @@ pub(in crate::workbench) fn list_of(
             let found = git.run_lossy(path, &arguments)?;
             let names = found.split('\0').filter(|name| !name.is_empty());
             let mut names: Vec<String> = names.map(str::to_owned).collect();
+            names.extend(files::empty_directories(git, path, &names)?);
             // git lists what it does not know yet before the rest, and a file in a conflict more than once.
             names.sort_unstable();
             names.dedup();
@@ -124,7 +127,10 @@ pub(in crate::workbench) fn list_of(
 /// The files of a workspace of a host, as Quick Open lists them.
 pub(in crate::workbench) fn host_files(git: &Over, path: &Path) -> Vec<String> {
     let found = list_of(git, path, Tab::Files, Scope::Uncommitted);
-    found.map_or_else(|_| Vec::new(), |(files, ..)| files)
+    found.map_or_else(
+        |_| Vec::new(),
+        |(files, ..)| files.into_iter().filter(|f| !f.ends_with('/')).collect(),
+    )
 }
 
 impl Workbench {
@@ -147,6 +153,7 @@ impl Workbench {
             working: false,
             said: None,
             downloaded: None,
+            naming: None,
             at: None,
             open: BTreeSet::new(),
             chosen: None,
@@ -504,9 +511,19 @@ impl Workbench {
             .filter(|(_, state)| state.staged())
             .map(|(path, _)| path.clone())
             .collect();
-        uniform_list("host-list", listed.len(), move |range, _, cx| {
+        let field = view.naming.as_ref().map(|naming| naming.field(&listed));
+        let added = usize::from(field.as_ref().is_some_and(|field| !field.replaces));
+        uniform_list("host-list", listed.len() + added, move |range, _, cx| {
             range
                 .map(|index| {
+                    if let Some(field) = field.as_ref().filter(|field| field.index == index) {
+                        return field.row(&this);
+                    }
+                    // The rows below the field of a new name stand one lower.
+                    let index = match &field {
+                        Some(field) if !field.replaces && index > field.index => index - 1,
+                        _ => index,
+                    };
                     let (row, status) = listed[index].clone();
                     let this = this.clone();
                     let mark = match (row.directory, open.contains(&row.path)) {
@@ -517,8 +534,7 @@ impl Workbench {
                     let name = format!("{mark}{}", clean(&row.name));
                     let selected = chosen.as_ref() == Some(&row.path);
                     let indent = f32::from(u16::try_from(row.depth).unwrap_or(u16::MAX));
-                    let offered =
-                        (files && !row.directory).then(|| (this.clone(), row.path.clone()));
+                    let offered = files.then(|| (this.clone(), row.path.clone(), row.directory));
                     let line = div()
                         .id(("host-file", index))
                         .debug_selector(move || format!("host-file-{index}"))
@@ -547,18 +563,9 @@ impl Workbench {
                         });
                     match offered {
                         None => line.into_any_element(),
-                        Some((this, path)) => line
+                        Some((this, path, directory)) => line
                             .context_menu(move |menu, _, _| {
-                                let (this, path) = (this.clone(), path.clone());
-                                menu.item(
-                                    PopupMenuItem::new(tr("Download"))
-                                        .icon(IconName::Download)
-                                        .on_click(move |_, window, cx| {
-                                            let _ = this.update(cx, |this, cx| {
-                                                this.download_host_file(&path, window, cx);
-                                            });
-                                        }),
-                                )
+                                files::menu(menu, &this, &path, directory)
                             })
                             .into_any_element(),
                     }

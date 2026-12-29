@@ -6541,5 +6541,8 @@
   "Move up workspace": "Vorherigen Arbeitsbereich auswählen",
   "Move down workspace": "Nächsten Arbeitsbereich auswählen",
   "Add a project to get started.": "Zum Einstieg ein Projekt hinzufügen.",
-  "Select a workspace from the sidebar to begin.": "Zum Einstieg einen Arbeitsbereich in der Seitenleiste auswählen."
+  "Select a workspace from the sidebar to begin.": "Zum Einstieg einen Arbeitsbereich in der Seitenleiste auswählen.",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Das Verzeichnis und sein Inhalt werden auf dem Remote-Host dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "Die Datei wird auf dem Remote-Host dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
+  "Failed to delete '{}'.": "„{}“ konnte nicht gelöscht werden."
 }

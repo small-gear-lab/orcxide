@@ -6440,5 +6440,8 @@
   "Move up workspace": "前のワークスペースを選択",
   "Move down workspace": "次のワークスペースを選択",
   "Add a project to get started.": "プロジェクトを追加して開始します。",
-  "Select a workspace from the sidebar to begin.": "開始するには、サイドバーからワークスペースを選択します。"
+  "Select a workspace from the sidebar to begin.": "開始するには、サイドバーからワークスペースを選択します。",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "リモートホスト上のディレクトリとその内容を完全に削除します。この操作は取り消せません。",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "リモートホスト上のファイルを完全に削除します。この操作は取り消せません。",
+  "Failed to delete '{}'.": "「{}」を削除できませんでした。"
 }

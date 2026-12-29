@@ -31,13 +31,12 @@ fn there(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok()
 }
 
-/// Where `relative` is in the workspace at `root`. The last part may be a link, which is then itself meant; the
-/// directories before it must not lead out of the workspace. What is not there yet is allowed.
+/// That `relative` names something in a workspace: names only, none of them `..` or `.git`.
 ///
 /// # Errors
 ///
-/// When the name is not one inside the workspace, is of `.git`, or a link on the way leads out.
-pub fn inside(root: &Path, relative: &str) -> io::Result<PathBuf> {
+/// When it is no such name.
+pub fn named(relative: &str) -> io::Result<()> {
     let mut parts = Path::new(relative).components().peekable();
     if parts.peek().is_none() {
         return Err(refused(&crate::words::said("there is no name", &[])));
@@ -59,6 +58,17 @@ pub fn inside(root: &Path, relative: &str) -> io::Result<PathBuf> {
             }
         }
     }
+    Ok(())
+}
+
+/// Where `relative` is in the workspace at `root`. The last part may be a link, which is then itself meant; the
+/// directories before it must not lead out of the workspace. What is not there yet is allowed.
+///
+/// # Errors
+///
+/// When the name is not one inside the workspace, is of `.git`, or a link on the way leads out.
+pub fn inside(root: &Path, relative: &str) -> io::Result<PathBuf> {
+    named(relative)?;
     let path = root.join(relative);
     let mut above = path.parent().unwrap_or(root);
     while !there(above) {
@@ -136,7 +146,8 @@ pub fn rename(root: &Path, from: &str, to: &str) -> io::Result<PathBuf> {
 
 /// The name of the `copy`th copy: `name copy.ext`, then `name copy 2.ext`. A name that starts with its only dot has
 /// no extension.
-pub(crate) fn copy_name(name: &str, copy: u32) -> String {
+#[must_use]
+pub fn copy_name(name: &str, copy: u32) -> String {
     let at = name.rfind('.').filter(|&at| at > 0).unwrap_or(name.len());
     let (stem, extension) = name.split_at(at);
     let suffix = if copy <= 1 {

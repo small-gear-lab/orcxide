@@ -6547,5 +6547,8 @@
   "Move up workspace": "Selecionar espaço de trabalho anterior",
   "Move down workspace": "Selecionar próximo espaço de trabalho",
   "Add a project to get started.": "Adicione um projeto para começar.",
-  "Select a workspace from the sidebar to begin.": "Selecione um espaço de trabalho na barra lateral para começar."
+  "Select a workspace from the sidebar to begin.": "Selecione um espaço de trabalho na barra lateral para começar.",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Isso exclui permanentemente o diretório e seu conteúdo no host remoto. Isso não pode ser desfeito.",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "Isso exclui permanentemente o arquivo no host remoto. Isso não pode ser desfeito.",
+  "Failed to delete '{}'.": "Falha ao excluir '{}'."
 }

@@ -6441,5 +6441,8 @@
   "Move up workspace": "이전 워크스페이스 선택",
   "Move down workspace": "다음 워크스페이스 선택",
   "Add a project to get started.": "시작하려면 프로젝트를 추가하세요.",
-  "Select a workspace from the sidebar to begin.": "시작하려면 사이드바에서 워크스페이스를 선택하세요."
+  "Select a workspace from the sidebar to begin.": "시작하려면 사이드바에서 워크스페이스를 선택하세요.",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "원격 호스트의 디렉터리와 그 안의 내용을 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "원격 호스트의 파일을 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
+  "Failed to delete '{}'.": "'{}'을(를) 삭제하지 못했습니다."
 }

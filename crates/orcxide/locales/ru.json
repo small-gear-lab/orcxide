@@ -6731,5 +6731,8 @@
   "Move up workspace": "Выбрать предыдущее рабочее пространство",
   "Move down workspace": "Выбрать следующее рабочее пространство",
   "Add a project to get started.": "Добавьте проект, чтобы начать.",
-  "Select a workspace from the sidebar to begin.": "Выберите рабочее пространство в боковой панели."
+  "Select a workspace from the sidebar to begin.": "Выберите рабочее пространство в боковой панели.",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Папка и всё её содержимое будут безвозвратно удалены на удалённом хосте. Это действие нельзя отменить.",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "Файл будет безвозвратно удалён на удалённом хосте. Это действие нельзя отменить.",
+  "Failed to delete '{}'.": "Не удалось удалить «{}»."
 }

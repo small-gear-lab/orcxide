@@ -981,10 +981,14 @@ and base branches are in "What a repository on an SSH host asks of its worktrees
 ## Files and changes of a workspace on an SSH host (#319)
 
 Each worktree row of a host opens a view in the middle of the window with its files (as a tree) and its changes
-(uncommitted or of the branch), read with the host's `git` and `cat` over `ssh`. It only reads: files are not edited,
-and nothing is staged or committed from it. A link, a file that is not text and one over 1 MiB are not shown. The lines
+(uncommitted or of the branch), read with the host's `git` and `cat` over `ssh`.
+A link, a file that is not text and one over 1 MiB are not shown. The lines
 of files git does not know yet are not counted in the list, as each would be another call to the host. Each file that
 is opened is one or more `ssh` calls; D15's mount stays what lets local tools work on the files.
+
+A row of the files has Orca's menu to make a file or folder, rename, duplicate and delete (after asking, as it is gone
+for good), and to copy its path. A folder that git knows nothing in is listed too. Files that git ignores are not listed,
+where Orca lists them; there is no menu below the last row, no key for these, and no undo.
 
 ## Bots: what one is and what it is told (#167)
 

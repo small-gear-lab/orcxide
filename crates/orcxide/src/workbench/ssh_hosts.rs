@@ -1082,6 +1082,7 @@ mod connect;
 mod download;
 mod edit;
 mod environment;
+mod files;
 mod left;
 mod viewer;
 mod worktrees;

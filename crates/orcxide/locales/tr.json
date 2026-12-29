@@ -6468,5 +6468,8 @@
   "Move up workspace": "Önceki çalışma alanını seç",
   "Move down workspace": "Sonraki çalışma alanını seç",
   "Add a project to get started.": "Başlamak için bir proje ekleyin.",
-  "Select a workspace from the sidebar to begin.": "Başlamak için kenar çubuğundan bir çalışma alanı seçin."
+  "Select a workspace from the sidebar to begin.": "Başlamak için kenar çubuğundan bir çalışma alanı seçin.",
+  "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Bu, uzak sunucudaki dizini ve içeriğini kalıcı olarak siler. Bu geri alınamaz.",
+  "This permanently deletes the file on the remote host. This cannot be undone.": "Bu, uzak sunucudaki dosyayı kalıcı olarak siler. Bu geri alınamaz.",
+  "Failed to delete '{}'.": "'{}' silinemedi."
 }

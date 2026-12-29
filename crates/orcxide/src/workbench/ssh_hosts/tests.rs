@@ -1580,7 +1580,7 @@ fn a_file_of_a_host_is_downloaded_from_its_menu(cx: &mut TestAppContext) {
     cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
     cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
     cx.run_until_parked();
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("down down down down down down enter");
     let target = to.clone();
     cx.simulate_new_path_selection(|_| Some(target));
     wait_until(&view, cx, |this| {
@@ -1642,4 +1642,115 @@ fn a_repository_is_cloned_on_a_host_under_a_folder_that_is_free(cx: &mut TestApp
     let remotes = fixture.config().remotes;
     assert_eq!(remotes.len(), 1);
     assert!(remotes[0].repository.ends_with("tool-2"), "{remotes:?}");
+}
+
+/// Choose the `steps`th item of the menu of the row `selector`.
+fn choose_of(cx: &mut VisualTestContext, selector: &'static str, steps: usize) {
+    cx.run_until_parked();
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let row = cx.debug_bounds(selector).expect(selector).center();
+    cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    for _ in 0..steps {
+        cx.simulate_keystrokes("down");
+    }
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn files_of_a_host_are_made_renamed_copied_and_deleted_once_agreed(cx: &mut TestAppContext) {
+    const ROWS: [&str; 6] = [
+        "host-file-0",
+        "host-file-1",
+        "host-file-2",
+        "host-file-3",
+        "host-file-4",
+        "host-file-5",
+    ];
+    let fixture = Fixture::new("host-files-menu");
+    let (view, cx) = listing(&fixture, cx);
+    cx.run_until_parked();
+    press(cx, "host-worktree-files-0-0");
+    let there = fixture.repository.clone();
+    let listed = |view: &Entity<Workbench>, cx: &VisualTestContext| holds(view, cx).0;
+    let row = |view: &Entity<Workbench>, cx: &VisualTestContext, name: &str| {
+        let names = listed(view, cx);
+        ROWS[names.iter().position(|n| n == name).expect("listed")]
+    };
+    let idle = |view: &Entity<Workbench>, cx: &VisualTestContext, done: &dyn Fn() -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            cx.executor().run_until_parked();
+            let free = view.read_with(cx, |this, _| {
+                (this.hosts.view.as_ref()).is_some_and(|view| !view.working)
+            });
+            if free && done() {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "it did not happen: {:?}",
+                view.read_with(cx, |this, _| this.hosts.view.as_ref().map(|v| {
+                    (
+                        v.said.clone(),
+                        v.working,
+                        v.naming.is_some(),
+                        v.files.clone(),
+                    )
+                }))
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        wait_until(view, cx, Workbench::host_view_is_read);
+    };
+
+    // New File, typed in the tree.
+    let first = row(&view, cx, "read.me");
+    choose_of(cx, first, 1);
+    cx.simulate_input("made.txt");
+    cx.simulate_keystrokes("enter");
+    idle(&view, cx, &|| there.join("made.txt").is_file());
+    assert!(listed(&view, cx).contains(&"made.txt".to_owned()));
+
+    // New Folder, which is listed although git knows nothing in it. A name that leads out is refused.
+    let first = row(&view, cx, "made.txt");
+    choose_of(cx, first, 2);
+    cx.simulate_input("../out");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!fixture.repository.join("../out").exists());
+    let first = row(&view, cx, "made.txt");
+    choose_of(cx, first, 2);
+    cx.simulate_input("empty");
+    cx.simulate_keystrokes("enter");
+    idle(&view, cx, &|| there.join("empty").is_dir());
+    assert!(listed(&view, cx).contains(&"empty/".to_owned()));
+
+    // Duplicate.
+    let first = row(&view, cx, "made.txt");
+    choose_of(cx, first, 5);
+    idle(&view, cx, &|| true);
+    let names = listed(&view, cx);
+    assert!(names.contains(&"made copy.txt".to_owned()), "{names:?}");
+
+    // Rename, with the stem chosen.
+    let at = row(&view, cx, "made.txt");
+    choose_of(cx, at, 7);
+    cx.simulate_input("moved");
+    cx.simulate_keystrokes("enter");
+    idle(&view, cx, &|| there.join("moved.txt").is_file());
+    assert!(!there.join("made.txt").exists());
+
+    // Delete, of the empty folder: asked first.
+    choose_of(cx, ROWS[0], 6);
+    wait_until(&view, cx, |this| {
+        this.asked()
+            .is_some_and(|said| said.contains("This permanently deletes"))
+    });
+    assert!(there.join("empty").is_dir());
+    click(cx, "delete");
+    idle(&view, cx, &|| !there.join("empty").exists());
 }
