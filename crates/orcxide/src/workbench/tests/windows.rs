@@ -369,3 +369,25 @@ fn the_browser_that_a_split_asks_for_stands_beside_the_terminal(cx: &mut TestApp
         );
     });
 }
+
+#[gpui_kit::test]
+fn the_activity_of_every_window_is_listed_and_acted_on(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = second_tab(&view, cx);
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    cx.update(|_, cx| {
+        other.update(cx, |this, _| {
+            let tab = &mut this.workspaces[0].tabs[0];
+            tab.status = Some(crate::status::Status::Done);
+            tab.unread = true;
+        });
+    });
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_activity(window, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("activity-row-0").is_some());
+    cx.update(|_, cx| view.update(cx, Workbench::mark_all_read));
+    cx.run_until_parked();
+    let unread = cx.read_entity(&other, |this, _| this.workspaces[0].tabs[0].unread);
+    assert!(!unread);
+}

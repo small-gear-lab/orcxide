@@ -3521,8 +3521,8 @@ Not as in Orca yet:
 - Terminals of SSH hosts stay in the main window.
 - A group of tabs is not moved as one, nor are the tabs of the diff and of the browser. A moved workspace opens in one
   group.
-- The activity list is of the main window only. The count on the launcher and the mark of the tray look at all
-  windows.
+- The activity list, the count on the launcher and the mark of the tray look at all windows. The list of a window
+  beside the main one is redrawn only when that window is, so it can show what another had a moment ago.
 
 ## Reasoning and events in the chat (ported from Orca)
 

@@ -280,6 +280,23 @@ const fn said(status: Status) -> &'static str {
 const UNDO: Duration = Duration::from_secs(4);
 
 /// The milliseconds since 1970 of `time`.
+/// Where the number of the window starts in the id of an entry of another window.
+const WINDOW: u32 = 48;
+
+/// The id that the tab `id` of the window `number` has in the list of another.
+const fn foreign(number: u32, id: Id) -> Id {
+    ((number as Id + 1) << WINDOW) | id
+}
+
+/// The window and the tab that an id of another window's entry names.
+const fn owner(id: Id) -> Option<(u32, Id)> {
+    match id >> WINDOW {
+        0 => None,
+        #[expect(clippy::cast_possible_truncation, reason = "it was made of one")]
+        above => Some(((above - 1) as u32, id & ((1 << WINDOW) - 1))),
+    }
+}
+
 fn millis(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH).map_or(0, |since| {
         u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
@@ -345,9 +362,47 @@ fn limit_lines(limits: &BTreeMap<String, Vec<Limit>>, now: u64) -> impl Iterator
 }
 
 impl Workbench {
-    /// The agents, those that want the user first.
+    /// The agents of every window, those that want the user first. One of another window has the number of that
+    /// window in the upper bits of its id.
     fn entries(&self, cx: &App) -> Vec<Entry> {
-        let mut entries: Vec<Entry> = self
+        let mut entries = self.own_entries(cx);
+        for other in self.other_windows(cx) {
+            let theirs = other.workbench.read(cx).own_entries(cx);
+            entries.extend(theirs.into_iter().map(|entry| Entry {
+                id: foreign(other.number, entry.id),
+                ..entry
+            }));
+        }
+        entries.sort_by_key(|entry| (std::cmp::Reverse(entry.status), !entry.unread));
+        entries
+    }
+
+    /// Do `what` to the tab of another window that `id` names; false when it is one of this window.
+    fn in_its_window(
+        &self,
+        id: Id,
+        cx: &mut Context<Self>,
+        what: impl FnOnce(&mut Self, Id, &mut Window, &mut Context<Self>) + 'static,
+    ) -> bool {
+        let Some((number, id)) = owner(id) else {
+            return false;
+        };
+        if let Some(other) = self.window_of(number, cx) {
+            let this = cx.entity();
+            cx.defer(move |cx| {
+                let _ = other.window.update(cx, |_, window, cx| {
+                    other
+                        .workbench
+                        .update(cx, |theirs, cx| what(theirs, id, window, cx));
+                });
+                this.update(cx, |_, cx| cx.notify());
+            });
+        }
+        true
+    }
+
+    fn own_entries(&self, cx: &App) -> Vec<Entry> {
+        let entries: Vec<Entry> = self
             .workspaces
             .iter()
             .enumerate()
@@ -373,7 +428,6 @@ impl Workbench {
                     })
             })
             .collect();
-        entries.sort_by_key(|entry| (std::cmp::Reverse(entry.status), !entry.unread));
         entries
     }
 
@@ -387,6 +441,9 @@ impl Workbench {
         let Some(entry) = self.entries(cx).into_iter().nth(number) else {
             return;
         };
+        if owner(entry.id).is_some() {
+            return self.go_to_entry(entry.id, true, window, cx);
+        }
         let path = self.workspaces[entry.workspace].path.clone();
         self.show_workspace(path, window, cx);
         self.show_tab(entry.tab, window, cx);
@@ -461,6 +518,9 @@ impl Workbench {
 
     /// Mark a tab read or not.
     pub(super) fn mark(&mut self, id: Id, unread: bool, cx: &mut Context<Self>) {
+        if self.in_its_window(id, cx, move |theirs, id, _, cx| theirs.mark(id, unread, cx)) {
+            return;
+        }
         for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
             if tab.id == id {
                 tab.unread = unread;
@@ -469,7 +529,15 @@ impl Workbench {
         cx.notify();
     }
 
-    fn mark_all_read(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn mark_all_read(&mut self, cx: &mut Context<Self>) {
+        let elsewhere = self.entries(cx);
+        for entry in elsewhere
+            .iter()
+            .filter(|e| e.unread && owner(e.id).is_some())
+        {
+            self.inbox.kept.insert(entry.id);
+            self.mark(entry.id, false, cx);
+        }
         for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
             if tab.unread {
                 tab.unread = false;
@@ -525,7 +593,12 @@ impl Workbench {
     }
 
     /// Note on the tab `id` when it was cleared, or that it was not.
-    fn set_cleared(&mut self, id: Id, at: Option<u64>) {
+    fn set_cleared(&mut self, id: Id, at: Option<u64>, cx: &mut Context<Self>) {
+        if self.in_its_window(id, cx, move |theirs, id, _, cx| {
+            theirs.set_cleared(id, at, cx);
+        }) {
+            return;
+        }
         for tab in self.workspaces.iter_mut().flat_map(|w| &mut w.tabs) {
             if tab.id == id {
                 tab.cleared = at;
@@ -539,7 +612,7 @@ impl Workbench {
         let at = millis(SystemTime::now());
         for entry in entries.iter().filter(|entry| entry.finished()) {
             cleared.push((entry.id, entry.unread));
-            self.set_cleared(entry.id, Some(at));
+            self.set_cleared(entry.id, Some(at), cx);
             self.mark(entry.id, false, cx);
         }
         cx.notify();
@@ -582,7 +655,7 @@ impl Workbench {
 
     fn undo_clear(&mut self, cx: &mut Context<Self>) {
         for (id, unread) in std::mem::take(&mut self.inbox.undo) {
-            self.set_cleared(id, None);
+            self.set_cleared(id, None, cx);
             if unread {
                 self.mark(id, true, cx);
             }
@@ -608,6 +681,12 @@ impl Workbench {
 
     /// Show the tab of an agent, or only its workspace.
     fn go_to_entry(&mut self, id: Id, tab: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.in_its_window(id, cx, move |theirs, id, window, cx| {
+            window.activate_window();
+            theirs.go_to_entry(id, tab, window, cx);
+        }) {
+            return;
+        }
         let entries = self.entries(cx);
         let Some(entry) = entries.into_iter().find(|entry| entry.id == id) else {
             return;
@@ -997,7 +1076,12 @@ impl Workbench {
             .enumerate()
             .map(|(number, entry)| self.activity_row(number, entry, cx))
             .collect();
-        let sleeping = self.workspaces.iter().flat_map(|w| &w.asleep);
+        let others = self.other_windows(cx);
+        let sleeping: Vec<String> = std::iter::once(self)
+            .chain(others.iter().map(|other| other.workbench.read(cx)))
+            .flat_map(|window| window.workspaces.iter().flat_map(|w| &w.asleep))
+            .map(|asleep| format!("zz {}", asleep.name))
+            .collect();
         let idle = rows.is_empty().then(|| {
             let none = if self.entries(cx).is_empty() {
                 "Running and finished agents appear here"
@@ -1017,7 +1101,9 @@ impl Workbench {
             .children(rows)
             .children(idle)
             .children(
-                sleeping.map(|asleep| div().opacity(0.5).child(format!("zz {}", asleep.name))),
+                sleeping
+                    .into_iter()
+                    .map(|name| div().opacity(0.5).child(name)),
             )
             .children((!self.inbox.limits.is_empty()).then(|| {
                 div()
