@@ -499,6 +499,9 @@ mod tests {
         "story point",
         // A heading of what an agent is told, and the fonts that are looked for.
         "### ",
+        // Pieces of the scripts that a host runs.
+        "; do printf '",
+        " -mindepth 2 -maxdepth 2 ",
         "Noto Sans",
         "DejaVu Sans",
         "Liberation Sans",

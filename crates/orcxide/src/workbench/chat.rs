@@ -275,16 +275,18 @@ impl Workbench {
 
     /// The custom commands of the project and of the plugins that the chat's Claude Code finds.
     pub(super) fn command_names(&self, agent: &str) -> Vec<(String, SharedString)> {
-        let Some(chat) = self.chat.as_ref().filter(|c| c.host.is_none()) else {
+        let Some(chat) = self.chat.as_ref().filter(|_| agent == "claude") else {
             return Vec::new();
         };
-        if agent != "claude" {
-            return Vec::new();
-        }
-        let Some(claude) = self.chat_roots(&chat.agent).map(|roots| roots.claude) else {
-            return Vec::new();
+        let found = if let Some(host) = &chat.host {
+            host.commands.clone()
+        } else {
+            let Some(claude) = self.chat_roots(&chat.agent).map(|roots| roots.claude) else {
+                return Vec::new();
+            };
+            custom_commands(&claude, chat.composer.directory())
         };
-        custom_commands(&claude, chat.composer.directory())
+        found
             .into_iter()
             .map(|command| (command.name, command.description.into()))
             .collect()
@@ -302,6 +304,7 @@ impl Workbench {
             return;
         };
         let remote = chat.host.as_ref().map(OnHostChat::mirror);
+        let there = chat.host.as_ref().map(|host| host.files.clone());
         let roots = self.chat_roots(&chat.agent);
         if roots.is_none() && remote.is_none() {
             return;
@@ -310,12 +313,10 @@ impl Workbench {
         let (status_file, last) = (chat.status_file.clone(), chat.read.clone());
         let limit = chat.limit;
         let bare = self.prefs.chat.link_issue_numbers;
-        // The files that a host names are not those of this machine.
-        let directory = chat
-            .composer
-            .directory()
-            .filter(|_| remote.is_none())
-            .map(std::path::Path::to_path_buf);
+        let directory = there.as_ref().map_or_else(
+            || chat.composer.directory().map(std::path::Path::to_path_buf),
+            |files| files.directory.clone(),
+        );
         let reading = cx.background_spawn(async move {
             // A chat over the protocol has a record of its own, which the file beside its status names.
             let record = std::fs::read_to_string(crate::acp::marker(&status_file)).ok();
@@ -344,10 +345,26 @@ impl Workbench {
             } else {
                 rows::drawn(&shown.messages)
             };
+            // The files that a host names are those of the host, which is asked for them when one is named.
+            let listed = std::cell::OnceCell::new();
+            let is_there = |path: &std::path::Path| {
+                let Some(files) = &there else {
+                    return path.is_file();
+                };
+                let listed: &Vec<String> = listed.get_or_init(|| host::files_there(files));
+                let within = files.directory.as_deref();
+                let within = within.and_then(|d| path.strip_prefix(d).ok()?.to_str());
+                within.is_some_and(|within| listed.binary_search_by(|f| (**f).cmp(within)).is_ok())
+            };
             let linked = directory.map_or_else(Vec::new, |directory| {
                 let mut from = paths::Base::here(&directory);
-                from.issues = issue_links::Repository::at(&directory)
-                    .map(|of| issue_links::Repository { bare, ..of });
+                from.is_there = &is_there;
+                if there.is_some() {
+                    from.home = None;
+                } else {
+                    from.issues = issue_links::Repository::at(&directory)
+                        .map(|of| issue_links::Repository { bare, ..of });
+                }
                 paths::linked_messages(&shown.messages, &from)
             });
             Some(((shown, pictures, linked), (file, modified), asks))

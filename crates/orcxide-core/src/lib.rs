@@ -187,7 +187,9 @@ pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve, review_conflict_prompt,
 };
-pub use custom_commands::{CustomCommand, custom_commands};
+pub use custom_commands::{
+    CustomCommand, command_description, command_name, custom_commands, plugins_in,
+};
 pub use details::{Details, Link, LinkSource, Naming};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,

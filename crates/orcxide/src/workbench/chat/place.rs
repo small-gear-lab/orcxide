@@ -126,6 +126,11 @@ impl Workbench {
                     .chat
                     .as_ref()
                     .and_then(|chat| chat.composer.directory());
+                let of_host = this.chat.as_ref().is_some_and(|c| c.host.is_some());
+                if of_host && (address.starts_with("file://") || !address.contains("://")) {
+                    this.open_link_on_host(&address, window, cx);
+                    return;
+                }
                 match super::paths::followed(&address, directory) {
                     Some(file) => {
                         this.view_file_at(&file.path, file.line, file.column, window, cx);
@@ -137,6 +142,38 @@ impl Workbench {
                 }
             });
         })
+    }
+
+    /// A file of a host that a message links to is shown among the files of its workspace.
+    pub(super) fn open_link_on_host(
+        &mut self,
+        address: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let directory = chat
+            .host
+            .as_ref()
+            .and_then(|h| h.files.directory.as_deref());
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let place = tabs
+            .filter(|tab| tab.layout.panes().contains(&chat.pane))
+            .find_map(|tab| tab.host.as_ref());
+        let Some(file) = super::paths::named(address, directory) else {
+            return;
+        };
+        let Some((host, root)) = place.and_then(|p| Some((p.host.clone(), p.directory.clone()?)))
+        else {
+            return;
+        };
+        let within = file.path.strip_prefix(&root).ok().and_then(|p| p.to_str());
+        if let Some(within) = within.map(str::to_owned) {
+            let at = file.line.map(|line| (line, file.column.unwrap_or(1)));
+            self.open_host_file((host, root), within, at, window, cx);
+        }
     }
 
     /// The conversation, with the way back to its end over it.

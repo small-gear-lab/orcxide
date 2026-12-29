@@ -24,6 +24,8 @@ pub(super) struct Base<'a> {
     pub home: Option<PathBuf>,
     /// The repository on GitHub whose issues are named by their numbers.
     pub issues: Option<Repository>,
+    /// Whether a file is at a path: of this machine, or of the host that the chat is of.
+    pub is_there: &'a dyn Fn(&Path) -> bool,
 }
 
 impl<'a> Base<'a> {
@@ -32,6 +34,7 @@ impl<'a> Base<'a> {
             directory,
             home: env::var_os("HOME").map(PathBuf::from),
             issues: None,
+            is_there: &Path::is_file,
         }
     }
 
@@ -50,7 +53,7 @@ impl<'a> Base<'a> {
             };
             // Without the `.` of `./src`.
             let path: PathBuf = path.components().collect();
-            path.is_file().then(|| address(&path, *line, *column))
+            (self.is_there)(&path).then(|| address(&path, *line, *column))
         })
     }
 }
@@ -194,6 +197,11 @@ fn links_in(words: &str, from: &Base<'_>) -> Vec<(Range<usize>, String)> {
 
 /// Where the address of a link leads: the file, and the line and column after `#L`. None for an address of the web.
 pub(super) fn followed(address: &str, directory: Option<&Path>) -> Option<Place> {
+    named(address, directory).filter(|place| place.path.is_file())
+}
+
+/// The file that the address of a link names, whether it is there or not.
+pub(super) fn named(address: &str, directory: Option<&Path>) -> Option<Place> {
     let (path, at) = match address.strip_prefix("file://") {
         Some(rest) => rest
             .split_once("#L")
@@ -230,7 +238,7 @@ pub(super) fn followed(address: &str, directory: Option<&Path>) -> Option<Place>
             |(line, column)| (number(line), number(column)),
         )
     });
-    path.is_file().then_some(Place { path, line, column })
+    Some(Place { path, line, column })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -283,6 +291,20 @@ pub(super) fn linked(markdown: &str, from: &Base<'_>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::{Base, followed, linked};
+
+    #[test]
+    fn the_files_of_a_host_are_those_it_has() {
+        let is_there = |path: &std::path::Path| path == std::path::Path::new("/w/src/a.rs");
+        let from = Base {
+            home: None,
+            is_there: &is_there,
+            ..Base::here(std::path::Path::new("/w"))
+        };
+        assert_eq!(
+            linked("see src/a.rs and src/b.rs", &from),
+            Some("see [src/a.rs](file:///w/src/a.rs) and src/b.rs".to_owned())
+        );
+    }
 
     #[test]
     fn paths_of_files_that_are_there_become_links() {

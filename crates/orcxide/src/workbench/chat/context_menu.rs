@@ -250,6 +250,11 @@ impl Workbench {
 
     /// Where the link `address` of a message of `chat` leads.
     fn followed_link(chat: &Chat, address: &str) -> Option<Link> {
+        // What is done with a file here can not be done with one of a host.
+        if chat.host.is_some() {
+            let web = address.contains("://") && !address.starts_with("file://");
+            return web.then(|| Link::Address(address.to_owned()));
+        }
         match super::paths::followed(address, chat.composer.directory()) {
             Some(file) => Some(Link::File {
                 path: file.path,

@@ -26,7 +26,7 @@ use crate::config::SendShortcut;
 use crate::i18n::{tr, trf};
 use crate::pictures;
 use crate::workbench::chat::Reply;
-use crate::workbench::chat::host::{files_there, skills_there};
+use crate::workbench::chat::host::{commands_there, files_there, skills_there};
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,13 +341,15 @@ impl Workbench {
         };
         host.skills = Some(Vec::new());
         let files = host.files.clone();
-        let asking = cx.background_spawn(async move { skills_there(&files) });
+        let asking =
+            cx.background_spawn(async move { (skills_there(&files), commands_there(&files)) });
         cx.spawn_in(window, async move |this, cx| {
-            let found = asking.await;
+            let (found, commands) = asking.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.with_chat(pane, |this| {
                     if let Some(host) = this.chat.as_mut().and_then(|c| c.host.as_mut()) {
                         host.skills = Some(found);
+                        host.commands = commands;
                     }
                     this.suggest(window, cx);
                 });

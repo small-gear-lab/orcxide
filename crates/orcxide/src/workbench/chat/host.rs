@@ -1,6 +1,7 @@
 //! The chat of an agent on an SSH host. Its conversation is a file of the host, whose path its hooks say through the
 //! terminal; what is new in it is fetched into a file of this machine, which is then read as that of a local agent.
 
+use std::collections::BTreeMap;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, OpenOptions};
 use std::hash::{Hash as _, Hasher as _};
@@ -10,7 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::{AppContext as _, Context, Window};
-use orcxide_core::{Message, Picture, Reader, Skill, front_matter, pasted_path};
+use orcxide_core::{
+    CustomCommand, Message, Picture, Reader, Skill, command_description, command_name,
+    front_matter, pasted_path, plugins_in,
+};
 
 use super::super::Workbench;
 use super::rows::{self, Drawn, Ready};
@@ -32,6 +36,90 @@ const FILES: &str = r#"cd -- "$1" && { git ls-files -z --cached --others --exclu
 /// The start of every `SKILL.md` of the user and of the workspace `$1`, each after a line with its reader and the name
 /// of its directory.
 const SKILLS: &str = r#"each() { for f in "$2"/*/SKILL.md; do [ -f "$f" ] || continue; d=${f%/SKILL.md}; printf '\036%s\t%s\n' "$1" "${d##*/}"; head -c 4096 "$f"; printf '\n'; done; }; each claude "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"; each codex "${CODEX_HOME:-$HOME/.codex}/skills"; each shared "$HOME/.agents/skills"; if [ -n "$1" ] && [ "$1" != "$HOME" ]; then each claude "$1/.claude/skills"; each codex "$1/.codex/skills"; each shared "$1/.agents/skills"; fi"#;
+
+/// The folder of Claude Code on a host, then what says which plugins are on for the workspace `$1`, each after a mark.
+const PLUGINS: &str = r#"c=${CLAUDE_CONFIG_DIR:-$HOME/.claude}; printf '%s' "$c"; for f in "$c/plugins/installed_plugins.json" "$c/settings.json" "${1:+$1/.claude/settings.json}" "${1:+$1/.claude/settings.local.json}"; do printf ''; [ -f "$f" ] && head -c 262144 "$f"; done; :"#;
+
+/// The start of every command (`c:` before the folder) and of every skill of a plugin (`s:`), each after a line with
+/// which of the folders it is in and where in that folder.
+const COMMANDS: &str = r#"n=0; for a; do d=${a#*:}; case $a in c:*) find "$d" -type f -name '*.md' ;; *) find "$d" -mindepth 2 -maxdepth 2 -type f -name SKILL.md ;; esac 2>/dev/null | sed -n '1,1000p' | while IFS= read -r f; do printf '%s	%s
+' "$n" "${f#"$d"/}"; head -c 4096 "$f"; printf '
+'; done; n=$((n + 1)); done"#;
+
+/// The commands that Claude Code of a host finds beside its built-in ones, as [`orcxide_core::custom_commands`] finds
+/// those of this machine.
+pub(in crate::workbench) fn commands_there(files: &HostFiles) -> Vec<CustomCommand> {
+    let run = |script: &str, arguments: &[String]| {
+        let mut command = format!("sh -c {} sh", quoted(script));
+        for argument in arguments {
+            command.push(' ');
+            command.push_str(&quoted(argument));
+        }
+        let given = files.reach.run(&files.ssh, &command).unwrap_or_default();
+        String::from_utf8_lossy(&given).into_owned()
+    };
+    let directory = files.directory.as_deref().and_then(Path::to_str);
+    let said = run(PLUGINS, &[directory.unwrap_or_default().to_owned()]);
+    let mut said = said.split('\u{1e}');
+    let Some(claude) = said.next().filter(|claude| !claude.is_empty()) else {
+        return Vec::new();
+    };
+    let installed = said.next().unwrap_or_default();
+    let settings: Vec<Vec<u8>> = said.map(|text| text.as_bytes().to_vec()).collect();
+    // The folders, the project before the user before the plugins: a command that is named already stays.
+    let mut folders: Vec<(bool, String, Option<String>)> = Vec::new();
+    if let Some(directory) = directory {
+        folders.push((false, format!("{directory}/.claude/commands"), None));
+    }
+    folders.push((false, format!("{claude}/commands"), None));
+    let plugins = plugins_in(installed.as_bytes(), &settings, files.directory.as_deref());
+    for (plugin, path) in plugins {
+        let path = path.display();
+        folders.push((false, format!("{path}/commands"), Some(plugin.clone())));
+        folders.push((true, format!("{path}/skills"), Some(plugin)));
+    }
+    let arguments: Vec<String> = folders
+        .iter()
+        .map(|(skills, folder, _)| format!("{}:{folder}", if *skills { "s" } else { "c" }))
+        .collect();
+    commands_in(&run(COMMANDS, &arguments), &folders)
+}
+
+/// What [`COMMANDS`] printed of `folders`.
+fn commands_in(given: &str, folders: &[(bool, String, Option<String>)]) -> Vec<CustomCommand> {
+    let mut found = BTreeMap::new();
+    for block in given.split('\u{1e}') {
+        let Some((head, text)) = block.split_once('\n') else {
+            continue;
+        };
+        let Some((at, relative)) = head.split_once('\t') else {
+            continue;
+        };
+        let folder = at.parse::<usize>().ok().and_then(|at| folders.get(at));
+        let Some((skill, _, plugin)) = folder else {
+            continue;
+        };
+        let (name, description) = if *skill {
+            let (name, description) = front_matter(text);
+            let folder = relative.split('/').next().unwrap_or_default();
+            let name = name.unwrap_or_else(|| folder.to_owned());
+            let plugin = plugin.as_deref().unwrap_or_default();
+            (Some(format!("{plugin}:{name}")), description)
+        } else {
+            let name = command_name(Path::new(relative), plugin.as_deref());
+            (name, command_description(text))
+        };
+        if let Some(name) = name {
+            found
+                .entry(crate::remotes::clean(&name))
+                .or_insert_with(|| crate::remotes::clean(&description));
+        }
+    }
+    found
+        .into_iter()
+        .map(|(name, description)| CustomCommand { name, description })
+        .collect()
+}
 
 /// The files of a directory of a host, for `@`; none when the host does not answer.
 pub(in crate::workbench) fn files_there(files: &HostFiles) -> Vec<String> {
@@ -156,6 +244,8 @@ pub(in crate::workbench) struct OnHostChat {
     mirror: Arc<Mutex<Mirror>>,
     /// The skills of the host; nothing until they were asked for.
     pub(in crate::workbench) skills: Option<Vec<Skill>>,
+    /// The custom commands of Claude Code there, asked for with the skills.
+    pub(in crate::workbench) commands: Vec<CustomCommand>,
 }
 
 impl OnHostChat {
@@ -164,6 +254,7 @@ impl OnHostChat {
             files,
             mirror: Arc::default(),
             skills: None,
+            commands: Vec::new(),
         }
     }
 
@@ -342,8 +433,8 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::{
-        HostFiles, Reach, Reader, fetch_picture, files_there, is_conversation, keep, picture_copy,
-        skills_in, skills_there,
+        HostFiles, Reach, Reader, commands_there, fetch_picture, files_there, is_conversation,
+        keep, picture_copy, skills_in, skills_there,
     };
 
     #[test]
@@ -436,6 +527,49 @@ mod tests {
         assert_eq!(skills.len(), 1, "{skills:?}");
         assert_eq!(skills[0].name, "ship");
         assert_eq!(skills[0].description, "Ships it");
+        // The commands of the project, the user and the plugins that are on.
+        let claude = root.join("home/.claude");
+        let plugin = root.join("home/plugin");
+        let write = |path: std::path::PathBuf, text: &str| {
+            std::fs::create_dir_all(path.parent().expect("parent")).expect("directories");
+            std::fs::write(path, text).expect("write");
+        };
+        write(project.join(".claude/commands/db/reset it.md"), "No");
+        write(
+            project.join(".claude/commands/db/seed.md"),
+            "# Fill the base\n",
+        );
+        write(
+            claude.join("commands/note.md"),
+            "---\ndescription: Take a note\n---\n",
+        );
+        write(plugin.join("commands/go.md"), "Go\n");
+        write(
+            plugin.join("skills/look/SKILL.md"),
+            "---\ndescription: Looks\n---\n",
+        );
+        write(
+            claude.join("plugins/installed_plugins.json"),
+            &serde_json::json!({"plugins": {"tools@shop": [{"installPath": plugin}]}}).to_string(),
+        );
+        write(
+            claude.join("settings.json"),
+            r#"{"enabledPlugins": {"tools@shop": true}}"#,
+        );
+        let commands = commands_there(&files);
+        let named: Vec<(&str, &str)> = commands
+            .iter()
+            .map(|c| (c.name.as_str(), c.description.as_str()))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                ("db:seed", "Fill the base"),
+                ("note", "Take a note"),
+                ("tools:go", "Go"),
+                ("tools:look", "Looks"),
+            ]
+        );
         let status = root.join("status");
         let shot = project.join("shot.png");
         let copy = fetch_picture(&files.reach, &ssh, &status, &shot).expect("fetched");

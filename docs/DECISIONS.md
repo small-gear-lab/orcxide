@@ -718,8 +718,8 @@ path needs no quoting. A picture from the clipboard is kept in the runtime direc
 command of Codex is typed key by key, since a paste of it is read as words; a command that opens a screen of the
 terminal brings the terminal back.
 
-The commands are those Orca writes down, for Claude Code and Codex, with its translations. Custom commands of
-`.claude/commands` and plugins are not listed; typed whole, they are sent like any text.
+The commands are those Orca writes down, for Claude Code and Codex, with its translations, and for Claude Code the
+custom commands of `.claude/commands` and of the plugins that are on.
 
 A question of Claude Code is read from the input of its `PreToolUse` hook, which also reports it as waiting; that of
 Codex (`request_user_input`) from its session. The answer is given with the keys that its selector takes, a second
@@ -5411,4 +5411,6 @@ narrower than 260 pixels.
 - `@` offers the files of the workspace on the host (`git ls-files`, or `find` where there is no checkout), and `/` and
   `$` the skills that the host has for the user and the workspace. Both are asked for when first typed; a host that does
   not answer offers none.
-- Not built: the custom commands of a host, and links to files of the host in messages.
+- The custom commands of the host are asked for with its skills, and paths that messages name become links to files of
+  the workspace on the host, shown in its file list. Not built: links to files of the host outside the workspace, and
+  the menu of actions on such a link.

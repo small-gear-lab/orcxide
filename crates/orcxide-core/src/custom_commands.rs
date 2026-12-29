@@ -50,15 +50,17 @@ fn markdown(directory: &Path, depth: usize, left: &mut usize, found: &mut Vec<Pa
     }
 }
 
-/// What a command says it is for: its front matter, or else its first words.
 fn description(file: &Path) -> String {
     if fs::metadata(file).map_or(true, |m| m.len() > LARGEST_FILE) {
         return String::new();
     }
-    let Ok(text) = fs::read_to_string(file) else {
-        return String::new();
-    };
-    let (_, described) = front_matter(&text);
+    fs::read_to_string(file).map_or_else(|_| String::new(), |text| command_description(&text))
+}
+
+/// What a command says it is for: its front matter, or else its first words.
+#[must_use]
+pub fn command_description(text: &str) -> String {
+    let (_, described) = front_matter(text);
     if !described.is_empty() {
         return described;
     }
@@ -80,6 +82,21 @@ fn description(file: &Path) -> String {
         .collect()
 }
 
+/// What is typed for the command in the file at `relative` of a folder of commands, when it can be typed.
+#[must_use]
+pub fn command_name(relative: &Path, plugin: Option<&str>) -> Option<String> {
+    let mut name = relative
+        .with_extension("")
+        .iter()
+        .map(|part| part.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join(":");
+    if let Some(plugin) = plugin {
+        name = format!("{plugin}:{name}");
+    }
+    (!name.contains(char::is_whitespace)).then_some(name)
+}
+
 /// The commands in the folder `directory`, under `plugin:` when a plugin holds them. A command that is named
 /// already stays.
 fn commands_in(
@@ -94,27 +111,15 @@ fn commands_in(
         let Ok(relative) = file.strip_prefix(directory) else {
             continue;
         };
-        let within = relative.with_extension("");
-        let mut name = within
-            .iter()
-            .map(|part| part.to_string_lossy())
-            .collect::<Vec<_>>()
-            .join(":");
-        if let Some(plugin) = plugin {
-            name = format!("{plugin}:{name}");
-        }
-        if name.contains(char::is_whitespace) {
+        let Some(name) = command_name(relative, plugin) else {
             continue;
-        }
+        };
         found.entry(name).or_insert_with(|| description(&file));
     }
 }
 
-fn settings(file: &Path, enabled: &mut BTreeMap<String, bool>) {
-    let Some(said) = fs::read(file)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-    else {
+fn settings(text: &[u8], enabled: &mut BTreeMap<String, bool>) {
+    let Ok(said) = serde_json::from_slice::<Value>(text) else {
         return;
     };
     if let Some(plugins) = said.get("enabledPlugins").and_then(Value::as_object) {
@@ -126,18 +131,31 @@ fn settings(file: &Path, enabled: &mut BTreeMap<String, bool>) {
 
 /// The plugins that are on for `project`: their names and where they are installed.
 fn plugins(claude: &Path, project: Option<&Path>) -> Vec<(String, PathBuf)> {
-    let Some(installed) = fs::read(claude.join("plugins/installed_plugins.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-    else {
+    let read = |file: PathBuf| fs::read(file).unwrap_or_default();
+    let mut said = vec![read(claude.join("settings.json"))];
+    if let Some(project) = project {
+        said.push(read(project.join(".claude/settings.json")));
+        said.push(read(project.join(".claude/settings.local.json")));
+    }
+    let installed = read(claude.join("plugins/installed_plugins.json"));
+    plugins_in(&installed, &said, project)
+}
+
+/// The plugins that are on, from the text of `installed_plugins.json` and of the files of settings, those of the user
+/// before those of `project`.
+#[must_use]
+pub fn plugins_in(
+    installed: &[u8],
+    said: &[Vec<u8>],
+    project: Option<&Path>,
+) -> Vec<(String, PathBuf)> {
+    let Ok(installed) = serde_json::from_slice::<Value>(installed) else {
         return Vec::new();
     };
     // Each file has the word over the one before.
     let mut enabled = BTreeMap::new();
-    settings(&claude.join("settings.json"), &mut enabled);
-    if let Some(project) = project {
-        settings(&project.join(".claude/settings.json"), &mut enabled);
-        settings(&project.join(".claude/settings.local.json"), &mut enabled);
+    for text in said {
+        settings(text, &mut enabled);
     }
     let Some(listed) = installed.get("plugins").and_then(Value::as_object) else {
         return Vec::new();
