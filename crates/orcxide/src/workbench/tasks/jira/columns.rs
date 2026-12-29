@@ -84,7 +84,7 @@ impl ListColumn {
     }
 
     /// The width in pixels; the title takes the rest.
-    const fn width(self) -> f32 {
+    pub(in crate::workbench) const fn width(self) -> f32 {
         match self {
             Self::Key => 96.,
             Self::Title => 180.,
@@ -317,13 +317,30 @@ impl Workbench {
                     },
                 )
             });
+        // As much room as the actions of a row take, in any language, so that the names stand over their cells.
+        let room = |label: &'static str| div().invisible().px_2().child(tr(label));
+        let actions = div()
+            .relative()
+            .flex()
+            .flex_none()
+            .gap_3()
+            .child(
+                div()
+                    .invisible()
+                    .child(Button::new("jira-copy-room").label(tr("Copy")).xsmall()),
+            )
+            .child(room("Show"))
+            .child(room("Open"))
+            .child(room("Workspace"))
+            .child(room("Move"))
+            .child(div().absolute().top_0().right_0().child(menu));
         div()
             .flex()
             .gap_3()
             .whitespace_nowrap()
             .text_color(cx.theme().muted_foreground)
             .children(names)
-            .child(menu)
+            .child(actions)
     }
 }
 

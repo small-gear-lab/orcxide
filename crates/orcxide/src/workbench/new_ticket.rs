@@ -170,7 +170,10 @@ impl Workbench {
             sending: false,
             generating: None,
             untitled: None,
-            names: HashMap::new(),
+            names: project
+                .iter()
+                .map(|project| ("project".to_owned(), project.name.clone()))
+                .collect(),
             typed: 0,
             ticket: 0,
         });
@@ -206,8 +209,18 @@ impl Workbench {
                     return;
                 };
                 match found {
-                    Ok(options) => {
+                    Ok(mut options) => {
                         new.problem = None;
+                        // The project the issue was started in may not be among those that are listed.
+                        if let (Some(id), Some(name)) =
+                            (&new.draft.project, new.names.get("project"))
+                            && !options.projects.iter().any(|one| one.id == *id)
+                        {
+                            options.projects.push(Choice {
+                                id: id.clone(),
+                                name: name.clone(),
+                            });
+                        }
                         let extras: Vec<(String, String)> = options
                             .extras
                             .iter()

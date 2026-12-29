@@ -581,7 +581,15 @@ impl Workbench {
             .flex()
             .gap_3()
             .whitespace_nowrap()
-            .child(div().opacity(0.6).child(ticket.key.clone()))
+            .child(
+                div()
+                    .opacity(0.6)
+                    // Under its heading.
+                    .when(tracker == Tracker::Jira, |key| {
+                        key.flex_none().w(px(jira::ListColumn::Key.width()))
+                    })
+                    .child(ticket.key.clone()),
+            )
             .child(
                 div()
                     .flex_1()
