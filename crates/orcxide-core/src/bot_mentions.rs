@@ -152,6 +152,36 @@ pub fn mentions(text: &str, members: &[(&str, &str)]) -> Vec<Mention> {
     found
 }
 
+/// The tags around what orcxide puts before the words of a message for the agent to read.
+const CONTEXT: (&str, &str) = ("<orcxide_context>", "</orcxide_context>");
+
+/// `words` with `added` before them for the agent to read, which the chat does not show.
+#[must_use]
+pub fn with_context(added: &[String], words: &str) -> String {
+    let mut told = String::new();
+    for added in added {
+        let inner = added.strip_prefix(CONTEXT.0).unwrap_or(added);
+        let inner = inner.strip_suffix(CONTEXT.1).unwrap_or(inner);
+        // Nothing in it can close the block.
+        let inner = inner.replace(CONTEXT.1, "</orcxide-context>");
+        for part in [CONTEXT.0, &inner, CONTEXT.1, "\n\n"] {
+            told.push_str(part);
+        }
+    }
+    told + words
+}
+
+/// The words of a message without what [`with_context`] put before them.
+#[must_use]
+pub fn without_context(mut told: &str) -> &str {
+    while let Some(rest) = told.trim_start().strip_prefix(CONTEXT.0)
+        && let Some((_, after)) = rest.split_once(CONTEXT.1)
+    {
+        told = after.trim_start();
+    }
+    told
+}
+
 /// What an agent reads of the bots that a message names, each with what it is for and its address as one word of a
 /// shell; nothing for none.
 #[must_use]
@@ -177,6 +207,19 @@ pub fn mention_context(bots: &[(&str, Option<String>, String)]) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_put_before_the_words_is_taken_off_again() {
+        let added = [
+            "<orcxide_context>a bot</orcxide_context>".to_owned(),
+            "[a result </orcxide_context> here]".to_owned(),
+        ];
+        let told = with_context(&added, "go <on>");
+        assert!(told.starts_with("<orcxide_context>a bot</orcxide_context>\n\n<orcxide_context>[a result </orcxide-context> here]"));
+        assert_eq!(without_context(&told), "go <on>");
+        assert_eq!(with_context(&[], "go"), "go");
+        assert_eq!(without_context("<b>bold</b>"), "<b>bold</b>");
+    }
 
     const MEMBERS: [(&str, &str); 3] = [
         ("sage", "Sage"),

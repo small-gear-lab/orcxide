@@ -518,6 +518,12 @@ impl Reading {
             pictures::without_markers(message)
         };
         let message = message.as_str();
+        // What orcxide put before the words of the user is for the agent only.
+        let message = if role == "user" {
+            crate::without_context(message)
+        } else {
+            message
+        };
         // What programs put into a conversation comes in tags.
         if message.starts_with('<') || message.is_empty() && pictures.is_empty() {
             return;
@@ -748,6 +754,7 @@ impl Reading {
             .filter_map(|part| part.get("text").and_then(Value::as_str))
             .collect();
         let words = words.join(" ");
+        let words = crate::without_context(&words);
         let said = self
             .messages
             .iter_mut()

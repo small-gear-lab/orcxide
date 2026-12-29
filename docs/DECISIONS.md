@@ -5675,6 +5675,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   Claude Code's copy is made from its transcript, Codex's by `thread/fork` of its app server, up to the end of the turn.
   A `/btw` or `/side` draft is marked "Side chat" over the field (Orca draws a pill in the text), and its copy opens
   beside the chat; a `/fork` opens a tab.
+- **What hooks add for a terminal chat, the client adds.** The notes of automation results for a bot's Home Chat,
+  and what to know of the bots that a message names with `@`, go before the words of the message between
+  `<orcxide_context>` tags, as Orca sends the context of a turn with it. The chat, titles and search leave the block
+  out.
 - **A retried request is a warning row** that stays with the turn, one for each run of retries of Claude Code, as
   in Orca, and one for the turn of Codex. It stands at the end of the turn so far, where Orca keeps it between the
   replies it came between.

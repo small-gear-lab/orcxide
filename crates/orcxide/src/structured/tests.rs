@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use super::session::Start;
+use super::session::{Core, Start};
 use super::{Live, Order, add_prompt, drive_agent, into_chat, is_chat, mcp};
 use crate::acp::input::told;
 use crate::config::{AgentsConfig, Surface};
@@ -718,4 +718,53 @@ fn codex_is_driven_over_its_app_server() {
     assert!(place.read("told").contains(r#""effort":"low""#));
     drop(types);
     talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn a_bot_is_told_beside_the_words_what_its_hooks_would_tell_it() {
+    let place = Place::new("structured-bot-context");
+    let bots = orcxide_core::Bots::new(place.0.join("bots"));
+    let settings = orcxide_core::BotSettings {
+        agent: "claude".to_owned(),
+        model: None,
+        directory: None,
+        permissions: None,
+        project: None,
+        paused: false,
+        muted: false,
+        notifications: orcxide_core::BotNotifications::default(),
+        secret_grants: Vec::new(),
+        items_stale: None,
+    };
+    let bot = bots.create("Scout", settings.clone()).expect("bot");
+    bots.create("Rex", settings).expect("bot");
+    let home = orcxide_core::HomeChat {
+        agent: "claude".to_owned(),
+        tab: Some(place.status()),
+        session: None,
+    };
+    home.write(&bot.home).expect("kept");
+    let note = orcxide_core::ResultNote {
+        run: "1".to_owned(),
+        automation: "nightly".to_owned(),
+        finished: true,
+        result: "All is well.".to_owned(),
+        ..orcxide_core::ResultNote::default()
+    };
+    orcxide_core::ChatResults::new(&bot.home)
+        .leave(note)
+        .expect("left");
+    let start = Start {
+        bots: Some(bots),
+        bot: Some(bot.folder),
+        ..place.start()
+    };
+    let core = Core::new(start, Box::new(Vec::new()), Box::new(Vec::new()));
+    let told = core.told("ask @Rex");
+    assert!(told.contains("nightly, finished: All is well.]"), "{told}");
+    assert!(told.contains("Rex is the user's orcxide bot"), "{told}");
+    assert_eq!(orcxide_core::without_context(&told), "ask @Rex");
+    // The notes are read once, and a command goes as it is.
+    assert_eq!(core.told("go on"), "go on");
+    assert_eq!(core.told("/compact @Rex"), "/compact @Rex");
 }

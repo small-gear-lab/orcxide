@@ -224,6 +224,10 @@ pub fn run(words: &[String]) -> ExitCode {
     };
     start.records = records;
     start.directory = directory;
+    start.bots = crate::launch::bots_of_user();
+    start.bot = std::env::var(crate::launch::BOT_VARIABLE)
+        .ok()
+        .filter(|folder| !folder.is_empty());
     start.status = std::env::var_os(FILE_VARIABLE)
         .filter(|file| !file.is_empty())
         .map(|file| Path::new(&file).to_owned());

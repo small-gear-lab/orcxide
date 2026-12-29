@@ -12,12 +12,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use orcxide_core::{Bots, with_context, without_context};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::live::{self, Live};
 use super::mcp;
 use crate::acp::input::{Input, Reader};
+use crate::bot_hook;
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 use crate::status::{FILE_VARIABLE, keep_session, permission_file, question_file, report};
@@ -51,6 +53,10 @@ pub struct Start {
     pub records: PathBuf,
     /// The file that the state is reported in.
     pub status: Option<PathBuf>,
+    /// The bots, for what the agent is told beside the words of the user, as the hooks of a terminal chat do.
+    pub bots: Option<Bots>,
+    /// The folder of the bot that the agent is, when it is one.
+    pub bot: Option<String>,
 }
 
 /// What an agent wants of the user.
@@ -340,8 +346,46 @@ impl Core {
         let _ = keep_record(&self.start.records, &self.start.agent, id, &self.saved);
     }
 
+    /// What is sent to the agent for `words` of the user: with the notes of the automation results that arrived in
+    /// the Home Chat of a bot, and what to know of the bots that the words name. A terminal chat gets them from its
+    /// hooks.
+    pub fn told(&self, words: &str) -> String {
+        // A command of the agent is taken only as it is.
+        let (Some(bots), Some(status), false) =
+            (&self.start.bots, &self.start.status, words.starts_with('/'))
+        else {
+            return words.to_owned();
+        };
+        let input = json!({
+            "hook_event_name": "UserPromptSubmit",
+            "session_id": self.session,
+            "prompt": words,
+        })
+        .to_string();
+        let own = self.start.bot.as_deref();
+        let results = own.and_then(|own| bot_hook::context(bots, own, status, &input));
+        let named = bot_hook::mentioned(bots, own, &input);
+        let added: Vec<String> = [results, named].into_iter().flatten().collect();
+        with_context(&added, words)
+    }
+
+    /// The conversation is cleared: what waited to be told to it is not told any more.
+    fn cleared(&self) {
+        if let (Some(bots), Some(own), Some(status)) =
+            (&self.start.bots, &self.start.bot, &self.start.status)
+        {
+            let input = json!({
+                "hook_event_name": "SessionStart",
+                "source": "clear",
+                "session_id": self.session,
+            });
+            bot_hook::context(bots, own, status, &input.to_string());
+        }
+    }
+
     /// A turn begins with `prompt`, or words join the one that runs.
     pub fn turn_begins(&mut self, prompt: &str) -> io::Result<()> {
+        let prompt = without_context(prompt);
         if !self.working {
             self.reply.clear();
             self.change(true, Live::clear_turn);
@@ -622,6 +666,9 @@ impl Core {
         if self.ended {
             return self.error(tr("The agent ended."));
         }
+        if line == "/clear" {
+            self.cleared();
+        }
         if let Some(command) = line.strip_prefix('/') {
             let (name, rest) = command
                 .split_once(char::is_whitespace)
@@ -630,7 +677,8 @@ impl Core {
                 return Ok(());
             }
         }
-        protocol.send(self, line, pictures)
+        let told = self.told(&line);
+        protocol.send(self, told, pictures)
     }
 }
 

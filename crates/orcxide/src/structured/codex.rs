@@ -864,7 +864,8 @@ impl Protocol for Codex {
         core.show(&format!("{words}\n"))?;
         if let Some(prompt) = self.prompt.take() {
             core.show(&format!("> {prompt}\n"))?;
-            self.send(core, prompt, Vec::new())?;
+            let told = core.told(&prompt);
+            self.send(core, told, Vec::new())?;
         }
         Ok(())
     }
@@ -894,7 +895,8 @@ impl Protocol for Codex {
             ("plan", prompt) => {
                 self.set_plan(core, true);
                 if !prompt.is_empty() {
-                    self.send(core, prompt.to_owned(), Vec::new())?;
+                    let told = core.told(prompt);
+                    self.send(core, told, Vec::new())?;
                 }
             }
             ("default", "") => self.set_plan(core, false),

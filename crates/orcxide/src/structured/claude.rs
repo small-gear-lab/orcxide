@@ -591,7 +591,8 @@ impl Protocol for Claude {
             Some(prompt) => {
                 // What is typed here shows as it is typed; this was not.
                 core.show(&format!("> {prompt}\n"))?;
-                Self::user_message(core, &prompt, &[])
+                let told = core.told(&prompt);
+                Self::user_message(core, &told, &[])
             }
             None => Ok(()),
         }
@@ -614,7 +615,8 @@ impl Protocol for Claude {
             ("plan", prompt) => {
                 self.set_mode(core, "plan")?;
                 if !prompt.is_empty() {
-                    Self::user_message(core, prompt, &[])?;
+                    let told = core.told(prompt);
+                    Self::user_message(core, &told, &[])?;
                 }
             }
             ("default", "") => {
