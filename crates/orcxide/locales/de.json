@@ -6565,5 +6565,6 @@
   "Notifications muted": "Benachrichtigungen stummgeschaltet",
   "About sparse checkout scope": "Zum Umfang des Sparse-Checkouts",
   "Search covers files present on disk.": "Die Suche erfasst Dateien auf dem Datenträger.",
-  "{}, +{} more": "{}, +{} weitere"
+  "{}, +{} more": "{}, +{} weitere",
+  "Show full message": "Vollständige Nachricht anzeigen"
 }

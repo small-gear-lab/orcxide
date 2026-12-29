@@ -6464,5 +6464,6 @@
   "Notifications muted": "通知はミュート中",
   "About sparse checkout scope": "スパースチェックアウトの範囲について",
   "Search covers files present on disk.": "ディスク上にあるファイルが検索対象です。",
-  "{}, +{} more": "{}、他 {} 件"
+  "{}, +{} more": "{}、他 {} 件",
+  "Show full message": "メッセージ全体を表示"
 }

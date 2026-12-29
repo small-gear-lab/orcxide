@@ -6492,5 +6492,6 @@
   "Notifications muted": "Bildirimler sessize alındı",
   "About sparse checkout scope": "Sparse checkout kapsamı hakkında",
   "Search covers files present on disk.": "Arama diskteki dosyaları kapsar.",
-  "{}, +{} more": "{}, +{} tane daha"
+  "{}, +{} more": "{}, +{} tane daha",
+  "Show full message": "Mesajın tamamını göster"
 }

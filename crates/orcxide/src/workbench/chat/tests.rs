@@ -2503,3 +2503,22 @@ fn a_chat_of_codex_is_rewound_by_its_app_server(cx: &mut TestAppContext) {
     );
     drop(place);
 }
+
+#[gpui_kit::test]
+fn a_long_message_of_the_user_is_folded_until_asked_for(cx: &mut TestAppContext) {
+    let long = "line\\n\\n".repeat(30);
+    let said =
+        format!("{{\"type\":\"user\",\"message\":{{\"role\":\"user\",\"content\":\"{long}\"}}}}\n");
+    let (_place, _view, cx) = chat("chat-fold", &said, "cat", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let folded = cx.debug_bounds("fold-0").expect("the message").size.height;
+    assert!(folded <= px(176.), "{folded:?}");
+    let button = cx.debug_bounds("unfold-0").expect("the button");
+    let at = point(button.right() - px(12.), button.center().y);
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let whole = cx.debug_bounds("fold-0").expect("the message").size.height;
+    assert!(whole > folded, "{whole:?}");
+}

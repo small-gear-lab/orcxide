@@ -33,6 +33,7 @@ use orcxide_core::{Message, Picture, Shown};
 
 use super::Chat;
 use super::context_menu::{Noting, Under, code_at};
+use super::fold::{Folded, folds};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use gpui_kit::component::tooltip::Tooltip;
@@ -345,6 +346,10 @@ pub(super) fn said_row(
             let mut words = words(index, &after, said.noting.clone());
             words.opens = Some(said.opens);
             words.previews = said.previews;
+            if message.from_user && folds(&after) {
+                let words = words.into_any_element();
+                return row.child(Folded { index, words });
+            }
             row.child(words)
         })
         .child(

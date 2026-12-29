@@ -6755,5 +6755,6 @@
   "Notifications muted": "Уведомления отключены",
   "About sparse checkout scope": "Об области выборочной выгрузки",
   "Search covers files present on disk.": "Поиск по файлам на диске.",
-  "{}, +{} more": "{}, ещё +{}"
+  "{}, +{} more": "{}, ещё +{}",
+  "Show full message": "Показать сообщение целиком"
 }

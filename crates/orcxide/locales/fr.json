@@ -6568,5 +6568,6 @@
   "Notifications muted": "Notifications désactivées",
   "About sparse checkout scope": "À propos de la portée de l’extraction partielle",
   "Search covers files present on disk.": "La recherche porte sur les fichiers présents sur le disque.",
-  "{}, +{} more": "{}, +{} de plus"
+  "{}, +{} more": "{}, +{} de plus",
+  "Show full message": "Afficher le message complet"
 }

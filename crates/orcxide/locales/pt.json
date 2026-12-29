@@ -6571,5 +6571,6 @@
   "Notifications muted": "Notificações silenciadas",
   "About sparse checkout scope": "Sobre o escopo do checkout esparso",
   "Search covers files present on disk.": "A busca inclui arquivos presentes no disco.",
-  "{}, +{} more": "{}, +{} mais"
+  "{}, +{} more": "{}, +{} mais",
+  "Show full message": "Mostrar mensagem completa"
 }

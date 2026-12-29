@@ -6465,5 +6465,6 @@
   "Notifications muted": "通知已静音",
   "About sparse checkout scope": "关于稀疏检出范围",
   "Search covers files present on disk.": "搜索磁盘上现有的文件。",
-  "{}, +{} more": "{}，另有 {} 个"
+  "{}, +{} more": "{}，另有 {} 个",
+  "Show full message": "显示完整消息"
 }

@@ -35,6 +35,7 @@ mod viewer;
 pub(in crate::workbench) mod visuals;
 mod workers;
 pub(super) use reply::Reply;
+mod fold;
 mod rows;
 mod runs;
 mod started;
