@@ -261,6 +261,22 @@ fn full_access_allows_all_but_what_needs_a_person() {
 }
 
 #[test]
+fn a_conversation_that_is_gone_on_with_is_found_at_once() {
+    let place = Place::new("structured-resume");
+    let status = place.status();
+    let start = Start {
+        resume: Some("s-7".to_owned()),
+        ..place.start()
+    };
+    let (talk, types, _) = place.talk(start, &[]);
+    until("start", || says(&status, "done"));
+    assert_eq!(place.read("tab.session"), "s-7");
+    assert!(place.read("started-with").contains("--resume\ns-7"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
 fn an_agent_that_ends_leaves_nothing_to_be_typed_into() {
     let place = Place::new("structured-end");
     crate::stand_in::write(place.0.join("claude"), "#!/bin/sh\nexit 3\n");

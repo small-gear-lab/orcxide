@@ -223,6 +223,20 @@ impl Core {
         }
     }
 
+    /// A conversation that is gone on with is there already: it is found again as soon as it is named, and what it
+    /// was set to is kept.
+    fn go_on(&mut self) {
+        let Some(id) = self.start.resume.as_deref() else {
+            return;
+        };
+        self.kept = true;
+        let record = record_of(&self.start.records, &self.start.agent, id);
+        self.saved = fs::read(record)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+    }
+
     /// Say which conversation this is.
     pub fn session(&mut self, id: &str) -> io::Result<()> {
         if !is_safe_id(id) {
@@ -594,8 +608,12 @@ pub fn talk(
         let _ = fs::remove_file(live::file(status));
     }
     let mut core = Core::new(start, Box::new(input), screen);
+    core.go_on();
     let talked = (|| {
         protocol.begin(&mut core)?;
+        if !core.working {
+            core.report(&["done"]);
+        }
         loop {
             let event = match heard.recv_timeout(WRITTEN_EVERY) {
                 Ok(event) => event,
