@@ -1180,8 +1180,8 @@ fn paint_screen(
     let caret = *caret;
     // A filled block takes the place of the background, and the character on it is drawn in the color of that.
     let covered = caret.filter(|caret| caret.covers()).and(snapshot.cursor);
+    pictures::paint(pictures, true, origin, cell, window);
     paint_backgrounds(frame, covered, origin, cell, window);
-    pictures::paint(pictures, origin, cell, window);
     if let (Some(caret), Some(cursor), true) = (caret, snapshot.cursor, preedit.is_empty()) {
         let wide = snapshot
             .cells
@@ -1196,6 +1196,7 @@ fn paint_screen(
         );
     }
     paint_cells(frame, covered, origin, cell, style, window, cx);
+    pictures::paint(pictures, false, origin, cell, window);
 
     let Some(cursor) = snapshot.cursor else {
         return;

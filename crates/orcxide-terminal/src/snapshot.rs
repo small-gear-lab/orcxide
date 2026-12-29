@@ -7,11 +7,12 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::Point;
 use alacritty_terminal::term::TermMode;
-use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::cell::{Cell as Grid, Flags};
 use alacritty_terminal::vte::ansi::CursorShape;
 
-use crate::graphics::SCHEME;
+use crate::layers;
 use crate::palette::{self, Palette, Rgb};
+use crate::placeholders::{self, Placeholder};
 
 /// How a cell takes part in what is searched for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,9 +62,12 @@ pub struct Slice {
     pub row: u16,
     pub column: u16,
     pub width: u16,
-    /// Which row of the picture it is, and the column of the screen where the picture starts.
+    /// Which row of the picture it is, and the column of the screen where the picture starts, which is left of the
+    /// screen where the cells that stand for it were moved there.
     pub line: u16,
-    pub start: u16,
+    pub start: i32,
+    /// Below the text when negative; the greater is on top.
+    pub z: i32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,34 +85,79 @@ pub struct Snapshot {
     pub offset: usize,
 }
 
-/// Note that the cell at `at` shows a picture, when its link says so.
-fn add_slice(slices: &mut Vec<Slice>, (row, column): (u16, u16), uri: &str) {
-    let Some(said) = uri.strip_prefix(SCHEME) else {
+/// Add a cell to what the cell left of it showed of the same, or start anew.
+fn add_cell(slices: &mut Vec<Slice>, new: Slice) {
+    let same = slices
+        .iter_mut()
+        .rev()
+        .take_while(|old| old.row == new.row)
+        .find(|old| {
+            (old.id, old.line, old.start, old.column + old.width)
+                == (new.id, new.line, new.start, new.column)
+        });
+    match same {
+        Some(old) => old.width += 1,
+        None => slices.push(new),
+    }
+}
+
+/// Note that the cell at `at` shows pictures, when its link says so.
+fn add_slices(slices: &mut Vec<Slice>, (row, column): (u16, u16), uri: &str) {
+    for layer in layers::read(uri) {
+        add_cell(
+            slices,
+            Slice {
+                id: layer.id,
+                row,
+                column,
+                width: 1,
+                line: layer.line,
+                start: i32::from(layer.start),
+                z: layer.z.unwrap_or(0),
+            },
+        );
+    }
+}
+
+/// What a picture and a placement stand for: the number of the picture here, and the columns and rows of its box.
+pub type Boxes<'a> = dyn Fn(u32, u32) -> Option<(u32, u16, u16)> + 'a;
+
+/// Note the part of a box that the cell at `at` stands for, when it is a placeholder.
+fn add_box(
+    slices: &mut Vec<Slice>,
+    previous: &mut Option<Placeholder>,
+    at: (u16, u16),
+    cell: &Grid,
+    boxes: &Boxes<'_>,
+) {
+    if cell.c != placeholders::CHARACTER {
+        return;
+    }
+    let marks = cell.zerowidth().unwrap_or_default();
+    let read = Placeholder::read(at, marks, cell.fg, cell.underline_color());
+    let Some(mut said) = read else {
+        *previous = None;
         return;
     };
-    let mut parts = said.split('/');
-    let mut next = || parts.next().and_then(|part| part.parse::<u32>().ok());
-    let (Some(id), Some(line), Some(start)) = (next(), next(), next()) else {
-        return;
-    };
-    let (Ok(line), Ok(start)) = (u16::try_from(line), u16::try_from(start)) else {
-        return;
-    };
-    match slices.last_mut() {
-        Some(last)
-            if (last.id, last.row, last.line, last.column + last.width)
-                == (id, row, line, column) =>
-        {
-            last.width += 1;
-        }
-        _ => slices.push(Slice {
-            id,
-            row,
-            column,
-            width: 1,
-            line,
-            start,
-        }),
+    said.follow(previous.as_ref());
+    *previous = Some(said);
+    let (line, column) = said.tile();
+    if let Some((id, columns, rows)) = boxes(said.image(), said.placement)
+        && line < rows
+        && column < columns
+    {
+        add_cell(
+            slices,
+            Slice {
+                id,
+                row: at.0,
+                column: at.1,
+                width: 1,
+                line,
+                start: i32::from(at.1) - i32::from(column),
+                z: 0,
+            },
+        );
     }
 }
 
@@ -117,6 +166,7 @@ impl Snapshot {
         term: &Term<T>,
         palette: &Palette,
         matches: &[RangeInclusive<Point>],
+        boxes: &Boxes<'_>,
     ) -> Self {
         let content = term.renderable_content();
         let offset = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
@@ -133,14 +183,17 @@ impl Snapshot {
             .flatten();
 
         let mut pictures = Vec::new();
+        let mut previous: Option<Placeholder> = None;
         let cells = content
             .display_iter
             .inspect(|c| {
-                if let Some(at) = position(c.point.line.0, c.point.column.0)
-                    && let Some(link) = c.hyperlink()
-                {
-                    add_slice(&mut pictures, at, link.uri());
+                let Some(at) = position(c.point.line.0, c.point.column.0) else {
+                    return;
+                };
+                if let Some(link) = c.hyperlink() {
+                    add_slices(&mut pictures, at, link.uri());
                 }
+                add_box(&mut pictures, &mut previous, at, c.cell, boxes);
             })
             .filter(|c| {
                 !c.flags
@@ -170,7 +223,9 @@ impl Snapshot {
                         Match::Other
                     }
                 });
-                let blank = c.c == ' ' || c.c == '\t' || c.flags.contains(Flags::HIDDEN);
+                // The cells that stand for a picture are never drawn as characters.
+                let blank = matches!(c.c, ' ' | '\t' | placeholders::CHARACTER)
+                    || c.flags.contains(Flags::HIDDEN);
                 if blank
                     && background == palette.background()
                     && !underline

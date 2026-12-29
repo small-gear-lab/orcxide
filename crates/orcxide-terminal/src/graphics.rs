@@ -2,7 +2,12 @@
 // (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/shared/terminal/images/terminal-image-protocol.ts
 //   src/shared/terminal/images/terminal-inline-images-settings.ts
+// The stacking order and the virtual placements of kitty's protocol follow its image addon at commit ac959917b:
+//   src/packages/xterm/addons/addon-image/src/kitty/KittyImageStorage.ts
+//   src/packages/xterm/addons/addon-image/src/kitty/KittyGraphicsHandler.ts
+//   src/packages/xterm/addons/addon-image/src/ImageStorage.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+// Copyright (c) 2026 The xterm.js authors. MIT License.
 
 //! Pictures in the output: the graphics protocol of kitty, the inline images of iTerm2 and Sixel.
 //!
@@ -10,7 +15,7 @@
 //! covers: they are written as spaces with a link that says which picture, and which row of it, they show. So a
 //! picture scrolls, is erased and written over as text is.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Cursor as Bytes, Read};
 use std::sync::Arc;
 
@@ -60,8 +65,21 @@ pub struct Placed {
     /// How many columns and rows it is drawn over; the last of each may be covered in part.
     pub columns: f32,
     pub rows: f32,
-    /// The number kitty's protocol calls it by.
-    named: Option<u32>,
+    /// What kitty's protocol says of it.
+    pub(crate) kitty: Option<Kitty>,
+    /// Drawn by the cells that stand for it: the columns and rows of the box it is fitted into.
+    pub boxed: Option<(u16, u16)>,
+}
+
+/// A placement of kitty's protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Kitty {
+    /// The number of the picture, when the program gave one.
+    pub named: Option<u32>,
+    /// The number of the placement, 0 when the program gave none.
+    pub placement: u32,
+    /// Below the text when negative; of two pictures the one with the greater is on top.
+    pub z: i32,
 }
 
 /// What the look through the output found.
@@ -288,6 +306,8 @@ pub struct Wanted {
 pub struct Gallery {
     placed: BTreeMap<u32, Placed>,
     last: u32,
+    /// What the cells of U+10EEEE stand for: by the numbers of the picture and of the placement.
+    boxes: BTreeMap<(u32, u32), u32>,
     /// Pictures that kitty's protocol sent, by their numbers.
     sent: HashMap<u32, Arc<Picture>>,
     /// The first piece of a picture that kitty's protocol sends in pieces, and what has come.
@@ -307,18 +327,73 @@ impl Gallery {
         picture: Arc<Picture>,
         columns: f32,
         rows: f32,
-        named: Option<u32>,
+        kitty: Option<Kitty>,
     ) -> u32 {
+        // A numbered placement is moved, not added to.
+        if let Some(Kitty {
+            named: Some(named),
+            placement,
+            ..
+        }) = kitty
+            && placement > 0
+        {
+            self.remove(|placed| {
+                placed.boxed.is_none() && placed.is(named) && placed.placement() == placement
+            });
+        }
+        self.keep_placed(Placed {
+            picture,
+            columns,
+            rows,
+            kitty,
+            boxed: None,
+        })
+    }
+
+    /// Keep a picture that the cells of U+10EEEE will show in a box of `columns` and `rows`.
+    pub fn place_virtual(&mut self, picture: Arc<Picture>, columns: u16, rows: u16, kitty: Kitty) {
+        let Some(named) = kitty.named else { return };
+        let key = (named, kitty.placement);
+        if let Some(old) = self.boxes.remove(&key) {
+            self.placed.remove(&old);
+        }
+        let id = self.keep_placed(Placed {
+            picture,
+            columns: f32::from(columns),
+            rows: f32::from(rows),
+            kitty: Some(kitty),
+            boxed: Some((columns, rows)),
+        });
+        self.boxes.insert(key, id);
+    }
+
+    /// The picture that a cell of U+10EEEE stands for, and its box. Without a number of a placement, the first.
+    pub(crate) fn boxed(&self, named: u32, placement: u32) -> Option<(u32, u16, u16)> {
+        let id = if placement == 0 {
+            *self.boxes.range((named, 0)..=(named, u32::MAX)).next()?.1
+        } else {
+            *self.boxes.get(&(named, placement))?
+        };
+        let (columns, rows) = self.placed.get(&id)?.boxed?;
+        Some((id, columns, rows))
+    }
+
+    /// Whether any picture stays where text is written over it.
+    pub(crate) fn has_kitty(&self) -> bool {
+        self.placed
+            .values()
+            .any(|p| p.kitty.is_some() && p.boxed.is_none())
+    }
+
+    fn remove(&mut self, gone: impl Fn(&Placed) -> bool) {
+        self.placed.retain(|_, placed| !gone(placed));
+        let placed = &self.placed;
+        self.boxes.retain(|_, id| placed.contains_key(id));
+    }
+
+    fn keep_placed(&mut self, placed: Placed) -> u32 {
         self.last += 1;
-        self.placed.insert(
-            self.last,
-            Placed {
-                picture,
-                columns,
-                rows,
-                named,
-            },
-        );
+        self.placed.insert(self.last, placed);
         // The oldest go first.
         let mut held: usize = self.placed.values().map(|p| p.picture.rgba.len()).sum();
         while held > BUDGET && self.placed.len() > 1 {
@@ -330,7 +405,12 @@ impl Gallery {
     }
 
     /// Take a sequence of kitty's protocol. Gives what is to be answered, and what is to be put on the screen.
-    pub fn kitty(&mut self, body: &[u8]) -> (Option<String>, Option<Put>) {
+    /// `on_screen` says which pictures the screen shows.
+    pub fn kitty(
+        &mut self,
+        body: &[u8],
+        on_screen: impl FnOnce() -> HashSet<u32>,
+    ) -> (Option<String>, Option<Put>) {
         let split = body.iter().position(|&b| b == b';');
         let (keys, payload) =
             split.map_or_else(|| (body, &[][..]), |at| (&body[..at], &body[at + 1..]));
@@ -362,7 +442,7 @@ impl Gallery {
         }
         match keys.action {
             b'd' => {
-                self.delete(&keys);
+                self.delete(&keys, on_screen);
                 (None, None)
             }
             b'p' => keys
@@ -376,6 +456,10 @@ impl Gallery {
                 Ok(picture) => {
                     let picture = Arc::new(picture);
                     if keys.action != b'q' {
+                        // What showed the picture of that number before goes.
+                        if let Some(id) = keys.id {
+                            self.remove(|placed| placed.is(id));
+                        }
                         self.keep(keys.id, &picture);
                     }
                     let put = (keys.action == b'T').then(|| keys.put(picture));
@@ -396,17 +480,25 @@ impl Gallery {
         self.sent.insert(id, picture.clone());
     }
 
-    fn delete(&mut self, keys: &Keys) {
+    fn delete(&mut self, keys: &Keys, on_screen: impl FnOnce() -> HashSet<u32>) {
         match (keys.delete, keys.id) {
+            // What the screen shows; what is in the history stays.
             (b'a' | b'A', _) => {
-                self.placed.clear();
+                let shown = on_screen();
+                self.placed.retain(|id, placed| {
+                    placed.kitty.is_none() || placed.boxed.is_some() || !shown.contains(id)
+                });
                 if keys.delete == b'A' {
-                    self.sent.clear();
+                    let placed = &self.placed;
+                    self.sent
+                        .retain(|&named, _| placed.values().any(|p| p.is(named)));
                 }
             }
             (b'i' | b'I', Some(id)) => {
-                self.placed.retain(|_, placed| placed.named != Some(id));
-                if keys.delete == b'I' {
+                self.remove(|placed| {
+                    placed.is(id) && (keys.placement == 0 || placed.placement() == keys.placement)
+                });
+                if keys.delete == b'I' && !self.placed.values().any(|p| p.is(id)) {
                     self.sent.remove(&id);
                 }
             }
@@ -415,17 +507,34 @@ impl Gallery {
     }
 }
 
+impl Placed {
+    fn is(&self, named: u32) -> bool {
+        self.kitty.is_some_and(|kitty| kitty.named == Some(named))
+    }
+
+    fn placement(&self) -> u32 {
+        self.kitty.map_or(0, |kitty| kitty.placement)
+    }
+}
+
 /// A picture that is to be put where the cursor is.
 pub struct Put {
     pub picture: Arc<Picture>,
     pub wanted: Wanted,
-    pub named: Option<u32>,
+    /// Of kitty's protocol.
+    pub kitty: Option<Kitty>,
+    /// Only the cells of U+10EEEE show it.
+    pub unplaced: bool,
+    /// The pixels in the first cell before the picture begins.
+    pub offset: (u32, u32),
     /// The cursor stays where it was.
     pub stay: bool,
 }
 
 /// The keys of a sequence of kitty's protocol.
 #[derive(Debug, Clone, Copy)]
+// Each is a key of the protocol.
+#[allow(clippy::struct_excessive_bools)]
 struct Keys {
     action: u8,
     format: u32,
@@ -443,6 +552,13 @@ struct Keys {
     /// Which part of a named file is meant.
     offset: u64,
     length: Option<u64>,
+    /// The part of the picture that is shown: left, top, width and height, 0 for all of it.
+    source: [u32; 4],
+    /// The pixels in the first cell before the picture begins.
+    shift: (u32, u32),
+    placement: u32,
+    z: i32,
+    unplaced: bool,
 }
 
 impl Keys {
@@ -463,6 +579,11 @@ impl Keys {
             delete: b'a',
             offset: 0,
             length: None,
+            source: [0; 4],
+            shift: (0, 0),
+            placement: 0,
+            z: 0,
+            unplaced: false,
         };
         for pair in String::from_utf8_lossy(keys).split(',') {
             let Some((key, value)) = pair.split_once('=') else {
@@ -486,6 +607,15 @@ impl Keys {
                 "d" => read.delete = letter,
                 "O" => read.offset = value.parse().unwrap_or(u64::MAX),
                 "S" => read.length = value.parse().ok(),
+                "x" => read.source[0] = number,
+                "y" => read.source[1] = number,
+                "w" => read.source[2] = number,
+                "h" => read.source[3] = number,
+                "X" => read.shift.0 = number,
+                "Y" => read.shift.1 = number,
+                "p" => read.placement = number,
+                "z" => read.z = value.parse().unwrap_or(0),
+                "U" => read.unplaced = number == 1,
                 _ => {}
             }
         }
@@ -501,13 +631,19 @@ impl Keys {
 
     fn put(&self, picture: Arc<Picture>) -> Put {
         Put {
-            picture,
+            picture: cropped(picture, self.source),
             wanted: Wanted {
                 columns: self.columns.map(f32::from),
                 rows: self.rows.map(f32::from),
                 stretch: true,
             },
-            named: self.id,
+            kitty: Some(Kitty {
+                named: self.id,
+                placement: self.placement,
+                z: self.z,
+            }),
+            unplaced: self.unplaced,
+            offset: self.shift,
             stay: self.stay,
         }
     }
@@ -565,6 +701,33 @@ impl Keys {
     }
 }
 
+/// The part of `picture` from `x` and `y` that is `width` and `height` large; 0 takes the rest.
+fn cropped(picture: Arc<Picture>, [x, y, width, height]: [u32; 4]) -> Arc<Picture> {
+    let x = x.min(picture.width.saturating_sub(1));
+    let y = y.min(picture.height.saturating_sub(1));
+    let width = Some(width).filter(|&w| w > 0).unwrap_or(u32::MAX);
+    let height = Some(height).filter(|&h| h > 0).unwrap_or(u32::MAX);
+    let width = width.min(picture.width - x);
+    let height = height.min(picture.height - y);
+    if (x, y, width, height) == (0, 0, picture.width, picture.height) {
+        return picture;
+    }
+    let row = picture.width as usize * 4;
+    let rgba = picture
+        .rgba
+        .chunks_exact(row)
+        .skip(y as usize)
+        .take(height as usize)
+        .flat_map(|line| &line[x as usize * 4..(x + width) as usize * 4])
+        .copied()
+        .collect();
+    Arc::new(Picture {
+        width,
+        height,
+        rgba,
+    })
+}
+
 /// The picture in a file of a usual format.
 fn decode(data: &[u8]) -> Option<Picture> {
     let mut reader = image::ImageReader::new(Bytes::new(data))
@@ -616,7 +779,9 @@ pub fn iterm(body: &[u8], screen: (u16, u16), cell: (u16, u16)) -> Option<Put> {
     Some(Put {
         picture: Arc::new(decode(&data)?),
         wanted,
-        named: None,
+        kitty: None,
+        unplaced: false,
+        offset: (0, 0),
         stay: false,
     })
 }
@@ -762,7 +927,11 @@ fn hls(hue: u32, lightness: u32, saturation: u32) -> [u8; 3] {
 mod tests {
     use base64::Engine as _;
 
-    use super::{BASE64, Gallery, Scanner, Seen, iterm, sixel};
+    use super::{BASE64, Gallery, Kitty, Put, Scanner, Seen, iterm, sixel};
+
+    fn said(gallery: &mut Gallery, body: &[u8]) -> (Option<String>, Option<Put>) {
+        gallery.kitty(body, Default::default)
+    }
 
     fn look(scanner: &mut Scanner, bytes: &[u8]) -> Vec<String> {
         let mut found = Vec::new();
@@ -843,31 +1012,42 @@ mod tests {
         let mut gallery = Gallery::default();
         let pixels = BASE64.encode([1, 2, 3, 4, 5, 6]);
         let (first, rest) = pixels.split_at(4);
-        let (answer, put) = gallery.kitty(format!("a=T,f=24,s=2,v=1,i=7,m=1;{first}").as_bytes());
+        let (answer, put) = said(
+            &mut gallery,
+            format!("a=T,f=24,s=2,v=1,i=7,m=1;{first}").as_bytes(),
+        );
         assert!(answer.is_none() && put.is_none());
-        let (answer, put) = gallery.kitty(format!("m=0;{rest}").as_bytes());
+        let (answer, put) = said(&mut gallery, format!("m=0;{rest}").as_bytes());
         assert_eq!(answer.as_deref(), Some("\x1b_Gi=7;OK\x1b\\"));
         let picture = put.expect("shown").picture;
         assert_eq!(picture.rgba, [1, 2, 3, 255, 4, 5, 6, 255]);
-        let id = gallery.place(picture, 1.0, 1.0, Some(7));
+        let kitty = Kitty {
+            named: Some(7),
+            placement: 0,
+            z: 0,
+        };
+        let id = gallery.place(picture, 1.0, 1.0, Some(kitty));
 
         // A question keeps nothing, and a file is not read before folders are named.
-        let (answer, put) = gallery.kitty(b"a=q,i=9,s=1,v=1,f=24;AAAA");
+        let (answer, put) = said(&mut gallery, b"a=q,i=9,s=1,v=1,f=24;AAAA");
         assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;OK\x1b\\"));
         assert!(put.is_none());
-        let (answer, _) = gallery.kitty(b"a=T,i=9,t=f;L2V0Yy9wYXNzd2Q=");
+        let (answer, _) = said(&mut gallery, b"a=T,i=9,t=f;L2V0Yy9wYXNzd2Q=");
         assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;ENOTSUP\x1b\\"));
 
         let file = std::env::temp_dir().join(format!("orcxide-kitty-rgb-{}", std::process::id()));
         std::fs::write(&file, [9, 8, 7]).expect("written");
         gallery.files = Some(crate::kitty_files::roots(None));
         let named = BASE64.encode(file.as_os_str().as_encoded_bytes());
-        let (answer, put) = gallery.kitty(format!("a=T,i=9,t=f,f=24,s=1,v=1;{named}").as_bytes());
+        let (answer, put) = said(
+            &mut gallery,
+            format!("a=T,i=9,t=f,f=24,s=1,v=1;{named}").as_bytes(),
+        );
         assert_eq!(answer.as_deref(), Some("\x1b_Gi=9;OK\x1b\\"));
         assert_eq!(put.expect("shown").picture.rgba, [9, 8, 7, 255]);
         std::fs::remove_file(file).expect("removed");
 
-        gallery.kitty(b"a=d,d=i,i=7");
+        said(&mut gallery, b"a=d,d=i,i=7");
         assert!(gallery.get(id).is_none());
     }
 

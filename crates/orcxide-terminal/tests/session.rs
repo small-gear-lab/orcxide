@@ -404,3 +404,74 @@ fn a_shell_that_waits_is_what_reads_whatever_was_left_in_its_group() {
     assert!(left(session.foreground_programs()));
     assert_eq!(session.reading_programs(), Vec::<Vec<String>>::new());
 }
+
+/// The terminal of a process that is run elsewhere, after `output`.
+fn shown(output: &str) -> Session {
+    struct Nowhere;
+    impl orcxide_terminal::Remote for Nowhere {
+        fn input(&self, _: Vec<u8>) {}
+        fn resize(&self, _: Size) {}
+        fn close(&self) {}
+        fn wiped(&self, _: orcxide_terminal::Wipe, _: Size) {}
+    }
+    let size = Size {
+        columns: 20,
+        rows: 6,
+        cell_width: 8,
+        cell_height: 16,
+    };
+    let (session, feeder, _) = Session::remote(size, Box::new(Nowhere));
+    feeder.output(output.as_bytes());
+    session
+}
+
+/// One red pixel.
+const RED: &str = "/wAA";
+
+#[test]
+fn text_stays_under_and_over_a_picture_of_kitty_and_the_stacking_order_holds() {
+    // "abcd", then from its first column a picture below the text of two columns, then one above it, lower.
+    let session = shown(&format!(
+        "abcd\r\x1b_Ga=T,f=24,s=1,v=1,c=2,r=1,z=-1,C=1;{RED}\x1b\\\x1b_Ga=T,f=24,s=1,v=1,c=1,r=1,z=5,C=1;{RED}\x1b\\"
+    ));
+    let screen = session.snapshot();
+    assert_eq!(screen.row_text(0), "abcd", "the text is not erased");
+    let order: Vec<(i32, u16)> = screen.pictures.iter().map(|p| (p.z, p.width)).collect();
+    assert_eq!(order, [(-1, 2), (5, 1)]);
+
+    // Writing over them and erasing the line leave both; erasing the screen takes them.
+    let session = shown(&format!(
+        "\x1b_Ga=T,f=24,s=1,v=1,c=2,r=1,C=1;{RED}\x1b\\xy\r\x1b[K"
+    ));
+    assert_eq!(session.snapshot().pictures[0].width, 2);
+    let session = shown(&format!(
+        "\x1b_Ga=T,f=24,s=1,v=1,c=2,r=1,C=1;{RED}\x1b\\\x1b[2J"
+    ));
+    assert_eq!(session.snapshot().pictures.len(), 0);
+    // And `a=d` takes what the screen shows.
+    let session = shown(&format!(
+        "\x1b_Ga=T,f=24,s=1,v=1,c=2,r=1;{RED}\x1b\\\x1b_Ga=d\x1b\\"
+    ));
+    let gone = session.snapshot().pictures[0].id;
+    assert!(session.picture(gone).is_none());
+}
+
+#[test]
+fn the_cells_of_a_placeholder_show_their_part_of_a_picture() {
+    // A box of 3 by 2 cells for the picture 9, then the second row of it: the first cell says where it is, the
+    // others follow. A cell of an unknown number shows nothing.
+    let session = shown(&format!(
+        "\x1b_Ga=T,U=1,i=9,f=24,s=1,v=1,c=3,r=2,q=2;{RED}\x1b\\\x1b[38;5;9m\u{10EEEE}\u{30D}\u{305}\u{10EEEE}\u{10EEEE}\x1b[38;5;8m\u{10EEEE}\x1b[m"
+    ));
+    let screen = session.snapshot();
+    assert_eq!(screen.row_text(0), "", "the characters are not drawn");
+    let [slice] = screen.pictures[..] else {
+        panic!("one run, not {:?}", screen.pictures);
+    };
+    assert_eq!(
+        (slice.column, slice.width, slice.line, slice.start),
+        (0, 3, 1, 0)
+    );
+    let placed = session.picture(slice.id).expect("kept");
+    assert_eq!(placed.boxed, Some((3, 2)));
+}

@@ -2434,8 +2434,13 @@ function it adds to the shell; orcxide adds nothing to shells.
 
 A modifier that is pressed alone is told to a program that asked for every key, always as the one of the left.
 
-Not taken yet: the placeholders and the stacking order of kitty's protocol. Animations are not in Orca either: a
-picture that is animated shows its first frame.
+The placeholders (`U=1`, cells of `U+10EEEE` with their marks), the stacking order (`z`) and the part of a picture
+(`x`, `y`, `w`, `h`, `X`, `Y`) work as in Orca. As there, a picture of kitty's protocol stays where text is written over
+its cells or a line is erased, and goes with an erased screen or `a=d`; below a negative `z` the text is read over it.
+The link of a cell names all pictures it shows. Not as in Orca: characters that are inserted or deleted move what is in
+the cells with them.
+
+Animations are not in Orca either: a picture that is animated shows its first frame.
 
 ## The menu of a commit of the history (#492)
 

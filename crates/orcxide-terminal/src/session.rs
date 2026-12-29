@@ -1051,12 +1051,17 @@ impl Session {
     pub fn snapshot_in(&self, palette: &Palette) -> Snapshot {
         let mut guard = locked(&self.emulator);
         let Emulator {
-            term, highlight, ..
+            term,
+            highlight,
+            pictures,
+            ..
         } = &mut *guard;
         let found = highlight
             .as_ref()
             .map_or_else(Vec::new, |regex| search::visible(term, regex));
-        Snapshot::of(term, palette, &found)
+        Snapshot::of(term, palette, &found, &|image, placement| {
+            pictures.gallery.boxed(image, placement)
+        })
     }
 
     fn mode(&self) -> TermMode {

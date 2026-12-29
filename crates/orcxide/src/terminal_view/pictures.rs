@@ -14,6 +14,10 @@ pub(super) struct Shown {
     /// How many columns and rows the whole picture is drawn over.
     columns: f32,
     rows: f32,
+    /// The picture is fitted into those, not stretched over them.
+    fitted: bool,
+    /// The pixels of the picture.
+    pixels: (u32, u32),
     image: Arc<RenderImage>,
 }
 
@@ -45,9 +49,13 @@ impl Images {
                 slice,
                 columns: placed.columns,
                 rows: placed.rows,
+                fitted: placed.boxed.is_some(),
+                pixels: (placed.picture.width, placed.picture.height),
                 image: image.clone(),
             });
         }
+        // The lower first, and of two as high the newer on top.
+        parts.sort_by_key(|part| (part.slice.z, part.slice.id));
         self.0.retain(|id, image| {
             let keep = seen.contains(id);
             if !keep {
@@ -83,25 +91,43 @@ fn rendered(picture: &Picture) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))
 }
 
+/// Paint what lies below the text, or what lies over it.
 pub(super) fn paint(
     parts: &[Shown],
+    below: bool,
     origin: Point<Pixels>,
     cell: gpui_kit::Size<Pixels>,
     window: &mut Window,
 ) {
-    for part in parts {
+    for part in parts.iter().filter(|part| (part.slice.z < 0) == below) {
         let slice = part.slice;
         let across = |columns: u16| cell.width * f32::from(columns);
         let down = |rows: u16| cell.height * f32::from(rows);
         let row = origin.y + down(slice.row);
-        let visible = Bounds::new(
+        let run = Bounds::new(
             point(origin.x + across(slice.column), row),
             size(across(slice.width), cell.height),
         );
-        let whole = Bounds::new(
-            point(origin.x + across(slice.start), row - down(slice.line)),
+        #[allow(clippy::cast_precision_loss)]
+        let left = origin.x + cell.width * slice.start as f32;
+        let mut whole = Bounds::new(
+            point(left, row - down(slice.line)),
             size(cell.width * part.columns, cell.height * part.rows),
         );
+        if part.fitted {
+            #[allow(clippy::cast_precision_loss)]
+            let (wide, high) = (part.pixels.0.max(1) as f32, part.pixels.1.max(1) as f32);
+            let scale =
+                (f32::from(whole.size.width) / wide).min(f32::from(whole.size.height) / high);
+            let fit = size(px(wide * scale), px(high * scale));
+            whole.origin.x += (whole.size.width - fit.width) / 2.0;
+            whole.origin.y += (whole.size.height - fit.height) / 2.0;
+            whole.size = fit;
+        }
+        let visible = run.intersect(&whole);
+        if visible.size.width <= px(0.0) || visible.size.height <= px(0.0) {
+            continue;
+        }
         // Fails only for a picture that the window cannot hold.
         let _ = window.paint_image(
             visible,

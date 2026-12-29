@@ -4,13 +4,16 @@
 //! the protocol between processes) does not depend on it.
 
 mod graphics;
+mod keeping;
 mod keys;
 mod kitty_files;
 mod kitty_keys;
+mod layers;
 mod links;
 mod mouse;
 mod palette;
 mod pictures;
+mod placeholders;
 mod predict;
 mod restore;
 mod running;
