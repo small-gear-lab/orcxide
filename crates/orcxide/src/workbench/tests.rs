@@ -16388,6 +16388,13 @@ fn a_session_is_forked_into_a_workspace_of_its_own(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let said = asked(&view, cx).expect("asked");
     assert!(said.contains("Top-level fork"), "{said}");
+    // As Orca draws it: only what makes the fork stands out.
+    let asides = cx.read_entity(&view, |this, _| {
+        this.confirmation
+            .as_ref()
+            .map(super::confirm::Confirmation::asides)
+    });
+    assert_eq!(asides, Some(vec!["fork-copy"]));
     press("fork-create", cx);
     let made = root.join("workspaces/repo/work-fork");
     until(cx, "the fork", |cx| {

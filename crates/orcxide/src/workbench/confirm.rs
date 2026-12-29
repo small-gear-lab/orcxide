@@ -50,6 +50,8 @@ pub(super) struct Choice {
     said: Option<String>,
     /// Something is lost by it.
     destructive: bool,
+    /// Offered beside the answer that was asked for: drawn as an outline, as Cancel is.
+    aside: bool,
     run: Run,
 }
 
@@ -75,8 +77,14 @@ impl Choice {
             label,
             said: None,
             destructive,
+            aside: false,
             run: Rc::new(run),
         }
+    }
+
+    pub(super) const fn aside(mut self) -> Self {
+        self.aside = true;
+        self
     }
 
     pub(super) fn saying(mut self, said: Option<String>) -> Self {
@@ -174,6 +182,13 @@ impl Confirmation {
     pub(super) const fn skippable(mut self, setting: &'static str) -> Self {
         self.skip = Some((setting, false));
         self
+    }
+
+    /// The answers that are drawn as an outline.
+    #[cfg(test)]
+    pub(super) fn asides(&self) -> Vec<&'static str> {
+        let asides = self.choices.iter().filter(|choice| choice.aside);
+        asides.map(|choice| choice.id).collect()
     }
 
     /// Offer to do more than the answer alone does, when the box is ticked.
@@ -328,41 +343,42 @@ impl Workbench {
                 .text_color(theme.muted_foreground)
                 .child(text.clone()),
         });
-        let button = |at: usize, id: &'static str, label: String, destructive: bool| {
-            let waiting = at > 0 && confirmation.waiting;
-            div()
-                .id(id)
-                .debug_selector(move || id.to_owned())
-                .px_3()
-                .py_1()
-                .rounded_md()
-                .border_2()
-                .cursor_pointer()
-                .font_weight(FontWeight::MEDIUM)
-                .border_color(theme.border)
-                .when(destructive, |button| {
-                    button.bg(theme.danger).text_color(theme.danger_foreground)
-                })
-                // What was asked for, and keeps everything.
-                .when(at > 0 && !destructive, |button| {
-                    button
-                        .bg(theme.primary)
-                        .text_color(theme.primary_foreground)
-                })
-                .when(confirmation.chosen == at, |button| {
-                    button.border_color(theme.foreground)
-                })
-                .when(waiting, |button| button.opacity(0.4))
-                .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.answer_confirmation(at, window, cx);
-                }))
-        };
+        let button =
+            |at: usize, id: &'static str, label: String, destructive: bool, aside: bool| {
+                let waiting = at > 0 && confirmation.waiting;
+                div()
+                    .id(id)
+                    .debug_selector(move || id.to_owned())
+                    .px_3()
+                    .py_1()
+                    .rounded_md()
+                    .border_2()
+                    .cursor_pointer()
+                    .font_weight(FontWeight::MEDIUM)
+                    .border_color(theme.border)
+                    .when(destructive, |button| {
+                        button.bg(theme.danger).text_color(theme.danger_foreground)
+                    })
+                    // What was asked for, and keeps everything.
+                    .when(at > 0 && !destructive && !aside, |button| {
+                        button
+                            .bg(theme.primary)
+                            .text_color(theme.primary_foreground)
+                    })
+                    .when(confirmation.chosen == at, |button| {
+                        button.border_color(theme.foreground)
+                    })
+                    .when(waiting, |button| button.opacity(0.4))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.answer_confirmation(at, window, cx);
+                    }))
+            };
         let cancel = tr(confirmation.cancel).to_owned();
-        let buttons = std::iter::once(button(0, "cancel", cancel, false)).chain(
+        let buttons = std::iter::once(button(0, "cancel", cancel, false, false)).chain(
             confirmation.choices.iter().enumerate().map(|(at, c)| {
                 let label = c.said.clone().unwrap_or_else(|| tr(c.label).to_owned());
-                button(at + 1, c.id, label, c.destructive)
+                button(at + 1, c.id, label, c.destructive, c.aside)
             }),
         );
         let content = div()

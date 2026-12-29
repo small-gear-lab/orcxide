@@ -156,7 +156,8 @@ impl Workbench {
         let copy = Choice::new("fork-copy", "Copy context", false, {
             let fork = fork.clone();
             move |this, _, cx| this.copy_fork(&fork, cx)
-        });
+        })
+        .aside();
         let create = Choice::new(
             "fork-create",
             "Create fork",
