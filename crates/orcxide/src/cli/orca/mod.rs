@@ -374,7 +374,7 @@ fn parse(spec: &Spec, words: &[&str]) -> (BTreeMap<String, Option<String>>, Vec<
 }
 
 /// The flags of `words`, or why they are not those of the command.
-fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Failure> {
+pub fn call<'a>(spec: &Spec, here: &'a Path, words: &[&str]) -> Result<Call<'a>, Failure> {
     let (mut flags, mut positionals) = parse(spec, words);
     let allowed: Vec<&str> = spec.flags.split(' ').chain(["help", "json"]).collect();
     if let Some(unknown) = flags.keys().find(|f| !allowed.contains(&f.as_str())) {

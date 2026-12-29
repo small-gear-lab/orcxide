@@ -164,6 +164,15 @@ impl World {
     }
 }
 
+/// The ids of the recorded chats of `bot`.
+pub fn chat_ids(bot: &Bot) -> Vec<String> {
+    let Ok(world) = World::of_user() else {
+        return Vec::new();
+    };
+    let chats = world.chats(bot);
+    chats.into_iter().map(|(_, session)| session.id).collect()
+}
+
 /// How many chats of a bot are looked for.
 const CHATS: usize = 500;
 /// How many ids `chats close` takes.

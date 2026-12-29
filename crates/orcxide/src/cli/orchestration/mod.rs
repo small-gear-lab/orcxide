@@ -18,6 +18,7 @@ mod approvals;
 mod bots;
 mod dispatch;
 mod dock;
+mod follow_up;
 pub mod handover;
 mod inbox;
 mod lifetime;
@@ -310,6 +311,20 @@ pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
         .collect()
 }
 
+/// A call of the command `path` with `words`, as one command makes of another.
+fn called<'a>(
+    path: &str,
+    here: &'a std::path::Path,
+    words: &[String],
+) -> Result<Call<'a>, Failure> {
+    let spec = SPECS
+        .iter()
+        .find(|spec| spec.path == path)
+        .ok_or_else(|| Failure::runtime("no such command"))?;
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    crate::cli::orca::call(spec, here, &words)
+}
+
 /// The help of the flags of these commands.
 pub fn flag_help(flag: &str) -> Option<&'static str> {
     Some(match flag {
@@ -334,7 +349,8 @@ pub fn flag_help(flag: &str) -> Option<&'static str> {
             "--interrupt            Stop the worker's current turn, so the message is its next input"
         }
         "delivery" => "--delivery <queue|immediate> Whether a busy worker is refused",
-        "file" => "--file <path>          File sent with the message to a bot (repeatable)",
+        "file" => "--file <path>          File sent with the message about an item (repeatable)",
+        "chat" => "--chat <id|new>        Chat of the bot that takes the message",
         "dry-run" => "--dry-run              Show the preamble without dispatching",
         "force" => "--force                Confirm that what is named is lost",
         "from" => "--from <handle>        The calling terminal",
@@ -399,15 +415,17 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "orchestration send",
         summary: "Send an inter-agent message",
-        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|bot:name|@group>] [--interrupt | --delivery <queue|immediate>] [--file <path>]... [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
-        flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request interrupt delivery file",
+        usage: "orchestration send --subject <text> [--to <run:id|dispatch:id|term_N|bot:name|@group>] [--interrupt | --delivery <queue|immediate>] [--chat <id|new> | --item <n> [--file <path>]...] [--run <run_id>] [--from <handle>] [--body <text> | --body-file <path|->] [--type <type>] [--priority <level>] [--thread-id <id>] [--payload <json>] [--task-id <id>] [--dispatch-id <id>] [--outcome <succeeded|failed>] [--files-modified <csv>] [--report-path <path>] [--phase <text>] [--retry-request <id>] [--json]",
+        flags: "to subject run from body body-file type priority thread-id payload task-id dispatch-id outcome files-modified report-path phase retry-request interrupt delivery file chat item",
         switches: "interrupt",
         notes: &[
             "Add --interrupt to stop a busy worker's current turn so the message is its next input; if that worker can't be interrupted it arrives as normal mail, and the receipt says which.",
             "Add --delivery immediate (default: queue) to refuse busy or settled workers immediately instead of queuing behind an active turn.",
-            "--file <path> (repeat it) sends files with a message to --to bot:<name>: they are copied into the bot's home.",
+            "With --to bot:<name>, --chat <id> (from `orcxide bot chats`) lands it in that chat of the bot instead of its Home Chat, and --chat new starts a new chat on the bot for a handoff or question, titled from --subject. Without --chat it lands in the Home Chat. All three work for your own bot too; only the chat you send from is refused, and nothing is sent.",
+            "Mail about one of a bot's items goes to the chat that owns it: --item <n> with --to bot:<name> (yours too) lands it there, or in the Home Chat once that chat is gone. --file <path> (repeat it) sends files with it (not with a bot's --type status, which refuses --file), copied into the bot's home.",
             "From a worker, an omitted recipient defaults to its coordinator.",
-            "--to bot:<name> writes to a bot: it arrives in the bot's Home Chat, typed by the window of orcxide. Only --subject and --body apply.",
+            "A status, dispatch or handoff to dispatch:<id> of a worker that finished becomes its next task: in its terminal while its agent runs, else in its saved conversation, else with a fresh agent. With --item <n> that work is for the item, as with worker-start --item.",
+            "--to bot:<name> mails a bot with --type handoff (it takes over), --type question (it answers you) or --type status, typed by the window of orcxide. A bot's status to a bot (another bot or its own other chat) is recorded on an item instead of delivered, so it wakes no one: the item --item names, else your chat's one open item.",
             "worker_done requires --outcome succeeded or --outcome failed, and completes or fails the task of the Dispatch. failed means only that the worker could not finish.",
             "Group addresses (@all, @idle, @codex, @worktree:<path>) reach the live Dispatches of your own Run.",
         ],

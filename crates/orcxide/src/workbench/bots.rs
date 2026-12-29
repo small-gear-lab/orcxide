@@ -11,7 +11,7 @@
 //! The bots beside the projects: each has a home, shown as a workspace whose terminals are its chats.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{InputState, TextareaState};
 
@@ -109,6 +109,9 @@ pub(super) struct Roster {
     /// The automation results of each bot's Home Chat, by folder, and the rows that are open.
     pub(super) results: HashMap<String, super::bot_results::HomeNotes>,
     pub(super) opened_results: std::collections::BTreeSet<String>,
+    /// Chats that were started for mail: where each reports, its bot's home and the name it gets once its
+    /// conversation is known.
+    pub(super) chat_names: Vec<(PathBuf, PathBuf, String)>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
     /// What GitHub said of the links of items, and when; nothing of one that could not be read.
@@ -191,6 +194,7 @@ impl Default for Roster {
             tidies: HashMap::new(),
             results: HashMap::new(),
             opened_results: std::collections::BTreeSet::new(),
+            chat_names: Vec::new(),
             tidying: None,
             looks: HashMap::new(),
             looking: std::collections::BTreeSet::new(),

@@ -72,6 +72,21 @@ pub struct Owed {
     /// A later entry with the same key takes its place.
     pub key: String,
     pub words: String,
+    /// The chat that takes them; without one, the Home Chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat: Option<OwedChat>,
+}
+
+/// A chat of a bot, other than its Home Chat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OwedChat {
+    /// That of this conversation.
+    Session(String),
+    /// The one that reports in this file, as the chat of an item does.
+    Status(PathBuf),
+    /// One that is started for them, with this name.
+    New(String),
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -210,10 +225,19 @@ impl ChatResults {
     ///
     /// When the file cannot be written.
     pub fn owe(&self, key: &str, words: &str) -> io::Result<()> {
-        let owed = Owed {
+        self.owe_to(Owed {
             key: key.to_owned(),
             words: words.to_owned(),
-        };
+            chat: None,
+        })
+    }
+
+    /// [`Self::owe`], for the chat that `owed` names.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn owe_to(&self, owed: Owed) -> io::Result<()> {
         self.change(|content| {
             content.owed.retain(|o| o.key != owed.key);
             content.owed.push(owed);

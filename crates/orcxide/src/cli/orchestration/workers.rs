@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun};
+use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun, add_resume_arguments};
 use serde_json::{Value, json};
 
 use crate::backend::Repositories;
@@ -49,7 +49,7 @@ fn found<'a>(state: &'a State, id: &str) -> Result<&'a Dispatch, Failure> {
     state.dispatch(id).ok_or_else(|| no_dispatch(id))
 }
 
-fn terminal_of(handle: &str) -> Option<u64> {
+pub(super) fn terminal_of(handle: &str) -> Option<u64> {
     handle.strip_prefix("term_").and_then(|n| n.parse().ok())
 }
 
@@ -411,6 +411,7 @@ fn claim(
     call: &Call,
     start: &Start,
     directory: &std::path::Path,
+    follow: Option<&FollowUp>,
 ) -> Result<(Dispatch, String), Failure> {
     let from = world.caller(call, "from")?;
     let daemon = world.terminals.daemon();
@@ -431,11 +432,16 @@ fn claim(
             .as_deref()
             .and_then(terminal_of)
             .and_then(|id| world.terminals.agent(id));
+        // What a follow-up takes over from the worker before, where the terminal does not tell it.
+        let earlier = follow
+            .and_then(|follow| state.dispatch(&follow.of))
+            .and_then(|dispatch| dispatch.worker.clone());
         let agent = start
             .agent
             .clone()
             .or_else(|| there.as_ref().map(|(name, _)| agent_id(name)))
             .or_else(|| before.as_ref().map(|w| w.agent.clone()))
+            .or_else(|| earlier.as_ref().map(|w| w.agent.clone()))
             .unwrap_or_default();
         let to = start
             .terminal
@@ -464,7 +470,10 @@ fn claim(
             state: "starting".to_owned(),
             made_worktree,
             agent,
-            model: call.optional("model").map(str::to_owned),
+            model: call
+                .optional("model")
+                .map(str::to_owned)
+                .or_else(|| earlier.and_then(|w| w.model)),
             directory: elsewhere.unwrap_or_else(|| directory.to_string_lossy().into_owned()),
             own_terminal: start.terminal.is_none(),
             keep_open: call.has("keep-open"),
@@ -475,6 +484,7 @@ fn claim(
             found.worker = Some(worker.clone());
             found.creator = Some(from.clone());
             found.bot.clone_from(&bot);
+            found.follow_up_of = follow.map(|follow| follow.of.clone());
         }
         // Reusing a settled worker's terminal cancels its release.
         if start.terminal.is_some() {
@@ -494,7 +504,23 @@ fn claim(
     })
 }
 
+/// What makes a start the next task of a worker that finished.
+pub struct FollowUp {
+    /// The Dispatch before.
+    pub of: String,
+    /// The conversation that a new terminal takes up.
+    pub resume: Option<String>,
+}
+
 pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
+    start_following(world, call, None)
+}
+
+pub fn start_following(
+    world: &World,
+    call: &Call,
+    follow: Option<&FollowUp>,
+) -> Result<Reply, Failure> {
     let request = call.optional("retry-request");
     if let Some(request) = request
         && let Some((_, result, text)) = world.read()?.receipts.get(request)
@@ -504,7 +530,13 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
             text: text.clone(),
         });
     }
-    let start = checked(call)?;
+    let mut start = checked(call)?;
+    if let Some(follow) = follow
+        && let Some(session) = &follow.resume
+    {
+        let agent = start.agent.clone().unwrap_or_default();
+        add_resume_arguments(&mut start.arguments, &agent, session);
+    }
     let item = wanted_item(world, call)?;
     let mut setup = None;
     let directory = if start.terminal.is_some() && !call.has("worktree") {
@@ -512,7 +544,7 @@ pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
     } else {
         placed(call, &mut setup)?
     };
-    let (claimed, spec) = claim(world, call, &start, &directory)?;
+    let (claimed, spec) = claim(world, call, &start, &directory, follow)?;
     let worker = claimed.worker.clone().unwrap_or_default();
     let started = match &start.terminal {
         Some(handle) => terminal_of(handle)

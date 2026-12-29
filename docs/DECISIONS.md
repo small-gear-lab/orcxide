@@ -2269,8 +2269,7 @@ Where orcxide differs:
 - `check` marks what it returns as handled at once, as current Orca does; `--ack` and `--format` are accepted and do
   nothing.
 - `--retry-request` answers what the request answered before; receipts are kept until `reset --all`.
-- Not there: mail to bots and items (`--chat`, `--item`, `--for`, `--file`), other servers (`--on`), `--interrupt`,
-  `--delivery`, `--dispatch-capability`, legacy Runs (`--takeover-legacy`), `run-show --removed`, the concise and
+- Not there: `--for`, other servers (`--on`), `--dispatch-capability`, legacy Runs (`--takeover-legacy`), `run-show --removed`, the concise and
   `--full` pair of outputs.
 
 ## Supervised workers (#468)
@@ -5081,10 +5080,19 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
 - `send --interrupt` presses Escape in the terminal of a worker whose agent is in a turn (twice for OpenCode), then
   types the notice of its mail; the receipt says which happened. A permission prompt is left alone, as Escape would
   deny it. `send --delivery immediate` refuses a busy or settled worker. `reply --run` answers as that Run.
-- `send --file` copies files into the home of the bot that `--to bot:<name>` names, and the message names the copies.
+- As in Orca, `send --to bot:<name>` takes `--chat <id|new>` or `--item <n>`; `--file` goes with `--item` and copies
+  the files into the home of the bot, and the message names the copies. A bot's `--type status` is recorded on an item
+  and wakes no one, with Orca's choice of item (the one named, else the chat's one open item).
+- **Not as Orca:** the window types mail to a chat, so without a window it waits; a chat that was closed and is not
+  found any more leaves its mail to the Home Chat. A bot has no `reply --id` for bot mail (it answers with `send`), so
+  a status is not refused while the other bot waits, and the item linking a worker or the request that woke a turn is
+  not looked at.
+- As in Orca, a `status`, `dispatch` or `handoff` to `dispatch:<id>` of a finished worker becomes its next task:
+  `follow_up` in its terminal while its agent runs, `reopened` in its saved conversation (orcxide opens a new terminal
+  with the agent's resume arguments), else `started_fresh` with what was done before. `--item` gives that work to an
+  item. **Not as Orca:** `--for` is not built, and a leftover shell of a finished agent is not closed first.
 - `worker-retain` was there already, as the other name of `worker-keep-open`.
-- Not built: `--chat` and `--item` (a message to a bot reaches its Home Chat only), `--file` with `--item` to a
-  worker, and `--on-client` (there are no paired computers).
+- Not built: `--on-client` (there are no paired computers).
 
 ## Workers follow how agents open (ported from Orca)
 

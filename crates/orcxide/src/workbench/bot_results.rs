@@ -7,6 +7,7 @@
 //! What the automations of a bot left for its Home Chat: shown as rows of its chat, and above its terminal while the
 //! agent has not read it. What is to be typed there is typed once the chat can take it.
 
+use std::fs;
 use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
@@ -15,7 +16,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use orcxide_core::{Bot, ChatResults, HomeChat, Message, NoteSeen, Owed, ResultNote};
+use orcxide_core::{
+    Bot, ChatNotes, ChatResults, HomeChat, Message, NoteSeen, Owed, OwedChat, ResultNote,
+    session_cache, sessions_where,
+};
 
 use super::bot_home::one_line;
 use super::bot_items::To;
@@ -24,6 +28,7 @@ use super::{Overlay, Tab, Workbench};
 use crate::automations::{RunsIn, Store};
 use crate::cli::automation::RUN_KEY;
 use crate::i18n::{tr, trf};
+use crate::status::session_file;
 
 /// What a bot's Home Chat has from its automations.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -53,6 +58,7 @@ pub(super) fn place(starts: &[Option<i64>], at: i64) -> usize {
 impl Workbench {
     /// Read what waits for the Home Chats, and type what is to be typed there.
     pub(super) fn follow_results(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.name_mailed_chats();
         let mut results = std::collections::HashMap::new();
         for bot in self.bots.list.clone() {
             let kept = ChatResults::new(&bot.home);
@@ -99,6 +105,25 @@ impl Workbench {
                 return;
             }
         }
+        let home = Self::home_of(bot);
+        match &owed.chat {
+            Some(OwedChat::New(title)) => {
+                return self.give_new_chat(bot, kept, &owed.key, title, window, cx);
+            }
+            // The Home Chat by its id is the Home Chat.
+            Some(chat @ OwedChat::Session(id))
+                if home.as_ref().and_then(|home| home.session.as_ref()) != Some(id) =>
+            {
+                return self.give_chat(bot, kept, &owed.key, chat, window, cx);
+            }
+            Some(chat @ OwedChat::Status(file))
+                if home.as_ref().and_then(|home| home.tab.as_ref()) != Some(file)
+                    && !matches!(self.chat_of(Some(file), cx), To::Gone) =>
+            {
+                return self.give_chat(bot, kept, &owed.key, chat, window, cx);
+            }
+            _ => {}
+        }
         let to = self.home_chat_of(bot, cx);
         // What cannot be taken up stays owed.
         match &to {
@@ -128,6 +153,168 @@ impl Workbench {
             });
         }
         cx.notify();
+    }
+
+    /// Name the chats that mail started, once their agents said which conversations they are.
+    fn name_mailed_chats(&mut self) {
+        self.bots.chat_names.retain(|(file, home, name)| {
+            let said = fs::read_to_string(session_file(file)).unwrap_or_default();
+            let id = said.trim();
+            if id.is_empty() {
+                return true;
+            }
+            if let Err(error) = ChatNotes::rename(home, id, name) {
+                eprintln!("orcxide: {}: {error}", home.display());
+            }
+            false
+        });
+    }
+
+    /// Take what waits under `key`, to type it now.
+    fn taken(&mut self, bot: &Bot, kept: &ChatResults, key: &str) -> Option<String> {
+        kept.take(key).unwrap_or_else(|error| {
+            self.sidebar
+                .report(format!("{}: {error}", bot.home.display()));
+            None
+        })
+    }
+
+    /// Start a chat of `bot` with what was mailed to a new one, under its subject.
+    fn give_new_chat(
+        &mut self,
+        bot: &Bot,
+        kept: &ChatResults,
+        key: &str,
+        title: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.bot_launch(bot).is_none() {
+            return;
+        }
+        let Some(words) = self.taken(bot, kept, key) else {
+            return;
+        };
+        let title = one_line(title);
+        self.in_home(&bot.home, window, cx, |this, window, cx| {
+            if this.start_bot_chat(bot, Some(&one_line(&words)), window, cx) {
+                let at = this.workspace().current;
+                let tab = &mut this.workspace_mut().tabs[at];
+                tab.custom_title = Some(title.clone()).filter(|title| !title.is_empty());
+                if let Some(file) = tab.status_file.clone() {
+                    this.bots.chat_names.push((file, bot.home.clone(), title));
+                }
+            }
+        });
+        cx.notify();
+    }
+
+    /// Type what was mailed to another chat of `bot` than its Home Chat: into its tab, else into the conversation
+    /// continued. One that is not found any more leaves it to the Home Chat.
+    fn give_chat(
+        &mut self,
+        bot: &Bot,
+        kept: &ChatResults,
+        key: &str,
+        chat: &OwedChat,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (file, session) = match chat {
+            OwedChat::Status(file) => (Some(file.clone()), None),
+            OwedChat::Session(id) => {
+                let file = self.panes.values().find_map(|pane| {
+                    let file = pane.status_file.as_ref()?;
+                    let said = fs::read_to_string(session_file(file)).ok()?;
+                    (said.trim() == id).then(|| file.clone())
+                });
+                (file, Some(id.clone()))
+            }
+            OwedChat::New(_) => return,
+        };
+        match self.chat_of(file.as_ref(), cx) {
+            To::Later => {}
+            To::Pane(view) => {
+                let Some(words) = self.taken(bot, kept, key) else {
+                    return;
+                };
+                if !view.read(cx).say(&self.reader(None), &one_line(&words)) {
+                    self.owe_again(bot, kept, key, words, Some(chat.clone()));
+                }
+                cx.notify();
+            }
+            To::Gone => {
+                let Some(id) = session else {
+                    return;
+                };
+                let Some(words) = self.taken(bot, kept, key) else {
+                    return;
+                };
+                self.say_to_session(bot, id, key.to_owned(), words, window, cx);
+            }
+        }
+    }
+
+    fn owe_again(
+        &mut self,
+        bot: &Bot,
+        kept: &ChatResults,
+        key: &str,
+        words: String,
+        chat: Option<OwedChat>,
+    ) {
+        let key = key.to_owned();
+        if let Err(error) = kept.owe_to(Owed { key, words, chat }) {
+            self.sidebar
+                .report(format!("{}: {error}", bot.home.display()));
+        }
+    }
+
+    /// Continue the conversation `id` of `bot` and type `words` into it.
+    fn say_to_session(
+        &self,
+        bot: &Bot,
+        id: String,
+        key: String,
+        words: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let places = self.session_places();
+        let (home, wanted) = (bot.home.clone(), id.clone());
+        let reading = cx.background_spawn(async move {
+            places.into_iter().find_map(|(account, roots)| {
+                let found = sessions_where(&roots, 1, session_cache().as_deref(), |s| {
+                    s.id == wanted && s.directory.as_deref() == Some(home.as_path())
+                });
+                found.into_iter().next().map(|session| (account, session))
+            })
+        });
+        let bot = bot.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let found = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let words = one_line(&words);
+                let kept = ChatResults::new(&bot.home);
+                let Some((account, session)) = found else {
+                    this.owe_again(&bot, &kept, &key, words, None);
+                    return;
+                };
+                this.in_home(&bot.home.clone(), window, cx, |this, window, cx| {
+                    let before = this.workspace().tabs.len();
+                    this.resume_session(account.as_deref(), &session, window, cx);
+                    let opened = this.workspace().tabs.len() > before;
+                    if let Some(name) = this.tab().filter(|_| opened).and_then(|t| t.name.clone()) {
+                        this.paste_when_ready(words, name, window, cx);
+                    } else {
+                        let chat = Some(OwedChat::Session(id));
+                        this.owe_again(&bot, &kept, &key, words, chat);
+                    }
+                });
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// The Home Chat's notes, when the chat that reports in `status` is that of the bot whose home is shown.

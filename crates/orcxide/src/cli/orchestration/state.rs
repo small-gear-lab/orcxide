@@ -101,6 +101,9 @@ pub struct Dispatch {
     pub creator: Option<String>,
     /// What `worker-start` keeps of its worker; a Dispatch without is unsupervised.
     pub worker: Option<Worker>,
+    /// The finished Dispatch whose worker takes this one on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_up_of: Option<String>,
 }
 
 /// The agent that `worker-start` gave a Dispatch.

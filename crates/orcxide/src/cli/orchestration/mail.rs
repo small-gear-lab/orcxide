@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Map, Value, json};
 
 use super::bots;
+use super::follow_up;
 use super::state::{Dispatch, Message, State};
 use super::world::{World, notice};
 use super::{Call, Failure, Reply, text_or_file};
@@ -238,21 +239,47 @@ pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
         let kept = crate::launch::bots_of_user()
             .ok_or_else(|| Failure::new("not_sent", "There is no directory of bots."))?;
         let environment = &world.environment;
-        return bots::send(
-            &kept,
-            environment.bot.as_deref(),
-            environment.handle.as_deref(),
-            name,
-            call,
-        );
+        let sender = bots::Sender {
+            bot: environment.bot.as_deref(),
+            handle: environment.handle.as_deref(),
+            status_file: environment.status_file.as_deref(),
+        };
+        return bots::send(&kept, &sender, name, call, crate::cli::bot::orca::chat_ids);
     }
     let delivery = delivery(call)?;
-    if call.has("file") {
-        return Err(Failure::argument("--file requires --to bot:<name>."));
+    if call.optional("chat") == Some("new") {
+        return Err(Failure::argument(bots::NEW_CHAT_REFUSAL));
+    }
+    for (flag, kind) in [("chat", "chats"), ("item", "items"), ("file", "items")] {
+        // A finished worker takes new work for an item.
+        let to_worker = call
+            .optional("to")
+            .is_some_and(|to| to.starts_with("dispatch:"));
+        if call.has(flag) && !(flag == "item" && to_worker) {
+            return Err(Failure::argument(format!(
+                "--{flag} names one of a bot's {kind}, so send it with --to bot:<name>."
+            )));
+        }
     }
     let sender = world.caller(call, "from")?;
     let daemon = world.terminals.daemon();
     let mut message = composed(call, &sender)?;
+    // A finished worker takes the message as its next task, and one that was followed up passes it on.
+    let named = call
+        .optional("to")
+        .and_then(|to| to.strip_prefix("dispatch:"));
+    let passed = match named {
+        Some(id) if delivery == Delivery::Queue => {
+            match follow_up::route(world, call, id, &sender)? {
+                follow_up::Target::Started(reply) => {
+                    world.wake()?;
+                    return Ok(reply);
+                }
+                follow_up::Target::Deliver(to) => Some(format!("dispatch:{to}")),
+            }
+        }
+        _ => None,
+    };
     let reply = world.mutate(call, "send", |state| {
         let coordinates = state.bound_run(&sender, &daemon).map(|run| run.id.clone());
         let dispatch = state.dispatch_of(&sender, &daemon).cloned();
@@ -264,9 +291,9 @@ pub fn send(world: &World, call: &Call) -> Result<Reply, Failure> {
             .map(str::to_owned)
             .or_else(|| dispatch.as_ref().map(|d| d.run_id.clone()))
             .or(coordinates);
-        let to = call
-            .optional("to")
-            .map(str::to_owned)
+        let to = passed
+            .clone()
+            .or_else(|| call.optional("to").map(str::to_owned))
             .or_else(|| own_run.clone());
         if message.kind == "worker_done" {
             if to.as_deref().is_some_and(|to| to.starts_with('@')) {

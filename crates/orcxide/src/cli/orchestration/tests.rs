@@ -736,7 +736,10 @@ fn a_message_stops_a_turn_or_is_refused_where_that_is_asked() {
         "--delivery immediate cannot be combined with --interrupt."
     );
     let file = send(&["--file", "x"]).expect_err("not to a bot");
-    assert_eq!(file.message, "--file requires --to bot:<name>.");
+    assert_eq!(
+        file.message,
+        "--file names one of a bot's items, so send it with --to bot:<name>."
+    );
     report(
         &o,
         10,
@@ -1088,4 +1091,41 @@ fn an_idle_agent_that_never_ran_a_command_is_told_of_its_mail() {
     drop(states);
     o.world(1).wake().expect("woken");
     assert!(told());
+}
+
+#[test]
+fn a_message_to_a_finished_worker_is_its_next_task() {
+    let o = Orchestration::new("follow-up");
+    let started = o.ok(
+        1,
+        "worker-start",
+        &["--spec", "tar the roof", "--agent", "claude"],
+    );
+    let (task, first) = (text(&started["taskId"]), text(&started["dispatchId"]));
+    let to = |dispatch: &str| format!("dispatch:{dispatch}");
+    // While it works, a message is mail to it.
+    let mail = o.ok(1, "send", &["--to", &to(&first), "--subject", "careful"]);
+    assert!(mail.get("followUpOf").is_none(), "{mail}");
+    report(&o, 10, &task, &first);
+
+    // Its agent still runs: it takes the task in its terminal.
+    let next = o.ok(
+        1,
+        "send",
+        &["--to", &to(&first), "--subject", "now the gutter"],
+    );
+    assert_eq!(next["delivery"], "follow_up");
+    assert_eq!(next["followUpOf"], first.as_str());
+    let second = text(&next["dispatchId"]);
+    assert_eq!(next["worker"]["terminal"], "term_10", "{next}");
+    // The Dispatch before passes mail on to the one that works.
+    let passed = o.ok(1, "send", &["--to", &to(&first), "--subject", "and more"]);
+    assert_eq!(passed["message"]["to_handle"], to(&second).as_str());
+    report(&o, 10, &text(&next["taskId"]), &second);
+
+    // Its terminal is closed and it named no conversation: a fresh agent is told what was done.
+    o.stand.closed.lock().expect("closed").push(10);
+    let fresh = o.ok(1, "send", &["--to", &to(&first), "--subject", "the drain"]);
+    assert_eq!(fresh["delivery"], "started_fresh", "{fresh}");
+    assert_eq!(fresh["followUpOf"], second.as_str());
 }
