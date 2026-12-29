@@ -6,6 +6,7 @@
 
 //! How the user arranged the window, which is no setting: kept in `view.json` beside the registry.
 
+use std::collections::HashSet;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -235,12 +236,13 @@ impl Workbench {
     /// The groups of the list of workspaces, as the sidebar shows them.
     pub(super) fn groups(&self, cx: &App) -> Vec<Group> {
         let board = &self.prefs.board.statuses;
-        let groups = arrange(
-            &self.sidebar.projects,
-            &self.kept.view.list,
-            board,
-            &|path| self.facts(path, cx),
-        );
+        let arrangement = Arrangement {
+            keep_pinned_in_lists: self.prefs.keep_pinned_in_lists,
+            ..self.kept.view.list.clone()
+        };
+        let groups = arrange(&self.sidebar.projects, &arrangement, board, &|path| {
+            self.facts(path, cx)
+        });
         // The projects of a group of projects stand together.
         clustered(groups, |group| match group.head {
             Head::Project(number) => self.group_of_project(number).map(|g| g.id.clone()),
@@ -251,10 +253,13 @@ impl Workbench {
     /// The workspaces of the list in the order they are listed, those of folded groups among them.
     pub(super) fn listed_workspaces(&self, cx: &App) -> Vec<PathBuf> {
         let projects = &self.sidebar.projects;
+        let mut seen = HashSet::new();
         self.groups(cx)
             .iter()
             .flat_map(|group| &group.entries)
             .map(|entry| projects[entry.project].worktrees[entry.place].path.clone())
+            // A pinned one may be listed twice; its first place counts.
+            .filter(|path| seen.insert(path.clone()))
             .collect()
     }
 

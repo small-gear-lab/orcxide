@@ -176,6 +176,13 @@ pub(super) fn row_times(messages: &[Message], working: bool) -> Vec<Option<i64>>
     .collect()
 }
 
+/// Which of what the settings can leave out of a chat is shown.
+#[derive(Clone, Copy)]
+struct Shown {
+    visuals: bool,
+    file_changes: bool,
+}
+
 /// Orca's widths of the chat: none for one as wide as its place.
 const fn chat_width(width: ChatWidth) -> Option<Rems> {
     match width {
@@ -436,7 +443,7 @@ impl Workbench {
         pulls: Option<&link_card::Asking>,
         found: Option<usize>,
         new: Option<usize>,
-        visuals: bool,
+        shown: Shown,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let working = Self::works(chat);
@@ -468,7 +475,7 @@ impl Workbench {
                         quoted: quoted.map(|quoted| Self::quoted_row(chat, index, &quoted, cx)),
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                         noting: Self::noting(chat.pane, cx),
-                        shows_visuals: visuals,
+                        shows_visuals: shown.visuals,
                     };
                     Self::mail_card(chat, index, message, cx)
                         .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))
@@ -493,7 +500,10 @@ impl Workbench {
                         new.is_some_and(|new| (start..end).contains(&new)),
                         Self::run_row(chat, start, end, working, found, cx),
                     ),
-                    runs::Row::Changes(end) => (false, Self::turn_changes(chat, end, cx)),
+                    runs::Row::Changes(end) if shown.file_changes => {
+                        (false, Self::turn_changes(chat, end, cx))
+                    }
+                    runs::Row::Changes(_) => (false, div().into_any_element()),
                     runs::Row::Opened(end) => (false, Self::turn_pulls(chat, end, pulls, cx)),
                     runs::Row::Plan(start, end) => (
                         new.is_some_and(|new| (start..end).contains(&new)),
@@ -707,7 +717,10 @@ impl Workbench {
             pulls.as_ref(),
             found,
             new,
-            visuals,
+            Shown {
+                visuals,
+                file_changes: self.prefs.chat.file_changes,
+            },
             cx,
         );
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.

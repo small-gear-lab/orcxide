@@ -432,6 +432,9 @@ impl Workbench {
         let removed = worktree.path.clone();
         let muted = cx.theme().muted_foreground;
         let id = number * 1000 + place;
+        // The one among the pinned is another row where it is listed twice.
+        let again = self.prefs.keep_pinned_in_lists && head == Head::Pinned;
+        let id = id + usize::from(again) * 1_000_000_000;
         div()
             .id(("worktree", id))
             .debug_selector(move || format!("{kind}-{number}-{place}"))

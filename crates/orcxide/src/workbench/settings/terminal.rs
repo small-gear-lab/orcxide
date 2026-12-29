@@ -228,7 +228,7 @@ fn installed(mut names: Vec<String>) -> Vec<String> {
 
 /// What was typed is no value of the setting.
 #[derive(Debug, PartialEq, Eq)]
-struct Refused;
+struct Refused(Option<&'static str>);
 
 /// What a field of the settings holds.
 #[derive(Clone, Copy)]
@@ -237,6 +237,8 @@ pub(super) enum Typed {
     Text(fn(&Config) -> String),
     /// A color as `#rrggbb`.
     Color(fn(&Config) -> String),
+    Proxy(fn(&Config) -> String),
+    Hosts(fn(&Config) -> String),
 }
 
 impl Typed {
@@ -244,20 +246,28 @@ impl Typed {
     fn said(self, config: &Config) -> String {
         match self {
             Self::Number(number) => number.said(config),
-            Self::Text(get) | Self::Color(get) => get(config),
+            Self::Text(get) | Self::Color(get) | Self::Proxy(get) | Self::Hosts(get) => get(config),
         }
     }
 
     /// What is written for `typed`; no value gives the usual one back.
     fn taken(self, typed: &str) -> Result<Option<toml_edit::Value>, Refused> {
         match self {
-            Self::Number(number) => number.taken(typed).map(Some).ok_or(Refused),
+            Self::Number(number) => number.taken(typed).map(Some).ok_or(Refused(None)),
             _ if typed.is_empty() => Ok(None),
             // As typed: a space may be one of the characters.
             Self::Text(_) => Ok(Some(typed.into())),
             Self::Color(_) => Rgb::parse(typed.trim())
                 .map(|_| Some(typed.trim().into()))
-                .ok_or(Refused),
+                .ok_or(Refused(None)),
+            Self::Proxy(_) => crate::config::proxy_url(typed)
+                .map(|url| Some(url).filter(|url| !url.is_empty()).map(Into::into))
+                .map_err(|why| Refused(Some(why))),
+            Self::Hosts(_) => {
+                let hosts = crate::config::proxy_bypass(typed);
+                let list: toml_edit::Array = hosts.iter().map(String::as_str).collect();
+                Ok(Some(list.into()))
+            }
         }
     }
 }
@@ -285,6 +295,8 @@ impl Workbench {
                     Some((setting.key, Typed::Text(get)))
                 }
                 super::Control::Color(get) => Some((setting.key, Typed::Color(get))),
+                super::Control::Proxy(get) => Some((setting.key, Typed::Proxy(get))),
+                super::Control::Hosts(get) => Some((setting.key, Typed::Hosts(get))),
                 _ => None,
             })
             .map(|(key, typed)| {
@@ -331,11 +343,16 @@ impl Workbench {
         if typed == said {
             return;
         }
-        if let Ok(value) = kind.taken(&typed) {
-            self.put_setting(key, value, window, cx);
-        } else {
-            let input = field.input.clone();
-            input.update(cx, |input, cx| input.set_value(said, window, cx));
+        match kind.taken(&typed) {
+            Ok(value) => self.put_setting(key, value, window, cx),
+            Err(Refused(why)) => {
+                let input = field.input.clone();
+                input.update(cx, |input, cx| input.set_value(said, window, cx));
+                if let Some(why) = why {
+                    self.settings.said = Some(tr(why).into());
+                    cx.notify();
+                }
+            }
         }
     }
 
@@ -390,6 +407,30 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr(number.suffix)),
             )
+    }
+
+    /// The button that gives the settings of `keys` their defaults back.
+    pub(super) fn reset_control(
+        keys: &'static [&'static str],
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> Div {
+        div().child(
+            Button::new("settings-reset")
+                .debug_selector(|| "settings-reset".to_owned())
+                .outline()
+                .small()
+                .label(tr("Reset"))
+                .disabled(fixed)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    let settings = keys
+                        .iter()
+                        .map(|key| (key.split('.').map(str::to_owned).collect(), None))
+                        .collect();
+                    this.write_settings_at(settings, window, cx);
+                })),
+        )
     }
 
     /// The field of a setting that is a text.
@@ -603,6 +644,6 @@ mod tests {
         assert_eq!(taken(text, ""), Ok(None));
         let color = Typed::Color(|_| String::new());
         assert_eq!(taken(color, "#012345"), Ok(Some("\"#012345\"".to_owned())));
-        assert_eq!(taken(color, "red"), Err(Refused));
+        assert_eq!(taken(color, "red"), Err(Refused(None)));
     }
 }

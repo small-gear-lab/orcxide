@@ -25,6 +25,8 @@ use crate::plugins;
 use crate::shell_history;
 
 #[derive(Default)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub(super) struct Prefs {
     pub(super) orchestration: crate::config::OrchestrationConfig,
     /// The editor of `external_editor`: the program and its arguments.
@@ -63,6 +65,7 @@ pub(super) struct Prefs {
     /// The pictures of files and folders of a plugin, when one is chosen.
     pub(super) icons: Option<Rc<IconTheme>>,
     pub(super) chat: ChatConfig,
+    pub(super) keep_pinned_in_lists: bool,
     /// The color and the strength of the tint of the left sidebar; none for the usual one.
     pub(super) tint: Option<(Rgb, f32)>,
     pub(super) board: BoardConfig,
@@ -158,6 +161,7 @@ impl Workbench {
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
+        self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
         self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;
         self.set_localhost_labels(config.browser.localhost_worktree_labels);

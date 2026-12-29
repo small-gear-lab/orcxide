@@ -6319,5 +6319,21 @@
   "Loading visualization": "ビジュアライゼーションを読み込み中",
   "Open in new tab": "新しいタブで開く",
   "Machine name": "マシン名",
-  "Choose the name other devices and hosts list this computer under.": "他のデバイスやホストでこのコンピューターを表示する名前を選びます。"
+  "Choose the name other devices and hosts list this computer under.": "他のデバイスやホストでこのコンピューターを表示する名前を選びます。",
+  "Folder per project": "プロジェクトごとのフォルダー",
+  "Create workspaces inside a repo-named subfolder.": "リポジトリ名のサブフォルダー内にワークスペースを作成します。",
+  "HTTP proxy": "HTTP プロキシ",
+  "Leave blank to use system settings and inherited proxy variables.": "空欄にすると、システム設定と継承したプロキシ変数を使います。",
+  "Proxy bypass rules": "プロキシバイパスルール",
+  "Optional. Separate hosts with commas, semicolons, or new lines.": "任意。ホストはカンマ、セミコロン、または改行で区切ります。",
+  "Keep pinned worktrees in their lists": "ピン留めしたワークツリーを元のリストにも表示",
+  "Show pinned worktrees in All, Project, Status and PR as well as Pinned.": "ピン留めしたワークツリーを「ピン留め済み」のほか、「すべて」「プロジェクト」「状態」「PR」にも表示します。",
+  "File changes per turn": "ターンごとのファイル変更",
+  "List changed files and line counts below each reply.": "各返信の下に、変更したファイルと行数を表示します。",
+  "Reset chat appearance": "チャットの外観をリセット",
+  "Restore the defaults above.": "上記の既定値に戻します。",
+  "Proxy URL is too long.": "プロキシ URL が長すぎます。",
+  "Enter a valid proxy URL.": "有効なプロキシ URL を入力してください。",
+  "Use an http, https, socks, socks4, or socks5 proxy URL.": "http、https、socks、socks4、socks5 のいずれかのプロキシ URL を使用してください。",
+  "Proxy URL must include a host.": "プロキシ URL にはホストが必要です。"
 }

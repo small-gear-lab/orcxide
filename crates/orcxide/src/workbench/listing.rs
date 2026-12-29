@@ -216,6 +216,9 @@ pub(super) struct Arrangement {
     pub(super) projects: Vec<PathBuf>,
     /// The groups that are folded, by [`Head::key`].
     pub(super) folded: Vec<String>,
+    /// Whether the pinned ones are in the other groups too, as the settings say.
+    #[serde(skip)]
+    pub(super) keep_pinned_in_lists: bool,
 }
 
 /// What only the window knows of a workspace.
@@ -472,9 +475,12 @@ pub(super) fn arrange(
     let entries: Vec<Entry> = entries.into_iter().map(|(_, entry)| entry).collect();
     let nesting = Nesting::of(projects, &entries);
     // What is nested under a pinned one goes with it.
-    let (pinned, others): (Vec<Entry>, Vec<Entry>) = entries
+    let is_pinned = |&entry: &Entry| nesting.chain(entry).any(|e| details(e).pinned);
+    let pinned: Vec<Entry> = entries.iter().copied().filter(is_pinned).collect();
+    let others: Vec<Entry> = entries
         .into_iter()
-        .partition(|&entry| nesting.chain(entry).any(|e| details(e).pinned));
+        .filter(|entry| arrangement.keep_pinned_in_lists || !is_pinned(entry))
+        .collect();
     // Where an entry goes is where the one at the top of its nest goes.
     let of = |wanted: &dyn Fn(Entry) -> bool| -> Vec<Entry> {
         let root = |e| nesting.chain(e).last().unwrap_or(e);
@@ -842,6 +848,15 @@ mod tests {
                 "repo:/api: api/main api/loose",
             ]
         );
+    }
+
+    #[test]
+    fn a_pinned_one_stays_in_its_list_when_that_is_asked_for() {
+        let rows = with(|a| a.keep_pinned_in_lists = true);
+        assert_eq!(rows[0], "pinned: api/Zed");
+        assert!(rows[1..].iter().any(|row| row.contains("api/Zed")));
+        let rows = with(|a| a.keep_pinned_in_lists = false);
+        assert!(!rows[1..].iter().any(|row| row.contains("api/Zed")));
     }
 
     #[test]

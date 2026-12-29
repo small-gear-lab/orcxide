@@ -6430,5 +6430,21 @@
   "Loading visualization": "Cargando visualización",
   "Open in new tab": "Abrir en una pestaña nueva",
   "Machine name": "Nombre del equipo",
-  "Choose the name other devices and hosts list this computer under.": "Elige el nombre con el que otros dispositivos y hosts muestran este equipo."
+  "Choose the name other devices and hosts list this computer under.": "Elige el nombre con el que otros dispositivos y hosts muestran este equipo.",
+  "Folder per project": "Una carpeta por proyecto",
+  "Create workspaces inside a repo-named subfolder.": "Crea espacios de trabajo dentro de una subcarpeta con el nombre del repositorio.",
+  "HTTP proxy": "Proxy HTTP",
+  "Leave blank to use system settings and inherited proxy variables.": "Déjalo vacío para usar la configuración del sistema y las variables de proxy heredadas.",
+  "Proxy bypass rules": "Reglas de omisión de proxy",
+  "Optional. Separate hosts with commas, semicolons, or new lines.": "Opcional. Separa hosts con comas, punto y coma o líneas nuevas.",
+  "Keep pinned worktrees in their lists": "Mantener los worktrees fijados en sus listas",
+  "Show pinned worktrees in All, Project, Status and PR as well as Pinned.": "Muestra los worktrees fijados en Todos, Proyecto, Estado y PR además de Fijados.",
+  "File changes per turn": "Cambios de archivos por turno",
+  "List changed files and line counts below each reply.": "Lista los archivos modificados y el número de líneas bajo cada respuesta.",
+  "Reset chat appearance": "Restablecer apariencia del chat",
+  "Restore the defaults above.": "Restaura los valores predeterminados de las opciones de arriba.",
+  "Proxy URL is too long.": "La URL de proxy es demasiado larga.",
+  "Enter a valid proxy URL.": "Introduce una URL de proxy válida.",
+  "Use an http, https, socks, socks4, or socks5 proxy URL.": "Usa una URL de proxy http, https, socks, socks4 o socks5.",
+  "Proxy URL must include a host.": "La URL de proxy debe incluir un host."
 }

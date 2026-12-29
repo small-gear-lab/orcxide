@@ -6347,5 +6347,21 @@
   "Loading visualization": "Görselleştirme yükleniyor",
   "Open in new tab": "Yeni sekmede aç",
   "Machine name": "Makine adı",
-  "Choose the name other devices and hosts list this computer under.": "Diğer cihazların ve ana makinelerin bu bilgisayarı hangi adla listeleyeceğini seçin."
+  "Choose the name other devices and hosts list this computer under.": "Diğer cihazların ve ana makinelerin bu bilgisayarı hangi adla listeleyeceğini seçin.",
+  "Folder per project": "Proje başına klasör",
+  "Create workspaces inside a repo-named subfolder.": "Çalışma alanlarını repo adını taşıyan bir alt klasör içinde oluşturun.",
+  "HTTP proxy": "HTTP Proxy",
+  "Leave blank to use system settings and inherited proxy variables.": "Sistem ayarlarını ve devralınan proxy değişkenlerini kullanmak için boş bırakın.",
+  "Proxy bypass rules": "Proxy Atlama Kuralları",
+  "Optional. Separate hosts with commas, semicolons, or new lines.": "İsteğe bağlı. Sunucuları virgül, noktalı virgül veya yeni satırlarla ayırın.",
+  "Keep pinned worktrees in their lists": "Sabitlenmiş worktree'leri listelerinde tut",
+  "Show pinned worktrees in All, Project, Status and PR as well as Pinned.": "Sabitlenmiş worktree'leri Sabitlenenler'in yanı sıra Tümü, Proje, Durum ve PR listelerinde de gösterin.",
+  "File changes per turn": "Tur başına dosya değişiklikleri",
+  "List changed files and line counts below each reply.": "Değişen dosyaları ve satır sayılarını her yanıtın altında listeleyin.",
+  "Reset chat appearance": "Sohbet görünümünü sıfırla",
+  "Restore the defaults above.": "Yukarıdaki varsayılanları geri yükleyin.",
+  "Proxy URL is too long.": "Proxy URL'si çok uzun.",
+  "Enter a valid proxy URL.": "Geçerli bir proxy URL'si girin.",
+  "Use an http, https, socks, socks4, or socks5 proxy URL.": "http, https, socks, socks4 veya socks5 proxy URL'si kullanın.",
+  "Proxy URL must include a host.": "Proxy URL'si bir ana makine içermelidir."
 }

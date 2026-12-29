@@ -6320,5 +6320,21 @@
   "Loading visualization": "正在加载可视化",
   "Open in new tab": "在新标签页中打开",
   "Machine name": "机器名称",
-  "Choose the name other devices and hosts list this computer under.": "选择其他设备和主机用来显示这台电脑的名称"
+  "Choose the name other devices and hosts list this computer under.": "选择其他设备和主机用来显示这台电脑的名称",
+  "Folder per project": "按项目分文件夹",
+  "Create workspaces inside a repo-named subfolder.": "在以仓库命名的子文件夹内创建工作区",
+  "HTTP proxy": "HTTP 代理",
+  "Leave blank to use system settings and inherited proxy variables.": "留空以使用系统设置和继承的代理变量。",
+  "Proxy bypass rules": "代理绕过规则",
+  "Optional. Separate hosts with commas, semicolons, or new lines.": "可选，用逗号、分号或换行符分隔主机",
+  "Keep pinned worktrees in their lists": "在原列表中保留已置顶的工作树",
+  "Show pinned worktrees in All, Project, Status and PR as well as Pinned.": "在“全部”“项目”“状态”和“PR”中也显示“置顶”的工作树。",
+  "File changes per turn": "每轮文件更改",
+  "List changed files and line counts below each reply.": "在每条回复下方列出更改的文件和行数。",
+  "Reset chat appearance": "重置聊天外观",
+  "Restore the defaults above.": "恢复上述默认设置",
+  "Proxy URL is too long.": "代理 URL 过长",
+  "Enter a valid proxy URL.": "请输入有效的代理 URL",
+  "Use an http, https, socks, socks4, or socks5 proxy URL.": "请使用 http、https、socks、socks4 或 socks5 代理 URL",
+  "Proxy URL must include a host.": "代理 URL 必须包含主机"
 }

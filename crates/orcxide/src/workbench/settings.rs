@@ -71,6 +71,12 @@ enum Control {
     Secret(Secret),
     /// A color that is typed.
     Color(fn(&Config) -> String),
+    /// The address of a proxy that is typed.
+    Proxy(fn(&Config) -> String),
+    /// Hosts that are typed with something between them.
+    Hosts(fn(&Config) -> String),
+    /// A button that gives these settings their defaults back.
+    Reset(&'static [&'static str]),
     /// The icon in the tray: one of the built in ones, or an image of the user.
     AppIcon,
     /// A font: typed, or chosen among the installed ones.
@@ -491,6 +497,28 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.chat.match_terminal),
     },
     Setting {
+        key: "chat.reset_appearance",
+        section: Section::Chat,
+        title: "Reset chat appearance",
+        said: "Restore the defaults above.",
+        control: Control::Reset(&[
+            "chat.font_family",
+            "chat.text_size",
+            "chat.width",
+            "chat.code_size",
+            "chat.line_height",
+            "chat.contrast",
+            "chat.match_terminal",
+        ]),
+    },
+    Setting {
+        key: "chat.file_changes",
+        section: Section::Chat,
+        title: "File changes per turn",
+        said: "List changed files and line counts below each reply.",
+        control: Control::Switch(|c| c.chat.file_changes),
+    },
+    Setting {
         key: "chat.scroll_to_latest_on_send",
         section: Section::Chat,
         title: "Scroll to latest when sending",
@@ -545,6 +573,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Text(|c| c.workspaces.directory.clone()),
     },
     Setting {
+        key: "workspaces.nest",
+        section: Section::General,
+        title: "Folder per project",
+        said: "Create workspaces inside a repo-named subfolder.",
+        control: Control::Switch(|c| c.workspaces.nest),
+    },
+    Setting {
         key: "workspaces.branch_prefix",
         section: Section::General,
         title: "Branch prefix",
@@ -570,6 +605,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Text(|c| c.workspaces.branch_prefix_custom.clone()),
     },
     Setting {
+        key: "network.proxy",
+        section: Section::General,
+        title: "HTTP proxy",
+        said: "Leave blank to use system settings and inherited proxy variables.",
+        control: Control::Proxy(|c| c.network.proxy.clone().unwrap_or_default()),
+    },
+    Setting {
+        key: "network.no_proxy",
+        section: Section::General,
+        title: "Proxy bypass rules",
+        said: "Optional. Separate hosts with commas, semicolons, or new lines.",
+        control: Control::Hosts(|c| c.network.no_proxy.join(", ")),
+    },
+    Setting {
         key: "machine_name",
         section: Section::General,
         title: "Machine name",
@@ -582,6 +631,13 @@ const SETTINGS: &[Setting] = &[
         title: "Closing a pinned tab",
         said: "",
         control: Control::Switch(|c| c.tabs.confirm_close_pinned),
+    },
+    Setting {
+        key: "appearance.keep_pinned_in_lists",
+        section: Section::Appearance,
+        title: "Keep pinned worktrees in their lists",
+        said: "Show pinned worktrees in All, Project, Status and PR as well as Pinned.",
+        control: Control::Switch(|c| c.appearance.keep_pinned_in_lists),
     },
     Setting {
         key: "appearance.pet",
@@ -2300,6 +2356,9 @@ impl Setting {
             | Control::Font(_)
             | Control::Sound
             | Control::Volume
+            | Control::Proxy(_)
+            | Control::Hosts(_)
+            | Control::Reset(_)
             | Control::Test
             | Control::Agent
             | Control::Encoding
@@ -2335,6 +2394,9 @@ impl Setting {
                 | Control::AppIcon
                 | Control::Sound
                 | Control::Volume
+                | Control::Proxy(_)
+                | Control::Hosts(_)
+                | Control::Reset(_)
                 | Control::Test
                 | Control::Agent
                 | Control::Encoding
@@ -2430,8 +2492,6 @@ const VALUES: &[&str] = &[
     "new_tab_menu",
     "formatters",
     "keybindings",
-    "network.proxy",
-    "network.no_proxy",
     "ssh_hosts",
     "remotes",
     "agents.permissions",
@@ -3222,7 +3282,10 @@ impl Workbench {
             }
             Control::Number(number) => self.number_control(key, number, config, fixed, cx),
             Control::Rows => self.rows_control(config, fixed, cx),
-            Control::Text(_) | Control::Color(_) => self.text_control(key, fixed),
+            Control::Text(_) | Control::Color(_) | Control::Proxy(_) | Control::Hosts(_) => {
+                self.text_control(key, fixed)
+            }
+            Control::Reset(keys) => Self::reset_control(keys, fixed, cx),
             Control::Secret(secret) => self.usage_key_control(secret, setting.title, cx),
             Control::Font(_) => self.font_control(key, fixed, cx),
             Control::AppIcon => Self::app_icon_control(config, fixed, cx),

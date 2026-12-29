@@ -351,8 +351,8 @@ impl Projects {
             }
             (None, directory) => {
                 let root = directory.as_deref().unwrap_or(&self.root);
-                let name = repository.file_name().unwrap_or_default();
-                worktree::create_in_noting(repository, &wanted, &root.join(name), &links)
+                let root = shared_root(&wanted, root, repository);
+                worktree::create_in_noting(repository, &wanted, &root, &links)
             }
         }?;
         // A workspace that was there before may have had children, which are not this one's.
@@ -370,15 +370,10 @@ impl Projects {
         let location = settings.location.as_ref().map(|l| repository.join(l));
         let shared = wanted.directory.clone();
         // Where an ordinary workspace of it would be.
-        let directory = location.unwrap_or_else(|| {
-            let name = repository.file_name().unwrap_or_default();
-            match shared {
-                Some(shared) if shared.is_relative() && !plan.anchor.folder => {
-                    repository.join(shared)
-                }
-                Some(shared) if shared.is_absolute() => shared.join(name),
-                _ => self.root.join(name),
-            }
+        let directory = location.unwrap_or_else(|| match shared {
+            Some(shared) if shared.is_relative() && !plan.anchor.folder => repository.join(shared),
+            Some(shared) if shared.is_absolute() => shared_root(wanted, &shared, repository),
+            _ => shared_root(wanted, &self.root, repository),
         });
         let (worktree, folder) = if plan.anchor.folder {
             let (path, folder) = create::of_folder(repository, plan, wanted, &directory)?;
@@ -540,5 +535,14 @@ impl Projects {
         // The worktree is gone by now: notes that could not be dropped are no reason to say it is not.
         let _ = self.notes.forget(path);
         Ok(removed)
+    }
+}
+
+/// Where the workspaces of `repository` are made under the directory `shared` by all repositories.
+fn shared_root(wanted: &NewWorktree, shared: &Path, repository: &Path) -> PathBuf {
+    if wanted.flat {
+        shared.to_owned()
+    } else {
+        shared.join(repository.file_name().unwrap_or_default())
     }
 }

@@ -138,9 +138,13 @@ impl Default for OpenInApplications {
 /// Where new workspaces are made and what their branches are called.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Each is a switch of its own in the settings.
+#[allow(clippy::struct_excessive_bools)]
 pub struct WorkspacesConfig {
     /// A directory shared by all projects, or a relative one inside each project; the one of orcxide when empty.
     pub directory: String,
+    /// Make workspaces in a directory named after the repository, inside a shared one.
+    pub nest: bool,
     pub branch_prefix: PrefixChoice,
     pub branch_prefix_custom: String,
     /// Fast-forward the local base branch when a workspace is made, unless it has work of its own.
@@ -155,6 +159,7 @@ impl Default for WorkspacesConfig {
     fn default() -> Self {
         Self {
             directory: String::new(),
+            nest: true,
             branch_prefix: PrefixChoice::default(),
             branch_prefix_custom: String::new(),
             update_local_base: false,
@@ -265,6 +270,7 @@ impl WorkspacesConfig {
     pub fn place(&self, wanted: &mut NewWorktree) {
         wanted.prefix = self.prefix();
         wanted.update_base = self.update_local_base;
+        wanted.flat = !self.nest;
         let directory = self.directory.trim();
         wanted.directory = (!directory.is_empty()).then(|| crate::workbench::expanded(directory));
     }
@@ -329,6 +335,8 @@ pub struct AppearanceConfig {
     pub app_icon_file: String,
     /// A small animal that floats over the window and shows what the agents do.
     pub pet: bool,
+    /// Show pinned worktrees in the other groups of the list as well as among the pinned.
+    pub keep_pinned_in_lists: bool,
 }
 
 impl Default for AppearanceConfig {
@@ -353,6 +361,7 @@ impl Default for AppearanceConfig {
             app_icon: AppIcon::default(),
             app_icon_file: String::new(),
             pet: false,
+            keep_pinned_in_lists: false,
         }
     }
 }
@@ -815,6 +824,8 @@ pub struct ChatConfig {
     pub contrast: u16,
     /// The font, the text size and the colors of the terminal in place of those of the chat.
     pub match_terminal: bool,
+    /// List changed files and line counts below each reply.
+    pub file_changes: bool,
     /// Mark where new messages start when the reader returns.
     pub mark_new_messages: bool,
     /// A number like `#123` in a message is a link to that issue or pull request of the project on GitHub.
@@ -863,6 +874,7 @@ impl Default for ChatConfig {
             line_height: 1.5,
             contrast: 100,
             match_terminal: false,
+            file_changes: true,
             mark_new_messages: true,
             link_issue_numbers: true,
             link_previews: true,
@@ -1120,6 +1132,62 @@ pub struct NetworkConfig {
     pub proxy: Option<String>,
     /// Hosts that are reached without it.
     pub no_proxy: Vec<String>,
+}
+
+/// Why a text is no address of a proxy, in the words of Orca.
+///
+/// Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917b: `src/shared/network/network-proxy.ts`.
+/// Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
+///
+/// # Errors
+///
+/// What is wrong with `typed`; what is written for it otherwise, which is nothing for a blank one.
+pub fn proxy_url(typed: &str) -> Result<String, &'static str> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Ok(String::new());
+    }
+    if typed.len() > 2048 {
+        return Err("Proxy URL is too long.");
+    }
+    let invalid = "Enter a valid proxy URL.";
+    let (scheme, rest) = typed.split_once(':').ok_or(invalid)?;
+    let scheme = scheme.to_ascii_lowercase();
+    if !scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        || !scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
+    {
+        return Err(invalid);
+    }
+    if !["http", "https", "socks", "socks4", "socks5"].contains(&scheme.as_str()) {
+        return Err("Use an http, https, socks, socks4, or socks5 proxy URL.");
+    }
+    let rest = rest.trim_start_matches('/');
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let (name, port) = match host.rsplit_once(':') {
+        Some((name, port)) if !port.ends_with(']') => (name, Some(port)),
+        _ => (host, None),
+    };
+    if name.is_empty() {
+        return Err("Proxy URL must include a host.");
+    }
+    if name.contains(char::is_whitespace) || port.is_some_and(|port| port.parse::<u16>().is_err()) {
+        return Err(invalid);
+    }
+    Ok(format!("{scheme}://{authority}"))
+}
+
+/// The hosts of a text that separates them with commas, semicolons or new lines.
+#[must_use]
+pub fn proxy_bypass(typed: &str) -> Vec<String> {
+    typed
+        .split([',', ';', '\n'])
+        .map(str::trim)
+        .filter(|host| !host.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 impl NetworkConfig {
@@ -2568,6 +2636,27 @@ mod tests {
         std::fs::write(&managed, "[font]\nsize = 0").expect("write");
         assert!(load().is_err());
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_proxy_url_is_taken_as_orca_takes_it() {
+        assert_eq!(
+            proxy_url(" http://u:p@host:8/path "),
+            Ok("http://u:p@host:8".to_owned())
+        );
+        assert_eq!(proxy_url("socks5://[::1]"), Ok("socks5://[::1]".to_owned()));
+        assert_eq!(proxy_url(""), Ok(String::new()));
+        assert_eq!(proxy_url("host"), Err("Enter a valid proxy URL."));
+        assert_eq!(
+            proxy_url("http://:8"),
+            Err("Proxy URL must include a host.")
+        );
+        assert_eq!(proxy_url("http://h:x"), Err("Enter a valid proxy URL."));
+        assert_eq!(
+            proxy_url("ftp://h"),
+            Err("Use an http, https, socks, socks4, or socks5 proxy URL.")
+        );
+        assert_eq!(proxy_bypass("a, b;\nc,,"), ["a", "b", "c"]);
     }
 
     #[test]

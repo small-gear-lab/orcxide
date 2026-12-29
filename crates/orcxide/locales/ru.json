@@ -6610,5 +6610,21 @@
   "Loading visualization": "Загрузка визуализации",
   "Open in new tab": "Открыть в новой вкладке",
   "Machine name": "Имя компьютера",
-  "Choose the name other devices and hosts list this computer under.": "Выберите имя, под которым другие устройства и серверы видят этот компьютер."
+  "Choose the name other devices and hosts list this computer under.": "Выберите имя, под которым другие устройства и серверы видят этот компьютер.",
+  "Folder per project": "Папка для каждого проекта",
+  "Create workspaces inside a repo-named subfolder.": "Создавать рабочие пространства в подпапке с именем репозитория.",
+  "HTTP proxy": "HTTP-прокси",
+  "Leave blank to use system settings and inherited proxy variables.": "Оставьте пустым для использования системных настроек и унаследованных переменных прокси.",
+  "Proxy bypass rules": "Правила обхода прокси",
+  "Optional. Separate hosts with commas, semicolons, or new lines.": "Необязательно. Разделяйте серверы запятыми, точками с запятой или переносами строк.",
+  "Keep pinned worktrees in their lists": "Оставлять закреплённые рабочие деревья в их списках",
+  "Show pinned worktrees in All, Project, Status and PR as well as Pinned.": "Показывать закреплённые рабочие деревья не только в разделе «Закреплённые», но и в разделах «Все», «Проект», «Статус» и «PR».",
+  "File changes per turn": "Изменения файлов за ход",
+  "List changed files and line counts below each reply.": "Показывать изменённые файлы и количество строк под каждым ответом.",
+  "Reset chat appearance": "Сбросить оформление чата",
+  "Restore the defaults above.": "Восстановить значения по умолчанию для настроек выше.",
+  "Proxy URL is too long.": "Слишком длинный URL прокси.",
+  "Enter a valid proxy URL.": "Введите корректный URL прокси.",
+  "Use an http, https, socks, socks4, or socks5 proxy URL.": "Используйте URL прокси с протоколом http, https, socks, socks4 или socks5.",
+  "Proxy URL must include a host.": "URL прокси должен содержать адрес сервера."
 }

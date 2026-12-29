@@ -223,6 +223,8 @@ pub struct NewWorktree {
     /// The workspace directory of the user; the one of orcxide when absent.
     #[serde(default)]
     pub directory: Option<PathBuf>,
+    /// Make it in the shared directory itself, not in one of it that is named after the repository.
+    pub flat: bool,
     /// Of a project with several repositories: those that are to be in the workspace, all when absent.
     #[serde(default)]
     pub members: Option<Vec<PathBuf>>,
