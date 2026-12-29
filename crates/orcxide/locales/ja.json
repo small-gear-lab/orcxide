@@ -6567,5 +6567,6 @@
   "Reuse SSH connection for faster setup": "より速いセットアップのため SSH 接続を再利用",
   "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "利用可能な場合は OpenSSH の多重化を使用します。独自の SSH 制限があるホストではオフにしてください。",
   "Reconnect on launch": "起動時に再接続",
-  "When off, orcxide leaves this host disconnected at launch until you connect it.": "オフの場合、orcxide は起動時にこのホストへ接続せず、手動で接続するまで切断したままにします。"
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "オフの場合、orcxide は起動時にこのホストへ接続せず、手動で接続するまで切断したままにします。",
+  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub への画像アップロードがタイムアウトしたか中断されました。画像をもう一度貼り付けて再試行してください。"
 }

@@ -5,6 +5,7 @@
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use serde_json::Value;
 
@@ -128,7 +129,13 @@ pub fn upload(
         owner,
         name: repo,
     } = repository;
+    // Over two minutes it is given up, as in Orca.
+    let gh = gh.within(Duration::from_secs(120));
     let failed = |said: String| {
+        if gh.is_late() {
+            return tr("The GitHub image upload timed out or was interrupted. Paste the image again to retry.")
+                .to_owned();
+        }
         if ["401", "403", "404"].iter().any(|code| said.contains(code)) {
             tr("GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.")
         } else {

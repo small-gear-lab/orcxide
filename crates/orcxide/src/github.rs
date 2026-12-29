@@ -30,6 +30,7 @@ pub mod write;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,6 +43,8 @@ pub struct Gh {
     pub directory: PathBuf,
     /// `owner/repo` asked about in place of the one of the directory.
     pub repository: Option<String>,
+    /// When a program that still runs is killed; never without one.
+    deadline: Option<Instant>,
 }
 
 impl Gh {
@@ -50,6 +53,7 @@ impl Gh {
             program: program.to_vec(),
             directory,
             repository: None,
+            deadline: None,
         }
     }
 
@@ -67,6 +71,23 @@ impl Gh {
     pub fn program() -> Vec<String> {
         let name = if cfg!(test) { "/nonexistent/gh" } else { "gh" };
         vec![name.to_owned()]
+    }
+
+    /// The same program, whose runs are all over by `limit` from now.
+    #[must_use]
+    pub fn within(&self, limit: Duration) -> Self {
+        Self {
+            program: self.program.clone(),
+            directory: self.directory.clone(),
+            repository: self.repository.clone(),
+            deadline: Instant::now().checked_add(limit),
+        }
+    }
+
+    /// Whether the time of [`Self::within`] is up.
+    #[must_use]
+    pub fn is_late(&self) -> bool {
+        self.deadline.is_some_and(|at| Instant::now() >= at)
     }
 
     /// What it answered. `input` is given on its standard input, for texts that are not to be taken for options.
@@ -102,6 +123,16 @@ impl Gh {
             if let (Some(mut stdin), Some(input)) = (stdin, input) {
                 // A program may end without reading all of it.
                 scope.spawn(move || stdin.write_all(input));
+            }
+            if self.deadline.is_some() {
+                while child.try_wait()?.is_none() {
+                    if self.is_late() {
+                        child.kill()?;
+                        break;
+                    }
+                    // What it says is small, and waits in the pipes meanwhile.
+                    std::thread::sleep(Duration::from_millis(50));
+                }
             }
             child.wait_with_output()
         })

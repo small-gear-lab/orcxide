@@ -6568,5 +6568,6 @@
   "Reuse SSH connection for faster setup": "重複使用 SSH 連線以加快設定",
   "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "可用時使用 OpenSSH 連線多工。對於有自訂 SSH 限制的主機，請關閉此項。",
   "Reconnect on launch": "啟動時重新連線",
-  "When off, orcxide leaves this host disconnected at launch until you connect it.": "關閉後，orcxide 啟動時不連線此主機，直到你手動連線。"
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "關閉後，orcxide 啟動時不連線此主機，直到你手動連線。",
+  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "GitHub 圖片上傳逾時或被中斷。請重新貼上圖片重試。"
 }

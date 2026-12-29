@@ -6674,5 +6674,6 @@
   "Reuse SSH connection for faster setup": "Reutilizar conexão SSH para configuração mais rápida",
   "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "Usa multiplexação do OpenSSH quando disponível. Desative para hosts com restrições SSH personalizadas.",
   "Reconnect on launch": "Reconectar ao iniciar",
-  "When off, orcxide leaves this host disconnected at launch until you connect it.": "Quando desativado, o orcxide deixa este host desconectado na inicialização até você conectá-lo."
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "Quando desativado, o orcxide deixa este host desconectado na inicialização até você conectá-lo.",
+  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "O envio da imagem ao GitHub expirou ou foi interrompido. Cole a imagem novamente para tentar de novo."
 }
