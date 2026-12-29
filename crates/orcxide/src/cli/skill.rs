@@ -128,14 +128,17 @@ mod tests {
         assert!(
             found[0]
                 .description
-                .starts_with("Use the `orcxide` command")
+                .starts_with("Operate orcxide-managed worktrees")
         );
         for line in OF_THIS_PROGRAM.lines() {
-            let Some((_, command)) = line.split_once("orcxide ") else {
+            let Some((_, command)) = line.split_once("ORCXIDE ") else {
                 continue;
             };
-            let word = command.split([' ', '`', ')']).next().unwrap_or_default();
-            if line.starts_with("orcxide ") || line.starts_with("id=$(orcxide ") {
+            let word = command
+                .split([' ', '`', ')', '|'])
+                .next()
+                .unwrap_or_default();
+            if line.starts_with("ORCXIDE ") || line.starts_with("id=$(ORCXIDE ") {
                 assert!(crate::cli::COMMANDS.contains(&word), "{line}");
             }
         }

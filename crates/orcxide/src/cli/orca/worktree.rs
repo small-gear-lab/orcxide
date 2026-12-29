@@ -364,7 +364,7 @@ pub(super) fn select(
     }
     let (form, value) = selector
         .split_once(':')
-        .filter(|(form, _)| ["id", "path", "branch", "name"].contains(form))
+        .filter(|(form, _)| ["id", "path", "branch", "name", "issue"].contains(form))
         .unwrap_or(("path", selector));
     let path = here.join(value).canonicalize().ok();
     let branch = value.strip_prefix("refs/heads/").unwrap_or(value);
@@ -372,6 +372,9 @@ pub(super) fn select(
         "id" => found.id() == value,
         "branch" => found.worktree.branch.as_deref() == Some(branch),
         "name" => found.name() == value,
+        "issue" => found
+            .linked("issue")
+            .is_some_and(|n| n.to_string() == value),
         _ => path.as_ref() == Some(&found.worktree.path),
     });
     let first = matching.next().ok_or_else(missing)?;

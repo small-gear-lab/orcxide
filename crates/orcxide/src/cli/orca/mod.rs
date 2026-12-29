@@ -932,7 +932,7 @@ fn flag_help(command: &str, flag: &str) -> String {
             "--workspace-status <id> Board status id (todo, in-progress, in-review, completed)"
         }
         "worktree" => {
-            "--worktree <selector>  Worktree selector such as id:<repo-id>::<path>, path:<path>, branch:<branch>, name:<name>, active, or current"
+            "--worktree <selector>  Worktree selector such as id:<repo-id>::<path>, path:<path>, branch:<branch>, name:<name>, issue:<number>, active, or current"
         }
         _ => {
             return computer_flag_help(flag)
