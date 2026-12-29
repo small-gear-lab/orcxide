@@ -70,6 +70,7 @@ mod saved;
 mod screen_awake;
 mod service;
 mod shell_history;
+mod shell_ready;
 mod sounds;
 mod speech;
 mod spelling;

@@ -1292,6 +1292,10 @@ A handle is `term_` and the number the daemon gave the terminal; a terminal is t
 no cursor to page with yet. `wait --for tui-idle` works for the agents that `orcxide agent start` started, which have
 hooks that say what they do.
 
+`create --command` and `split --command` type into a new shell only once it takes it, as a quick command does: what is
+typed earlier is echoed ahead of the prompt and shown a second time behind it. The command returns after that, within
+15 seconds at the latest, where Orca's returns at once and its daemon holds the text back.
+
 Missing: `switch`, `rename`, `split`, `set-pane-title` (the window is not told yet), `read --cursor`, `create --title`
 and `--focus`, `close --tab`.
 

@@ -18,6 +18,7 @@ use crate::cli::{agent, repositories, terminal::SIZE};
 use crate::config::Config;
 use crate::requests::Asked;
 use crate::saved::Saved;
+use crate::shell_ready;
 use crate::workbench::floating::start_directory;
 
 pub const SPECS: &[Spec] = &[
@@ -562,6 +563,19 @@ fn split(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, F
     })
 }
 
+/// Type `command` into a new shell, with its Enter, once the shell takes it.
+fn enter(session: &Session, command: &str) {
+    let mut waiting = shell_ready::Waiting::default();
+    loop {
+        thread::sleep(shell_ready::LOOK);
+        if waiting.look(session.takes_paste(), session.retained_text()) {
+            break;
+        }
+    }
+    session.paste(command);
+    session.input(&b"\r"[..]);
+}
+
 /// A new shell of the daemon, with a command typed into it.
 fn spawn(client: &Client, directory: PathBuf, command: Option<&str>) -> Result<u64, Failure> {
     let mut options = SpawnOptions {
@@ -574,8 +588,7 @@ fn spawn(client: &Client, directory: PathBuf, command: Option<&str>) -> Result<u
         .spawn(options, None, SIZE)
         .map_err(Failure::runtime)?;
     if let Some(command) = command {
-        session.paste(command);
-        session.input(&b"\r"[..]);
+        enter(&session, command);
     }
     client.sessions().map_err(Failure::runtime)?;
     Ok(id)
@@ -708,6 +721,7 @@ mod tests {
         assert_ne!(lines(&client, id, true).expect("lines")[0], "1");
         assert_eq!(number(&handle(id)), Some(id));
 
+        a_command_waits_for_the_prompt(&client, &path);
         the_window_is_asked(&client, &path, id);
         let closing = [found];
         let call = super::super::test_call("terminal close", &path, &[]);
@@ -728,6 +742,34 @@ mod tests {
         orcxide_protocol::write_frame(&mut stream, &stop).expect("stop");
         daemon.join().expect("thread").expect("serve");
         let _ = std::fs::remove_dir_all(&path);
+    }
+
+    /// A command that is typed before the shell reads it is echoed ahead of the prompt, and a line editor shows it
+    /// again behind it. The stand-in for the shell is a script, which reads no settings and keeps no history.
+    fn a_command_waits_for_the_prompt(client: &Client, path: &Path) {
+        let script = "sleep 0.3; printf 'ready$ '; read -r line; echo \"ran: $line\"; read -r line";
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), vec!["-c".to_owned(), script.to_owned()])),
+            working_directory: Some(path.to_owned()),
+        };
+        let ((session, _events), id) = client.spawn(options, None, SIZE).expect("spawn");
+        enter(&session, "once");
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let text = loop {
+            let text = session.retained_text();
+            if text.contains("ran: once") {
+                break text;
+            }
+            assert!(Instant::now() < deadline, "not run: {text:?}");
+            thread::sleep(Duration::from_millis(20));
+        };
+        assert!(text.starts_with("ready$ once\n"), "{text:?}");
+        session.input(&b"\r"[..]);
+        while client.sessions().expect("list").contains(&id) {
+            assert!(Instant::now() < deadline, "not ended");
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     fn the_window_is_asked(client: &Client, path: &Path, id: u64) {

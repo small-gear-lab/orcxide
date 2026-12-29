@@ -14,7 +14,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -36,6 +35,7 @@ use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::reader::Reader;
+use crate::shell_ready;
 use crate::terminal_view::{Extra, TerminalView};
 
 /// The key of the list in the file.
@@ -96,16 +96,7 @@ pub(super) struct Form {
     _events: [Subscription; 2],
 }
 
-/// How long a new shell is waited for, as long as Orca waits.
-const SHELL_WAIT: Duration = Duration::from_secs(15);
-/// How often it is looked at.
-const SHELL_LOOK: Duration = Duration::from_millis(50);
-/// For how many looks a screen that says something stays as it is, of a shell that does not say it is ready.
-const SHELL_SETTLED: u32 = 20;
-
-/// Enter `text` into the shell of a new terminal once it takes it: when its line editor asks for marked pastes, or
-/// else when what it drew stays. Text that is sent earlier is echoed ahead of the prompt, and can be taken by what the
-/// start of the shell asks.
+/// Enter `text` into the shell of a new terminal once it takes it.
 fn enter_when_shell_ready(
     view: WeakEntity<TerminalView>,
     text: String,
@@ -114,23 +105,16 @@ fn enter_when_shell_ready(
     cx: &Context<Workbench>,
 ) {
     cx.spawn_in(window, async move |_, cx| {
-        let (mut screen, mut still, mut waited) = (String::new(), 0, Duration::ZERO);
+        let mut waiting = shell_ready::Waiting::default();
         loop {
-            cx.background_executor().timer(SHELL_LOOK).await;
-            waited += SHELL_LOOK;
+            cx.background_executor().timer(shell_ready::LOOK).await;
             // The terminal was closed.
             let Ok((ready, now)) =
                 view.read_with(cx, |view, _| (view.takes_paste(), view.retained_text()))
             else {
                 return;
             };
-            still = if !now.trim().is_empty() && now == screen {
-                still + 1
-            } else {
-                0
-            };
-            screen = now;
-            if ready || still >= SHELL_SETTLED || waited >= SHELL_WAIT {
+            if waiting.look(ready, now) {
                 break;
             }
         }
