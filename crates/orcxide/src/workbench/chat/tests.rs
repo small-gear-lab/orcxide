@@ -2253,39 +2253,32 @@ fn a_page_that_a_reply_names_is_drawn_in_its_place(cx: &mut TestAppContext) {
     let root = place.root.join("visuals");
     std::fs::create_dir_all(root.join("files")).expect("created");
     std::fs::write(root.join("files/sizes-1.html"), "<p>sizes</p>").expect("written");
-    let picture = place.root.join("picture.png");
-    image::RgbaImage::from_pixel(1440, 240, image::Rgba([0, 0, 0, 255]))
-        .save(&picture)
-        .expect("saved");
-    // Stands for the Chromium: it writes the picture it is asked for.
+    // Stands for the Chromium, which does not start here.
     let browser = place.root.join("browser");
-    let script = format!(
-        "#!/bin/sh\nfor word; do case $word in --screenshot=*) cp {} \"${{word#*=}}\";; esac; done\n",
-        picture.display()
-    );
-    crate::stand_in::write(&browser, &script);
+    crate::stand_in::write(&browser, "#!/bin/sh\nexit 1\n");
     view.update(cx, |workbench, cx| {
         workbench.set_chat_visuals_directory(root.clone(), cx);
         cx.global_mut::<super::super::chat::visuals::Visuals>()
             .browser = Some(browser.clone());
         cx.notify();
     });
-    super::until(cx, "drawn", |cx| {
+    super::until(cx, "shown", |cx| {
         cx.refresh().expect("drawn");
-        cx.debug_bounds("visual-16").is_some()
+        !cx.update(|_, cx| {
+            cx.global::<super::super::chat::visuals::Visuals>()
+                .pages
+                .borrow()
+                .is_empty()
+        })
     });
-    let drawn = std::fs::read_dir(root.join("drawn"))
-        .expect("read")
-        .flatten()
-        .find(|entry| entry.path().extension().is_some_and(|e| e == "png"))
-        .expect("a picture");
-    let (width, height) = image::image_dimensions(drawn.path()).expect("sized");
-    #[allow(clippy::cast_precision_loss)]
-    let expected = height as f32 / width as f32;
-    // It takes the room of its shape, not the height of its pixels.
-    let shown = cx.debug_bounds("visual-16").expect("shown").size;
-    let taken = shown.height / shown.width;
-    assert!((taken - expected).abs() < 0.01, "{shown:?} for {expected}");
+    let page = cx.update(|_, cx| {
+        let visuals = cx.global::<super::super::chat::visuals::Visuals>();
+        visuals.pages.borrow()[0].1.clone()
+    });
+    super::until(cx, "told", |cx| {
+        cx.refresh().expect("drawn");
+        page.update(cx, |page, _| page.unavailable())
+    });
 }
 
 #[gpui_kit::test]

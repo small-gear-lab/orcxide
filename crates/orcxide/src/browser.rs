@@ -41,6 +41,7 @@ pub mod socks;
 pub mod tabs;
 pub mod view;
 pub mod viewport;
+pub mod visual;
 pub mod zoom;
 
 /// How long the browser is waited for, to start or to load a page.
@@ -743,14 +744,19 @@ pub fn start(
     if !window {
         command.args(without_window(&program));
     }
+    owned(command, &program, &said, "about:blank")
+}
+
+/// Run `command`, which starts the browser `program`, and wait until it says where it listens in the file `said`.
+fn owned(mut command: Command, program: &Path, said: &Path, page: &str) -> Result<(), String> {
     let mut child = owner::quiet(&mut command)
         // What kept the guard from starting the browser.
         .stderr(Stdio::piped())
-        .arg("about:blank")
+        .arg(page)
         .spawn()
         .map_err(|error| format!("{}: {error}", program.display()))?;
     let deadline = Instant::now() + PATIENCE;
-    while !fs::read_to_string(&said).is_ok_and(|text| text.trim().contains('\n')) {
+    while !fs::read_to_string(said).is_ok_and(|text| text.trim().contains('\n')) {
         let failed = child
             .try_wait()
             .is_ok_and(|ended| ended.is_some_and(|how| !how.success()));
@@ -770,6 +776,38 @@ pub fn start(
     // A window goes on after the browser has ended, and reads how it did so that nothing of it is left.
     std::thread::spawn(move || child.wait());
     Ok(())
+}
+
+/// Start a browser of orcxide's own at `profile`, without a window whatever the settings say, with `arguments`. It
+/// ends with this program.
+pub fn start_private(
+    profile: &Path,
+    program: Option<&str>,
+    arguments: &[String],
+) -> Result<(), String> {
+    fs::create_dir_all(profile).map_err(|error| error.to_string())?;
+    let said = profile.join("DevToolsActivePort");
+    let _ = fs::remove_file(&said);
+    let program =
+        installed(program).ok_or_else(|| tr("no Chromium is installed: set browser.program"))?;
+    owner::held_by_this_process(profile)?;
+    // A test has no guard to run: this program is the test.
+    let mut command = if cfg!(test) {
+        Command::new(&program)
+    } else {
+        let mut command = Command::new("/proc/self/exe");
+        command.arg(owner::COMMAND).arg(profile).arg(&program);
+        command
+    };
+    command
+        .arg(format!("--user-data-dir={}", profile.display()))
+        .args([
+            "--remote-debugging-port=0",
+            "--no-first-run",
+            "--headless=new",
+        ])
+        .args(arguments);
+    owned(command, &program, &said, "about:blank")
 }
 
 /// The data of this instance, and where the browser `program` may keep profiles for it: they differ for a snap.

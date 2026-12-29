@@ -6339,5 +6339,11 @@
   "Couldn’t be checked": "Denetlenemedi",
   "This Google setup card changed. Use the latest card in Home.": "Bu Google kurulum kartı değişti. Home’daki en son kartı kullanın.",
   "This file is too large to be your team's Google app file.": "Bu dosya, ekibinizin Google uygulama dosyası olmak için fazla büyük.",
-  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide, İndirilenler klasörünüzü izleyemiyor. Bunun yerine dosyayı ekleyin."
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide, İndirilenler klasörünüzü izleyemiyor. Bunun yerine dosyayı ekleyin.",
+  "Visualization unavailable": "Görselleştirme kullanılamıyor",
+  "Image not found": "Görsel bulunamadı",
+  "Not an image file": "Görsel dosyası değil",
+  "Image too large": "Görsel çok büyük",
+  "Loading visualization": "Görselleştirme yükleniyor",
+  "Open in new tab": "Yeni sekmede aç"
 }

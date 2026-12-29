@@ -115,7 +115,7 @@ pub(super) fn bind_keys(cx: &mut App) {
 }
 
 /// The key as the page is told it. None for what the page is not given.
-fn page_key(stroke: &Keystroke) -> Option<Key> {
+pub(in crate::workbench) fn page_key(stroke: &Keystroke) -> Option<Key> {
     let held = stroke.modifiers;
     // Super belongs to the desktop.
     if held.platform {

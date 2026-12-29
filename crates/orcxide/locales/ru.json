@@ -6602,5 +6602,11 @@
   "Couldn’t be checked": "Не удалось проверить",
   "This Google setup card changed. Use the latest card in Home.": "Эта карточка настройки Google изменилась. Используйте последнюю карточку в Home.",
   "This file is too large to be your team's Google app file.": "Этот файл слишком велик, чтобы быть файлом приложения Google вашей команды.",
-  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide не может отслеживать папку «Загрузки». Добавьте файл вручную."
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide не может отслеживать папку «Загрузки». Добавьте файл вручную.",
+  "Visualization unavailable": "Визуализация недоступна",
+  "Image not found": "Изображение не найдено",
+  "Not an image file": "Это не файл изображения",
+  "Image too large": "Изображение слишком большое",
+  "Loading visualization": "Загрузка визуализации",
+  "Open in new tab": "Открыть в новой вкладке"
 }

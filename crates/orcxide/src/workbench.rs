@@ -1827,6 +1827,11 @@ impl Workbench {
             }))
             .on_action(cx.listener(|this, _: &NextTab, window, cx| this.step_tab(1, window, cx)))
             .on_action(
+                cx.listener(|this, page: &chat::visuals::OpenVisual, window, cx| {
+                    this.open_file_in_browser(&page.0, window, cx);
+                }),
+            )
+            .on_action(
                 cx.listener(|this, _: &PreviousTab, window, cx| this.step_tab(-1, window, cx)),
             )
     }

@@ -12,7 +12,7 @@ user-invocable: false
 
 # Inline visuals in an orcxide chat
 
-orcxide can show an HTML page inside your reply, as a picture that the user can open in a browser. Use one whenever a visual would make the answer
+orcxide can show an HTML page inside your reply. Use one whenever a visual would make the answer
 clearer.
 
 ## Writing the page
@@ -26,21 +26,27 @@ clearer.
 - Inline your styles, scripts and data. Libraries and fonts may load only from cdn.jsdelivr.net,
   unpkg.com, cdnjs.cloudflare.com, esm.sh, fonts.googleapis.com and fonts.gstatic.com. The page
   can't make network requests.
-- For screenshots and other images, name the file by path and orcxide reads it when it draws
+- For screenshots and other images, name the file by path and orcxide fills in the bytes when it shows
   the page: `<img src="shot.png">`, `background: url('shots/bg.jpg')`. Relative paths resolve in the
-  `ORCXIDE_CHAT_SCRATCH_DIR` folder; absolute paths and `file://` URLs work too. A page that names a
-  local image runs no scripts and loads nothing from a CDN.
+  `ORCXIDE_CHAT_SCRATCH_DIR` folder; absolute paths and `file://` URLs work too. In a
+  `<script>`, only `file://` URLs are filled in (`'file:///abs/path/shot.png'`). Never base64-encode
+  an image yourself. PNG, JPEG, GIF, WebP, AVIF, BMP and SVG, up to 8 MB each, 16 MB and 32 images
+  per page on top of the 512 KB page limit. Pages that reference local images cannot load external
+  CDN libraries, fonts, or custom scripts (use HTML and CSS for collages, tables, layouts, and
+  `<details>` toggles; pages that need CDN libraries like Mermaid or Chart.js must not reference
+  local images). Images are read each time the page is shown; a missing image shows as a placeholder.
 - `<audio>` and `<video>` elements can't load media here, even from `data:` URLs. To share a
   recording, save it as its own file in the `ORCXIDE_CHAT_SCRATCH_DIR` folder (in the workspace only
   if the user wants it in the project) and give its path in your reply instead.
-- Don't size anything to the viewport height (`100vh`); orcxide fits the picture to your content, up to 4000px.
+- Don't size anything to the viewport height (`100vh`); orcxide fits the frame to your content.
 - The page is as wide as your reply, and its left edge lines up with your text. Don't add side
   padding, a max-width or centering to `html`, `body` or the outermost element, and don't wrap the
   page in an outer card or border.
 - If a box needs its own background (a mock of a screen, a panel that must stand apart), give it at
   least 16px of padding and `var(--radius)` corners.
 - Use orcxide's theme variables for surfaces, text, and controls; pair hover `--accent` with
-  `--accent-foreground`. Scope fixed-palette CSS to its mockup. The picture is redrawn when the theme changes. Charts use `--chart-1` to `--chart-5`.
+  `--accent-foreground`. Scope fixed-palette CSS to its mockup. orcxide updates tokens and
+  `color-scheme` live. Charts use `--chart-1` to `--chart-5`.
 - Make the saved HTML readable in an ordinary browser too: use paired fallback values such as
   `background:var(--background,#fff);color:var(--foreground,#171717)` for every theme-token use.
   Scripts reading chart colors need a fallback too: `getComputedStyle(document.documentElement)

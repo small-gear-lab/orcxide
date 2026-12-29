@@ -59,7 +59,7 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    pub(super) fn open_file_in_browser(
+    pub(in crate::workbench) fn open_file_in_browser(
         &mut self,
         path: &str,
         window: &mut Window,

@@ -177,7 +177,9 @@ pub use bots::{
 };
 pub use branch_prefix::{BranchPrefix, branch_prefix_is_invalid, normalize_branch_prefix};
 pub use chat_visuals::{
-    VISUAL_BYTES, Visual, cut_below, split_visuals, visual_document, visual_host_rules,
+    Height, HeightGovernor, LEAST_HEIGHT, Labels as VisualLabels, Shown as ShownVisual, TALLEST,
+    VISUAL_BYTES, Visual, VisualDocument, VisualSaid, read_visual_message, split_visuals,
+    visual_browser_arguments, visual_document, visual_theme_script,
 };
 pub use compare_base::{base_choices, choose_base, chosen_base};
 pub use composer::{

@@ -6311,5 +6311,11 @@
   "Couldn’t be checked": "確認できませんでした",
   "This Google setup card changed. Use the latest card in Home.": "この Google セットアップのカードは変わりました。Home にある最新のカードを使ってください。",
   "This file is too large to be your team's Google app file.": "このファイルはチームの Google アプリファイルとしては大きすぎます。",
-  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide はダウンロードフォルダーを監視できません。代わりにファイルを追加してください。"
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide はダウンロードフォルダーを監視できません。代わりにファイルを追加してください。",
+  "Visualization unavailable": "ビジュアライゼーションを利用できません",
+  "Image not found": "画像が見つかりません",
+  "Not an image file": "画像ファイルではありません",
+  "Image too large": "画像が大きすぎます",
+  "Loading visualization": "ビジュアライゼーションを読み込み中",
+  "Open in new tab": "新しいタブで開く"
 }

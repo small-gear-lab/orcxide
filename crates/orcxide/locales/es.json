@@ -6422,5 +6422,11 @@
   "Couldn’t be checked": "No se pudo comprobar",
   "This Google setup card changed. Use the latest card in Home.": "Esta tarjeta de configuración de Google cambió. Usa la tarjeta más reciente en Home.",
   "This file is too large to be your team's Google app file.": "Este archivo es demasiado grande para ser el archivo de aplicación de Google de tu equipo.",
-  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide no puede supervisar tu carpeta de Descargas. Agrega el archivo manualmente."
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide no puede supervisar tu carpeta de Descargas. Agrega el archivo manualmente.",
+  "Visualization unavailable": "Visualización no disponible",
+  "Image not found": "Imagen no encontrada",
+  "Not an image file": "No es un archivo de imagen",
+  "Image too large": "Imagen demasiado grande",
+  "Loading visualization": "Cargando visualización",
+  "Open in new tab": "Abrir en una pestaña nueva"
 }

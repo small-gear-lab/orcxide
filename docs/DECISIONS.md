@@ -4478,11 +4478,15 @@ the protocol, so both act on that program.
 - "Inline visuals" (`chat.inline_visuals`, on): Claude Code that orcxide starts is given a plugin with Orca's skill,
   ported, and `ORCXIDE_CHAT_SCRATCH_DIR`. A line `::orcxide-visual{file="…" title="…"}` in a reply is replaced by the
   page, with Orca's rules for the line, the size and what the page may load.
-- Differences: orcxide has no web view inside its window, so the page is a picture, drawn by a headless Chromium (the
-  one of the browser; names other than those of the allowed CDNs are not found). A press opens the page in the
-  browser of the system. Nothing in the picture can be used, and it is drawn again only when the theme changes. It
-  is drawn 720 wide. One folder, in the data directory, serves all chats and is not emptied. Only Claude Code on this
-  computer learns of it, not Codex, chats over ACP or agents on hosts, and there is no sharing of a page.
+- The page is interactive, as in Orca: a frame without an origin, under Orca's content policy, that is clicked, typed
+  into and scrolled. Pictures of this computer are filled into it, and then nothing comes from a CDN.
+- Differences: orcxide has no web view inside its window, so the page runs in a headless Chromium of its own (not that
+  of the browser tabs, without their data) and its frames are drawn in the chat. No name but those of the allowed CDNs
+  is found, and everything else goes to a proxy that is not there, this computer included. The left button, the
+  wheel and keys reach the page; the shape of the pointer, a right press, a drop and the text that an input method
+  is still composing do not. The scale of the screen is the one the browser was started with. One folder, in the data
+  directory, serves all chats and is not emptied. Only Claude Code on this computer learns of it, not Codex, chats over
+  ACP or agents on hosts, and there is no sharing of a page.
 
 ## Automations: a worktree for each run, and how a run is started (#659)
 

@@ -6312,5 +6312,11 @@
   "Couldn’t be checked": "無法檢查",
   "This Google setup card changed. Use the latest card in Home.": "這張 Google 設定卡片已變更。請使用 Home 中的最新卡片。",
   "This file is too large to be your team's Google app file.": "此檔案過大，無法作為你團隊的 Google 應用程式檔案。",
-  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide 無法監看你的下載資料夾。請改為手動新增檔案。"
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide 無法監看你的下載資料夾。請改為手動新增檔案。",
+  "Visualization unavailable": "視覺化不可用",
+  "Image not found": "找不到圖片",
+  "Not an image file": "不是圖片檔案",
+  "Image too large": "圖片太大",
+  "Loading visualization": "正在載入視覺化",
+  "Open in new tab": "在新分頁中開啟"
 }
