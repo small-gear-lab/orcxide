@@ -1731,9 +1731,10 @@ fn follow_idle(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Let time pass until the terminal of the pane shows `expected` somewhere.
+/// Let time pass until the terminal of the pane shows `expected` somewhere. The clock of the test keeps to the real
+/// one: what the program gives up after a time on that clock would else be given up while a busy machine is still at it.
 fn comes(view: &Entity<Workbench>, expected: &str, cx: &VisualTestContext) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         cx.executor().run_until_parked();
         let shown = cx.read_entity(view, |workbench, cx| {
@@ -1745,7 +1746,7 @@ fn comes(view: &Entity<Workbench>, expected: &str, cx: &VisualTestContext) {
         }
         assert!(Instant::now() < deadline, "no {expected:?} in {shown:?}");
         std::thread::sleep(Duration::from_millis(10));
-        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.executor().advance_clock(Duration::from_millis(10));
     }
 }
 
