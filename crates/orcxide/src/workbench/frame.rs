@@ -589,7 +589,7 @@ impl Workbench {
                         this.pane_to_new_tab(dragged.pane, id, usize::MAX, window, cx);
                     })),
             )
-            .children(self.split_shown().then(|| Self::group_menu(id, cx)))
+            .children(self.group_menu(id, cx))
             .children(self.has_side_button(id).then(|| {
                 button("toggle-side", IconName::PanelRight).on_click(cx.listener(
                     |this, _, window, cx| {

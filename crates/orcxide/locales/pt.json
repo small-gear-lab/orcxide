@@ -3108,7 +3108,6 @@
   "Terminals": "Terminais",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "Adiciona uma entrada do painel de agentes à barra lateral esquerda. Acompanhe os agentes que precisam de você, estão trabalhando ou terminaram, e opcionalmente os ociosos.",
   "Experimental": "Experimental",
-  "Terminals of SSH hosts stay in the main window": "Os terminais de hosts SSH ficam na janela principal",
   "Save the files of the workspace before moving it": "Salve os arquivos do espaço de trabalho antes de movê-lo",
   "Main Window": "Janela principal",
   "Show Window": "Mostrar janela",
@@ -6293,5 +6292,7 @@
   "MiniMax API key was not saved.": "A chave de API do MiniMax não foi salva.",
   "MiniMax cookie was not saved.": "O cookie do MiniMax não foi salvo.",
   "OpenCode Go credential update failed.": "Falha ao atualizar a credencial do OpenCode Go.",
-  "GLM Coding Plan credential update failed.": "Falha ao atualizar a credencial do GLM Coding Plan."
+  "GLM Coding Plan credential update failed.": "Falha ao atualizar a credencial do GLM Coding Plan.",
+  "Move Group to New Window": "Mover Grupo para Nova Janela",
+  "Move Group to Window": "Mover Grupo para Janela"
 }

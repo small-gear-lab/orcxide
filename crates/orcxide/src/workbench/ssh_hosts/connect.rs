@@ -180,10 +180,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
-        let open = tabs
-            .filter(|tab| tab.host.as_ref().is_some_and(|place| place.host == host))
-            .count();
+        let mut open = self.tabs_on(host);
+        for other in self.other_windows(cx) {
+            open += other.workbench.read(cx).tabs_on(host);
+        }
         if open == 0 {
             self.disconnect_host(host, window, cx);
             return;
@@ -207,6 +207,12 @@ impl Workbench {
         let title = tr("Disconnect").to_owned();
         let asked = Confirmation::new(title, lines, vec![go], ticket, cx);
         self.ask_confirmation(asked, window, cx);
+    }
+
+    fn tabs_on(&self, host: &str) -> usize {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.filter(|tab| tab.host.as_ref().is_some_and(|place| place.host == host))
+            .count()
     }
 
     fn disconnect_host(&mut self, host: &str, window: &Window, cx: &Context<Self>) {

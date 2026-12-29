@@ -1516,6 +1516,12 @@ impl Workbench {
         self.remember();
         let terminals = self.workspaces.iter().any(|w| !w.tabs.is_empty());
         if !terminals && self.files.is_empty() {
+            // The tab of the diffs, the graph or the browser keeps the window.
+            if self.is_secondary() && !self.is_empty_window() {
+                self.bring_focused_forward();
+                self.ready_views(window, cx);
+                return;
+            }
             if self.is_secondary() {
                 self.leave(window, cx);
                 return;

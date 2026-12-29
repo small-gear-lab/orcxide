@@ -3147,7 +3147,6 @@
   "Terminals": "ターミナル",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "左のサイドバーにエージェントダッシュボードの項目を追加します。対応が必要、作業中、完了のエージェントを監視でき、待機中も任意で表示できます。",
   "Experimental": "試験的機能",
-  "Terminals of SSH hosts stay in the main window": "SSH ホストのターミナルはメインウィンドウに残ります",
   "Save the files of the workspace before moving it": "移動する前にワークスペースのファイルを保存してください",
   "Main Window": "メインウィンドウ",
   "Show Window": "ウィンドウを表示",
@@ -6186,5 +6185,7 @@
   "MiniMax API key was not saved.": "MiniMax API キーが保存されませんでした。",
   "MiniMax cookie was not saved.": "MiniMax Cookie は保存されませんでした。",
   "OpenCode Go credential update failed.": "OpenCode Go の認証情報を更新できませんでした。",
-  "GLM Coding Plan credential update failed.": "GLM コーディングプランの認証情報の更新に失敗しました。"
+  "GLM Coding Plan credential update failed.": "GLM コーディングプランの認証情報の更新に失敗しました。",
+  "Move Group to New Window": "グループを新規ウィンドウへ移動",
+  "Move Group to Window": "グループをウィンドウへ移動"
 }

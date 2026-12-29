@@ -10,7 +10,7 @@ use super::super::Workbench;
 use super::super::confirm::Line;
 use super::super::windows::{Destination, Moved};
 use super::{connected, serve, stop, workbench};
-use crate::groups::Item;
+use crate::groups::{Item, Side};
 
 /// The workbench of the window beside the main one, which there is one of.
 fn beside(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<Entity<Workbench>> {
@@ -420,4 +420,129 @@ fn the_tab_of_the_diffs_goes_to_another_window(cx: &mut TestAppContext) {
     );
     assert!(!has(&view, cx));
     assert!(has(&other, cx));
+}
+
+#[gpui_kit::test]
+fn a_group_goes_to_another_window_as_a_group(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let first = cx.read_entity(&view, |this, _| this.tab().expect("a tab").id);
+    let second = second_tab(&view, cx);
+    let third = second_tab(&view, cx);
+    let group = cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let beside = this.workspace().groups.focused_id();
+            this.move_to_split(Item::Terminal(second), beside, Side::Right, window, cx);
+            let own = this.workspace().groups.of(Item::Terminal(second));
+            let own = own.expect("its group");
+            this.move_item(Item::Terminal(third), own, 1, window, cx);
+            own
+        })
+    });
+    cx.run_until_parked();
+    move_to(&view, Moved::Group(None, group), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    assert_eq!((tabs(&view, cx), tabs(&other, cx)), (1, 2));
+    cx.read_entity(&view, |this, _| {
+        assert!(!this.workspace().groups.is_split());
+        assert_eq!(this.tab().map(|tab| tab.id), Some(first));
+    });
+    // The window has nothing but the group, which a new window would only take the place of.
+    let there = cx.read_entity(&other, |this, _| this.workspace().groups.focused_id());
+    cx.read_entity(&other, |this, _| {
+        assert!(this.would_only_change_windows(&Moved::Group(None, there)));
+    });
+
+    // Back beside what stayed, in the order of its strip.
+    let handle = cx.read_entity(&view, |this, cx| this.other_windows(cx)[0].window);
+    let mut over = VisualTestContext::from_window(handle, &cx.cx);
+    move_to(
+        &other,
+        Moved::Group(None, there),
+        Destination::Window(0),
+        &mut over,
+    );
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 1);
+    cx.read_entity(&view, |this, _| {
+        let strips: Vec<usize> = this
+            .workspace()
+            .groups
+            .iter()
+            .map(|g| g.items.len())
+            .collect();
+        assert_eq!(strips, [1, 2]);
+        let shown = this.workspace().groups.focused().and_then(|g| g.shown);
+        assert_eq!(shown, this.tab().map(|tab| Item::Terminal(tab.id)));
+    });
+}
+
+#[gpui_kit::test]
+fn a_terminal_of_an_ssh_host_goes_to_another_window(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = second_tab(&view, cx);
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.tab_mut().expect("a tab").host = Some(crate::saved::OnHost {
+                agent: None,
+                host: "box".to_owned(),
+                directory: None,
+                session: None,
+            });
+        });
+    });
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    cx.read_entity(&other, |this, _| {
+        let host = this.tab().and_then(|tab| tab.host.as_ref());
+        assert_eq!(host.map(|on| on.host.as_str()), Some("box"));
+    });
+    // What goes with the host is named and closed wherever it is.
+    cx.read_entity(&view, |this, cx| {
+        assert_eq!(this.terminals_anywhere_on("box", None, cx).len(), 1);
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let going = this.going_on_host("box", None, cx);
+            this.close_going(going, window, cx);
+        });
+    });
+    assert!(beside(&view, cx).is_none());
+    assert_eq!(tabs(&view, cx), 1);
+}
+
+#[gpui_kit::test]
+fn the_browser_tab_goes_to_another_window_and_is_shown_there(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            assert!(this.browser_beside(window, cx));
+        });
+    });
+    cx.run_until_parked();
+    move_to(
+        &view,
+        Moved::View(None, Item::Browser),
+        Destination::New,
+        cx,
+    );
+    let other = beside(&view, cx).expect("a second window");
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.workspace().groups.of(Item::Browser), None);
+    });
+    cx.read_entity(&other, |this, _| assert!(this.view_shown(Item::Browser)));
+    // Asked for here, it is shown where its tab is, without a second one.
+    cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_browser(window, cx)));
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        assert_eq!(this.workspace().groups.of(Item::Browser), None);
+    });
+    // Closing its tab there leaves that window with nothing.
+    let handle = cx.read_entity(&view, |this, cx| this.other_windows(cx)[0].window);
+    cx.update(|_, cx| {
+        handle
+            .update(cx, |_, window, cx| {
+                other.update(cx, |this, cx| this.close_view(Item::Browser, window, cx));
+            })
+            .expect("the window");
+    });
+    assert!(beside(&view, cx).is_none());
 }

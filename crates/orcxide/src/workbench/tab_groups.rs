@@ -158,6 +158,10 @@ impl Workbench {
         if self.front_item() == Some(item) {
             self.overlay = None;
         }
+        if self.is_secondary() && self.is_empty_window() {
+            self.leave(window, cx);
+            return;
+        }
         self.focus_active(window, cx);
     }
 
@@ -621,7 +625,7 @@ impl Workbench {
                         }),
                     )
                     .separator();
-                if let (Item::Diff | Item::Graph, Some(this)) = (item, workbench.upgrade()) {
+                if let Some(this) = workbench.upgrade() {
                     let moved = Moved::View(this.read(cx).workspace().path.clone(), item);
                     menu = Self::moved_entries(&workbench, moved, menu, window, cx).separator();
                 }
@@ -630,16 +634,38 @@ impl Workbench {
     }
 
     /// The button of the strip of a group for what is done with the group.
-    pub(super) fn group_menu(id: Id, cx: &Context<Self>) -> impl IntoElement + use<> {
+    pub(super) fn group_menu(
+        &self,
+        id: Id,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let split = self.split_shown();
+        let moved = Moved::Group(self.workspace().path.clone(), id);
+        let has_tabs = (self.workspace().groups.get(id)).is_some_and(|g| !g.items.is_empty());
+        let movable = has_tabs
+            && !self.covers()
+            && (!self.would_only_change_windows(&moved) || !self.destinations(cx).is_empty());
+        if !split && !movable {
+            return None;
+        }
         let workbench = cx.weak_entity();
-        Button::new("pane-actions")
+        let button = Button::new("pane-actions")
             .debug_selector(move || format!("pane-actions-{id}"))
             .ghost()
             .small()
             .icon(IconName::Ellipsis)
             .tooltip(tr("Pane Actions"))
-            .dropdown_menu(move |menu: PopupMenu, _, _| {
+            .dropdown_menu(move |mut menu: PopupMenu, window, cx| {
                 let workbench = workbench.clone();
+                if movable {
+                    menu = Self::moved_entries(&workbench, moved.clone(), menu, window, cx);
+                    if split {
+                        menu = menu.separator();
+                    }
+                }
+                if !split {
+                    return menu;
+                }
                 menu.item(
                     PopupMenuItem::new(tr("Close split pane"))
                         .icon(IconName::X)
@@ -649,7 +675,8 @@ impl Workbench {
                                 workbench.update(cx, |this, cx| this.close_group(id, window, cx));
                         }),
                 )
-            })
+            });
+        Some(button)
     }
 
     /// The entry of the menu of a tab that moves it into a new split.

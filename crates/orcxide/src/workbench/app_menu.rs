@@ -223,7 +223,7 @@ impl Workbench {
         let can = |moved: &Option<Moved>| {
             moved
                 .as_ref()
-                .is_some_and(|moved| held.refuses_to_move(moved, Destination::New, cx).is_none())
+                .is_some_and(|moved| held.refuses_to_move(moved, cx).is_none())
         };
         let (can_path, can_tab) = (can(&path), can(&tab));
         let number = held.number();

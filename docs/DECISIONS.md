@@ -2352,8 +2352,7 @@ closes the tabs of its group.
 - Pages such as the board, the tasks or the settings still take the place of all groups.
 - The groups, their sizes, their tabs and the one each showed are written with the layout. The new fields are
   optional, so the layout of before loads as one group.
-- Not built from Orca: pinned tabs, moving a group or a tab to another window, empty groups with their page of things
-  to start. Orca has no keys for the groups, and neither has orcxide.
+- Not built from Orca: empty groups with their page of things to start. Orca has no keys for the groups, and neither has orcxide.
 
 ## Bringing back the tabs that are not terminals (#483)
 
@@ -3519,12 +3518,19 @@ window has its own state, and a tab is in one window only. The first window is t
 - What would end terminals or lose a file (removing a workspace or a project, the rules that tidy up, deleting or
   replacing files, leftover sessions) counts what every window holds.
 
+A group goes to another window from the menu of its strip ("Move Group to New Window", "Move Group to Window"), and
+arrives as a group of its own at the right of what the workspace has there. The tabs of the diffs, of the commit graph
+and of the browser move as other tabs do, and the other window reads them anew. "Move to New Window" is not offered
+where it would only change one window for another. Terminals of SSH hosts move too: every window reaches its host
+through the connection of the main one, and renaming, disconnecting or removing a host counts and closes what every
+window has. `ssh` asks its questions in the main window.
+
 Not as in Orca yet:
 
-- Terminals of SSH hosts stay in the main window.
-- A group of tabs is not moved as one, nor is the tab of the browser. The tabs of the diffs and of the commit graph
-  move, and the other window reads them anew. A moved workspace opens in one
-  group.
+- A workspace has one browser tab, in which its pages are chosen, so the pages move together and are not split among
+  windows; Orca has a tab for each page. While one window has the tab, asking for the browser elsewhere shows it there.
+- A group that goes back is put at the right, not where it came from, and a moved workspace opens in one group.
+- `open --new-window --host` with an SSH host is refused.
 - The activity list, the count on the launcher and the mark of the tray look at all windows. The list of a window
   beside the main one is redrawn only when that window is, so it can show what another had a moment ago.
 

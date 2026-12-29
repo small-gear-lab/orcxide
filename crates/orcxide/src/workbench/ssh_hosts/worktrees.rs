@@ -209,7 +209,7 @@ impl Workbench {
                         .to_owned(),
                 ));
                 lines.extend(cleaned(found_lines(Some(&loss))));
-                let (_, terminals) = self.terminals_on(&remote.host, Some(&path), cx);
+                let terminals = self.terminals_anywhere_on(&remote.host, Some(&path), cx);
                 lines.extend(listed(
                     "Terminals and agents that will be closed: {}",
                     &terminals,
@@ -410,9 +410,8 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.close_host_view(|remote, at| remote.host == host && at == path);
-        let (panes, _) = self.terminals_on(host, Some(path), cx);
-        self.end_sessions(self.sessions_in(&panes));
-        self.close_terminals(panes, window, cx);
+        let going = self.going_on_host(host, Some(path), cx);
+        self.close_going(going, window, cx);
     }
 }
 

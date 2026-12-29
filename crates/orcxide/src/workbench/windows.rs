@@ -3,6 +3,9 @@
 //   src/renderer/src/components/sidebar/workspace-actions/context-menu/WorktreeWindowMenuItems.tsx
 //   src/renderer/src/components/tab-bar/pane-actions/TabWindowMenuItems.tsx
 //   src/renderer/src/components/window-ownership/WindowMarkerBadge.tsx
+//   src/renderer/src/components/tab-bar/pane-actions/tab-window-menu-model.ts
+//   src/renderer/src/components/tab-group/panel/TabGroupPaneActionsMenu.tsx
+//   src/main/runtime/window-ownership/browser-target-window-owner.ts
 //   src/main/runtime/window-ownership/window-ownership-close-release.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -26,8 +29,8 @@ use orcxide_protocol::SessionId;
 use orcxide_terminal::SpawnOptions;
 
 use super::file_view::FileView;
-use super::{Pane, Tab, Workbench, sidebar_menu::entry};
-use crate::groups::Item;
+use super::{Pane, Tab, Workbench, Workspace, sidebar_menu::entry};
+use crate::groups::{Item, Side};
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::requests::Claim;
@@ -99,8 +102,10 @@ pub(super) enum Moved {
     Workspaces(Vec<Option<PathBuf>>),
     /// The tab of a file, by its number.
     File(Id),
-    /// The tab of the diffs or of the commit graph of a workspace.
+    /// The tab of the diffs, of the commit graph or of the browser of a workspace.
     View(Option<PathBuf>, Item),
+    /// A group of tabs of a workspace, by its number.
+    Group(Option<PathBuf>, Id),
     All,
 }
 
@@ -119,8 +124,23 @@ struct Packed {
     asleep: Vec<Asleep>,
     /// The file that was moved on its own, which is shown where it arrives.
     shows_file: bool,
-    /// The tab of the diffs or of the graph that was moved on its own.
+    /// The tab of the diffs, the graph or the browser that was moved on its own.
     view: Option<Item>,
+    /// The tabs of the group that was moved, in the order of its strip, and the one it showed.
+    group: Option<PackedGroup>,
+}
+
+struct PackedGroup {
+    tabs: Vec<InGroup>,
+    shown: Option<usize>,
+}
+
+/// A tab of a group on its way, by what it can be found again with where it arrives.
+enum InGroup {
+    /// By the number it had.
+    Terminal(Id),
+    File(PathBuf),
+    View(Item),
 }
 
 impl Workbench {
@@ -204,8 +224,59 @@ impl Workbench {
     pub(super) fn holds(&self, path: Option<&Path>) -> bool {
         self.workspaces
             .iter()
-            .any(|w| w.path.as_deref() == path && (!w.tabs.is_empty() || !w.asleep.is_empty()))
+            .any(|w| w.path.as_deref() == path && Self::has_tabs(w))
             || self.files.iter().any(|f| f.workspace.as_deref() == path)
+    }
+
+    /// Whether the workspace has a tab that is not a file, or one that is asleep.
+    fn has_tabs(workspace: &Workspace) -> bool {
+        let mut items = workspace.groups.iter().flat_map(|group| &group.items);
+        !workspace.tabs.is_empty()
+            || !workspace.asleep.is_empty()
+            || items.any(|item| item.is_view())
+    }
+
+    /// The other window that has the browser tab of the workspace that is shown, when this one has not.
+    fn browser_window(&self, cx: &App) -> Option<Other> {
+        let path = self.workspace().path.clone();
+        let has = |of: &Self| {
+            let found = of.workspaces.iter().find(|w| w.path == path);
+            found.is_some_and(|w| w.groups.of(Item::Browser).is_some())
+        };
+        if has(self) {
+            return None;
+        }
+        self.other_windows(cx)
+            .into_iter()
+            .find(|other| has(other.workbench.read(cx)))
+    }
+
+    /// Show the browser of the workspace in the window that has its tab, with the page of `link` when one is given.
+    /// Whether there is such a window.
+    pub(super) fn browser_shown_elsewhere(
+        &self,
+        link: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(other) = self.browser_window(cx) else {
+            return false;
+        };
+        let path = self.workspace().path.clone();
+        cx.defer(move |cx| {
+            let _ = other.window.update(cx, |_, window, cx| {
+                window.activate_window();
+                other.workbench.update(cx, |this, cx| {
+                    if this.workspace().path != path {
+                        this.enter_workspace(path);
+                    }
+                    match link {
+                        Some(link) => this.open_link_in(link, true, window, cx),
+                        None => this.go_to_item(Item::Browser, window, cx),
+                    }
+                });
+            });
+        });
+        true
     }
 
     /// The other window the workspace is in, when this one has nothing of it.
@@ -378,6 +449,8 @@ impl Workbench {
             bounds: part.as_ref().map_or_default(|part| part.bounds),
             bounds_later: None,
         };
+        // The connections to the hosts are those of the main window: terminals of hosts share them.
+        let keeping = this.hosts.links.keeping.clone();
         let shell = this.shell.clone();
         let status_directory = this.status_directory.clone();
         let terminal = this.terminal.clone();
@@ -415,6 +488,7 @@ impl Workbench {
                     cx,
                     |new, window, cx| {
                         new.windows = windows;
+                        new.hosts.links.keeping = keeping;
                         Self::follow_bounds(window, cx);
                         new.shell = shell;
                         new.status_directory = status_directory;
@@ -443,13 +517,21 @@ impl Workbench {
         })
     }
 
+    /// The files that have their tabs in the group.
+    fn files_of_group(&self, path: Option<&Path>, group: Id) -> Vec<Id> {
+        let workspace = self.workspaces.iter().find(|w| w.path.as_deref() == path);
+        let group = workspace.and_then(|w| w.groups.get(group));
+        let items = group.into_iter().flat_map(|group| &group.items);
+        items
+            .filter_map(|item| match item {
+                Item::File(id) => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// Why what is asked to move stays.
-    pub(super) fn refuses_to_move(
-        &self,
-        moved: &Moved,
-        to: Destination,
-        cx: &App,
-    ) -> Option<String> {
+    pub(super) fn refuses_to_move(&self, moved: &Moved, cx: &App) -> Option<String> {
         // Wherever it goes: what is typed and not saved stays with its editor.
         let unsaved = match moved {
             Moved::Workspace(of) => self
@@ -465,6 +547,11 @@ impl Workbench {
                 .files
                 .iter()
                 .any(|file| file.id == *id && file.unsaved(cx)),
+            Moved::Group(of, group) => {
+                let files = self.files_of_group(of.as_deref(), *group);
+                let mut held = self.files.iter();
+                held.any(|file| files.contains(&file.id) && file.unsaved(cx))
+            }
             Moved::Tab(_) | Moved::View(..) => false,
         };
         if unsaved {
@@ -481,6 +568,9 @@ impl Workbench {
             Moved::Workspaces(of) => of.contains(&file.workspace),
             Moved::All => true,
             Moved::File(id) => file.id == *id,
+            Moved::Group(of, group) => self
+                .files_of_group(of.as_deref(), *group)
+                .contains(&file.id),
             Moved::Tab(_) | Moved::View(..) => false,
         };
         if self
@@ -490,29 +580,12 @@ impl Workbench {
         {
             return Some(tr("Send or remove the notes on the video before moving it").to_owned());
         }
-        if to == Destination::Window(MAIN) {
-            return None;
-        }
-        let mut tabs = self.workspaces.iter().flat_map(|w| {
-            let tabs = w.tabs.iter();
-            tabs.map(|tab| (w.path.as_deref(), tab))
-        });
-        let remote = tabs.any(|(path, tab)| {
-            let goes = match moved {
-                Moved::Tab(id) => tab.id == *id,
-                Moved::Workspace(of) => path == of.as_deref(),
-                Moved::Workspaces(of) => of.iter().any(|of| path == of.as_deref()),
-                Moved::File(_) | Moved::View(..) => false,
-                Moved::All => true,
-            };
-            goes && tab.host.is_some()
-        });
-        remote.then(|| tr("Terminals of SSH hosts stay in the main window").to_owned())
+        None
     }
 
     /// Move a tab, a workspace or all there is to another window.
     pub(super) fn move_to_window(&mut self, moved: Moved, to: Destination, cx: &mut Context<Self>) {
-        if let Some(why) = self.refuses_to_move(&moved, to, cx) {
+        if let Some(why) = self.refuses_to_move(&moved, cx) {
             self.sidebar.problem = Some(why.into());
             cx.notify();
             return;
@@ -593,11 +666,15 @@ impl Workbench {
         if let Moved::View(path, item) = moved {
             return self.pack_view(path.as_deref(), *item).into_iter().collect();
         }
+        if let Moved::Group(path, group) = moved {
+            let packed = self.pack_group(path.as_deref(), *group, cx);
+            return packed.into_iter().collect();
+        }
         let mut parcel = Vec::new();
         for at in 0..self.workspaces.len() {
             let path = self.workspaces[at].path.clone();
             let whole = match moved {
-                Moved::Tab(_) | Moved::File(_) | Moved::View(..) => false,
+                Moved::Tab(_) | Moved::File(_) | Moved::View(..) | Moved::Group(..) => false,
                 Moved::Workspace(of) => path == *of,
                 Moved::Workspaces(of) => of.contains(&path),
                 Moved::All => true,
@@ -610,24 +687,7 @@ impl Workbench {
             }
             let mut tabs = Vec::new();
             for &index in goes.iter().rev() {
-                let workspace = &mut self.workspaces[at];
-                let tab = workspace.tabs.remove(index);
-                if index < workspace.current {
-                    workspace.current -= 1;
-                }
-                workspace.current = workspace
-                    .current
-                    .min(workspace.tabs.len().saturating_sub(1));
-                let panes = tab
-                    .layout
-                    .panes()
-                    .into_iter()
-                    .filter_map(|id| {
-                        self.close_chat_of(id, cx);
-                        Some((id, self.panes.remove(&id)?))
-                    })
-                    .collect();
-                tabs.push((tab, panes));
+                tabs.push(self.take_tab(at, index, cx));
             }
             tabs.reverse();
             let (mut files, mut asleep) = (Vec::new(), Vec::new());
@@ -644,13 +704,14 @@ impl Workbench {
                 asleep,
                 shows_file: false,
                 view: None,
+                group: None,
             });
         }
         // A workspace that was never opened goes too: it is opened there.
         let named: &[Option<PathBuf>] = match moved {
             Moved::Workspace(path) => std::slice::from_ref(path),
             Moved::Workspaces(paths) => paths,
-            Moved::Tab(_) | Moved::File(_) | Moved::View(..) | Moved::All => &[],
+            Moved::Tab(_) | Moved::File(_) | Moved::View(..) | Moved::Group(..) | Moved::All => &[],
         };
         for path in named {
             if !parcel.iter().any(|packed| packed.path == *path) {
@@ -661,10 +722,98 @@ impl Workbench {
                     asleep: Vec::new(),
                     shows_file: false,
                     view: None,
+                    group: None,
                 });
             }
         }
         parcel
+    }
+
+    /// Take the tab at `index` of the workspace at `at` out of this window, with its panes.
+    fn take_tab(&mut self, at: usize, index: usize, cx: &Context<Self>) -> (Tab, Vec<(Id, Pane)>) {
+        let workspace = &mut self.workspaces[at];
+        let tab = workspace.tabs.remove(index);
+        if index < workspace.current {
+            workspace.current -= 1;
+        }
+        workspace.current = workspace
+            .current
+            .min(workspace.tabs.len().saturating_sub(1));
+        let panes = tab
+            .layout
+            .panes()
+            .into_iter()
+            .filter_map(|id| {
+                self.close_chat_of(id, cx);
+                Some((id, self.panes.remove(&id)?))
+            })
+            .collect();
+        (tab, panes)
+    }
+
+    /// Take the tabs of a group out of this window.
+    fn pack_group(
+        &mut self,
+        path: Option<&Path>,
+        group: Id,
+        cx: &mut Context<Self>,
+    ) -> Option<Packed> {
+        self.sync_groups();
+        let at = self
+            .workspaces
+            .iter()
+            .position(|w| w.path.as_deref() == path)?;
+        let group = self.workspaces[at].groups.get(group)?;
+        let (items, front) = (group.items.clone(), group.shown);
+        let saved = self.saved_files(path);
+        let (mut tabs, mut files, mut order, mut shown) =
+            (Vec::new(), Vec::new(), Vec::new(), None);
+        for &item in &items {
+            let came = match item {
+                Item::Terminal(id) => {
+                    let held = &self.workspaces[at].tabs;
+                    let Some(index) = held.iter().position(|tab| tab.id == id) else {
+                        continue;
+                    };
+                    tabs.push(self.take_tab(at, index, cx));
+                    InGroup::Terminal(id)
+                }
+                Item::File(id) => {
+                    let held = self.files.iter().find(|file| file.id == id);
+                    let Some(of) = held.map(|file| file.path.clone()) else {
+                        continue;
+                    };
+                    files.extend(saved.iter().find(|file| file.path == of).cloned());
+                    self.drop_files(|file| file.id == id, cx);
+                    InGroup::File(of)
+                }
+                Item::Diff | Item::Graph | Item::Browser => InGroup::View(item),
+            };
+            if front == Some(item) {
+                shown = Some(order.len());
+            }
+            order.push(came);
+        }
+        let next = self.workspaces[at]
+            .groups
+            .retain(|item| !items.contains(&item));
+        if at == self.active {
+            if let Some(next) = next {
+                self.bring_forward(next);
+            }
+            if self.front_item().is_some_and(|item| items.contains(&item)) {
+                self.overlay = None;
+            }
+        }
+        Some(Packed {
+            path: path.map(Path::to_path_buf),
+            tabs,
+            files,
+            asleep: Vec::new(),
+            shows_file: false,
+            view: None,
+            group: Some(PackedGroup { tabs: order, shown }),
+        })
     }
 
     /// Take the tab of the diffs or of the graph out of this window.
@@ -690,6 +839,7 @@ impl Workbench {
             asleep: Vec::new(),
             shows_file: false,
             view: Some(item),
+            group: None,
         })
     }
 
@@ -707,6 +857,7 @@ impl Workbench {
             asleep: Vec::new(),
             shows_file: true,
             view: None,
+            group: None,
         })
     }
 
@@ -715,9 +866,11 @@ impl Workbench {
         let mut shown = None;
         let mut shown_file = None;
         let mut shown_view = None;
+        let mut shown_group = None;
         for packed in parcel {
             let at = self.workspace_of(packed.path.clone());
             let came = !packed.tabs.is_empty();
+            let mut renumbered = HashMap::new();
             for (mut tab, panes) in packed.tabs {
                 let mut numbers = HashMap::new();
                 for (was, pane) in panes {
@@ -737,7 +890,9 @@ impl Workbench {
                 else {
                     continue;
                 };
+                let was = tab.id;
                 tab.id = self.next_id();
+                renumbered.insert(was, tab.id);
                 tab.active = numbers
                     .get(&tab.active)
                     .copied()
@@ -746,8 +901,10 @@ impl Workbench {
                 self.workspaces[at].current = self.workspaces[at].tabs.len();
                 self.workspaces[at].tabs.push(tab);
             }
+            let mut reopened = HashMap::new();
             for file in &packed.files {
                 let id = self.reopen_file(at, &file.path, file.preview, window, cx);
+                reopened.insert(file.path.clone(), id);
                 self.restore_pin(id, file.pinned);
                 self.restore_untitled(id, file);
                 if packed.shows_file {
@@ -755,7 +912,27 @@ impl Workbench {
                 }
             }
             self.workspaces[at].asleep.extend(packed.asleep);
-            if let Some(item) = packed.view {
+            if let Some(group) = packed.group {
+                let mut items = Vec::new();
+                let mut front = None;
+                for (place, tab) in group.tabs.into_iter().enumerate() {
+                    let item = match tab {
+                        InGroup::Terminal(was) => {
+                            renumbered.get(&was).map(|&id| Item::Terminal(id))
+                        }
+                        InGroup::File(path) => reopened.get(&path).map(|&id| Item::File(id)),
+                        InGroup::View(item) => Some(item),
+                    };
+                    let Some(item) = item else {
+                        continue;
+                    };
+                    if group.shown == Some(place) {
+                        front = Some(item);
+                    }
+                    items.push(item);
+                }
+                shown_group = Some((at, items, front));
+            } else if let Some(item) = packed.view {
                 shown_view = Some((at, item));
             } else if !packed.shows_file && (came || shown.is_none()) {
                 shown = Some(packed.path);
@@ -781,8 +958,65 @@ impl Workbench {
             self.refresh_side(window, cx);
             self.go_to_item(item, window, cx);
         }
+        if let Some((at, items, front)) = shown_group {
+            self.arrive_as_group(at, &items, front, window, cx);
+        }
         self.remember();
         cx.notify();
+    }
+
+    /// Give the tabs that came from a group a group of their own, at the right of what the workspace has here.
+    fn arrive_as_group(
+        &mut self,
+        at: usize,
+        items: &[Item],
+        front: Option<Item>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.active = at;
+        self.overlay = None;
+        self.cleanup = None;
+        self.sidebar.reveal();
+        self.sync_groups();
+        let groups = &mut self.workspaces[at].groups;
+        for &item in items {
+            groups.add(item);
+        }
+        let other = groups
+            .iter()
+            .find(|group| group.items.iter().any(|item| !items.contains(item)))
+            .map(|group| group.id);
+        let mut rest = items.iter().copied();
+        let own = match (other, rest.next()) {
+            (Some(beside), Some(first)) => {
+                groups.split(first, beside, Side::Right);
+                groups.of(first)
+            }
+            (None, Some(first)) => {
+                let own = groups.of(first);
+                if let Some(own) = own {
+                    groups.place(first, own, 0);
+                }
+                own
+            }
+            (_, None) => None,
+        };
+        if let Some(own) = own {
+            for (place, item) in rest.enumerate() {
+                groups.place(item, own, place + 1);
+            }
+        }
+        if let Some(front) = front {
+            groups.show(front);
+        }
+        self.pins_first();
+        self.order_tabs();
+        self.refresh_side(window, cx);
+        if let Some(front) = front.or_else(|| items.first().copied()) {
+            self.go_to_item(front, window, cx);
+        }
+        self.ready_views(window, cx);
     }
 
     /// Make a pane of another window one of this.
@@ -816,15 +1050,7 @@ impl Workbench {
                 .map(|at| self.workspaces[at].path.clone());
             if let Some(path) = other {
                 self.show_workspace(path, window, cx);
-            } else if self.is_secondary()
-                && self.files.is_empty()
-                && !self.workspaces.iter().any(|w| {
-                    w.groups.iter().any(|group| {
-                        let views = [Item::Diff, Item::Graph];
-                        group.items.iter().any(|item| views.contains(item))
-                    })
-                })
-            {
+            } else if self.is_secondary() && self.is_empty_window() {
                 self.leave(window, cx);
                 return;
             } else if !self.is_secondary() {
@@ -839,6 +1065,11 @@ impl Workbench {
         self.focus_active(window, cx);
         self.remember();
         cx.notify();
+    }
+
+    /// Whether no tab of any kind is left in the window.
+    pub(super) fn is_empty_window(&self) -> bool {
+        self.files.is_empty() && !self.workspaces.iter().any(Self::has_tabs)
     }
 
     /// Close this window, which is not the main one and has nothing left.
@@ -913,7 +1144,7 @@ impl Workbench {
         let mut names = held
             .workspaces
             .iter()
-            .filter(|w| !w.tabs.is_empty())
+            .filter(|w| held.holds(w.path.as_deref()))
             .map(|w| {
                 w.path
                     .as_deref()
@@ -1120,12 +1351,40 @@ impl Workbench {
         let Some(this) = workbench.upgrade() else {
             return menu;
         };
-        let destinations = this.read(cx).destinations(cx);
-        let menu = menu.item(entry(workbench, "Move to New Window", {
+        let held = this.read(cx);
+        let destinations = held.destinations(cx);
+        let group = matches!(moved, Moved::Group(..));
+        let words = if group {
+            ("Move Group to New Window", "Move Group to Window")
+        } else {
+            ("Move to New Window", "Move to Window")
+        };
+        let menu = if held.would_only_change_windows(&moved) {
+            menu
+        } else {
             let moved = moved.clone();
-            move |this, _, cx| this.move_to_window(moved.clone(), Destination::New, cx)
-        }));
-        Self::destination_entries(workbench, moved, destinations, menu, window, cx)
+            menu.item(entry(workbench, words.0, move |this, _, cx| {
+                this.move_to_window(moved.clone(), Destination::New, cx);
+            }))
+        };
+        Self::submenu_of_windows(workbench, words.1, moved, destinations, menu, window, cx)
+    }
+
+    /// Whether what moves is all that a window beside the main one has: a new window would only take its place.
+    pub(super) fn would_only_change_windows(&self, moved: &Moved) -> bool {
+        if !self.is_secondary() {
+            return false;
+        }
+        let groups = self.workspaces.iter().filter(|w| Self::has_tabs(w));
+        let terminals: usize = self.workspaces.iter().map(|w| w.tabs.len()).sum();
+        let views = self.workspaces.iter().flat_map(|w| {
+            let items = w.groups.iter().flat_map(|group| &group.items);
+            items.filter(|item| item.is_view())
+        });
+        match moved {
+            Moved::Group(..) => groups.count() <= 1 && !self.workspace().groups.is_split(),
+            _ => terminals + views.count() + self.files.len() <= 1,
+        }
     }
 
     pub(super) fn destination_entries(
@@ -1136,11 +1395,24 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
     ) -> PopupMenu {
+        let label = "Move to Window";
+        Self::submenu_of_windows(workbench, label, moved, destinations, menu, window, cx)
+    }
+
+    fn submenu_of_windows(
+        workbench: &WeakEntity<Self>,
+        label: &'static str,
+        moved: Moved,
+        destinations: Vec<(u32, String)>,
+        menu: PopupMenu,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
         if destinations.is_empty() {
             return menu;
         }
         let workbench = workbench.clone();
-        menu.submenu(tr("Move to Window"), window, cx, move |mut menu, _, _| {
+        menu.submenu(tr(label), window, cx, move |mut menu, _, _| {
             for (number, name) in &destinations {
                 let (number, moved, workbench) = (*number, moved.clone(), workbench.clone());
                 menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, _, cx| {

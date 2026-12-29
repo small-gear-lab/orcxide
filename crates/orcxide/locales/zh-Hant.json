@@ -3108,7 +3108,6 @@
   "Terminals": "終端機",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "在左側邊欄新增代理儀表板項目。監看需要你處理、工作中或已完成的代理，也可選擇顯示閒置代理。",
   "Experimental": "實驗功能",
-  "Terminals of SSH hosts stay in the main window": "SSH 主機的終端機保留在主視窗",
   "Save the files of the workspace before moving it": "移動前請儲存工作區的檔案",
   "Main Window": "主視窗",
   "Show Window": "顯示視窗",
@@ -6187,5 +6186,7 @@
   "MiniMax API key was not saved.": "MiniMax API 金鑰未儲存。",
   "MiniMax cookie was not saved.": "MiniMax Cookie 未儲存。",
   "OpenCode Go credential update failed.": "OpenCode Go 憑證更新失敗。",
-  "GLM Coding Plan credential update failed.": "GLM Coding Plan 憑證更新失敗。"
+  "GLM Coding Plan credential update failed.": "GLM Coding Plan 憑證更新失敗。",
+  "Move Group to New Window": "將群組移至新視窗",
+  "Move Group to Window": "將群組移至視窗"
 }

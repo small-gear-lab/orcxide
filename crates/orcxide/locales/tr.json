@@ -3108,7 +3108,6 @@
   "Terminals": "Terminaller",
   "Adds an Agent Dashboard entry to the left sidebar. Monitor agents that need you, are working, or are done, with optional idle agents.": "Sol kenar çubuğuna bir Ajan Panosu girdisi ekler. Sizi bekleyen, çalışan veya bitiren ajanları, isterseniz boştakileri de izleyin.",
   "Experimental": "Deneysel",
-  "Terminals of SSH hosts stay in the main window": "SSH ana bilgisayarlarının terminalleri ana pencerede kalır",
   "Save the files of the workspace before moving it": "Taşımadan önce çalışma alanının dosyalarını kaydedin",
   "Main Window": "Ana pencere",
   "Show Window": "Pencereyi göster",
@@ -6214,5 +6213,7 @@
   "MiniMax API key was not saved.": "MiniMax API anahtarı kaydedilmedi.",
   "MiniMax cookie was not saved.": "MiniMax çerezi kaydedilmedi.",
   "OpenCode Go credential update failed.": "OpenCode Go kimlik bilgisi güncellenemedi.",
-  "GLM Coding Plan credential update failed.": "GLM Coding Plan kimlik bilgisi güncellenemedi."
+  "GLM Coding Plan credential update failed.": "GLM Coding Plan kimlik bilgisi güncellenemedi.",
+  "Move Group to New Window": "Grubu Yeni Pencereye Taşı",
+  "Move Group to Window": "Grubu Pencereye Taşı"
 }

@@ -272,6 +272,12 @@ impl Workbench {
         }
     }
 
+    fn hosts_of_tabs(&self) -> BTreeSet<String> {
+        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        tabs.filter_map(|tab| Some(tab.host.as_ref()?.host.clone()))
+            .collect()
+    }
+
     /// Give the agents of the hosts that have a terminal open their hooks, or take them out, as the settings say.
     pub(super) fn hook_hosts(&mut self, cx: &Context<Self>) {
         // Only where the window also changes the files of the agents of this machine.
@@ -279,9 +285,13 @@ impl Workbench {
             return;
         }
         let wanted = (self.agents.status_hooks, self.agents.disabled.clone());
-        let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
-        let hosts: BTreeSet<String> = tabs
-            .filter_map(|tab| Some(tab.host.as_ref()?.host.clone()))
+        // The terminals of the other windows are hooked from here too.
+        let mut open = self.hosts_of_tabs();
+        for other in self.other_windows(cx) {
+            open.extend(other.workbench.read(cx).hosts_of_tabs());
+        }
+        let hosts: BTreeSet<String> = open
+            .into_iter()
             .filter(|host| {
                 self.hosts.hooked.get(host).is_none_or(|last| {
                     last.wanted != wanted || (!last.done && last.at.elapsed() >= HOOKS_AGAIN)

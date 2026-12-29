@@ -1198,6 +1198,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if in_app && self.browser_shown_elsewhere(Some(url.clone()), cx) {
+            return;
+        }
         let url = self.labelled_link(url);
         if !in_app {
             return cx.open_url(&url);
@@ -1255,11 +1258,23 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The window that has the workspace shows it.
-        if let Some(other) = workspace
-            .as_deref()
-            .and_then(|path| self.elsewhere(path, cx))
-        {
+        // The window that has the browser tab of the workspace, or else the workspace, shows it.
+        let holds_browser = |of: &Self| {
+            let found = of.workspaces.iter().find(|w| w.path == workspace);
+            found.is_some_and(|w| w.groups.of(Item::Browser).is_some())
+        };
+        let there = if holds_browser(self) {
+            None
+        } else {
+            let mut others = self.other_windows(cx).into_iter();
+            others
+                .find(|other| holds_browser(other.workbench.read(cx)))
+                .or_else(|| {
+                    let path = workspace.as_deref();
+                    path.and_then(|path| self.elsewhere(path, cx))
+                })
+        };
+        if let Some(other) = there {
             let _ = other.window.update(cx, |_, window, cx| {
                 other.workbench.update(cx, |this, cx| {
                     this.browser_asked(workspace, beside, split, window, cx);
@@ -1314,6 +1329,9 @@ impl Workbench {
     }
 
     pub(super) fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlay != Some(Overlay::Browser) && self.browser_shown_elsewhere(None, cx) {
+            return;
+        }
         self.toggle_overlay(Overlay::Browser);
         self.cleanup = None;
         if self.overlay == Some(Overlay::Browser) {

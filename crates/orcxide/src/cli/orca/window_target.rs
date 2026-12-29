@@ -170,10 +170,10 @@ pub fn of(call: &Call, repositories: &Repositories) -> Result<Target, Failure> {
             "Pass a positional <project|workspace> or one of --project/--worktree/--bot, not both.",
         ));
     }
-    // Terminals of SSH hosts stay in the main window, so that only what is on this computer goes to another.
+    // What is named here is found among the projects and workspaces of this computer only.
     if named(call, "host")?.is_some_and(|host| host != "local") {
         return Err(Failure::argument(
-            "Only what is on this computer can be opened in a new window: terminals of SSH hosts stay in the main window.",
+            "Only what is on this computer can be opened in a new window by this command: move terminals of SSH hosts from the menu of their tab.",
         ));
     }
     if let Some(wanted) = bot_named {

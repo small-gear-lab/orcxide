@@ -196,6 +196,13 @@ fn put_host(
     Ok(())
 }
 
+/// The terminals of a host that are about to be closed, in this window and in the others.
+pub(in crate::workbench) struct Going {
+    own: Vec<crate::layout::Id>,
+    others: Vec<(super::windows::Other, Vec<crate::layout::Id>)>,
+    sessions: Vec<(crate::remotes::Reach, String)>,
+}
+
 impl Workbench {
     /// Open the form of a host: an empty one, or that of the host labelled `editing`.
     pub(super) fn ask_host(
@@ -323,6 +330,15 @@ impl Workbench {
         change(&mut document)?;
         save_document(&files.user, &document)?;
         let config = Config::load_from(Some(&files.user), &files.managed)?;
+        for other in self.other_windows(cx) {
+            let (hosts, remotes) = (config.ssh_hosts.clone(), config.remotes.clone());
+            cx.defer(move |cx| {
+                other.workbench.update(cx, |this, cx| {
+                    this.set_hosts(hosts, remotes);
+                    cx.notify();
+                });
+            });
+        }
         self.set_hosts(config.ssh_hosts, config.remotes);
         self.read_hosts(window, cx);
         cx.notify();
@@ -361,13 +377,17 @@ impl Workbench {
                 window,
                 cx,
             )?;
-            // Terminals that are open on it stay with it.
+            // Terminals that are open on it stay with it, in whichever window they are.
             if let (Some(old), new) = renamed {
-                let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
-                for place in tabs.filter_map(|tab| tab.host.as_mut()) {
-                    if place.host == old {
-                        place.host.clone_from(&new);
-                    }
+                self.rename_host_of_tabs(&old, &new);
+                for other in self.other_windows(cx) {
+                    let (old, new) = (old.clone(), new.clone());
+                    cx.defer(move |cx| {
+                        other.workbench.update(cx, |this, cx| {
+                            this.rename_host_of_tabs(&old, &new);
+                            cx.notify();
+                        });
+                    });
                 }
             }
             Ok(())
@@ -521,6 +541,76 @@ impl Workbench {
         (panes, names)
     }
 
+    fn rename_host_of_tabs(&mut self, old: &str, new: &str) {
+        let tabs = self.workspaces.iter_mut().flat_map(|w| &mut w.tabs);
+        for place in tabs.filter_map(|tab| tab.host.as_mut()) {
+            if place.host == old {
+                new.clone_into(&mut place.host);
+            }
+        }
+    }
+
+    /// The names of the terminals of [`Self::terminals_on`] in this window and in the others.
+    pub(in crate::workbench) fn terminals_anywhere_on(
+        &self,
+        host: &str,
+        directory: Option<&Path>,
+        cx: &App,
+    ) -> Vec<String> {
+        let (_, mut names) = self.terminals_on(host, directory, cx);
+        for other in self.other_windows(cx) {
+            let there = other.workbench.read(cx);
+            names.extend(there.terminals_on(host, directory, cx).1);
+        }
+        names
+    }
+
+    /// The terminals of [`Self::terminals_on`] of every window, to be ended and closed once what names them is gone:
+    /// their sessions on the host are found while the host is still known.
+    pub(in crate::workbench) fn going_on_host(
+        &self,
+        host: &str,
+        directory: Option<&Path>,
+        cx: &App,
+    ) -> Going {
+        let own = self.terminals_on(host, directory, cx).0;
+        let mut sessions = self.sessions_in(&own);
+        let mut others = Vec::new();
+        for other in self.other_windows(cx) {
+            let there = other.workbench.read(cx);
+            let panes = there.terminals_on(host, directory, cx).0;
+            if panes.is_empty() {
+                continue;
+            }
+            sessions.extend(there.sessions_in(&panes));
+            others.push((other, panes));
+        }
+        Going {
+            own,
+            others,
+            sessions,
+        }
+    }
+
+    pub(in crate::workbench) fn close_going(
+        &mut self,
+        going: Going,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.end_sessions(going.sessions);
+        for (other, panes) in going.others {
+            cx.defer(move |cx| {
+                let _ = other.window.update(cx, |_, window, cx| {
+                    other.workbench.update(cx, |this, cx| {
+                        this.close_terminals(panes, window, cx);
+                    });
+                });
+            });
+        }
+        self.close_terminals(going.own, window, cx);
+    }
+
     /// Close the terminals of what was removed.
     fn close_terminals(
         &mut self,
@@ -528,9 +618,10 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The window would go with its last terminal.
+        // The main window would go with its last terminal; another goes then.
         let mut all = self.workspaces.iter().flat_map(|w| &w.tabs);
-        if !panes.is_empty()
+        if !self.is_secondary()
+            && !panes.is_empty()
             && all.all(|tab| tab.layout.panes().iter().all(|pane| panes.contains(pane)))
         {
             self.open_shell_tab(window, cx);
@@ -553,7 +644,7 @@ impl Workbench {
             .filter(|r| r.host == label)
             .map(|r| r.repository.display().to_string())
             .collect();
-        let (_, terminals) = self.terminals_on(label, None, cx);
+        let terminals = self.terminals_anywhere_on(label, None, cx);
         let mut lines = vec![
             Line::Text(label.to_owned()),
             Line::Text(
@@ -579,9 +670,8 @@ impl Workbench {
     }
 
     fn remove_host(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (panes, _) = self.terminals_on(label, None, cx);
         // While the host is still known.
-        let sessions = self.sessions_in(&panes);
+        let going = self.going_on_host(label, None, cx);
         let removed = self.change_hosts(
             |document| {
                 drop_entries(document, HOSTS, |table| text(table, "label") == Some(label))?;
@@ -596,8 +686,7 @@ impl Workbench {
             self.sidebar.report(why);
             return;
         }
-        self.end_sessions(sessions);
-        self.close_terminals(panes, window, cx);
+        self.close_going(going, window, cx);
         self.forget_browser_of(label, window, cx);
     }
 
