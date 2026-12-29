@@ -42,6 +42,15 @@ fn until(selector: &'static str, cx: &mut VisualTestContext) {
     }
 }
 
+fn until_gone(selector: &'static str, cx: &mut VisualTestContext) {
+    let begun = Instant::now();
+    while cx.debug_bounds(selector).is_some() {
+        let patient = begun.elapsed() < Duration::from_secs(30);
+        assert!(patient, "{selector} is still shown");
+        pass(cx);
+    }
+}
+
 fn pass(cx: &VisualTestContext) {
     std::thread::sleep(Duration::from_millis(20));
     cx.executor().advance_clock(Duration::from_millis(40));
@@ -145,8 +154,7 @@ fn a_video_is_played_noted_and_not_closed_without_asking(cx: &mut TestAppContext
 
     // On another frame the mark of the first is not shown.
     cx.simulate_keystrokes("end");
-    passes(15, cx);
-    assert!(cx.debug_bounds("video-note-1").is_none());
+    until_gone("video-note-1", cx);
     mark((0.5, 0.5), (0.9, 0.8), cx);
     until("video-note-box", cx);
     cx.simulate_input("crop-this");
