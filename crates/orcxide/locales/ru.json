@@ -6686,5 +6686,14 @@
   "Review from": "Ревью от",
   "Reviewed by": "Проверил",
   "Review from: {}": "Ревью от: {}",
-  "Reviewed by: {}": "Проверил: {}"
+  "Reviewed by: {}": "Проверил: {}",
+  "Agents now open as chats": "Агенты теперь открываются в виде чатов",
+  "Agents now open in the terminal": "Агенты теперь открываются в терминале",
+  "{} stays in the terminal, as you set.": "{} остаётся в терминале, как вы настроили.",
+  "{} stay in the terminal, as you set.": "{} остаются в терминале, как вы настроили.",
+  "{} stays as a chat, as you set.": "{} остаётся в виде чата, как вы настроили.",
+  "{} stay as chats, as you set.": "{} остаются в виде чатов, как вы настроили.",
+  "Set all to Chat": "Перевести все в чат",
+  "Set all to Terminal": "Перевести все в терминал",
+  "CLI": "CLI"
 }

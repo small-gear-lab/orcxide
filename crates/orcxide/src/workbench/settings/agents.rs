@@ -26,10 +26,17 @@ use orcxide_core::{AGENTS, Agent, effort_name, efforts, models};
 use toml_edit::{Array, InlineTable, Value};
 
 use super::super::Workbench;
+use super::super::chat::shows_as_chat;
+use super::super::dialog::button;
 use super::{managed, switch};
-use crate::config::{AgentSettings, Config};
+use crate::config::{AgentSettings, Config, Surface};
 use crate::i18n::{tr, trf};
 use crate::launch::command_of;
+
+/// Whether the agent has a chat, over its transcripts or over its protocol.
+fn has_chat(id: &str) -> bool {
+    shows_as_chat(id, false) || crate::acp::spec_of(id).is_some()
+}
 
 /// One field of the row that is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +85,8 @@ pub(super) struct Page {
     /// Which of the catalog are installed here, as last looked for.
     detected: Vec<&'static str>,
     open: Option<Open>,
+    /// Where agents open was changed since the page was opened: those that keep a choice of their own are named.
+    pub(super) surface_changed: bool,
     refreshing: bool,
     /// The shell that is asked for its `PATH` when the agents are looked for again.
     shell: Option<OsString>,
@@ -88,6 +97,7 @@ impl Default for Page {
         Self {
             detected: Vec::new(),
             open: None,
+            surface_changed: false,
             refreshing: false,
             // A test never runs the shell of whoever runs it.
             shell: std::env::var_os("SHELL").filter(|_| !cfg!(test)),
@@ -99,6 +109,7 @@ impl Page {
     /// Forget the row that is open, when the settings are closed or opened.
     pub(super) fn close(&mut self) {
         self.open = None;
+        self.surface_changed = false;
     }
 }
 
@@ -595,6 +606,10 @@ impl Workbench {
                     cx.open_url(url);
                 })
             }))
+            .children(
+                (installed && enabled && has_chat(id))
+                    .then(|| Self::surface_choice(id, config, cx)),
+            )
             .children(installed.then(|| {
                 div()
                     .id((
@@ -615,6 +630,99 @@ impl Workbench {
             .flex_col()
             .child(row)
             .children(self.agent_fields(agent, config, cx))
+    }
+
+    /// "Chat | CLI" of an agent's row. The one that is the default leaves the agent without a choice of its own.
+    fn surface_choice(id: &'static str, config: &Config, cx: &Context<Self>) -> Div {
+        let chosen = config.agents.surface_of(id);
+        let default = config.agents.default_surface;
+        let fixed = [Surface::Chat, Surface::Terminal].map(|surface| {
+            let (name, label) = match surface {
+                Surface::Chat => ("chat", tr("Chat")),
+                Surface::Terminal => ("cli", tr("CLI")),
+            };
+            let kept = (surface != default).then(|| {
+                Value::from(match surface {
+                    Surface::Chat => "chat",
+                    Surface::Terminal => "terminal",
+                })
+            });
+            button(
+                SharedString::from(format!("agent-{name}-{id}")),
+                label,
+                chosen == surface,
+                cx,
+            )
+            .debug_selector(move || format!("agent-{name}-{id}"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                let key = format!("agents.settings.{id}.surface");
+                this.put_setting(&key, kept.clone(), window, cx);
+            }))
+        });
+        div().flex().gap_1().children(fixed)
+    }
+
+    /// After a change of where agents open: those that stay where they were set, and one click for them to follow.
+    fn kept_surfaces(&self, config: &Config, cx: &Context<Self>) -> Option<Div> {
+        if !self.settings.agents.surface_changed {
+            return None;
+        }
+        let default = config.agents.default_surface;
+        let kept: Vec<&'static Agent> = AGENTS
+            .iter()
+            .filter(|a| self.settings.agents.detected.contains(&a.id))
+            .filter(|a| config.agents.enabled(a.id) && has_chat(a.id))
+            .filter(|a| config.agents.surface_of(a.id) != default)
+            .collect();
+        if kept.is_empty() {
+            return None;
+        }
+        let names: Vec<&str> = kept.iter().map(|a| a.name).collect();
+        let names = names.join(", ");
+        let one = kept.len() == 1;
+        let (title, said, all) = match default {
+            Surface::Chat => (
+                tr("Agents now open as chats"),
+                if one {
+                    trf("{} stays in the terminal, as you set.", &[&names])
+                } else {
+                    trf("{} stay in the terminal, as you set.", &[&names])
+                },
+                tr("Set all to Chat"),
+            ),
+            Surface::Terminal => (
+                tr("Agents now open in the terminal"),
+                if one {
+                    trf("{} stays as a chat, as you set.", &[&names])
+                } else {
+                    trf("{} stay as chats, as you set.", &[&names])
+                },
+                tr("Set all to Terminal"),
+            ),
+        };
+        let follow = button("agents-follow-surface", all, false, cx)
+            .debug_selector(|| "agents-follow-surface".to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let own = |a: &&Agent| {
+                    let parts = ["agents", "settings", a.id, "surface"];
+                    (parts.map(str::to_owned).to_vec(), None)
+                };
+                let settings = kept.iter().map(own).collect();
+                this.write_settings_at(settings, window, cx);
+            }));
+        let muted = cx.theme().muted_foreground;
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .px_4()
+                .py_2()
+                .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                .child(div().flex_1().min_w_0().text_color(muted).child(said))
+                .child(follow),
+        )
     }
 
     /// The installed agents and those that can be installed, under the settings of the page.
@@ -680,6 +788,9 @@ impl Workbench {
                 .into_any_element()
         };
         rows.extend(installed.iter().map(|agent| row(agent, true)));
+        if let Some(kept) = self.kept_surfaces(&config, cx) {
+            rows.insert(0, kept.into_any_element());
+        }
         let count = trf("{} agents", &[&missing.len().to_string()]);
         rows.push(heading(tr("Available to install"), count).into_any_element());
         rows.extend(missing.iter().map(|agent| row(agent, false)));

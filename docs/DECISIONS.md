@@ -3378,8 +3378,8 @@ being asked for, only github.com has one, and the letters are not suggested.
 - `chats open` asks the open window, which shows the tab of the chat or continues the conversation in one.
 - `bot set` replaces or clears a saved model only with `--force`. orcxide keeps no reasoning effort.
 - `memory forget` needs `--force` and names the lines that go.
-- Not built: `asks`, `post`, `reply`, `suggest`, `connectors`, `work` and `look-around`, which stand on waits between
-  agents, the paired DM services, connectors and Look around, none of which orcxide has.
+- Not built yet: `asks` and `work`. `post` and `reply` are those of a group chat and of GitHub; `suggest`,
+  `connectors` and `look-around` are there, as their own sections say.
 
 ## `agent launch`, `artifacts`, `host` and `window` as in Orca (#579)
 
@@ -5555,3 +5555,10 @@ text; and an upload is not given up after two minutes. Tested against a stand-in
 As Orca's menus of pull requests, the list of GitHub is narrowed to a reviewer (asked for a review, or one who gave it)
 and to drafts, and the default view keeps both. Not as Orca: the reviewers offered are `@me` and the authors that are
 listed, with no login typed into the menu (`reviewed-by:` typed into the search does the same).
+
+## Chat or CLI for each agent
+
+As in Orca, the row of an installed agent that has a chat offers "Chat | CLI": choosing other than "Open agents as"
+keeps that choice for the agent (`agents.settings.<id>.surface`), choosing the default drops it. After the default is
+changed, the agents that stay where they were are named with "Set all to …". Not as Orca: the notice is a line on the
+page of the agents, not a toast, and there is no "Choose per agent" link.

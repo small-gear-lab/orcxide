@@ -6396,5 +6396,14 @@
   "Review from": "리뷰 요청 대상",
   "Reviewed by": "리뷰한 사람",
   "Review from: {}": "리뷰 요청 대상: {}",
-  "Reviewed by: {}": "리뷰한 사람: {}"
+  "Reviewed by: {}": "리뷰한 사람: {}",
+  "Agents now open as chats": "이제 에이전트가 채팅으로 열립니다",
+  "Agents now open in the terminal": "이제 에이전트가 터미널에서 열립니다",
+  "{} stays in the terminal, as you set.": "{}은(는) 설정한 대로 터미널에서 열립니다.",
+  "{} stay in the terminal, as you set.": "{}은(는) 설정한 대로 터미널에서 열립니다.",
+  "{} stays as a chat, as you set.": "{}은(는) 설정한 대로 채팅으로 열립니다.",
+  "{} stay as chats, as you set.": "{}은(는) 설정한 대로 채팅으로 열립니다.",
+  "Set all to Chat": "모두 채팅으로 설정",
+  "Set all to Terminal": "모두 터미널로 설정",
+  "CLI": "CLI"
 }

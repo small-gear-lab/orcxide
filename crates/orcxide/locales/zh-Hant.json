@@ -6396,5 +6396,14 @@
   "Review from": "審查人",
   "Reviewed by": "已審查者",
   "Review from: {}": "審查人：{}",
-  "Reviewed by: {}": "已審查者：{}"
+  "Reviewed by: {}": "已審查者：{}",
+  "Agents now open as chats": "代理程式現在會以聊天方式開啟",
+  "Agents now open in the terminal": "代理程式現在會在終端機中開啟",
+  "{} stays in the terminal, as you set.": "{} 依你的設定繼續在終端機中開啟。",
+  "{} stay in the terminal, as you set.": "{} 依你的設定繼續在終端機中開啟。",
+  "{} stays as a chat, as you set.": "{} 依你的設定繼續以聊天方式開啟。",
+  "{} stay as chats, as you set.": "{} 依你的設定繼續以聊天方式開啟。",
+  "Set all to Chat": "全部設為聊天",
+  "Set all to Terminal": "全部設為終端機",
+  "CLI": "CLI"
 }

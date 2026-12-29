@@ -6502,5 +6502,14 @@
   "Review from": "Revisão de",
   "Reviewed by": "Revisado por",
   "Review from: {}": "Revisão de: {}",
-  "Reviewed by: {}": "Revisado por: {}"
+  "Reviewed by: {}": "Revisado por: {}",
+  "Agents now open as chats": "Os agentes agora abrem como chats",
+  "Agents now open in the terminal": "Os agentes agora abrem no terminal",
+  "{} stays in the terminal, as you set.": "{} continua no terminal, como você definiu.",
+  "{} stay in the terminal, as you set.": "{} continuam no terminal, como você definiu.",
+  "{} stays as a chat, as you set.": "{} continua como chat, como você definiu.",
+  "{} stay as chats, as you set.": "{} continuam como chats, como você definiu.",
+  "Set all to Chat": "Definir todos como Chat",
+  "Set all to Terminal": "Definir todos como Terminal",
+  "CLI": "CLI"
 }

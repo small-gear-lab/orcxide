@@ -6395,5 +6395,14 @@
   "Review from": "レビュー依頼先",
   "Reviewed by": "レビュアー",
   "Review from: {}": "レビュー依頼先: {}",
-  "Reviewed by: {}": "レビュアー: {}"
+  "Reviewed by: {}": "レビュアー: {}",
+  "Agents now open as chats": "Agent はチャットとして開くようになりました",
+  "Agents now open in the terminal": "Agent はターミナルで開くようになりました",
+  "{} stays in the terminal, as you set.": "{} は設定どおりターミナルで開きます。",
+  "{} stay in the terminal, as you set.": "{} は設定どおりターミナルで開きます。",
+  "{} stays as a chat, as you set.": "{} は設定どおりチャットとして開きます。",
+  "{} stay as chats, as you set.": "{} は設定どおりチャットとして開きます。",
+  "Set all to Chat": "すべてチャットにする",
+  "Set all to Terminal": "すべてターミナルにする",
+  "CLI": "CLI"
 }

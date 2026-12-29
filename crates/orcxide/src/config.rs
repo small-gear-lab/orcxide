@@ -1588,6 +1588,13 @@ pub struct AgentsConfig {
 }
 
 impl AgentsConfig {
+    /// Where a new agent of this key (its id, with an account after a `:`) opens.
+    pub fn surface_of(&self, key: &str) -> Surface {
+        let id = key.split(':').next().unwrap_or(key);
+        let own = self.settings.get(id).and_then(|own| own.surface);
+        own.unwrap_or(self.default_surface)
+    }
+
     pub fn hibernates(&self) -> bool {
         self.hibernate.unwrap_or_else(|| {
             self.hibernate_after_minutes
@@ -1640,6 +1647,8 @@ pub struct AgentSettings {
     /// Added to the arguments.
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
+    /// Where it opens, when that differs from `default_surface`.
+    pub surface: Option<Surface>,
 }
 
 /// Another account of Claude Code or Codex: the agent keeps its sign-in in the directory.

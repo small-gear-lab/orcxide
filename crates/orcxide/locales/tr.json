@@ -6423,5 +6423,14 @@
   "Review from": "İnceleme isteneni",
   "Reviewed by": "İnceleyen",
   "Review from: {}": "İnceleme isteneni: {}",
-  "Reviewed by: {}": "İnceleyen: {}"
+  "Reviewed by: {}": "İnceleyen: {}",
+  "Agents now open as chats": "Ajanlar artık sohbet olarak açılıyor",
+  "Agents now open in the terminal": "Ajanlar artık terminalde açılıyor",
+  "{} stays in the terminal, as you set.": "{} ayarladığınız gibi terminalde kalıyor.",
+  "{} stay in the terminal, as you set.": "{} ayarladığınız gibi terminalde kalıyor.",
+  "{} stays as a chat, as you set.": "{} ayarladığınız gibi sohbet olarak kalıyor.",
+  "{} stay as chats, as you set.": "{} ayarladığınız gibi sohbet olarak kalıyor.",
+  "Set all to Chat": "Tümünü Sohbet yap",
+  "Set all to Terminal": "Tümünü Terminal yap",
+  "CLI": "CLI"
 }

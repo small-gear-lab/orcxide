@@ -6396,5 +6396,14 @@
   "Review from": "审查人",
   "Reviewed by": "已审查者",
   "Review from: {}": "审查人：{}",
-  "Reviewed by: {}": "已审查者：{}"
+  "Reviewed by: {}": "已审查者：{}",
+  "Agents now open as chats": "智能体现在以聊天方式打开",
+  "Agents now open in the terminal": "智能体现在会在终端中打开",
+  "{} stays in the terminal, as you set.": "{} 按你的设置继续在终端中打开",
+  "{} stay in the terminal, as you set.": "{} 按你的设置继续在终端中打开",
+  "{} stays as a chat, as you set.": "{} 按你的设置继续以聊天方式打开",
+  "{} stay as chats, as you set.": "{} 按你的设置继续以聊天方式打开",
+  "Set all to Chat": "全部设为聊天",
+  "Set all to Terminal": "全部设为终端",
+  "CLI": "CLI"
 }

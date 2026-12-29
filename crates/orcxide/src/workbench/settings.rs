@@ -2997,6 +2997,9 @@ impl Workbench {
         let Some(files) = self.settings.files.clone() else {
             return;
         };
+        if key == "agents.default_surface" {
+            self.settings.agents.surface_changed = true;
+        }
         let changed = write(&files.user, key, new)
             .and_then(|()| Config::load_from(Some(&files.user), &files.managed));
         self.follow_settings(changed, window, cx);

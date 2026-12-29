@@ -43,12 +43,15 @@ pub fn is_chat(launch: &Launch) -> bool {
 /// Make the launch of an agent into that of its chat over the protocol, when new agents open as chats and the agent
 /// is driven that way. What runs it is this program, `orcxide`.
 pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
-    if agents.default_surface != Surface::Chat || launch.host.is_some() || is_chat(launch) {
+    if launch.host.is_some() || is_chat(launch) {
         return;
     }
     let Some(agent) = launch.id.and_then(|id| AGENTS.iter().find(|a| a.id == id)) else {
         return;
     };
+    if agents.surface_of(agent.id) != Surface::Chat {
+        return;
+    }
     let Some(spec) = spec_of(agent.id) else {
         return;
     };
@@ -102,6 +105,7 @@ pub fn resume_in(
     if recorded {
         let mut chats = agents.clone();
         chats.default_surface = Surface::Chat;
+        chats.settings.entry(kind.to_owned()).or_default().surface = None;
         into_chat(launch, &chats, orcxide);
     }
     if is_chat(launch) {

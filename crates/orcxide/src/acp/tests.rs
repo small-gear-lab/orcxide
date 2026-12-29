@@ -217,6 +217,23 @@ fn an_agent_opens_as_a_chat_when_new_ones_do_and_it_can() {
     into_chat(&mut grok, &agents, "/bin/orcxide");
     assert_eq!(grok, terminal);
 
+    // A choice of its own counts over the default, either way.
+    let own = |surface| {
+        let mut agents = AgentsConfig::default();
+        let settings = agents.settings.entry("grok".to_owned()).or_default();
+        settings.surface = Some(surface);
+        agents
+    };
+    let mut chosen = terminal.clone();
+    into_chat(&mut chosen, &own(Surface::Chat), "/bin/orcxide");
+    assert!(is_chat(&chosen));
+    let mut kept = terminal.clone();
+    let mut chats = own(Surface::Terminal);
+    chats.default_surface = Surface::Chat;
+    assert_eq!(chats.surface_of("grok:work"), Surface::Terminal);
+    into_chat(&mut kept, &chats, "/bin/orcxide");
+    assert_eq!(kept, terminal);
+
     agents.default_surface = Surface::Chat;
     into_chat(&mut grok, &agents, "/bin/orcxide");
     assert!(is_chat(&grok));

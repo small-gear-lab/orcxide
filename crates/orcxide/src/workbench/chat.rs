@@ -23,6 +23,7 @@ pub(super) mod new_rows;
 mod opened;
 mod options;
 mod panes;
+pub(super) use panes::shows_as_chat;
 mod paths;
 mod place;
 mod predict;
