@@ -6391,5 +6391,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "선택한 계정으로는 이 이미지를 업로드할 수 없습니다. GitHub에서 첨부하거나 이미지 URL을 사용하세요.",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "이 이미지를 업로드할 수 없습니다. 연결을 확인하고 다시 붙여넣으세요.",
   "Could not attach image: {}": "이미지를 첨부할 수 없습니다: {}",
-  "Wait for images to finish uploading, then send again.": "이미지 업로드가 끝난 뒤 다시 보내세요."
+  "Wait for images to finish uploading, then send again.": "이미지 업로드가 끝난 뒤 다시 보내세요.",
+  "Draft only": "초안만",
+  "Review from": "리뷰 요청 대상",
+  "Reviewed by": "리뷰한 사람",
+  "Review from: {}": "리뷰 요청 대상: {}",
+  "Reviewed by: {}": "리뷰한 사람: {}"
 }

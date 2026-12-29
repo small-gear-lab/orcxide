@@ -5549,3 +5549,9 @@ request of GitHub is uploaded as GitHub's own page does, with `gh`, and the fiel
 is there; what is on its way is not sent. PNG, JPEG, GIF, WebP and SVG up to 10 MB, on github.com and `ghe.com`. Not
 as Orca: the fields are of Markdown only, without its editor that shows the picture; a paste that holds text pastes the
 text; and an upload is not given up after two minutes. Tested against a stand-in for `gh` only.
+
+## Reviewers and drafts in the list of tasks
+
+As Orca's menus of pull requests, the list of GitHub is narrowed to a reviewer (asked for a review, or one who gave it)
+and to drafts, and the default view keeps both. Not as Orca: the reviewers offered are `@me` and the authors that are
+listed, with no login typed into the menu (`reviewed-by:` typed into the search does the same).

@@ -6681,5 +6681,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub не смог загрузить это изображение с выбранной учётной записью. Прикрепите его в GitHub или используйте URL.",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub не смог загрузить это изображение. Проверьте соединение и вставьте его ещё раз.",
   "Could not attach image: {}": "Не удалось прикрепить изображение: {}",
-  "Wait for images to finish uploading, then send again.": "Дождитесь окончания загрузки изображений и отправьте снова."
+  "Wait for images to finish uploading, then send again.": "Дождитесь окончания загрузки изображений и отправьте снова.",
+  "Draft only": "Только черновики",
+  "Review from": "Ревью от",
+  "Reviewed by": "Проверил",
+  "Review from: {}": "Ревью от: {}",
+  "Reviewed by: {}": "Проверил: {}"
 }

@@ -6494,5 +6494,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub n’a pas pu envoyer cette image avec le compte sélectionné. Joignez-la dans GitHub ou utilisez une URL d’image.",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub n’a pas pu envoyer cette image. Vérifiez votre connexion et recollez-la.",
   "Could not attach image: {}": "Impossible de joindre l’image : {}",
-  "Wait for images to finish uploading, then send again.": "Attendez la fin de l’envoi des images, puis envoyez à nouveau."
+  "Wait for images to finish uploading, then send again.": "Attendez la fin de l’envoi des images, puis envoyez à nouveau.",
+  "Draft only": "Brouillons uniquement",
+  "Review from": "Relecture par",
+  "Reviewed by": "Relu par",
+  "Review from: {}": "Relecture par : {}",
+  "Reviewed by: {}": "Relu par : {}"
 }

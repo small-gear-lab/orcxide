@@ -6391,5 +6391,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub 無法用所選帳戶上傳此圖片。請在 GitHub 中附加，或使用圖片網址。",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub 無法上傳此圖片。請檢查連線後重新貼上。",
   "Could not attach image: {}": "無法附加圖片：{}",
-  "Wait for images to finish uploading, then send again.": "請等圖片上傳完成後再傳送。"
+  "Wait for images to finish uploading, then send again.": "請等圖片上傳完成後再傳送。",
+  "Draft only": "僅草稿",
+  "Review from": "審查人",
+  "Reviewed by": "已審查者",
+  "Review from: {}": "審查人：{}",
+  "Reviewed by: {}": "已審查者：{}"
 }

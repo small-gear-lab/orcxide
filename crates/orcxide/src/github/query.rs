@@ -43,6 +43,14 @@ pub enum Whose {
     ReviewRequested,
 }
 
+/// The reviewer that pull requests are narrowed to: asked to review them, or one who did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reviewer {
+    From(String),
+    By(String),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Filter {
     pub kinds: Kinds,
@@ -54,6 +62,10 @@ pub struct Filter {
     pub author: Option<String>,
     /// The labels that each has all of.
     pub labels: Vec<String>,
+    /// Only of pull requests.
+    pub reviewer: Option<Reviewer>,
+    /// Only the pull requests that are drafts.
+    pub draft: bool,
     /// Counted from 0.
     pub page: usize,
     pub per_page: usize,
@@ -68,6 +80,8 @@ impl Default for Filter {
             text: String::new(),
             author: None,
             labels: Vec::new(),
+            reviewer: None,
+            draft: false,
             page: 0,
             per_page: PER_PAGE,
         }
@@ -81,17 +95,21 @@ impl Filter {
             && self.text.trim().is_empty()
             && self.author.is_none()
             && self.labels.is_empty()
+            && self.reviewer.is_none()
+            && !self.draft
     }
 
     pub const fn pulls(&self) -> bool {
         !matches!(self.kinds, Kinds::Issues)
     }
 
-    /// An issue is never merged, and nobody is asked to review one.
+    /// An issue is never merged or a draft, and nobody is asked to review one.
     pub const fn issues(&self) -> bool {
         !matches!(self.kinds, Kinds::Pulls)
             && !matches!(self.state, State::Merged)
             && !matches!(self.whose, Whose::ReviewRequested)
+            && self.reviewer.is_none()
+            && !self.draft
     }
 
     /// Where the page starts and ends among all that match.
@@ -147,6 +165,18 @@ impl Filter {
         }
         let labels = self.labels.iter();
         search.extend(labels.map(|label| format!("label:\"{}\"", label.replace('"', ""))));
+        match &self.reviewer {
+            Some(Reviewer::From(login)) if pull => {
+                search.push(format!("review-requested:{}", word(login)));
+            }
+            Some(Reviewer::By(login)) if pull => {
+                search.push(format!("reviewed-by:{}", word(login)));
+            }
+            _ => {}
+        }
+        if self.draft && pull {
+            search.push("is:draft".to_owned());
+        }
         if !self.text.trim().is_empty() {
             search.push(self.text.trim().to_owned());
         }
@@ -222,5 +252,19 @@ mod tests {
             ..Filter::default()
         };
         assert!(merged.pulls() && !merged.issues());
+    }
+
+    #[test]
+    fn a_reviewer_and_drafts_narrow_to_pull_requests() {
+        let filter = Filter {
+            reviewer: Some(Reviewer::By("a b".to_owned())),
+            draft: true,
+            ..Filter::default()
+        };
+        assert!(!filter.is_plain() && !filter.issues() && filter.pulls());
+        assert_eq!(
+            filter.terms(true),
+            ["is:open", "reviewed-by:ab", "is:draft"]
+        );
     }
 }

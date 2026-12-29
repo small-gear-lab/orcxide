@@ -6390,5 +6390,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "選択中のアカウントではこの画像を GitHub にアップロードできませんでした。GitHub で添付するか、画像 URL を使ってください。",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub にこの画像をアップロードできませんでした。接続を確認して、もう一度貼り付けてください。",
   "Could not attach image: {}": "画像を添付できませんでした: {}",
-  "Wait for images to finish uploading, then send again.": "画像のアップロードが終わるまで待ってから、もう一度送信してください。"
+  "Wait for images to finish uploading, then send again.": "画像のアップロードが終わるまで待ってから、もう一度送信してください。",
+  "Draft only": "下書きのみ",
+  "Review from": "レビュー依頼先",
+  "Reviewed by": "レビュアー",
+  "Review from: {}": "レビュー依頼先: {}",
+  "Reviewed by: {}": "レビュアー: {}"
 }

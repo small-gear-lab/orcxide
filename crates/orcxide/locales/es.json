@@ -6501,5 +6501,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub no pudo subir esta imagen con la cuenta seleccionada. Adjúntala en GitHub o usa una URL de imagen.",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub no pudo subir esta imagen. Comprueba tu conexión y vuelve a pegarla.",
   "Could not attach image: {}": "No se pudo adjuntar la imagen: {}",
-  "Wait for images to finish uploading, then send again.": "Espera a que terminen de subirse las imágenes y vuelve a enviar."
+  "Wait for images to finish uploading, then send again.": "Espera a que terminen de subirse las imágenes y vuelve a enviar.",
+  "Draft only": "Solo borradores",
+  "Review from": "Revisión de",
+  "Reviewed by": "Revisado por",
+  "Review from: {}": "Revisión de: {}",
+  "Reviewed by: {}": "Revisado por: {}"
 }

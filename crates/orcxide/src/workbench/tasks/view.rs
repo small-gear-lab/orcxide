@@ -19,11 +19,14 @@ use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 use super::folder_name;
-use crate::github::query::{Filter, Kinds, State, Whose};
+use crate::github::query::{Filter, Kinds, Reviewer, State, Whose};
 use crate::github::trackers::Preset;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
+
+/// Which of the two a login is as a reviewer.
+type Kind = fn(String) -> Reviewer;
 
 /// What the file of the view holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +39,8 @@ struct Kept {
     whose: Whose,
     author: Option<String>,
     labels: Vec<String>,
+    reviewer: Option<Reviewer>,
+    draft: bool,
     jira: super::jira::Kept,
     linear: super::linear::Mode,
     /// The template of one's own for a prompt of Jira.
@@ -50,6 +55,7 @@ impl Workbench {
         let filter = &mut self.review.filter;
         (filter.kinds, filter.state, filter.whose) = (kept.kinds, kept.state, kept.whose);
         (filter.author, filter.labels) = (kept.author, kept.labels);
+        (filter.reviewer, filter.draft) = (kept.reviewer, kept.draft);
         self.review.jira.kept = kept.jira;
         self.review.linear.mode = kept.linear;
         self.review.jira_template = kept.jira_template;
@@ -101,6 +107,7 @@ impl Workbench {
             |kept| {
                 (kept.kinds, kept.state, kept.whose) = (filter.kinds, filter.state, filter.whose);
                 (kept.author, kept.labels) = (filter.author, filter.labels);
+                (kept.reviewer, kept.draft) = (filter.reviewer, filter.draft);
             },
             cx,
         );
@@ -180,7 +187,7 @@ impl Workbench {
             .collect();
         labels.extend(missing);
         let chosen = filter.labels.clone();
-        let of = workbench;
+        let of = workbench.clone();
         let label = if chosen.is_empty() {
             tr("Label").to_owned()
         } else {
@@ -209,6 +216,17 @@ impl Workbench {
                 })
             });
 
+        // Orca asks only GitHub for these, and only of pull requests.
+        let of_pulls = filter.pulls() && !self.tasks.gitlab;
+        let reviewer = of_pulls.then(|| self.reviewer_menu(workbench, cx));
+        let draft = of_pulls.then(|| {
+            button("filter-draft", tr("Draft only"), filter.draft, cx)
+                .debug_selector(|| "filter-draft".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.filter_tasks(|filter| filter.draft = !filter.draft, window, cx);
+                }))
+        });
+
         div()
             .flex()
             .flex_wrap()
@@ -216,6 +234,8 @@ impl Workbench {
             .gap_2()
             .child(div().child(author))
             .child(div().child(label))
+            .children(reviewer)
+            .children(draft)
             .children(self.repository_menu(cx))
             .when(self.review.view_file.is_some(), |row| {
                 row.child(
@@ -224,6 +244,52 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, _, cx| this.keep_default_view(cx))),
                 )
             })
+    }
+
+    /// The reviewer: one who is asked for a review, or one who gave it.
+    fn reviewer_menu(&self, of: WeakEntity<Self>, _: &Context<Self>) -> Div {
+        let chosen = self.review.filter.reviewer.clone();
+        let mut logins = vec!["@me".to_owned()];
+        logins.extend(self.tasks.authors.iter().cloned());
+        if let Some(Reviewer::From(login) | Reviewer::By(login)) = &chosen
+            && !logins.contains(login)
+        {
+            logins.push(login.clone());
+        }
+        let label = match &chosen {
+            None => tr("Review from").to_owned(),
+            Some(Reviewer::From(login)) => trf("Review from: {}", &[login]),
+            Some(Reviewer::By(login)) => trf("Reviewed by: {}", &[login]),
+        };
+        let menu = Button::new("filter-reviewer")
+            .debug_selector(|| "filter-reviewer".to_owned())
+            .label(label)
+            .xsmall()
+            .dropdown_menu(move |menu, _, _| {
+                let menu = menu.scrollable(true).max_h(px(320.));
+                let kinds: [(&str, Kind); 2] = [
+                    (tr("Review requested"), Reviewer::From),
+                    (tr("Reviewed by"), Reviewer::By),
+                ];
+                kinds.into_iter().fold(menu, |menu, (title, kind)| {
+                    logins.iter().fold(menu.label(title), |menu, login| {
+                        let (of, reviewer) = (of.clone(), kind(login.clone()));
+                        let on = chosen.as_ref() == Some(&reviewer);
+                        let item = PopupMenuItem::new(login.clone()).checked(on);
+                        menu.item(item.on_click(move |_, window, cx| {
+                            let reviewer = (!on).then(|| reviewer.clone());
+                            let _ = of.update(cx, |this, cx| {
+                                this.filter_tasks(
+                                    |filter| set_reviewer(filter, reviewer),
+                                    window,
+                                    cx,
+                                );
+                            });
+                        }))
+                    })
+                })
+            });
+        div().child(menu)
     }
 
     /// The menu of the repositories that are listed, when there is more than one to choose.
@@ -372,6 +438,13 @@ fn set_author(filter: &mut Filter, author: Option<String>) {
         filter.whose = Whose::Anyone;
     }
     filter.author = author;
+}
+
+fn set_reviewer(filter: &mut Filter, reviewer: Option<Reviewer>) {
+    if reviewer.is_some() && filter.whose == Whose::ReviewRequested {
+        filter.whose = Whose::Anyone;
+    }
+    filter.reviewer = reviewer;
 }
 
 fn toggle<T: PartialEq>(list: &mut Vec<T>, one: T) {

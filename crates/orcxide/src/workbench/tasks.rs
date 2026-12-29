@@ -383,7 +383,18 @@ impl Workbench {
         ];
         let kinds = Self::chips(kinds, filter.kinds, |f, kinds| f.kinds = kinds, cx);
         let states = Self::chips(states, filter.state, |f, state| f.state = state, cx);
-        let whose = Self::chips(whose, filter.whose, |f, whose| f.whose = whose, cx);
+        let whose = Self::chips(
+            whose,
+            filter.whose,
+            |f, whose| {
+                f.whose = whose;
+                // One reviewer at a time.
+                if whose == Whose::ReviewRequested {
+                    f.reviewer = None;
+                }
+            },
+            cx,
+        );
         self.tasks.filtered.then(|| {
             div()
                 .flex()

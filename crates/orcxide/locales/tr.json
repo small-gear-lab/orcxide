@@ -6418,5 +6418,10 @@
   "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub bu görseli seçili hesapla yükleyemedi. GitHub'da ekleyin veya bir görsel URL'si kullanın.",
   "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub bu görseli yükleyemedi. Bağlantınızı kontrol edip tekrar yapıştırın.",
   "Could not attach image: {}": "Görsel eklenemedi: {}",
-  "Wait for images to finish uploading, then send again.": "Görsellerin yüklenmesi bitince yeniden gönderin."
+  "Wait for images to finish uploading, then send again.": "Görsellerin yüklenmesi bitince yeniden gönderin.",
+  "Draft only": "Yalnızca taslaklar",
+  "Review from": "İnceleme isteneni",
+  "Reviewed by": "İnceleyen",
+  "Review from: {}": "İnceleme isteneni: {}",
+  "Reviewed by: {}": "İnceleyen: {}"
 }
