@@ -378,6 +378,7 @@ impl Chat {
         self.context = shown.context;
         self.model = shown.model;
         self.named = shown.named;
+        self.unrewindable = shown.older_history.then_some("This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.");
         self.spent = shown.limit;
         match added {
             // At rest or not, the rows above a message are the same.

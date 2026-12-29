@@ -132,6 +132,8 @@ pub(super) struct Chat {
     pub(super) compacted_at: Vec<i64>,
     /// The title the agent gave its conversation.
     pub(super) named: Option<String>,
+    /// Why its history can never be taken back, as of an older thread of Codex.
+    unrewindable: Option<&'static str>,
     /// The checks of its pull requests.
     ci: ci::Watch,
     /// How far the next message of the chat is from being asked about.
@@ -239,6 +241,7 @@ impl Workbench {
             earlier: None,
             compacted_at: Vec::new(),
             named: None,
+            unrewindable: None,
             predicted: predict::Turn::Unseen,
             ci: ci::Watch::default(),
         });

@@ -180,7 +180,9 @@ impl Workbench {
             .sidebar
             .queued
             .iter()
-            .filter(|(_, queue)| !queue.paused && !queue.messages.is_empty())
+            .filter(|&(&pane, queue)| {
+                self.care.rewinding != Some(pane) && !queue.paused && !queue.messages.is_empty()
+            })
             .filter_map(|(&pane, queue)| {
                 let held = self.panes.get(&pane)?;
                 let file = held.status_file.clone().or_else(|| {

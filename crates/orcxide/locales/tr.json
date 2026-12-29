@@ -6046,5 +6046,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "Botlarınızın Gmail, Takvim ve Drive’ı sizin adınıza kullanmasına izin verin. Google oturum bilgileriniz bu bilgisayarda kalır.",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "Botlarınıza Gmail, Takvim ve Drive erişimi verin. Oturum bilgileriniz bu bilgisayarda kalır.",
   "{} becomes the default.": "{} varsayılan hesap olacak.",
-  "{} actions": "{} hesabıyla ilgili işlemler"
+  "{} actions": "{} hesabıyla ilgili işlemler",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "Bu eski Codex sohbetinde önceki bir mesaja dönülemiyor. Buraya geri dön özelliğini kullanmak için yeni bir sohbet başlatın.",
+  "This chat can't go back to an earlier message.": "Bu sohbette önceki bir mesaja dönülemiyor.",
+  "The agent couldn't go back to this message.": "Ajan bu mesaja dönemedi.",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "orcxide bu mesaja dönemedi. Devam etmeden önce sohbeti kontrol edin.",
+  "Wait for the conversation to go back to the earlier message.": "Sohbetin önceki mesaja dönmesini bekleyin."
 }

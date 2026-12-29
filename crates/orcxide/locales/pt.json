@@ -6122,5 +6122,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "Deixe seus bots usarem o Gmail, a Agenda e o Drive como você. Seu login do Google fica neste computador.",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "Dê aos seus bots acesso ao Gmail, à Agenda e ao Drive. Seu login fica neste computador.",
   "{} becomes the default.": "{} passa a ser a padrão.",
-  "{} actions": "Ações de {}"
+  "{} actions": "Ações de {}",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "Este chat antigo do Codex não permite voltar a uma mensagem anterior. Inicie um novo chat para usar Voltar até aqui.",
+  "This chat can't go back to an earlier message.": "Este chat não permite voltar a uma mensagem anterior.",
+  "The agent couldn't go back to this message.": "O agente não conseguiu voltar a esta mensagem.",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "O orcxide não conseguiu voltar a esta mensagem. Confira a conversa antes de continuar.",
+  "Wait for the conversation to go back to the earlier message.": "Aguarde a conversa voltar à mensagem anterior."
 }

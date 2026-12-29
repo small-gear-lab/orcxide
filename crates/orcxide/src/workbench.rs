@@ -442,6 +442,8 @@ const EDITOR: &str = if cfg!(test) {
 /// What is looked after for the chats of agents.
 #[derive(Default)]
 struct ChatCare {
+    /// The pane whose conversation is being taken back: nothing is sent to it meanwhile.
+    rewinding: Option<Id>,
     /// What is known of the sessions of agents, for the limits that end their turns.
     limits: BTreeMap<Id, usage_resume::Watched>,
     /// The tabs whose chat name is being written.

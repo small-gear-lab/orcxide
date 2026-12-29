@@ -5,13 +5,17 @@
 //! Going back to a message of a chat, and forking from a response: each starts the agent on a new conversation that
 //! holds what came before. The conversation it is made from is left as it is.
 
-use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::{Message, Until, branch_conversation};
+use orcxide_core::checkpoints::Preview;
+use orcxide_core::{
+    CodexRewindError, Message, Until, branch_conversation, rewind_codex, session_file_of,
+};
 
 use super::Chat;
 use crate::i18n::{tr, trf};
+use crate::status::session_file;
 use crate::workbench::{Id, Workbench};
 
 /// Whether this is the last words of the agent in a turn that is over.
@@ -37,6 +41,29 @@ fn left_behind(messages: &[Message], index: usize) -> usize {
     messages[index..].iter().filter(|m| m.said()).count()
 }
 
+/// The rollout that a thread of the Codex of `home` goes on in.
+fn session_file_of_thread(home: &std::path::Path, thread: &str) -> Option<std::path::PathBuf> {
+    let roots = orcxide_core::Roots {
+        codex: home.to_owned(),
+        ..orcxide_core::Roots::under(home)
+    };
+    session_file_of(&roots, "codex", thread)
+}
+
+fn rewind_refused(error: &CodexRewindError) -> String {
+    let said = match error {
+        CodexRewindError::NotPaginated => {
+            "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here."
+        }
+        CodexRewindError::Unsupported => "This chat can't go back to an earlier message.",
+        CodexRewindError::Refused(_) => "The agent couldn't go back to this message.",
+        CodexRewindError::Failed(_) => {
+            "orcxide couldn't go back to this message. Check the conversation before continuing."
+        }
+    };
+    tr(said).to_owned()
+}
+
 impl Workbench {
     fn branches(chat: &Chat, message: &Message) -> bool {
         chat.kind() == "claude" && message.record.is_some() && message.said()
@@ -44,16 +71,26 @@ impl Workbench {
 
     /// Whether the chat can go back to before the message at `index`.
     pub(super) fn rewinds(chat: &Chat, index: usize, message: &Message) -> bool {
+        if chat.kind() == "codex" {
+            // Codex takes back a turn of its own, the first one too. Of an older thread the row says why not.
+            return chat.host.is_none()
+                && message.from_user
+                && message.said()
+                && (message.record.is_some() || chat.unrewindable.is_some());
+        }
         // Nothing comes before the first words of a conversation.
         Self::branches(chat, message) && message.from_user && (index > 0 || chat.more)
+    }
+
+    /// Why the chat cannot be rewound now, which its rows say.
+    pub(super) fn no_rewind(chat: &Chat) -> Option<&'static str> {
+        chat.unrewindable
+            .or_else(|| Self::works(chat).then_some("Available when chat is idle"))
     }
 
     /// What can be done from the message at `index`: to go back to it, or to fork from it.
     pub(super) fn branch_actions(chat: &Chat, index: usize, cx: &Context<Self>) -> Option<Div> {
         let message = chat.messages.get(index)?;
-        if !Self::branches(chat, message) {
-            return None;
-        }
         let button = |id: &'static str, label: &'static str| {
             Button::new((id, index))
                 .debug_selector(move || format!("{id}-{index}"))
@@ -65,10 +102,17 @@ impl Workbench {
             if !Self::rewinds(chat, index, message) {
                 return None;
             }
-            button("rewind", "Rewind").on_click(cx.listener(move |this, _, window, cx| {
-                this.ask_rewind(index, window, cx);
-            }))
-        } else if ends_answer(&chat.messages, index, Self::works(chat)) {
+            let rewind =
+                button("rewind", "Rewind").on_click(cx.listener(move |this, _, window, cx| {
+                    this.ask_rewind(index, window, cx);
+                }));
+            match chat.unrewindable {
+                Some(why) => rewind.disabled(true).tooltip(tr(why)),
+                None => rewind,
+            }
+        } else if Self::branches(chat, message)
+            && ends_answer(&chat.messages, index, Self::works(chat))
+        {
             button("fork", "Fork from this response")
                 .tooltip(tr(
                     "The new chat includes this whole response, up to the end of its turn.",
@@ -87,9 +131,8 @@ impl Workbench {
         let Some(chat) = &self.chat else {
             return;
         };
-        if Self::works(chat) {
-            self.sidebar
-                .report(tr("Available when chat is idle").to_owned());
+        if let Some(why) = Self::no_rewind(chat) {
+            self.sidebar.report(tr(why).to_owned());
             cx.notify();
             return;
         }
@@ -102,14 +145,119 @@ impl Workbench {
         self.ask_rewind_with_files(index, lost, window, cx);
     }
 
-    /// Go back to before the message at `index`; whether it was done.
+    /// Go back to before the message at `index`, and put the files back as `files` says once that is done.
     pub(super) fn rewind(
         &mut self,
         index: usize,
+        files: Option<Preview>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> bool {
-        self.branch(index, Until::Before, window, cx)
+    ) {
+        if self
+            .chat
+            .as_ref()
+            .is_some_and(|chat| chat.kind() == "codex")
+        {
+            self.rewind_codex_chat(index, files, window, cx);
+        } else if self.branch(index, Until::Before, window, cx)
+            && let Some(files) = files
+        {
+            Self::restore_files(files, window, cx);
+        }
+    }
+
+    /// Have Codex take the thread of the chat back to before the turn of the message at `index`, then start it
+    /// anew on the thread, with the words in the field.
+    fn rewind_codex_chat(
+        &mut self,
+        index: usize,
+        files: Option<Preview>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let Some(message) = chat.messages.get(index) else {
+            return;
+        };
+        let (Some(turn), Some((file, _))) = (message.record.clone(), chat.read.as_ref()) else {
+            return;
+        };
+        let (agent, pane): (String, Id) = (chat.agent.clone(), chat.pane);
+        let words = message.text.clone();
+        let file = file.clone();
+        let Some(thread) = std::fs::read_to_string(session_file(&chat.status_file))
+            .ok()
+            .map(|id| id.trim().to_owned())
+        else {
+            return;
+        };
+        let launch = self
+            .launches()
+            .into_iter()
+            .find(|l| l.key.as_deref() == Some(&agent));
+        let home = self.chat_roots(&agent).map(|roots| roots.codex);
+        let (Some(launch), Some(home)) = (launch, home) else {
+            self.sidebar
+                .report(tr("This chat can't go back to an earlier message.").to_owned());
+            cx.notify();
+            return;
+        };
+        // A server that Codex shares between its terminals would go on with the thread as it was.
+        if crate::codex_server::is_served(&home) {
+            self.sidebar
+                .report(tr("This chat can't go back to an earlier message.").to_owned());
+            cx.notify();
+            return;
+        }
+        let directory = self.directory_of_pane(pane, cx);
+        let mut codex = vec![launch.program.to_string_lossy().into_owned()];
+        let own = launch.arguments.len().min(launch.head);
+        codex.extend_from_slice(&launch.arguments[..own]);
+        let environment = launch.environment;
+        self.care.rewinding = Some(pane);
+        let asked = cx.background_spawn(async move {
+            // What the chat shows must be the thread that is taken back.
+            if session_file_of_thread(&home, &thread).as_deref() != Some(file.as_path()) {
+                return Err(CodexRewindError::Refused(String::new()));
+            }
+            rewind_codex(&codex, &environment, &home, &thread, &turn).map(|()| thread)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let done = asked.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.care.rewinding = None;
+                let thread = match done {
+                    Ok(thread) => thread,
+                    Err(error) => {
+                        this.sidebar.report(rewind_refused(&error));
+                        cx.notify();
+                        return;
+                    }
+                };
+                if this.chat.as_ref().is_some_and(|chat| chat.pane == pane) {
+                    this.leave_chat(window, cx);
+                }
+                if let Some(files) = files {
+                    Self::restore_files(files, window, cx);
+                }
+                if !this.resume(&agent, &thread, directory, window, cx) {
+                    return;
+                }
+                this.close_pane(pane, window, cx);
+                this.toggle_chat(window, cx);
+                this.fill_composer(words, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn fill_composer(&self, words: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(chat) = &self.chat {
+            let input = chat.composer.input.clone();
+            input.update(cx, |input, cx| input.set_value(words, window, cx));
+        }
     }
 
     /// Start the agent of the chat on its conversation up to the message at `index`, in a new tab. A rewind ends the
@@ -156,11 +304,8 @@ impl Workbench {
             self.close_pane(pane, window, cx);
         }
         self.toggle_chat(window, cx);
-        if until == Until::Before
-            && let Some(chat) = &self.chat
-        {
-            let input = chat.composer.input.clone();
-            input.update(cx, |input, cx| input.set_value(words, window, cx));
+        if until == Until::Before {
+            self.fill_composer(words, window, cx);
         }
         true
     }

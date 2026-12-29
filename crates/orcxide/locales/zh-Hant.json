@@ -6019,5 +6019,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "讓你的 bots 以你的身分使用 Gmail、日曆和雲端硬碟。你的 Google 登入資訊會保留在這台電腦上。",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "讓你的 bots 存取 Gmail、日曆和雲端硬碟。你的登入資訊會保留在這台電腦上。",
   "{} becomes the default.": "{} 會成為預設帳戶。",
-  "{} actions": "{} 的操作"
+  "{} actions": "{} 的操作",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "此舊版 Codex 聊天無法返回到更早的訊息。請開始新聊天以使用「回溯到此處」。",
+  "This chat can't go back to an earlier message.": "此聊天無法返回到更早的訊息。",
+  "The agent couldn't go back to this message.": "代理程式無法返回到此訊息。",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "orcxide 無法返回到此訊息。請在繼續前檢查對話。",
+  "Wait for the conversation to go back to the earlier message.": "請等待對話回溯到更早的訊息。"
 }

@@ -6,6 +6,9 @@ mod cache;
 mod calls;
 pub use calls::{Call, Change, FileEdit, Line};
 mod chats;
+mod codex_history;
+mod codex_rewind;
+pub use codex_rewind::{CodexRewindError, rewind_codex};
 mod databases;
 mod deletion;
 pub use deletion::{Deleters, Undeletable, delete_session, undeletable};
@@ -286,18 +289,16 @@ pub fn session_file_of(roots: &Roots, agent: &str, id: &str) -> Option<PathBuf> 
     let kind = chat_transcript(agent).unwrap_or(agent);
     let mut found = Vec::new();
     match kind {
-        "codex" => transcripts(&roots.codex.join("sessions"), 3, &mut found),
+        "codex" => return codex_history::of_thread(&roots.codex.join("sessions"), id),
         "claude" => transcripts(&roots.claude.join("projects"), 1, &mut found),
         "grok" | "muse" | "omp" | "opencode" => return named_session(roots, agent, id),
         _ => {}
     }
     found.into_iter().map(|(_, file)| file).find(|file| {
-        // Claude Code names the file after the session, Codex ends the name with it.
+        // Claude Code names the file after the session.
         file.file_stem()
             .and_then(|s| s.to_str())
-            .is_some_and(|stem| {
-                stem == id || (kind == "codex" && stem.ends_with(&format!("-{id}")))
-            })
+            .is_some_and(|stem| stem == id)
     })
 }
 
@@ -361,6 +362,8 @@ pub struct Shown {
     pub scheduled: bool,
     /// The title its agent gave it, where it saves one.
     pub named: Option<String>,
+    /// A thread of Codex whose history cannot be taken back.
+    pub older_history: bool,
 }
 
 /// What a chat shows of a session, with its last `limit` messages.
@@ -394,6 +397,7 @@ fn window(agent: &str, file: &Path, limit: usize, chat: bool) -> Shown {
         cache: reading.cache,
         scheduled,
         named: reading.named,
+        older_history: reading.paginated == Some(false),
     }
 }
 
@@ -498,6 +502,8 @@ struct Reading {
     calls_made: usize,
     /// The message of Gemini that was read last, and whether it said something.
     last: Option<(String, bool)>,
+    /// Whether the history of a thread of Codex is kept in pages, where it says.
+    paginated: Option<bool>,
 }
 
 impl Reading {
@@ -719,6 +725,42 @@ impl Reading {
         }
     }
 
+    /// The turn of Codex that the words of the user began is where a chat of it can be rewound to. Codex says with
+    /// each item which turn it is part of; what is said later in the same turn steers it and is no place of its own.
+    fn keep_turn(&mut self, payload: &Value) {
+        if payload.pointer("/item/type").and_then(Value::as_str) != Some("UserMessage") {
+            return;
+        }
+        let Some(turn) = payload.get("turn_id").and_then(Value::as_str) else {
+            return;
+        };
+        if self
+            .messages
+            .iter()
+            .any(|m| m.record.as_deref() == Some(turn))
+        {
+            return;
+        }
+        let parts = payload.pointer("/item/content").and_then(Value::as_array);
+        let words: Vec<&str> = parts
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part.get("text").and_then(Value::as_str))
+            .collect();
+        let words = words.join(" ");
+        let said = self
+            .messages
+            .iter_mut()
+            .rev()
+            .find(|m| m.from_user && m.said());
+        if let Some(message) = said
+            && message.record.is_none()
+            && (message.text == words.trim() || !message.pictures.is_empty())
+        {
+            message.record = Some(turn.to_owned());
+        }
+    }
+
     fn codex(&mut self, line: &Value) {
         let Some(payload) = line.get("payload") else {
             return;
@@ -726,6 +768,7 @@ impl Reading {
         let field = |name| payload.get(name).and_then(Value::as_str);
         match line.get("type").and_then(Value::as_str) {
             Some("session_meta") => {
+                self.paginated = Some(field("history_mode") == Some("paginated"));
                 self.id = field("id").map(str::to_owned);
                 self.directory = field("cwd").map(PathBuf::from);
                 let branch = payload.pointer("/git/branch").and_then(Value::as_str);
@@ -746,6 +789,7 @@ impl Reading {
                 self.codex_meters(payload);
             }
             Some("event_msg") => match field("type") {
+                Some("item_completed") if self.chat => self.keep_turn(payload),
                 Some("turn_aborted") => self.aside(Aside::Interrupted, ""),
                 Some("context_compacted") => {
                     self.codex_meters(payload);
@@ -889,6 +933,10 @@ fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Read
         "jcode" => documents::jcode(file, &mut reading)?,
         "muse" => documents::muse(file, &mut reading)?,
         "dsh" => documents::dsh(file, &mut reading)?,
+        "codex" => codex_history::each_record(file, |value| {
+            reading.at = written(&value);
+            reading.codex(&value);
+        })?,
         "grok" => chats::grok(file, &mut reading)?,
         "cursor" => chats::cursor(file, &mut reading)?,
         "antigravity" => chats::antigravity(file, &mut reading)?,
@@ -906,7 +954,6 @@ fn reading_of(agent: &str, file: &Path, limit: usize, chat: bool) -> Option<Read
                     }
                 }
                 "codebuddy" => reading.codebuddy(&value),
-                "codex" => reading.codex(&value),
                 "gemini" => reading.gemini(&value),
                 "copilot" => reading.copilot(&value),
                 "droid" => reading.droid(&value),
@@ -970,7 +1017,7 @@ fn candidates(roots: &Roots) -> (Vec<Candidate>, Vec<PathBuf>) {
     // One directory for each project; deeper are the files of subagents.
     add(&mut files, "claude", &roots.claude.join("projects"), 1);
     // Year, month, day.
-    add(&mut files, "codex", &roots.codex.join("sessions"), 3);
+    add_codex(&mut files, &roots.codex.join("sessions"));
     let mut gemini = Vec::new();
     others::gemini_chats(&roots.gemini, &mut gemini);
     files.extend(
@@ -1036,6 +1083,16 @@ fn add(found: &mut Vec<Candidate>, agent: &'static str, directory: &Path, depth:
             .into_iter()
             .filter_map(|(_, file)| Candidate::of(agent, file, &[])),
     );
+}
+
+/// The threads of Codex under `directory`, each once.
+fn add_codex(found: &mut Vec<Candidate>, directory: &Path) {
+    let mut files = Vec::new();
+    transcripts(directory, 3, &mut files);
+    let mut files: Vec<PathBuf> = files.into_iter().map(|(_, file)| file).collect();
+    codex_history::newest(&mut files);
+    let files = files.into_iter();
+    found.extend(files.filter_map(|file| Candidate::of("codex", file, &[])));
 }
 
 /// The sessions of `files`, from what is known or else read now, in their order.
@@ -1130,6 +1187,34 @@ mod tests {
             .expect("session");
         assert_eq!(session.title, "first words");
         assert_eq!(session.preview, "done, see Zebras");
+    }
+
+    #[test]
+    fn a_turn_of_codex_is_rewound_to_by_its_first_words() {
+        let file = std::env::temp_dir().join(format!("orcxide-turns-{}.jsonl", std::process::id()));
+        let prompt = |turn: &str, words: &str| {
+            format!(
+                "{}\n{}\n",
+                serde_json::json!({"type": "response_item", "payload": {"type": "message",
+                    "role": "user", "content": [{"type": "input_text", "text": words}]}}),
+                serde_json::json!({"type": "event_msg", "payload": {"type": "item_completed",
+                    "turn_id": turn, "item": {"type": "UserMessage",
+                    "content": [{"type": "text", "text": words}]}}}),
+            )
+        };
+        let shown = |mode: &str| {
+            let meta = serde_json::json!({"type": "session_meta",
+                "payload": {"id": "t", "history_mode": mode}});
+            let turns = prompt("a", "one") + &prompt("a", "steered") + &prompt("b", "two");
+            fs::write(&file, format!("{meta}\n{turns}")).expect("write");
+            chat_window("codex", &file, 10)
+        };
+        let paged = shown("paginated");
+        let records: Vec<_> = paged.messages.iter().map(|m| m.record.as_deref()).collect();
+        assert_eq!(records, [Some("a"), None, Some("b")]);
+        assert!(!paged.older_history);
+        assert!(shown("legacy").older_history);
+        let _ = fs::remove_file(&file);
     }
 
     #[test]

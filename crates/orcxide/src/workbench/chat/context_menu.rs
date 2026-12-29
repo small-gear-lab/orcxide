@@ -73,8 +73,8 @@ pub(super) fn code_at(text: &str, offset: usize) -> Option<String> {
 enum Rewind {
     Not,
     Now,
-    /// Once the agent is done with its turn.
-    Later,
+    /// Why not as things are.
+    Refused(&'static str),
 }
 
 /// How the pane of the chat stands in its tab.
@@ -231,11 +231,7 @@ impl Workbench {
             message: message.map(|(index, message)| (index, message.text.clone())),
             rewind: match message {
                 Some((index, message)) if Self::rewinds(chat, index, message) => {
-                    if Self::works(chat) {
-                        Rewind::Later
-                    } else {
-                        Rewind::Now
-                    }
+                    Self::no_rewind(chat).map_or(Rewind::Now, Rewind::Refused)
                 }
                 _ => Rewind::Not,
             },
@@ -337,8 +333,10 @@ impl Workbench {
             }));
             if facts.rewind != Rewind::Not {
                 // A disabled row says why.
-                let later = facts.rewind == Rewind::Later;
-                let reason = later.then(|| tr("Available when chat is idle"));
+                let reason = match facts.rewind {
+                    Rewind::Refused(why) => Some(tr(why)),
+                    _ => None,
+                };
                 let row = target.on_click(rewind_row(reason), move |this, window, cx| {
                     this.ask_rewind(index, window, cx);
                 });

@@ -6119,5 +6119,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "Permettez à vos bots d’utiliser Gmail, Agenda et Drive en votre nom. Votre connexion Google reste sur cet ordinateur.",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "Donnez à vos bots accès à Gmail, Agenda et Drive. Votre connexion reste sur cet ordinateur.",
   "{} becomes the default.": "{} devient le compte par défaut.",
-  "{} actions": "Actions pour {}"
+  "{} actions": "Actions pour {}",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "Ce chat Codex plus ancien ne peut pas revenir à un message antérieur. Démarrez un nouveau chat pour utiliser « Revenir ici ».",
+  "This chat can't go back to an earlier message.": "Ce chat ne peut pas revenir à un message antérieur.",
+  "The agent couldn't go back to this message.": "L'agent n'a pas pu revenir à ce message.",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "orcxide n'a pas pu revenir à ce message. Vérifiez la conversation avant de continuer.",
+  "Wait for the conversation to go back to the earlier message.": "Attendez que la conversation revienne au message antérieur."
 }

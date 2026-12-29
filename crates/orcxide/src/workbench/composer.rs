@@ -593,8 +593,23 @@ impl Workbench {
         }));
     }
 
+    /// Whether the conversation of the chat is being taken back, which is said: nothing is sent to it meanwhile.
+    fn held_by_rewind(&mut self, cx: &mut Context<Self>) -> bool {
+        let pane = self.chat.as_ref().map(|chat| chat.pane);
+        let held = pane.is_some() && self.care.rewinding == pane;
+        if held {
+            let why = tr("Wait for the conversation to go back to the earlier message.");
+            self.sidebar.report(why.to_owned());
+            cx.notify();
+        }
+        held
+    }
+
     /// Send what is in the field, with what is attached, to the agent.
     pub(super) fn say(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.held_by_rewind(cx) {
+            return;
+        }
         // What is still being copied would be left behind.
         let Some(chat) = self.chat.as_ref().filter(|c| c.composer.copying == 0) else {
             return;

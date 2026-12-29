@@ -6018,5 +6018,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "ボットがあなたとして Gmail、カレンダー、ドライブを使えるようにします。Google のサインイン情報はこのコンピューターに保存されます。",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "ボットに Gmail、カレンダー、ドライブへのアクセスを許可します。サインイン情報はこのコンピューターに保存されます。",
   "{} becomes the default.": "{} がデフォルトになります。",
-  "{} actions": "{} の操作"
+  "{} actions": "{} の操作",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "この古い Codex チャットは以前のメッセージに戻れません。「ここに巻き戻す」を使用するには、新規チャットを開始してください。",
+  "This chat can't go back to an earlier message.": "このチャットは以前のメッセージに戻れません。",
+  "The agent couldn't go back to this message.": "Agent はこのメッセージに戻れませんでした。",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "orcxide はこのメッセージに戻れませんでした。続行する前に会話を確認してください。",
+  "Wait for the conversation to go back to the earlier message.": "会話が以前のメッセージに戻るまでお待ちください。"
 }

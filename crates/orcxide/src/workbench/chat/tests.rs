@@ -2307,3 +2307,116 @@ fn the_chat_of_a_bot_has_its_own_setting_for_follow_ups(cx: &mut TestAppContext)
     assert!(cx.debug_bounds("queued-0").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A Codex that runs as `thread`, whose app server takes it back and writes what it is asked.
+fn codex_stand_in(root: &std::path::Path, thread: &str) {
+    let asked = root.join("asked");
+    crate::stand_in::write(
+        root.join("bin/codex"),
+        &format!(
+            r#"#!/bin/sh
+case " $* " in
+*" app-server "*)
+    while IFS= read -r line; do
+        printf '%s\n' "$line" >> '{asked}'
+        id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+        case $line in
+            *'"initialize"'*) echo "{{\"id\":$id,\"result\":{{}}}}" ;;
+            *thread/resume*) echo "{{\"id\":$id,\"result\":{{\"thread\":{{\"historyMode\":\"paginated\"}}}}}}" ;;
+            *thread/revert*) echo "{{\"id\":$id,\"result\":{{\"thread\":{{\"id\":\"{thread}\"}}}}}}" ;;
+        esac
+    done
+    exit ;;
+esac
+printf {thread} > "${{ORCXIDE_STATUS%.*}}.session"
+printf '\033[?2004h'
+echo started
+cat
+"#,
+            asked = asked.display(),
+        ),
+    );
+}
+
+/// Codex takes the history of its thread back itself, asked over its app server.
+#[gpui_kit::test]
+fn a_chat_of_codex_is_rewound_by_its_app_server(cx: &mut TestAppContext) {
+    const THREAD: &str = "01a2bf6b-33fb-7f83-a5e3-e2f94683f5e1";
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-codex-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let day = root.join("codex/sessions/2026/12/29");
+    std::fs::create_dir_all(&day).expect("directory");
+    let prompt = |turn: &str, words: &str| {
+        format!(
+            "{}\n{}\n",
+            serde_json::json!({"type": "response_item", "payload": {"type": "message",
+                "role": "user", "content": [{"type": "input_text", "text": words}]}}),
+            serde_json::json!({"type": "event_msg", "payload": {"type": "item_completed",
+                "turn_id": turn, "item": {"type": "UserMessage",
+                "content": [{"type": "text", "text": words}]}}}),
+        )
+    };
+    let meta = serde_json::json!({"type": "session_meta",
+        "payload": {"id": THREAD, "history_mode": "paginated"}});
+    let said = format!(
+        "{meta}\n{}{}",
+        prompt("turn-1", "one"),
+        prompt("turn-2", "two")
+    );
+    let rollout = day.join(format!("rollout-2026-12-29T10-30-03-{THREAD}.jsonl"));
+    std::fs::write(rollout, said).expect("write");
+    let place = Place { root: root.clone() };
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let asked = root.join("asked");
+    codex_stand_in(&root, THREAD);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    wait_for(&view, "started", &*cx);
+    cx.simulate_keystrokes("ctrl-shift-j");
+    let shown = |selector: &'static str, cx: &mut VisualTestContext| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while {
+            cx.run_until_parked();
+            cx.refresh().expect("drawn");
+            cx.debug_bounds(selector).is_none()
+        } {
+            assert!(Instant::now() < deadline, "no {selector}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+    // The first turn can be taken back too.
+    shown("rewind-0", cx);
+    click_selector("rewind-1", cx);
+    shown("rewind-confirm", cx);
+    assert!(!asked.exists(), "nothing before the answer");
+    click_selector("rewind-confirm", cx);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let words = loop {
+        cx.run_until_parked();
+        let words = cx.read_entity(&view, |workbench, cx| {
+            let chat = workbench.chat.as_ref()?;
+            Some(chat.composer.input.read(cx).value().to_string())
+        });
+        if words.as_deref() == Some("two") {
+            break words;
+        }
+        assert!(Instant::now() < deadline, "not rewound: {words:?}");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(words.as_deref(), Some("two"));
+    let asked = std::fs::read_to_string(&asked).expect("asked");
+    assert!(
+        asked.contains("thread/revert") && asked.contains(r#""beforeTurnId":"turn-2""#),
+        "{asked}"
+    );
+    drop(place);
+}

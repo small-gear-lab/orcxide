@@ -76,7 +76,8 @@ impl Workbench {
     }
 
     /// Keep the files of the workspace of `pane` as they are, before `words` is typed into it: what is written
-    /// next waits for it. Only the chats of Claude Code on this computer can be rewound.
+    /// next waits for it. Only the chats of Claude Code and Codex on this computer can be
+    /// rewound.
     pub(in crate::workbench) fn snapshot_before(
         &mut self,
         pane: Id,
@@ -84,7 +85,7 @@ impl Workbench {
         words: &str,
         cx: &Context<Self>,
     ) {
-        if kind != "claude" {
+        if !matches!(kind, "claude" | "codex") {
             return;
         }
         let Some(directory) = self.directory_of_pane(pane, cx) else {
@@ -179,9 +180,7 @@ impl Workbench {
                         "Rewind chat & files",
                         true,
                         move |this, window, cx| {
-                            if this.rewind(index, window, cx) {
-                                Self::restore_files(preview.clone(), window, cx);
-                            }
+                            this.rewind(index, Some(preview.clone()), window, cx);
                         },
                     );
                     choices.push(with);
@@ -191,7 +190,7 @@ impl Workbench {
                     "Rewind",
                     true,
                     move |this, window, cx| {
-                        this.rewind(index, window, cx);
+                        this.rewind(index, None, window, cx);
                     },
                 ));
                 asked.answerable(lines, choices);
@@ -201,7 +200,7 @@ impl Workbench {
         .detach();
     }
 
-    fn restore_files(preview: Preview, window: &Window, cx: &Context<Self>) {
+    pub(super) fn restore_files(preview: Preview, window: &Window, cx: &Context<Self>) {
         let root = preview.root.clone();
         let restore = cx.background_spawn(async move { checkpoints::restore(&preview, millis()) });
         cx.spawn_in(window, async move |this, cx| {

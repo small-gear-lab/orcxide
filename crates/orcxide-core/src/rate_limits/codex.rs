@@ -32,7 +32,7 @@ const NO_INSTALL: [(&str, &str); 5] = [
     ("AQUA_DISABLE_LAZY_INSTALL", "true"),
 ];
 
-struct Server(Child);
+pub(crate) struct Server(pub(crate) Child);
 
 impl Drop for Server {
     /// The server and what it started, as the `codex` of npm is a script that starts another program.
@@ -44,7 +44,7 @@ impl Drop for Server {
     }
 }
 
-enum Told {
+pub(crate) enum Told {
     Result(Value),
     Refused(String),
     Silent,
@@ -52,7 +52,7 @@ enum Told {
 }
 
 /// Wait for the answer to the request `id`; what else is written is not part of it.
-fn answer(lines: &Receiver<String>, id: u64, within: Duration) -> Told {
+pub(crate) fn answer(lines: &Receiver<String>, id: u64, within: Duration) -> Told {
     let deadline = std::time::Instant::now() + within;
     loop {
         let left = deadline.saturating_duration_since(std::time::Instant::now());

@@ -257,13 +257,13 @@ pub use secrets::{
 };
 pub use sessions::{
     Aside, Background, CONVERSATION_HITS_MOST, CONVERSATION_HITS_PAGE, Call as ToolCall,
-    Change as EditKind, ChatWithin, Context, ConversationHit, ConversationOrder,
+    Change as EditKind, ChatWithin, CodexRewindError, Context, ConversationHit, ConversationOrder,
     ConversationSought, Deleters, FileEdit, LimitCut, Line as EditLine, ListedSubagent, Message,
     Picture, Plan, PromptCache, Roots, Session, Shown, Subagent, SubagentState, Task, TaskStatus,
     Undeletable, Until, UsageLimit, add_resume_arguments, branch_conversation, chat_modified,
     chat_transcript, chat_window, chats_within, conversation, conversations, delete_chat,
-    delete_session, limit_cut, listed_subagents, resume_arguments, search_conversations,
-    session_cache, session_file_of, sessions, sessions_where, undeletable,
+    delete_session, limit_cut, listed_subagents, resume_arguments, rewind_codex,
+    search_conversations, session_cache, session_file_of, sessions, sessions_where, undeletable,
 };
 pub use setup_imports::{SetupCandidate, setup_candidates};
 pub use skills::{

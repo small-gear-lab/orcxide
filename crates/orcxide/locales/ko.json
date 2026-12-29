@@ -6019,5 +6019,10 @@
   "Let your bots use Gmail, Calendar and Drive as you. Your Google sign-in stays on this computer.": "봇이 내 계정으로 Gmail, 캘린더, 드라이브를 사용하게 하세요. Google 로그인 정보는 이 컴퓨터에 남습니다.",
   "Give your bots access to Gmail, Calendar and Drive. Your sign-in stays on this computer.": "봇에 Gmail, 캘린더, 드라이브 접근 권한을 부여하세요. 로그인 정보는 이 컴퓨터에 남습니다.",
   "{} becomes the default.": "{}이(가) 기본값이 됩니다.",
-  "{} actions": "{} 작업"
+  "{} actions": "{} 작업",
+  "This older Codex chat can't go back to an earlier message. Start a new chat to use Rewind to here.": "이 오래된 Codex 채팅은 이전 메시지로 돌아갈 수 없습니다. 여기로 되감기를 사용하려면 새 채팅을 시작하세요.",
+  "This chat can't go back to an earlier message.": "이 채팅은 이전 메시지로 돌아갈 수 없습니다.",
+  "The agent couldn't go back to this message.": "에이전트가 이 메시지로 돌아갈 수 없었습니다.",
+  "orcxide couldn't go back to this message. Check the conversation before continuing.": "orcxide가 이 메시지로 돌아갈 수 없었습니다. 계속하기 전에 대화를 확인하세요.",
+  "Wait for the conversation to go back to the earlier message.": "대화가 이전 메시지로 돌아갈 때까지 기다리세요."
 }

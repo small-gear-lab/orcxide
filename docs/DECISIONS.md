@@ -3571,8 +3571,17 @@ Not as in Orca yet:
   Orca's does, and leaves the agent running.
 - Orca rewinds through its own transport. A terminal agent has `/rewind`, whose list the chat cannot drive, hence the
   copy. It rests on Claude Code resuming a shortened conversation, which was not tried with a signed-in agent.
-- Codex is not covered: its sessions are listed in more places than the file. Claude Code's records of what sub-agents
-  did are not copied, so their rows in the new conversation have no steps.
+- A chat of Codex is rewound as Orca does it: an app server of Codex of our own loads the thread and takes its history
+  back to before the turn (`thread/revert`), in place; then the agent is started anew on the same thread, in a new tab,
+  with the words in the field. It is offered on the first words of each turn, the first turn too; what steered a turn
+  has none. While it runs, nothing is sent to the chat. Where the terminal of Orca's chat is one and the same process
+  with what rewinds, orcxide's is not, so it refuses while a server shared by Codex's terminals answers for that
+  account: that server would go on with the thread as it was. Not on SSH hosts.
+- Only threads whose history is kept in pages can be taken back (the default of Codex); of an older one the row says
+  so. Codex writes what follows a rewind to a new rollout that names the older one (`history_base`), so orcxide reads a
+  thread through them, lists it once, and deletes all of them with it. Tried with Codex 0.167.0 and a stand-in for its
+  model; not with a signed-in account.
+- Claude Code's records of what sub-agents did are not copied, so their rows in the new conversation have no steps.
 
 - As in Orca, the files of the workspace can go back with the chat. Before a message of the chat is typed (also one
   that waited), the worktree is kept as a commit under `refs/orcxide/rewind/`, made with an index of its own; the

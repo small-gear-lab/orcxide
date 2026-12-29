@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use super::{MESSAGES, Roots, reading_of, transcripts};
+use super::{MESSAGES, Roots, codex_history, reading_of, transcripts};
 
 /// One chat that ran in a directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,8 +64,12 @@ pub fn chats_within(roots: &[Roots], directory: &Path, others: &[PathBuf]) -> Ve
         ] {
             let mut files = Vec::new();
             transcripts(&under, depth, &mut files);
+            let mut files: Vec<PathBuf> = files.into_iter().map(|(_, file)| file).collect();
             files.sort();
-            for (_, file) in files {
+            if agent == "codex" {
+                codex_history::newest(&mut files);
+            }
+            for file in files {
                 // Accounts may keep their sessions in one place.
                 let real = fs::canonicalize(&file).unwrap_or_else(|_| file.clone());
                 if !seen.insert(real) || !ran_within(&file, directory, &others) {
@@ -94,6 +98,8 @@ pub fn chats_within(roots: &[Roots], directory: &Path, others: &[PathBuf]) -> Ve
 ///
 /// Why the record or the directory cannot be deleted.
 pub fn delete_chat(chat: &ChatWithin) -> std::io::Result<()> {
+    // What a thread of Codex continues goes with it.
+    codex_history::remove_older(&chat.file)?;
     fs::remove_file(&chat.file)?;
     let beside = chat.file.with_extension("");
     // A link is left: what it points at is not of this chat.
