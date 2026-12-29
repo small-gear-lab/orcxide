@@ -171,11 +171,13 @@ impl Detector {
         let mut data = std::mem::take(&mut self.partial);
         data.extend_from_slice(bytes);
         // A character that was cut waits for its rest.
-        if let Err(error) = std::str::from_utf8(&data[data.len().saturating_sub(3)..]) {
-            let tail = data.len().saturating_sub(3) + error.valid_up_to();
-            if error.error_len().is_none() {
-                self.partial = data.split_off(tail);
-            }
+        let last = data.len().saturating_sub(3);
+        // Where the last character starts: the bytes that go on one have 10 as their first bits.
+        if let Some(start) = data[last..].iter().rposition(|byte| byte & 0xc0 != 0x80)
+            && std::str::from_utf8(&data[last + start..])
+                .is_err_and(|error| error.error_len().is_none())
+        {
+            self.partial = data.split_off(last + start);
         }
         raw.push_str(&String::from_utf8_lossy(&data));
         if !raw.contains(MARKER) {
@@ -252,6 +254,8 @@ mod tests {
             "Opened __https://github.com/o/r/pull/42__ ok\n".to_owned(),
             format!("Log {dots}\nOpened _https://github.com/o/r/pull/42_ ok\n"),
             "作成した（https://github.com/o/r/pull/42）。\n".to_owned(),
+            // A character that is cut right after one of several bytes.
+            "https://github.com/o/r/pull/42「」\n".to_owned(),
             "\x1b[32mhttps://github.com/o/r/pull/\x1b[1m42\x1b[0m.\n".to_owned(),
         ];
         for output in outputs {
