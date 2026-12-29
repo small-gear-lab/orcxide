@@ -21,6 +21,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 
 use super::context::Report;
+use super::form;
 use super::live::Block;
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -227,8 +228,17 @@ impl Claude {
     fn asked(&self, core: &mut Core, id: &Value, request: &Value) -> io::Result<()> {
         match text(request, "subtype") {
             "can_use_tool" => {}
-            // A form of an MCP server: no card shows it yet, so Claude Code hears that the user declined it.
-            "elicitation" => return Self::reply(core, id, &json!({"action": "decline"})),
+            "elicitation" => {
+                let server = text(request, "mcp_server_name");
+                // One that can not be shown in full is told as declined.
+                return match form::ask(server, request) {
+                    Some(ask) => {
+                        let id = json!({"request_id": id, "elicitation": true});
+                        core.ask(Asked { id, ask })
+                    }
+                    None => Self::reply(core, id, &json!({"action": "decline"})),
+                };
+            }
             _ => return Self::refuse(core, id, "orcxide does not take this request"),
         }
         let tool = text(request, "tool_name").to_owned();
@@ -632,6 +642,18 @@ impl Protocol for Claude {
 
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {
         let id = asked.id["request_id"].clone();
+        if asked.id["elicitation"] == true {
+            return match form::answer(&asked.ask, &reply) {
+                Ok((action, content)) => {
+                    let mut response = json!({"action": action});
+                    if !content.is_null() {
+                        response["content"] = content;
+                    }
+                    Self::reply(core, &id, &response)
+                }
+                Err(why) => core.ask_again(asked, &why),
+            };
+        }
         let tool_use = asked.id["tool_use_id"].clone();
         let (tool, input) = match &asked.ask {
             Ask::Approval { tool, input, .. } => (tool.as_str(), input),

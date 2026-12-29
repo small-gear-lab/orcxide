@@ -10,6 +10,7 @@
 mod claude;
 mod codex;
 pub mod context;
+pub mod form;
 mod live;
 pub mod mcp;
 mod session;

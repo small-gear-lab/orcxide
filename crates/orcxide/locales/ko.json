@@ -6599,5 +6599,11 @@
   "Autocompact buffer": "자동 압축 버퍼",
   "Compact buffer": "압축 버퍼",
   "Free space": "남은 공간",
-  "On demand, not counted": "필요 시 로드, 사용량에서 제외"
+  "On demand, not counted": "필요 시 로드, 사용량에서 제외",
+  "No": "아니요",
+  "{} needs a number.": "{}에는 숫자가 필요합니다.",
+  "{} needs an answer.": "{}에 답해야 합니다.",
+  "Sign-in requested": "로그인 요청",
+  "Open sign-in page": "로그인 페이지 열기",
+  "Decline": "거절"
 }

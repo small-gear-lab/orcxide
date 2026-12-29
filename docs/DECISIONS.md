@@ -5640,7 +5640,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   question card read, and the card's choice goes back: allow, allow for the rest of the run ("Always allow" rewrites
   the destination of what Claude Code suggests to the session, as Orca does), or deny, in Orca's words. A plan can be
   approved on the card, which a terminal chat can not. Chosen answers are told to the client as such, between
-  `ESC _ orcxide;` and `ESC \`, not as the keys of a selector. Forms of MCP servers are declined: no card shows them.
+  `ESC _ orcxide;` and `ESC \`, not as the keys of a selector. A form of an MCP server is shown on the question card, a question for each field; one without fields, and a page that
+  a server asks to open, on the approval card. As Orca, a form that can not be shown in full is declined (more than
+  four fields, nested values). A form is turned down by stopping the turn: the card has no button for that, nor a
+  "skip" for an optional field, which is left out when nothing is given.
 - **Full access** is the flag that the agent is started with, as before. Claude Code still asks for questions and plans.
 - **Status** comes from the client, not from hooks: they are not given, and `ORCXIDE_STATUS` is kept from the agent so
   that installed hooks report nothing. "Done" is what `session_state_changed` says (asked for with
@@ -5661,8 +5664,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   command line that the app server takes are kept, and those that say what Codex may do become the approval policy,
   reviewer and sandbox of the thread, as Orca translates them; without such flags its configuration decides. A turn
   is begun with `turn/start`, words that come during it steer it (`turn/steer`), and Escape interrupts it. Approvals
-  of commands, file changes and MCP tools and the questions of `request_user_input` are the cards of the chat; other
-  forms, permissions of plugins and tools of the client are declined. Models and their levels of effort come from
+  of commands, file changes and MCP tools and the questions of `request_user_input` are the cards of the chat; forms of
+  MCP servers are shown as those of Claude Code; as in Orca, requests for more permissions (those of plugins) and
+  tools of the client are declined. Models and their levels of effort come from
   `model/list`; model, effort, permissions and plan mode are told with the next turn. It runs beside the shared
   server of the machine, so the setting that keeps a `codex` of its own from that server is not needed here.
 - **Forks keep the form.** "Fork from this response" and a rewind of a structured chat give a structured chat, set as

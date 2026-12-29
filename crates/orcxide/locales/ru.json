@@ -6889,5 +6889,11 @@
   "Autocompact buffer": "Буфер автосжатия",
   "Compact buffer": "Буфер сжатия",
   "Free space": "Свободно",
-  "On demand, not counted": "По запросу, не учитывается"
+  "On demand, not counted": "По запросу, не учитывается",
+  "No": "Нет",
+  "{} needs a number.": "Для {} нужно число.",
+  "{} needs an answer.": "Для {} нужен ответ.",
+  "Sign-in requested": "Требуется вход",
+  "Open sign-in page": "Открыть страницу входа",
+  "Decline": "Отклонить"
 }

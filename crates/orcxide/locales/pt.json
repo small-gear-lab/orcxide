@@ -6705,5 +6705,11 @@
   "Autocompact buffer": "Buffer de compactação auto.",
   "Compact buffer": "Buffer de compactação",
   "Free space": "Espaço livre",
-  "On demand, not counted": "Sob demanda, não contam"
+  "On demand, not counted": "Sob demanda, não contam",
+  "No": "Não",
+  "{} needs a number.": "{} precisa de um número.",
+  "{} needs an answer.": "{} precisa de uma resposta.",
+  "Sign-in requested": "Login solicitado",
+  "Open sign-in page": "Abrir página de login",
+  "Decline": "Recusar"
 }

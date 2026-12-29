@@ -6699,5 +6699,11 @@
   "Autocompact buffer": "Puffer für Autokomprimierung",
   "Compact buffer": "Komprimierungspuffer",
   "Free space": "Freier Platz",
-  "On demand, not counted": "Bei Bedarf, nicht mitgezählt"
+  "On demand, not counted": "Bei Bedarf, nicht mitgezählt",
+  "No": "Nein",
+  "{} needs a number.": "{} braucht eine Zahl.",
+  "{} needs an answer.": "{} braucht eine Antwort.",
+  "Sign-in requested": "Anmeldung angefordert",
+  "Open sign-in page": "Anmeldeseite öffnen",
+  "Decline": "Ablehnen"
 }

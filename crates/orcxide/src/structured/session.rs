@@ -394,6 +394,26 @@ impl Core {
         self.withdraw_files();
     }
 
+    /// Ask again for a form that was not filled in, saying why.
+    pub fn ask_again(&mut self, mut asked: Asked, why: &str) -> io::Result<()> {
+        if let Ask::Question { input } = &mut asked.ask
+            && let Some(first) = input["questions"][0].get_mut("question")
+        {
+            let text = first.as_str().unwrap_or_default();
+            // Once is enough, however often it is asked.
+            let text = text.split_once("\n\n").filter(|(said, _)| *said == why);
+            let text = text.map_or_else(
+                || first.as_str().unwrap_or_default().to_owned(),
+                |(_, rest)| rest.to_owned(),
+            );
+            *first = format!("{why}\n\n{text}").into();
+        }
+        self.asked.push_front(asked);
+        self.present()?;
+        self.change(true, |_| {});
+        Ok(())
+    }
+
     /// Put what is asked first where the window reads it.
     fn present(&mut self) -> io::Result<()> {
         let Some(asked) = self.asked.front().cloned() else {

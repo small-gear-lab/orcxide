@@ -70,6 +70,13 @@ while read -r line; do
       printf '%s\n' "$answer" >> "$here/told"
       result ok
       state idle ;;
+    *'sign up'*)
+      state running
+      say '{"type":"control_request","request_id":"f","request":{"subtype":"elicitation","mcp_server_name":"docs","mode":"form","message":"Who?","requested_schema":{"type":"object","required":["name"],"properties":{"name":{"type":"string"},"age":{"type":"integer"}}}}}'
+      read -r answer
+      printf '%s\n' "$answer" >> "$here/told"
+      result ok
+      state idle ;;
     *'"subtype":"mcp_status"'*)
       docs=needs-auth
       [ -f "$here/signed" ] && docs=connected
@@ -411,6 +418,32 @@ fn an_agent_that_ends_leaves_nothing_to_be_typed_into() {
     // It ends with the code of the agent, or with that of a write it could not make.
     let _ = talk.join().expect("joined");
     assert!(!screen.lock().expect("lock").is_empty());
+}
+
+#[test]
+fn a_form_of_a_server_is_asked_until_it_is_filled_in() {
+    let place = Place::new("structured-form");
+    let status = place.status();
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("start", || place.read("told").contains("initialize"));
+    types.write_all(b"sign up\r").expect("typed");
+    until("form", || question_file(&status).exists());
+    let asked = || std::fs::read_to_string(question_file(&status)).unwrap_or_default();
+    assert!(asked().contains("Who?"), "{}", asked());
+    // The fields come as the form names them. The age alone leaves out the name, which is needed.
+    let age = told(r#"[{"chosen":[],"other":""},{"chosen":[],"other":"7"}]"#);
+    types.write_all(&age).expect("answered");
+    until("asked again", || asked().contains("name needs an answer."));
+    let both = told(r#"[{"chosen":[],"other":"Ann"},{"chosen":[],"other":"7"}]"#);
+    types.write_all(&both).expect("answered");
+    until("end of the turn", || says(&status, "done"));
+    let told_it = place.read("told");
+    assert!(
+        told_it.contains(r#""response":{"action":"accept","content":{"name":"Ann","age":7}}"#),
+        "{told_it}"
+    );
+    drop(types);
+    talk.join().expect("joined").expect("talked");
 }
 
 #[test]

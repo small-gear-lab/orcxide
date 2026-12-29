@@ -6702,5 +6702,11 @@
   "Autocompact buffer": "Tampon de compaction auto.",
   "Compact buffer": "Tampon de compaction",
   "Free space": "Espace libre",
-  "On demand, not counted": "À la demande, non comptés"
+  "On demand, not counted": "À la demande, non comptés",
+  "No": "Non",
+  "{} needs a number.": "{} attend un nombre.",
+  "{} needs an answer.": "{} attend une réponse.",
+  "Sign-in requested": "Connexion demandée",
+  "Open sign-in page": "Ouvrir la page de connexion",
+  "Decline": "Refuser"
 }

@@ -6598,5 +6598,11 @@
   "Autocompact buffer": "自動圧縮用バッファ",
   "Compact buffer": "圧縮用バッファ",
   "Free space": "空き容量",
-  "On demand, not counted": "必要時に読み込み・使用量に含まず"
+  "On demand, not counted": "必要時に読み込み・使用量に含まず",
+  "No": "いいえ",
+  "{} needs a number.": "{} には数値が必要です。",
+  "{} needs an answer.": "{} への回答が必要です。",
+  "Sign-in requested": "サインインが求められています",
+  "Open sign-in page": "サインインページを開く",
+  "Decline": "拒否"
 }

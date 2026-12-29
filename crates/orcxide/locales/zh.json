@@ -6599,5 +6599,11 @@
   "Autocompact buffer": "自动压缩缓冲区",
   "Compact buffer": "压缩缓冲区",
   "Free space": "剩余空间",
-  "On demand, not counted": "按需加载，不计入用量"
+  "On demand, not counted": "按需加载，不计入用量",
+  "No": "否",
+  "{} needs a number.": "{} 需要一个数字。",
+  "{} needs an answer.": "{} 需要回答。",
+  "Sign-in requested": "请求登录",
+  "Open sign-in page": "打开登录页面",
+  "Decline": "拒绝"
 }

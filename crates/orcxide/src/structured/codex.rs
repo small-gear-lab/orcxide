@@ -23,6 +23,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 
 use super::context::Report;
+use super::form;
 use super::live::{Block, Model};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -600,11 +601,15 @@ impl Codex {
                     },
                 )
             }
-            // A form of an MCP server, permissions of a plugin and tools of the client: nothing shows them yet.
             "mcpServer/elicitation/request" => {
-                let declined = json!({"action": "decline", "content": null, "_meta": null});
-                return Self::respond(core, id, &declined);
+                // One that can not be shown in full is told as declined.
+                let Some(ask) = form::ask(text(params, "serverName"), params) else {
+                    let declined = json!({"action": "decline", "content": null, "_meta": null});
+                    return Self::respond(core, id, &declined);
+                };
+                ("form", ask)
             }
+            // As Orca: more permissions are not given, and tools of the client are not there.
             "item/permissions/requestApproval" => {
                 let nothing = json!({"permissions": {}, "scope": "turn", "strictAutoReview": true});
                 return Self::respond(core, id, &nothing);
@@ -929,6 +934,15 @@ impl Protocol for Codex {
 
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {
         let id = &asked.id["id"];
+        if asked.id["kind"] == "form" {
+            return match form::answer(&asked.ask, &reply) {
+                Ok((action, content)) => {
+                    let response = json!({"action": action, "content": content, "_meta": null});
+                    Self::respond(core, id, &response)
+                }
+                Err(why) => core.ask_again(asked, &why),
+            };
+        }
         let result = match (&asked.ask, reply) {
             (Ask::Question { input }, Reply::Answers(answers)) => answers_of(input, &answers),
             (Ask::Question { .. }, _) => json!({"answers": {}}),

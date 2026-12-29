@@ -6599,5 +6599,11 @@
   "Autocompact buffer": "自動壓縮緩衝區",
   "Compact buffer": "壓縮緩衝區",
   "Free space": "剩餘空間",
-  "On demand, not counted": "按需載入，不計入用量"
+  "On demand, not counted": "按需載入，不計入用量",
+  "No": "否",
+  "{} needs a number.": "{} 需要一個數字。",
+  "{} needs an answer.": "{} 需要回答。",
+  "Sign-in requested": "要求登入",
+  "Open sign-in page": "開啟登入頁面",
+  "Decline": "拒絕"
 }

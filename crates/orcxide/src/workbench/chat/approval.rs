@@ -62,6 +62,8 @@ pub(in crate::workbench) struct Approval {
     plan: Option<String>,
     /// The agent takes the choice itself, so that a plan can be approved here too.
     direct: bool,
+    /// The page that allowing opens, for an MCP server that asks for one.
+    page: Option<String>,
     /// The choice is on its way: the request is not shown again.
     answered: bool,
 }
@@ -89,7 +91,11 @@ pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
     };
     // The digits of this prompt do not allow once: the first one also accepts the edits that follow.
     let plan = (tool == "ExitPlanMode").then(|| cut(input["plan"].as_str().unwrap_or_default()));
+    let page = (tool == crate::structured::form::PAGE)
+        .then(|| input["url"].as_str().map(str::to_owned))
+        .flatten();
     Some(Approval {
+        page,
         tool: tool.to_owned(),
         detail: cut(&detail),
         plan,
@@ -156,6 +162,9 @@ impl Workbench {
             return;
         }
         if let Some(approval) = self.chat.as_mut().and_then(|c| c.approval.as_mut()) {
+            if let Some(page) = approval.page.as_ref().filter(|_| choice == Choice::Allow) {
+                cx.open_url(page);
+            }
             approval.answered = true;
             cx.notify();
         }
@@ -182,7 +191,9 @@ impl Workbench {
         answer: &Answer,
         cx: &Context<Self>,
     ) -> Div {
+        let page = approval.is_some_and(|a| a.page.is_some());
         let title = match approval {
+            Some(a) if a.page.is_some() => tr("Sign-in requested").to_owned(),
             Some(a) if a.plan.is_some() => tr("Review proposed plan").to_owned(),
             Some(a) => trf("Allow {}?", &[&a.tool]),
             None => tr("The agent asks for permission").to_owned(),
@@ -207,7 +218,12 @@ impl Workbench {
             .flex_wrap()
             .gap_2()
             .when(!in_terminal, |row| {
-                row.child(choose("allow", tr("Allow"), true, Some(Choice::Allow)))
+                let label = if page {
+                    tr("Open sign-in page")
+                } else {
+                    tr("Allow")
+                };
+                row.child(choose("allow", label, true, Some(Choice::Allow)))
             })
             .when(approval.is_some_and(|a| a.always), |row| {
                 let choice = Some(Choice::Always);
@@ -225,6 +241,8 @@ impl Workbench {
                 "deny",
                 if plan {
                     tr("Keep planning")
+                } else if page {
+                    tr("Decline")
                 } else {
                     tr("Deny")
                 },
