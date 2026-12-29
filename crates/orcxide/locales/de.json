@@ -6544,5 +6544,17 @@
   "Select a workspace from the sidebar to begin.": "Zum Einstieg einen Arbeitsbereich in der Seitenleiste auswählen.",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Das Verzeichnis und sein Inhalt werden auf dem Remote-Host dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
   "This permanently deletes the file on the remote host. This cannot be undone.": "Die Datei wird auf dem Remote-Host dauerhaft gelöscht. Dies kann nicht rückgängig gemacht werden.",
-  "Failed to delete '{}'.": "„{}“ konnte nicht gelöscht werden."
+  "Failed to delete '{}'.": "„{}“ konnte nicht gelöscht werden.",
+  "Fork Agent": "Agentensitzung abzweigen…",
+  "Fork Agent Session": "Agentensitzung abzweigen",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "Einen Arbeitsbereich auf oberster Ebene abzweigen und einen neuen Agenten-Tab mit dem erfassten Kontext starten.",
+  "Top-level fork": "Abzweigung auf oberster Ebene",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "Die Abzweigung erscheint als eigener Arbeitsbereich, nicht als untergeordneter Arbeitsbereich. Der neue Agent erhält ein begrenztes Transkript als bearbeitbaren Entwurf.",
+  "Copy context": "Kontext kopieren",
+  "Create fork": "Abzweigung erstellen",
+  "No terminal context to fork": "Kein Terminal-Kontext zum Abzweigen vorhanden",
+  "This workspace cannot be forked into a git worktree.": "Dieser Arbeitsbereich kann nicht in einen Git-Worktree abgezweigt werden.",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "Kontext der Abzweigung kopiert. Einen Agenten starten und den Kontext einfügen, um die Abzweigung zu starten.",
+  "Top-level session fork opened in a new workspace": "Abzweigung der Sitzung auf oberster Ebene in einem neuen Arbeitsbereich geöffnet",
+  "Fork of {}": "Fork von {}"
 }

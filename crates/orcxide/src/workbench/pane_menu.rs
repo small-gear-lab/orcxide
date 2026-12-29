@@ -65,6 +65,10 @@ impl Workbench {
             Asked::ClearTitle => self.title_pane(id, None, cx),
             Asked::CopySessionId => self.copy_conversation_id(id, cx),
             Asked::HandOff => self.hand_off_pane(id, window, cx),
+            Asked::Fork => {
+                self.make_active(id, window, cx);
+                self.ask_fork(id, window, cx);
+            }
             Asked::Expand => self.expand_pane(id, window, cx),
             Asked::CopyTerminalId => self.copy_terminal_id(id, cx),
             Asked::CopyPaneId => self.copy_pane_id(id, cx),

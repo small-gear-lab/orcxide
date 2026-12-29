@@ -6443,5 +6443,17 @@
   "Select a workspace from the sidebar to begin.": "開始するには、サイドバーからワークスペースを選択します。",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "リモートホスト上のディレクトリとその内容を完全に削除します。この操作は取り消せません。",
   "This permanently deletes the file on the remote host. This cannot be undone.": "リモートホスト上のファイルを完全に削除します。この操作は取り消せません。",
-  "Failed to delete '{}'.": "「{}」を削除できませんでした。"
+  "Failed to delete '{}'.": "「{}」を削除できませんでした。",
+  "Fork Agent": "Agent セッションをフォーク…",
+  "Fork Agent Session": "Agent セッションをフォーク",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "最上位のワークスペースフォークを作成し、キャプチャされたコンテキストを使用して新しい Agent タブを開始します。",
+  "Top-level fork": "トップレベルのフォーク",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "フォークはネストされた子ではなく独立したワークスペースとして表示されます。フォーク先の Agent には、一定範囲のトランスクリプトが編集可能な下書きとして引き継がれます。",
+  "Copy context": "コンテキストをコピー",
+  "Create fork": "フォークを作成",
+  "No terminal context to fork": "フォークするターミナルコンテキストがありません",
+  "This workspace cannot be forked into a git worktree.": "このワークスペースを git ワークツリーにフォークすることはできません。",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "フォークコンテキストをコピーしました。Agent を起動して貼り付け、フォークを開始してください。",
+  "Top-level session fork opened in a new workspace": "トップレベルのセッションフォークを新規ワークスペースで開きました",
+  "Fork of {}": "{} のフォーク"
 }

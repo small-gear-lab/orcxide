@@ -514,6 +514,23 @@ impl Workbench {
         self.enter_when_ready(draft, String::new(), false, None, window, cx);
     }
 
+    /// Leave what a fork is about in the field of the agent of the tab just opened, unsent.
+    pub(super) fn draft_of_fork(
+        &self,
+        draft: String,
+        after: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let chat = (self.chat.as_ref()).filter(|_| self.overlay == Some(super::Overlay::Chat));
+        if let Some(chat) = chat {
+            let input = chat.composer.input.clone();
+            input.update(cx, |input, cx| input.set_value(draft, window, cx));
+        } else {
+            self.enter_when_ready(draft, String::new(), false, after, window, cx);
+        }
+    }
+
     /// Enter a prompt into the agent of the tab just opened, once it takes input and has stopped drawing.
     pub(super) fn paste_when_ready(
         &self,

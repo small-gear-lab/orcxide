@@ -6444,5 +6444,17 @@
   "Select a workspace from the sidebar to begin.": "시작하려면 사이드바에서 워크스페이스를 선택하세요.",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "원격 호스트의 디렉터리와 그 안의 내용을 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
   "This permanently deletes the file on the remote host. This cannot be undone.": "원격 호스트의 파일을 영구적으로 삭제합니다. 이 작업은 되돌릴 수 없습니다.",
-  "Failed to delete '{}'.": "'{}'을(를) 삭제하지 못했습니다."
+  "Failed to delete '{}'.": "'{}'을(를) 삭제하지 못했습니다.",
+  "Fork Agent": "에이전트 세션 포크…",
+  "Fork Agent Session": "에이전트 세션 포크",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "최상위 워크스페이스 포크를 만들고 캡처된 컨텍스트로 새 에이전트 탭을 시작합니다.",
+  "Top-level fork": "최상위 포크",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "포크는 중첩된 하위 항목이 아닌 자체 워크스페이스로 나타납니다. 새 에이전트는 편집 가능한 초안으로 한정된 기록을 받습니다.",
+  "Copy context": "컨텍스트 복사",
+  "Create fork": "포크 만들기",
+  "No terminal context to fork": "포크할 터미널 컨텍스트가 없습니다.",
+  "This workspace cannot be forked into a git worktree.": "이 워크스페이스는 git 워크트리로 포크할 수 없습니다.",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "포크 컨텍스트가 복사되었습니다. 에이전트를 실행하고 붙여넣어 포크를 시작합니다.",
+  "Top-level session fork opened in a new workspace": "새 워크스페이스에서 열린 최상위 세션 포크",
+  "Fork of {}": "{}의 포크"
 }

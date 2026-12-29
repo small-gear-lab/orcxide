@@ -6547,5 +6547,17 @@
   "Select a workspace from the sidebar to begin.": "Sélectionnez un espace de travail dans la barre latérale pour commencer.",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Cette action supprime définitivement le répertoire et son contenu sur l'hôte distant. Elle est irréversible.",
   "This permanently deletes the file on the remote host. This cannot be undone.": "Cette action supprime définitivement le fichier sur l'hôte distant. Elle est irréversible.",
-  "Failed to delete '{}'.": "Impossible de supprimer « {} »."
+  "Failed to delete '{}'.": "Impossible de supprimer « {} ».",
+  "Fork Agent": "Forker la session d'agent…",
+  "Fork Agent Session": "Forker la session d'agent",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "Créer un fork d'espace de travail au premier niveau et démarrer un nouvel onglet d'agent avec le contexte capturé.",
+  "Top-level fork": "Fork de premier niveau",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "Le fork apparaît comme son propre espace de travail, et non comme un enfant imbriqué. Le nouvel agent reçoit une transcription limitée sous forme de brouillon modifiable.",
+  "Copy context": "Copier le contexte",
+  "Create fork": "Créer un fork",
+  "No terminal context to fork": "Aucun contexte de terminal à forker",
+  "This workspace cannot be forked into a git worktree.": "Cet espace de travail ne peut pas être forké en worktree Git.",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "Contexte du fork copié. Lancez un agent et collez-le pour démarrer le fork.",
+  "Top-level session fork opened in a new workspace": "Fork de session de premier niveau ouvert dans un nouvel espace de travail",
+  "Fork of {}": "Fork de {}"
 }

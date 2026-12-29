@@ -5585,3 +5585,10 @@ worktree" and the keys, with no workspace chosen. It used to go to another works
 with the last one of all; a window beside the main one still does. A start without saved tabs still opens a shell, where
 Orca shows the landing page, and putting the shown workspace to sleep still goes to another one. Orca's "Star on GitHub"
 is not there.
+
+## Fork Agent (ported from Orca)
+
+"Fork Agent" in the menu of a pane makes a workspace from the branch of the shown one, "Fork of …", and starts the
+agent of the pane there with what the terminal shows (at most 36,000 characters) typed but not sent, or copies that with
+"Copy context". The name of its branch is the first of `…-fork`, `…-fork-2`, … that no branch has. Orca also forks a
+workspace of an SSH host; here only one of this machine can be.

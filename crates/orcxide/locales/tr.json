@@ -6471,5 +6471,17 @@
   "Select a workspace from the sidebar to begin.": "Başlamak için kenar çubuğundan bir çalışma alanı seçin.",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "Bu, uzak sunucudaki dizini ve içeriğini kalıcı olarak siler. Bu geri alınamaz.",
   "This permanently deletes the file on the remote host. This cannot be undone.": "Bu, uzak sunucudaki dosyayı kalıcı olarak siler. Bu geri alınamaz.",
-  "Failed to delete '{}'.": "'{}' silinemedi."
+  "Failed to delete '{}'.": "'{}' silinemedi.",
+  "Fork Agent": "Ajan Oturumunu Fork'la…",
+  "Fork Agent Session": "Ajan Oturumunu Fork'la",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "Üst düzey bir çalışma alanı fork'u oluşturun ve yakalanan bağlamla yeni bir ajan sekmesi başlatın.",
+  "Top-level fork": "Üst düzey fork",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "Fork, iç içe bir alt öğe olarak değil, kendi çalışma alanı olarak görünür. Yeni ajan, düzenlenebilir bir taslak olarak sınırlı bir döküm alır.",
+  "Copy context": "Bağlamı kopyala",
+  "Create fork": "Fork oluştur",
+  "No terminal context to fork": "Fork'lanacak terminal bağlamı yok",
+  "This workspace cannot be forked into a git worktree.": "Bu çalışma alanı bir git worktree'sine fork'lanamaz.",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "Fork bağlamı kopyalandı. Fork'u başlatmak için bir ajan başlatın ve yapıştırın.",
+  "Top-level session fork opened in a new workspace": "Üst düzey oturum fork'u yeni bir çalışma alanında açıldı",
+  "Fork of {}": "{} çatalı"
 }

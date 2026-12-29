@@ -6444,5 +6444,17 @@
   "Select a workspace from the sidebar to begin.": "从侧边栏中选择一个工作区开始",
   "This permanently deletes the directory and its contents on the remote host. This cannot be undone.": "这会永久删除远程主机上的目录及其内容，此操作无法撤销",
   "This permanently deletes the file on the remote host. This cannot be undone.": "这会永久删除远程主机上的文件，此操作无法撤销",
-  "Failed to delete '{}'.": "删除“{}”失败"
+  "Failed to delete '{}'.": "删除“{}”失败",
+  "Fork Agent": "派生智能体会话...",
+  "Fork Agent Session": "派生智能体会话",
+  "Create a top-level workspace fork and start a fresh agent tab with captured context.": "创建一个顶级派生工作区，并使用捕获的上下文启动一个新的智能体选项卡",
+  "Top-level fork": "顶级派生",
+  "The fork appears as its own workspace, not as a nested child. The new agent receives a bounded transcript as an editable draft.": "派生会话会显示为独立工作区，而非嵌套子项。新智能体会收到一份限定范围的对话记录，可作为可编辑草稿。",
+  "Copy context": "复制上下文",
+  "Create fork": "创建派生",
+  "No terminal context to fork": "没有要派生的终端上下文",
+  "This workspace cannot be forked into a git worktree.": "该工作区无法派生为 Git 工作树",
+  "Fork context copied. Launch an agent and paste it to start the fork.": "已复制派生上下文，启动智能体并粘贴它以开始派生",
+  "Top-level session fork opened in a new workspace": "已在新工作区中打开顶级会话派生",
+  "Fork of {}": "{} 的派生"
 }

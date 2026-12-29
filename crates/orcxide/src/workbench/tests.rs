@@ -4897,8 +4897,9 @@ fn the_menu_of_a_pane_splits_and_closes_it(cx: &mut TestAppContext) {
     assert_eq!(shape(&view, cx), (vec![2], 0));
     choose(5, cx);
     assert_eq!(shape(&view, cx), (vec![3], 0));
-    // With panes beside it, Equalize Pane Sizes, Expand Pane, Set Title and the two IDs come before Close Pane.
-    choose(11, cx);
+    // With panes beside it, Equalize Pane Sizes, Expand Pane, Set Title, Fork Agent and the two IDs come before
+    // Close Pane.
+    choose(12, cx);
     assert_eq!(shape(&view, cx), (vec![2], 0));
 }
 
@@ -16322,5 +16323,88 @@ fn a_setup_of_google_goes_from_card_to_card_as_its_owner_answers(cx: &mut TestAp
     assert_eq!(run().status(Step::Client), Status::Done);
     assert_eq!(cards().last().map(String::as_str), Some("connect"));
     drawn("card-setup-6", cx);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn a_session_is_forked_into_a_workspace_of_its_own(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-fork-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("repo")).expect("directory");
+    let root = root.canonicalize().expect("canonical");
+    let repository = root.join("repo");
+    git(&repository, &["init", "-q", "-b", "main"]);
+    git(
+        &repository,
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    );
+    let projects = Projects::open(Places {
+        registry: root.join("registry.json"),
+        worktrees: root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let options = SpawnOptions {
+        environment: Vec::new(),
+        command: Some(("sh".to_owned(), Vec::new())),
+        working_directory: Some("/".into()),
+    };
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+    });
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        Workbench::new(options, backend, FontConfig::default(), window, cx)
+    });
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.shell = Some(("sh".to_owned(), Vec::new()));
+            this.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+        });
+    });
+    until(cx, "the worktree", |cx| {
+        cx.read_entity(&view, |this, _| {
+            this.workspace().path.is_some() && !this.workspace().tabs.is_empty()
+        })
+    });
+    cx.simulate_input("echo forked-from-here");
+    cx.simulate_keystrokes("enter");
+    until(cx, "output", |cx| {
+        cx.read_entity(&view, |this, cx| {
+            let pane = this.active_pane().and_then(|id| this.panes.get(&id));
+            pane.is_some_and(|p| p.view.read(cx).retained_text().contains("forked-from-here"))
+        })
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let pane = this.active_pane().expect("a pane");
+            this.ask_fork(pane, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("Top-level fork"), "{said}");
+    press("fork-create", cx);
+    let made = root.join("workspaces/repo/work-fork");
+    until(cx, "the fork", |cx| {
+        cx.read_entity(&view, |this, _| {
+            this.workspace().path.as_ref() == Some(&made) && !this.workspace().tabs.is_empty()
+        })
+    });
+    // With no agent in the pane, what one would have been given is on the clipboard.
+    let copied = cx
+        .read_from_clipboard()
+        .and_then(|item| item.text())
+        .expect("copied");
+    assert!(copied.contains("forked-from-here"), "{copied}");
+    until(cx, "the name", |cx| {
+        cx.read_entity(&view, |this, _| {
+            this.details_of(&made).name.as_deref() == Some("Fork of work")
+        })
+    });
     let _ = std::fs::remove_dir_all(&root);
 }

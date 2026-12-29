@@ -52,6 +52,7 @@ pub enum Asked {
     ClearTitle,
     CopySessionId,
     HandOff,
+    Fork,
     Expand,
     CopyTerminalId,
     CopyPaneId,
@@ -148,6 +149,9 @@ impl TerminalView {
             }));
         }
         menu = menu
+            .item(item("Fork Agent", |_, cx| {
+                cx.emit(PaneEvent::Ask(Asked::Fork));
+            }))
             .item(item("Copy Terminal ID", |_, cx| {
                 cx.emit(PaneEvent::Ask(Asked::CopyTerminalId));
             }))

@@ -495,6 +495,13 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What the agent of a forked session is given, in Orca's English.
+        "This is a fork of an existing ",
+        "Use the captured transcript ",
+        "Original agent: ",
+        "Captured terminal transcript:",
+        "Acknowledge that you have ",
+        "\\n\\n[Earlier terminal output ",
         // What `send` answers, looked for in the transcript of a chat.
         "Sent to ",
         // What a field of Jira for the story points is called.

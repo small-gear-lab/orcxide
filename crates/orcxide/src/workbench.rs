@@ -131,6 +131,7 @@ mod file_view;
 mod finder;
 mod first_work;
 pub mod floating;
+mod fork;
 mod forwards;
 mod frame;
 mod github_images;

@@ -133,6 +133,8 @@ pub(super) struct Sidebar {
     pub(super) preflight: super::preflight::Preflight,
     /// Where the setup that is about to run says how it ended, for the agent that waits for it.
     pub(super) after_setup: Option<PathBuf>,
+    /// What the agent of a forked session is given, once it starts in the workspace at this path.
+    pub(super) fork_draft: Option<(PathBuf, String)>,
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
     /// What is said of the base of a workspace that was just made.

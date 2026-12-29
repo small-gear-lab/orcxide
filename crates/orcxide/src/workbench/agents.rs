@@ -439,6 +439,7 @@ impl Workbench {
         self.trust_hooks(&launch);
         let (mut options, status) = self.launch_options(&launch, directory, cx);
         let after = self.sidebar.after_setup.take();
+        let after_fork = after.clone();
         if let Some(marker) = &after {
             options = super::setup_wait::gated(options, marker);
         }
@@ -466,6 +467,9 @@ impl Workbench {
         }
         if !resumed || over_protocol {
             self.open_as_chat(window, cx);
+        }
+        if let Some(draft) = self.take_fork_draft() {
+            self.draft_of_fork(draft, after_fork, window, cx);
         }
         self.remember();
     }
