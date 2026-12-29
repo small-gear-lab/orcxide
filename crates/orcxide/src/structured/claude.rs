@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::live::Block;
-use super::session::{Answered, Ask, Asked, Core, Protocol, Reply};
+use super::session::{Answered, Ask, Asked, Core, Protocol, Reply, servers_note};
 use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 
@@ -54,6 +54,8 @@ enum Sent {
     Effort(String),
     Mode(String),
     Fast(bool),
+    Servers,
+    Context,
 }
 
 #[derive(Default)]
@@ -338,6 +340,8 @@ impl Claude {
                 self.in_mode(core, &mode);
             }
             Sent::Fast(fast) => self.fast = fast,
+            Sent::Servers => core.note(servers_of(&response["response"]))?,
+            Sent::Context => core.note(context_of(&response["response"]))?,
             Sent::Initialize | Sent::Interrupt => {}
         }
         Ok(())
@@ -370,6 +374,34 @@ impl Claude {
             "session_id": "",
         }))
     }
+}
+
+fn servers_of(response: &Value) -> String {
+    let listed = response["mcpServers"].as_array();
+    let servers: Vec<(String, String)> = listed
+        .into_iter()
+        .flatten()
+        .map(|server| {
+            let of = |name| text(server, name).to_owned();
+            (of("name"), of("status"))
+        })
+        .collect();
+    servers_note(&servers)
+}
+
+/// How full the context is, and with what.
+fn context_of(response: &Value) -> String {
+    let number = |value: &Value, name: &str| value.get(name).and_then(Value::as_u64).unwrap_or(0);
+    let used = number(response, "totalTokens").to_string();
+    let window = number(response, "maxTokens").to_string();
+    let total = trf("Context: {} of {} tokens", &[&used, &window]);
+    let categories = response["categories"].as_array();
+    let parts: Vec<String> = categories
+        .into_iter()
+        .flatten()
+        .map(|part| format!("- {}: {}", text(part, "name"), number(part, "tokens")))
+        .collect();
+    format!("{total}\n\n{}", parts.join("\n"))
 }
 
 /// What a retried request says, in Orca's words.
@@ -483,6 +515,11 @@ impl Protocol for Claude {
             ("default", "") => {
                 let mode = self.build_mode.clone();
                 self.set_mode(core, &mode)?;
+            }
+            ("mcp", "") => self.control(core, Sent::Servers, &json!({"subtype": "mcp_status"}))?,
+            ("context", "") => {
+                let request = json!({"subtype": "get_context_usage"});
+                self.control(core, Sent::Context, &request)?;
             }
             // Its own commands and those of the project go to it.
             _ => return Ok(false),

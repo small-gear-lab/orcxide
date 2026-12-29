@@ -6642,5 +6642,8 @@
   "Retry {} of {}.": "Versuch {} von {}.",
   "Retry {}.": "Versuch {}.",
   "Last error: {}.": "Letzter Fehler: {}.",
-  "There is no finished response to fork from yet.": "Es gibt noch keine abgeschlossene Antwort, von der abgezweigt werden kann."
+  "There is no finished response to fork from yet.": "Es gibt noch keine abgeschlossene Antwort, von der abgezweigt werden kann.",
+  "No MCP servers.": "Keine MCP-Server.",
+  "MCP servers": "MCP-Server",
+  "Context: {} of {} tokens": "Kontext: {} von {} Tokens"
 }

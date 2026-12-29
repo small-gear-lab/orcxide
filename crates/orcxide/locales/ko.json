@@ -6542,5 +6542,8 @@
   "Retry {} of {}.": "재시도 {}/{}.",
   "Retry {}.": "재시도 {}.",
   "Last error: {}.": "마지막 오류: {}.",
-  "There is no finished response to fork from yet.": "아직 분기할 수 있는 완료된 응답이 없습니다."
+  "There is no finished response to fork from yet.": "아직 분기할 수 있는 완료된 응답이 없습니다.",
+  "No MCP servers.": "MCP 서버가 없습니다.",
+  "MCP servers": "MCP 서버",
+  "Context: {} of {} tokens": "컨텍스트: {} / {} 토큰"
 }

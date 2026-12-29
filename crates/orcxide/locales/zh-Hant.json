@@ -6542,5 +6542,8 @@
   "Retry {} of {}.": "第 {} 次重試，共 {} 次。",
   "Retry {}.": "第 {} 次重試。",
   "Last error: {}.": "上次錯誤：{}。",
-  "There is no finished response to fork from yet.": "尚無可分叉的已完成回應。"
+  "There is no finished response to fork from yet.": "尚無可分叉的已完成回應。",
+  "No MCP servers.": "沒有 MCP 伺服器。",
+  "MCP servers": "MCP 伺服器",
+  "Context: {} of {} tokens": "上下文：{} / {} 個權杖"
 }

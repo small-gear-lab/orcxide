@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::live::{Block, Model};
-use super::session::{Answered, Ask, Asked, Core, Protocol, Reply};
+use super::session::{Answered, Ask, Asked, Core, Protocol, Reply, servers_note};
 use crate::i18n::tr;
 use crate::outcome::Outcome;
 
@@ -137,6 +137,7 @@ enum Sent {
     Models,
     TurnStart,
     Steer(String, Vec<PathBuf>),
+    Servers,
     Other,
 }
 
@@ -355,7 +356,7 @@ impl Codex {
                     self.go_on(core)
                 }
                 Sent::Models => Ok(()),
-                Sent::Other => core.error(words),
+                Sent::Servers | Sent::Other => core.error(words),
             };
         }
         let result = message.get("result").unwrap_or(&Value::Null);
@@ -370,6 +371,18 @@ impl Codex {
                 let models = models_of(result);
                 core.change(true, |live| live.models = models);
                 Ok(())
+            }
+            Sent::Servers => {
+                let listed = result.get("data").and_then(Value::as_array);
+                let servers: Vec<(String, String)> = listed
+                    .into_iter()
+                    .flatten()
+                    .map(|server| {
+                        let of = |name| text(server, name).to_owned();
+                        (of("name"), of("authStatus"))
+                    })
+                    .collect();
+                core.note(servers_note(&servers))
             }
             Sent::TurnStart | Sent::Steer(..) | Sent::Other => Ok(()),
         }
@@ -705,6 +718,13 @@ impl Protocol for Codex {
                 }
             }
             ("default", "") => self.set_plan(core, false),
+            ("mcp", "") => {
+                let mut params = json!({"detail": "toolsAndAuthOnly"});
+                if let Some(thread) = &self.thread {
+                    params["threadId"] = thread.as_str().into();
+                }
+                self.request(core, Sent::Servers, "mcpServerStatus/list", &params)?;
+            }
             ("compact", "") => {
                 if let Some(thread) = self.thread.clone() {
                     let params = json!({"threadId": thread});

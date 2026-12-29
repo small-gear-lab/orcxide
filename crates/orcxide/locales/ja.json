@@ -6541,5 +6541,8 @@
   "Retry {} of {}.": "再試行 {}/{} 回目。",
   "Retry {}.": "再試行 {} 回目。",
   "Last error: {}.": "直近のエラー: {}。",
-  "There is no finished response to fork from yet.": "分岐元にできる完了した応答がまだありません。"
+  "There is no finished response to fork from yet.": "分岐元にできる完了した応答がまだありません。",
+  "No MCP servers.": "MCP サーバーはありません。",
+  "MCP servers": "MCP サーバー",
+  "Context: {} of {} tokens": "コンテキスト: {} / {} トークン"
 }

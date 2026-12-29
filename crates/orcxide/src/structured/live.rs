@@ -45,6 +45,8 @@ pub struct Live {
     pub blocks: Vec<Block>,
     /// What went wrong in this turn.
     pub errors: Vec<String>,
+    /// What was asked of the agent about itself, in Markdown.
+    pub note: Option<String>,
     /// Said while the agent retries a request.
     pub retry: Option<String>,
     /// The turn was stopped here.
@@ -65,6 +67,7 @@ impl Live {
     pub fn clear_turn(&mut self) {
         self.blocks.clear();
         self.errors.clear();
+        self.note = None;
         self.retry = None;
         self.interrupted = false;
     }
@@ -80,6 +83,7 @@ impl Live {
             let aside = block.thought.then_some(Aside::Reasoning);
             (!block.text.trim().is_empty()).then(|| (aside, block.text.trim().to_owned()))
         });
+        let note = self.note.iter().map(|note| (None, note.clone()));
         let errors = self
             .errors
             .iter()
@@ -92,6 +96,7 @@ impl Live {
             .interrupted
             .then(|| (Some(Aside::Interrupted), String::new()));
         let coming: Vec<_> = blocks
+            .chain(note)
             .chain(errors)
             .chain(retry)
             .chain(interrupted)

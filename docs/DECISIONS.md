@@ -5656,3 +5656,7 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   the one it comes from. `/fork`, `/btw` and `/side` are taken by the composer, as the stream of JSON has no such
   commands: a copy of the conversation up to its last finished response opens in a new tab, asked the question, while
   the first one goes on. Only for Claude Code; a chat of Codex has no forks here yet.
+- **`/mcp` and `/context` answer in the chat.** The client asks the agent (`mcp_status`, `get_context_usage`;
+  `mcpServerStatus/list` for Codex) and the answer stands after the conversation until the next message. Orca has a
+  tray for the servers, with sign-in and switching them, and a ring beside the model for the context; neither is here.
+\n

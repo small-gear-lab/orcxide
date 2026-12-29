@@ -70,6 +70,12 @@ while read -r line; do
       printf '%s\n' "$answer" >> "$here/told"
       result ok
       state idle ;;
+    *'"subtype":"mcp_status"'*)
+      id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"mcpServers\":[{\"name\":\"files\",\"status\":\"connected\"}]}}}" ;;
+    *'"subtype":"get_context_usage"'*)
+      id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+      say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"totalTokens\":40,\"maxTokens\":200,\"categories\":[{\"name\":\"Messages\",\"tokens\":12}]}}}" ;;
     *'fail'*)
       say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"It broke"}' ;;
   esac
@@ -338,6 +344,20 @@ fn what_is_chosen_is_kept_and_a_plan_is_built_in_the_mode_before_it() {
         let told = place.read("told");
         told.contains(r#""model":"opus""#) && told.contains(r#""effortLevel":"high""#)
     });
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn the_servers_and_the_context_are_said_when_asked() {
+    let place = Place::new("structured-notes");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    let note = || place.live().note.unwrap_or_default();
+    types.write_all(b"/mcp\r").expect("typed");
+    until("servers", || note().contains("- files: connected"));
+    types.write_all(b"/context\r").expect("typed");
+    until("context", || note().contains("40 of 200 tokens"));
+    assert!(note().contains("- Messages: 12"));
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

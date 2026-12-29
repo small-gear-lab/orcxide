@@ -212,5 +212,8 @@
   "Retry {} of {}.": "Retry {} of {}.",
   "Retry {}.": "Retry {}.",
   "Last error: {}.": "Last error: {}.",
-  "There is no finished response to fork from yet.": "There is no finished response to fork from yet."
+  "There is no finished response to fork from yet.": "There is no finished response to fork from yet.",
+  "No MCP servers.": "No MCP servers.",
+  "MCP servers": "MCP servers",
+  "Context: {} of {} tokens": "Context: {} of {} tokens"
 }

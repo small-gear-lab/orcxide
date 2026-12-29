@@ -116,6 +116,22 @@ fn printable(text: &str) -> String {
         .collect()
 }
 
+/// The servers of the Model Context Protocol with how each is, as a note.
+pub fn servers_note(servers: &[(String, String)]) -> String {
+    if servers.is_empty() {
+        return tr("No MCP servers.").to_owned();
+    }
+    let listed = servers.iter().map(|(name, how)| {
+        if how.is_empty() {
+            format!("- {name}")
+        } else {
+            format!("- {name}: {how}")
+        }
+    });
+    let listed: Vec<String> = listed.collect();
+    format!("{}\n\n{}", tr("MCP servers"), listed.join("\n"))
+}
+
 /// Whether `id` may name a file and be an argument of a command.
 pub fn is_safe_id(id: &str) -> bool {
     !id.is_empty()
@@ -213,6 +229,13 @@ impl Core {
             self.written = Some(Instant::now());
             self.unwritten = false;
         }
+    }
+
+    /// Show what was asked of the agent about itself.
+    pub fn note(&mut self, words: String) -> io::Result<()> {
+        self.show(&format!("\n{words}\n"))?;
+        self.change(true, |live| live.note = Some(words));
+        Ok(())
     }
 
     /// Say what went wrong.
