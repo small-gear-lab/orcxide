@@ -69,7 +69,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(chat) = self.chat.as_ref() else {
+        let Some(chat) = self.chat.as_mut() else {
             return false;
         };
         let Some(text) = chat.composer.suggestion.clone() else {

@@ -6363,5 +6363,13 @@
   "Jira did not return an account identity.": "Jira 未返回账户身份。",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "无法获取有效的 Atlassian 云 ID。请检查 Jira Cloud 站点 URL 和网络连接。",
   "The site did not report a valid Atlassian cloud ID.": "站点未返回有效的 Atlassian 云 ID。",
-  "{} Gateway check: {}": "{} 网关检查：{}"
+  "{} Gateway check: {}": "{} 网关检查：{}",
+  "Unicode tags": "Unicode 标签",
+  "zero-width characters": "零宽字符",
+  "text direction controls": "文本方向控制符",
+  "stray variation selectors": "多余的变体选择符",
+  "control characters": "控制字符",
+  "other invisible characters": "其他不可见字符",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "已移除 1 个隐藏字符（{}）。隐藏字符可能携带您看不到的指令。",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "已移除 {} 个隐藏字符（{}）。隐藏字符可能携带您看不到的指令。"
 }

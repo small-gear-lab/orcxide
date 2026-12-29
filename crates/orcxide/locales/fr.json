@@ -6466,5 +6466,13 @@
   "Jira did not return an account identity.": "Jira n’a pas renvoyé l’identité du compte.",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "Impossible d’obtenir un identifiant cloud Atlassian valide. Vérifiez l’URL du site Jira Cloud et la connexion.",
   "The site did not report a valid Atlassian cloud ID.": "Le site n’a pas indiqué d’identifiant cloud Atlassian valide.",
-  "{} Gateway check: {}": "{} Vérification de la passerelle : {}"
+  "{} Gateway check: {}": "{} Vérification de la passerelle : {}",
+  "Unicode tags": "balises Unicode",
+  "zero-width characters": "caractères de largeur nulle",
+  "text direction controls": "contrôles de direction du texte",
+  "stray variation selectors": "sélecteurs de variante isolés",
+  "control characters": "caractères de contrôle",
+  "other invisible characters": "autres caractères invisibles",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 caractère caché supprimé ({}). Les caractères cachés peuvent porter des instructions que vous ne voyez pas.",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} caractères cachés supprimés ({}). Les caractères cachés peuvent porter des instructions que vous ne voyez pas."
 }

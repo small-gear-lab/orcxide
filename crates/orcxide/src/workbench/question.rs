@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -16,6 +16,7 @@ use orcxide_core::{
 
 use super::Workbench;
 use super::composer::Written;
+use crate::hidden_characters;
 use crate::i18n::tr;
 use crate::status::{Status, question_file};
 
@@ -30,6 +31,7 @@ pub(super) struct Asked {
     pub(super) answers: Vec<Answer>,
     /// A field for words of the user, for each question.
     others: Vec<Entity<InputState>>,
+    _cleaning: Vec<Subscription>,
     /// The answer is on its way: the question is not shown again.
     pub(super) sent: bool,
 }
@@ -54,21 +56,56 @@ impl Workbench {
         if chat.asked.as_ref().map_or(&[][..], |a| &a.questions[..]) == questions {
             return;
         }
-        let asked = (!questions.is_empty()).then(|| Asked {
-            answers: vec![Answer::default(); questions.len()],
-            others: questions
+        let asked = (!questions.is_empty()).then(|| {
+            let others: Vec<Entity<InputState>> = questions
                 .iter()
                 .map(|_| {
                     cx.new(|cx| InputState::new(window, cx).placeholder(tr("Type your answer")))
                 })
-                .collect(),
-            questions,
-            sent: false,
+                .collect();
+            let cleaning = others
+                .iter()
+                .map(|other| Self::clean_answer(other, window, cx))
+                .collect();
+            Asked {
+                answers: vec![Answer::default(); questions.len()],
+                others,
+                _cleaning: cleaning,
+                questions,
+                sent: false,
+            }
         });
         if let Some(chat) = &mut self.chat {
             chat.asked = asked;
         }
         cx.notify();
+    }
+
+    /// Take the hidden characters out of what is put into the field of an answer, and say it by the field of the
+    /// chat.
+    fn clean_answer(
+        other: &Entity<InputState>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        let mut held = String::new();
+        cx.subscribe_in(other, window, move |this, other, event, window, cx| {
+            if !matches!(event, InputEvent::Change) {
+                return;
+            }
+            let value = other.read(cx).value();
+            if let Some(edit) = hidden_characters::strip_edit(&held, &value) {
+                if let Some(chat) = &mut this.chat {
+                    chat.composer.report_hidden(Some(edit.removed));
+                }
+                other.update(cx, |input, cx| {
+                    input.set_selected_range(edit.start..edit.until, cx);
+                    input.replace(edit.kept, window, cx);
+                });
+                cx.notify();
+            }
+            held = other.read(cx).value().to_string();
+        })
     }
 
     fn asked_mut(&mut self) -> Option<&mut Asked> {

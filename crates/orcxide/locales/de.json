@@ -6463,5 +6463,13 @@
   "Jira did not return an account identity.": "Jira hat keine Kontoidentität zurückgegeben.",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "Es konnte keine gültige Atlassian-Cloud-ID ermittelt werden. Prüfe die Jira-Cloud-Website-URL und die Verbindung.",
   "The site did not report a valid Atlassian cloud ID.": "Die Website hat keine gültige Atlassian-Cloud-ID gemeldet.",
-  "{} Gateway check: {}": "{} Gateway-Prüfung: {}"
+  "{} Gateway check: {}": "{} Gateway-Prüfung: {}",
+  "Unicode tags": "Unicode-Tags",
+  "zero-width characters": "Zeichen ohne Breite",
+  "text direction controls": "Steuerzeichen für die Textrichtung",
+  "stray variation selectors": "vereinzelte Variantenselektoren",
+  "control characters": "Steuerzeichen",
+  "other invisible characters": "andere unsichtbare Zeichen",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 verstecktes Zeichen entfernt ({}). Versteckte Zeichen können Anweisungen enthalten, die du nicht siehst.",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} versteckte Zeichen entfernt ({}). Versteckte Zeichen können Anweisungen enthalten, die du nicht siehst."
 }

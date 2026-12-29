@@ -959,6 +959,23 @@ fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
     assert_eq!(super::chat_typed(&view, cx), "ask @Scout Two ");
 }
 
+#[gpui_kit::test]
+fn hidden_characters_are_taken_out_of_what_is_pasted_and_it_is_said(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-hidden", TOOLS, "cat", cx);
+    cx.simulate_input("run ");
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+        "the\u{e0041}\u{200b} tests".to_owned(),
+    ));
+    press(cx, "ctrl-v");
+    assert_eq!(super::chat_typed(&view, cx), "run the tests");
+    assert!(cx.debug_bounds("hidden-characters").is_some());
+    // The cursor stands after what was pasted.
+    cx.simulate_input(" now");
+    assert_eq!(super::chat_typed(&view, cx), "run the tests now");
+    super::click_selector("dismiss-hidden-characters", cx);
+    assert!(cx.debug_bounds("hidden-characters").is_none());
+}
+
 /// A conversation that is higher than the window.
 fn long_talk(turns: usize) -> String {
     let mut said = String::new();

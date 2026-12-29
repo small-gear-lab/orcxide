@@ -6653,5 +6653,13 @@
   "Jira did not return an account identity.": "Jira не вернул идентификатор учётной записи.",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "Не удалось получить действительный облачный ID Atlassian. Проверьте URL сайта Jira Cloud и соединение.",
   "The site did not report a valid Atlassian cloud ID.": "Сайт не сообщил действительный облачный ID Atlassian.",
-  "{} Gateway check: {}": "{} Проверка шлюза: {}"
+  "{} Gateway check: {}": "{} Проверка шлюза: {}",
+  "Unicode tags": "теги Unicode",
+  "zero-width characters": "символы нулевой ширины",
+  "text direction controls": "управляющие символы направления текста",
+  "stray variation selectors": "лишние селекторы вариантов",
+  "control characters": "управляющие символы",
+  "other invisible characters": "другие невидимые символы",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "Удалён 1 скрытый символ ({}). Скрытые символы могут содержать инструкции, которых вы не видите.",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "Удалено скрытых символов: {} ({}). Скрытые символы могут содержать инструкции, которых вы не видите."
 }

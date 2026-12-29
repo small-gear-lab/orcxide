@@ -6362,5 +6362,13 @@
   "Jira did not return an account identity.": "Jira がアカウントの識別情報を返しませんでした。",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "有効な Atlassian クラウド ID を取得できませんでした。Jira Cloud のサイト URL と接続を確認してください。",
   "The site did not report a valid Atlassian cloud ID.": "サイトが有効な Atlassian クラウド ID を返しませんでした。",
-  "{} Gateway check: {}": "{} ゲートウェイの確認: {}"
+  "{} Gateway check: {}": "{} ゲートウェイの確認: {}",
+  "Unicode tags": "Unicode タグ",
+  "zero-width characters": "ゼロ幅文字",
+  "text direction controls": "文字方向の制御文字",
+  "stray variation selectors": "余分な異体字セレクタ",
+  "control characters": "制御文字",
+  "other invisible characters": "その他の不可視文字",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "隠し文字を 1 個削除しました ({})。隠し文字には、目に見えない指示が含まれていることがあります。",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "隠し文字を {} 個削除しました ({})。隠し文字には、目に見えない指示が含まれていることがあります。"
 }

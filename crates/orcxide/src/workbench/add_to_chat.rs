@@ -12,6 +12,7 @@ use std::ops::Range;
 use gpui_kit::*;
 
 use super::{Overlay, Workbench};
+use crate::hidden_characters::{self, Around};
 use crate::i18n::tr;
 
 /// The text in a code block whose fence no run of backticks in it can close.
@@ -99,7 +100,7 @@ impl Workbench {
         }
         if chats && let Some(pane) = pane {
             self.show_chat_of(pane, window, cx);
-            self.quote_field(quote, window, cx);
+            self.quote_field(&quote, window, cx);
         } else if let Some(pane) = pane.and_then(|pane| self.panes.get(&pane)) {
             // An agent without a chat is given it in its own field.
             if !pane.view.read(cx).paste_to(&self.reader(None), &quote) {
@@ -112,14 +113,21 @@ impl Workbench {
     }
 
     /// Quote `text` into the field of the chat in front.
-    pub(super) fn quote_into_field(&self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.quote_field(quote(&orcxide_core::clean_prompt(text)), window, cx);
+    pub(super) fn quote_into_field(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.quote_field(&quote(&orcxide_core::clean_prompt(text)), window, cx);
     }
 
-    fn quote_field(&self, quote: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(chat) = &self.chat else {
+    fn quote_field(&mut self, quote: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = &mut self.chat else {
             return;
         };
+        let (quote, removed) = hidden_characters::strip(quote, Around::default());
+        chat.composer.report_hidden(removed);
         chat.composer.input.clone().update(cx, |input, cx| {
             let draft = input.value().trim_end().to_owned();
             let value = if draft.is_empty() {

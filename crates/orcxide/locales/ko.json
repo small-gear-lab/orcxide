@@ -6363,5 +6363,13 @@
   "Jira did not return an account identity.": "Jira가 계정 식별 정보를 반환하지 않았습니다.",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "유효한 Atlassian 클라우드 ID를 확인할 수 없습니다. Jira Cloud 사이트 URL과 연결을 확인하세요.",
   "The site did not report a valid Atlassian cloud ID.": "사이트가 유효한 Atlassian 클라우드 ID를 알려주지 않았습니다.",
-  "{} Gateway check: {}": "{} 게이트웨이 확인: {}"
+  "{} Gateway check: {}": "{} 게이트웨이 확인: {}",
+  "Unicode tags": "유니코드 태그",
+  "zero-width characters": "너비가 없는 문자",
+  "text direction controls": "텍스트 방향 제어 문자",
+  "stray variation selectors": "불필요한 변형 선택자",
+  "control characters": "제어 문자",
+  "other invisible characters": "기타 보이지 않는 문자",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "숨겨진 문자 1개를 제거했습니다({}). 숨겨진 문자에는 보이지 않는 지시가 담길 수 있습니다.",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "숨겨진 문자 {}개를 제거했습니다({}). 숨겨진 문자에는 보이지 않는 지시가 담길 수 있습니다."
 }

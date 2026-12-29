@@ -597,7 +597,7 @@ impl Workbench {
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 // Kept for the field of the chat.
-                if let Some(chat) = this.chat_in(pane) {
+                if let Some(chat) = this.chat_mut(pane) {
                     chat.composer.draft(&prompt, window, cx);
                 } else {
                     this.sidebar.unsent.insert(pane, prompt);

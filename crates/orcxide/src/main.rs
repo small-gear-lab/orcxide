@@ -35,6 +35,7 @@ mod folder_trust;
 mod github;
 mod google;
 mod groups;
+mod hidden_characters;
 mod hook_events;
 mod host_hooks;
 mod http;

@@ -574,7 +574,7 @@ impl Workbench {
         let words = unsent.words.clone();
         let holds = |(_, pane): &(&super::Id, &super::Pane)| pane.view == view;
         let held = self.panes.iter().find(holds).map(|(&id, _)| id);
-        if let Some(chat) = held.and_then(|id| self.chat_in(id)) {
+        if let Some(chat) = held.and_then(|id| self.chat_mut(id)) {
             chat.composer.draft(&words, window, cx);
         } else if !view.read(cx).paste_to(&self.reader(None), &words) {
             return;

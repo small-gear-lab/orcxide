@@ -23,6 +23,7 @@ use orcxide_core::{
 
 use super::Workbench;
 use crate::config::SendShortcut;
+use crate::hidden_characters::{self, Around, Removal};
 use crate::i18n::{tr, trf};
 use crate::pictures;
 use crate::workbench::chat::Reply;
@@ -110,6 +111,10 @@ pub(super) struct Composer {
     pub(super) not_sent: Option<(&'static str, String)>,
     /// What could be written next; it stands in the empty field.
     pub(super) suggestion: Option<String>,
+    /// The hidden characters that were taken out of what was put into the field, until that is read.
+    hidden: Option<Removal>,
+    /// What the field held, so that only what an edit put in is cleaned.
+    held: String,
     _events: Subscription,
 }
 
@@ -121,7 +126,10 @@ impl Composer {
     }
 
     /// Put `words` into the box, after what is typed there, unsent.
-    pub(super) fn draft(&self, words: &str, window: &mut Window, cx: &mut App) {
+    pub(super) fn draft(&mut self, words: &str, window: &mut Window, cx: &mut App) {
+        let (words, removed) = hidden_characters::strip(words, Around::default());
+        self.report_hidden(removed);
+        let words = words.as_str();
         self.input.update(cx, |input, cx| {
             let typed = input.value();
             let words = if typed.trim().is_empty() {
@@ -132,6 +140,33 @@ impl Composer {
             input.set_value(words, window, cx);
             input.focus(window, cx);
         });
+    }
+
+    pub(super) fn report_hidden(&mut self, removed: Option<Removal>) {
+        match (&mut self.hidden, removed) {
+            (Some(said), Some(removed)) => said.merge(removed),
+            (None, removed) => self.hidden = removed,
+            (Some(_), None) => {}
+        }
+    }
+
+    /// Take the hidden characters out of what was just pasted, dropped or typed, as Orca does.
+    fn clean(&mut self, window: &mut Window, cx: &mut App) {
+        let value = self.input.read(cx).value();
+        if let Some(edit) = hidden_characters::strip_edit(&self.held, &value) {
+            let kept = edit.kept;
+            self.report_hidden(Some(edit.removed));
+            self.input.update(cx, |input, cx| {
+                input.set_selected_range(edit.start..edit.until, cx);
+                input.replace(kept, window, cx);
+            });
+        }
+        let value = self.input.read(cx).value();
+        // A draft that held words and is empty now was sent or cleared.
+        if value.is_empty() && !self.held.is_empty() {
+            self.hidden = None;
+        }
+        self.held = value.to_string();
     }
 
     /// The directory of the agent.
@@ -154,6 +189,7 @@ impl Composer {
             InputEvent::Change => {
                 // It is said until the words change: the Enter that was refused is told as a change too.
                 if let Some(composer) = this.composer_mut() {
+                    composer.clean(window, cx);
                     let value = composer.input.read(cx).value();
                     composer
                         .not_sent
@@ -178,6 +214,8 @@ impl Composer {
             reply: None,
             not_sent: None,
             suggestion: None,
+            hidden: None,
+            held: String::new(),
             _events: events,
         }
     }
@@ -881,6 +919,34 @@ impl Workbench {
         })
     }
 
+    /// What says that hidden characters were taken out, until it is dismissed.
+    fn hidden_line(composer: &Composer, cx: &Context<Self>) -> Option<Div> {
+        let said = composer.hidden.as_ref()?.notice();
+        Some(
+            div()
+                .debug_selector(|| "hidden-characters".to_owned())
+                .flex()
+                .items_center()
+                .gap_1()
+                .text_color(cx.theme().warning)
+                .child(div().flex_1().min_w_0().child(said))
+                .child(
+                    Button::new("dismiss-hidden-characters")
+                        .debug_selector(|| "dismiss-hidden-characters".to_owned())
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::X)
+                        .tooltip(tr("Dismiss"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(composer) = this.composer_mut() {
+                                composer.hidden = None;
+                                cx.notify();
+                            }
+                        })),
+                ),
+        )
+    }
+
     /// The key that takes the suggestion, while one stands in the empty field.
     fn suggestion_key(composer: &Composer, cx: &Context<Self>) -> Option<Button> {
         let shown = composer.suggestion.is_some() && composer.input.read(cx).value().is_empty();
@@ -957,6 +1023,7 @@ impl Workbench {
             .children(Self::offered_view(composer, cx))
             .children(Self::reply_strip(composer, cx))
             .children(Self::not_sent_line(composer, cx))
+            .children(Self::hidden_line(composer, cx))
             .child(
                 div()
                     .flex()

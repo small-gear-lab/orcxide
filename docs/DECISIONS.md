@@ -725,6 +725,12 @@ A question of Claude Code is read from the input of its `PreToolUse` hook, which
 Codex (`request_user_input`) from its session. The answer is given with the keys that its selector takes, a second
 apart. Which keys those are depends on the version of the agent; they are Orca's.
 
+As in Orca, hidden characters (Unicode tags, characters of no width, controls of the direction, stray variation
+selectors, control characters) are taken out of what is pasted or typed into the field of the chat and into the
+field of an answer, of what is put there by the program (a quote, a card, a prompt that was not sent) and nothing else
+of the draft, and a line says how many of which were taken. A message that waits and is edited was cleaned when it was
+typed.
+
 ## The history of sessions (#294)
 
 The clock of the right sidebar shows the past sessions as Orca's history does: only those of the directory of the

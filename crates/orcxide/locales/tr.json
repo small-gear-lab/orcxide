@@ -6390,5 +6390,13 @@
   "Jira did not return an account identity.": "Jira bir hesap kimliği döndürmedi.",
   "Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.": "Geçerli bir Atlassian bulut kimliği alınamadı. Jira Cloud site URL'sini ve bağlantıyı kontrol edin.",
   "The site did not report a valid Atlassian cloud ID.": "Site geçerli bir Atlassian bulut kimliği bildirmedi.",
-  "{} Gateway check: {}": "{} Ağ geçidi denetimi: {}"
+  "{} Gateway check: {}": "{} Ağ geçidi denetimi: {}",
+  "Unicode tags": "Unicode etiketleri",
+  "zero-width characters": "sıfır genişlikli karakterler",
+  "text direction controls": "metin yönü denetimleri",
+  "stray variation selectors": "başıboş değişke seçiciler",
+  "control characters": "denetim karakterleri",
+  "other invisible characters": "diğer görünmez karakterler",
+  "1 hidden character removed ({}). Hidden characters can carry instructions you can't see.": "1 gizli karakter kaldırıldı ({}). Gizli karakterler göremediğiniz talimatlar taşıyabilir.",
+  "{} hidden characters removed ({}). Hidden characters can carry instructions you can't see.": "{} gizli karakter kaldırıldı ({}). Gizli karakterler göremediğiniz talimatlar taşıyabilir."
 }

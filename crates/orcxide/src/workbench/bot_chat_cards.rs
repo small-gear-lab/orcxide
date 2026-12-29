@@ -471,7 +471,8 @@ impl Workbench {
                         // The chat of the card, which need not be the one in front.
                         let mut panes = this.panes.iter();
                         let pane = panes.find(|(_, p)| p.status_file.as_ref() == Some(&asked));
-                        if let Some(chat) = pane.and_then(|(&id, _)| this.chat_in(id)) {
+                        let pane = pane.map(|(&id, _)| id);
+                        if let Some(chat) = pane.and_then(|id| this.chat_mut(id)) {
                             chat.composer.draft(&words, window, cx);
                         }
                     },
