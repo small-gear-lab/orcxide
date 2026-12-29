@@ -80,6 +80,17 @@ pub const SPECS: &[Spec] = &[
         ..SPEC
     },
     Spec {
+        path: "bot new-chat",
+        summary: "Start a new Home Chat: the bot forgets this conversation but keeps its soul and memory",
+        usage: "bot new-chat [--bot <name>] [--json]",
+        flags: "bot",
+        notes: &[
+            "The old chat stays in history. Run from a bot’s Home Chat it starts that bot’s, once its owner asks.",
+        ],
+        run: |call| new_chat(&World::of_user()?, call),
+        ..SPEC
+    },
+    Spec {
         path: "bot memory forget",
         summary: "Take a fact out of MEMORY.md",
         usage: "bot memory forget --fact <text> [--bot <name>] --force [--json]",
@@ -379,6 +390,19 @@ fn close(world: &World, call: &Call) -> Result<Reply, Failure> {
     Ok(Reply {
         result: json!({"bot": bot.name, "chats": records}),
         text: rows.join("\n"),
+    })
+}
+
+fn new_chat(world: &World, call: &Call) -> Result<Reply, Failure> {
+    let bot = world.bot(call)?;
+    let asked = Asked::NewChat {
+        home: bot.home.clone(),
+    };
+    let window = world.window.as_deref().unwrap_or_else(|| Path::new(""));
+    crate::requests::tell(window, &asked).map_err(|why| Failure::new("no_window", why))?;
+    Ok(Reply {
+        result: json!({"bot": bot.name}),
+        text: "Started a new Home Chat. The old one stays in history.".to_owned(),
     })
 }
 

@@ -570,6 +570,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Text(|c| c.workspaces.branch_prefix_custom.clone()),
     },
     Setting {
+        key: "machine_name",
+        section: Section::General,
+        title: "Machine name",
+        said: "Choose the name other devices and hosts list this computer under.",
+        control: Control::Text(|c| c.machine_name.clone()),
+    },
+    Setting {
         key: "tabs.confirm_close_pinned",
         section: Section::General,
         title: "Closing a pinned tab",

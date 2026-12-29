@@ -6421,5 +6421,7 @@
   "Not an image file": "Ce n’est pas un fichier image",
   "Image too large": "Image trop volumineuse",
   "Loading visualization": "Chargement de la visualisation",
-  "Open in new tab": "Ouvrir dans un nouvel onglet"
+  "Open in new tab": "Ouvrir dans un nouvel onglet",
+  "Machine name": "Nom de la machine",
+  "Choose the name other devices and hosts list this computer under.": "Choisissez le nom sous lequel les autres appareils et hôtes affichent cet ordinateur."
 }

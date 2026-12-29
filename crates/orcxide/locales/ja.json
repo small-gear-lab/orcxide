@@ -6317,5 +6317,7 @@
   "Not an image file": "画像ファイルではありません",
   "Image too large": "画像が大きすぎます",
   "Loading visualization": "ビジュアライゼーションを読み込み中",
-  "Open in new tab": "新しいタブで開く"
+  "Open in new tab": "新しいタブで開く",
+  "Machine name": "マシン名",
+  "Choose the name other devices and hosts list this computer under.": "他のデバイスやホストでこのコンピューターを表示する名前を選びます。"
 }

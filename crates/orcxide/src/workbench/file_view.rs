@@ -416,6 +416,10 @@ impl Workbench {
                 asked @ (Asked::Windows { .. }
                 | Asked::FocusWindow { .. }
                 | Asked::MoveTab { .. }) => self.asked_of_windows(asked, cx),
+                Asked::NewChat { home } => {
+                    self.new_home_chat(home, window, cx);
+                    window.activate_window();
+                }
                 Asked::Activate(path) => {
                     self.show_workspace(Some(path), window, cx);
                     window.activate_window();

@@ -6318,5 +6318,7 @@
   "Not an image file": "不是图片文件",
   "Image too large": "图片太大",
   "Loading visualization": "正在加载可视化",
-  "Open in new tab": "在新标签页中打开"
+  "Open in new tab": "在新标签页中打开",
+  "Machine name": "机器名称",
+  "Choose the name other devices and hosts list this computer under.": "选择其他设备和主机用来显示这台电脑的名称"
 }

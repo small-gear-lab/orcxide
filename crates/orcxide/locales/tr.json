@@ -6345,5 +6345,7 @@
   "Not an image file": "Görsel dosyası değil",
   "Image too large": "Görsel çok büyük",
   "Loading visualization": "Görselleştirme yükleniyor",
-  "Open in new tab": "Yeni sekmede aç"
+  "Open in new tab": "Yeni sekmede aç",
+  "Machine name": "Makine adı",
+  "Choose the name other devices and hosts list this computer under.": "Diğer cihazların ve ana makinelerin bu bilgisayarı hangi adla listeleyeceğini seçin."
 }

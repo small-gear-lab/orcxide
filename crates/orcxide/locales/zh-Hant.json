@@ -6318,5 +6318,7 @@
   "Not an image file": "不是圖片檔案",
   "Image too large": "圖片太大",
   "Loading visualization": "正在載入視覺化",
-  "Open in new tab": "在新分頁中開啟"
+  "Open in new tab": "在新分頁中開啟",
+  "Machine name": "機器名稱",
+  "Choose the name other devices and hosts list this computer under.": "選擇其他裝置和主機用來顯示這臺電腦的名稱。"
 }

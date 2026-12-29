@@ -55,6 +55,19 @@ impl Service {
         }
     }
 
+    /// The process of the daemon that listens, as the kernel names it.
+    #[cfg(target_os = "linux")]
+    pub fn pid(&self) -> Option<i32> {
+        let listening = UnixStream::connect(self.directory.socket()).ok()?;
+        let peer = rustix::net::sockopt::socket_peercred(&listening).ok()?;
+        Some(peer.pid.as_raw_nonzero().get())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    pub fn pid(&self) -> Option<i32> {
+        None
+    }
+
     /// What the daemon that runs has in it, also one of another version. Nothing when none runs.
     pub fn terminals(&self) -> io::Result<Vec<SessionInfo>> {
         let mut stream = match connect_any(&self.directory) {

@@ -6318,5 +6318,7 @@
   "Not an image file": "이미지 파일이 아닙니다",
   "Image too large": "이미지가 너무 큽니다",
   "Loading visualization": "시각화 로드 중",
-  "Open in new tab": "새 탭에서 열기"
+  "Open in new tab": "새 탭에서 열기",
+  "Machine name": "머신 이름",
+  "Choose the name other devices and hosts list this computer under.": "다른 기기와 호스트에서 이 컴퓨터를 표시할 이름을 선택합니다."
 }

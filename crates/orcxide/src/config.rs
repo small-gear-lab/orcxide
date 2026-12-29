@@ -24,6 +24,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// The name other devices and hosts list this computer under; its host name when empty.
+    pub machine_name: String,
     pub font: FontConfig,
     pub editor: EditorConfig,
     pub terminal: TerminalConfig,

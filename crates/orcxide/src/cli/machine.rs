@@ -18,10 +18,28 @@ use crate::requests::{Asked, TabTarget};
 pub const SPECS: &[Spec] = &[
     Spec {
         path: "host name",
-        summary: "Show the name of this computer",
-        usage: "host name [--json]",
-        notes: &["orcxide has no clients that a name could be told to, so --name is not there."],
-        run: |_| Ok(name(&computer())),
+        summary: "Show or set the name of this computer",
+        usage: "host name [--name <name>] [--json]",
+        flags: "name",
+        notes: &[
+            "With --name, sets the name. Use an empty value to return to the detected computer name.",
+            "Without --name, prints the name and platform.",
+        ],
+        examples: &["orcxide host name", "orcxide host name --name build-server"],
+        run: host_name,
+        ..SPEC
+    },
+    Spec {
+        path: "agent hooks prepare-codex",
+        summary: "Prepare a WSL pane's Codex home before a shell launch",
+        usage: "agent hooks prepare-codex",
+        // Only a shell of WSL has something to prepare; elsewhere Orca does nothing as well.
+        run: |_| {
+            Ok(Reply {
+                result: Value::Null,
+                text: String::new(),
+            })
+        },
         ..SPEC
     },
     Spec {
@@ -88,11 +106,56 @@ pub const SPECS: &[Spec] = &[
     },
 ];
 
+/// The name of this computer: the one that was chosen for it, else the one it has.
 fn computer() -> String {
+    let chosen = if cfg!(test) {
+        String::new()
+    } else {
+        Config::load().map_or_default(|config| config.machine_name)
+    };
+    named(&chosen)
+}
+
+fn named(chosen: &str) -> String {
+    let chosen = chosen.trim();
+    if !chosen.is_empty() {
+        return chosen.to_owned();
+    }
     let said = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
     let said = said.trim();
     let name = if said.is_empty() { "unknown" } else { said };
     name.to_owned()
+}
+
+fn host_name(call: &Call) -> Result<Reply, Failure> {
+    let file = Config::user_file().ok_or_else(|| Failure::runtime("there is no home directory"))?;
+    match call.allowing_empty("name") {
+        None if call.has("name") => Err(Failure::argument("Missing value for --name")),
+        None => Ok(name(&computer())),
+        Some(chosen) => {
+            write_name(&file, chosen.trim())?;
+            Ok(name(&named(chosen)))
+        }
+    }
+}
+
+/// Keep the chosen name in the file, or take it out; the rest of the file, comments too, stays.
+fn write_name(file: &Path, chosen: &str) -> Result<(), Failure> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(Failure::runtime(error)),
+    };
+    let mut document: toml_edit::DocumentMut = text.parse().map_err(Failure::runtime)?;
+    if chosen.is_empty() {
+        document.remove("machine_name");
+    } else {
+        document.insert("machine_name", toml_edit::value(chosen));
+    }
+    if let Some(directory) = file.parent() {
+        std::fs::create_dir_all(directory).map_err(Failure::runtime)?;
+    }
+    std::fs::write(file, document.to_string()).map_err(Failure::runtime)
 }
 
 fn name(computer: &str) -> Reply {
@@ -312,6 +375,21 @@ mod tests {
         assert_eq!(said.text.lines().count(), 3, "{}", said.text);
         assert!(said.text.ends_with("->  ssh:b"), "{}", said.text);
         assert!(name("desk").text.starts_with("desk ("));
+        assert_eq!(named(" build-server "), "build-server");
+        let file = std::env::temp_dir().join(format!("orcxide-name-{}.toml", std::process::id()));
+        std::fs::write(&file, "# mine\nautosave = true\n").expect("write");
+        write_name(&file, "build-server").expect("set");
+        let text = std::fs::read_to_string(&file).expect("read");
+        assert_eq!(
+            Config::parse(&text).map(|c| c.machine_name),
+            Ok("build-server".to_owned())
+        );
+        write_name(&file, "").expect("cleared");
+        assert_eq!(
+            std::fs::read_to_string(&file).expect("read"),
+            "# mine\nautosave = true\n"
+        );
+        let _ = std::fs::remove_file(&file);
 
         let found = [
             json!({"windowKey": "main", "kind": "main", "title": "Main Window", "focused": true}),

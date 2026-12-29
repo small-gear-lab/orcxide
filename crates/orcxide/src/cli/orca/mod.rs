@@ -105,6 +105,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::orchestration::SPECS,
     repo::SPECS,
     terminal::SPECS,
+    crate::cli::terminal_daemon::SPECS,
     worktree::SPECS,
 ];
 

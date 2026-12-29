@@ -142,6 +142,20 @@ impl Workbench {
         true
     }
 
+    /// As `bot new-chat` asks: a new Home Chat, in the home of the bot.
+    pub(super) fn new_home_chat(
+        &mut self,
+        home: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(bot) = self.bot_of(Some(&home)) else {
+            return;
+        };
+        self.show_workspace(Some(home), window, cx);
+        self.start_home_chat(&bot, None, window, cx);
+    }
+
     /// Where the Home Chat of `bot` can be typed to now.
     pub(super) fn home_chat_of(&self, bot: &Bot, cx: &App) -> To {
         let kept = Self::home_of(bot);

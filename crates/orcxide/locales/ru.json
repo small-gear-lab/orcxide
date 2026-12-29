@@ -6608,5 +6608,7 @@
   "Not an image file": "Это не файл изображения",
   "Image too large": "Изображение слишком большое",
   "Loading visualization": "Загрузка визуализации",
-  "Open in new tab": "Открыть в новой вкладке"
+  "Open in new tab": "Открыть в новой вкладке",
+  "Machine name": "Имя компьютера",
+  "Choose the name other devices and hosts list this computer under.": "Выберите имя, под которым другие устройства и серверы видят этот компьютер."
 }

@@ -25,6 +25,7 @@ mod session_search;
 mod skill;
 mod teams;
 mod terminal;
+mod terminal_daemon;
 mod tracker;
 
 pub use automation::schedule;
@@ -55,7 +56,7 @@ use crate::backend::{Backend, Change, Client, Repositories};
 use crate::config::{BoardConfig, Config, history_places};
 
 /// The words that are commands; anything else is a program to run in the window.
-pub const COMMANDS: [&str; 45] = [
+pub const COMMANDS: [&str; 46] = [
     "google",
     "gmail",
     "calendar",
@@ -100,6 +101,7 @@ pub const COMMANDS: [&str; 45] = [
     "host",
     "window",
     "tab",
+    "terminal-daemon",
     teams::SHIM_COMMAND,
 ];
 
@@ -257,6 +259,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide diagnostics              where things are, and what is found
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
+  orcxide terminal-daemon status|restart --yes
+                                   as Orca has them; `orcxide help terminal-daemon`
 
 `list` (also of skills and bots), `ps`, `search`, `changes` and `diagnostics` take --json.
 ";
