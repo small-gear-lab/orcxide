@@ -6564,5 +6564,6 @@
   "Top-level session fork opened in a new workspace": "Fork da sessão de nível superior aberto em um novo espaço de trabalho",
   "Fork of {}": "Fork de {}",
   "Fast-forward": "Fast-forward",
-  "Publish Branch": "Publicar Branch"
+  "Publish Branch": "Publicar Branch",
+  "Collapse Folder": "Recolher Pasta"
 }

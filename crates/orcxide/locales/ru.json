@@ -6748,5 +6748,6 @@
   "Top-level session fork opened in a new workspace": "Отдельное ответвление сессии открыто в новом рабочем пространстве",
   "Fork of {}": "Ответвление {}",
   "Fast-forward": "Перемотать вперёд",
-  "Publish Branch": "Опубликовать ветку"
+  "Publish Branch": "Опубликовать ветку",
+  "Collapse Folder": "Свернуть папку"
 }

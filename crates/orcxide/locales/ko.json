@@ -6458,5 +6458,6 @@
   "Top-level session fork opened in a new workspace": "새 워크스페이스에서 열린 최상위 세션 포크",
   "Fork of {}": "{}의 포크",
   "Fast-forward": "Fast-forward",
-  "Publish Branch": "브랜치 게시"
+  "Publish Branch": "브랜치 게시",
+  "Collapse Folder": "폴더 축소"
 }

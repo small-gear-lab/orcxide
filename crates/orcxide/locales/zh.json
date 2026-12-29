@@ -6458,5 +6458,6 @@
   "Top-level session fork opened in a new workspace": "已在新工作区中打开顶级会话派生",
   "Fork of {}": "{} 的派生",
   "Fast-forward": "快进",
-  "Publish Branch": "发布分支"
+  "Publish Branch": "发布分支",
+  "Collapse Folder": "折叠文件夹"
 }

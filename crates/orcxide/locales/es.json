@@ -6568,5 +6568,6 @@
   "Top-level session fork opened in a new workspace": "Fork de sesión de nivel superior abierto en un nuevo espacio de trabajo",
   "Fork of {}": "Fork de {}",
   "Fast-forward": "Fast-forward",
-  "Publish Branch": "Publicar rama"
+  "Publish Branch": "Publicar rama",
+  "Collapse Folder": "Contraer carpeta"
 }

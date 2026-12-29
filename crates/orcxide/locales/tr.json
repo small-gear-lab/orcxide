@@ -6485,5 +6485,6 @@
   "Top-level session fork opened in a new workspace": "Üst düzey oturum fork'u yeni bir çalışma alanında açıldı",
   "Fork of {}": "{} çatalı",
   "Fast-forward": "Fast-forward",
-  "Publish Branch": "Branch'i Yayınla"
+  "Publish Branch": "Branch'i Yayınla",
+  "Collapse Folder": "Klasörü Daralt"
 }

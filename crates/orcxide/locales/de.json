@@ -6558,5 +6558,6 @@
   "Top-level session fork opened in a new workspace": "Abzweigung der Sitzung auf oberster Ebene in einem neuen Arbeitsbereich geöffnet",
   "Fork of {}": "Fork von {}",
   "Fast-forward": "Per Fast-Forward aktualisieren",
-  "Publish Branch": "Branch veröffentlichen"
+  "Publish Branch": "Branch veröffentlichen",
+  "Collapse Folder": "Ordner einklappen"
 }

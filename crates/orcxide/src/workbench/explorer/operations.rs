@@ -116,6 +116,7 @@ enum Item {
     OpenInTerminal,
     OpenInBrowser,
     MarkdownPreview,
+    CollapseFolder,
     FindInFolder,
     /// The list of apps, in place of the menu.
     OpenIn,
@@ -147,6 +148,7 @@ impl Item {
             Self::CopyRelativePath => tr("Copy Relative Path"),
             Self::Duplicate => tr("Duplicate"),
             Self::OpenInTerminal => tr("Open in Terminal"),
+            Self::CollapseFolder => tr("Collapse Folder"),
             Self::FindInFolder => tr("Find in Folder"),
             Self::OpenWithDefault => tr("Open with Default App"),
             Self::OpenContainingFolder => tr("Open Containing Folder"),
@@ -409,7 +411,11 @@ impl Workbench {
             if self.is_folder_project(&self.explorer.root) {
                 items.push(Item::AddAsProject);
             }
-            items.extend([Item::OpenInTerminal, Item::FindInFolder]);
+            items.push(Item::OpenInTerminal);
+            if self.explorer.open.contains(path) {
+                items.push(Item::CollapseFolder);
+            }
+            items.push(Item::FindInFolder);
         } else {
             items.extend([Item::Duplicate, Item::OpenInBrowser]);
             if is_markdown(Path::new(path)) {
@@ -524,6 +530,7 @@ impl Workbench {
             }
             (Item::CustomizeApps, _) => self.open_settings_at(Section::General, window, cx),
             (Item::OpenInTerminal, Some(path)) => self.terminal_in(&path, window, cx),
+            (Item::CollapseFolder, Some(path)) => self.collapse_folder(&path, cx),
             (Item::FindInFolder, Some(path)) => {
                 self.find_in_folder(folder_glob(&path), window, cx);
             }
@@ -535,6 +542,15 @@ impl Workbench {
             }
             (_, None) | (Item::OpenIn, _) => {}
         }
+    }
+
+    /// Fold the folder `path` and all that is unfolded under it.
+    fn collapse_folder(&mut self, path: &str, cx: &mut Context<Self>) {
+        let under = format!("{path}/");
+        self.explorer
+            .open
+            .retain(|open| open != path && !open.starts_with(&under));
+        cx.notify();
     }
 
     /// The apps of "Open in" take the place of the menu.

@@ -6457,5 +6457,6 @@
   "Top-level session fork opened in a new workspace": "トップレベルのセッションフォークを新規ワークスペースで開きました",
   "Fork of {}": "{} のフォーク",
   "Fast-forward": "Fast-forward",
-  "Publish Branch": "ブランチを公開"
+  "Publish Branch": "ブランチを公開",
+  "Collapse Folder": "フォルダーを折りたたむ"
 }
