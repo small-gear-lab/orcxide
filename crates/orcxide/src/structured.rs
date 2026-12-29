@@ -3,11 +3,12 @@
 //   src/main/claude/structured/permissions/claude-full-access-policy.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! The structured chats of Claude Code: `orcxide structured AGENT` drives one in a terminal of the daemon, so that it
+//! The structured chats of Claude Code and Codex: `orcxide structured AGENT` drives one in a terminal of the daemon, so that it
 //! lives on when the window closes, and speaks the protocol that the agent has for programs. The chat view shows the
 //! conversation that the agent writes down, with what [`Live`] adds to it.
 
 mod claude;
+mod codex;
 mod live;
 mod session;
 #[cfg(test)]
@@ -34,7 +35,7 @@ const RUN: &str = "--run";
 
 /// The agents that are driven so.
 fn is_driven(agent: &str) -> bool {
-    agent == "claude"
+    matches!(agent, "claude" | "codex")
 }
 
 /// Whether `launch` is a structured chat.
@@ -143,6 +144,12 @@ fn drive_agent(
         .split_first()
         .ok_or_else(|| io::Error::other("no command"))?;
     let mut agent = Command::new(program);
+    if start.agent == "codex" {
+        agent.args(codex::arguments(arguments));
+        let flags = codex::mode_of(arguments);
+        let protocol = codex::Codex::new(start.resume.clone(), flags, start.prompt.take());
+        return talk(start, agent, protocol, typed, screen);
+    }
     agent.args(arguments);
     // Full access, as its own flags ask for it.
     let full_access = arguments.iter().enumerate().any(|(at, argument)| {

@@ -41,6 +41,13 @@ const MODES: [(&str, &str); 5] = [
     ("bypassPermissions", "Full access"),
 ];
 
+const CODEX_MODES: [(&str, &str); 4] = [
+    ("ask", "Ask for approval"),
+    ("auto", "Approve for me"),
+    ("full-access", "Full access"),
+    ("plan", "Plan mode"),
+];
+
 /// How long its question about a switch of the model is watched for.
 const CONFIRMATION: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(200);
@@ -211,21 +218,74 @@ impl Workbench {
         })
     }
 
+    /// The controls of a structured chat of Codex, whose app server lists what it offers.
+    fn codex_options(
+        row: Div,
+        chat: &Chat,
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> Div {
+        let live = crate::structured::Live::read(&chat.status_file).unwrap_or_default();
+        let current = live.model.clone().unwrap_or_default();
+        let model = live.models.iter().find(|model| model.id == current);
+        let efforts = model.map_or_default(|model| model.efforts.clone());
+        let listed = std::iter::once((current.clone(), String::new()))
+            .chain(live.models.iter().map(|m| (m.id.clone(), m.name.clone())))
+            .collect();
+        let workbench = cx.weak_entity();
+        let effort = (!efforts.is_empty()).then(|| {
+            let label = live
+                .effort
+                .as_deref()
+                .and_then(|current| EFFORTS.iter().find(|(id, _)| *id == current))
+                .map_or("Effort", |&(_, name)| name);
+            button("option-effort", tr(label).into()).dropdown_menu(move |mut menu, _, _| {
+                for level in &efforts {
+                    let name = EFFORTS.iter().find(|(id, _)| id == level);
+                    let name = name.map_or_else(|| level.clone(), |&(_, name)| tr(name).into());
+                    let (workbench, level) = (workbench.clone(), level.clone());
+                    menu = menu.item(PopupMenuItem::new(name).on_click(move |_, _, cx| {
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.send_command(format!("/effort {level}"), cx);
+                        });
+                    }));
+                }
+                menu
+            })
+        });
+        let mode = if live.plan {
+            Some("plan")
+        } else {
+            live.mode.as_deref()
+        };
+        row.child(Self::offered_menu(listed, &button, cx))
+            .when_some(effort, ParentElement::child)
+            .child(Self::mode_menu(&CODEX_MODES, mode, button, cx))
+    }
+
     /// The permission modes of a structured chat, the one in use on the button.
     fn mode_menu(
+        modes: &'static [(&'static str, &'static str)],
         current: Option<&str>,
         button: impl Fn(&'static str, SharedString) -> Button,
         cx: &Context<Self>,
     ) -> impl IntoElement {
-        let named = MODES.iter().find(|(id, _)| current == Some(id));
-        let label = tr(named.map_or(MODES[0].1, |&(_, name)| name));
+        let named = modes.iter().find(|(id, _)| current == Some(id));
+        // Where nothing says which it is, the configuration of the agent does.
+        let label = tr(named.map_or("Permissions", |&(_, name)| name));
         let workbench = cx.weak_entity();
         button("option-permissions", label.into()).dropdown_menu(move |mut menu, _, _| {
-            for (id, name) in MODES {
+            for &(id, name) in modes {
                 let workbench = workbench.clone();
                 menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
                     let _ = workbench.update(cx, |this, cx| {
-                        this.send_command(format!("/permissions {id}"), cx);
+                        // Plan mode of Codex is apart from its permissions.
+                        let command = if id == "plan" {
+                            "/plan".to_owned()
+                        } else {
+                            format!("/permissions {id}")
+                        };
+                        this.send_command(command, cx);
                     });
                 }));
             }
@@ -276,6 +336,9 @@ impl Workbench {
         }
         match chat.kind() {
             "claude" => {}
+            "codex" if crate::structured::marker(&chat.status_file).exists() => {
+                return Some(Self::codex_options(row, chat, button, cx));
+            }
             "codex" => {
                 return Some(
                     row.child(
@@ -330,7 +393,8 @@ impl Workbench {
         if crate::structured::marker(&chat.status_file).exists() {
             let live = crate::structured::Live::read(&chat.status_file);
             let mode = live.and_then(|live| live.mode);
-            return Some(row.child(Self::mode_menu(mode.as_deref(), button, cx)));
+            let mode = mode.as_deref().or(Some("default"));
+            return Some(row.child(Self::mode_menu(&MODES, mode, button, cx)));
         }
         let mode = self
             .panes

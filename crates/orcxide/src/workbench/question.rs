@@ -43,7 +43,9 @@ impl Workbench {
         let Some(chat) = &self.chat else {
             return;
         };
-        let questions = if chat.kind() == "codex" {
+        // What a structured chat asks is told beside its status, whichever agent it is.
+        let structured = crate::structured::marker(&chat.status_file).exists();
+        let questions = if chat.kind() == "codex" && !structured {
             chat.codex_asks.clone()
         } else if Status::read(&chat.status_file) == Some(Status::Waiting) {
             fs::read(question_file(&chat.status_file))

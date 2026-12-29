@@ -445,7 +445,8 @@ pub fn terminal_command(
         .environment
         .iter()
         .any(|(name, value)| name == ISOLATE_VARIABLE && value == "1");
-    if isolated {
+    // The app server of a structured chat is its own, and shares no other.
+    if isolated && !crate::structured::is_chat(launch) {
         arguments.extend(["sh", "-c", ISOLATE_SCRIPT, "sh"].map(str::to_owned));
     }
     arguments.push(launch.program.to_string_lossy().into_owned());

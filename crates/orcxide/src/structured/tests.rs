@@ -434,3 +434,118 @@ fn what_is_live_is_added_to_the_conversation_once() {
     live.add_to(&mut messages);
     assert_eq!(texts(&messages), ["do", "Yes, I will"]);
 }
+
+/// The app server of Codex as far as the client talks to it.
+const CODEX: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+printf '%s\n' "$@" > "$here/started-with"
+say() { printf '%s\n' "$1"; }
+told() { say "{\"method\":\"$1\",\"params\":$2}"; }
+done_turn() { told turn/completed "{\"threadId\":\"th-1\",\"turn\":{\"id\":\"t\",\"status\":\"$1\"}}"; }
+while read -r line; do
+  printf '%s\n' "$line" >> "$here/told"
+  id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
+  result() { say "{\"id\":$id,\"result\":$1}"; }
+  case "$line" in
+    *'"method":"initialize"'*) result '{}' ;;
+    *'"method":"model/list"'*)
+      result '{"data":[{"model":"m-1","displayName":"One","supportedReasoningEfforts":[{"reasoningEffort":"low"}]},{"model":"m-2","hidden":true}]}' ;;
+    *'"method":"thread/start"'*|*'"method":"thread/resume"'*)
+      result '{"thread":{"id":"th-1"},"model":"m-1"}' ;;
+    *'"method":"turn/start"'*)
+      result '{}'
+      told turn/started '{"threadId":"th-1","turn":{"id":"t"}}'
+      case "$line" in
+        *'rm it'*)
+          told item/agentMessage/delta '{"threadId":"th-1","itemId":"a","delta":"May "}'
+          told item/agentMessage/delta '{"threadId":"th-1","itemId":"a","delta":"I"}'
+          say '{"id":"ask","method":"item/commandExecution/requestApproval","params":{"threadId":"th-1","itemId":"c","command":"rm a"}}'
+          read -r answer
+          printf '%s\n' "$answer" >> "$here/told"
+          say '{"id":"q","method":"item/tool/requestUserInput","params":{"threadId":"th-1","questions":[{"id":"which","header":"Pick","question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}}'
+          read -r answer
+          printf '%s\n' "$answer" >> "$here/told"
+          done_turn completed ;;
+      esac ;;
+    *'"method":"turn/steer"'*) result '{}' ;;
+    *'"method":"turn/interrupt"'*) result '{}'; done_turn interrupted ;;
+  esac
+done
+"#;
+
+#[test]
+fn codex_is_driven_over_its_app_server() {
+    let place = Place::new("structured-codex");
+    crate::stand_in::write(place.0.join("claude"), CODEX);
+    let status = place.status();
+    let start = Start {
+        agent: "codex".to_owned(),
+        ..place.start()
+    };
+    let arguments = [
+        "-c",
+        "approval_policy=never",
+        "-c",
+        "model_verbosity=low",
+        "-a",
+        "on-request",
+        "-s",
+        "read-only",
+    ];
+    let (talk, mut types, _) = place.talk(start, &arguments);
+    until("models", || !place.live().models.is_empty());
+    let started = place.read("started-with");
+    assert_eq!(
+        started.lines().collect::<Vec<_>>(),
+        ["-c", "model_verbosity=low", "app-server"]
+    );
+    let told_it = place.read("told");
+    assert!(told_it.contains(r#""sandbox":"read-only""#), "{told_it}");
+    assert_eq!(place.live().model.as_deref(), Some("m-1"));
+    assert_eq!(place.live().models.len(), 1);
+
+    types.write_all(b"rm it\r").expect("typed");
+    until("request", || says(&status, "waiting"));
+    assert_eq!(place.read("tab.session"), "th-1");
+    assert!(place.0.join("structured/codex/th-1.json").is_file());
+    until("words", || {
+        place
+            .live()
+            .blocks
+            .first()
+            .is_some_and(|b| b.text == "May I")
+    });
+    assert!(
+        std::fs::read_to_string(permission_file(&status))
+            .expect("asked")
+            .contains("rm a")
+    );
+    types.write_all(b"1").expect("typed");
+    until("question", || question_file(&status).exists());
+    types
+        .write_all(&told(r#"[{"chosen":[0],"other":""}]"#))
+        .expect("answered");
+    until("end of the turn", || says(&status, "done"));
+    let told_it = place.read("told");
+    assert!(told_it.contains(r#""decision":"accept""#), "{told_it}");
+    assert!(
+        told_it.contains(r#""answers":{"which":{"answers":["A"]}}"#),
+        "{told_it}"
+    );
+
+    types
+        .write_all(b"/effort low\r/plan wait\r")
+        .expect("typed");
+    until("turn", || says(&status, "working"));
+    until("start", || place.read("told").contains(r#""mode":"plan""#));
+    types.write_all(b"and more\r").expect("typed");
+    until("steer", || {
+        place.read("told").contains(r#""expectedTurnId":"t""#)
+    });
+    types.write_all(b"\x1b").expect("typed");
+    until("stop", || says(&status, "done"));
+    assert!(place.live().interrupted);
+    assert!(place.read("told").contains(r#""effort":"low""#));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}

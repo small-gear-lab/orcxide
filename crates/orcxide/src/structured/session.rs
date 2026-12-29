@@ -243,9 +243,10 @@ impl Core {
         self.save();
         let saved = self.saved.clone();
         self.change(true, |live| {
-            live.model = saved.model;
-            live.effort = saved.effort;
-            live.mode = saved.mode;
+            // What was not chosen stays as the agent has it.
+            live.model = saved.model.or_else(|| live.model.take());
+            live.effort = saved.effort.or_else(|| live.effort.take());
+            live.mode = saved.mode.or_else(|| live.mode.take());
         });
     }
 

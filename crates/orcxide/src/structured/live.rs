@@ -27,6 +27,16 @@ pub struct Block {
     pub text: String,
 }
 
+/// A model that the agent offers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Model {
+    pub id: String,
+    pub name: String,
+    /// The levels of effort it takes.
+    pub efforts: Vec<String>,
+}
+
 /// What the conversation that the agent writes down does not say.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -44,6 +54,10 @@ pub struct Live {
     pub effort: Option<String>,
     /// The permission mode, by the name the agent has for it.
     pub mode: Option<String>,
+    /// Codex is in plan mode, which is apart from its permissions.
+    pub plan: bool,
+    /// The models to choose from, where the agent lists them.
+    pub models: Vec<Model>,
 }
 
 impl Live {

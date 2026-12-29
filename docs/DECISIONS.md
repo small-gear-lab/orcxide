@@ -5607,11 +5607,11 @@ agent of the pane there with what the terminal shows (at most 36,000 characters)
 "Copy context". The name of its branch is the first of `…-fork`, `…-fork-2`, … that no branch has. Orca also forks a
 workspace of an SSH host; here only one of this machine can be.
 
-## Structured chats of Claude Code (#657)
+## Structured chats of Claude Code and Codex (#657)
 
 In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol
 that it has for programs. orcxide does the same when new agents open as chats (the setting "Default surface"), for
-Claude Code on this machine. With the terminal as the default, and for conversations that were started in one, the
+Claude Code and Codex on this machine. With the terminal as the default, and for conversations that were started in one, the
 chat stays what it was: a view of the transcript whose keys go to the agent's own interface.
 
 - **A client in the tab's terminal, as for the Agent Client Protocol.** `orcxide structured claude … --run claude …`
@@ -5644,3 +5644,11 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   `/default` enter and leave plan mode, and an approved plan is built in the mode that planning was entered from, as
   in Orca. Claude Code takes `bypassPermissions` only when it was started to skip them; when it refuses, the client
   allows what is asked instead. What was chosen is kept with the conversation's record and set again on resume.
+- **Codex is driven over its app server** (`codex app-server`, JSON-RPC, a message to a line). The options of the
+  command line that the app server takes are kept, and those that say what Codex may do become the approval policy,
+  reviewer and sandbox of the thread, as Orca translates them; without such flags its configuration decides. A turn
+  is begun with `turn/start`, words that come during it steer it (`turn/steer`), and Escape interrupts it. Approvals
+  of commands, file changes and MCP tools and the questions of `request_user_input` are the cards of the chat; other
+  forms, permissions of plugins and tools of the client are declined. Models and their levels of effort come from
+  `model/list`; model, effort, permissions and plan mode are told with the next turn. It runs beside the shared
+  server of the machine, so the setting that keeps a `codex` of its own from that server is not needed here.
