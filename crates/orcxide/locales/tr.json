@@ -6483,5 +6483,7 @@
   "This workspace cannot be forked into a git worktree.": "Bu çalışma alanı bir git worktree'sine fork'lanamaz.",
   "Fork context copied. Launch an agent and paste it to start the fork.": "Fork bağlamı kopyalandı. Fork'u başlatmak için bir ajan başlatın ve yapıştırın.",
   "Top-level session fork opened in a new workspace": "Üst düzey oturum fork'u yeni bir çalışma alanında açıldı",
-  "Fork of {}": "{} çatalı"
+  "Fork of {}": "{} çatalı",
+  "Fast-forward": "Fast-forward",
+  "Publish Branch": "Branch'i Yayınla"
 }

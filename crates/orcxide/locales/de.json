@@ -6556,5 +6556,7 @@
   "This workspace cannot be forked into a git worktree.": "Dieser Arbeitsbereich kann nicht in einen Git-Worktree abgezweigt werden.",
   "Fork context copied. Launch an agent and paste it to start the fork.": "Kontext der Abzweigung kopiert. Einen Agenten starten und den Kontext einfügen, um die Abzweigung zu starten.",
   "Top-level session fork opened in a new workspace": "Abzweigung der Sitzung auf oberster Ebene in einem neuen Arbeitsbereich geöffnet",
-  "Fork of {}": "Fork von {}"
+  "Fork of {}": "Fork von {}",
+  "Fast-forward": "Per Fast-Forward aktualisieren",
+  "Publish Branch": "Branch veröffentlichen"
 }

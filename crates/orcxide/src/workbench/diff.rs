@@ -34,8 +34,9 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::*;
 use orcxide_core::{
     ChangedFile, DiffLine, LineKind, Operation, Overwrite, Rebase, Resolution, Scope, Source,
-    SubmoduleChanges, changed_files, commit, fetch, force_push, proceed, pull, push, rebase,
-    resolve, source, stage, stage_all, stage_paths, submodule_changes, switch, sync, unstage,
+    SubmoduleChanges, changed_files, commit, fast_forward, fetch, force_push, proceed, pull, push,
+    rebase, resolve, source, stage, stage_all, stage_paths, submodule_changes, switch, sync,
+    unstage,
 };
 
 use super::draft::Draft;
@@ -169,6 +170,7 @@ pub(super) enum Act {
     Fetch,
     Push,
     Pull,
+    FastForward,
     Sync,
     ForcePush(Overwrite),
     Rebase(Rebase),
@@ -440,6 +442,7 @@ impl Workbench {
                 Act::Fetch => fetch(&directory),
                 Act::Push => push(&directory),
                 Act::Pull => pull(&directory),
+                Act::FastForward => fast_forward(&directory),
                 Act::Switch { branch, new } => switch(&directory, &branch, new),
                 Act::Resolve { path, resolution } => resolve(&directory, &path, resolution),
                 Act::Proceed(operation) => proceed(&directory, operation),
@@ -613,19 +616,7 @@ impl Workbench {
                     .into_iter()
                     .flatten(),
             )
-            .child(Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx))
-            .child(
-                div()
-                    .id("pull")
-                    .debug_selector(|| "pull".to_owned())
-                    .px_2()
-                    .border_1()
-                    .rounded_md()
-                    .child(tr("Pull"))
-                    .on_click(cx.listener(|this, _, window, cx| this.ask_pull(false, window, cx))),
-            )
-            .child(Self::act_button("push", tr("Push"), Act::Push, cx))
-            .children(self.sync_buttons(cx));
+            .children(self.remote_buttons(cx));
         self.conflict_rows(cx)
             .into_iter()
             .chain([

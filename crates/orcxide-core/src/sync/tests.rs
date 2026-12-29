@@ -150,3 +150,18 @@ fn a_rebase_from_the_base_names_the_commits_it_rewrites() {
     assert!(mine.join("theirs").exists());
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_fast_forward_moves_on_only_a_branch_with_no_commit_of_its_own() {
+    let (root, mine, theirs) = two_clones("fastforward");
+    written(&theirs, "theirs", "theirs");
+    run(&theirs, &["push", "-q"]);
+    super::fast_forward(&mine).expect("moved on");
+    assert!(mine.join("theirs").is_file());
+    written(&mine, "mine", "mine");
+    written(&theirs, "more", "more");
+    run(&theirs, &["push", "-q"]);
+    assert!(super::fast_forward(&mine).is_err());
+    assert!(!mine.join("more").exists());
+    let _ = std::fs::remove_dir_all(root);
+}

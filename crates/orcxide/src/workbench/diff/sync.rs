@@ -156,8 +156,41 @@ impl Workbench {
         self.planned(amend_plan, then, window, cx);
     }
 
+    /// What goes to and comes from the remote.
+    pub(super) fn remote_buttons(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+        let source = &self.diff.source;
+        let pull = div()
+            .id("pull")
+            .debug_selector(|| "pull".to_owned())
+            .px_2()
+            .border_1()
+            .rounded_md()
+            .child(tr("Pull"))
+            .on_click(cx.listener(|this, _, window, cx| this.ask_pull(false, window, cx)));
+        // As in Orca, only where there is something to move on to.
+        let behind = source.apart.is_some_and(|(_, behind)| behind > 0);
+        let fast_forward = behind.then(|| {
+            Self::act_button("fast-forward", tr("Fast-forward"), Act::FastForward, cx)
+                .into_any_element()
+        });
+        // Without an upstream a push makes one, which Orca says on the button.
+        let push = if source.apart.is_none() && source.branch.is_some() {
+            tr("Publish Branch")
+        } else {
+            tr("Push")
+        };
+        let mut buttons = vec![
+            Self::act_button("fetch", tr("Fetch"), Act::Fetch, cx).into_any_element(),
+            pull.into_any_element(),
+        ];
+        buttons.extend(fast_forward);
+        buttons.push(Self::act_button("push", push, Act::Push, cx).into_any_element());
+        buttons.extend(self.sync_buttons(cx));
+        buttons
+    }
+
     /// The actions that are offered only where they can do something.
-    pub(super) fn sync_buttons(&self, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn sync_buttons(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let source = &self.diff.source;
         let mut buttons = Vec::new();
         let mut add = |id: &'static str, label: String, asked: Asked| {

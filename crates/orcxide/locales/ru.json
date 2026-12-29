@@ -6746,5 +6746,7 @@
   "This workspace cannot be forked into a git worktree.": "Это рабочее пространство нельзя ответвить в рабочее дерево Git.",
   "Fork context copied. Launch an agent and paste it to start the fork.": "Контекст ответвления скопирован. Запустите агента и вставьте его, чтобы начать работу в ответвлении.",
   "Top-level session fork opened in a new workspace": "Отдельное ответвление сессии открыто в новом рабочем пространстве",
-  "Fork of {}": "Ответвление {}"
+  "Fork of {}": "Ответвление {}",
+  "Fast-forward": "Перемотать вперёд",
+  "Publish Branch": "Опубликовать ветку"
 }

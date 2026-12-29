@@ -62,6 +62,15 @@ pub fn pull(directory: &Path) -> Result<(), Error> {
     git::run(directory, &arguments).map(drop)
 }
 
+/// Move the branch to what its upstream has, without ever making a merge or rewriting a commit.
+///
+/// # Errors
+///
+/// When `git` fails, as it does where the branch has commits of its own.
+pub fn fast_forward(directory: &Path) -> Result<(), Error> {
+    git::run(directory, &["pull", "-q", "--ff-only"]).map(drop)
+}
+
 /// What a pull would do now to a branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pulling {

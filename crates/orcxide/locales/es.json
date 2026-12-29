@@ -6566,5 +6566,7 @@
   "This workspace cannot be forked into a git worktree.": "No se puede crear un fork de este espacio de trabajo en un worktree de Git.",
   "Fork context copied. Launch an agent and paste it to start the fork.": "Se copió el contexto del fork. Inicia un agente y pégalo para iniciar el fork.",
   "Top-level session fork opened in a new workspace": "Fork de sesión de nivel superior abierto en un nuevo espacio de trabajo",
-  "Fork of {}": "Fork de {}"
+  "Fork of {}": "Fork de {}",
+  "Fast-forward": "Fast-forward",
+  "Publish Branch": "Publicar rama"
 }

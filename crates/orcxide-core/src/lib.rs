@@ -288,8 +288,8 @@ pub use statuses::Status;
 pub use submodule::{Submodule, SubmoduleChanges, submodule_changes};
 pub use symbols::{Symbol, symbols};
 pub use sync::{
-    Overwrite, Pulling, Rebase, amend_plan, force_push, overwrite_plan, pull, pull_plan, rebase,
-    rebase_plan, sync,
+    Overwrite, Pulling, Rebase, amend_plan, fast_forward, force_push, overwrite_plan, pull,
+    pull_plan, rebase, rebase_plan, sync,
 };
 pub use task_folder::{
     MANIFEST, MemberCheckout, ProjectMember, TaskFolder, TaskFolders,

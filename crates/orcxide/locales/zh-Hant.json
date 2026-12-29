@@ -6456,5 +6456,7 @@
   "This workspace cannot be forked into a git worktree.": "該工作區無法派生為 Git 工作樹。",
   "Fork context copied. Launch an agent and paste it to start the fork.": "已複製派生上下文。啟動代理程式並貼上它以開始派生。",
   "Top-level session fork opened in a new workspace": "最上層的工作階段派生已在新工作區中開啟",
-  "Fork of {}": "{} 的分支"
+  "Fork of {}": "{} 的分支",
+  "Fast-forward": "快轉",
+  "Publish Branch": "發布分支"
 }

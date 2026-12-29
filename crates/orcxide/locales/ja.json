@@ -6455,5 +6455,7 @@
   "This workspace cannot be forked into a git worktree.": "このワークスペースを git ワークツリーにフォークすることはできません。",
   "Fork context copied. Launch an agent and paste it to start the fork.": "フォークコンテキストをコピーしました。Agent を起動して貼り付け、フォークを開始してください。",
   "Top-level session fork opened in a new workspace": "トップレベルのセッションフォークを新規ワークスペースで開きました",
-  "Fork of {}": "{} のフォーク"
+  "Fork of {}": "{} のフォーク",
+  "Fast-forward": "Fast-forward",
+  "Publish Branch": "ブランチを公開"
 }
