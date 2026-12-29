@@ -959,8 +959,8 @@ impl Protocol for Codex {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
-            // Its app server has nothing that stops one of them; a turn of a group chat is taken before.
-            Order::StopTask(_) | Order::Turn(_) => Ok(()),
+            // Its app server has nothing that stops one of them; the others are taken before.
+            Order::StopTask(_) | Order::Turn(_) | Order::Dismiss => Ok(()),
         }
     }
 

@@ -655,7 +655,7 @@ impl Workbench {
         let question = chat
             .asked
             .as_ref()
-            .and_then(|asked| Self::question_view(asked, cx));
+            .and_then(|asked| self.question_view(asked, cx));
         // A question of the agent also counts as waiting; its keys would choose in it.
         let permission = chat.asked.is_none() && Self::asks_permission(chat);
         let asks = chat.asked.is_none()

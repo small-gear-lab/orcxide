@@ -125,6 +125,8 @@ pub enum Order {
     StopTask(String),
     /// Take a turn in a group chat.
     Turn(Turn),
+    /// Turn down the question or the form that stands first.
+    Dismiss,
 }
 
 /// The protocol of one agent.
@@ -699,12 +701,25 @@ impl Core {
         Ok(())
     }
 
+    /// Turn down the question that stands first; the turn goes on.
+    fn dismiss(&mut self, protocol: &mut dyn Protocol) -> io::Result<()> {
+        let question = self.asked.front();
+        if !question.is_some_and(|asked| matches!(asked.ask, Ask::Question { .. })) {
+            return Ok(());
+        }
+        if let Some(asked) = self.take_asked()? {
+            protocol.answer(self, asked, Reply::Deny)?;
+        }
+        Ok(())
+    }
+
     /// What the window gives: an order, or the answers of the card of a question.
     fn answered(&mut self, told: &str, protocol: &mut dyn Protocol) -> io::Result<()> {
         if let Ok(order) = serde_json::from_str::<Order>(told) {
             return match order {
                 _ if self.ended => Ok(()),
                 Order::Turn(turn) => self.take_turn(&turn, protocol),
+                Order::Dismiss => self.dismiss(protocol),
                 order => protocol.order(self, order),
             };
         }

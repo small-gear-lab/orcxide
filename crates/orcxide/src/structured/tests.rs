@@ -461,6 +461,26 @@ fn a_form_of_a_server_is_asked_until_it_is_filled_in() {
 }
 
 #[test]
+fn a_form_of_a_server_is_turned_down_and_the_turn_goes_on() {
+    let place = Place::new("structured-form-down");
+    let status = place.status();
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("start", || place.read("told").contains("initialize"));
+    types.write_all(b"sign up\r").expect("typed");
+    until("form", || question_file(&status).exists());
+    let order = serde_json::to_string(&Order::Dismiss).expect("written");
+    types.write_all(&told(&order)).expect("ordered");
+    until("end of the turn", || says(&status, "done"));
+    let told = place.read("told");
+    assert!(
+        told.contains(r#""response":{"action":"decline"}"#),
+        "{told}"
+    );
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
 fn claude_opens_as_a_structured_chat_when_new_agents_open_as_chats() {
     let mut launch = Launch {
         directory: None,

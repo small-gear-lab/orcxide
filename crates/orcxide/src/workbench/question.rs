@@ -136,6 +136,22 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Turn down what a structured chat asks.
+    fn dismiss_question(&mut self, cx: &mut Context<Self>) {
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
+        let (pane, kind) = (chat.pane, chat.kind().to_owned());
+        let Some(asked) = chat.asked.as_mut().filter(|a| !a.sent) else {
+            return;
+        };
+        asked.sent = true;
+        let order = serde_json::to_string(&crate::structured::Order::Dismiss).unwrap_or_default();
+        let keys = Written::Keys(crate::acp::input::told(&order));
+        self.write_to(pane, &kind, vec![(Duration::ZERO, keys)], Kept::Answer, cx);
+        cx.notify();
+    }
+
     /// Give the answer with the keys that the selector of the agent takes.
     pub(super) fn submit_answer(&mut self, cx: &mut Context<Self>) {
         let Some(chat) = &mut self.chat else {
@@ -212,6 +228,7 @@ impl Workbench {
 
     /// The questions with their choices, while they wait for an answer.
     pub(super) fn question_view(
+        &self,
         asked: &Asked,
         cx: &Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
@@ -269,6 +286,19 @@ impl Workbench {
             .others
             .iter()
             .any(|other| !other.read(cx).value().trim().is_empty());
+        // Over the protocol a question can be turned down without stopping the turn, as with Orca's close button.
+        let structured = self
+            .chat
+            .as_ref()
+            .is_some_and(|chat| crate::structured::marker(&chat.status_file).exists());
+        let dismiss = structured.then(|| {
+            Button::new("dismiss-question")
+                .debug_selector(|| "dismiss-question".to_owned())
+                .ghost()
+                .small()
+                .label(tr("Cancel"))
+                .on_click(cx.listener(|this, _, _, cx| this.dismiss_question(cx)))
+        });
         Some(
             div()
                 .id("question")
@@ -284,7 +314,7 @@ impl Workbench {
                 .border_color(cx.theme().border)
                 .children(questions)
                 .child(
-                    div().flex().justify_end().child(
+                    div().flex().justify_end().gap_2().children(dismiss).child(
                         Button::new("submit-answer")
                             .debug_selector(|| "submit-answer".to_owned())
                             .primary()

@@ -646,8 +646,8 @@ impl Protocol for Claude {
                 let request = json!({"subtype": "stop_task", "task_id": task});
                 self.control(core, Sent::StopTask, &request)
             }
-            // A turn of a group chat is taken before.
-            Order::Turn(_) => Ok(()),
+            // These are taken before.
+            Order::Turn(_) | Order::Dismiss => Ok(()),
         }
     }
 

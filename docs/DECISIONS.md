@@ -5649,7 +5649,7 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   approved on the card, which a terminal chat can not. Chosen answers are told to the client as such, between
   `ESC _ orcxide;` and `ESC \`, not as the keys of a selector. A form of an MCP server is shown on the question card, a question for each field; one without fields, and a page that
   a server asks to open, on the approval card. As Orca, a form that can not be shown in full is declined (more than
-  four fields, nested values). A form is turned down by stopping the turn: the card has no button for that, nor a
+  four fields, nested values). "Cancel" on the card turns a form or a question down, and the turn goes on. There is no
   "skip" for an optional field, which is left out when nothing is given.
 - **Full access** is the flag that the agent is started with, as before. Claude Code still asks for questions and plans.
 - **Status** comes from the client, not from hooks: they are not given, and `ORCXIDE_STATUS` is kept from the agent so
@@ -5714,7 +5714,6 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   about queued messages, and both on SSH hosts.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
-- **Not built yet:** structured chats for bots and for the members of group chats (their turns are still typed into
-  terminals), Orca's resuming of the chats that were mid-turn when it restarts, with its setting and offer, and the
-  other agents that Orca drives over a protocol of their own.
+- **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
+  Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.
 

@@ -201,8 +201,7 @@ pub fn answer(ask: &Ask, reply: &Reply) -> Result<(&'static str, Value), String>
             content(input, answers).map(|content| ("accept", Value::Object(content)))
         }
         (Ask::Approval { .. }, Reply::Allow | Reply::Always) => Ok(("accept", json!({}))),
-        (Ask::Approval { .. }, _) => Ok(("decline", Value::Null)),
-        (Ask::Question { .. }, _) => Ok(("cancel", Value::Null)),
+        (Ask::Approval { .. } | Ask::Question { .. }, _) => Ok(("decline", Value::Null)),
     }
 }
 
