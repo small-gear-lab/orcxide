@@ -6641,5 +6641,6 @@
   "{} hit a temporary problem and is retrying.": "Bei {} ist ein vorübergehendes Problem aufgetreten, es wird erneut versucht.",
   "Retry {} of {}.": "Versuch {} von {}.",
   "Retry {}.": "Versuch {}.",
-  "Last error: {}.": "Letzter Fehler: {}."
+  "Last error: {}.": "Letzter Fehler: {}.",
+  "There is no finished response to fork from yet.": "Es gibt noch keine abgeschlossene Antwort, von der abgezweigt werden kann."
 }

@@ -107,6 +107,22 @@ pub fn resume_in(launch: &mut Launch, orcxide: &str, agent: &str, session: &str)
     true
 }
 
+/// Have the conversation `session`, a copy of the one of the tab that reports in `from`, go on as a structured chat
+/// that is set as that one is. Nothing when the tab holds no such chat.
+pub fn carry_over(agent: &str, from: &Path, session: &str) -> io::Result<()> {
+    let kind = agent.split(':').next().unwrap_or(agent);
+    let Some(records) = records().filter(|_| marker(from).exists()) else {
+        return Ok(());
+    };
+    let live = Live::read(from).unwrap_or_default();
+    let saved = session::Saved {
+        model: live.model,
+        effort: live.effort,
+        mode: live.mode,
+    };
+    session::keep_record(&records, kind, session, &saved)
+}
+
 /// What `orcxide structured` was asked for: how to start, and the command of the agent.
 fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
     let end = words.iter().position(|word| word == RUN)?;

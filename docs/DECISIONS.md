@@ -5652,3 +5652,7 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   forms, permissions of plugins and tools of the client are declined. Models and their levels of effort come from
   `model/list`; model, effort, permissions and plan mode are told with the next turn. It runs beside the shared
   server of the machine, so the setting that keeps a `codex` of its own from that server is not needed here.
+- **Forks keep the form.** "Fork from this response" and a rewind of a structured chat give a structured chat, set as
+  the one it comes from. `/fork`, `/btw` and `/side` are taken by the composer, as the stream of JSON has no such
+  commands: a copy of the conversation up to its last finished response opens in a new tab, asked the question, while
+  the first one goes on. Only for Claude Code; a chat of Codex has no forks here yet.

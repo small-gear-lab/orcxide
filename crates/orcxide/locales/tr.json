@@ -6568,5 +6568,6 @@
   "{} hit a temporary problem and is retrying.": "{} geçici bir sorunla karşılaştı ve yeniden deniyor.",
   "Retry {} of {}.": "Yeniden deneme {}/{}.",
   "Retry {}.": "Yeniden deneme {}.",
-  "Last error: {}.": "Son hata: {}."
+  "Last error: {}.": "Son hata: {}.",
+  "There is no finished response to fork from yet.": "Henüz çatallanılacak tamamlanmış bir yanıt yok."
 }

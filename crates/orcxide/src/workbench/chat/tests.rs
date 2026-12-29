@@ -274,6 +274,90 @@ cat > ROOT/key
     drop(place);
 }
 
+/// `/btw` of a structured chat starts a copy of the conversation that is asked the question, set as the chat is.
+#[gpui_kit::test]
+fn a_side_question_of_a_structured_chat_goes_to_a_copy_of_it(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-btw-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    let said = [
+        r#"{"type":"user","uuid":"1","sessionId":"s-9","message":{"role":"user","content":"mend it"}}"#,
+        r#"{"type":"assistant","uuid":"2","sessionId":"s-9","message":{"content":[{"type":"text","text":"Mended"}]}}"#,
+    ]
+    .join("\n");
+    std::fs::write(project.join("s-9.jsonl"), said + "\n").expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    let script = r#"#!/bin/sh
+echo "$*" >> ROOT/arguments
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+echo '{"model":"opus"}' > "$beside.live"
+printf done > "$ORCXIDE_STATUS"
+stty -echo -icanon
+printf '\033[?2004h'
+cat > /dev/null
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let shows = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref();
+            chat.is_some_and(|chat| chat.messages.iter().any(|m| m.text == "Mended"))
+        })
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    while !shows(&view, cx) {
+        assert!(Instant::now() < until, "the chat was not read");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let started = || std::fs::read_to_string(root.join("arguments")).unwrap_or_default();
+    let until = Instant::now() + Duration::from_secs(10);
+    let taken = loop {
+        let taken = cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.fork_command("/btw why so", window, cx)
+            })
+        });
+        if taken {
+            break taken;
+        }
+        assert!(Instant::now() < until, "not taken");
+    };
+    assert!(taken);
+    let until = Instant::now() + Duration::from_secs(10);
+    while started().lines().count() < 2 {
+        assert!(Instant::now() < until, "no copy");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let started = started();
+    let copy = started.lines().nth(1).expect("copy");
+    assert!(
+        copy.starts_with("structured claude --resume ") && copy.contains("--prompt why so --run"),
+        "{copy}"
+    );
+    drop(place);
+}
+
 /// What came while the reader was in another window is marked until they write.
 #[gpui_kit::test]
 fn what_came_while_the_reader_was_away_is_marked(cx: &mut TestAppContext) {

@@ -118,7 +118,7 @@ impl Workbench {
                     "The new chat includes this whole response, up to the end of its turn.",
                 ))
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    this.branch(index, Until::TurnEnd, window, cx);
+                    this.branch(index, Until::TurnEnd, None, window, cx);
                 }))
         } else {
             return None;
@@ -159,7 +159,7 @@ impl Workbench {
             .is_some_and(|chat| chat.kind() == "codex")
         {
             self.rewind_codex_chat(index, files, window, cx);
-        } else if self.branch(index, Until::Before, window, cx)
+        } else if self.branch(index, Until::Before, None, window, cx)
             && let Some(files) = files
         {
             Self::restore_files(files, window, cx);
@@ -253,6 +253,45 @@ impl Workbench {
         .detach();
     }
 
+    /// Take `/fork`, `/btw` and `/side` of a structured chat of Claude Code, which its stream of JSON does not: a
+    /// new chat with the conversation up to its last finished response, that is asked what follows the command.
+    /// The chat that they are said in goes on as it was. False when the words are no such command.
+    pub(in crate::workbench) fn fork_command(
+        &mut self,
+        words: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let structured = |chat: &&Chat| {
+            chat.kind() == "claude" && crate::structured::marker(&chat.status_file).exists()
+        };
+        let Some(chat) = self.chat.as_ref().filter(structured) else {
+            return false;
+        };
+        let (name, rest) = words.split_once(char::is_whitespace).unwrap_or((words, ""));
+        let question = rest.trim();
+        let asks = match name {
+            "/fork" if question.is_empty() => None,
+            "/btw" | "/side" if !question.is_empty() => Some(question.to_owned()),
+            _ => return false,
+        };
+        let busy = Self::works(chat);
+        let last = (0..chat.messages.len()).rev().find(|&at| {
+            Self::branches(chat, &chat.messages[at])
+                && !chat.messages[at].from_user
+                && ends_answer(&chat.messages, at, busy)
+        });
+        let Some(last) = last else {
+            self.sidebar
+                .report(tr("There is no finished response to fork from yet.").to_owned());
+            cx.notify();
+            return true;
+        };
+        self.fill_composer(String::new(), window, cx);
+        self.branch(last, Until::TurnEnd, asks, window, cx);
+        true
+    }
+
     fn fill_composer(&self, words: String, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(chat) = &self.chat {
             let input = chat.composer.input.clone();
@@ -266,6 +305,7 @@ impl Workbench {
         &mut self,
         index: usize,
         until: Until,
+        prompt: Option<String>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
@@ -292,12 +332,21 @@ impl Workbench {
                 return false;
             }
         };
+        // The copy of a structured chat is one too.
+        if let Some(chat) = &self.chat
+            && let Err(error) = crate::structured::carry_over(&agent, &chat.status_file, &session)
+        {
+            self.sidebar.report(trf(
+                "The conversation could not be copied: {}",
+                &[&error.to_string()],
+            ));
+        }
         let directory = self
             .panes
             .get(&pane)
             .and_then(|pane| pane.view.read(cx).working_directory());
         self.leave_chat(window, cx);
-        if !self.resume(&agent, &session, directory, window, cx) {
+        if !self.resume_with(&agent, &session, directory, prompt, window, cx) {
             return false;
         }
         if until == Until::Before {

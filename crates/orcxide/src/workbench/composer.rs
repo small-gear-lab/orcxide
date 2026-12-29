@@ -679,6 +679,12 @@ impl Workbench {
         self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
     }
 
+    /// Take a command of the composer that the chat answers itself; false for words that go to the agent.
+    fn own_command(&mut self, command: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        command == "/usage" && self.show_chat_usage(window, cx)
+            || self.fork_command(command, window, cx)
+    }
+
     /// Send what is in the field, with what is attached, to the agent.
     pub(super) fn say(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.held_by_rewind(cx) {
@@ -709,7 +715,7 @@ impl Workbench {
             self.leave_unsent(pane, &value, window, cx);
             return;
         }
-        if attached.is_empty() && text.trim() == "/usage" && self.show_chat_usage(window, cx) {
+        if attached.is_empty() && self.own_command(text.trim(), window, cx) {
             return;
         }
         let Some(chat) = self.chat.as_ref() else {

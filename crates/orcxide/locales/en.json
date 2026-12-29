@@ -211,5 +211,6 @@
   "{} hit a temporary problem and is retrying.": "{} hit a temporary problem and is retrying.",
   "Retry {} of {}.": "Retry {} of {}.",
   "Retry {}.": "Retry {}.",
-  "Last error: {}.": "Last error: {}."
+  "Last error: {}.": "Last error: {}.",
+  "There is no finished response to fork from yet.": "There is no finished response to fork from yet."
 }

@@ -129,6 +129,17 @@ pub fn record_of(records: &Path, agent: &str, id: &str) -> PathBuf {
     records.join(agent).join(format!("{id}.json"))
 }
 
+pub fn keep_record(records: &Path, agent: &str, id: &str, saved: &Saved) -> io::Result<()> {
+    let path = record_of(records, agent, id);
+    if let Some(directory) = path.parent() {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(directory)?;
+    }
+    fs::write(path, serde_json::to_vec(saved)?)
+}
+
 // What happens to a conversation is told by these, each on its own.
 #[allow(clippy::struct_excessive_bools)]
 pub struct Core {
@@ -281,18 +292,8 @@ impl Core {
         let Some(id) = self.session.as_deref().filter(|_| self.kept) else {
             return;
         };
-        let path = record_of(&self.start.records, &self.start.agent, id);
-        let kept = || -> io::Result<()> {
-            if let Some(directory) = path.parent() {
-                fs::DirBuilder::new()
-                    .recursive(true)
-                    .mode(0o700)
-                    .create(directory)?;
-            }
-            fs::write(&path, serde_json::to_vec(&self.saved)?)
-        };
         // A record that cannot be written only leaves the chat to be resumed in a terminal.
-        let _ = kept();
+        let _ = keep_record(&self.start.records, &self.start.agent, id, &self.saved);
     }
 
     /// A turn begins with `prompt`, or words join the one that runs.

@@ -305,6 +305,19 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.resume_with(agent, session, directory, None, window, cx)
+    }
+
+    /// Continue a past conversation with `prompt` as its next message.
+    pub(super) fn resume_with(
+        &mut self,
+        agent: &str,
+        session: &str,
+        directory: Option<PathBuf>,
+        prompt: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let launches = self.launches();
         let keyed = |key: &str| launches.iter().find(|l| l.key.as_deref() == Some(key));
         // OpenCode 2 is mostly installed under the name of OpenCode.
@@ -328,6 +341,7 @@ impl Workbench {
             agent,
             session,
         );
+        launch.prompt = prompt.or(launch.prompt);
         if let Some(directory) = directory.filter(|d| d.is_dir()) {
             self.show_holder(&directory, window, cx);
             launch.directory = Some(directory);

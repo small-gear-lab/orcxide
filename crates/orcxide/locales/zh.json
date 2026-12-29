@@ -6541,5 +6541,6 @@
   "{} hit a temporary problem and is retrying.": "{} 遇到临时问题，正在重试。",
   "Retry {} of {}.": "第 {} 次重试，共 {} 次。",
   "Retry {}.": "第 {} 次重试。",
-  "Last error: {}.": "上次错误：{}。"
+  "Last error: {}.": "上次错误：{}。",
+  "There is no finished response to fork from yet.": "尚无可分叉的已完成回复。"
 }

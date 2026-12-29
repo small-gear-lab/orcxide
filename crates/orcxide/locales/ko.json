@@ -6541,5 +6541,6 @@
   "{} hit a temporary problem and is retrying.": "{}에 일시적인 문제가 발생하여 다시 시도하고 있습니다.",
   "Retry {} of {}.": "재시도 {}/{}.",
   "Retry {}.": "재시도 {}.",
-  "Last error: {}.": "마지막 오류: {}."
+  "Last error: {}.": "마지막 오류: {}.",
+  "There is no finished response to fork from yet.": "아직 분기할 수 있는 완료된 응답이 없습니다."
 }

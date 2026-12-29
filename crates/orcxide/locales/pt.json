@@ -6647,5 +6647,6 @@
   "{} hit a temporary problem and is retrying.": "{} teve um problema temporário e está tentando novamente.",
   "Retry {} of {}.": "Tentativa {} de {}.",
   "Retry {}.": "Tentativa {}.",
-  "Last error: {}.": "Último erro: {}."
+  "Last error: {}.": "Último erro: {}.",
+  "There is no finished response to fork from yet.": "Ainda não há resposta concluída para ramificar."
 }
