@@ -6535,5 +6535,10 @@
   "Agent hooks that will be removed: {}": "削除されるエージェントのフック: {}",
   "SSH hosts whose hooks will be removed: {}": "フックが削除される SSH ホスト: {}",
   "Files that will be removed: {}": "削除されるファイル: {}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "エージェントステータスはオフです。設定 → エージェントでオンにしない限り、orcxide はフックを再び追加しません。"
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "エージェントステータスはオフです。設定 → エージェントでオンにしない限り、orcxide はフックを再び追加しません。",
+  "Answer in the chat.": "チャットで回答してください。",
+  "{} hit a temporary problem and is retrying.": "{} で一時的な問題が発生し、再試行しています。",
+  "Retry {} of {}.": "再試行 {}/{} 回目。",
+  "Retry {}.": "再試行 {} 回目。",
+  "Last error: {}.": "直近のエラー: {}。"
 }

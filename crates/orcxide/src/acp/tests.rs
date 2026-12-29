@@ -263,11 +263,10 @@ fn an_agent_opens_as_a_chat_when_new_ones_do_and_it_can() {
     assert_eq!(start.prompt.as_deref(), Some("mend it"));
     assert_eq!(command[0], "/bin/agent");
 
-    // Claude Code keeps its own program, whose conversation is shown as it is.
+    // Claude Code is driven over its own protocol.
     let mut claude = launch("claude", &[]);
-    let kept = claude.clone();
     into_chat(&mut claude, &agents, "/bin/orcxide");
-    assert_eq!(claude, kept);
+    assert!(crate::structured::is_chat(&claude) && !is_chat(&claude));
 }
 
 #[test]

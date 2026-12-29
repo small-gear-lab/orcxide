@@ -2,6 +2,13 @@
 
 const PASTE_START: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
+const TOLD_START: &[u8] = b"\x1b_orcxide;";
+const TOLD_END: &[u8] = b"\x1b\\";
+
+/// The bytes that tell a client `words` apart from keys. Words hold no control characters: JSON escapes them.
+pub fn told(words: &str) -> Vec<u8> {
+    [TOLD_START, words.as_bytes(), TOLD_END].concat()
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Input {
@@ -12,6 +19,8 @@ pub enum Input {
     /// Ctrl+U takes away what was typed.
     Clear,
     Escape,
+    /// What the window tells the client apart from keys, between `ESC _ orcxide;` and `ESC \\`.
+    Told(String),
     /// The input is closed.
     End,
 }
@@ -46,7 +55,18 @@ impl Reader {
                 continue;
             }
             if rest[0] == 0x1b {
-                if rest.starts_with(PASTE_START) {
+                if rest.starts_with(TOLD_START) {
+                    let words = &rest[TOLD_START.len()..];
+                    let Some(end) = words.windows(TOLD_END.len()).position(|w| w == TOLD_END)
+                    else {
+                        break;
+                    };
+                    let text = String::from_utf8_lossy(&words[..end]).into_owned();
+                    found.push(Input::Told(text));
+                    at += TOLD_START.len() + end + TOLD_END.len();
+                } else if rest.len() > 1 && TOLD_START.starts_with(rest) {
+                    break;
+                } else if rest.starts_with(PASTE_START) {
                     self.paste = Some(Vec::new());
                     at += PASTE_START.len();
                 } else if rest.len() == 1 || !matches!(rest[1], b'[' | b'O') {
@@ -108,5 +128,10 @@ mod tests {
             ]
         );
         assert_eq!(reader.feed(b"\x1b"), [Input::Escape]);
+        let bytes = super::told(r#"[{"chosen":[1]}]"#);
+        let (first, second) = bytes.split_at(5);
+        let mut found = reader.feed(first);
+        found.extend(reader.feed(second));
+        assert_eq!(found, [Input::Told(r#"[{"chosen":[1]}]"#.to_owned())]);
     }
 }

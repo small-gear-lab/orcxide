@@ -266,6 +266,7 @@ impl Workbench {
             return false;
         };
         crate::acp::marker(status_file).exists()
+            || crate::structured::marker(status_file).exists()
             || agent.is_some_and(|agent| panes::shows_as_chat(&agent, on_host))
     }
 
@@ -332,24 +333,38 @@ impl Workbench {
             // A chat over the protocol has a record of its own, which the file beside its status names.
             let record = std::fs::read_to_string(crate::acp::marker(&status_file)).ok();
             let agent = record.as_ref().map_or(agent, |_| "acp".to_owned());
+            // A structured chat adds to the conversation what the agent has not written down yet.
+            let structured = crate::structured::marker(&status_file).exists();
+            let live = structured.then(|| crate::structured::live_file(&status_file));
+            let is_live = |file: &std::path::Path| live.as_deref() == Some(file);
             let file = if let Some(record) = record {
                 Some(record.trim())
                     .filter(|record| !record.is_empty())
                     .map(std::path::PathBuf::from)?
             } else if let Some((reach, ssh, mirror)) = &remote {
                 fetch(reach, ssh, mirror, &status_file)?
-            } else if let Some((file, _)) = &last {
+            } else if let Some((file, _)) = last.as_ref().filter(|(file, _)| !is_live(file)) {
                 file.clone()
             } else {
-                let id = std::fs::read_to_string(session_file(&status_file)).ok()?;
-                session_file_of(roots.as_ref()?, &agent, id.trim())?
+                let kept = std::fs::read_to_string(session_file(&status_file)).ok();
+                let found = kept.and_then(|id| session_file_of(roots.as_ref()?, &agent, id.trim()));
+                // What is live stands alone until the agent has written something down.
+                found.or_else(|| live.clone())?
             };
-            let modified = chat_modified(&file)?;
+            let added = live.as_deref().and_then(chat_modified);
+            let modified = added.into_iter().chain(chat_modified(&file)).max()?;
             if last.is_some_and(|(_, read)| read == modified) {
                 return None;
             }
             let asks = (agent == "codex").then(|| codex_questions_in(&file));
-            let shown = chat_window(&agent, &file, limit);
+            let mut shown = if is_live(&file) {
+                orcxide_core::Shown::default()
+            } else {
+                chat_window(&agent, &file, limit)
+            };
+            if structured && let Some(live) = crate::structured::Live::read(&status_file) {
+                live.add_to(&mut shown.messages);
+            }
             // The files that a host names are fetched, not looked for here.
             let pictures = if let Some((reach, ssh, _)) = &remote {
                 host::pictures(reach, ssh, &status_file, &shown.messages)

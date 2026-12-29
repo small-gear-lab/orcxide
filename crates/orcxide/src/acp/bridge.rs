@@ -498,7 +498,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
             }
             Input::Enter => return self.entered(),
             Input::Escape => return self.stop(),
-            Input::End => {}
+            Input::Told(_) | Input::End => {}
         }
         Ok(())
     }

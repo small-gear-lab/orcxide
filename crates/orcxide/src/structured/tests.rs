@@ -1,0 +1,354 @@
+//! Structured chats, with a script in the place of the agent.
+
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::session::Start;
+use super::{Live, add_prompt, drive_agent, into_chat, is_chat};
+use crate::acp::input::told;
+use crate::config::{AgentsConfig, Surface};
+use crate::launch::Launch;
+use crate::status::{permission_file, question_file, session_file};
+
+/// Claude Code as far as the client talks to it. It keeps what it was started with and what it was told.
+const CLAUDE: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+printf '%s\n' "$@" > "$here/started-with"
+say() { printf '%s\n' "$1"; }
+state() { say "{\"type\":\"system\",\"subtype\":\"session_state_changed\",\"state\":\"$1\"}"; }
+event() { say "{\"type\":\"stream_event\",\"parent_tool_use_id\":null,\"event\":$1}"; }
+words() {
+  event '{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}'
+  event "{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"$1\"}}"
+}
+result() { say "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"$1\"}"; }
+while read -r line; do
+  printf '%s\n' "$line" >> "$here/told"
+  case "$line" in
+    *'"subtype":"initialize"'*)
+      say '{"type":"control_response","response":{"subtype":"success","request_id":"orcxide-1","response":{}}}' ;;
+    *'rm it'*)
+      state running
+      event '{"type":"message_start","message":{"id":"m1"}}'
+      event '{"type":"content_block_start","index":0,"content_block":{"type":"thinking"}}'
+      event '{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Hm"}}'
+      say '{"type":"control_request","request_id":"ask","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm a"},"tool_use_id":"t1","permission_suggestions":[{"type":"addRules","destination":"localSettings"}]}}'
+      state requires_action
+      read -r answer
+      printf '%s\n' "$answer" >> "$here/told"
+      say '{"type":"system","subtype":"api_retry","attempt":1,"max_retries":9,"retry_delay_ms":5,"error_status":529,"error":"overloaded"}'
+      read -r go < "$here/go"
+      words Done
+      result Done
+      state idle ;;
+    *'which one'*)
+      state running
+      say '{"type":"control_request","request_id":"q","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which?","header":"Pick","options":[{"label":"A"},{"label":"B"}]}]},"tool_use_id":"t2"}}'
+      read -r answer
+      printf '%s\n' "$answer" >> "$here/told"
+      result ok
+      state idle ;;
+    *'wait'*)
+      state running ;;
+    *'"subtype":"interrupt"'*)
+      say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":""}'
+      state idle ;;
+    *'fail'*)
+      say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"It broke"}' ;;
+  esac
+done
+"#;
+
+struct Screen(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Screen {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().expect("lock").extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+type Talking = (
+    thread::JoinHandle<io::Result<i32>>,
+    io::PipeWriter,
+    Arc<Mutex<Vec<u8>>>,
+);
+
+struct Place(PathBuf);
+
+impl Place {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        crate::stand_in::write(root.join("claude"), CLAUDE);
+        let made = std::process::Command::new("mkfifo")
+            .arg(root.join("go"))
+            .status();
+        assert!(made.expect("mkfifo").success());
+        Self(root)
+    }
+
+    fn start(&self) -> Start {
+        Start {
+            agent: "claude".to_owned(),
+            directory: self.0.clone(),
+            records: self.0.join("structured"),
+            status: Some(self.status()),
+            ..Start::default()
+        }
+    }
+
+    fn status(&self) -> PathBuf {
+        self.0.join("tab")
+    }
+
+    /// The talk of `start`, what types into it, and what it printed.
+    fn talk(&self, start: Start, arguments: &[&str]) -> Talking {
+        let (input, keys) = io::pipe().expect("pipe");
+        let screen = Arc::new(Mutex::new(Vec::new()));
+        let shown = Box::new(Screen(screen.clone()));
+        let mut command = vec![self.0.join("claude").to_string_lossy().into_owned()];
+        command.extend(arguments.iter().map(|a| (*a).to_owned()));
+        let talk = thread::spawn(move || drive_agent(start, &command, input, shown));
+        (talk, keys, screen)
+    }
+
+    fn read(&self, name: &str) -> String {
+        std::fs::read_to_string(self.0.join(name)).unwrap_or_default()
+    }
+
+    fn live(&self) -> Live {
+        Live::read(&self.status()).unwrap_or_default()
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn until(what: &str, done: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !done() {
+        assert!(Instant::now() < end, "no {what}");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+fn says(file: &Path, state: &str) -> bool {
+    std::fs::read_to_string(file).is_ok_and(|text| text == state)
+}
+
+#[test]
+fn a_turn_streams_asks_in_the_chat_and_retries() {
+    let place = Place::new("structured-turn");
+    let status = place.status();
+    let (talk, mut types, _) = place.talk(place.start(), &["--model", "opus"]);
+    until("start", || place.read("told").contains("initialize"));
+    let started = place.read("started-with");
+    let words: Vec<&str> = started.lines().collect();
+    assert_eq!(words[..3], ["--model", "opus", "-p"]);
+    assert_eq!(words[words.len() - 2], "--session-id");
+    let session = words[words.len() - 1].to_owned();
+    // Nothing is kept of a conversation in which nothing was said.
+    assert!(!session_file(&status).exists());
+
+    types.write_all(b"rm it\r").expect("typed");
+    until("request", || says(&status, "waiting"));
+    assert_eq!(place.read("tab.session"), session);
+    let record = place.0.join(format!("structured/claude/{session}.json"));
+    assert!(record.is_file());
+    until("thought", || {
+        place
+            .live()
+            .blocks
+            .first()
+            .is_some_and(|b| b.thought && b.text == "Hm")
+    });
+    let asking = std::fs::read_to_string(permission_file(&status)).expect("asked");
+    assert!(asking.contains("rm a") && asking.contains(r#""always":true"#));
+
+    types.write_all(b"2").expect("typed");
+    until("retry", || place.live().retry.is_some());
+    let retry = place.live().retry.expect("retry");
+    assert!(
+        retry.contains("1 of 9") && retry.contains("529 overloaded"),
+        "{retry}"
+    );
+    let told = place.read("told");
+    let answer = told.lines().last().expect("answer");
+    assert!(answer.contains(r#""behavior":"allow""#), "{answer}");
+    assert!(answer.contains(r#""destination":"session""#), "{answer}");
+    assert!(!permission_file(&status).exists());
+
+    std::fs::write(place.0.join("go"), "go\n").expect("go");
+    until("end of the turn", || says(&status, "done"));
+    drop(types);
+    assert_eq!(talk.join().expect("joined").expect("talked"), 0);
+    let live = place.live();
+    assert_eq!(live.blocks.last().expect("words").text, "Done");
+    assert_eq!(live.retry, None);
+}
+
+#[test]
+fn a_question_is_answered_a_turn_is_stopped_and_a_failure_is_said() {
+    let place = Place::new("structured-question");
+    let status = place.status();
+    let (talk, mut types, screen) = place.talk(place.start(), &[]);
+    types.write_all(b"which one\r").expect("typed");
+    until("question", || says(&status, "waiting"));
+    assert!(
+        std::fs::read_to_string(question_file(&status))
+            .expect("asked")
+            .contains("Which?")
+    );
+    // A digit is no answer to a question.
+    types.write_all(b"1").expect("typed");
+    types
+        .write_all(&told(r#"[{"chosen":[1],"other":""}]"#))
+        .expect("answered");
+    until("end of the turn", || says(&status, "done"));
+    assert!(!question_file(&status).exists());
+    let told = place.read("told");
+    assert!(told.contains(r#""answers":{"Which?":"B"}"#), "{told}");
+
+    types.write_all(b"wait\r").expect("typed");
+    until("turn", || says(&status, "working"));
+    types.write_all(b"\x1b").expect("typed");
+    until("stop", || says(&status, "done"));
+    assert!(place.read("told").contains(r#""cancel_queued":true"#));
+    let live = place.live();
+    assert!(live.interrupted && live.errors.is_empty(), "{live:?}");
+
+    types.write_all(b"fail\r").expect("typed");
+    until("failure", || place.live().errors == ["It broke"]);
+    assert!(!place.live().interrupted);
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+    let screen = String::from_utf8(screen.lock().expect("lock").clone()).expect("text");
+    assert!(screen.contains("It broke"), "{screen}");
+}
+
+#[test]
+fn full_access_allows_all_but_what_needs_a_person() {
+    let place = Place::new("structured-full");
+    let status = place.status();
+    let start = Start {
+        prompt: Some("rm it".to_owned()),
+        ..place.start()
+    };
+    let (talk, mut types, _) = place.talk(start, &["--dangerously-skip-permissions"]);
+    until("retry", || place.live().retry.is_some());
+    assert!(!permission_file(&status).exists());
+    std::fs::write(place.0.join("go"), "go\n").expect("go");
+    until("end of the turn", || says(&status, "done"));
+    types.write_all(b"which one\r").expect("typed");
+    until("question", || says(&status, "waiting"));
+    // Escape stops the turn that asks.
+    types.write_all(b"\x1b").expect("typed");
+    until("interrupt", || place.read("told").contains("interrupt"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn an_agent_that_ends_leaves_nothing_to_be_typed_into() {
+    let place = Place::new("structured-end");
+    crate::stand_in::write(place.0.join("claude"), "#!/bin/sh\nexit 3\n");
+    let status = place.status();
+    let (talk, types, screen) = place.talk(place.start(), &[]);
+    until("end", || {
+        says(&status, "done failed") || says(&status, "done")
+    });
+    until("words", || !place.live().errors.is_empty());
+    drop(types);
+    // It ends with the code of the agent, or with that of a write it could not make.
+    let _ = talk.join().expect("joined");
+    assert!(!screen.lock().expect("lock").is_empty());
+}
+
+#[test]
+fn claude_opens_as_a_structured_chat_when_new_agents_open_as_chats() {
+    let mut launch = Launch {
+        directory: None,
+        id: Some("claude"),
+        key: Some("claude".to_owned()),
+        name: "Claude".to_owned(),
+        program: "/bin/claude".into(),
+        arguments: vec!["--model".to_owned(), "opus".to_owned()],
+        head: 0,
+        environment: Vec::new(),
+        mcp_servers: Vec::new(),
+        prompt: Some("mend it".to_owned()),
+        host: None,
+    };
+    let mut agents = AgentsConfig::default();
+    let terminal = launch.clone();
+    into_chat(&mut launch, &agents, "/bin/orcxide");
+    assert_eq!(launch, terminal);
+    agents.default_surface = Surface::Chat;
+    into_chat(&mut launch, &agents, "/bin/orcxide");
+    assert!(is_chat(&launch));
+    assert_eq!(launch.program, Path::new("/bin/orcxide"));
+    assert_eq!(launch.prompt, None);
+    let expected = [
+        "structured",
+        "claude",
+        "--prompt",
+        "mend it",
+        "--run",
+        "/bin/claude",
+        "--model",
+        "opus",
+    ];
+    assert_eq!(launch.arguments, expected);
+    assert_eq!(launch.head, expected.len());
+    let mut arguments = launch.arguments.clone();
+    add_prompt(&mut arguments, "carry on");
+    assert_eq!(arguments[4..7], ["--prompt", "carry on", "--run"]);
+}
+
+#[test]
+fn what_is_live_is_added_to_the_conversation_once() {
+    use orcxide_core::{Aside, Message};
+    let said = |from_user: bool, text: &str| Message {
+        from_user,
+        text: text.to_owned(),
+        tool: false,
+        call: None,
+        pictures: Vec::new(),
+        at: None,
+        aside: None,
+        record: None,
+    };
+    let mut live = Live {
+        blocks: vec![super::live::Block {
+            thought: false,
+            text: "Yes, I".to_owned(),
+        }],
+        errors: vec!["It broke".to_owned()],
+        ..Live::default()
+    };
+    let texts = |messages: &[Message]| messages.iter().map(|m| m.text.clone()).collect::<Vec<_>>();
+    let mut messages = vec![said(false, "Yes, I will"), said(true, "do")];
+    live.add_to(&mut messages);
+    assert_eq!(
+        texts(&messages),
+        ["Yes, I will", "do", "Yes, I", "It broke"]
+    );
+    assert_eq!(messages[3].aside, Some(Aside::Error));
+    // Written down further than what is live.
+    live.errors.clear();
+    let mut messages = vec![said(true, "do"), said(false, "Yes, I will")];
+    live.add_to(&mut messages);
+    assert_eq!(texts(&messages), ["do", "Yes, I will"]);
+}

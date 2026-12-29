@@ -79,6 +79,7 @@ mod ssh_target;
 #[cfg(test)]
 mod stand_in;
 mod status;
+mod structured;
 mod subagents;
 mod tab_title;
 mod terminal_import;
@@ -495,6 +496,12 @@ fn main() -> ExitCode {
         return screen_awake::hold();
     }
     // A chat over the Agent Client Protocol, in a terminal that the window opened for it.
+    if arguments
+        .next_if(|first| first == structured::COMMAND)
+        .is_some()
+    {
+        return structured::run(&arguments.collect::<Vec<_>>());
+    }
     if arguments.next_if(|first| first == acp::COMMAND).is_some() {
         return acp::run(&arguments.collect::<Vec<_>>());
     }

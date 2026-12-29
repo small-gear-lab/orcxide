@@ -271,6 +271,7 @@ pub fn refusal(words: &[String], here: &Path, search: &OsStr) -> Option<String> 
         "daemon",
         "hook",
         crate::acp::COMMAND,
+        crate::structured::COMMAND,
         crate::screen_awake::COMMAND,
         crate::browser::owner::COMMAND,
         "--",

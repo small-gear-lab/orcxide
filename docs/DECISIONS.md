@@ -5606,3 +5606,35 @@ is not there.
 agent of the pane there with what the terminal shows (at most 36,000 characters) typed but not sent, or copies that with
 "Copy context". The name of its branch is the first of `…-fork`, `…-fork-2`, … that no branch has. Orca also forks a
 workspace of an SSH host; here only one of this machine can be.
+
+## Structured chats of Claude Code (#657)
+
+In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol
+that it has for programs. orcxide does the same when new agents open as chats (the setting "Default surface"), for
+Claude Code on this machine. With the terminal as the default, and for conversations that were started in one, the
+chat stays what it was: a view of the transcript whose keys go to the agent's own interface.
+
+- **A client in the tab's terminal, as for the Agent Client Protocol.** `orcxide structured claude … --run claude …`
+  starts `claude -p --input-format stream-json --output-format stream-json --include-partial-messages
+  --replay-user-messages --permission-prompt-tool stdio` and prints a readable view. The daemon keeps the terminal, so
+  the agent works on while no window is open, and everything that types into a tab (queue, follow-ups, automations,
+  orchestration) works without another path. Orca holds these children in its own process instead.
+- **The conversation is what Claude Code writes down.** It writes the same transcript as in a terminal, so sub-agents,
+  tasks, rewind, fork, past sessions and search read it as before. Orca keeps a journal of its own from the stream.
+  What the transcript does not say yet goes into a small file beside the tab's status (`.live`): the reply as it is
+  written, retries and failures. The view appends it and drops what the transcript holds by then.
+- **What Claude Code asks is answered over the protocol.** The request is written where the permission card and the
+  question card read, and the card's choice goes back: allow, allow for the rest of the run ("Always allow" rewrites
+  the destination of what Claude Code suggests to the session, as Orca does), or deny, in Orca's words. A plan can be
+  approved on the card, which a terminal chat can not. Chosen answers are told to the client as such, between
+  `ESC _ orcxide;` and `ESC \`, not as the keys of a selector. Forms of MCP servers are declined: no card shows them.
+- **Full access** is the flag that the agent is started with, as before. Claude Code still asks for questions and plans.
+- **Status** comes from the client, not from hooks: they are not given, and `ORCXIDE_STATUS` is kept from the agent so
+  that installed hooks report nothing. "Done" is what `session_state_changed` says (asked for with
+  `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`), else the result of the turn.
+- **Messages during a turn are sent at once**; Claude Code folds them into the turn. Escape interrupts and cancels
+  what was not taken up.
+- **A conversation keeps its form.** `$XDG_STATE_HOME/orcxide/structured/claude/ID.json` says that it was structured;
+  resuming it, restoring it after a restart or waking a resting one starts the client again with `--resume`. A new
+  conversation gets its id from orcxide (`--session-id`) and is kept only once something was said.
+- **Not on SSH hosts** (as Orca without its managed server) **and not for bots**, whose runs rest on their hooks.

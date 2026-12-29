@@ -6646,5 +6646,10 @@
   "Agent hooks that will be removed: {}": "Hooks de agentes que se quitarán: {}",
   "SSH hosts whose hooks will be removed: {}": "Hosts SSH cuyos hooks se quitarán: {}",
   "Files that will be removed: {}": "Archivos que se quitarán: {}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "El estado de los agentes está desactivado. orcxide no volverá a añadir hooks salvo que lo actives en Ajustes → Agentes."
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "El estado de los agentes está desactivado. orcxide no volverá a añadir hooks salvo que lo actives en Ajustes → Agentes.",
+  "Answer in the chat.": "Responde en el chat.",
+  "{} hit a temporary problem and is retrying.": "{} ha tenido un problema temporal y está reintentando.",
+  "Retry {} of {}.": "Reintento {} de {}.",
+  "Retry {}.": "Reintento {}.",
+  "Last error: {}.": "Último error: {}."
 }

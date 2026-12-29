@@ -8,7 +8,7 @@
 //! terminal of the daemon, so that it lives on as the other agents do, and the chat view shows its record.
 
 mod bridge;
-mod input;
+pub mod input;
 mod specs;
 mod subagents;
 #[cfg(test)]
@@ -43,6 +43,8 @@ pub fn is_chat(launch: &Launch) -> bool {
 /// Make the launch of an agent into that of its chat over the protocol, when new agents open as chats and the agent
 /// is driven that way. What runs it is this program, `orcxide`.
 pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
+    // Claude Code has a protocol of its own.
+    crate::structured::into_chat(launch, agents, orcxide);
     if launch.host.is_some() || is_chat(launch) {
         return;
     }
@@ -95,6 +97,9 @@ pub fn resume_in(
     agent: &str,
     session: &str,
 ) {
+    if crate::structured::resume_in(launch, orcxide, agent, session) {
+        return;
+    }
     let kind = agent.split(':').next().unwrap_or(agent);
     let recorded = records().is_some_and(|records| {
         records
@@ -152,10 +157,10 @@ fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
 }
 
 /// The terminal gives each key as it is pressed, without showing it, while this is held.
-struct Raw(Option<rustix::termios::Termios>);
+pub struct Raw(Option<rustix::termios::Termios>);
 
 impl Raw {
-    fn new() -> Self {
+    pub fn new() -> Self {
         use rustix::termios::{LocalModes, OptionalActions, tcgetattr, tcsetattr};
         let before = tcgetattr(io::stdin()).ok();
         if let Some(before) = &before {

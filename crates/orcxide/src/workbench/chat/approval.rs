@@ -60,6 +60,8 @@ pub(in crate::workbench) struct Approval {
     always: bool,
     /// The plan that is to be approved.
     plan: Option<String>,
+    /// The agent takes the choice itself, so that a plan can be approved here too.
+    direct: bool,
     /// The choice is on its way: the request is not shown again.
     answered: bool,
 }
@@ -93,6 +95,7 @@ pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
         plan,
         call,
         always: request["always"] == true,
+        direct: request["direct"] == true,
         told,
         answered: false,
     })
@@ -197,18 +200,20 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| answer(this, choice, window, cx)))
         };
         let plan = approval.is_some_and(|a| a.plan.is_some());
+        // The digits of the terminal's own prompt for a plan do more than allow it.
+        let in_terminal = plan && !approval.is_some_and(|a| a.direct);
         let buttons = div()
             .flex()
             .flex_wrap()
             .gap_2()
-            .when(!plan, |row| {
+            .when(!in_terminal, |row| {
                 row.child(choose("allow", tr("Allow"), true, Some(Choice::Allow)))
             })
             .when(approval.is_some_and(|a| a.always), |row| {
                 let choice = Some(Choice::Always);
                 row.child(choose("allow-always", tr("Always allow"), false, choice))
             })
-            .when(plan, |row| {
+            .when(in_terminal, |row| {
                 row.child(choose(
                     "answer-in-terminal",
                     tr("Answer in terminal"),

@@ -1,0 +1,112 @@
+//! What a structured chat holds beside the conversation that the agent itself writes down: the reply that is still
+//! coming, what went wrong, and what can be chosen. The client writes it beside the status of its tab; the window
+//! reads it.
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use orcxide_core::{Aside, Message};
+use serde::{Deserialize, Serialize};
+
+/// The file beside `status` whose being there says that the tab is a structured chat.
+pub fn marker(status: &Path) -> PathBuf {
+    status.with_extension("structured")
+}
+
+/// The file beside `status` that holds [`Live`].
+pub fn file(status: &Path) -> PathBuf {
+    status.with_extension("live")
+}
+
+/// A piece of the reply as far as it has come.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Block {
+    pub thought: bool,
+    pub text: String,
+}
+
+/// What the conversation that the agent writes down does not say.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Live {
+    /// The blocks of the message that is being written, or was written last.
+    pub blocks: Vec<Block>,
+    /// What went wrong in this turn.
+    pub errors: Vec<String>,
+    /// Said while the agent retries a request.
+    pub retry: Option<String>,
+    /// The turn was stopped here.
+    pub interrupted: bool,
+}
+
+impl Live {
+    /// Drop what was about the turn before.
+    pub fn clear_turn(&mut self) {
+        self.blocks.clear();
+        self.errors.clear();
+        self.retry = None;
+        self.interrupted = false;
+    }
+
+    /// Put what the conversation does not say yet after the `messages` that it does.
+    pub fn add_to(&self, messages: &mut Vec<Message>) {
+        // Only this turn can hold the same words.
+        let since = messages
+            .iter()
+            .rposition(|m| m.from_user)
+            .map_or(0, |at| at + 1);
+        let blocks = self.blocks.iter().filter_map(|block| {
+            let aside = block.thought.then_some(Aside::Reasoning);
+            (!block.text.trim().is_empty()).then(|| (aside, block.text.trim().to_owned()))
+        });
+        let errors = self
+            .errors
+            .iter()
+            .map(|error| (Some(Aside::Error), error.clone()));
+        let retry = self
+            .retry
+            .iter()
+            .map(|retry| (Some(Aside::Error), retry.clone()));
+        let interrupted = self
+            .interrupted
+            .then(|| (Some(Aside::Interrupted), String::new()));
+        let coming: Vec<_> = blocks
+            .chain(errors)
+            .chain(retry)
+            .chain(interrupted)
+            .collect();
+        let written = messages.len();
+        for (aside, text) in coming {
+            let said = messages[since..written].iter().enumerate().any(|(at, one)| {
+                !one.tool
+                    && one.aside == aside
+                    // The last one may have been written down further than it is here.
+                    && (one.text == text || since + at + 1 == written && one.text.starts_with(&text))
+            });
+            if !said {
+                messages.push(Message {
+                    from_user: false,
+                    text,
+                    tool: false,
+                    call: None,
+                    pictures: Vec::new(),
+                    at: None,
+                    aside,
+                    record: None,
+                });
+            }
+        }
+    }
+
+    pub fn write(&self, status: &Path) -> io::Result<()> {
+        let beside = status.with_extension("live-new");
+        fs::write(&beside, serde_json::to_vec(self)?)?;
+        fs::rename(beside, file(status))
+    }
+
+    pub fn read(status: &Path) -> Option<Self> {
+        serde_json::from_slice(&fs::read(file(status)).ok()?).ok()
+    }
+}

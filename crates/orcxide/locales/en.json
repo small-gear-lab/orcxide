@@ -205,5 +205,11 @@
   "Advanced": "Advanced",
   "Command source": "Command source",
   "When both orca.yaml and local commands exist, choose which run.": "When both orca.yaml and local commands exist, choose which run.",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Run when creating or archiving worktrees. Local scripts stay on this computer."
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Run when creating or archiving worktrees. Local scripts stay on this computer.",
+  "Answer in the chat.": "Answer in the chat.",
+  "The agent gave its conversation an id that cannot be kept.": "The agent gave its conversation an id that cannot be kept.",
+  "{} hit a temporary problem and is retrying.": "{} hit a temporary problem and is retrying.",
+  "Retry {} of {}.": "Retry {} of {}.",
+  "Retry {}.": "Retry {}.",
+  "Last error: {}.": "Last error: {}."
 }

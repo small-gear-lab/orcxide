@@ -430,6 +430,7 @@ impl Workbench {
             crate::acp::into_chat(&mut launch, agents, &self.hook_program);
         }
         let over_protocol = crate::acp::is_chat(&launch);
+        let structured = crate::structured::is_chat(&launch);
         self.keep_on_host(&mut launch, None);
         let workspace = self.workspace().path.as_deref();
         let directory = workspace.map(|path| self.start_directory(path));
@@ -448,6 +449,9 @@ impl Workbench {
         if over_protocol && let Some(file) = &status {
             let _ = std::fs::write(crate::acp::marker(file), "");
         }
+        if structured && let Some(file) = &status {
+            let _ = std::fs::write(crate::structured::marker(file), "");
+        }
         let beside = self.active_pane();
         self.open_tab(options, beside, window, cx);
         if let Some(tab) = self.tab_mut() {
@@ -456,6 +460,7 @@ impl Workbench {
         self.mark_host_panes(cx);
         // What is not on its command line is entered once it takes input.
         if let Some(prompt) = &launch.prompt
+            && !structured
             && !prompt_is_argument(launch.id, prompt)
         {
             self.paste_after(prompt.clone(), launch.name.clone(), after, window, cx);
@@ -465,7 +470,7 @@ impl Workbench {
             tab.status_file = status;
             tab.agent = launch.key;
         }
-        if !resumed || over_protocol {
+        if !resumed || over_protocol || structured {
             self.open_as_chat(window, cx);
         }
         if let Some(draft) = self.take_fork_draft() {

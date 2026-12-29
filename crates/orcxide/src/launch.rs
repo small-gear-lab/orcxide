@@ -449,13 +449,21 @@ pub fn terminal_command(
         arguments.extend(["sh", "-c", ISOLATE_SCRIPT, "sh"].map(str::to_owned));
     }
     arguments.push(launch.program.to_string_lossy().into_owned());
-    arguments.extend(launch.arguments.iter().cloned());
-    // A chat over the protocol runs the agent itself, so that nothing of its own interface is added.
-    let chat = crate::acp::is_chat(launch);
+    let structured = crate::structured::is_chat(launch);
+    let mut own = launch.arguments.clone();
+    // The client of a structured chat says the first message itself.
+    if let Some(prompt) = launch.prompt.as_ref().filter(|_| structured) {
+        crate::structured::add_prompt(&mut own, prompt);
+    }
+    arguments.append(&mut own);
+    // A chat over a protocol runs the agent itself, so that nothing of its own interface is added.
+    let over_acp = crate::acp::is_chat(launch);
+    let chat = structured || over_acp;
     if opencode_2 && !chat && !launch.arguments.iter().any(|a| a == "--standalone") {
         arguments.push("--standalone".to_owned());
     }
-    if let Some(agent) = launch.id.filter(|_| !chat) {
+    // A structured chat runs the agent itself, which takes its servers as in a terminal.
+    if let Some(agent) = launch.id.filter(|_| !over_acp) {
         let words = mcp::arguments(agent, &launch.mcp_servers, directory.as_deref());
         // An agent stops at a flag it does not know, so an older one is started without the servers.
         if !words.is_empty()
@@ -473,7 +481,7 @@ pub fn terminal_command(
         arguments.extend(hook_arguments(launch, program, directory.as_deref(), roots));
     }
     // The last, as `--` ends the options.
-    if let Some(prompt) = &launch.prompt {
+    if let Some(prompt) = launch.prompt.as_ref().filter(|_| !structured) {
         add_prompt(launch.id, &mut arguments, prompt);
     }
     let root = rustix::process::geteuid().is_root();

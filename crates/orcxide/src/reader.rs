@@ -105,7 +105,9 @@ impl Reader {
         programs(words).any(|(at, word)| {
             let program = name(word);
             let client = program == self.client
-                && words.get(at + 1) == Some(&crate::acp::COMMAND)
+                && words.get(at + 1).is_some_and(|command| {
+                    [crate::acp::COMMAND, crate::structured::COMMAND].contains(command)
+                })
                 && words.get(at + 2).is_some_and(|agent| self.means(agent));
             let own = self.own.iter().any(|(own, agent)| {
                 own == program && agent.map_or(self.kind.is_none(), |agent| self.means(agent))

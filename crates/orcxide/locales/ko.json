@@ -6536,5 +6536,10 @@
   "Agent hooks that will be removed: {}": "제거될 에이전트 훅: {}",
   "SSH hosts whose hooks will be removed: {}": "훅이 제거될 SSH 호스트: {}",
   "Files that will be removed: {}": "제거될 파일: {}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "에이전트 상태가 꺼져 있습니다. 설정 → 에이전트에서 켜지 않는 한 orcxide는 훅을 다시 추가하지 않습니다."
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "에이전트 상태가 꺼져 있습니다. 설정 → 에이전트에서 켜지 않는 한 orcxide는 훅을 다시 추가하지 않습니다.",
+  "Answer in the chat.": "채팅에서 답하세요.",
+  "{} hit a temporary problem and is retrying.": "{}에 일시적인 문제가 발생하여 다시 시도하고 있습니다.",
+  "Retry {} of {}.": "재시도 {}/{}.",
+  "Retry {}.": "재시도 {}.",
+  "Last error: {}.": "마지막 오류: {}."
 }

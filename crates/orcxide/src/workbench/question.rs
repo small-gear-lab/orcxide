@@ -157,6 +157,26 @@ impl Workbench {
         if !is_answered(&asked.answers) {
             return;
         }
+        // The client of a structured chat takes what was chosen as it is.
+        let told = crate::structured::marker(&chat.status_file)
+            .exists()
+            .then(|| {
+                let chosen = asked
+                    .answers
+                    .iter()
+                    .map(|answer| crate::structured::Answered {
+                        chosen: answer.chosen.clone(),
+                        other: answer.other.clone(),
+                    });
+                serde_json::to_string(&chosen.collect::<Vec<_>>()).unwrap_or_default()
+            });
+        if let Some(told) = told {
+            asked.sent = true;
+            let keys = Written::Keys(crate::acp::input::told(&told));
+            self.write_to(pane, &kind, vec![(Duration::ZERO, keys)], Kept::Answer, cx);
+            cx.notify();
+            return;
+        }
         let strokes = if codex {
             codex_strokes(&asked.questions, &asked.answers)
         } else {

@@ -6536,5 +6536,10 @@
   "Agent hooks that will be removed: {}": "将移除的代理钩子：{}",
   "SSH hosts whose hooks will be removed: {}": "将移除钩子的 SSH 主机：{}",
   "Files that will be removed: {}": "将删除的文件：{}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "代理状态已关闭。除非在“设置 → 代理”中开启，否则 orcxide 不会再添加钩子。"
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "代理状态已关闭。除非在“设置 → 代理”中开启，否则 orcxide 不会再添加钩子。",
+  "Answer in the chat.": "请在聊天中回答。",
+  "{} hit a temporary problem and is retrying.": "{} 遇到临时问题，正在重试。",
+  "Retry {} of {}.": "第 {} 次重试，共 {} 次。",
+  "Retry {}.": "第 {} 次重试。",
+  "Last error: {}.": "上次错误：{}。"
 }

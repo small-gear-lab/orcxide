@@ -6826,5 +6826,10 @@
   "Agent hooks that will be removed: {}": "Будут удалены хуки агентов: {}",
   "SSH hosts whose hooks will be removed: {}": "SSH-хосты, с которых будут удалены хуки: {}",
   "Files that will be removed: {}": "Будут удалены файлы: {}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Статус агентов выключен. orcxide не будет снова добавлять хуки, пока вы не включите его в «Настройки → Агенты»."
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Статус агентов выключен. orcxide не будет снова добавлять хуки, пока вы не включите его в «Настройки → Агенты».",
+  "Answer in the chat.": "Ответьте в чате.",
+  "{} hit a temporary problem and is retrying.": "У {} возникла временная проблема, выполняется повтор.",
+  "Retry {} of {}.": "Повтор {} из {}.",
+  "Retry {}.": "Повтор {}.",
+  "Last error: {}.": "Последняя ошибка: {}."
 }

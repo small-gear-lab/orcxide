@@ -6536,5 +6536,10 @@
   "Agent hooks that will be removed: {}": "將移除的代理掛鉤：{}",
   "SSH hosts whose hooks will be removed: {}": "將移除掛鉤的 SSH 主機：{}",
   "Files that will be removed: {}": "將刪除的檔案：{}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "代理狀態已關閉。除非在「設定 → 代理」中開啟，否則 orcxide 不會再新增掛鉤。"
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "代理狀態已關閉。除非在「設定 → 代理」中開啟，否則 orcxide 不會再新增掛鉤。",
+  "Answer in the chat.": "請在聊天中回答。",
+  "{} hit a temporary problem and is retrying.": "{} 遇到暫時性問題，正在重試。",
+  "Retry {} of {}.": "第 {} 次重試，共 {} 次。",
+  "Retry {}.": "第 {} 次重試。",
+  "Last error: {}.": "上次錯誤：{}。"
 }

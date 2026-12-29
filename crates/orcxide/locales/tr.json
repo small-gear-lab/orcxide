@@ -6563,5 +6563,10 @@
   "Agent hooks that will be removed: {}": "Kaldırılacak aracı kancaları: {}",
   "SSH hosts whose hooks will be removed: {}": "Kancaları kaldırılacak SSH ana bilgisayarları: {}",
   "Files that will be removed: {}": "Kaldırılacak dosyalar: {}",
-  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Aracı durumu kapalı. Ayarlar → Aracılar bölümünden açmadığınız sürece orcxide yeniden kanca eklemez."
+  "Agent status is off. orcxide won’t add hooks again unless you turn it on in Settings → Agents.": "Aracı durumu kapalı. Ayarlar → Aracılar bölümünden açmadığınız sürece orcxide yeniden kanca eklemez.",
+  "Answer in the chat.": "Sohbette yanıtlayın.",
+  "{} hit a temporary problem and is retrying.": "{} geçici bir sorunla karşılaştı ve yeniden deniyor.",
+  "Retry {} of {}.": "Yeniden deneme {}/{}.",
+  "Retry {}.": "Yeniden deneme {}.",
+  "Last error: {}.": "Son hata: {}."
 }

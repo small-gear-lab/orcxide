@@ -1,0 +1,198 @@
+// When an agent opens as a structured chat follows Orca (https://github.com/stablyai/orca), commit ff0a65441080:
+//   src/main/claude/structured/launch/claude-structured-launch-args.ts
+//   src/main/claude/structured/permissions/claude-full-access-policy.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! The structured chats of Claude Code: `orcxide structured AGENT` drives one in a terminal of the daemon, so that it
+//! lives on when the window closes, and speaks the protocol that the agent has for programs. The chat view shows the
+//! conversation that the agent writes down, with what [`Live`] adds to it.
+
+mod claude;
+mod live;
+mod session;
+#[cfg(test)]
+mod tests;
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+
+pub use live::{Live, file as live_file, marker};
+pub use session::Answered;
+
+use crate::acp::Raw;
+use crate::config::{AgentsConfig, Config, Surface};
+use crate::launch::Launch;
+use crate::status::FILE_VARIABLE;
+use claude::Claude;
+use session::{Start, record_of, talk};
+
+/// The subcommand of the program that drives a chat.
+pub const COMMAND: &str = "structured";
+/// What stands before the command of the agent. Not `--`, which ends the options of the agent itself.
+const RUN: &str = "--run";
+
+/// The agents that are driven so.
+fn is_driven(agent: &str) -> bool {
+    agent == "claude"
+}
+
+/// Whether `launch` is a structured chat.
+pub fn is_chat(launch: &Launch) -> bool {
+    launch.arguments.first().is_some_and(|a| a == COMMAND)
+        && launch.arguments.get(1).map(String::as_str) == launch.id
+}
+
+/// Make `launch` one of `orcxide`, which drives what it would have started.
+fn drive(launch: &mut Launch, orcxide: &str) {
+    let Some(id) = launch.id else {
+        return;
+    };
+    let mut arguments = vec![COMMAND.to_owned(), id.to_owned()];
+    if let Some(prompt) = launch.prompt.take() {
+        arguments.extend(["--prompt".to_owned(), prompt]);
+    }
+    arguments.push(RUN.to_owned());
+    arguments.push(launch.program.to_string_lossy().into_owned());
+    arguments.append(&mut launch.arguments);
+    launch.arguments = arguments;
+    launch.head = launch.arguments.len();
+    launch.program = PathBuf::from(orcxide);
+}
+
+/// Make the launch of a new agent into that of its structured chat, when new agents open as chats and the agent is
+/// driven that way. As Orca: not on an SSH host.
+pub fn into_chat(launch: &mut Launch, agents: &AgentsConfig, orcxide: &str) {
+    let chosen = launch
+        .id
+        .is_some_and(|id| is_driven(id) && agents.surface_of(id) == Surface::Chat);
+    if !chosen || launch.host.is_some() || is_chat(launch) {
+        return;
+    }
+    drive(launch, orcxide);
+}
+
+/// Give a launch of a structured chat its first message, which may be chosen after it was made one.
+pub fn add_prompt(arguments: &mut Vec<String>, prompt: &str) {
+    let at = arguments.iter().position(|a| a == RUN).unwrap_or(0);
+    arguments.splice(at..at, ["--prompt".to_owned(), prompt.to_owned()]);
+}
+
+/// Where it is kept which conversations are structured chats.
+fn records() -> Option<PathBuf> {
+    let variable = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let state = variable("XDG_STATE_HOME")
+        .or_else(|| variable("HOME").map(|home| home.join(".local/state")))?;
+    Some(state.join("orcxide/structured"))
+}
+
+/// Have `launch` go on with the conversation `session` as a structured chat, when it was one, as in Orca, where a
+/// conversation keeps its form. False when it was none.
+pub fn resume_in(launch: &mut Launch, orcxide: &str, agent: &str, session: &str) -> bool {
+    let kind = agent.split(':').next().unwrap_or(agent);
+    let recorded = records().is_some_and(|records| record_of(&records, kind, session).is_file());
+    if !recorded || launch.id != Some(kind) || launch.host.is_some() || is_chat(launch) {
+        return false;
+    }
+    drive(launch, orcxide);
+    launch
+        .arguments
+        .splice(2..2, ["--resume".to_owned(), session.to_owned()]);
+    launch.head += 2;
+    true
+}
+
+/// What `orcxide structured` was asked for: how to start, and the command of the agent.
+fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
+    let end = words.iter().position(|word| word == RUN)?;
+    let (options, command) = (&words[..end], &words[end + 1..]);
+    let mut options = options.iter();
+    let mut start = Start {
+        agent: options.next()?.clone(),
+        ..Start::default()
+    };
+    while let Some(option) = options.next() {
+        match option.as_str() {
+            "--resume" => start.resume = Some(options.next()?.clone()),
+            "--prompt" => start.prompt = Some(options.next()?.clone()),
+            _ => return None,
+        }
+    }
+    (is_driven(&start.agent) && !command.is_empty()).then(|| (start, command.to_vec()))
+}
+
+/// A new id of a conversation.
+fn new_id() -> io::Result<String> {
+    Ok(std::fs::read_to_string("/proc/sys/kernel/random/uuid")?
+        .trim()
+        .to_owned())
+}
+
+/// Drive the agent of `command` until it ends.
+fn drive_agent(
+    mut start: Start,
+    command: &[String],
+    typed: impl io::Read + Send + 'static,
+    screen: Box<dyn io::Write>,
+) -> io::Result<i32> {
+    let (program, arguments) = command
+        .split_first()
+        .ok_or_else(|| io::Error::other("no command"))?;
+    let mut agent = Command::new(program);
+    agent.args(arguments);
+    // Full access, as its own flags ask for it.
+    let full_access = arguments.iter().enumerate().any(|(at, argument)| {
+        argument == "--dangerously-skip-permissions"
+            || argument == "--permission-mode=bypassPermissions"
+            || argument == "--permission-mode"
+                && arguments
+                    .get(at + 1)
+                    .is_some_and(|m| m == "bypassPermissions")
+    });
+    agent.args(claude::FLAGS);
+    agent.env(claude::STATE_EVENTS.0, claude::STATE_EVENTS.1);
+    let session = if let Some(id) = &start.resume {
+        agent.args(["--resume", id]);
+        id.clone()
+    } else {
+        let id = new_id()?;
+        agent.args(["--session-id", &id]);
+        id
+    };
+    let protocol = Claude::new(session, full_access, start.prompt.take());
+    talk(start, agent, protocol, typed, screen)
+}
+
+/// `orcxide structured AGENT [--resume ID] [--prompt TEXT] --run PROGRAM [ARGUMENTS]`.
+pub fn run(words: &[String]) -> ExitCode {
+    let Some((mut start, command)) = asked(words) else {
+        eprintln!("orcxide: usage: orcxide structured AGENT [OPTIONS] --run PROGRAM [ARGUMENTS]");
+        return ExitCode::from(2);
+    };
+    let (Some(records), Ok(directory)) = (records(), std::env::current_dir()) else {
+        eprintln!("orcxide: there is no place to keep the chat in");
+        return ExitCode::FAILURE;
+    };
+    start.records = records;
+    start.directory = directory;
+    start.status = std::env::var_os(FILE_VARIABLE)
+        .filter(|file| !file.is_empty())
+        .map(|file| Path::new(&file).to_owned());
+    if let Ok(config) = Config::load() {
+        crate::i18n::set_language(config.language);
+    }
+    let raw = Raw::new();
+    let driven = drive_agent(start, &command, io::stdin(), Box::new(io::stdout()));
+    drop(raw);
+    match driven {
+        Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
+        Err(error) => {
+            eprintln!("orcxide: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -1,0 +1,482 @@
+// How Claude Code is driven over its stream of JSON follows Orca (https://github.com/stablyai/orca), commit
+// ff0a65441080:
+//   src/main/claude/claude-stream-json-connection.ts
+//   src/main/claude/structured/launch/claude-structured-launch-resolution.ts
+//   src/main/claude/structured/launch/claude-structured-launch-args.ts
+//   src/main/claude/structured/permissions/claude-structured-inbound-control.ts
+//   src/main/claude/structured/journal/claude-structured-prompt-replies.ts
+//   src/main/claude/structured/journal/claude-api-retry-row.ts
+//   src/shared/agent-session/failures/agent-session-failure-words.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+//! Claude Code without a terminal: `claude -p --input-format stream-json --output-format stream-json`. Messages go
+//! in as lines of JSON; what comes out are its messages, the pieces of a reply as it is written, and requests that it
+//! waits for an answer to. It writes the conversation down itself, which the chat view reads.
+
+use std::collections::HashMap;
+use std::io;
+use std::path::PathBuf;
+
+use serde_json::{Value, json};
+
+use super::live::Block;
+use super::session::{Answered, Ask, Asked, Core, Protocol, Reply};
+use crate::i18n::{tr, trf};
+use crate::outcome::Outcome;
+
+/// The flags of a run that speaks the stream of JSON and asks over it what it may do.
+pub const FLAGS: [&str; 10] = [
+    "-p",
+    "--input-format",
+    "stream-json",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--include-partial-messages",
+    "--replay-user-messages",
+    "--permission-prompt-tool",
+    "stdio",
+];
+
+/// Set for the run: it says when a turn runs and when it is at rest.
+pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1");
+
+/// What the control request was that waits for its answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Sent {
+    Initialize,
+    Interrupt,
+}
+
+#[derive(Default)]
+pub struct Claude {
+    sent: HashMap<String, Sent>,
+    next: u64,
+    /// Full access was asked for: what it still asks is allowed.
+    full_access: bool,
+    /// It says itself when a turn is over.
+    tells_state: bool,
+    /// The turn that runs was stopped.
+    stopped: bool,
+    /// How the turn ended, as its result said.
+    outcome: Option<Outcome>,
+    /// The place in the live blocks of each block of the message that is coming.
+    blocks: HashMap<u64, usize>,
+    /// The first message, when it is given at the start.
+    prompt: Option<String>,
+    /// The conversation, which is told on the command line.
+    session: String,
+}
+
+fn text<'a>(value: &'a Value, name: &str) -> &'a str {
+    value.get(name).and_then(Value::as_str).unwrap_or_default()
+}
+
+impl Claude {
+    pub fn new(session: String, full_access: bool, prompt: Option<String>) -> Self {
+        Self {
+            full_access,
+            prompt,
+            session,
+            ..Self::default()
+        }
+    }
+
+    fn control(&mut self, core: &mut Core, sent: Sent, request: &Value) -> io::Result<()> {
+        self.next += 1;
+        let id = format!("orcxide-{}", self.next);
+        self.sent.insert(id.clone(), sent);
+        core.tell(&json!({"type": "control_request", "request_id": id, "request": request}))
+    }
+
+    fn reply(core: &mut Core, id: &Value, response: &Value) -> io::Result<()> {
+        core.tell(&json!({
+            "type": "control_response",
+            "response": {"subtype": "success", "request_id": id, "response": response},
+        }))
+    }
+
+    fn refuse(core: &mut Core, id: &Value, error: &str) -> io::Result<()> {
+        core.tell(&json!({
+            "type": "control_response",
+            "response": {"subtype": "error", "request_id": id, "error": error},
+        }))
+    }
+
+    /// A request of Claude Code that it waits for.
+    fn asked(&self, core: &mut Core, id: &Value, request: &Value) -> io::Result<()> {
+        match text(request, "subtype") {
+            "can_use_tool" => {}
+            // A form of an MCP server: no card shows it yet, so Claude Code hears that the user declined it.
+            "elicitation" => return Self::reply(core, id, &json!({"action": "decline"})),
+            _ => return Self::refuse(core, id, "orcxide does not take this request"),
+        }
+        let tool = text(request, "tool_name").to_owned();
+        let input = request.get("input").cloned().unwrap_or_else(|| json!({}));
+        let tool_use = request.get("tool_use_id").cloned().unwrap_or(Value::Null);
+        let needs_person = matches!(tool.as_str(), "AskUserQuestion" | "ExitPlanMode")
+            || request.get("requires_user_interaction") == Some(&Value::Bool(true));
+        if self.full_access && !needs_person {
+            let allowed =
+                json!({"behavior": "allow", "updatedInput": input, "toolUseID": tool_use});
+            return Self::reply(core, id, &allowed);
+        }
+        let suggestions = request
+            .get("permission_suggestions")
+            .filter(|s| s.as_array().is_some_and(|s| !s.is_empty()));
+        let ask = if tool == "AskUserQuestion" && !orcxide_core::questions_of(&input).is_empty() {
+            Ask::Question { input }
+        } else {
+            Ask::Approval {
+                tool: tool.clone(),
+                input,
+                always: suggestions.is_some() && tool != "ExitPlanMode",
+            }
+        };
+        // What the answer is made of is kept with the request.
+        let id = json!({
+            "request_id": id,
+            "tool_use_id": tool_use,
+            "suggestions": suggestions.cloned().unwrap_or(Value::Null),
+        });
+        core.ask(Asked { id, ask })
+    }
+
+    fn event(&mut self, core: &mut Core, event: &Value) -> io::Result<()> {
+        let index = event.get("index").and_then(Value::as_u64).unwrap_or(0);
+        match text(event, "type") {
+            "message_start" => {
+                self.blocks.clear();
+                core.woken();
+                core.change(false, |live| {
+                    live.blocks.clear();
+                    live.retry = None;
+                });
+            }
+            "content_block_start" => {
+                let block = event.get("content_block").unwrap_or(&Value::Null);
+                let thought = match text(block, "type") {
+                    "text" => false,
+                    "thinking" => true,
+                    _ => return Ok(()),
+                };
+                let mut at = 0;
+                core.change(false, |live| {
+                    at = live.blocks.len();
+                    live.blocks.push(Block {
+                        thought,
+                        text: String::new(),
+                    });
+                });
+                self.blocks.insert(index, at);
+            }
+            "content_block_delta" => {
+                let delta = event.get("delta").unwrap_or(&Value::Null);
+                let (field, shown) = match text(delta, "type") {
+                    "text_delta" => ("text", true),
+                    "thinking_delta" => ("thinking", false),
+                    _ => return Ok(()),
+                };
+                let said = text(delta, field);
+                if let Some(&at) = self.blocks.get(&index) {
+                    core.change(false, |live| {
+                        if let Some(block) = live.blocks.get_mut(at) {
+                            block.text.push_str(said);
+                        }
+                    });
+                }
+                if shown {
+                    core.reply.push_str(said);
+                    core.show(said)?;
+                }
+            }
+            // Written whole now: the window need not wait for the next piece.
+            "content_block_stop" => core.change(true, |_| {}),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn system(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
+        match text(message, "subtype") {
+            "init" => {
+                let id = text(message, "session_id");
+                if !id.is_empty() {
+                    core.session(id)?;
+                }
+            }
+            "session_state_changed" => {
+                self.tells_state = true;
+                match text(message, "state") {
+                    "running" => core.woken(),
+                    "idle" => self.turn_over(core),
+                    _ => {}
+                }
+            }
+            "api_retry" => {
+                let words = retry_words(message);
+                core.change(true, |live| live.retry = Some(words.clone()));
+                core.show(&format!("\n{words}\n"))?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn turn_over(&mut self, core: &mut Core) {
+        if !core.working {
+            return;
+        }
+        let outcome = if std::mem::take(&mut self.stopped) {
+            core.change(true, |live| live.interrupted = true);
+            Some(Outcome::Cancellation)
+        } else {
+            self.outcome.take()
+        };
+        core.turn_over(outcome);
+    }
+
+    fn result(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
+        let failed = message.get("is_error") == Some(&Value::Bool(true));
+        // A turn that was stopped ends as an error too, which says nothing new.
+        if failed && !self.stopped {
+            let said = text(message, "result");
+            let errors = message.get("errors").and_then(Value::as_array);
+            let listed: Vec<&str> = errors
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .collect();
+            let words = match (said.is_empty(), listed.is_empty()) {
+                (false, _) => said.to_owned(),
+                (true, false) => listed.join("\n"),
+                (true, true) => tr("The agent reported an error.").to_owned(),
+            };
+            let status = message.get("api_error_status").and_then(Value::as_u64);
+            self.outcome = Some(Outcome::Failure {
+                rate_limit: status == Some(429),
+            });
+            core.error(&words)?;
+        }
+        core.show("\n")?;
+        if !self.tells_state {
+            self.turn_over(core);
+        }
+        Ok(())
+    }
+
+    fn responded(&mut self, core: &mut Core, response: &Value) -> io::Result<()> {
+        let Some(sent) = self.sent.remove(text(response, "request_id")) else {
+            return Ok(());
+        };
+        if text(response, "subtype") == "error" {
+            let error = text(response, "error");
+            return match sent {
+                Sent::Initialize => core.over(error),
+                Sent::Interrupt => core.error(error),
+            };
+        }
+        Ok(())
+    }
+
+    fn user_message(core: &mut Core, words: &str, pictures: &[PathBuf]) -> io::Result<()> {
+        let mut content = Vec::new();
+        let mut unread = Vec::new();
+        for path in pictures {
+            match Core::picture(path) {
+                Some((mime, data)) => content.push(json!({
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": mime, "data": data},
+                })),
+                // The agent can read it itself.
+                None => unread.push(path.to_string_lossy().into_owned()),
+            }
+        }
+        if !words.is_empty() {
+            unread.push(words.to_owned());
+        }
+        if !unread.is_empty() {
+            content.push(json!({"type": "text", "text": unread.join("\n")}));
+        }
+        core.turn_begins(words)?;
+        core.tell(&json!({
+            "type": "user",
+            "message": {"role": "user", "content": content},
+            "parent_tool_use_id": null,
+            "session_id": "",
+        }))
+    }
+}
+
+/// What a retried request says, in Orca's words.
+fn retry_words(message: &Value) -> String {
+    let number = |name| message.get(name).and_then(Value::as_u64);
+    let mut words = vec![trf(
+        "{} hit a temporary problem and is retrying.",
+        &["Claude"],
+    )];
+    match (number("attempt"), number("max_retries")) {
+        (Some(attempt), Some(most)) => words.push(trf(
+            "Retry {} of {}.",
+            &[&attempt.to_string(), &most.to_string()],
+        )),
+        (Some(attempt), None) => words.push(trf("Retry {}.", &[&attempt.to_string()])),
+        (None, _) => {}
+    }
+    let error = text(message, "error");
+    let status = number("error_status").map(|status| status.to_string());
+    let last = [status.as_deref().unwrap_or_default(), error]
+        .join(" ")
+        .trim()
+        .to_owned();
+    if !last.is_empty() {
+        words.push(trf("Last error: {}.", &[&last]));
+    }
+    words.join(" ")
+}
+
+/// The answers as Claude Code takes them: by the words of each question.
+fn answers_of(input: &Value, answers: &[Answered]) -> Value {
+    let questions = orcxide_core::questions_of(input);
+    let mut given = serde_json::Map::new();
+    for (question, answer) in questions.iter().zip(answers) {
+        let chosen = answer.chosen.iter();
+        let mut said: Vec<&str> = chosen
+            .filter_map(|&at| Some(question.choices.get(at)?.0.as_str()))
+            .collect();
+        let other = answer.other.trim();
+        if !other.is_empty() {
+            if !question.several {
+                said.clear();
+            }
+            said.push(other);
+        }
+        // A question that was left out stays out.
+        if said.is_empty() {
+            continue;
+        }
+        let value = if question.several {
+            json!(said)
+        } else {
+            json!(said[0])
+        };
+        given.insert(question.text.clone(), value);
+    }
+    let mut input = input.clone();
+    input["answers"] = Value::Object(given);
+    input
+}
+
+impl Protocol for Claude {
+    fn begin(&mut self, core: &mut Core) -> io::Result<()> {
+        core.session(&self.session)?;
+        self.control(core, Sent::Initialize, &json!({"subtype": "initialize"}))?;
+        let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
+        core.show(&format!("{words}\n"))?;
+        match self.prompt.take() {
+            Some(prompt) => {
+                // What is typed here shows as it is typed; this was not.
+                core.show(&format!("> {prompt}\n"))?;
+                Self::user_message(core, &prompt, &[])
+            }
+            None => Ok(()),
+        }
+    }
+
+    fn send(&mut self, core: &mut Core, words: String, pictures: Vec<PathBuf>) -> io::Result<()> {
+        // Claude Code itself keeps what comes during a turn, and folds it in where it can.
+        Self::user_message(core, &words, &pictures)
+    }
+
+    fn stop(&mut self, core: &mut Core) -> io::Result<()> {
+        self.stopped = true;
+        core.forget_asked();
+        // What was sent and not taken up is not for an agent that was stopped.
+        let request = json!({"subtype": "interrupt", "cancel_queued": true});
+        self.control(core, Sent::Interrupt, &request)
+    }
+
+    fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {
+        let id = asked.id["request_id"].clone();
+        let tool_use = asked.id["tool_use_id"].clone();
+        let (tool, input) = match &asked.ask {
+            Ask::Approval { tool, input, .. } => (tool.as_str(), input),
+            Ask::Question { input } => ("AskUserQuestion", input),
+        };
+        let response = match reply {
+            Reply::Allow => {
+                json!({"behavior": "allow", "updatedInput": input, "toolUseID": tool_use})
+            }
+            Reply::Always => {
+                // What it suggests is saved to settings files; "always" here is for this run.
+                let suggested = asked.id["suggestions"].as_array().cloned();
+                let kept: Vec<Value> = suggested
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|mut update| {
+                        update["destination"] = "session".into();
+                        update
+                    })
+                    .collect();
+                json!({
+                    "behavior": "allow",
+                    "updatedInput": input,
+                    "updatedPermissions": kept,
+                    "toolUseID": tool_use,
+                })
+            }
+            Reply::Answers(answers) => json!({
+                "behavior": "allow",
+                "updatedInput": answers_of(input, &answers),
+                "toolUseID": tool_use,
+            }),
+            Reply::Deny => {
+                let message = if tool == "ExitPlanMode" {
+                    "The user asked you to keep planning. Revise the plan and call ExitPlanMode again."
+                } else {
+                    "User denied this action."
+                };
+                json!({"behavior": "deny", "message": message, "toolUseID": tool_use})
+            }
+        };
+        Self::reply(core, &id, &response)
+    }
+
+    fn heard(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
+        // What the sub-agents say is in their own transcripts.
+        let of_child = message
+            .get("parent_tool_use_id")
+            .is_some_and(|parent| !parent.is_null());
+        match text(message, "type") {
+            "control_request" => {
+                let id = message.get("request_id").cloned().unwrap_or_default();
+                let request = message.get("request").unwrap_or(&Value::Null);
+                self.asked(core, &id, request)
+            }
+            "control_cancel_request" => {
+                let id = text(message, "request_id").to_owned();
+                core.withdraw(|asked| text(asked, "request_id") == id)
+            }
+            "control_response" => {
+                self.responded(core, message.get("response").unwrap_or(&Value::Null))
+            }
+            "stream_event" if !of_child => {
+                self.event(core, message.get("event").unwrap_or(&Value::Null))
+            }
+            "assistant" if !of_child => {
+                let content = message
+                    .pointer("/message/content")
+                    .and_then(Value::as_array);
+                for part in content.into_iter().flatten() {
+                    if text(part, "type") == "tool_use" {
+                        core.show(&format!("\n• {}\n", text(part, "name")))?;
+                    }
+                }
+                Ok(())
+            }
+            "system" => self.system(core, message),
+            "result" => self.result(core, message),
+            _ => Ok(()),
+        }
+    }
+}

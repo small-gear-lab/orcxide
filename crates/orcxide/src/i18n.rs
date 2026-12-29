@@ -502,6 +502,11 @@ mod tests {
         "Captured terminal transcript:",
         "Acknowledge that you have ",
         "\\n\\n[Earlier terminal output ",
+        // What the protocol of a structured chat tells the agent, and an error that cannot happen.
+        "orcxide does not take this request",
+        "The user asked you to keep planning. Revise the plan and call ExitPlanMode again.",
+        "User denied this action.",
+        "no pipes",
         // What `send` answers, looked for in the transcript of a chat.
         "Sent to ",
         // What a field of Jira for the story points is called.

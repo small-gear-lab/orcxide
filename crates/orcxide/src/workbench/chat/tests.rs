@@ -193,6 +193,87 @@ cat
     drop(place);
 }
 
+/// Claude in a structured chat: what is still coming is shown after what it wrote down, and a question is answered
+/// to the client as it was chosen.
+#[gpui_kit::test]
+fn a_structured_chat_shows_what_is_coming_and_answers_the_client(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-structured-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(
+        project.join("s-9.jsonl"),
+        "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"which one\"}}\n",
+    )
+    .expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    // In the place of this program as the client of the chat.
+    let script = r#"#!/bin/sh
+echo "$*" > ROOT/arguments
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+echo '{"blocks":[{"thought":false,"text":"Let me ask"}]}' > "$beside.live"
+echo '{"questions":[{"question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}' > "$beside.ask"
+printf waiting > "$ORCXIDE_STATUS"
+stty -echo -icanon
+printf '\033[?2004h'
+cat > ROOT/key
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let shows = |view: &Entity<Workbench>, cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        let said = view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref();
+            chat.is_some_and(|chat| {
+                let texts: Vec<&str> = chat.messages.iter().map(|m| m.text.as_str()).collect();
+                texts == ["which one", "Let me ask"]
+            })
+        });
+        said && cx.debug_bounds("answer-0-1").is_some()
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    while !shows(&view, cx) {
+        assert!(Instant::now() < until, "no question");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let arguments = std::fs::read_to_string(root.join("arguments")).expect("started");
+    assert!(
+        arguments.starts_with("structured claude --run ") && !arguments.contains("--settings"),
+        "{arguments}"
+    );
+    click_selector("answer-0-1", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    click_selector("submit-answer", cx);
+    let until = Instant::now() + Duration::from_secs(10);
+    let told = r#"orcxide;[{"chosen":[1],"other":""}]"#;
+    while !std::fs::read_to_string(root.join("key")).is_ok_and(|key| key.contains(told)) {
+        assert!(Instant::now() < until, "the answer was not sent");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    drop(place);
+}
+
 /// What came while the reader was in another window is marked until they write.
 #[gpui_kit::test]
 fn what_came_while_the_reader_was_away_is_marked(cx: &mut TestAppContext) {
