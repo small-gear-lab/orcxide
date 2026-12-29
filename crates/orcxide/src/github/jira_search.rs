@@ -401,21 +401,16 @@ pub fn list(env: Env, query: &Query) -> Result<Found, String> {
     let service = configured(Tracker::Jira, env)?;
     // Without the list of fields the two columns stay empty, and the rest is listed.
     let agile = if query.agile {
-        ask(
-            &service,
-            "GET",
-            &format!("{}/rest/api/3/field", service.base),
-            None,
-        )
-        .map_or_default(|fields| AgileFields::of(&fields))
+        ask(&service, "GET", &service.url("/rest/api/3/field"), None)
+            .map_or_default(|fields| AgileFields::of(&fields))
     } else {
         AgileFields::default()
     };
     let asked = |jql: &str| -> Result<Vec<Ticket>, String> {
         let mut url = format!(
-            "{}/rest/api/3/search/jql?jql={}&fields=summary,status,priority,assignee,parent,updated,\
+            "{}?jql={}&fields=summary,status,priority,assignee,parent,updated,\
              timeoriginalestimate,timeestimate",
-            service.base,
+            service.search_url(),
             encoded(jql)
         );
         for field in agile.sprint.iter().chain(&agile.points) {
@@ -539,7 +534,7 @@ pub struct Favourite {
 /// What is missing to ask Jira, or what it answered.
 pub fn favourites(env: Env) -> Result<(Vec<Favourite>, bool), String> {
     let service = configured(Tracker::Jira, env)?;
-    let url = format!("{}/rest/api/3/filter/favourite?expand=jql", service.base);
+    let url = service.url("/rest/api/3/filter/favourite?expand=jql");
     let answer = ask(&service, "GET", &url, None)?;
     let listed = answer
         .as_array()
@@ -575,13 +570,20 @@ pub fn favourites(env: Env) -> Result<(Vec<Favourite>, bool), String> {
 /// What is missing to ask Jira, or what it answered.
 pub fn projects(env: Env) -> Result<Vec<(String, String, String)>, String> {
     let service = configured(Tracker::Jira, env)?;
-    let url = format!(
-        "{}/rest/api/3/project/search?maxResults=100&orderBy=name",
-        service.base
-    );
+    // Server has the classic resource, which gives them all at once.
+    let url = service.url(if service.server {
+        "/rest/api/3/project"
+    } else {
+        "/rest/api/3/project/search?maxResults=100&orderBy=name"
+    });
     let answer = ask(&service, "GET", &url, None)?;
     let text = |value: &Value| value.as_str().map(str::to_owned);
-    Ok(answer["values"]
+    let listed = if service.server {
+        &answer
+    } else {
+        &answer["values"]
+    };
+    Ok(listed
         .as_array()
         .into_iter()
         .flatten()
@@ -625,7 +627,7 @@ pub struct Column {
 /// What is missing to ask Jira, or what it answered.
 pub fn columns(env: Env, key: &str) -> Result<Vec<Column>, String> {
     let service = configured(Tracker::Jira, env)?;
-    let get = |path: String| ask(&service, "GET", &format!("{}{path}", service.base), None);
+    let get = |path: String| ask(&service, "GET", &service.url(&path), None);
     let boards = get(format!(
         "/rest/agile/1.0/board?projectKeyOrId={}&maxResults=2",
         encoded(key)
@@ -747,10 +749,9 @@ pub struct Transition {
 pub fn transitions(env: Env, key: &str) -> Result<Vec<Transition>, String> {
     let service = configured(Tracker::Jira, env)?;
     let key = checked(key)?;
-    let url = format!(
-        "{}/rest/api/3/issue/{key}/transitions?expand=transitions.fields",
-        service.base
-    );
+    let url = service.url(&format!(
+        "/rest/api/3/issue/{key}/transitions?expand=transitions.fields"
+    ));
     let answer = ask(&service, "GET", &url, None)?;
     let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
     Ok(answer["transitions"]
@@ -810,10 +811,10 @@ pub fn into_section(transitions: Vec<Transition>, section: &Section) -> Vec<Tran
 pub fn transition(env: Env, key: &str, id: &str, fields: &[(Extra, String)]) -> Result<(), String> {
     let service = configured(Tracker::Jira, env)?;
     let key = checked(key)?;
-    let url = format!("{}/rest/api/3/issue/{key}/transitions", service.base);
+    let url = service.url(&format!("/rest/api/3/issue/{key}/transitions"));
     let mut body = json!({"transition": {"id": id}});
     for (field, typed) in fields {
-        let Some(value) = value_of(field, typed) else {
+        let Some(value) = value_of(&service, field, typed) else {
             return Err(trf("Fill in {}", &[&field.name]));
         };
         body["fields"][&field.key] = value;

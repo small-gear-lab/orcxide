@@ -10,8 +10,8 @@ use std::collections::HashMap;
 use serde_json::{Map, Value, json};
 
 use super::forges::Env;
-use super::tickets::{Choice, choices, document, line, list};
-use super::trackers::{Service, Tracker, ask, checked, configured, graphql};
+use super::tickets::{Choice, choices, line, list};
+use super::trackers::{Service, Tracker, account_id, ask, checked, configured, graphql};
 use crate::i18n::{tr, trf};
 
 /// A field that Jira asks for beyond the ones every issue has.
@@ -169,33 +169,46 @@ pub(super) fn extra(field: &Value, people: &[Choice]) -> Option<Extra> {
 }
 
 fn jira(service: &Service, place: Option<&str>, kind: Option<&str>) -> Result<Options, String> {
-    let get = |path: &str| ask(service, "GET", &format!("{}{path}", service.base), None);
-    let found = get("/rest/api/3/project/search?maxResults=100")?;
-    let places: Vec<Choice> = list(&found["values"])
-        .iter()
-        .filter_map(|project| {
-            Some(Choice {
-                id: project["key"].as_str()?.to_owned(),
-                name: format!("{} — {}", line(&project["key"]), line(&project["name"])),
-            })
+    let get = |path: &str| ask(service, "GET", &service.url(path), None);
+    let found = get(if service.server {
+        "/rest/api/3/project"
+    } else {
+        "/rest/api/3/project/search?maxResults=100"
+    })?;
+    let places: Vec<Choice> = list(if service.server {
+        &found
+    } else {
+        &found["values"]
+    })
+    .iter()
+    .filter_map(|project| {
+        Some(Choice {
+            id: project["key"].as_str()?.to_owned(),
+            name: format!("{} — {}", line(&project["key"]), line(&project["name"])),
         })
-        .collect();
+    })
+    .collect();
     let place = chosen(&places, place)?;
     let project = checked(&place)?;
     let found = get(&format!(
         "/rest/api/3/issue/createmeta/{project}/issuetypes"
     ))?;
-    let kinds = choices(&found["issueTypes"], "id", "name");
+    // Server answers a page of `values`.
+    let kinds = choices(
+        found.get("issueTypes").unwrap_or_else(|| &found["values"]),
+        "id",
+        "name",
+    );
     let kind = chosen(&kinds, kind)?;
     let fields = get(&format!(
         "/rest/api/3/issue/createmeta/{project}/issuetypes/{}",
         checked(&kind)?
     ))?;
-    let fields = list(&fields["fields"]);
+    let fields = list(fields.get("fields").unwrap_or_else(|| &fields["values"]));
     // People are searched for as they are typed; only the one of the token is offered without that.
     let me = get("/rest/api/3/myself").ok().and_then(|me| {
         Some(Choice {
-            id: me["accountId"].as_str()?.to_owned(),
+            id: account_id(&me)?.to_owned(),
             name: line(&me["displayName"]),
         })
     });
@@ -237,13 +250,13 @@ pub fn options(
 }
 
 /// What Jira is sent for what was typed or chosen for a field; nothing for an empty one.
-pub(super) fn value_of(field: &Extra, typed: &str) -> Option<Value> {
+pub(super) fn value_of(service: &Service, field: &Extra, typed: &str) -> Option<Value> {
     let typed = typed.trim();
     if typed.is_empty() {
         return None;
     }
     if field.kind == "user" {
-        return Some(json!({ "accountId": typed }));
+        return Some(service.person(&json!(typed)));
     }
     // Jira rejects a bare issue key, which a sub-task needs for its parent.
     if field.kind == "issuelink" {
@@ -265,7 +278,7 @@ pub(super) fn value_of(field: &Extra, typed: &str) -> Option<Value> {
             parts
                 .map(|part| {
                     if field.items == "user" {
-                        json!({ "accountId": part })
+                        service.person(&json!(part))
                     } else if field.allowed.is_empty() {
                         json!(part)
                     } else {
@@ -287,7 +300,7 @@ pub(super) fn value_of(field: &Extra, typed: &str) -> Option<Value> {
         return Some(number.unwrap_or_else(|| json!(typed)));
     }
     if field.custom.contains(":textarea") || field.kind == "textarea" {
-        return Some(document(typed));
+        return Some(service.body(typed));
     }
     Some(json!(typed))
 }
@@ -333,7 +346,7 @@ pub fn create(
             let mut fields = Map::new();
             for extra in &options.extras {
                 let typed = draft.extras.get(&extra.key).map_or("", String::as_str);
-                let value = value_of(extra, typed)
+                let value = value_of(&service, extra, typed)
                     .ok_or_else(|| trf("Fill in {} first", &[&extra.name]))?;
                 fields.insert(extra.key.clone(), value);
             }
@@ -341,12 +354,12 @@ pub fn create(
             fields.insert("issuetype".to_owned(), json!({ "id": options.kind }));
             fields.insert("summary".to_owned(), json!(title));
             if !draft.description.trim().is_empty() {
-                fields.insert("description".to_owned(), document(&draft.description));
+                fields.insert("description".to_owned(), service.body(&draft.description));
             }
             if let Some(person) = draft.assignee.as_ref().filter(|_| options.assignable) {
-                fields.insert("assignee".to_owned(), json!({ "accountId": person }));
+                fields.insert("assignee".to_owned(), service.person(&json!(person)));
             }
-            let url = format!("{}/rest/api/3/issue", service.base);
+            let url = service.url("/rest/api/3/issue");
             let made = ask(&service, "POST", &url, Some(&json!({ "fields": fields })))?;
             made["key"].as_str().map(str::to_owned)
         }

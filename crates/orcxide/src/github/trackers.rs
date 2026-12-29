@@ -111,6 +111,10 @@ pub enum Change<'a> {
 pub struct Service {
     pub base: String,
     authorization: String,
+    /// Where the pages of the site are, which a scoped token of Jira Cloud is not asked at.
+    pub site: String,
+    /// A Jira Server or Data Center, which speaks version 2 of the REST API.
+    pub server: bool,
 }
 
 impl Service {
@@ -118,6 +122,55 @@ impl Service {
     pub fn authorization(&self) -> &str {
         &self.authorization
     }
+
+    /// The address of `path` of Jira, given as Cloud names it.
+    pub fn url(&self, path: &str) -> String {
+        if self.server
+            && let Some(rest) = path.strip_prefix("/rest/api/3/")
+        {
+            return format!("{}/rest/api/2/{rest}", self.base);
+        }
+        format!("{}{path}", self.base)
+    }
+
+    /// Where a JQL is searched: Server has only the classic resource.
+    pub fn search_url(&self) -> String {
+        self.url(if self.server {
+            "/rest/api/3/search"
+        } else {
+            "/rest/api/3/search/jql"
+        })
+    }
+
+    /// A body of text: wiki markup for Server, a document of Atlassian's format for Cloud.
+    pub fn body(&self, text: &str) -> Value {
+        if self.server {
+            json!(text)
+        } else {
+            super::tickets::document(text)
+        }
+    }
+
+    /// The reference to a person, whom Server names by the login.
+    pub fn person(&self, id: &Value) -> Value {
+        if self.server {
+            json!({ "name": id })
+        } else {
+            json!({ "accountId": id })
+        }
+    }
+
+    /// By what Jira is asked for people with some words in their name.
+    pub const fn people_query(&self) -> &'static str {
+        if self.server { "username" } else { "query" }
+    }
+}
+
+/// What a record of a person of Jira is told apart by: Server has no `accountId`.
+pub fn account_id(person: &Value) -> Option<&str> {
+    ["accountId", "name", "key"]
+        .iter()
+        .find_map(|key| person[*key].as_str())
 }
 
 fn service(tracker: Tracker, env: Env) -> Option<Result<Service, String>> {
@@ -127,24 +180,54 @@ fn service(tracker: Tracker, env: Env) -> Option<Result<Service, String>> {
             let base = env("ORCXIDE_LINEAR_API_URL")
                 .unwrap_or_else(|| "https://api.linear.app/graphql".to_owned());
             Some(Ok(Service {
+                site: base.clone(),
                 base,
                 authorization,
+                server: false,
             }))
         }
-        Tracker::Jira => {
-            let token = env("ORCXIDE_JIRA_API_TOKEN")?;
-            let url = env("ORCXIDE_JIRA_URL").filter(|url| host_of(url).is_some());
-            let (Some(url), Some(email)) = (url, env("ORCXIDE_JIRA_EMAIL")) else {
-                return Some(Err("Jira: set ORCXIDE_JIRA_URL and ORCXIDE_JIRA_EMAIL \
-                    as well as ORCXIDE_JIRA_API_TOKEN"
-                    .to_owned()));
-            };
-            Some(Ok(Service {
-                base: url.trim_end_matches('/').to_owned(),
-                authorization: basic(&email, &token),
-            }))
-        }
+        Tracker::Jira => jira_service(env),
     }
+}
+
+/// A sign-in of Jira, as the variables say it. With no email the token is sent as a bearer: a personal access token
+/// of a Server, or a scoped token of Cloud that is asked at Atlassian's gateway.
+fn jira_service(env: Env) -> Option<Result<Service, String>> {
+    let token = env("ORCXIDE_JIRA_API_TOKEN")?;
+    let url = env("ORCXIDE_JIRA_URL").filter(|url| host_of(url).is_some());
+    let server = env("ORCXIDE_JIRA_AUTH_TYPE").is_some_and(|kind| kind == "server");
+    let gateway = env("ORCXIDE_JIRA_API_URL").filter(|url| !server && is_gateway(url));
+    let email = env("ORCXIDE_JIRA_EMAIL").filter(|email| !email.is_empty());
+    let Some(url) = url.filter(|_| email.is_some() || server || gateway.is_some()) else {
+        return Some(Err("Jira: set ORCXIDE_JIRA_URL and ORCXIDE_JIRA_EMAIL \
+            as well as ORCXIDE_JIRA_API_TOKEN"
+            .to_owned()));
+    };
+    let site = url.trim_end_matches('/').to_owned();
+    Some(Ok(Service {
+        base: gateway.unwrap_or_else(|| site.clone()),
+        authorization: jira_authorization(email.as_deref(), &token),
+        site,
+        server,
+    }))
+}
+
+pub fn jira_authorization(email: Option<&str>, token: &str) -> String {
+    email.map_or_else(|| format!("Bearer {token}"), |email| basic(email, token))
+}
+
+/// Whether `url` is a site of Atlassian's gateway. As Orca's `isJiraGatewayBaseUrl`; a test has its own stand-in.
+pub fn is_gateway(url: &str) -> bool {
+    if cfg!(test) && url.starts_with("http://127.0.0.1:") {
+        return true;
+    }
+    url.strip_prefix("https://api.atlassian.com/ex/jira/")
+        .is_some_and(|id| {
+            !id.is_empty()
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
 }
 
 pub fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
@@ -406,8 +489,8 @@ fn open(tracker: Tracker, service: &Service, preset: Preset) -> Result<Vec<Ticke
         Tracker::Linear => return linear_page(service, preset, 50).map(|(found, _)| found),
         Tracker::Jira => {
             let url = format!(
-                "{}/rest/api/3/search/jql?jql={}%20ORDER%20BY%20updated%20DESC&fields=summary,status&maxResults=50",
-                service.base,
+                "{}?jql={}%20ORDER%20BY%20updated%20DESC&fields=summary,status&maxResults=50",
+                service.search_url(),
                 preset.jira()
             );
             ask(service, "GET", &url, None)?["issues"].take()
@@ -441,7 +524,7 @@ pub(super) fn linear_page(
 /// An issue as Jira says it.
 pub(super) fn jira_ticket(service: &Service, issue: &Value) -> Option<Ticket> {
     let key = issue["key"].as_str()?;
-    let url = format!("{}/browse/{key}", service.base);
+    let url = format!("{}/browse/{key}", service.site);
     // It is opened with the program the desktop has for the address.
     (url.starts_with("https://") || url.starts_with("http://")).then_some(())?;
     let status = &issue["fields"]["status"];
@@ -514,7 +597,7 @@ fn states_of(
             "name",
         ),
         Tracker::Jira => {
-            let url = format!("{}/rest/api/3/issue/{key}/transitions", service.base);
+            let url = service.url(&format!("/rest/api/3/issue/{key}/transitions"));
             (ask(service, "GET", &url, None)?["transitions"].take(), "to")
         }
     };
@@ -583,13 +666,17 @@ pub fn change(tracker: Tracker, key: &str, change: Change, env: Env) -> Result<(
                 .ok_or_else(|| tr("Linear did not make the change").to_owned())
         }
         Tracker::Jira => {
-            let issue = format!("{}/rest/api/3/issue/{key}", service.base);
+            let issue = service.url(&format!("/rest/api/3/issue/{key}"));
             let (method, url, body) = match change {
                 Change::Comment(said) => (
                     "POST",
                     format!("{issue}/comment"),
-                    json!({"body": {"type": "doc", "version": 1, "content": [
-                        {"type": "paragraph", "content": [{"type": "text", "text": said}]}]}}),
+                    json!({ "body": if service.server {
+                        json!(said)
+                    } else {
+                        json!({"type": "doc", "version": 1, "content": [
+                            {"type": "paragraph", "content": [{"type": "text", "text": said}]}]})
+                    }}),
                 ),
                 Change::State(name) => (
                     "POST",
@@ -657,6 +744,40 @@ pub mod tests {
                 .collect()
         });
         (url, served)
+    }
+
+    #[test]
+    fn a_jira_server_is_asked_in_version_two_with_a_bearer_token() {
+        let (url, served) = answering(&[
+            r#"{"issues":[{"key":"AB-1","fields":{"summary":"Fix it","status":{"name":"To Do"}}}]}"#,
+            "{}",
+        ]);
+        let pairs = [
+            ("ORCXIDE_JIRA_URL", url.as_str()),
+            ("ORCXIDE_JIRA_API_TOKEN", "pat"),
+            ("ORCXIDE_JIRA_AUTH_TYPE", "server"),
+        ];
+        let env = env(&pairs);
+        let (found, errors) = list(&env, Preset::Assigned);
+        assert_eq!((found.len(), errors), (1, Vec::new()));
+        change(Tracker::Jira, "AB-1", Change::Comment("*done*"), &env).expect("comment");
+        let asked = served.join().expect("served");
+        assert!(
+            asked[0].starts_with("GET /rest/api/2/search?jql=assignee"),
+            "{}",
+            asked[0]
+        );
+        assert!(
+            asked[0].contains("Authorization: Bearer pat"),
+            "{}",
+            asked[0]
+        );
+        assert!(
+            asked[1].starts_with("POST /rest/api/2/issue/AB-1/comment "),
+            "{}",
+            asked[1]
+        );
+        assert!(asked[1].ends_with(r#"{"body":"*done*"}"#), "{}", asked[1]);
     }
 
     #[test]

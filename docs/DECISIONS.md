@@ -202,7 +202,7 @@ counts, no visual mode, no other commands after `:` than `:w`. A file is closed 
 ## Linear and Jira
 
 As for the other forges, a token is read from the environment (`ORCXIDE_LINEAR_API_KEY`; `ORCXIDE_JIRA_URL`,
-`ORCXIDE_JIRA_EMAIL`, `ORCXIDE_JIRA_API_TOKEN`) and stored nowhere. Only the open issues assigned to the user are
+`ORCXIDE_JIRA_EMAIL`, `ORCXIDE_JIRA_API_TOKEN`) and stored nowhere, or typed under Integrations (#552). Only the open issues assigned to the user are
 listed, 50 of each. The window lists them, moves them, makes a workspace, and changes them on the page of an issue.
 
 ## The list of the issues of Jira
@@ -1323,9 +1323,10 @@ do on a page is the page's own, and is not looked into.
 
 `orcxide linear` and `orcxide jira` have Orca's commands for issues. As for `orcxide tracker`, the key and the token
 are read from the environment (`ORCXIDE_LINEAR_API_KEY`, `ORCXIDE_JIRA_URL`, `ORCXIDE_JIRA_EMAIL`,
-`ORCXIDE_JIRA_API_TOKEN`) and kept nowhere, so there is one workspace and one site, `--workspace` and `--site` are not
+`ORCXIDE_JIRA_API_TOKEN`), else taken from what Integrations keeps (#552), so there is one workspace and one site, `--workspace` and `--site` are not
 taken, and there is no `linear connect`. They are asked with `curl`, which is given the secret on its standard input.
-Jira's documents are read and written as plain text. These are tested against stand-ins on the loopback address only; no real service has answered them.
+Jira's documents are read and written as plain text. A Jira Server is one with
+`ORCXIDE_JIRA_AUTH_TYPE=server`, where no email means a personal access token. These are tested against stand-ins on the loopback address only; no real service has answered them.
 
 Missing: `--current` (orcxide keeps no linked issue of a worktree), `--write-id` retries, `linear issue`'s
 `--children`, `--attachments`, `--relations` and `--activity`, the custom views, relations, `save-issue` and
@@ -1551,7 +1552,7 @@ source, when setup runs, sparse presets, and the overrides that orcxide already 
 
 The screen searches, filters by the agent that reads a skill, shows the details and deletes after a question that
 names what goes. Not there of Orca's screen: sharing and installing from links, plugin and bundled skills, updates,
-the selection of several, and the date and the usage examples.
+and the date and the usage examples.
 
 ## The MCP screen (#384)
 
@@ -3022,7 +3023,12 @@ than that of the repository (that of a to-do) can be read too.
 - The budgets are `gh api rate_limit` and the `RateLimit-*` headers of `glab api -i user`, asked when the section is
   opened or "Re-check" is pressed.
 - A hidden source is not asked. Unlike Orca, its setup steps are not repeated under Tasks: they are under
-  Integrations. Linear has one workspace, and Jira is signed in to with email and API token only.
+  Integrations. Linear has one workspace and Jira one site.
+- Jira is connected as in Orca: Atlassian Cloud with an email and an API token, or with a scoped token and no email,
+  which is asked at Atlassian's gateway; or a Server or Data Center of one's own with a personal access token, or a
+  username and a password. A Server is asked in version 2 of the REST API, and its descriptions and comments are
+  written and read as wiki markup: what is typed is sent as it is, where Orca first turns Markdown into wiki markup.
+  Tested against stand-ins only.
 
 ## Terminals of an SSH host live in a relay there (#555)
 

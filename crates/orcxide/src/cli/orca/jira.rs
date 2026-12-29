@@ -10,8 +10,8 @@ use serde_json::{Map, Value, json};
 
 use super::{Call, Failure, Reply, SPEC, Spec, body, confirmed, environment, safe};
 use crate::github::forges::Env;
-use crate::github::tickets::{document, plain_text};
-use crate::github::trackers::{Service, Tracker, ask, configured};
+use crate::github::tickets::plain_text;
+use crate::github::trackers::{Service, Tracker, account_id, ask, configured};
 
 macro_rules! jira {
     ($path:literal, $summary:literal, $usage:literal, $flags:literal, $positional:expr, $run:ident) => {
@@ -207,7 +207,7 @@ fn service(env: Env) -> Result<Service, Failure> {
 
 fn request(env: Env, method: &str, path: &str, sent: Option<&Value>) -> Result<Value, Failure> {
     let service = service(env)?;
-    ask(&service, method, &format!("{}{path}", service.base), sent)
+    ask(&service, method, &service.url(path), sent)
         .map_err(|error| Failure::new("jira_error", error))
 }
 
@@ -289,7 +289,7 @@ const FIELDS: &str =
 /// An issue as Orca tells it.
 /// The address of the issue `key`, which Jira has to know. orcxide keeps one site, which `site` has to be.
 pub(super) fn browse_url(env: Env, key: &str, site: Option<&str>) -> Result<String, Failure> {
-    let base = service(env)?.base;
+    let base = service(env)?.site;
     let base = base.trim_end_matches('/');
     let own = env("ORCXIDE_JIRA_URL").unwrap_or_default();
     let own = own.trim_end_matches('/');
@@ -365,7 +365,12 @@ fn found(call: &Call, env: Env, jql: &str) -> Result<Reply, Failure> {
     let answer = get(
         env,
         &format!(
-            "/rest/api/3/search/jql?jql={}&maxResults={limit}&fields={FIELDS}",
+            "{}?jql={}&maxResults={limit}&fields={FIELDS}",
+            if service(env)?.server {
+                "/rest/api/3/search"
+            } else {
+                "/rest/api/3/search/jql"
+            },
             encoded(jql)
         ),
     )?;
@@ -424,7 +429,7 @@ fn create(call: &Call, env: Env) -> Result<Reply, Failure> {
     );
     fields.insert("summary".to_owned(), json!(call.required("title")?));
     if let Some(body) = body(call)? {
-        fields.insert("description".to_owned(), document(&body));
+        fields.insert("description".to_owned(), service(env)?.body(&body));
     }
     let made = request(
         env,
@@ -443,7 +448,11 @@ fn create(call: &Call, env: Env) -> Result<Reply, Failure> {
 }
 
 fn projects(_: &Call, env: Env) -> Result<Reply, Failure> {
-    let found = array(&get(env, "/rest/api/3/project/search?maxResults=100")?["values"]);
+    let found = if service(env)?.server {
+        array(&get(env, "/rest/api/3/project")?)
+    } else {
+        array(&get(env, "/rest/api/3/project/search?maxResults=100")?["values"])
+    };
     let text = lines(&found, "No projects.", |p| {
         format!(
             "{}\t{}\t{}",
@@ -461,7 +470,11 @@ fn types(call: &Call, env: Env) -> Result<Reply, Failure> {
         env,
         &format!("/rest/api/3/issue/createmeta/{project}/issuetypes"),
     )?;
-    let found = array(&answer["issueTypes"]);
+    let found = array(
+        answer
+            .get("issueTypes")
+            .unwrap_or_else(|| &answer["values"]),
+    );
     let text = lines(&found, "No issue types.", |t| {
         let sub = if t["subtask"] == true {
             "\t(subtask)"
@@ -480,7 +493,7 @@ fn fields(call: &Call, env: Env) -> Result<Reply, Failure> {
         env,
         &format!("/rest/api/3/issue/createmeta/{project}/issuetypes/{kind}"),
     )?;
-    let found = array(&answer["fields"]);
+    let found = array(answer.get("fields").unwrap_or_else(|| &answer["values"]));
     let text = lines(&found, "No fields.", |f| {
         let required = if f["required"] == true {
             "required"
@@ -549,7 +562,8 @@ fn comment(call: &Call, env: Env) -> Result<Reply, Failure> {
         .filter(|body| !body.trim().is_empty())
         .ok_or_else(|| Failure::argument("Missing required --body or --body-file"))?;
     let path = format!("/rest/api/3/issue/{key}/comment");
-    request(env, "POST", &path, Some(&json!({"body": document(&body)})))?;
+    let said = service(env)?.body(&body);
+    request(env, "POST", &path, Some(&json!({ "body": said })))?;
     Ok(changed(key, "Commented on"))
 }
 
@@ -623,12 +637,17 @@ fn transition(call: &Call, env: Env) -> Result<Reply, Failure> {
 fn assignable(call: &Call, env: Env) -> Result<Reply, Failure> {
     let key = key_of(call)?;
     let query = encoded(call.optional("query").unwrap_or_default());
+    let by = service(env)?.people_query();
     let found = array(&get(
         env,
-        &format!("/rest/api/3/user/assignable/search?issueKey={key}&query={query}"),
+        &format!("/rest/api/3/user/assignable/search?issueKey={key}&{by}={query}"),
     )?);
     let text = lines(&found, "No assignable users.", |u| {
-        format!("{}\t{}", string(&u["accountId"]), string(&u["displayName"]))
+        format!(
+            "{}\t{}",
+            safe(account_id(u).unwrap_or_default()),
+            string(&u["displayName"])
+        )
     });
     Ok(reply(json!(found), text))
 }
@@ -640,7 +659,8 @@ fn assignee(call: &Call, env: Env, id: &Value) -> Result<Reply, Failure> {
         confirmed(call, &format!("the assignee {} of {key}", safe(name)))?;
     }
     let path = format!("/rest/api/3/issue/{key}/assignee");
-    request(env, "PUT", &path, Some(&json!({ "accountId": id })))?;
+    let person = service(env)?.person(id);
+    request(env, "PUT", &path, Some(&person))?;
     Ok(replaced(key, "Updated", &before))
 }
 

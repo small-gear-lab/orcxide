@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 use crate::github::Gh;
 use crate::github::trackers::{self, Tracker};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Jira {
@@ -27,6 +27,123 @@ pub struct Jira {
     pub email: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub token: String,
+    /// A Jira Server or Data Center.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub server: bool,
+    /// Where a scoped token of Jira Cloud is asked: the site of Atlassian's gateway.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<String>,
+}
+
+/// The address of a site as it was typed, as Orca's `normalizeJiraSiteUrl` makes it.
+pub fn site_url(typed: &str) -> Option<String> {
+    let typed = typed.trim();
+    let whole = if typed.contains("://") {
+        typed.to_owned()
+    } else {
+        format!("https://{typed}")
+    };
+    let (scheme, rest) = whole.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    let rest = rest.split(['?', '#']).next()?.trim_end_matches('/');
+    let authority = rest.split('/').next()?;
+    let fits = matches!(scheme.as_str(), "http" | "https")
+        && !authority.is_empty()
+        && !authority.contains('@')
+        && !rest.contains(|c: char| c.is_whitespace() || c.is_control());
+    fits.then(|| format!("{scheme}://{rest}"))
+}
+
+/// Whether the site is one of Atlassian's own, which is Cloud whatever was chosen.
+pub fn is_cloud_site(url: &str) -> bool {
+    let host = url
+        .split_once("://")
+        .map_or(url, |(_, rest)| rest)
+        .split(['/', ':'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    host.ends_with(".atlassian.net") || host.ends_with(".jira.com")
+}
+
+/// Why Jira did not say who the token is of, in Orca's words.
+fn refusal(error: &str, url: &str) -> String {
+    let at = url.split_once("://").map_or(url, |(_, rest)| rest);
+    if error.contains("error: 401") {
+        trf(
+            "Jira rejected the credential at {} (HTTP 401). Check the account email, token expiry, and access to this site.",
+            &[at],
+        )
+    } else if error.contains("error: 403") {
+        trf(
+            "Jira denied access at {} (HTTP 403). Check account permissions and API token scopes.",
+            &[at],
+        )
+    } else {
+        trf(
+            "Could not reach {}. Check the connection, proxy, and Jira site URL. {}",
+            &[at, error],
+        )
+    }
+}
+
+fn jira_viewer(jira: &Jira) -> Result<String, String> {
+    let env = layered(
+        |_| None,
+        Stored {
+            jira: Some(jira.clone()),
+            ..Stored::default()
+        },
+    );
+    let service = trackers::configured(Tracker::Jira, &env)?;
+    let url = service.url("/rest/api/3/myself");
+    let answer =
+        trackers::ask(&service, "GET", &url, None).map_err(|error| refusal(&error, &url))?;
+    trackers::account_id(&answer)
+        .map(str::to_owned)
+        .ok_or_else(|| tr("Jira did not return an account identity.").to_owned())
+}
+
+/// The site of the gateway for a site of Jira Cloud, as Orca's `resolveJiraGatewayBaseUrl`.
+fn gateway_of(site: &str) -> Result<String, String> {
+    let url = format!("{site}/_edge/tenant_info");
+    let asked = trackers::configured(Tracker::Jira, &|name| match name {
+        "ORCXIDE_JIRA_URL" => Some(site.to_owned()),
+        "ORCXIDE_JIRA_AUTH_TYPE" => Some("server".to_owned()),
+        // Nothing of the sign-in goes there.
+        "ORCXIDE_JIRA_API_TOKEN" => Some(String::new()),
+        _ => None,
+    })?;
+    let answer = trackers::ask(&asked, "GET", &url, None)
+        .map_err(|_| {
+            tr("Could not resolve a valid Atlassian cloud ID. Check the Jira Cloud site URL and connection.").to_owned()
+        })?;
+    let id = answer["cloudId"].as_str().unwrap_or_default();
+    let url = format!("https://api.atlassian.com/ex/jira/{id}");
+    trackers::is_gateway(&url)
+        .then_some(url)
+        .ok_or_else(|| tr("The site did not report a valid Atlassian cloud ID.").to_owned())
+}
+
+/// Ask Jira who the sign-in is of, and give it as it is to be kept. A scoped token of Cloud is refused by the site
+/// itself and asked at the gateway, as in Orca.
+pub fn verify_jira(mut jira: Jira) -> Result<Jira, String> {
+    jira.gateway = None;
+    let mut at_site = None;
+    if jira.server || !jira.email.is_empty() {
+        match jira_viewer(&jira) {
+            Ok(_) => return Ok(jira),
+            Err(problem) if jira.server || !problem.contains("HTTP 401") => return Err(problem),
+            Err(problem) => at_site = Some(problem),
+        }
+    }
+    let told = |problem: String| match &at_site {
+        Some(first) => trf("{} Gateway check: {}", &[first, &problem]),
+        None => problem,
+    };
+    jira.gateway = Some(gateway_of(&jira.url).map_err(told)?);
+    jira_viewer(&jira).map_err(told)?;
+    Ok(jira)
 }
 
 /// The sign-ins of the trackers. In the file, a token that is in the keyring is left out and its tracker is named in
@@ -336,6 +453,8 @@ pub fn layered(
             return match name {
                 "ORCXIDE_JIRA_URL" => Some(jira.url.clone()),
                 "ORCXIDE_JIRA_EMAIL" => Some(jira.email.clone()),
+                "ORCXIDE_JIRA_AUTH_TYPE" => jira.server.then(|| "server".to_owned()),
+                "ORCXIDE_JIRA_API_URL" => jira.gateway.clone(),
                 "ORCXIDE_JIRA_API_TOKEN" => Some(jira.token.clone()),
                 _ => None,
             };
@@ -352,7 +471,7 @@ pub fn verify(tracker: Tracker, env: &dyn Fn(&str) -> Option<String>) -> Result<
             trackers::graphql(&service, "query { viewer { name } }", &json!({}))?["viewer"].take()
         }
         Tracker::Jira => {
-            let url = format!("{}/rest/api/3/myself", service.base);
+            let url = service.url("/rest/api/3/myself");
             trackers::ask(&service, "GET", &url, None)?
         }
     };
@@ -596,6 +715,7 @@ esac
                 url: "https://kept.example".to_owned(),
                 email: "a@kept.example".to_owned(),
                 token: "kept".to_owned(),
+                ..Jira::default()
             }),
             keyring: Vec::new(),
         }
@@ -639,6 +759,37 @@ esac
             (1990, 2000, Some(100))
         );
         assert_eq!(headers_budget("HTTP/2.0 200 OK\r\n\r\n{}"), None);
+    }
+
+    #[test]
+    fn a_jira_server_is_verified_with_the_name_or_the_token_alone() {
+        let (url, served) = answering(&[r#"{"name":"ann"}"#]);
+        let jira = Jira {
+            url,
+            token: "pat".to_owned(),
+            server: true,
+            ..Jira::default()
+        };
+        assert!(verify_jira(jira.clone()).expect("verified") == jira);
+        let asked = served.join().expect("served");
+        assert!(
+            asked[0].starts_with("GET /rest/api/2/myself "),
+            "{}",
+            asked[0]
+        );
+        assert!(asked[0].contains("Bearer pat"), "{}", asked[0]);
+    }
+
+    #[test]
+    fn a_site_address_is_made_whole_and_atlassians_own_is_cloud() {
+        assert_eq!(
+            site_url(" jira.example.com/jira/?x=1 ").as_deref(),
+            Some("https://jira.example.com/jira")
+        );
+        assert_eq!(site_url("ftp://jira.example.com"), None);
+        assert_eq!(site_url("https://a:b@jira.example.com"), None);
+        assert!(is_cloud_site("https://team.atlassian.net"));
+        assert!(!is_cloud_site("https://jira.example.com"));
     }
 
     #[test]

@@ -70,9 +70,42 @@ pub(super) struct Form {
     pub(super) tracker: Tracker,
     /// The site, the email and the token of Jira; the key alone of Linear.
     pub(super) fields: Vec<(&'static str, Entity<InputState>)>,
+    /// Which kind of Jira is connected, and how.
+    jira: JiraKind,
     checking: bool,
     problem: Option<SharedString>,
 }
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct JiraKind {
+    /// A Server or Data Center of one's own, not Atlassian Cloud.
+    server: bool,
+    /// A username and a password, which older servers need.
+    basic: bool,
+}
+
+impl JiraKind {
+    /// Whether a name goes with the secret.
+    const fn named(self) -> bool {
+        !self.server || self.basic
+    }
+
+    const fn description(self) -> &'static str {
+        match (self.server, self.basic) {
+            (false, _) => {
+                "Use a Jira Cloud site URL and API token to browse issues. Scoped tokens can omit the email."
+            }
+            (true, true) => {
+                "Use a self-hosted Jira base URL, username, and password to browse issues."
+            }
+            (true, false) => {
+                "Use a self-hosted Jira base URL and a personal access token to browse issues."
+            }
+        }
+    }
+}
+
+const ACCOUNT_TOKENS: &str = "https://id.atlassian.com/manage-profile/security/api-tokens";
 
 const fn name_of(tracker: Tracker) -> &'static str {
     match tracker {
@@ -93,6 +126,60 @@ fn budget_line(bucket: &Bucket, now: u64) -> String {
         said = format!("{said} · {}", until_reset(reset, now));
     }
     said
+}
+
+type Field = (&'static str, Entity<InputState>);
+
+fn field(
+    label: &'static str,
+    hint: &'static str,
+    masked: bool,
+    window: &mut Window,
+    cx: &mut Context<Workbench>,
+) -> Field {
+    let input = cx.new(|cx| {
+        InputState::new(window, cx)
+            .placeholder(tr(hint))
+            .masked(masked)
+    });
+    (label, input)
+}
+
+/// The fields of this kind of Jira; `site` keeps what was typed for the address.
+fn jira_fields(
+    kind: JiraKind,
+    site: Option<Entity<InputState>>,
+    window: &mut Window,
+    cx: &mut Context<Workbench>,
+) -> Vec<Field> {
+    let (label, hint) = if kind.server {
+        ("Jira site URL", "https://jira.example.com")
+    } else {
+        ("Jira Cloud site URL", "https://example.atlassian.net")
+    };
+    let site = site.map_or_else(
+        || field(label, hint, false, window, cx),
+        |site| (label, site),
+    );
+    let mut fields = vec![site];
+    if kind.named() {
+        let (label, hint) = if kind.server {
+            ("Username", "username")
+        } else {
+            (
+                "Atlassian email (optional for scoped tokens)",
+                "you@example.com",
+            )
+        };
+        fields.push(field(label, hint, false, window, cx));
+    }
+    let (label, hint) = match (kind.server, kind.basic) {
+        (_, true) => ("Password", "Jira account password"),
+        (true, false) => ("Personal access token", "Jira personal access token"),
+        (false, false) => ("API token", "Atlassian API token"),
+    };
+    fields.push(field(label, hint, true, window, cx));
+    fields
 }
 
 /// One service: its name, what it is for, how it stands, and what is done about it.
@@ -367,17 +454,9 @@ impl Workbench {
     }
 
     fn open_tracker_form(&mut self, tracker: Tracker, window: &mut Window, cx: &mut Context<Self>) {
-        let mut field = |label: &'static str, hint: &'static str, masked: bool| {
-            let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint).masked(masked));
-            (label, input)
-        };
         let fields = match tracker {
-            Tracker::Linear => vec![field("Personal API key", "lin_api_...", true)],
-            Tracker::Jira => vec![
-                field("Site URL", "https://example.atlassian.net", false),
-                field("Email", "you@example.com", false),
-                field("API token", "", true),
-            ],
+            Tracker::Linear => vec![field("Personal API key", "lin_api_...", true, window, cx)],
+            Tracker::Jira => jira_fields(JiraKind::default(), None, window, cx),
         };
         if let Some((_, input)) = fields.first() {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -386,10 +465,103 @@ impl Workbench {
         self.settings.integrations.form = Some(Form {
             tracker,
             fields,
+            jira: JiraKind::default(),
             checking: false,
             problem: None,
         });
         cx.notify();
+    }
+
+    /// Another kind of Jira: the name and the secret are typed again, so that a password is not sent as a token.
+    fn choose_jira(&mut self, kind: JiraKind, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &mut self.settings.integrations.form else {
+            return;
+        };
+        if form.checking || form.jira == kind {
+            return;
+        }
+        let site = form.fields.first().map(|(_, input)| input.clone());
+        form.jira = kind;
+        form.problem = None;
+        form.fields = jira_fields(kind, site, window, cx);
+        cx.notify();
+    }
+
+    fn jira_choices(kind: JiraKind, cx: &Context<Self>) -> Vec<Div> {
+        let choice = |id: &'static str, label: &'static str, to: JiraKind, chosen: bool| {
+            button(id, tr(label), chosen, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| this.choose_jira(to, window, cx)))
+        };
+        let row = || div().flex().gap_1();
+        let mut rows = vec![
+            row()
+                .child(choice(
+                    "jira-cloud",
+                    "Atlassian Cloud",
+                    JiraKind::default(),
+                    !kind.server,
+                ))
+                .child(choice(
+                    "jira-server",
+                    "Self-hosted",
+                    JiraKind {
+                        server: true,
+                        basic: false,
+                    },
+                    kind.server,
+                )),
+        ];
+        if kind.server {
+            let way = |basic| JiraKind {
+                server: true,
+                basic,
+            };
+            rows.push(
+                row()
+                    .child(choice(
+                        "jira-pat",
+                        "Personal access token",
+                        way(false),
+                        !kind.basic,
+                    ))
+                    .child(choice(
+                        "jira-basic",
+                        "Username & password",
+                        way(true),
+                        kind.basic,
+                    )),
+            );
+        }
+        rows
+    }
+
+    /// Where the secret of this kind of Jira is had.
+    fn jira_guide(kind: JiraKind, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let guide = div().flex().flex_col().gap_1().text_color(muted);
+        if kind.server {
+            return guide.child(tr(if kind.basic {
+                "Use your Jira Server or Data Center account username and password."
+            } else {
+                "Create a personal access token in your Jira profile under Personal Access Tokens."
+            }));
+        }
+        let create = tr("Create a token in <link>Atlassian account settings</link>.")
+            .replace("<link>", "")
+            .replace("</link>", "");
+        guide
+            .child(
+                div()
+                    .id("jira-token-page")
+                    .cursor_pointer()
+                    .underline()
+                    .child(create)
+                    .on_click(|_, _, cx| cx.open_url(ACCOUNT_TOKENS)),
+            )
+            .child(tr(
+                "Scoped tokens need read:jira-work, write:jira-work, and read:jira-user. Leave email empty to use Bearer authentication.",
+            ))
     }
 
     fn tracker_form(form: &Form, cx: &Context<Self>) -> Div {
@@ -415,11 +587,22 @@ impl Workbench {
         let connect = button("tracker-save", verify, true, cx)
             .debug_selector(|| "tracker-save".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.connect_tracker(window, cx)));
+        let jira = (form.tracker == Tracker::Jira).then_some(form.jira);
         div()
             .flex()
             .flex_col()
             .gap_2()
+            .children(jira.map(|kind| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(tr("Connect Jira site"))
+                    .child(div().child(tr(kind.description())))
+                    .children(Self::jira_choices(kind, cx))
+            }))
             .children(fields)
+            .children(jira.map(|kind| Self::jira_guide(kind, cx)))
             .child(div().child(tr("Kept in the keyring of the desktop.")))
             .children(
                 form.problem
@@ -449,28 +632,41 @@ impl Workbench {
             .iter()
             .map(|(_, input)| input.read(cx).value().trim().to_owned())
             .collect();
-        if typed.iter().any(String::is_empty) {
+        let tracker = form.tracker;
+        let kind = form.jira;
+        // Atlassian Cloud takes a scoped token with no email.
+        let may_be_empty = |at: usize| tracker == Tracker::Jira && at == 1 && !kind.server;
+        if typed
+            .iter()
+            .enumerate()
+            .any(|(at, said)| said.is_empty() && !may_be_empty(at))
+        {
             form.problem = Some(tr("This field is required.").into());
             cx.notify();
             return;
         }
-        let tracker = form.tracker;
         let sign_in = match (tracker, typed.as_slice()) {
             (Tracker::Linear, [key]) => SignIn::Linear(key.clone()),
-            (Tracker::Jira, [url, email, token])
-                if url.starts_with("https://") || url.starts_with("http://") =>
-            {
+            (Tracker::Jira, [url, rest @ ..]) => {
+                let (email, token) = match rest {
+                    [email, token] => (email.clone(), token.clone()),
+                    [token] => (String::new(), token.clone()),
+                    _ => return,
+                };
+                let Some(url) = integrations::site_url(url) else {
+                    form.problem = Some(tr("Enter a valid Jira site URL.").into());
+                    cx.notify();
+                    return;
+                };
                 SignIn::Jira(Jira {
-                    url: url.trim_end_matches('/').to_owned(),
-                    email: email.clone(),
-                    token: token.clone(),
+                    server: kind.server && !integrations::is_cloud_site(&url),
+                    url,
+                    email,
+                    token,
+                    gateway: None,
                 })
             }
-            _ => {
-                form.problem = Some(tr("The site URL starts with https://").into());
-                cx.notify();
-                return;
-            }
+            _ => return,
         };
         let Some(file) = self.settings.integrations.file.clone() else {
             return;
@@ -488,8 +684,14 @@ impl Workbench {
                 let token = ["ORCXIDE_LINEAR_API_KEY", "ORCXIDE_JIRA_API_TOKEN"];
                 (!token.contains(&name)).then(|| said(name)).flatten()
             };
-            let env = integrations::layered(without, sign_in.alone());
-            integrations::verify(tracker, &env)?;
+            let sign_in = match sign_in {
+                SignIn::Jira(jira) => SignIn::Jira(integrations::verify_jira(jira)?),
+                sign_in @ SignIn::Linear(_) => {
+                    let env = integrations::layered(without, sign_in.alone());
+                    integrations::verify(tracker, &env)?;
+                    sign_in
+                }
+            };
             integrations::connect(&file, &tools, &sign_in)
         });
         cx.spawn_in(window, async move |this, cx| {

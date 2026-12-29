@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::forges::Env;
 use super::item::clean;
-use super::trackers::{self, Change, Service, Tracker, ask, configured, graphql};
+use super::trackers::{self, Change, Service, Tracker, account_id, ask, configured, graphql};
 use crate::i18n::{tr, trf};
 
 /// One of the values a property can be given.
@@ -192,16 +192,23 @@ pub(super) fn choices(value: &Value, id: &str, name: &str) -> Vec<Choice> {
         .collect()
 }
 
+fn people_of(service: &Service, found: &Value) -> Vec<Choice> {
+    let by = if service.server { "name" } else { "accountId" };
+    choices(found, by, "displayName")
+}
+
 /// The attached pictures of a Jira issue that the media of its documents are matched with, those that the text
 /// shows first. As Orca: by the name of the file, and else in the order that they are left in.
 struct Pictures {
     base: String,
+    /// The address of the bytes of each, as the issue names it.
+    content: Vec<(String, String)>,
     /// The id and the file name of each that is not yet placed.
     left: Vec<(String, String)>,
 }
 
 impl Pictures {
-    fn of(base: &str, attachments: &Value, shown: &str) -> Self {
+    fn of(service: &Service, attachments: &Value, shown: &str) -> Self {
         let mut left: Vec<(String, String)> = list(attachments)
             .iter()
             .filter(|one| {
@@ -219,8 +226,22 @@ impl Pictures {
                 .min()
                 .unwrap_or(usize::MAX)
         });
+        // Server gives the bytes only at the address that it names.
+        let content: Vec<(String, String)> = list(attachments)
+            .iter()
+            .filter(|_| service.server)
+            .filter_map(|one| Some((one["id"].as_str()?, one["content"].as_str()?)))
+            .filter(|(_, url)| {
+                url.starts_with(&format!("{}/", service.base)) && !url.contains([')', ' ', '\n'])
+            })
+            .map(|(id, url)| (id.to_owned(), url.to_owned()))
+            .collect();
+        if service.server {
+            left.retain(|(id, _)| content.iter().any(|(held, _)| held == id));
+        }
         Self {
-            base: base.to_owned(),
+            base: service.base.clone(),
+            content,
             left,
         }
     }
@@ -239,6 +260,9 @@ impl Pictures {
         let at = named.or_else(|| (!self.left.is_empty()).then_some(0))?;
         let (id, name) = self.left.remove(at);
         let name = name.replace([']', '['], "");
+        if let Some((_, url)) = self.content.iter().find(|(held, _)| *held == id) {
+            return Some(format!("![{name}]({url})"));
+        }
         Some(format!(
             "![{name}]({}/rest/api/3/attachment/content/{id})",
             self.base
@@ -275,6 +299,10 @@ pub fn plain_text(node: &Value) -> String {
 
 /// The same, with a line of Markdown for each attached picture.
 fn shown_text(node: &Value, mut pictures: Option<&mut Pictures>) -> String {
+    // A body of a Server is wiki markup, which is shown as it is.
+    if let Some(text) = node.as_str() {
+        return text.trim_end().to_owned();
+    }
     let mut out = String::new();
     walk(node, &mut out, &mut pictures);
     out.truncate(out.trim_end().len());
@@ -397,7 +425,7 @@ fn part(found: Result<Value, String>, problems: &mut Vec<String>) -> Value {
 }
 
 fn jira(service: &Service, key: &str) -> Result<Detail, String> {
-    let get = |path: &str| ask(service, "GET", &format!("{}{path}", service.base), None);
+    let get = |path: &str| ask(service, "GET", &service.url(path), None);
     let found = get(&format!(
         "/rest/api/3/issue/{key}?fields=summary,status,priority,assignee,labels,project,description,updated,attachment&expand=renderedFields"
     ))?;
@@ -414,6 +442,7 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
         &mut problems,
     );
     let priorities = part(get("/rest/api/3/priority"), &mut problems);
+    // Server filters with `username`, which may be left out.
     let people = part(
         get(&format!(
             "/rest/api/3/user/assignable/search?issueKey={key}"
@@ -432,7 +461,7 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
         .collect();
     Ok(Detail {
         title: line(&fields["summary"]),
-        url: format!("{}/browse/{key}", service.base),
+        url: format!("{}/browse/{key}", service.site),
         state: line(&fields["status"]["name"]),
         priority: line(&fields["priority"]["name"]),
         assignee: line(&fields["assignee"]["displayName"]),
@@ -441,7 +470,7 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
         description: clean(&shown_text(
             &fields["description"],
             Some(&mut Pictures::of(
-                &service.base,
+                service,
                 &fields["attachment"],
                 found["renderedFields"]["description"]
                     .as_str()
@@ -457,7 +486,7 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
                 body: clean(&shown_text(
                     &comment["body"],
                     Some(&mut Pictures::of(
-                        &service.base,
+                        service,
                         &fields["attachment"],
                         comment["renderedBody"].as_str().unwrap_or_default(),
                     )),
@@ -466,10 +495,10 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
             .collect(),
         states,
         priorities: choices(&priorities, "id", "name"),
-        people: choices(&people, "accountId", "displayName"),
+        people: people_of(service, &people),
         problems,
         updated: line(&fields["updated"]),
-        me: myself["accountId"].as_str().map(|id| Choice {
+        me: account_id(&myself).map(|id| Choice {
             id: id.to_owned(),
             name: line(&myself["displayName"]),
         }),
@@ -562,16 +591,12 @@ pub fn edit(tracker: Tracker, key: &str, id: &str, edit: &Edit, env: Env) -> Res
     if tracker == Tracker::Linear {
         return edit_linear(&service, id, edit);
     }
-    let issue = format!(
-        "{}/rest/api/3/issue/{}",
-        service.base,
-        trackers::checked(key)?
-    );
+    let issue = service.url(&format!("/rest/api/3/issue/{}", trackers::checked(key)?));
     let (method, url, body) = match edit {
         Edit::Comment(said) => (
             "POST",
             format!("{issue}/comment"),
-            json!({ "body": document(said) }),
+            json!({ "body": service.body(said) }),
         ),
         Edit::Priority(priority) => (
             "PUT",
@@ -581,7 +606,7 @@ pub fn edit(tracker: Tracker, key: &str, id: &str, edit: &Edit, env: Env) -> Res
         Edit::Assignee(person) => (
             "PUT",
             format!("{issue}/assignee"),
-            json!({ "accountId": person }),
+            service.person(&json!(person)),
         ),
         Edit::Labels { add, remove } => {
             let added = add.iter().map(|label| json!({ "add": label }));
@@ -620,14 +645,14 @@ pub fn assignable(
         Assigned::Issue(key) => ("issueKey", key),
         Assigned::Project(key) => ("project", key),
     };
-    let url = format!(
-        "{}/rest/api/3/user/assignable/search?{by}={}&query={}",
-        service.base,
+    let url = service.url(&format!(
+        "/rest/api/3/user/assignable/search?{by}={}&{}={}",
         trackers::checked(key)?,
+        service.people_query(),
         super::jira_search::encoded(words.trim())
-    );
+    ));
     let found = ask(&service, "GET", &url, None)?;
-    let mut people = choices(&found, "accountId", "displayName");
+    let mut people = people_of(&service, &found);
     people.sort_by_key(|one| (Some(one.id.as_str()) != me, one.name.to_lowercase()));
     Ok(people)
 }
@@ -657,7 +682,19 @@ mod tests {
         ]);
         let shown = r#"<img src="/rest/api/3/attachment/content/4"/>"#;
         let document = json!({"type":"doc","content":[media("b.png"), media("")]});
-        let mut pictures = super::Pictures::of("https://j", &attached, shown);
+        let mut pictures = super::Pictures::of(
+            &configured(
+                Tracker::Jira,
+                &env(&[
+                    ("ORCXIDE_JIRA_URL", "https://j"),
+                    ("ORCXIDE_JIRA_EMAIL", "a@b.c"),
+                    ("ORCXIDE_JIRA_API_TOKEN", "t"),
+                ]),
+            )
+            .expect("service"),
+            &attached,
+            shown,
+        );
         assert_eq!(
             super::shown_text(&document, Some(&mut pictures)),
             "![b.png](https://j/rest/api/3/attachment/content/3)\n![c.png](https://j/rest/api/3/attachment/content/4)"
