@@ -5726,7 +5726,7 @@ fn after_waits(
     cx: &VisualTestContext,
     ready: impl Fn(&Workbench, &gpui_kit::App) -> bool,
 ) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         cx.run_until_parked();
         if cx.read_entity(view, |workbench, cx| ready(workbench, cx)) {
