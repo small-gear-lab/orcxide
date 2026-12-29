@@ -4,6 +4,8 @@
 //! `src/cli/browser/browser-format.ts` and the texts of `src/cli/browser/`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+pub mod advanced;
+
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};

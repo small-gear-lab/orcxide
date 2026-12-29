@@ -82,6 +82,7 @@ const GROUPS: &[&[Spec]] = &[
     context::SPECS,
     crate::cli::accounts::SPECS,
     browser::SPECS,
+    browser::advanced::SPECS,
     browser::profile::SPECS,
     crate::cli::agent::SPECS,
     crate::cli::agent::conversations::SPECS,
