@@ -237,6 +237,18 @@ impl Core {
             .unwrap_or_default();
     }
 
+    /// The conversation was set to something else.
+    pub fn set(&mut self, change: impl FnOnce(&mut Saved)) {
+        change(&mut self.saved);
+        self.save();
+        let saved = self.saved.clone();
+        self.change(true, |live| {
+            live.model = saved.model;
+            live.effort = saved.effort;
+            live.mode = saved.mode;
+        });
+    }
+
     /// Say which conversation this is.
     pub fn session(&mut self, id: &str) -> io::Result<()> {
         if !is_safe_id(id) {

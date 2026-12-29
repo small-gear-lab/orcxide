@@ -364,6 +364,8 @@ impl Workbench {
             };
             if structured && let Some(live) = crate::structured::Live::read(&status_file) {
                 live.add_to(&mut shown.messages);
+                // What was chosen holds before anything was answered with it.
+                shown.model = live.model.or(shown.model);
             }
             // The files that a host names are fetched, not looked for here.
             let pictures = if let Some((reach, ssh, _)) = &remote {

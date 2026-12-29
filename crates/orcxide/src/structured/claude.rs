@@ -41,14 +41,24 @@ pub const FLAGS: [&str; 10] = [
 /// Set for the run: it says when a turn runs and when it is at rest.
 pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1");
 
+/// The permission modes of Claude Code.
+const MODES: [&str; 5] = ["default", "acceptEdits", "plan", "auto", BYPASS];
+const BYPASS: &str = "bypassPermissions";
+
 /// What the control request was that waits for its answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Sent {
     Initialize,
     Interrupt,
+    Model(String),
+    Effort(String),
+    Mode(String),
+    Fast(bool),
 }
 
 #[derive(Default)]
+// What the protocol has told is kept by these, each on its own.
+#[allow(clippy::struct_excessive_bools)]
 pub struct Claude {
     sent: HashMap<String, Sent>,
     next: u64,
@@ -66,6 +76,9 @@ pub struct Claude {
     prompt: Option<String>,
     /// The conversation, which is told on the command line.
     session: String,
+    /// The mode that building goes on in once a plan is approved.
+    build_mode: String,
+    fast: bool,
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -74,10 +87,12 @@ fn text<'a>(value: &'a Value, name: &str) -> &'a str {
 
 impl Claude {
     pub fn new(session: String, full_access: bool, prompt: Option<String>) -> Self {
+        let build_mode = if full_access { BYPASS } else { "default" };
         Self {
             full_access,
             prompt,
             session,
+            build_mode: build_mode.to_owned(),
             ..Self::default()
         }
     }
@@ -101,6 +116,37 @@ impl Claude {
             "type": "control_response",
             "response": {"subtype": "error", "request_id": id, "error": error},
         }))
+    }
+
+    fn set_mode(&mut self, core: &mut Core, mode: &str) -> io::Result<()> {
+        let request = json!({"subtype": "set_permission_mode", "mode": mode});
+        self.control(core, Sent::Mode(mode.to_owned()), &request)
+    }
+
+    fn set_model(&mut self, core: &mut Core, model: &str) -> io::Result<()> {
+        let request = json!({"subtype": "set_model", "model": model});
+        self.control(core, Sent::Model(model.to_owned()), &request)
+    }
+
+    fn set_flags(&mut self, core: &mut Core, sent: Sent, settings: &Value) -> io::Result<()> {
+        let request = json!({"subtype": "apply_flag_settings", "settings": settings});
+        self.control(core, sent, &request)
+    }
+
+    fn set_effort(&mut self, core: &mut Core, effort: &str) -> io::Result<()> {
+        let sent = Sent::Effort(effort.to_owned());
+        self.set_flags(core, sent, &json!({"effortLevel": effort}))
+    }
+
+    /// The mode that Claude Code says it is in.
+    fn in_mode(&mut self, core: &mut Core, mode: &str) {
+        if !MODES.contains(&mode) || core.saved.mode.as_deref() == Some(mode) {
+            return;
+        }
+        if mode != "plan" {
+            mode.clone_into(&mut self.build_mode);
+        }
+        core.set(|saved| saved.mode = Some(mode.to_owned()));
     }
 
     /// A request of Claude Code that it waits for.
@@ -199,7 +245,9 @@ impl Claude {
 
     fn system(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
         match text(message, "subtype") {
+            "status" => self.in_mode(core, text(message, "permissionMode")),
             "init" => {
+                self.in_mode(core, text(message, "permissionMode"));
                 let id = text(message, "session_id");
                 if !id.is_empty() {
                     core.session(id)?;
@@ -273,8 +321,24 @@ impl Claude {
             let error = text(response, "error");
             return match sent {
                 Sent::Initialize => core.over(error),
-                Sent::Interrupt => core.error(error),
+                // Claude Code skips its permissions only when it was started to; else it is done here.
+                Sent::Mode(mode) if mode == BYPASS => {
+                    self.full_access = true;
+                    self.in_mode(core, BYPASS);
+                    Ok(())
+                }
+                _ => core.error(error),
             };
+        }
+        match sent {
+            Sent::Model(model) => core.set(|saved| saved.model = Some(model)),
+            Sent::Effort(effort) => core.set(|saved| saved.effort = Some(effort)),
+            Sent::Mode(mode) => {
+                self.full_access = mode == BYPASS;
+                self.in_mode(core, &mode);
+            }
+            Sent::Fast(fast) => self.fast = fast,
+            Sent::Initialize | Sent::Interrupt => {}
         }
         Ok(())
     }
@@ -371,6 +435,19 @@ impl Protocol for Claude {
     fn begin(&mut self, core: &mut Core) -> io::Result<()> {
         core.session(&self.session)?;
         self.control(core, Sent::Initialize, &json!({"subtype": "initialize"}))?;
+        // What a conversation that is gone on with was set to.
+        let saved = core.saved.clone();
+        if let Some(model) = &saved.model {
+            self.set_model(core, model)?;
+        }
+        if let Some(effort) = &saved.effort {
+            self.set_effort(core, effort)?;
+        }
+        if let Some(mode) = &saved.mode {
+            self.set_mode(core, mode)?;
+        } else if self.full_access {
+            core.set(|saved| saved.mode = Some(BYPASS.to_owned()));
+        }
         let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
         core.show(&format!("{words}\n"))?;
         match self.prompt.take() {
@@ -386,6 +463,31 @@ impl Protocol for Claude {
     fn send(&mut self, core: &mut Core, words: String, pictures: Vec<PathBuf>) -> io::Result<()> {
         // Claude Code itself keeps what comes during a turn, and folds it in where it can.
         Self::user_message(core, &words, &pictures)
+    }
+
+    fn command(&mut self, core: &mut Core, name: &str, rest: &str) -> io::Result<bool> {
+        match (name, rest) {
+            ("model", model) if !model.is_empty() => self.set_model(core, model)?,
+            ("effort", effort) if !effort.is_empty() => self.set_effort(core, effort)?,
+            ("fast", "") => {
+                let fast = !self.fast;
+                self.set_flags(core, Sent::Fast(fast), &json!({"fastMode": fast}))?;
+            }
+            ("permissions", mode) if MODES.contains(&mode) => self.set_mode(core, mode)?,
+            ("plan", prompt) => {
+                self.set_mode(core, "plan")?;
+                if !prompt.is_empty() {
+                    Self::user_message(core, prompt, &[])?;
+                }
+            }
+            ("default", "") => {
+                let mode = self.build_mode.clone();
+                self.set_mode(core, &mode)?;
+            }
+            // Its own commands and those of the project go to it.
+            _ => return Ok(false),
+        }
+        Ok(true)
     }
 
     fn stop(&mut self, core: &mut Core) -> io::Result<()> {
@@ -439,7 +541,16 @@ impl Protocol for Claude {
                 json!({"behavior": "deny", "message": message, "toolUseID": tool_use})
             }
         };
-        Self::reply(core, &id, &response)
+        Self::reply(core, &id, &response)?;
+        // An approved plan is built in the mode that planning was entered from.
+        if tool == "ExitPlanMode"
+            && response["behavior"] == "allow"
+            && core.saved.mode.as_deref() == Some("plan")
+        {
+            let mode = self.build_mode.clone();
+            self.set_mode(core, &mode)?;
+        }
+        Ok(())
     }
 
     fn heard(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {

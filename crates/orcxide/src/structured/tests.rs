@@ -56,6 +56,20 @@ while read -r line; do
     *'"subtype":"interrupt"'*)
       say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":""}'
       state idle ;;
+    *'"subtype":"set_permission_mode"'*|*'"subtype":"set_model"'*|*'"subtype":"apply_flag_settings"'*)
+      id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
+      case "$line" in
+        *'"model":"nope"'*|*'"mode":"bypassPermissions"'*)
+          say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"request_id\":\"$id\",\"error\":\"No such model\"}}" ;;
+        *) say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{}}}" ;;
+      esac ;;
+    *'make a plan'*)
+      state running
+      say '{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Mend"},"tool_use_id":"t3"}}'
+      read -r answer
+      printf '%s\n' "$answer" >> "$here/told"
+      result ok
+      state idle ;;
     *'fail'*)
       say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"It broke"}' ;;
   esac
@@ -273,6 +287,56 @@ fn a_conversation_that_is_gone_on_with_is_found_at_once() {
     assert_eq!(place.read("tab.session"), "s-7");
     until("agent", || {
         place.read("started-with").contains("--resume\ns-7")
+    });
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn what_is_chosen_is_kept_and_a_plan_is_built_in_the_mode_before_it() {
+    let place = Place::new("structured-options");
+    let status = place.status();
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    types
+        .write_all(b"/model nope\r/model opus\r/effort high\r/permissions acceptEdits\r")
+        .expect("typed");
+    until("choices", || {
+        place.live().mode.as_deref() == Some("acceptEdits")
+    });
+    assert_eq!(place.live().model.as_deref(), Some("opus"));
+    assert_eq!(place.live().effort.as_deref(), Some("high"));
+    types.write_all(b"/plan make a plan\r").expect("typed");
+    until("plan", || says(&status, "waiting"));
+    assert_eq!(place.live().mode.as_deref(), Some("plan"));
+    types.write_all(b"1").expect("typed");
+    until("build", || {
+        place.live().mode.as_deref() == Some("acceptEdits")
+    });
+    // Full access that Claude Code refuses is given here.
+    types
+        .write_all(b"/permissions bypassPermissions\rrm it\r")
+        .expect("typed");
+    until("retry", || place.live().retry.is_some());
+    assert!(!permission_file(&status).exists());
+    std::fs::write(place.0.join("go"), "go\n").expect("go");
+    until("end of the turn", || says(&status, "done"));
+    let session = place.read("tab.session");
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+    let record = place.read(&format!("structured/claude/{session}.json"));
+    assert!(record.contains(r#""model":"opus""#), "{record}");
+    assert!(record.contains(r#""mode":"bypassPermissions""#), "{record}");
+
+    // Going on with it sets it so again.
+    std::fs::remove_file(place.0.join("told")).expect("removed");
+    let start = Start {
+        resume: Some(session),
+        ..place.start()
+    };
+    let (talk, types, _) = place.talk(start, &[]);
+    until("choices", || {
+        let told = place.read("told");
+        told.contains(r#""model":"opus""#) && told.contains(r#""effortLevel":"high""#)
     });
     drop(types);
     talk.join().expect("joined").expect("talked");

@@ -32,6 +32,15 @@ const EFFORTS: [(&str, &str); 5] = [
     ("max", "Max"),
 ];
 
+/// The permission modes of a structured chat, by their names there and here.
+const MODES: [(&str, &str); 5] = [
+    ("default", "Ask for approval"),
+    ("acceptEdits", "Accept edits"),
+    ("plan", "Plan mode"),
+    ("auto", "Approve for me"),
+    ("bypassPermissions", "Full access"),
+];
+
 /// How long its question about a switch of the model is watched for.
 const CONFIRMATION: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(200);
@@ -102,10 +111,16 @@ impl Workbench {
 
     /// Switch the model of Claude Code, and agree when it asks about what it cached.
     pub(in crate::workbench) fn switch_model(&mut self, model: &str, cx: &Context<Self>) {
+        let structured = |chat: &Chat| crate::structured::marker(&chat.status_file).exists();
+        let asks = !self.chat.as_ref().is_some_and(structured);
         let Some((pane, kind)) = self.commanded(cx) else {
             return;
         };
         self.send_command(format!("/model {model}"), cx);
+        // The client of a structured chat switches without a question.
+        if !asks {
+            return;
+        }
         cx.spawn(async move |this, cx| {
             let mut waited = Duration::ZERO;
             while waited < CONFIRMATION {
@@ -196,6 +211,47 @@ impl Workbench {
         })
     }
 
+    /// The permission modes of a structured chat, the one in use on the button.
+    fn mode_menu(
+        current: Option<&str>,
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let named = MODES.iter().find(|(id, _)| current == Some(id));
+        let label = tr(named.map_or(MODES[0].1, |&(_, name)| name));
+        let workbench = cx.weak_entity();
+        button("option-permissions", label.into()).dropdown_menu(move |mut menu, _, _| {
+            for (id, name) in MODES {
+                let workbench = workbench.clone();
+                menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.send_command(format!("/permissions {id}"), cx);
+                    });
+                }));
+            }
+            menu
+        })
+    }
+
+    /// The levels of effort of Claude Code.
+    fn effort_menu(
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let workbench = cx.weak_entity();
+        button("option-effort", tr("Effort").into()).dropdown_menu(move |mut menu, _, _| {
+            for (level, name) in EFFORTS {
+                let workbench = workbench.clone();
+                menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.send_command(format!("/effort {level}"), cx);
+                    });
+                }));
+            }
+            menu
+        })
+    }
+
     /// The controls of the agent of the chat.
     pub(super) fn agent_options(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
         let idle = self.idle(chat, cx);
@@ -261,24 +317,21 @@ impl Workbench {
             }
             menu
         });
-        let workbench = cx.weak_entity();
-        let effort =
-            button("option-effort", tr("Effort").into()).dropdown_menu(move |mut menu, _, _| {
-                for (level, name) in EFFORTS {
-                    let workbench = workbench.clone();
-                    menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
-                        let _ = workbench.update(cx, |this, cx| {
-                            this.send_command(format!("/effort {level}"), cx);
-                        });
-                    }));
-                }
-                menu
-            });
+        let effort = Self::effort_menu(button, cx);
         // Opus alone has it among the models listed.
         let fast = current.contains("opus").then(|| {
             button("option-fast", tr("Fast mode").into())
                 .on_click(cx.listener(|this, _, _, cx| this.send_command("/fast".to_owned(), cx)))
         });
+        let row = row
+            .child(model)
+            .child(effort)
+            .when_some(fast, ParentElement::child);
+        if crate::structured::marker(&chat.status_file).exists() {
+            let live = crate::structured::Live::read(&chat.status_file);
+            let mode = live.and_then(|live| live.mode);
+            return Some(row.child(Self::mode_menu(mode.as_deref(), button, cx)));
+        }
         let mode = self
             .panes
             .get(&chat.pane)
@@ -290,12 +343,7 @@ impl Workbench {
                 b.tooltip(tr("Switch to the next permission mode (Shift+Tab)"))
             })
             .on_click(cx.listener(|this, _, _, cx| this.next_permission_mode(cx)));
-        Some(
-            row.child(model)
-                .child(effort)
-                .when_some(fast, ParentElement::child)
-                .child(permissions),
-        )
+        Some(row.child(permissions))
     }
 }
 

@@ -5638,3 +5638,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   resuming it, restoring it after a restart or waking a resting one starts the client again with `--resume`. A new
   conversation gets its id from orcxide (`--session-id`) and is kept only once something was said.
 - **Not on SSH hosts** (as Orca without its managed server) **and not for bots**, whose runs rest on their hooks.
+- **The menus under the composer speak to the client.** `/model`, `/effort`, `/fast` and `/permissions MODE` are
+  control requests (`set_model`, `apply_flag_settings`, `set_permission_mode`), not keys, so there is no question
+  about the cache to agree to and no screen to read the mode from: the mode is a menu, not Shift+Tab. `/plan` and
+  `/default` enter and leave plan mode, and an approved plan is built in the mode that planning was entered from, as
+  in Orca. Claude Code takes `bypassPermissions` only when it was started to skip them; when it refuses, the client
+  allows what is asked instead. What was chosen is kept with the conversation's record and set again on resume.

@@ -39,6 +39,11 @@ pub struct Live {
     pub retry: Option<String>,
     /// The turn was stopped here.
     pub interrupted: bool,
+    /// The model that was chosen, or that the agent said it uses; kept from turn to turn, as the two below are.
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    /// The permission mode, by the name the agent has for it.
+    pub mode: Option<String>,
 }
 
 impl Live {
