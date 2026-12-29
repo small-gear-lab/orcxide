@@ -247,6 +247,8 @@ const fn mark(checks: Checked) -> &'static str {
 pub(super) struct Pulls {
     of: HashMap<PathBuf, HashMap<String, Pull>>,
     asked: HashMap<PathBuf, Instant>,
+    /// The pull requests that terminals showed, while they are asked about.
+    pub(super) shown: super::pull_links::Watched,
 }
 
 impl Pulls {
@@ -628,7 +630,9 @@ impl Workbench {
             if let Some(checks) = pull.checks {
                 text = format!("{text} {}", mark(checks));
             }
-            badges.push(badge(format!("pull-{id}"), text, pull.url.clone()).into_any_element());
+            let mark = badge(format!("pull-{id}"), text, pull.url.clone());
+            let card = format!("pull-seen-{id}");
+            badges.push(self.with_seen_in(card, &worktree.path, &pull.url, mark, cx));
         }
         // A pull request that GitHub tells of says more than the one that was noted when the workspace was made.
         let told = |link: &&Link| {
@@ -636,7 +640,9 @@ impl Workbench {
         };
         for (at, link) in links.filter(|link| !told(link)).enumerate() {
             let selector = format!("link-{id}-{at}");
-            badges.push(badge(selector, link.key.clone(), link.url.clone()).into_any_element());
+            let mark = badge(selector, link.key.clone(), link.url.clone());
+            let card = format!("link-seen-{id}-{at}");
+            badges.push(self.with_seen_in(card, &worktree.path, &link.url, mark, cx));
         }
         if details.is_some_and(|d| d.from_cli) {
             badges.push(

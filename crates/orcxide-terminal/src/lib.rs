@@ -14,6 +14,7 @@ mod mouse;
 mod palette;
 mod pictures;
 mod placeholders;
+mod pr_links;
 mod predict;
 mod restore;
 mod running;
@@ -31,6 +32,7 @@ pub use kitty_keys::{Keyboard, Modifier, Stroke, encode_modifier, encode_stroke}
 pub use links::{ScreenLink, Target, mentions};
 pub use mouse::{MouseAction, MouseButton, MouseReport};
 pub use palette::{COLORS, Palette, Rgb, Scheme};
+pub use pr_links::PullLink;
 pub use predict::{Grid, Mode as EchoMode, Overlay, Predictor};
 pub use restore::Restoring;
 pub use running::{Running, running};

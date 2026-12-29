@@ -6188,5 +6188,8 @@
   "OpenCode Go credential update failed.": "OpenCode Go 凭据更新失败。",
   "GLM Coding Plan credential update failed.": "GLM Coding Plan 凭据更新失败",
   "Move Group to New Window": "将分组移至新窗口",
-  "Move Group to Window": "将分组移至窗口"
+  "Move Group to Window": "将分组移至窗口",
+  "Sessions & terminals": "会话与终端",
+  "Seen in {}": "出现在 {}",
+  "Tab unavailable": "标签页不可用"
 }

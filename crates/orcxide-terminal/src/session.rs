@@ -28,6 +28,7 @@ use crate::links::{ScreenLink, Target};
 use crate::mouse::{self, MouseAction, MouseButton, MouseReport};
 use crate::palette::Palette;
 use crate::pictures::Pictures;
+use crate::pr_links::{self, PullLink};
 use crate::restore::{self, Restoring};
 use crate::running::{self, Running};
 use crate::scrollback;
@@ -146,6 +147,8 @@ pub enum Event {
     Copy(String),
     /// The program rang the bell.
     Bell,
+    /// The output showed the address of a pull request for the first time.
+    PullLink(PullLink),
     /// The process ended, and all it wrote is on the screen.
     Exited,
     /// Whoever ran the process for us is gone; the process may live on.
@@ -197,6 +200,7 @@ struct Emulator {
     term: Term<Listener>,
     parser: Processor,
     pictures: Pictures<Listener>,
+    pull_links: pr_links::Detector,
     /// What is searched for, whose matches the snapshots mark.
     highlight: Option<Regex>,
 }
@@ -207,6 +211,7 @@ impl Emulator {
             term: Term::new(settings(), &size, listener.clone()),
             parser: Processor::new(),
             pictures: Pictures::new(size, listener, pictures),
+            pull_links: pr_links::Detector::default(),
             highlight: None,
         }
     }
@@ -232,6 +237,13 @@ fn changed(events: &async_channel::Sender<Event>) {
     }
 }
 
+fn told(events: &async_channel::Sender<Event>, links: Vec<PullLink>) {
+    for link in links {
+        // Fails only when nobody listens any more.
+        let _ = events.try_send(Event::PullLink(link));
+    }
+}
+
 /// Feed what the process writes to the emulator, until the PTY closes.
 // The lock is meant to be held while `tap` runs.
 #[allow(clippy::significant_drop_tightening)]
@@ -251,19 +263,22 @@ fn read_output(
             // Linux reports the closing of the other side as an error.
             Err(_) => break,
         };
-        let deadline = {
+        let (deadline, links) = {
             let mut guard = locked(emulator);
             let Emulator {
                 term,
                 parser,
                 pictures,
+                pull_links,
                 ..
             } = &mut *guard;
             pictures.advance(term, parser, &buffer[..read]);
             // Under the lock, so that whoever holds it sees a screen and output that agree.
             tap(&buffer[..read]);
-            parser.sync_timeout().sync_timeout()
+            let links = pull_links.read(&buffer[..read]);
+            (parser.sync_timeout().sync_timeout(), links)
         };
+        told(events, links);
         match deadline {
             // A program that holds back the screen and then says nothing must not freeze it.
             Some(deadline) if !waiting_for_sync => {
@@ -379,9 +394,15 @@ impl Feeder {
                 term,
                 parser,
                 pictures,
+                pull_links,
                 ..
             } = &mut *guard;
             pictures.advance(term, parser, bytes);
+            // Old output is read too, so that what it showed is not told again.
+            let links = pull_links.read(bytes);
+            if !self.replaying.load(Ordering::Relaxed) {
+                told(&self.events, links);
+            }
         }
         changed(&self.events);
     }

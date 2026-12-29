@@ -369,7 +369,8 @@ impl Registry {
     /// # Errors
     ///
     /// When the file cannot be written.
-    pub fn set_details(&mut self, path: &Path, details: Details) -> Result<(), Error> {
+    pub fn set_details(&mut self, path: &Path, mut details: Details) -> Result<(), Error> {
+        details.tidy();
         if let Some(parent) = &details.parent
             && self.below(parent, path)
         {

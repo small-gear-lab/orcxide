@@ -6188,5 +6188,8 @@
   "OpenCode Go credential update failed.": "OpenCode Go 자격 증명을 업데이트하지 못했습니다.",
   "GLM Coding Plan credential update failed.": "GLM Coding Plan 자격 증명 업데이트에 실패했습니다.",
   "Move Group to New Window": "그룹을 새 창으로 이동",
-  "Move Group to Window": "그룹을 창으로 이동"
+  "Move Group to Window": "그룹을 창으로 이동",
+  "Sessions & terminals": "세션 및 터미널",
+  "Seen in {}": "{}에서 확인됨",
+  "Tab unavailable": "탭을 사용할 수 없음"
 }

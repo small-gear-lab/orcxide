@@ -30,7 +30,7 @@ use crate::reader::Reader;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
-use orcxide_terminal::{Cell, Match, Rgb};
+use orcxide_terminal::{Cell, Match, PullLink, Rgb};
 use orcxide_terminal::{
     Event, Modifier, Modifiers as KeyModifiers, Palette, Position, Running, Scheme, Session,
     Size as CellSize, Snapshot, Stroke, Wipe, encode_modifier, encode_stroke,
@@ -93,6 +93,8 @@ pub enum PaneEvent {
     Exited,
     /// The program rang the bell.
     Bell,
+    /// The output showed the address of a pull request.
+    PullLink(PullLink),
     /// The program told its state through the terminal.
     Told(String),
     /// The program told where its conversation is, through the terminal.
@@ -307,6 +309,7 @@ impl TerminalView {
                 }
             }
             Event::Bell => cx.emit(PaneEvent::Bell),
+            Event::PullLink(link) => cx.emit(PaneEvent::PullLink(link)),
             Event::Exited => cx.emit(PaneEvent::Exited),
             Event::Lost => {
                 self.error = Some(tr("The connection to the daemon is lost").into());

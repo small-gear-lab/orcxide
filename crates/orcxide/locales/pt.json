@@ -6294,5 +6294,8 @@
   "OpenCode Go credential update failed.": "Falha ao atualizar a credencial do OpenCode Go.",
   "GLM Coding Plan credential update failed.": "Falha ao atualizar a credencial do GLM Coding Plan.",
   "Move Group to New Window": "Mover Grupo para Nova Janela",
-  "Move Group to Window": "Mover Grupo para Janela"
+  "Move Group to Window": "Mover Grupo para Janela",
+  "Sessions & terminals": "Sessões e terminais",
+  "Seen in {}": "Visto em {}",
+  "Tab unavailable": "Aba indisponível"
 }

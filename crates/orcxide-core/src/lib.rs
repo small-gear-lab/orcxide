@@ -190,7 +190,7 @@ pub use conflict::{
 pub use custom_commands::{
     CustomCommand, command_description, command_name, custom_commands, plugins_in,
 };
-pub use details::{Details, Link, LinkSource, Naming};
+pub use details::{Details, Link, LinkSource, Naming, Origin};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,
     changed_files_with, comparison_base, file_diff, file_patches, file_patches_with, file_versions,

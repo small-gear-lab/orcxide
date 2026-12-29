@@ -6187,5 +6187,8 @@
   "OpenCode Go credential update failed.": "OpenCode Go の認証情報を更新できませんでした。",
   "GLM Coding Plan credential update failed.": "GLM コーディングプランの認証情報の更新に失敗しました。",
   "Move Group to New Window": "グループを新規ウィンドウへ移動",
-  "Move Group to Window": "グループをウィンドウへ移動"
+  "Move Group to Window": "グループをウィンドウへ移動",
+  "Sessions & terminals": "セッションとターミナル",
+  "Seen in {}": "{} で検出",
+  "Tab unavailable": "タブを利用できません"
 }

@@ -54,7 +54,7 @@ struct Kept {
 /// What a workbench knows of its window among the others.
 #[derive(Default)]
 pub(super) struct Windows {
-    number: u32,
+    pub(super) number: u32,
     kept: Rc<RefCell<Kept>>,
     setup: Option<Setup>,
     /// The size and place of a window beside the main one, whose own are kept in a file.

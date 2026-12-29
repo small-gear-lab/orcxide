@@ -6478,5 +6478,8 @@
   "OpenCode Go credential update failed.": "Не удалось обновить учётные данные OpenCode Go.",
   "GLM Coding Plan credential update failed.": "Не удалось обновить учётные данные GLM Coding Plan.",
   "Move Group to New Window": "Переместить группу в новое окно",
-  "Move Group to Window": "Переместить группу в окно"
+  "Move Group to Window": "Переместить группу в окно",
+  "Sessions & terminals": "Сессии и терминалы",
+  "Seen in {}": "Найдено в {}",
+  "Tab unavailable": "Вкладка недоступна"
 }

@@ -6298,5 +6298,8 @@
   "OpenCode Go credential update failed.": "No se pudo actualizar la credencial de OpenCode Go.",
   "GLM Coding Plan credential update failed.": "Error al actualizar las credenciales de GLM Coding Plan.",
   "Move Group to New Window": "Mover grupo a una ventana nueva",
-  "Move Group to Window": "Mover grupo a ventana"
+  "Move Group to Window": "Mover grupo a ventana",
+  "Sessions & terminals": "Sesiones y terminales",
+  "Seen in {}": "Visto en {}",
+  "Tab unavailable": "Pestaña no disponible"
 }

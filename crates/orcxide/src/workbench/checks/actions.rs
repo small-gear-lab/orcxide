@@ -270,6 +270,12 @@ impl Workbench {
             return self.tell(tr("Choose a workspace of a repository first"), cx);
         }
         let mut details = self.details_of(&path);
+        // Unlinking a pull request keeps a terminal that shows it from linking it again.
+        if link.is_none() && self.checks.provider == Provider::GitHub {
+            let was = self.linked_pull();
+            let was = was.as_deref().and_then(Target::of);
+            details.unlinked_pull = was.map(|was| was.number);
+        }
         details.links.retain(|old| {
             old.source != LinkSource::Pull
                 || (Target::of(&old.url).is_none() && !old.url.contains("/-/merge_requests/"))

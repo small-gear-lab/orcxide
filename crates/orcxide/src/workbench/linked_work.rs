@@ -9,12 +9,14 @@
 //! "Linked work" in "Edit Details…": the issues, reviews and tasks of a workspace, found by what is typed or pasted,
 //! opened and unlinked.
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Link, LinkSource, parse_reference, reference_identity};
 
@@ -38,6 +40,8 @@ pub(super) struct Linked {
     asking: Option<Task<()>>,
     /// What was last looked for, so that the same words said again keep what is shown.
     sought: String,
+    /// The links whose terminals are listed.
+    open: HashSet<String>,
     _events: Subscription,
 }
 
@@ -179,6 +183,7 @@ impl Workbench {
             said: None,
             asking: None,
             sought: String::new(),
+            open: HashSet::new(),
             _events: events,
         }
     }
@@ -330,7 +335,7 @@ impl Workbench {
                             .text_color(muted)
                             .child(format!("{} · {count}", tr(name))),
                     )
-                    .children(rows.map(|(at, link)| Self::linked_row(at, link, cx)))
+                    .children(rows.map(|(at, link)| self.linked_row(at, link, cx)))
             })
         });
         Some(
@@ -356,8 +361,42 @@ impl Workbench {
         )
     }
 
-    fn linked_row(at: usize, link: &Link, cx: &Context<Self>) -> Div {
+    /// "Sessions & terminals": how many showed the link, and, once pressed, each of them.
+    fn linked_sessions(&self, at: usize, link: &Link, cx: &Context<Self>) -> Option<(Div, Div)> {
+        let form = self.form.as_ref()?;
+        let count = form.details.seen.get(&link.url).map_or(0, Vec::len);
+        if count == 0 {
+            return None;
+        }
+        let url = link.url.clone();
+        let toggle = Button::new(("reference-sessions", at))
+            .ghost()
+            .xsmall()
+            .icon(IconName::SquareTerminal)
+            .label(count.to_string())
+            .tooltip(tr("Sessions & terminals"))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(form) = &mut this.form
+                    && !form.linked.open.remove(&url)
+                {
+                    form.linked.open.insert(url.clone());
+                }
+                cx.notify();
+            }));
+        let toggle = div()
+            .debug_selector(move || format!("reference-sessions-{at}"))
+            .child(toggle);
+        let listed = form.linked.open.contains(&link.url);
+        let list = div().flex().flex_wrap().items_center().gap_1().pl_5();
+        let list = list.when(listed, |list| {
+            list.children(self.seen_in(&form.path, &link.url, false, cx))
+        });
+        Some((toggle, list))
+    }
+
+    fn linked_row(&self, at: usize, link: &Link, cx: &Context<Self>) -> Div {
         let label = label(link);
+        let (toggle, sessions) = self.linked_sessions(at, link, cx).unzip();
         let act = |what: &'static str, icon: IconName, said: String| {
             let button = Button::new((what, at))
                 .ghost()
@@ -388,7 +427,7 @@ impl Workbench {
                 cx.notify();
             }
         }));
-        div()
+        let row = div()
             .debug_selector(move || format!("reference-{at}"))
             .flex()
             .items_center()
@@ -407,8 +446,10 @@ impl Workbench {
                     .text_color(cx.theme().muted_foreground)
                     .child(link.url.clone()),
             )
+            .children(toggle)
             .children(open)
-            .child(place.child(unlink))
+            .child(place.child(unlink));
+        div().flex().flex_col().child(row).children(sessions)
     }
 }
 

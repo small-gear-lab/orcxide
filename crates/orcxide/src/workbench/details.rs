@@ -15,7 +15,7 @@ use crate::backend::Change;
 pub(super) use super::listing::name_of;
 
 pub(super) struct Form {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     pub(super) details: Details,
     /// The links as the form was opened, so that those made meanwhile stay.
     links: Vec<Link>,
@@ -100,16 +100,14 @@ impl Workbench {
             let value = input.read(cx).value().trim().to_owned();
             (!value.is_empty()).then_some(value)
         };
-        let now = self
-            .sidebar
-            .projects
-            .iter()
-            .find_map(|project| project.details.get(&form.path))
-            .map_or_default(|details| details.links.clone());
+        let now = self.details_of(&form.path);
         let details = Details {
             name: text(&form.name),
             comment: text(&form.comment),
-            links: merged(&form.links, &form.details.links, &now),
+            links: merged(&form.links, &form.details.links, &now.links),
+            // What terminals showed while the form was open stays.
+            seen: now.seen,
+            unlinked_pull: now.unlinked_pull,
             ..form.details
         };
         self.sidebar.emoji = EmojiField::default();

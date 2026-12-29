@@ -187,6 +187,7 @@ mod project_removal;
 mod project_secrets;
 mod project_settings;
 mod projects;
+mod pull_links;
 mod question;
 mod quick;
 mod quit;
@@ -1625,6 +1626,7 @@ impl Workbench {
             PaneEvent::Exited => self.pane_ended(id, window, cx),
             PaneEvent::Restart => self.restart_pane(id, window, cx),
             PaneEvent::Bell => self.rung(id, window, cx),
+            PaneEvent::PullLink(link) => self.pull_link_shown(id, link, window, cx),
             PaneEvent::AddToChat(selected) => {
                 if let Some(pane) = self.panes.get(&id) {
                     let title = pane.view.read(cx).title();

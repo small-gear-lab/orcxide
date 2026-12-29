@@ -5270,7 +5270,22 @@ command line while the form was open stays.
   "Reference type" to choose. Bitbucket, Azure DevOps and Gitea are linked by address only.
 - A link keeps no title: the row shows its address.
 - Words search the tasks of Linear and Jira that are assigned to you, not all of them.
-- **Not built:** the "Sessions & terminals" in which a link was seen.
+
+**Sessions & terminals** (ported from Orca's observation of pull request addresses): each terminal's output is read for
+`…/owner/repository/pull/N`, over the pieces it comes in and each address once per terminal. What was not linked yet is
+linked only when `gh` says it is of the branch and the commit that are checked out, or is the pull request of the
+branch; three are asked about at a time. The link keeps which terminals showed it (their tab, SSH host, agent and
+conversation). "Edit Details…" lists them as "Seen in …" under "Sessions & terminals", and a card has them over the
+badge of the link; pressing one shows that terminal, in whichever window it is. "Unlink PR" of the Checks panel keeps a
+terminal from linking that pull request again, until it is linked by hand.
+
+**Not as Orca:**
+- A terminal is known by its session of the daemon: after the daemon is restarted, as after a reboot, it says "Tab
+  unavailable", where Orca's tabs keep their identity.
+- Output that is replayed when a window attaches to a terminal is not read, so what was shown with no window open is not
+  linked.
+- A card has no hover card of its whole linked work, so the one over a badge holds only the address and the terminals.
+- The unlinked pull request is still shown by the card and the Checks panel as the one of the branch.
 
 ## Worktree shared paths (ported from Orca)
 

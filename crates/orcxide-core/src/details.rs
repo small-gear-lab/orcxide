@@ -1,5 +1,6 @@
 //! What the user says about a workspace, which git does not know.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -25,6 +26,41 @@ pub struct Link {
     pub url: String,
 }
 
+/// A terminal that showed the address of a linked review.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Origin {
+    /// Which terminal it was, as long as it lives.
+    pub terminal: String,
+    /// The SSH host it was on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// What its tab was called.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// The conversation of the agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<String>,
+}
+
+/// The most terminals that are kept for one link, and the longest text of one.
+const MOST_ORIGINS: usize = 128;
+const LONGEST: usize = 512;
+
+impl Origin {
+    fn same(&self, other: &Self) -> bool {
+        (&self.host, &self.terminal, &self.agent, &self.conversation)
+            == (
+                &other.host,
+                &other.terminal,
+                &other.agent,
+                &other.conversation,
+            )
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Details {
@@ -44,6 +80,50 @@ pub struct Details {
     pub naming: Naming,
     /// The workspace it is nested under, which may be of another repository.
     pub parent: Option<PathBuf>,
+    /// The terminals that showed each link, by its address.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub seen: BTreeMap<String, Vec<Origin>>,
+    /// The pull request that the user unlinked, which what a terminal shows does not link again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unlinked_pull: Option<u64>,
+}
+
+impl Details {
+    /// Keep the terminal that showed the link at `url`. The same one is kept once.
+    pub fn saw(&mut self, url: &str, mut origin: Origin) {
+        for text in [
+            &mut origin.label,
+            &mut origin.agent,
+            &mut origin.conversation,
+        ] {
+            *text = text
+                .take()
+                .map(|text| text.trim().to_owned())
+                .filter(|text| !text.is_empty() && text.len() <= LONGEST);
+        }
+        let origins = self.seen.entry(url.to_owned()).or_default();
+        match origins.iter().position(|have| have.same(&origin)) {
+            Some(at) => origins[at] = origin,
+            None if origins.len() < MOST_ORIGINS => origins.push(origin),
+            None => {}
+        }
+    }
+
+    /// Drop what belongs to links that are gone, and what a link that is there again lifts.
+    pub fn tidy(&mut self) {
+        let links = &self.links;
+        self.seen
+            .retain(|url, _| links.iter().any(|link| &link.url == url));
+        let linked = |number: u64| {
+            let ending = format!("/pull/{number}");
+            links
+                .iter()
+                .any(|link| link.source == LinkSource::Pull && link.url.ends_with(&ending))
+        };
+        if self.unlinked_pull.is_some_and(linked) {
+            self.unlinked_pull = None;
+        }
+    }
 }
 
 /// The list of links, or the one link or nothing that was kept before there could be several.
@@ -73,7 +153,40 @@ pub enum Naming {
 
 #[cfg(test)]
 mod tests {
-    use super::Details;
+    use super::{Details, Link, LinkSource, Origin};
+
+    #[test]
+    fn a_terminal_is_kept_once_and_goes_with_its_link() {
+        let url = "https://github.com/o/r/pull/4";
+        let origin = |terminal: &str, label: &str| Origin {
+            terminal: terminal.to_owned(),
+            label: Some(label.to_owned()),
+            ..Origin::default()
+        };
+        let mut details = Details {
+            links: vec![Link {
+                source: LinkSource::Pull,
+                key: "#4".to_owned(),
+                url: url.to_owned(),
+            }],
+            unlinked_pull: Some(4),
+            ..Details::default()
+        };
+        details.saw(url, origin("a", "one"));
+        details.saw(url, origin("a", "two"));
+        details.saw(url, origin("b", "  "));
+        details.tidy();
+        assert_eq!(details.seen[url][0], origin("a", "two"));
+        assert_eq!(details.seen[url][1].label, None);
+        assert_eq!(details.seen[url].len(), 2);
+        // Linking it again lifts what unlinking it said.
+        assert_eq!(details.unlinked_pull, None);
+        details.links.clear();
+        details.unlinked_pull = Some(4);
+        details.tidy();
+        assert!(details.seen.is_empty());
+        assert_eq!(details.unlinked_pull, Some(4));
+    }
 
     #[test]
     fn the_one_link_that_was_kept_before_is_read() {

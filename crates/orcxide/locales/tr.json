@@ -6215,5 +6215,8 @@
   "OpenCode Go credential update failed.": "OpenCode Go kimlik bilgisi güncellenemedi.",
   "GLM Coding Plan credential update failed.": "GLM Coding Plan kimlik bilgisi güncellenemedi.",
   "Move Group to New Window": "Grubu Yeni Pencereye Taşı",
-  "Move Group to Window": "Grubu Pencereye Taşı"
+  "Move Group to Window": "Grubu Pencereye Taşı",
+  "Sessions & terminals": "Oturumlar ve terminaller",
+  "Seen in {}": "{} içinde görüldü",
+  "Tab unavailable": "Sekme kullanılamıyor"
 }
