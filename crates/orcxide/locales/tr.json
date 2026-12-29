@@ -6406,5 +6406,8 @@
   "Comment by {} marked as outdated": "{} tarafından yazılan yorum güncel değil olarak işaretlendi",
   "Comment by {} marked as resolved": "{} tarafından yazılan yorum çözüldü olarak işaretlendi",
   "Comment by {} marked as spam": "{} tarafından yazılan yorum spam olarak işaretlendi",
-  "Hidden comment by {}": "{} tarafından yazılan gizli yorum"
+  "Hidden comment by {}": "{} tarafından yazılan gizli yorum",
+  "No bots yet": "Henüz bot yok",
+  "No bots match \"{}\"": "\"{}\" ile eşleşen bot yok",
+  "Search everything for \"{}\"": "Her yerde \"{}\" ara"
 }

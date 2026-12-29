@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::remotes::Remote;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState};
+use gpui_kit::component::input::{Backspace, IndentInline, Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Link, Session, files, follow_links, rank, symbols};
@@ -15,7 +15,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use super::browser::history;
-use super::jump::{Entry, Found, Part, find};
+use super::jump::{Entry, Found, Part, find, find_bots};
 use super::palette_actions::Do;
 use super::palette_filter::{Choices, Filter, Menu};
 use super::palette_tasks::pasted;
@@ -132,6 +132,10 @@ pub(super) enum Target {
         path: PathBuf,
     },
     Bot(String),
+    /// A group chat of bots.
+    Group(u64),
+    /// From the bots alone back to everything, searched for this.
+    SearchAll(String),
     Settings(Section),
     NewTab,
     NewPage,
@@ -173,6 +177,8 @@ pub(super) struct Palette {
     /// What can be chosen, with the words that are searched.
     targets: Vec<Target>,
     labels: Vec<String>,
+    /// Only bots and group chats are listed, after an `@` as in Orca.
+    bots: bool,
     /// The visited pages, for the search of the menu of the button for a new tab.
     visited: History,
     /// What the list to jump with searches, in place of the two above.
@@ -226,7 +232,10 @@ impl Workbench {
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
-            InputEvent::Change => this.filter(cx),
+            InputEvent::Change => {
+                this.narrow_to_bots(window, cx);
+                this.filter(cx);
+            }
             InputEvent::PressEnter { secondary, .. } => this.choose(*secondary, window, cx),
             _ => {}
         });
@@ -263,6 +272,7 @@ impl Workbench {
             input,
             targets,
             labels,
+            bots: false,
             visited: if kind == Kind::Create {
                 history::kept()
             } else {
@@ -417,7 +427,72 @@ impl Workbench {
         .detach();
     }
 
+    /// An `@` typed into the empty field narrows the palette to the bots and is not left in the field. The full-width
+    /// one is what an input method for Japanese or Chinese puts there.
+    fn narrow_to_bots(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = self.bots.shown().is_some();
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        let typed = palette.input.read(cx).value();
+        if shown && !palette.bots && palette.kind == Kind::Jump && matches!(&*typed, "@" | "＠") {
+            palette.bots = true;
+            let input = palette.input.clone();
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+    }
+
+    /// Backspace in the empty field leaves the bots; true when it did.
+    fn leave_bots(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(palette) = self.palette.as_mut().filter(|p| p.bots) else {
+            return false;
+        };
+        if !palette.input.read(cx).value().is_empty() {
+            return false;
+        }
+        palette.bots = false;
+        self.filter(cx);
+        true
+    }
+
+    /// What is listed while only the bots are.
+    fn filter_bots(&mut self, cx: &mut Context<Self>) {
+        let botless = self.bots.list.is_empty() && self.bots.groups.is_empty();
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        let query = palette.input.read(cx).value().trim().to_owned();
+        palette.shown = find_bots(&palette.entries, &query);
+        let action = |title, target| Found {
+            part: None,
+            title,
+            why: None,
+            target,
+        };
+        palette.note = if botless {
+            let browse = tr("Browse templates").to_owned();
+            palette.shown.push(action(browse, Target::Templates));
+            Some(tr("No bots yet").into())
+        } else {
+            let unmatched = palette.shown.is_empty() && !query.is_empty();
+            let note = unmatched.then(|| trf("No bots match \"{}\"", &[&query]).into());
+            if !query.is_empty() {
+                // With its `@`, so that it reads as it was typed.
+                let text = format!("@{query}");
+                let title = trf("Search everything for \"{}\"", &[&text]);
+                palette.shown.push(action(title, Target::SearchAll(text)));
+            }
+            note
+        };
+        palette.selected = 0;
+        cx.notify();
+    }
+
     pub(super) fn filter(&mut self, cx: &mut Context<Self>) {
+        if self.palette.as_ref().is_some_and(|p| p.bots) {
+            self.filter_bots(cx);
+            return;
+        }
         let recent = self.recent_in_palette(cx);
         let narrowed = self.narrowed();
         let pages = self.page_rows(cx);
@@ -682,6 +757,16 @@ impl Workbench {
         else {
             return;
         };
+        // The palette stays, and searches everything.
+        if let Target::SearchAll(text) = target {
+            if let Some(palette) = &mut self.palette {
+                palette.bots = false;
+                let input = palette.input.clone();
+                input.update(cx, |input, cx| input.set_value(text, window, cx));
+                self.filter(cx);
+            }
+            return;
+        }
         self.close_palette(window, cx);
         match target {
             Target::Workspace(path) => self.show_workspace(Some(path), window, cx),
@@ -844,6 +929,11 @@ impl Workbench {
                         .shadow_lg()
                         .text_sm()
                         // Tab would else take the keys to the next control of the window.
+                        .capture_action(cx.listener(|this, _: &Backspace, _, cx| {
+                            if this.leave_bots(cx) {
+                                cx.stop_propagation();
+                            }
+                        }))
                         .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
                             cx.stop_propagation();
                             this.open_filter_menu(window, cx);
@@ -879,8 +969,20 @@ impl Workbench {
                                 .flex()
                                 .items_center()
                                 .gap_2()
+                                .children(palette.bots.then(|| {
+                                    div()
+                                        .debug_selector(|| "palette-bots".to_owned())
+                                        .px_2()
+                                        .rounded_md()
+                                        .bg(cx.theme().secondary)
+                                        .child(tr("Bots"))
+                                }))
                                 .child(div().flex_1().min_w_0().child(Input::new(&palette.input)))
-                                .children(self.palette_filter_button(cx)),
+                                .children(
+                                    (!palette.bots)
+                                        .then(|| self.palette_filter_button(cx))
+                                        .flatten(),
+                                ),
                         )
                         .children(self.filter_chips(cx))
                         .children(menu)

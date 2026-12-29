@@ -6378,5 +6378,8 @@
   "Comment by {} marked as outdated": "{} のコメントは古い内容としてマークされました",
   "Comment by {} marked as resolved": "{} のコメントは解決済みとしてマークされました",
   "Comment by {} marked as spam": "{} のコメントはスパムとしてマークされました",
-  "Hidden comment by {}": "{} の非表示コメント"
+  "Hidden comment by {}": "{} の非表示コメント",
+  "No bots yet": "ボットはまだありません",
+  "No bots match \"{}\"": "「{}」に一致するボットはありません",
+  "Search everything for \"{}\"": "「{}」をすべての項目から検索"
 }

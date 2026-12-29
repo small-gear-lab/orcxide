@@ -6379,5 +6379,8 @@
   "Comment by {} marked as outdated": "{}의 댓글이 오래됨으로 표시됨",
   "Comment by {} marked as resolved": "{}의 댓글이 해결됨으로 표시됨",
   "Comment by {} marked as spam": "{}의 댓글이 스팸으로 표시됨",
-  "Hidden comment by {}": "{}의 숨겨진 댓글"
+  "Hidden comment by {}": "{}의 숨겨진 댓글",
+  "No bots yet": "아직 봇이 없습니다",
+  "No bots match \"{}\"": "\"{}\"와(과) 일치하는 봇이 없습니다",
+  "Search everything for \"{}\"": "전체에서 \"{}\" 검색"
 }

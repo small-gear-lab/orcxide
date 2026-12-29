@@ -6479,5 +6479,8 @@
   "Comment by {} marked as outdated": "Kommentar von {} als veraltet markiert",
   "Comment by {} marked as resolved": "Kommentar von {} als gelöst markiert",
   "Comment by {} marked as spam": "Kommentar von {} als Spam markiert",
-  "Hidden comment by {}": "Ausgeblendeter Kommentar von {}"
+  "Hidden comment by {}": "Ausgeblendeter Kommentar von {}",
+  "No bots yet": "Noch keine Bots",
+  "No bots match \"{}\"": "Keine Bots passen zu „{}“",
+  "Search everything for \"{}\"": "Überall nach „{}“ suchen"
 }

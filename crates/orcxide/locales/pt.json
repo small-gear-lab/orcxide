@@ -6485,5 +6485,8 @@
   "Comment by {} marked as outdated": "Comentário de {} marcado como desatualizado",
   "Comment by {} marked as resolved": "Comentário de {} marcado como resolvido",
   "Comment by {} marked as spam": "Comentário de {} marcado como spam",
-  "Hidden comment by {}": "Comentário oculto de {}"
+  "Hidden comment by {}": "Comentário oculto de {}",
+  "No bots yet": "Ainda não há bots",
+  "No bots match \"{}\"": "Nenhum bot corresponde a \"{}\"",
+  "Search everything for \"{}\"": "Buscar em tudo por \"{}\""
 }

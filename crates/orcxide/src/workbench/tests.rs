@@ -14791,6 +14791,33 @@ fn the_row_of_a_group_chat_has_its_card_and_is_renamed_muted_and_marked(cx: &mut
 }
 
 #[gpui_kit::test]
+fn an_at_narrows_the_palette_to_the_bots(cx: &mut TestAppContext) {
+    let (view, cx, _root) = two_bots("palette-bots", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_palette(super::palette::Kind::Jump, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let listed = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| workbench.palette_titles())
+    };
+    cx.simulate_input("@");
+    let mut bots = listed(cx);
+    bots.sort();
+    assert_eq!(bots, ["Rex", "Scout"]);
+    assert!(cx.debug_bounds("palette-bots").is_some());
+    cx.simulate_input("zzz");
+    assert_eq!(listed(cx), ["Search everything for \"@zzz\""]);
+    cx.simulate_keystrokes("backspace backspace backspace");
+    assert!(cx.debug_bounds("palette-bots").is_some());
+    cx.simulate_keystrokes("backspace");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("palette-bots").is_none());
+}
+
+#[gpui_kit::test]
 fn a_group_chat_is_picked_with_bots_and_muted_and_marked_with_them(cx: &mut TestAppContext) {
     let (view, cx, root) = two_bots("bot-group-batch", cx);
     let store = orcxide_core::Bots::new(root.join("bots"));

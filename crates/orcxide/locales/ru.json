@@ -6669,5 +6669,8 @@
   "Comment by {} marked as outdated": "Комментарий от {} помечен как устаревший",
   "Comment by {} marked as resolved": "Комментарий от {} помечен как решённый",
   "Comment by {} marked as spam": "Комментарий от {} помечен как спам",
-  "Hidden comment by {}": "Скрытый комментарий от {}"
+  "Hidden comment by {}": "Скрытый комментарий от {}",
+  "No bots yet": "Ботов пока нет",
+  "No bots match \"{}\"": "Нет ботов, подходящих под «{}»",
+  "Search everything for \"{}\"": "Искать «{}» везде"
 }

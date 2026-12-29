@@ -5534,3 +5534,10 @@ commands, and in a task folder no other repository's setup runs; a repository th
 left out too. This changes what a project with both ran before: `orca.yaml` took the place of the settings. The suspend
 and resume scripts, which Orca does not have, are not affected. **Not there:** the look at the `orca.yaml` that Orca
 shows under "Advanced".
+
+## Bots in the palette
+
+As in Orca, the palette lists group chats beside bots, and an `@` typed into its empty field (or the full-width one of
+an input method) narrows it to them: all of them before anything is typed, then those that fit, with a row that goes
+back to searching everything. Backspace in the empty field leaves. Not as Orca: the rows are those of the palette, not
+drawn as the rows of the sidebar.

@@ -6379,5 +6379,8 @@
   "Comment by {} marked as outdated": "{} 的留言已標記為過時",
   "Comment by {} marked as resolved": "{} 的留言已標記為已解決",
   "Comment by {} marked as spam": "{} 的留言已標記為垃圾內容",
-  "Hidden comment by {}": "{} 的隱藏留言"
+  "Hidden comment by {}": "{} 的隱藏留言",
+  "No bots yet": "還沒有 bots",
+  "No bots match \"{}\"": "沒有符合「{}」的 bots",
+  "Search everything for \"{}\"": "在全部內容中搜尋「{}」"
 }

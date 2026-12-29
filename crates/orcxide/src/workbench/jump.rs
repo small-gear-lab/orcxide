@@ -141,6 +141,23 @@ pub(super) fn find(entries: &[Entry], query: &str) -> Vec<Found> {
     found
 }
 
+/// The bots and group chats that fit `query`, all of them before anything is typed: what an `@` narrows the palette
+/// to.
+pub(super) fn find_bots(entries: &[Entry], query: &str) -> Vec<Found> {
+    let bots = entries.iter().filter(|e| e.part == Part::Bots);
+    if query.trim().is_empty() {
+        return bots
+            .map(|entry| Found {
+                part: Some(Part::Bots),
+                title: entry.title.clone(),
+                why: None,
+                target: entry.target.clone(),
+            })
+            .collect();
+    }
+    find(&bots.cloned().collect::<Vec<_>>(), query)
+}
+
 /// Before anything is typed, the tabs lead.
 const fn order(nothing: bool) -> [Part; 5] {
     let mut parts = Part::ALL;
@@ -315,6 +332,13 @@ impl Workbench {
                 target: Target::Bot(bot.folder.clone()),
                 recent: true,
             })
+            .chain(self.bots.groups.iter().map(|group| Entry {
+                part: Part::Bots,
+                title: group.name.clone(),
+                known: Vec::new(),
+                target: Target::Group(group.id),
+                recent: true,
+            }))
             .collect()
     }
 
@@ -428,6 +452,7 @@ impl Workbench {
             }
             Target::Settings(section) => self.open_settings_at(section, window, cx),
             Target::Bot(folder) => self.open_bot(&folder, window, cx),
+            Target::Group(id) => self.open_group(id, window, cx),
             Target::Host { remote, path } => self.open_on_host(&remote, &path, window, cx),
             _ => {}
         }

@@ -6379,5 +6379,8 @@
   "Comment by {} marked as outdated": "{} 的评论已被标记为过时",
   "Comment by {} marked as resolved": "{} 的评论已被标记为已解决",
   "Comment by {} marked as spam": "{} 的评论已被标记为垃圾内容",
-  "Hidden comment by {}": "{} 的已隐藏评论"
+  "Hidden comment by {}": "{} 的已隐藏评论",
+  "No bots yet": "还没有 bots",
+  "No bots match \"{}\"": "没有与“{}”匹配的 bots",
+  "Search everything for \"{}\"": "在全部内容中搜索“{}”"
 }
