@@ -9,7 +9,7 @@
 use orcxide_core::{DiffLine, patch_files};
 use serde_json::{Value, json};
 
-use super::gitlab::{encoded, get, repository, state_of};
+use super::gitlab::{encoded, get, range_start, repository, state_of};
 use super::{Place, line, web};
 use crate::github::branch::State;
 use crate::github::item::clean;
@@ -185,7 +185,10 @@ fn discussion(value: &Value) -> Option<Discussion> {
         resolvable: !resolvable.is_empty(),
         resolved: !resolvable.is_empty() && resolvable.iter().all(|n| n["resolved"] == true),
         place: (!path.is_empty()).then(|| match at {
-            Some(at) => format!("{path}:{at}"),
+            Some(at) => range_start(position).map_or_else(
+                || format!("{path}:{at}"),
+                |start| format!("{path}:{start}-{at}"),
+            ),
             None => path,
         }),
         notes: raw

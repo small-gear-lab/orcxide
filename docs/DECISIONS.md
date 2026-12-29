@@ -646,7 +646,8 @@ and the other forges are still only listed.
 
 Titles and texts are written by whoever can write on GitHub. Control characters and the marks that turn the direction
 of text are taken out. Markdown is drawn, and only addresses of the web are opened. Pictures are as in "Pictures and
-avatars of what others wrote". Every page of the comments on lines is read.
+avatars of what others wrote". Every page of the comments on lines is read. A comment on a range of lines is shown with both of its ends, as
+`path:10-12`.
 
 Writing: comments, replies to a thread on a line, closing and reopening (an issue as completed or not planned),
 ready and draft, approving, requesting changes, merging, and new issues and pull requests. As in Orca, merging and

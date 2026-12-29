@@ -23,7 +23,7 @@ use crate::i18n::tr;
 const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!, $cursor: String) { \
      repository(owner: $owner, name: $repo) { pullRequest(number: $pr) { \
      reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { \
-     id isResolved isOutdated path line originalLine \
+     id isResolved isOutdated path line originalLine startLine originalStartLine \
      comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { \
      databaseId author { login } body } } } } } } }";
 
@@ -68,6 +68,8 @@ pub struct Thread {
     pub outdated: bool,
     pub path: String,
     pub line: u64,
+    /// The first line of a comment on several; 0 for one line.
+    pub start: u64,
     /// The comment an answer goes to.
     pub root: u64,
     /// Who said what, the oldest first.
@@ -178,15 +180,21 @@ pub(super) fn check(value: &Value, target: &Target) -> Check {
 
 fn thread(value: &Value) -> Option<Thread> {
     let comments: Vec<&Value> = list(&value["comments"]["nodes"]).collect();
+    // A line that a later commit moved away is named as it was made, start and end alike.
+    let (at, start) = value["line"].as_u64().map_or_else(
+        || {
+            let original = value["originalLine"].as_u64().unwrap_or_default();
+            (original, value["originalStartLine"].as_u64())
+        },
+        |at| (at, value["startLine"].as_u64()),
+    );
     Some(Thread {
         id: value["id"].as_str()?.to_owned(),
         resolved: value["isResolved"] == true,
         outdated: value["isOutdated"] == true,
         path: line(&value["path"]),
-        line: value["line"]
-            .as_u64()
-            .or_else(|| value["originalLine"].as_u64())
-            .unwrap_or_default(),
+        line: at,
+        start: start.filter(|start| *start != at).unwrap_or_default(),
         root: comments.first()?["databaseId"].as_u64()?,
         comments: comments
             .iter()
@@ -511,7 +519,7 @@ mod tests {
         let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
         let (found, cut) = every_thread(&target, |_, _| Ok(answer.clone())).expect("the threads");
         assert!(!cut && found[0].resolved);
-        assert_eq!((found[0].line, found[0].root), (4, 5));
+        assert_eq!((found[0].line, found[0].start, found[0].root), (4, 0, 5));
         assert_eq!(found[0].comments, [("a".to_owned(), "x".to_owned())]);
     }
 

@@ -820,7 +820,8 @@ impl Workbench {
                 .first()
                 .map_or_default(|(author, _)| author.clone()),
             (path, 0) => path.to_owned(),
-            (path, line) => format!("{path}:{line}"),
+            (path, line) if thread.start == 0 => format!("{path}:{line}"),
+            (path, line) => format!("{path}:{}-{line}", thread.start),
         };
         for (there, said) in [(thread.resolved, "Resolved"), (thread.outdated, "Outdated")] {
             if there {

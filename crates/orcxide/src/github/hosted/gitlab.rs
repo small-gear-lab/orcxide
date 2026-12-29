@@ -1,4 +1,8 @@
 //! GitLab, asked with `glab`.
+//!
+//! The first line of a comment on several is read as Orca (<https://github.com/stablyai/orca>, commit f1b33602821c)
+//! reads it: src/main/gitlab/merge-requests/mr-discussion-notes.ts.
+//! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use serde_json::Value;
 
@@ -104,11 +108,25 @@ pub(super) fn conversations(
             outdated: false,
             path: line(&position["new_path"]),
             line: at.unwrap_or_default(),
+            start: range_start(position).unwrap_or_default(),
             root: 0,
             comments: notes.iter().map(|n| (author(n), body(n))).collect(),
         });
     }
     Ok((threads, comments))
+}
+
+/// The first line of a comment on several lines of the new side, as Orca's `newSideRangeStart`.
+pub(super) fn range_start(position: &Value) -> Option<u64> {
+    let line = position["new_line"].as_u64()?;
+    let range = &position["line_range"];
+    // An older GitLab moves `new_line` to a new head but leaves `line_range` on the old lines.
+    if range["end"]["new_line"].as_u64() != Some(line) || range["start"]["type"] == "old" {
+        return None;
+    }
+    range["start"]["new_line"]
+        .as_u64()
+        .filter(|start| *start < line)
 }
 
 pub(super) fn reviews(place: &Place, branch: Option<&str>) -> Result<Vec<Found>, String> {
@@ -271,4 +289,22 @@ pub(super) fn create(place: &Place, new: NewReview) -> Result<String, Failure> {
         unconfirmed: true,
         message: String::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn a_comment_on_several_lines_names_the_first_of_them() {
+        let range = |line: u64, start: u64, kind: &str| {
+            super::range_start(&json!({"new_line": line, "line_range": {
+                "start": {"new_line": start, "type": kind}, "end": {"new_line": 9}}}))
+        };
+        assert_eq!(range(9, 4, "new"), Some(4));
+        assert_eq!(range(9, 9, "new"), None);
+        assert_eq!(range(9, 4, "old"), None);
+        // `line_range` that stayed on the lines of an older head says nothing.
+        assert_eq!(range(12, 4, "new"), None);
+    }
 }
