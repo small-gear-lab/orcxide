@@ -161,6 +161,8 @@ enum Sent {
 pub struct Codex {
     /// The conversation to go on with.
     resume: Option<String>,
+    /// The turn that the chat is forked after, instead of going on with the thread.
+    pub fork: Option<String>,
     /// The mode that the flags ask for.
     flags: Option<&'static str>,
     sent: HashMap<u64, Sent>,
@@ -212,6 +214,7 @@ impl Codex {
     ) -> Self {
         Self {
             resume,
+            fork: None,
             flags,
             prompt,
             ..Self::default()
@@ -375,14 +378,22 @@ impl Codex {
         if let Some(model) = &core.saved.model {
             params["model"] = model.as_str().into();
         }
-        let method = if let Some(id) = &self.resume {
+        if let Some(id) = &self.resume {
             params["threadId"] = id.as_str().into();
             params["excludeTurns"] = true.into();
-            "thread/resume"
-        } else {
-            params["threadSource"] = "user".into();
-            "thread/start"
+        }
+        let method = match (&self.resume, &self.fork) {
+            (Some(_), Some(turn)) => {
+                params["lastTurnId"] = turn.as_str().into();
+                "thread/fork"
+            }
+            (Some(_), None) => "thread/resume",
+            (None, _) => "thread/start",
         };
+        // A new thread and a copy are threads of the user.
+        if method != "thread/resume" {
+            params["threadSource"] = "user".into();
+        }
         self.request(core, Sent::Thread, method, &params)
     }
 
@@ -888,6 +899,7 @@ impl Protocol for Codex {
             ("clear" | "new", "") if self.turn.is_none() && !self.starting => {
                 self.thread = None;
                 self.resume = None;
+                self.fork = None;
                 core.change(true, |live| {
                     live.clear_turn();
                     live.context = None;

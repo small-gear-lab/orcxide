@@ -5,8 +5,9 @@
 //! Going back to a message of a chat, and forking from a response: each starts the agent on a new conversation that
 //! holds what came before. The conversation it is made from is left as it is.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Disableable as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::*;
 use orcxide_core::checkpoints::Preview;
 use orcxide_core::{
@@ -14,6 +15,7 @@ use orcxide_core::{
 };
 
 use super::Chat;
+use crate::groups::Side;
 use crate::i18n::{tr, trf};
 use crate::status::session_file;
 use crate::workbench::{Id, Workbench};
@@ -69,6 +71,21 @@ impl Workbench {
         chat.kind() == "claude" && message.record.is_some() && message.said()
     }
 
+    /// Whether a new chat can be forked from the response at `index`.
+    fn forks(chat: &Chat, index: usize) -> bool {
+        let Some(message) = chat.messages.get(index) else {
+            return false;
+        };
+        if chat.kind() == "codex" {
+            // Its own app server forks a thread, which only a structured chat talks to.
+            return chat.host.is_none()
+                && message.said()
+                && turn_of(&chat.messages, index).is_some()
+                && crate::structured::marker(&chat.status_file).exists();
+        }
+        Self::branches(chat, message)
+    }
+
     /// Whether the chat can go back to before the message at `index`.
     pub(super) fn rewinds(chat: &Chat, index: usize, message: &Message) -> bool {
         if chat.kind() == "codex" {
@@ -110,8 +127,7 @@ impl Workbench {
                 Some(why) => rewind.disabled(true).tooltip(tr(why)),
                 None => rewind,
             }
-        } else if Self::branches(chat, message)
-            && ends_answer(&chat.messages, index, Self::works(chat))
+        } else if Self::forks(chat, index) && ends_answer(&chat.messages, index, Self::works(chat))
         {
             button("fork", "Fork from this response")
                 .tooltip(tr(
@@ -253,7 +269,7 @@ impl Workbench {
         .detach();
     }
 
-    /// Take `/fork`, `/btw` and `/side` of a structured chat of Claude Code, which its stream of JSON does not: a
+    /// Take `/fork`, `/btw` and `/side` of a structured chat, which neither agent takes over its own protocol: a
     /// new chat with the conversation up to its last finished response, that is asked what follows the command.
     /// The chat that they are said in goes on as it was. False when the words are no such command.
     pub(in crate::workbench) fn fork_command(
@@ -262,9 +278,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let structured = |chat: &&Chat| {
-            chat.kind() == "claude" && crate::structured::marker(&chat.status_file).exists()
-        };
+        let structured = |chat: &&Chat| crate::structured::marker(&chat.status_file).exists();
         let Some(chat) = self.chat.as_ref().filter(structured) else {
             return false;
         };
@@ -277,7 +291,7 @@ impl Workbench {
         };
         let busy = Self::works(chat);
         let last = (0..chat.messages.len()).rev().find(|&at| {
-            Self::branches(chat, &chat.messages[at])
+            Self::forks(chat, at)
                 && !chat.messages[at].from_user
                 && ends_answer(&chat.messages, at, busy)
         });
@@ -299,6 +313,78 @@ impl Workbench {
         }
     }
 
+    /// Fork the thread of a structured chat of Codex up to the end of the turn of the response at `index`, in a new
+    /// tab, or beside the chat when it is asked `prompt` there.
+    fn fork_codex(
+        &mut self,
+        index: usize,
+        prompt: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(chat) = &self.chat else {
+            return false;
+        };
+        let (agent, pane): (String, Id) = (chat.agent.clone(), chat.pane);
+        let turn = turn_of(&chat.messages, index).map(str::to_owned);
+        let thread = std::fs::read_to_string(session_file(&chat.status_file));
+        let launch = self
+            .launches()
+            .into_iter()
+            .find(|l| l.key.as_deref() == Some(&agent));
+        let (Some(turn), Ok(thread), Some(mut launch)) = (turn, thread, launch) else {
+            self.sidebar
+                .report(trf("The conversation could not be copied: {}", &[&agent]));
+            cx.notify();
+            return false;
+        };
+        let beside = prompt.is_some();
+        launch.prompt = prompt;
+        if !crate::structured::fork_in(&mut launch, &self.hook_program, thread.trim(), &turn) {
+            return false;
+        }
+        let directory = self.directory_of_pane(pane, cx);
+        self.leave_chat(window, cx);
+        if let Some(directory) = directory.filter(|d| d.is_dir()) {
+            self.show_holder(&directory, window, cx);
+            launch.directory = Some(directory);
+        }
+        self.start_launch(launch, true, window, cx);
+        if beside {
+            self.put_beside(pane, window, cx);
+        }
+        self.toggle_chat(window, cx);
+        true
+    }
+
+    /// Move the pane that was just opened to the right of `pane`.
+    fn put_beside(&mut self, pane: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(opened) = self.active_pane() {
+            self.move_pane(opened, pane, Side::Right, window, cx);
+        }
+    }
+
+    /// The mark over the field while what is written asks a side chat.
+    pub(super) fn side_mark(chat: &Chat, cx: &App) -> Option<Div> {
+        let draft = chat.composer.input.read(cx).value();
+        let asks = ["/btw ", "/side "].iter().any(|command| {
+            let start = draft.get(..command.len());
+            start.is_some_and(|start| start.eq_ignore_ascii_case(command))
+        });
+        (asks && crate::structured::marker(&chat.status_file).exists()).then(|| {
+            div()
+                .debug_selector(|| "side-chat-mark".to_owned())
+                .flex()
+                .items_center()
+                .gap_1()
+                .px_2()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(Icon::new(IconName::MessageSquare).size_3())
+                .child(tr("Side chat"))
+        })
+    }
+
     /// Start the agent of the chat on its conversation up to the message at `index`, in a new tab. A rewind ends the
     /// agent it was, and puts the words it went back to into the field.
     fn branch(
@@ -309,9 +395,14 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        // A question beside the chat opens beside it.
+        let beside = until == Until::TurnEnd && prompt.is_some();
         let Some(chat) = &self.chat else {
             return false;
         };
+        if chat.kind() == "codex" {
+            return self.fork_codex(index, prompt, window, cx);
+        }
         let Some((message, (file, _))) = chat.messages.get(index).zip(chat.read.as_ref()) else {
             return false;
         };
@@ -352,12 +443,22 @@ impl Workbench {
         if until == Until::Before {
             self.close_pane(pane, window, cx);
         }
+        if beside {
+            self.put_beside(pane, window, cx);
+        }
         self.toggle_chat(window, cx);
         if until == Until::Before {
             self.fill_composer(words, window, cx);
         }
         true
     }
+}
+
+/// The turn of Codex that holds the message at `index`: that of the last message before it that names one.
+fn turn_of(messages: &[Message], index: usize) -> Option<&str> {
+    let until = messages.get(..=index)?;
+    let asked = until.iter().rev().find(|m| m.from_user && m.said())?;
+    asked.record.as_deref()
 }
 
 #[cfg(test)]

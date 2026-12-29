@@ -110,6 +110,19 @@ pub fn resume_in(launch: &mut Launch, orcxide: &str, agent: &str, session: &str)
     true
 }
 
+/// Have `launch` of Codex start a structured chat on a fork of the thread `thread`, up to the end of its turn `turn`.
+/// False when it can not be one.
+pub fn fork_in(launch: &mut Launch, orcxide: &str, thread: &str, turn: &str) -> bool {
+    if launch.id != Some("codex") || launch.host.is_some() || is_chat(launch) {
+        return false;
+    }
+    drive(launch, orcxide);
+    let options = ["--resume", thread, "--fork", turn].map(str::to_owned);
+    launch.arguments.splice(2..2, options);
+    launch.head += 4;
+    true
+}
+
 /// Have the conversation `session`, a copy of the one of the tab that reports in `from`, go on as a structured chat
 /// that is set as that one is. Nothing when the tab holds no such chat.
 pub fn carry_over(agent: &str, from: &Path, session: &str) -> io::Result<()> {
@@ -138,6 +151,7 @@ fn asked(words: &[String]) -> Option<(Start, Vec<String>)> {
     while let Some(option) = options.next() {
         match option.as_str() {
             "--resume" => start.resume = Some(options.next()?.clone()),
+            "--fork" => start.fork = Some(options.next()?.clone()),
             "--prompt" => start.prompt = Some(options.next()?.clone()),
             _ => return None,
         }
@@ -166,7 +180,8 @@ fn drive_agent(
     if start.agent == "codex" {
         agent.args(codex::arguments(arguments));
         let flags = codex::mode_of(arguments);
-        let protocol = codex::Codex::new(start.resume.clone(), flags, start.prompt.take());
+        let mut protocol = codex::Codex::new(start.resume.clone(), flags, start.prompt.take());
+        protocol.fork = start.fork.take();
         return talk(start, agent, protocol, typed, screen);
     }
     agent.args(arguments);

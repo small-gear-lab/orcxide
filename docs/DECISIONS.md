@@ -5670,9 +5670,11 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   `model/list`; model, effort, permissions and plan mode are told with the next turn. It runs beside the shared
   server of the machine, so the setting that keeps a `codex` of its own from that server is not needed here.
 - **Forks keep the form.** "Fork from this response" and a rewind of a structured chat give a structured chat, set as
-  the one it comes from. `/fork`, `/btw` and `/side` are taken by the composer, as the stream of JSON has no such
-  commands: a copy of the conversation up to its last finished response opens in a new tab, asked the question, while
-  the first one goes on. Only for Claude Code; a chat of Codex has no forks here yet.
+  the one it comes from. `/fork`, `/btw` and `/side` are taken by the composer, as neither protocol has such commands:
+  a copy of the conversation up to its last finished response is made, asked the question, while the first one goes on.
+  Claude Code's copy is made from its transcript, Codex's by `thread/fork` of its app server, up to the end of the turn.
+  A `/btw` or `/side` draft is marked "Side chat" over the field (Orca draws a pill in the text), and its copy opens
+  beside the chat; a `/fork` opens a tab.
 - **`/mcp` opens the tray of the MCP servers**, as Orca's: each server under where the agent found it, how it is, a
   sign-in where the agent takes one, "Reconnect" for a failed one and the switch. The client orders the agent
   (`mcp_status`, `mcp_authenticate`, `mcp_reconnect`, `mcp_toggle`; for Codex `config/read` with

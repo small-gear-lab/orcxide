@@ -538,6 +538,9 @@ while read -r line; do
     *'"method":"initialize"'*) result '{}' ;;
     *'"method":"model/list"'*)
       result '{"data":[{"model":"m-1","displayName":"One","supportedReasoningEfforts":[{"reasoningEffort":"low"}]},{"model":"m-2","hidden":true}]}' ;;
+    *'"method":"thread/fork"'*)
+      printf '%s\n' "$line" >> "$here/told"
+      result '{"thread":{"id":"th-fork"},"model":"m-1"}' ;;
     *'"method":"thread/start"'*|*'"method":"thread/resume"'*)
       result '{"thread":{"id":"th-1"},"model":"m-1"}' ;;
     *'"method":"turn/start"'*)
@@ -590,6 +593,29 @@ fn codex_lists_and_switches_servers(place: &Place, types: &mut io::PipeWriter) {
             .read("told")
             .contains(r#""keyPath":"mcp_servers.files.enabled""#)
     );
+}
+
+#[test]
+fn codex_forks_a_thread_after_a_turn() {
+    let place = Place::new("structured-codex-fork");
+    crate::stand_in::write(place.0.join("claude"), CODEX);
+    let start = Start {
+        agent: "codex".to_owned(),
+        resume: Some("th-1".to_owned()),
+        fork: Some("turn-1".to_owned()),
+        ..place.start()
+    };
+    let (talk, types, _) = place.talk(start, &[]);
+    until("fork", || place.read("told").contains("thread/fork"));
+    let told_it = place.read("told");
+    assert!(told_it.contains(r#""lastTurnId":"turn-1""#), "{told_it}");
+    assert!(told_it.contains(r#""threadId":"th-1""#), "{told_it}");
+    until("kept", || {
+        std::fs::read_to_string(crate::status::session_file(&place.status()))
+            .is_ok_and(|id| id.trim() == "th-fork")
+    });
+    drop(types);
+    talk.join().expect("joined").expect("talked");
 }
 
 #[test]

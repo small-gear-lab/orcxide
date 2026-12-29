@@ -43,6 +43,8 @@ pub struct Start {
     pub agent: String,
     /// The conversation to go on with.
     pub resume: Option<String>,
+    /// Of Codex: the turn that a fork of the conversation goes up to.
+    pub fork: Option<String>,
     pub prompt: Option<String>,
     pub directory: PathBuf,
     /// Where it is kept which conversations are structured chats.

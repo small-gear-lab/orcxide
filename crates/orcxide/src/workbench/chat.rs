@@ -638,6 +638,7 @@ impl Workbench {
                             .then(|| Self::older_row(chat.earlier.is_some(), cx)),
                     )
                     .child(self.under_the_menu(chat, cx))
+                    .children(Self::side_mark(chat, cx))
                     .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
                     .children(self.chat_place(chat, cx)),
             )
