@@ -3385,6 +3385,8 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
 
 ## Chat settings (#565)
 
+- As in Orca, a waiting message of the chat is moved by dragging its grip, or with the Up and Down keys once the grip
+  is clicked. A drag of one that was sent meanwhile does nothing.
 - The page "Chat" holds the send key, whether follow-ups are queued, resuming after a usage limit, the permission of new
   chats, font, size and width, deleting chats with a workspace, and the prompt cache timer, with Orca's defaults.
 - The permission is the one of the agents (`agents.permissions`): a chat is an agent in a terminal and has none of its

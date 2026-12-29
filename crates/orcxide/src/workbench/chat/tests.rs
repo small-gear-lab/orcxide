@@ -469,6 +469,45 @@ fn the_send_key_and_the_queueing_of_follow_ups_are_those_that_are_chosen(cx: &mu
 }
 
 #[gpui_kit::test]
+fn a_waiting_message_is_moved_by_its_grip(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-reorder", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    for text in ["one", "two", "three"] {
+        cx.simulate_input(text);
+        press(cx, "enter");
+    }
+    cx.refresh().expect("drawn");
+    let order = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let chat = workbench.chat.as_ref().expect("a chat");
+            workbench.sidebar.queued[&chat.pane].messages.join(" ")
+        })
+    };
+    assert_eq!(order(cx), "one two three");
+
+    // Taken hold of, it goes where the arrows say, and on from there.
+    click_selector("queued-grip-2", cx);
+    press(cx, "up");
+    assert_eq!(order(cx), "one three two");
+    cx.refresh().expect("drawn");
+    press(cx, "up");
+    assert_eq!(order(cx), "three one two");
+    cx.refresh().expect("drawn");
+    press(cx, "up down");
+    assert_eq!(order(cx), "one three two");
+
+    // Dragged onto another, it takes that place.
+    cx.refresh().expect("drawn");
+    let from = cx.debug_bounds("queued-grip-0").expect("shown").center();
+    let to = cx.debug_bounds("queued-2").expect("shown").center();
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(order(cx), "three two one");
+}
+
+#[gpui_kit::test]
 fn the_chat_is_as_wide_as_the_settings_say(cx: &mut TestAppContext) {
     let (_place, view, cx) = chat("chat-width", TOOLS, "cat", cx);
     cx.simulate_resize(size(px(2000.), px(900.)));

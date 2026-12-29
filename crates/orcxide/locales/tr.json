@@ -5905,5 +5905,6 @@
   "Declared in orca.yaml": "orca.yaml içinde tanımlı",
   "{} required secret(s) unbound": "{} gerekli gizli bilgi bağlanmamış",
   "{} required secret(s) failed to resolve": "{} gerekli gizli bilgi çözümlenemedi",
-  "{} required secret(s) need attention": "{} gerekli gizli bilgi dikkat gerektiriyor"
+  "{} required secret(s) need attention": "{} gerekli gizli bilgi dikkat gerektiriyor",
+  "Drag to reorder, or use the Up and Down arrow keys.": "Sırayı değiştirmek için sürükleyin veya Up ve Down ok tuşlarını kullanın."
 }

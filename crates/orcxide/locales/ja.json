@@ -5878,5 +5878,6 @@
   "Declared in orca.yaml": "orca.yaml で宣言済み",
   "{} required secret(s) unbound": "必須のシークレット {} 個が未設定です",
   "{} required secret(s) failed to resolve": "必須のシークレット {} 個を解決できませんでした",
-  "{} required secret(s) need attention": "必須のシークレット {} 個に確認が必要です"
+  "{} required secret(s) need attention": "必須のシークレット {} 個に確認が必要です",
+  "Drag to reorder, or use the Up and Down arrow keys.": "ドラッグするか、上下の矢印キーを使って並べ替えます。"
 }

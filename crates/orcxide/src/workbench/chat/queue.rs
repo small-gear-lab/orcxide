@@ -2,6 +2,8 @@
 // (https://github.com/stablyai/orca), commit f1b336028:
 //   src/renderer/src/components/native-chat/queue/NativeChatQueuedMessageList.tsx
 //   src/renderer/src/components/native-chat/queue/NativeChatQueuedMessageRowTools.tsx
+// Moving a waiting message by dragging it or with the arrow keys follows it at commit ac959917b:
+//   src/renderer/src/components/native-chat/queue/NativeChatQueuedMessageRows.tsx
 // "Send all" and the one message it makes follow it at commit ac959917b:
 //   src/renderer/src/components/native-chat/queue/NativeChatQueueHeader.tsx
 //   src/main/native-chat/agent-session-journal/queued-messages/journal-domain-queue-batch-body.ts
@@ -16,8 +18,11 @@ use std::time::{Duration, SystemTime};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Disableable as _;
+use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Chat;
@@ -41,6 +46,33 @@ fn combined(messages: &[String]) -> String {
 
 fn told(status_file: &Path) -> Option<SystemTime> {
     status_file.metadata().and_then(|m| m.modified()).ok()
+}
+
+/// A waiting message that is dragged to another place in its queue.
+#[derive(Clone)]
+struct Moved {
+    pane: Id,
+    at: usize,
+    text: SharedString,
+}
+
+impl Render for Moved {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(320.))
+            .px_2()
+            .rounded_md()
+            .bg(cx.theme().muted)
+            .truncate()
+            .child(self.text.clone())
+    }
+}
+
+/// The grip of a row, and what has the keys when one is taken hold of.
+#[derive(Default)]
+pub(in crate::workbench) struct Grip {
+    focus: Option<FocusHandle>,
+    at: usize,
 }
 
 /// What is done with a waiting message.
@@ -246,6 +278,73 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Put the message at `from` in the place of the one at `to`.
+    fn move_queued(&mut self, pane: Id, from: usize, to: usize, cx: &mut Context<Self>) {
+        let Some(queue) = self.sidebar.queued.get_mut(&pane) else {
+            return;
+        };
+        if from >= queue.messages.len() || to >= queue.messages.len() || from == to {
+            return;
+        }
+        let message = queue.messages.remove(from);
+        queue.messages.insert(to, message);
+        self.sidebar.queue_grip.at = to;
+        self.remember();
+        cx.notify();
+    }
+
+    /// The handle at the start of a row: dragged, or clicked and moved with the Up and Down keys.
+    fn queue_grip_of(&self, moved: Moved, cx: &Context<Self>) -> Stateful<Div> {
+        let (pane, at) = (moved.pane, moved.at);
+        let held = self
+            .sidebar
+            .queue_grip
+            .focus
+            .clone()
+            .filter(|_| self.sidebar.queue_grip.at == at);
+        div()
+            .id(("queued-grip", at))
+            .debug_selector(move || format!("queued-grip-{at}"))
+            .flex_none()
+            .opacity(0.)
+            .group_hover("queued-row", |style| style.opacity(1.))
+            .cursor_grab()
+            .text_color(cx.theme().muted_foreground)
+            .child(Icon::empty().path("icons/grip-vertical.svg").size_3p5())
+            .tooltip(|window, cx| {
+                Tooltip::new(tr("Drag to reorder, or use the Up and Down arrow keys."))
+                    .build(window, cx)
+            })
+            .when_some(held, |grip, focus| grip.track_focus(&focus).opacity(1.))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    let focus = this
+                        .sidebar
+                        .queue_grip
+                        .focus
+                        .get_or_insert_with(|| cx.focus_handle());
+                    focus.focus(window, cx);
+                    this.sidebar.queue_grip.at = at;
+                    // The focus stays here rather than going to what is around.
+                    window.prevent_default();
+                    cx.notify();
+                }),
+            )
+            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                let to = match event.keystroke.key.as_str() {
+                    "up" => at.checked_sub(1),
+                    "down" => Some(at + 1),
+                    _ => return,
+                };
+                cx.stop_propagation();
+                if let Some(to) = to {
+                    this.move_queued(pane, at, to, cx);
+                }
+            }))
+            .on_drag(moved, |moved, _, _, cx| cx.new(|_| moved.clone()))
+    }
+
     /// The rows above the field, when something waits.
     pub(super) fn queue_view(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
         let queue = self.sidebar.queued.get(&chat.pane)?;
@@ -263,14 +362,41 @@ impl Workbench {
                         this.choose_queued(at, choice, window, cx);
                     }))
             };
+            let pane = chat.pane;
+            let moved = Moved {
+                pane,
+                at,
+                text: text.clone().into(),
+            };
+            let line = cx.theme().primary;
             div()
                 .debug_selector(move || format!("queued-{at}"))
+                .group("queued-row")
                 .flex()
                 .items_center()
                 .gap_1()
                 .px_2()
                 .rounded_md()
                 .bg(cx.theme().muted)
+                // Where it lands: below the row it passes going down, above it going up.
+                .drag_over::<Moved>(move |row, moved, _, _| {
+                    if moved.pane != pane || moved.at == at {
+                        row
+                    } else if moved.at < at {
+                        row.border_b_2().border_color(line)
+                    } else {
+                        row.border_t_2().border_color(line)
+                    }
+                })
+                .on_drop(cx.listener(move |this, moved: &Moved, _, cx| {
+                    // One that was sent meanwhile is not the one that was picked up.
+                    let queued = this.sidebar.queued.get(&moved.pane);
+                    let there = queued.and_then(|queue| queue.messages.get(moved.at));
+                    if moved.pane == pane && there.is_some_and(|text| *text == *moved.text) {
+                        this.move_queued(pane, moved.at, at, cx);
+                    }
+                }))
+                .child(self.queue_grip_of(moved, cx))
                 .child(div().flex_1().min_w_0().truncate().child(text.clone()))
                 .child(tool("queued-steer", "Steer", Choice::Steer))
                 .child(tool("queued-edit", "Edit message", Choice::Edit))

@@ -5879,5 +5879,6 @@
   "Declared in orca.yaml": "在 orca.yaml 中声明",
   "{} required secret(s) unbound": "有 {} 个必需密钥未绑定",
   "{} required secret(s) failed to resolve": "有 {} 个必需密钥解析失败",
-  "{} required secret(s) need attention": "有 {} 个必需密钥需要处理"
+  "{} required secret(s) need attention": "有 {} 个必需密钥需要处理",
+  "Drag to reorder, or use the Up and Down arrow keys.": "拖动可重新排序，或使用上、下方向键"
 }

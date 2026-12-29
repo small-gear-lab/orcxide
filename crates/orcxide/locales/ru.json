@@ -6158,5 +6158,6 @@
   "Declared in orca.yaml": "Задано в orca.yaml",
   "{} required secret(s) unbound": "Обязательных секретов без привязки: {}",
   "{} required secret(s) failed to resolve": "Не удалось получить обязательные секреты ({})",
-  "{} required secret(s) need attention": "Обязательных секретов, требующих внимания: {}"
+  "{} required secret(s) need attention": "Обязательных секретов, требующих внимания: {}",
+  "Drag to reorder, or use the Up and Down arrow keys.": "Перетащите для изменения порядка или используйте клавиши со стрелками вверх и вниз."
 }

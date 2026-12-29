@@ -5976,5 +5976,6 @@
   "Declared in orca.yaml": "In orca.yaml deklariert",
   "{} required secret(s) unbound": "Erforderliche Secrets nicht gebunden: {}",
   "{} required secret(s) failed to resolve": "Erforderliche Secrets konnten nicht aufgelöst werden: {}",
-  "{} required secret(s) need attention": "Erforderliche Secrets mit Handlungsbedarf: {}"
+  "{} required secret(s) need attention": "Erforderliche Secrets mit Handlungsbedarf: {}",
+  "Drag to reorder, or use the Up and Down arrow keys.": "Zum Umsortieren ziehen oder die Pfeiltasten nach oben und unten verwenden."
 }

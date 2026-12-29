@@ -5976,5 +5976,6 @@
   "Declared in orca.yaml": "Déclaré dans orca.yaml",
   "{} required secret(s) unbound": "{} secret(s) requis non lié(s)",
   "{} required secret(s) failed to resolve": "{} secret(s) requis n’ont pas pu être résolus",
-  "{} required secret(s) need attention": "{} secret(s) requis nécessitent votre attention"
+  "{} required secret(s) need attention": "{} secret(s) requis nécessitent votre attention",
+  "Drag to reorder, or use the Up and Down arrow keys.": "Faites glisser pour réorganiser, ou utilisez les touches fléchées Haut et Bas."
 }
