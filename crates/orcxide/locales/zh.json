@@ -6518,5 +6518,9 @@
   "Wrap lines in the editor": "编辑器自动换行",
   "Wrap lines in diffs": "差异自动换行",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "在文件编辑器中自动换行长行，而无需水平滚动",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "在差异编辑器中换行显示长行，而不是要求水平滚动"
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "在差异编辑器中换行显示长行，而不是要求水平滚动",
+  "Show folder and branch": "显示文件夹和分支",
+  "Settings → Agents": "设置 → 智能体",
+  "Permissions for new chats, by agent": "新聊天的权限（按智能体）",
+  "Own settings": "自己的设置"
 }

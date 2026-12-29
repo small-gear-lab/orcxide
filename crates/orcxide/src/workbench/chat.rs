@@ -10,6 +10,7 @@ mod asides;
 mod branching;
 mod ci;
 mod context_menu;
+mod details;
 mod find;
 pub(super) use find::FindInChat;
 pub(in crate::workbench) mod host;
@@ -589,7 +590,8 @@ impl Workbench {
                             .then(|| Self::older_row(chat.earlier.is_some(), cx)),
                     )
                     .child(self.under_the_menu(chat, cx))
-                    .child(Self::composer_view(&chat.composer, Self::works(chat), cx)),
+                    .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
+                    .children(self.chat_place(chat, cx)),
             )
             .relative()
             .children(Self::enlarged_view(chat, cx))

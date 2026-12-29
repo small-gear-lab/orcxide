@@ -6517,5 +6517,9 @@
   "Wrap lines in the editor": "エディターで行を折り返す",
   "Wrap lines in diffs": "差分で行を折り返す",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "水平スクロールを使わずに、ファイルエディターで長い行を折り返します。",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "水平スクロールを使わずに、差分エディターで長い行を折り返します。"
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "水平スクロールを使わずに、差分エディターで長い行を折り返します。",
+  "Show folder and branch": "フォルダーとブランチを表示",
+  "Settings → Agents": "設定 → Agent",
+  "Permissions for new chats, by agent": "新しいチャットの権限（Agent 別）",
+  "Own settings": "独自の設定"
 }

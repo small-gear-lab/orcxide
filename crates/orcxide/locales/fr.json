@@ -6621,5 +6621,9 @@
   "Wrap lines in the editor": "Retour à la ligne dans l’éditeur",
   "Wrap lines in diffs": "Retour à la ligne dans les diffs",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Renvoie à la ligne les lignes longues dans les éditeurs de fichiers au lieu d'imposer un défilement horizontal.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Renvoie à la ligne les lignes longues dans les éditeurs de diff au lieu d'imposer un défilement horizontal."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Renvoie à la ligne les lignes longues dans les éditeurs de diff au lieu d'imposer un défilement horizontal.",
+  "Show folder and branch": "Afficher le dossier et la branche",
+  "Settings → Agents": "Paramètres → Agents",
+  "Permissions for new chats, by agent": "Autorisations pour les nouveaux chats, par agent",
+  "Own settings": "Paramètres propres"
 }

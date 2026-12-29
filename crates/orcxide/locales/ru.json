@@ -6808,5 +6808,9 @@
   "Wrap lines in the editor": "Переносить строки в редакторе",
   "Wrap lines in diffs": "Переносить строки в сравнении",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Переносить длинные строки в редакторах файлов вместо горизонтальной прокрутки.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Переносить длинные строки в редакторах сравнения вместо горизонтальной прокрутки."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Переносить длинные строки в редакторах сравнения вместо горизонтальной прокрутки.",
+  "Show folder and branch": "Показывать папку и ветку",
+  "Settings → Agents": "Настройки → Агенты",
+  "Permissions for new chats, by agent": "Разрешения для новых чатов по агентам",
+  "Own settings": "Свои настройки"
 }

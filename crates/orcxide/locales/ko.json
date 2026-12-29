@@ -6518,5 +6518,9 @@
   "Wrap lines in the editor": "편집기 자동 줄바꿈",
   "Wrap lines in diffs": "변경 비교 자동 줄바꿈",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "가로 스크롤 대신 파일 편집기에서 긴 줄을 자동으로 줄 바꿈합니다.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "가로 스크롤을 요구하는 대신 diff 편집기에서 긴 줄을 줄 바꿈합니다."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "가로 스크롤을 요구하는 대신 diff 편집기에서 긴 줄을 줄 바꿈합니다.",
+  "Show folder and branch": "폴더 및 브랜치 표시",
+  "Settings → Agents": "설정 → 에이전트",
+  "Permissions for new chats, by agent": "새 채팅의 권한(에이전트별)",
+  "Own settings": "자체 설정"
 }

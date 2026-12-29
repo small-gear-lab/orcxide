@@ -22,7 +22,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{AGENTS, Agent, effort_name, efforts, models};
+use orcxide_core::{AGENTS, Agent, Permissions, effort_name, efforts, models};
 use toml_edit::{Array, InlineTable, Value};
 
 use super::super::Workbench;
@@ -31,7 +31,7 @@ use super::super::dialog::button;
 use super::{managed, switch};
 use crate::config::{AgentSettings, Config, Surface};
 use crate::i18n::{tr, trf};
-use crate::launch::command_of;
+use crate::launch::{command_of, permissions_of};
 
 /// Whether the agent has a chat, over its transcripts or over its protocol.
 fn has_chat(id: &str) -> bool {
@@ -795,6 +795,70 @@ impl Workbench {
         rows.push(heading(tr("Available to install"), count).into_any_element());
         rows.extend(missing.iter().map(|agent| row(agent, false)));
         rows
+    }
+}
+
+impl Workbench {
+    /// The row of the chat that says what new chats may do without asking, as Orca has it: a way to Settings →
+    /// Agents, where it is set, and what each agent that has a chat starts with.
+    pub(super) fn chat_permissions(config: &Config, cx: &Context<Self>) -> Div {
+        let rows = AGENTS
+            .iter()
+            .filter(|agent| orcxide_core::chat_transcript(agent.id).is_some())
+            .filter(|agent| {
+                Permissions::ALL
+                    .into_iter()
+                    .any(|level| level != Permissions::Own && agent.offers(level))
+            })
+            .map(|agent| {
+                let said = match permissions_of(&config.agents, agent, &[]) {
+                    Permissions::Own => "Own settings",
+                    Permissions::Ask => "Ask for approval",
+                    Permissions::AcceptEdits => "Accept edits",
+                    Permissions::Auto => "Approve for me",
+                    Permissions::FullAccess => "Full access",
+                };
+                div()
+                    .debug_selector(move || format!("chat-permission-{}", agent.id))
+                    .flex()
+                    .justify_between()
+                    .gap_4()
+                    .child(agent.name)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(tr(said)),
+                    )
+            });
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap_1()
+            .child(
+                Button::new("chat-permissions-agents")
+                    .debug_selector(|| "chat-permissions-agents".to_owned())
+                    .link()
+                    .xsmall()
+                    .label(tr("Settings → Agents"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_settings_at(super::Section::Agents, window, cx);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                div()
+                    .id("chat-permissions-list")
+                    .w_full()
+                    .max_h(px(140.))
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .children(rows),
+            )
     }
 }
 

@@ -6628,5 +6628,9 @@
   "Wrap lines in the editor": "Ajustar líneas en el editor",
   "Wrap lines in diffs": "Ajustar líneas en las diferencias",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Ajusta las líneas largas en editores de archivos en lugar de requerir desplazamiento horizontal.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Ajusta líneas largas en editores de diff en lugar de requerir desplazamiento horizontal."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Ajusta líneas largas en editores de diff en lugar de requerir desplazamiento horizontal.",
+  "Show folder and branch": "Mostrar carpeta y rama",
+  "Settings → Agents": "Ajustes → Agentes",
+  "Permissions for new chats, by agent": "Permisos para chats nuevos, por agente",
+  "Own settings": "Configuración propia"
 }

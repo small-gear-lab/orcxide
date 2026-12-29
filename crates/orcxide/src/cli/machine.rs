@@ -12,7 +12,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec};
-use crate::config::Config;
+use crate::config::{Config, computer_name};
 use crate::requests::{Asked, TabTarget};
 
 pub const SPECS: &[Spec] = &[
@@ -113,18 +113,7 @@ fn computer() -> String {
     } else {
         Config::load().map_or_default(|config| config.machine_name)
     };
-    named(&chosen)
-}
-
-fn named(chosen: &str) -> String {
-    let chosen = chosen.trim();
-    if !chosen.is_empty() {
-        return chosen.to_owned();
-    }
-    let said = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    let said = said.trim();
-    let name = if said.is_empty() { "unknown" } else { said };
-    name.to_owned()
+    computer_name(&chosen)
 }
 
 fn host_name(call: &Call) -> Result<Reply, Failure> {
@@ -134,7 +123,7 @@ fn host_name(call: &Call) -> Result<Reply, Failure> {
         None => Ok(name(&computer())),
         Some(chosen) => {
             write_name(&file, chosen.trim())?;
-            Ok(name(&named(chosen)))
+            Ok(name(&computer_name(chosen)))
         }
     }
 }
@@ -368,6 +357,7 @@ fn tab_move(socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
 mod tests {
     use super::super::orca::test_call;
     use super::*;
+    use crate::config::computer_name;
 
     #[test]
     fn the_hosts_and_the_windows_are_told() {
@@ -375,7 +365,7 @@ mod tests {
         assert_eq!(said.text.lines().count(), 3, "{}", said.text);
         assert!(said.text.ends_with("->  ssh:b"), "{}", said.text);
         assert!(name("desk").text.starts_with("desk ("));
-        assert_eq!(named(" build-server "), "build-server");
+        assert_eq!(computer_name(" build-server "), "build-server");
         let file = std::env::temp_dir().join(format!("orcxide-name-{}.toml", std::process::id()));
         std::fs::write(&file, "# mine\nautosave = true\n").expect("write");
         write_name(&file, "build-server").expect("set");

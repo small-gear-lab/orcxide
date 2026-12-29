@@ -6545,5 +6545,9 @@
   "Wrap lines in the editor": "Düzenleyicide satırları kaydır",
   "Wrap lines in diffs": "Farklarda satırları kaydır",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Yatay kaydırma gerektirmek yerine dosya düzenleyicilerinde uzun satırları kaydırın.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Yatay kaydırmaya gerek kalmaması için diff düzenleyicilerinde uzun satırları alt satıra kaydırın."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Yatay kaydırmaya gerek kalmaması için diff düzenleyicilerinde uzun satırları alt satıra kaydırın.",
+  "Show folder and branch": "Klasör ve dalı göster",
+  "Settings → Agents": "Ayarlar → Ajanlar",
+  "Permissions for new chats, by agent": "Yeni sohbetlerin izinleri, ajana göre",
+  "Own settings": "Kendi ayarları"
 }

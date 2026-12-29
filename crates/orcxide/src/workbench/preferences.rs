@@ -65,6 +65,8 @@ pub(super) struct Prefs {
     /// The pictures of files and folders of a plugin, when one is chosen.
     pub(super) icons: Option<Rc<IconTheme>>,
     pub(super) chat: ChatConfig,
+    /// The name of this computer.
+    pub(super) computer: String,
     pub(super) keep_pinned_in_lists: bool,
     /// The color and the strength of the tint of the left sidebar; none for the usual one.
     pub(super) tint: Option<(Rgb, f32)>,
@@ -161,6 +163,7 @@ impl Workbench {
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();
+        self.prefs.computer = crate::config::computer_name(&config.machine_name);
         self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
         self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;

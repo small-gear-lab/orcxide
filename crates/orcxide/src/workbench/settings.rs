@@ -78,6 +78,8 @@ enum Control {
     Hosts(fn(&Config) -> String),
     /// On or off in what is kept of how the window is arranged, which is not in the file: read, and turned.
     Kept(fn(&View) -> bool, fn(&mut View)),
+    /// The permission that new chats start with, agent by agent, and the way to where it is set.
+    ChatPermissions,
     /// A button that gives these settings their defaults back.
     Reset(&'static [&'static str]),
     /// The icon in the tray: one of the built in ones, or an image of the user.
@@ -276,6 +278,13 @@ const SETTINGS: &[Setting] = &[
                 Permissions::FullAccess => "full-access",
             },
         ),
+    },
+    Setting {
+        key: "chat.permissions",
+        section: Section::Chat,
+        title: "Permissions for new chats",
+        said: "New chats follow each agent’s permission in Settings → Agents.",
+        control: Control::ChatPermissions,
     },
     Setting {
         key: "chat.send_shortcut",
@@ -520,6 +529,13 @@ const SETTINGS: &[Setting] = &[
         title: "File changes per turn",
         said: "List changed files and line counts below each reply.",
         control: Control::Switch(|c| c.chat.file_changes),
+    },
+    Setting {
+        key: "chat.show_folder_and_branch",
+        section: Section::Chat,
+        title: "Show folder and branch",
+        said: "",
+        control: Control::Switch(|c| c.chat.show_folder_and_branch),
     },
     Setting {
         key: "chat.scroll_to_latest_on_send",
@@ -770,14 +786,14 @@ const SETTINGS: &[Setting] = &[
     },
     Setting {
         key: "editor.wrap",
-        section: Section::General,
+        section: Section::Editor,
         title: "Wrap lines in the editor",
         said: "Wrap long lines in file editors instead of requiring horizontal scrolling.",
         control: Control::Kept(|view| !view.no_wrap, |view| view.no_wrap = !view.no_wrap),
     },
     Setting {
         key: "editor.wrap_diffs",
-        section: Section::General,
+        section: Section::Editor,
         title: "Wrap lines in diffs",
         said: "Wrap long lines in diff editors instead of requiring horizontal scrolling.",
         control: Control::Kept(
@@ -2387,6 +2403,7 @@ impl Setting {
             | Control::Sessions
             | Control::Looks(_)
             | Control::Kept(..)
+            | Control::ChatPermissions
             | Control::AppIcon => None,
         }
     }
@@ -2425,6 +2442,7 @@ impl Setting {
                 | Control::Cleanup
                 | Control::Sessions
                 | Control::Looks(_)
+                | Control::ChatPermissions
         )
     }
 
@@ -3293,6 +3311,7 @@ impl Workbench {
         let key = setting.key;
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
+            Control::ChatPermissions => Self::chat_permissions(config, cx),
             Control::Kept(on, _) => {
                 let values = [("false", tr("Off")), ("true", tr("On"))];
                 let chosen = if on(&self.kept.view) { "true" } else { "false" };

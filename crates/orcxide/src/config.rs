@@ -826,6 +826,8 @@ pub struct ChatConfig {
     pub match_terminal: bool,
     /// List changed files and line counts below each reply.
     pub file_changes: bool,
+    /// Show the machine, the folder and the branch under the message box.
+    pub show_folder_and_branch: bool,
     /// Mark where new messages start when the reader returns.
     pub mark_new_messages: bool,
     /// A number like `#123` in a message is a link to that issue or pull request of the project on GitHub.
@@ -875,6 +877,7 @@ impl Default for ChatConfig {
             contrast: 100,
             match_terminal: false,
             file_changes: true,
+            show_folder_and_branch: false,
             mark_new_messages: true,
             link_issue_numbers: true,
             link_previews: true,
@@ -1132,6 +1135,19 @@ pub struct NetworkConfig {
     pub proxy: Option<String>,
     /// Hosts that are reached without it.
     pub no_proxy: Vec<String>,
+}
+
+/// The name of this computer: the one that was chosen for it, else the one it has.
+#[must_use]
+pub fn computer_name(chosen: &str) -> String {
+    let chosen = chosen.trim();
+    if !chosen.is_empty() {
+        return chosen.to_owned();
+    }
+    let said = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    let said = said.trim();
+    let name = if said.is_empty() { "unknown" } else { said };
+    name.to_owned()
 }
 
 /// Why a text is no address of a proxy, in the words of Orca.

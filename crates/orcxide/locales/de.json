@@ -6618,5 +6618,9 @@
   "Wrap lines in the editor": "Zeilenumbruch im Editor",
   "Wrap lines in diffs": "Zeilenumbruch in Diffs",
   "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Lange Zeilen in Datei-Editoren umbrechen, um horizontales Scrollen zu vermeiden.",
-  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Lange Zeilen in Diff-Editoren umbrechen, um horizontales Scrollen zu vermeiden."
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Lange Zeilen in Diff-Editoren umbrechen, um horizontales Scrollen zu vermeiden.",
+  "Show folder and branch": "Ordner und Branch anzeigen",
+  "Settings → Agents": "Einstellungen → Agenten",
+  "Permissions for new chats, by agent": "Berechtigungen für neue Chats, nach Agent",
+  "Own settings": "Eigene Einstellungen"
 }
