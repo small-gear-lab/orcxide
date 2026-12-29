@@ -5675,6 +5675,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   Claude Code's copy is made from its transcript, Codex's by `thread/fork` of its app server, up to the end of the turn.
   A `/btw` or `/side` draft is marked "Side chat" over the field (Orca draws a pill in the text), and its copy opens
   beside the chat; a `/fork` opens a tab.
+- **A retried request is a warning row** that stays with the turn, one for each run of retries of Claude Code, as
+  in Orca, and one for the turn of Codex. It stands at the end of the turn so far, where Orca keeps it between the
+  replies it came between.
 - **`/mcp` opens the tray of the MCP servers**, as Orca's: each server under where the agent found it, how it is, a
   sign-in where the agent takes one, "Reconnect" for a failed one and the switch. The client orders the agent
   (`mcp_status`, `mcp_authenticate`, `mcp_reconnect`, `mcp_toggle`; for Codex `config/read` with

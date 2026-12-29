@@ -20,6 +20,8 @@ pub enum Aside {
     Interrupted,
     /// The agent could not get an answer; the text says why.
     Error,
+    /// Something is amiss that the agent gets over, such as a request that it retries.
+    Warning,
 }
 
 /// What a reasoning record of Codex tells: its text, or else its summary.

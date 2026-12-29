@@ -213,8 +213,8 @@ fn a_turn_streams_asks_in_the_chat_and_retries() {
     assert!(asking.contains("rm a") && asking.contains(r#""always":true"#));
 
     types.write_all(b"2").expect("typed");
-    until("retry", || place.live().retry.is_some());
-    let retry = place.live().retry.expect("retry");
+    until("retry", || !place.live().retries.is_empty());
+    let retry = place.live().retries[0].clone();
     assert!(
         retry.contains("1 of 9") && retry.contains("529 overloaded"),
         "{retry}"
@@ -231,7 +231,7 @@ fn a_turn_streams_asks_in_the_chat_and_retries() {
     assert_eq!(talk.join().expect("joined").expect("talked"), 0);
     let live = place.live();
     assert_eq!(live.blocks.last().expect("words").text, "Done");
-    assert_eq!(live.retry, None);
+    assert_eq!(live.retries.len(), 1, "the row stays for the turn");
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn full_access_allows_all_but_what_needs_a_person() {
         ..place.start()
     };
     let (talk, mut types, _) = place.talk(start, &["--dangerously-skip-permissions"]);
-    until("retry", || place.live().retry.is_some());
+    until("retry", || !place.live().retries.is_empty());
     assert!(!permission_file(&status).exists());
     std::fs::write(place.0.join("go"), "go\n").expect("go");
     until("end of the turn", || says(&status, "done"));
@@ -337,7 +337,7 @@ fn what_is_chosen_is_kept_and_a_plan_is_built_in_the_mode_before_it() {
     types
         .write_all(b"/permissions bypassPermissions\rrm it\r")
         .expect("typed");
-    until("retry", || place.live().retry.is_some());
+    until("retry", || !place.live().retries.is_empty());
     assert!(!permission_file(&status).exists());
     std::fs::write(place.0.join("go"), "go\n").expect("go");
     until("end of the turn", || says(&status, "done"));

@@ -90,6 +90,8 @@ pub struct Claude {
     build_mode: String,
     fast: bool,
     servers: mcp::Watch,
+    /// The attempt of the retry before, which a new run of retries does not come after.
+    attempt: Option<u64>,
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -278,10 +280,7 @@ impl Claude {
             "message_start" => {
                 self.blocks.clear();
                 core.woken();
-                core.change(false, |live| {
-                    live.blocks.clear();
-                    live.retry = None;
-                });
+                core.change(false, |live| live.blocks.clear());
             }
             "content_block_start" => {
                 let block = event.get("content_block").unwrap_or(&Value::Null);
@@ -347,7 +346,12 @@ impl Claude {
             }
             "api_retry" => {
                 let words = retry_words(message);
-                core.change(true, |live| live.retry = Some(words.clone()));
+                let attempt = message.get("attempt").and_then(Value::as_u64);
+                let new_run = attempt
+                    .zip(self.attempt)
+                    .is_none_or(|(next, last)| next <= last);
+                self.attempt = attempt;
+                core.change(true, |live| live.retrying(words.clone(), new_run));
                 core.show(&format!("\n{words}\n"))?;
             }
             _ => {}

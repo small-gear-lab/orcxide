@@ -50,8 +50,8 @@ pub struct Live {
     pub errors: Vec<String>,
     /// What was asked of the agent about itself, in Markdown.
     pub note: Option<String>,
-    /// Said while the agent retries a request.
-    pub retry: Option<String>,
+    /// What was said while the agent retried requests, a line for each run of retries of the turn.
+    pub retries: Vec<String>,
     /// The turn was stopped here.
     pub interrupted: bool,
     /// The model that was chosen, or that the agent said it uses; kept from turn to turn, as the two below are.
@@ -70,12 +70,20 @@ pub struct Live {
 }
 
 impl Live {
+    /// Say that a request is retried: on a new row, or in place of the row of the retry before it.
+    pub fn retrying(&mut self, words: String, new_run: bool) {
+        if !new_run {
+            self.retries.pop();
+        }
+        self.retries.push(words);
+    }
+
     /// Drop what was about the turn before.
     pub fn clear_turn(&mut self) {
         self.blocks.clear();
         self.errors.clear();
         self.note = None;
-        self.retry = None;
+        self.retries.clear();
         self.interrupted = false;
     }
 
@@ -95,17 +103,17 @@ impl Live {
             .errors
             .iter()
             .map(|error| (Some(Aside::Error), error.clone()));
-        let retry = self
-            .retry
+        let retries = self
+            .retries
             .iter()
-            .map(|retry| (Some(Aside::Error), retry.clone()));
+            .map(|retry| (Some(Aside::Warning), retry.clone()));
         let interrupted = self
             .interrupted
             .then(|| (Some(Aside::Interrupted), String::new()));
         let coming: Vec<_> = blocks
             .chain(note)
             .chain(errors)
-            .chain(retry)
+            .chain(retries)
             .chain(interrupted)
             .collect();
         let written = messages.len();

@@ -367,7 +367,6 @@ impl Core {
     pub fn turn_over(&mut self, outcome: Option<Outcome>) {
         self.working = false;
         self.forget_asked();
-        self.change(true, |live| live.retry = None);
         self.said("done", &json!({"last_assistant_message": self.reply}));
         match outcome {
             Some(outcome) => self.report(&["done", outcome.word()]),

@@ -55,9 +55,13 @@ impl Workbench {
                 divider(index, words, cx).into_any_element()
             }
             Aside::Interrupted => divider(index, "Conversation interrupted", cx).into_any_element(),
-            Aside::Error => div()
+            Aside::Error | Aside::Warning => div()
                 .debug_selector(move || format!("aside-{index}"))
-                .text_color(cx.theme().danger)
+                .text_color(if *aside == Aside::Warning {
+                    cx.theme().warning
+                } else {
+                    cx.theme().danger
+                })
                 .child(message.text.clone())
                 .into_any_element(),
             Aside::Reasoning => {

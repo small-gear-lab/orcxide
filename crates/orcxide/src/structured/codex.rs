@@ -658,7 +658,6 @@ impl Codex {
             if let Some(block) = live.blocks.get_mut(at) {
                 block.text.push_str(said);
             }
-            live.retry = None;
         });
         self.blocks.insert(item, at);
         if !thought {
@@ -779,7 +778,11 @@ impl Codex {
                 let error = params.get("error").unwrap_or(&Value::Null);
                 let words = text(error, "message").to_owned();
                 core.show(&format!("\n{words}\n"))?;
-                core.change(true, |live| live.retry = Some(words));
+                // One row for the turn, which says the last of the retries.
+                core.change(true, |live| {
+                    let new_run = live.retries.is_empty();
+                    live.retrying(words, new_run);
+                });
                 Ok(())
             }
             "serverRequest/resolved" => {
