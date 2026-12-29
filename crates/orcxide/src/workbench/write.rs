@@ -37,6 +37,8 @@ const TEMPLATE: u64 = 64 * 1024;
 pub(super) enum Field {
     Comment(Target),
     Reply(Target, u64),
+    /// The new words of a comment, by its number.
+    CommentEdit(Target, u64),
     /// The title of an issue or pull request, which is being changed.
     PullTitle(Target),
     /// The description of an issue or pull request, which is being changed.
@@ -120,6 +122,7 @@ fn fields_of(write: &Write) -> Vec<Field> {
     match write {
         Write::Comment { target, .. } => vec![Field::Comment(target.clone())],
         Write::Reply { target, thread, .. } => vec![Field::Reply(target.clone(), *thread)],
+        Write::EditComment { target, id, .. } => vec![Field::CommentEdit(target.clone(), *id)],
         Write::Review { target, body, .. } if !body.is_empty() => {
             vec![Field::Comment(target.clone())]
         }
@@ -390,7 +393,8 @@ const fn asks(write: &Write) -> bool {
         Write::Merge { .. }
         | Write::StackMerge { .. }
         | Write::AutoMerge { .. }
-        | Write::Edit { .. } => true,
+        | Write::Edit { .. }
+        | Write::DeleteComment { .. } => true,
         Write::Close { target, .. } | Write::Reopen { target } => target.pull,
         Write::Assign { remove, .. } => !remove.is_empty(),
         _ => false,
@@ -403,6 +407,8 @@ fn headline(write: &Write) -> (String, &'static str, bool) {
         Write::Comment { .. } | Write::Reply { .. } | Write::LineComment { .. } => {
             (tr("Send this comment?"), "Send", false)
         }
+        Write::EditComment { .. } => (tr("Send this comment?"), "Send", false),
+        Write::DeleteComment { .. } => (tr("Delete"), "Delete", true),
         Write::Close { .. } => (CLOSE_TITLE, "Close", true),
         Write::Reopen { .. } => (REOPEN_TITLE, "Reopen", false),
         Write::Ready { draft: false, .. } => {
@@ -617,6 +623,8 @@ fn explanation(write: &Write) -> Vec<Line> {
         Write::NewPull { .. } => lines = new_pull_said(write),
         Write::Comment { target, .. }
         | Write::Reply { target, .. }
+        | Write::EditComment { target, .. }
+        | Write::DeleteComment { target, .. }
         | Write::Close { target, .. }
         | Write::Reopen { target }
         | Write::ResolveThread { target, .. }
@@ -637,6 +645,12 @@ fn explanation(write: &Write) -> Vec<Line> {
         }
     }
     match write {
+        Write::DeleteComment { was, .. } => {
+            lines.push(Line::Warning(
+                tr("This will permanently remove the comment from the PR.").to_owned(),
+            ));
+            lines.push(Line::Item(was.clone()));
+        }
         Write::Rerun { .. } => {
             lines.push(Line::Warning(
                 tr("Their results so far are replaced.").to_owned(),
@@ -893,9 +907,11 @@ impl Workbench {
             let sent = self.written(&key, cx);
             // What was typed since then stays.
             let goes = match &key {
-                Field::Comment(_) | Field::Reply(..) | Field::Body(..) | Field::LineComment(_) => {
-                    write.text() == Some(sent.as_str())
-                }
+                Field::Comment(_)
+                | Field::Reply(..)
+                | Field::CommentEdit(..)
+                | Field::Body(..)
+                | Field::LineComment(_) => write.text() == Some(sent.as_str()),
                 Field::Title(..)
                 | Field::Base(..)
                 | Field::PullTitle(_)

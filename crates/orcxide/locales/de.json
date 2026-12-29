@@ -6657,5 +6657,7 @@
   "character count exceeds the safe display limit": "Zeichenanzahl überschreitet die sichere Anzeigegrenze",
   "Limits: {} lines per side · {} combined characters": "Grenzen: {} Zeilen pro Seite · {} Zeichen insgesamt",
   "Usage display": "Nutzungsanzeige",
-  "Show one headline number per provider in the status bar, or every limit.": "Eine Kennzahl je Anbieter in der Statusleiste anzeigen oder alle Limits."
+  "Show one headline number per provider in the status bar, or every limit.": "Eine Kennzahl je Anbieter in der Statusleiste anzeigen oder alle Limits.",
+  "Go to comment": "Zum Kommentar wechseln",
+  "This will permanently remove the comment from the PR.": "Der Kommentar wird dauerhaft aus dem PR entfernt."
 }

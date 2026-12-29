@@ -70,6 +70,18 @@ pub enum Write {
         target: Target,
         body: String,
     },
+    /// The new words of a comment on the whole of a pull request.
+    EditComment {
+        target: Target,
+        id: u64,
+        body: String,
+    },
+    /// Take such a comment away; `was` is what it said.
+    DeleteComment {
+        target: Target,
+        id: u64,
+        was: String,
+    },
     /// An answer to the thread of a comment on a line.
     Reply {
         target: Target,
@@ -421,10 +433,20 @@ fn proposing(provider: Provider, repository: &str, new: NewReview) -> Vec<String
 
 impl Write {
     /// What `gh` is told. Texts that may be long go on its standard input, see [`Self::input`].
+    // One arm for each kind of writing.
+    #[allow(clippy::too_many_lines)]
     pub fn arguments(&self) -> Vec<String> {
         match self {
             Self::Comment { target, .. } => on(target, &["comment"], &["--body-file", "-"]),
             Self::Reply { target, thread, .. } => replying(target, *thread),
+            Self::EditComment { target, id, .. } => {
+                let mut words = api(target, "PATCH", &format!("issues/comments/{id}"));
+                words.extend(["--input".to_owned(), "-".to_owned()]);
+                words
+            }
+            Self::DeleteComment { target, id, .. } => {
+                api(target, "DELETE", &format!("issues/comments/{id}"))
+            }
             Self::ResolveThread {
                 target,
                 thread,
@@ -530,7 +552,9 @@ impl Write {
             | Self::NewIssue { body, .. }
             | Self::NewPull { body, .. } => Some(body.clone()),
             Self::Review { body, .. } => (!body.is_empty()).then(|| body.clone()),
-            Self::Reply { body, .. } => Some(json!({ "body": body }).to_string()),
+            Self::Reply { body, .. } | Self::EditComment { body, .. } => {
+                Some(json!({ "body": body }).to_string())
+            }
             Self::LineComment {
                 commit,
                 path,
@@ -572,7 +596,8 @@ impl Write {
             | Self::Rerun { .. }
             | Self::Assign { .. }
             | Self::React { .. }
-            | Self::ResolveThread { .. } => None,
+            | Self::ResolveThread { .. }
+            | Self::DeleteComment { .. } => None,
         }
     }
 
@@ -582,6 +607,7 @@ impl Write {
             Self::Comment { body, .. }
             | Self::Reply { body, .. }
             | Self::Review { body, .. }
+            | Self::EditComment { body, .. }
             | Self::LineComment { body, .. }
             | Self::NewIssue { body, .. }
             | Self::NewPull { body, .. } => Some(body),

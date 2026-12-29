@@ -97,6 +97,7 @@ pub(super) fn conversations(
                 hidden: None,
                 body: body(note),
                 subject: String::new(),
+                url: String::new(),
             }));
             continue;
         };
@@ -117,6 +118,7 @@ pub(super) fn conversations(
             last: notes.last().map_or_default(|n| line(&n["created_at"])),
             comments: notes.iter().map(|n| (author(n), body(n))).collect(),
             hidden: BTreeMap::new(),
+            urls: Vec::new(),
         });
     }
     Ok((threads, comments))

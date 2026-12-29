@@ -6556,5 +6556,7 @@
   "character count exceeds the safe display limit": "文字数が安全な表示制限を超えています",
   "Limits: {} lines per side · {} combined characters": "上限：片側 {} 行 · 合計 {} 文字",
   "Usage display": "使用状況の表示",
-  "Show one headline number per provider in the status bar, or every limit.": "ステータスバーに、プロバイダーごとの代表的な数値を 1 つ表示するか、すべての上限を表示します。"
+  "Show one headline number per provider in the status bar, or every limit.": "ステータスバーに、プロバイダーごとの代表的な数値を 1 つ表示するか、すべての上限を表示します。",
+  "Go to comment": "コメントに移動",
+  "This will permanently remove the comment from the PR.": "これにより、PR からコメントが完全に削除されます。"
 }

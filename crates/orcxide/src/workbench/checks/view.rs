@@ -23,6 +23,7 @@ use orcxide_core::Removal;
 use orcxide_core::merge_preview::RECALCULATE;
 
 use super::ai::Queued;
+use super::comments::mutable;
 use crate::github::branch::{Annotation, Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
 use crate::github::item::{Entry, Target, clean};
@@ -910,7 +911,13 @@ impl Workbench {
                 .flex()
                 .items_center()
                 .children(queue)
-                .children(self.author_menu(&format!("comment-{index}"), &said.author, cx));
+                .children(self.comment_menu(
+                    &format!("comment-{index}"),
+                    &said.author,
+                    &said.url,
+                    mutable(pull, said),
+                    cx,
+                ));
             div()
                 .flex()
                 .flex_col()
@@ -923,7 +930,14 @@ impl Workbench {
                         .child(author)
                         .child(actions),
                 )
-                .child(untrusted(("checks-comment", index), &said.body))
+                .child(
+                    mutable(pull, said)
+                        .filter(|(id, _)| self.checks.editing == Some(*id))
+                        .and_then(|(id, _)| self.comment_editor(pull, id, &said.body, cx))
+                        .unwrap_or_else(|| {
+                            untrusted(("checks-comment", index), &said.body).into_any_element()
+                        }),
+                )
         };
         let Some(reason) = &said.hidden else {
             return whole();
@@ -1058,7 +1072,13 @@ impl Workbench {
                             .justify_between()
                             .text_color(muted)
                             .child(self.comment_author(pull, author, &menu, cx))
-                            .children(self.author_menu(&menu, author, cx)),
+                            .children(self.comment_menu(
+                                &menu,
+                                author,
+                                thread.urls.get(one).map_or("", String::as_str),
+                                None,
+                                cx,
+                            )),
                     )
                     .child(untrusted(id, body))
             };

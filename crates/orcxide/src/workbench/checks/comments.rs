@@ -2,6 +2,8 @@
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917bc5a:
 //! `src/shared/source-control/review-comments/pr-comment-audience.ts`,
+//! `src/shared/github/comments/pr-comment-mutability.ts`,
+//! `src/renderer/src/components/right-sidebar/checks-panel/comments/comment-controls.tsx`,
 //! `src/shared/source-control/review-comments/pr-bot-author-overrides.ts`,
 //! `src/renderer/src/lib/source-control/review/comments/pr-comment-action-state.ts`,
 //! `src/renderer/src/components/right-sidebar/checks-panel/comments/comments-list.tsx` and
@@ -15,9 +17,13 @@ use gpui_kit::*;
 
 use super::view::pull_avatar;
 use crate::github::branch::Pull;
+use crate::github::hosted::Provider;
+use crate::github::item::{Entry, EntryKind};
+use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::web_picture::by;
+use crate::workbench::write::Field;
 
 /// The most logins that are kept as marked, and the longest login.
 const MARKED: usize = 500;
@@ -46,6 +52,21 @@ fn login(author: &str) -> String {
         return String::new();
     }
     author.trim().to_lowercase()
+}
+
+/// A page that a browser can be given.
+fn web_address(url: &str) -> Option<String> {
+    url.starts_with("https://").then(|| url.to_owned())
+}
+
+/// The number and the words of a comment that can be changed or taken away: one on the whole of a pull request of
+/// GitHub, not a review nor a comment on a line. Ported from Orca's `isMutablePRConversationComment`.
+pub(super) fn mutable(pull: &Pull, said: &Entry) -> Option<(u64, String)> {
+    if pull.provider != Provider::GitHub || said.kind != EntryKind::Comment {
+        return None;
+    }
+    let number = said.url.rsplit_once("#issuecomment-")?.1.parse().ok()?;
+    Some((number, said.body.clone()))
 }
 
 /// Whether the name alone says that a program writes under it.
@@ -198,15 +219,20 @@ impl Workbench {
         self.arrange_window(|view| view.bot_authors = logins, cx);
     }
 
-    /// The menu of a comment that marks its author, for those the name does not give away.
-    pub(super) fn author_menu(
+    /// The menu of a comment: to its page; to change or take away one that can be, by its number and words; and to
+    /// mark an author that the name does not give away.
+    pub(super) fn comment_menu(
         &self,
         id: &str,
         author: &str,
+        url: &str,
+        mutable: Option<(u64, String)>,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let overridden = self.kept.view.bot_authors.contains(&login(author));
-        if login(author).is_empty() || (!overridden && named_as_bot(author)) {
+        let marks = !login(author).is_empty() && (overridden || !named_as_bot(author));
+        let url = web_address(url);
+        if !marks && url.is_none() && mutable.is_none() {
             return None;
         }
         let workbench = cx.weak_entity();
@@ -218,7 +244,37 @@ impl Workbench {
             .ghost()
             .xsmall()
             .icon(IconName::Ellipsis)
-            .dropdown_menu(move |menu, _, _| {
+            .dropdown_menu(move |mut menu, _, _| {
+                if let Some(url) = url.clone() {
+                    let item = PopupMenuItem::new(tr("Go to comment"));
+                    menu = menu.item(item.on_click(move |_, _, cx| cx.open_url(&url)));
+                }
+                if let Some((number, body)) = mutable.clone() {
+                    if url.is_some() {
+                        menu = menu.separator();
+                    }
+                    let (edits, deletes) = (workbench.clone(), workbench.clone());
+                    let words = body.clone();
+                    let edit = PopupMenuItem::new(tr("Edit"));
+                    menu = menu.item(edit.on_click(move |_, window, cx| {
+                        let _ = edits.update(cx, |this, cx| {
+                            this.edit_comment(number, &words, window, cx);
+                        });
+                    }));
+                    let delete = PopupMenuItem::new(tr("Delete"));
+                    menu = menu.item(delete.on_click(move |_, window, cx| {
+                        let body = body.clone();
+                        let _ = deletes.update(cx, |this, cx| {
+                            this.delete_comment(number, body, window, cx);
+                        });
+                    }));
+                }
+                if !marks {
+                    return menu;
+                }
+                if url.is_some() || mutable.is_some() {
+                    menu = menu.separator();
+                }
                 let label = if overridden {
                     tr("Unmark author as bot")
                 } else {
@@ -232,6 +288,91 @@ impl Workbench {
                 }))
             });
         Some(div().child(menu).into_any_element())
+    }
+
+    /// Change the words of the comment of `number` where it stands.
+    fn edit_comment(
+        &mut self,
+        number: u64,
+        words: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.shown_pull().map(|pull| pull.target.clone()) else {
+            return;
+        };
+        let field = self.text_field(Field::CommentEdit(target, number), window, cx);
+        let words = words.to_owned();
+        field.update(cx, |input, cx| {
+            input.set_value(words, window, cx);
+            input.focus(window, cx);
+        });
+        self.checks.editing = Some(number);
+        cx.notify();
+    }
+
+    fn delete_comment(
+        &mut self,
+        id: u64,
+        was: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(target) = self.shown_pull().map(|pull| pull.target.clone()) else {
+            return;
+        };
+        let write = Write::DeleteComment { target, id, was };
+        self.ask_write(write, self.checks.directory.clone(), window, cx);
+    }
+
+    /// The field that holds the new words of a comment, with its buttons.
+    pub(super) fn comment_editor(
+        &self,
+        pull: &Pull,
+        id: u64,
+        was: &str,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let key = Field::CommentEdit(pull.target.clone(), id);
+        let input = self.review.texts.get(&key)?;
+        let target = pull.target.clone();
+        let was = was.to_owned();
+        let cancel = Button::new("comment-edit-cancel")
+            .ghost()
+            .xsmall()
+            .label(tr("Cancel"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.checks.editing = None;
+                cx.notify();
+            }));
+        let save = Button::new("comment-edit-save")
+            .debug_selector(|| "comment-edit-save".to_owned())
+            .xsmall()
+            .label(tr("Save"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let body = this.written(&key, cx);
+                let body = body.trim();
+                // Nothing is sent that would change nothing, or leave nothing.
+                if body.is_empty() || body == was.trim() {
+                    this.checks.editing = None;
+                    cx.notify();
+                    return;
+                }
+                let write = Write::EditComment {
+                    target: target.clone(),
+                    id,
+                    body: body.to_owned(),
+                };
+                this.ask_write(write, this.checks.directory.clone(), window, cx);
+            }));
+        let field = Self::github_field(input, Some((&pull.target).into()), cx);
+        let edited = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(field)
+            .child(div().flex().justify_end().gap_1().child(cancel).child(save));
+        Some(edited.into_any_element())
     }
 
     /// The menu of the list: grouped, or as a timeline.

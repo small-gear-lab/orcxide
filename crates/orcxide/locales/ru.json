@@ -6847,5 +6847,7 @@
   "character count exceeds the safe display limit": "число символов превышает безопасный лимит отображения",
   "Limits: {} lines per side · {} combined characters": "Ограничения: строк с каждой стороны — {} · символов суммарно — {}",
   "Usage display": "Вид использования",
-  "Show one headline number per provider in the status bar, or every limit.": "Показывать в строке состояния одно главное число на провайдера или все лимиты."
+  "Show one headline number per provider in the status bar, or every limit.": "Показывать в строке состояния одно главное число на провайдера или все лимиты.",
+  "Go to comment": "Перейти к комментарию",
+  "This will permanently remove the comment from the PR.": "Комментарий будет безвозвратно удалён из PR."
 }

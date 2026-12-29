@@ -6663,5 +6663,7 @@
   "character count exceeds the safe display limit": "a contagem de caracteres excede o limite seguro de exibição",
   "Limits: {} lines per side · {} combined characters": "Limites: {} linhas por lado · {} caracteres no total",
   "Usage display": "Exibição de uso",
-  "Show one headline number per provider in the status bar, or every limit.": "Mostrar na barra de status um número principal por provedor, ou todos os limites."
+  "Show one headline number per provider in the status bar, or every limit.": "Mostrar na barra de status um número principal por provedor, ou todos os limites.",
+  "Go to comment": "Ir para o comentário",
+  "This will permanently remove the comment from the PR.": "Isso vai remover o comentário do PR permanentemente."
 }

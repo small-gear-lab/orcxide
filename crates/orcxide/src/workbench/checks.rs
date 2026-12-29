@@ -49,6 +49,8 @@ pub(super) struct Checks {
     pull: Option<Result<Option<Pull>, SharedString>>,
     /// The checks that are opened, by their jobs.
     opened: HashMap<u64, Opened>,
+    /// The comment whose words are being changed.
+    editing: Option<u64>,
     /// The resolved conversations that are opened.
     unfolded: HashSet<String>,
     /// How the comments are listed.
@@ -320,6 +322,8 @@ impl Workbench {
         let target = match write {
             Write::Comment { target, .. }
             | Write::Reply { target, .. }
+            | Write::EditComment { target, .. }
+            | Write::DeleteComment { target, .. }
             | Write::ResolveThread { target, .. }
             | Write::Close { target, .. }
             | Write::Reopen { target }
@@ -336,6 +340,9 @@ impl Workbench {
         }
         if matches!(write, Write::Edit { .. }) && here {
             self.checks.renaming = false;
+        }
+        if matches!(write, Write::EditComment { .. }) && here {
+            self.checks.editing = None;
         }
         if matches!(write, Write::Reply { .. }) && here {
             self.checks.replying = None;

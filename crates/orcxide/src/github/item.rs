@@ -132,6 +132,8 @@ pub struct Entry {
     pub subject: String,
     /// Why it was hidden on GitHub, when it was: `spam`, `outdated` and so on.
     pub hidden: Option<String>,
+    /// Its own page; empty when GitHub did not say.
+    pub url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +219,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         body: text(&said["body"]),
         subject: line(&said["id"]),
         hidden: (said["isMinimized"] == true).then(|| reason(said)),
+        url: line(&said["url"]),
     });
     let reviews = list(&view["reviews"]).map(|said| Entry {
         author: line(&said["author"]["login"]),
@@ -225,6 +228,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         body: text(&said["body"]),
         subject: line(&said["id"]),
         hidden: None,
+        url: line(&said["url"]),
     });
     // A review that only comments, with nothing of its own, holds nothing but its comments on lines.
     let reviews = reviews.filter(|entry| {
@@ -294,6 +298,7 @@ fn on_lines(answer: &Value) -> impl Iterator<Item = Entry> {
             body: text(&said["body"]),
             subject: line(&said["node_id"]),
             hidden: None,
+            url: line(&said["html_url"]),
         })
     })
 }
