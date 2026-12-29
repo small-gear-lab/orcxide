@@ -2835,8 +2835,8 @@ terminals.
 - `op read` and `aws secretsmanager get-secret-value` are run as they are on the computer; what they give is kept in
   memory for 5 minutes. Orca's names that a secret cannot take are refused, and those starting with `ORCXIDE_`.
 - Not built from Orca: the page that connects a provider to a project (account, region and profile are fields of the
-  secret instead), secrets of another host and one `op inject` for several references. Orca has no command line for
-  secrets.
+  secret instead), the screens that connect a provider for a project ("Secret connectors"), secrets of another host and
+  one `op inject` for several references. Orca has no command line for secrets.
 - As in Orca, `secrets:` of `orca.yaml` declares names; no value or reference is read from the file. A declared
   secret is listed in the settings as "Not set" and can not be removed there. The Source Control panel says which
   secrets that were added here have no value or can not be had, with "Configure". As Orca's banner, it says nothing
