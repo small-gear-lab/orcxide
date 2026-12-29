@@ -347,8 +347,8 @@ impl Workbench {
         cx.notify();
     }
 
-    /// End these panes and these sessions of no tab, as was agreed to. The window stays with a new shell when they
-    /// were all it had.
+    /// End these panes and these sessions of no tab, as was agreed to. A window beside the main one stays with a new
+    /// shell when they were all it had.
     pub(super) fn end_terminals(
         &mut self,
         panes: &[Id],
@@ -357,7 +357,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let all = !panes.is_empty() && self.panes.keys().all(|pane| panes.contains(pane));
-        if all {
+        if all && self.is_secondary() {
             self.open_shell_tab(window, cx);
         }
         if !panes.is_empty() {

@@ -1355,7 +1355,8 @@ impl Workbench {
                 // A window beside the main one goes with its last terminal instead: the first workspace, of no
                 // repository, is always there.
                 None if self.is_secondary() => self.active = 0,
-                None => self.show_workspace(None, window, cx),
+                // Of that one the landing page is shown, when it has nothing open.
+                None => self.enter_workspace(None),
             }
         }
         let panes: Vec<_> = self.workspaces[at]
@@ -1408,7 +1409,9 @@ impl Workbench {
 
     /// The rows of the list, and which of them is of the workspace that is shown.
     fn rows(&self, cx: &Context<Self>) -> (Vec<AnyElement>, Option<usize>) {
+        // The landing page is of no workspace.
         let active = self.workspace().path.as_ref();
+        let active = active.filter(|_| !self.nothing_here());
         let projects = &self.sidebar.projects;
         let folded = &self.kept.view.list.folded;
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -1620,7 +1623,8 @@ impl Workbench {
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
                 .children(self.setup_prompt_card(cx))
-                .children(self.preflight_card(cx))
+                // The landing page has it in the middle.
+                .children(self.preflight_card(cx).filter(|_| !self.nothing_here()))
                 .children(self.daemon_banners(cx))
                 .children(self.sidebar_notes(cx).into_iter().flatten())
                 .child(super::view::left_handle(cx)),

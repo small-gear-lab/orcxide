@@ -6727,5 +6727,9 @@
   "this address": "этого адреса",
   "{} is asking for a username and password.": "{} запрашивает имя пользователя и пароль.",
   "Your connection to this site isn't private.": "Подключение к этому сайту не защищено.",
-  "That username or password didn't work.": "Неверное имя пользователя или пароль."
+  "That username or password didn't work.": "Неверное имя пользователя или пароль.",
+  "Move up workspace": "Выбрать предыдущее рабочее пространство",
+  "Move down workspace": "Выбрать следующее рабочее пространство",
+  "Add a project to get started.": "Добавьте проект, чтобы начать.",
+  "Select a workspace from the sidebar to begin.": "Выберите рабочее пространство в боковой панели."
 }

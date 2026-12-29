@@ -618,14 +618,6 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // The main window would go with its last terminal; another goes then.
-        let mut all = self.workspaces.iter().flat_map(|w| &w.tabs);
-        if !self.is_secondary()
-            && !panes.is_empty()
-            && all.all(|tab| tab.layout.panes().iter().all(|pane| panes.contains(pane)))
-        {
-            self.open_shell_tab(window, cx);
-        }
         for pane in panes {
             self.close_pane(pane, window, cx);
         }

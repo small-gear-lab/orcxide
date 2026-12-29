@@ -6464,5 +6464,9 @@
   "this address": "bu adres",
   "{} is asking for a username and password.": "{} kullanıcı adı ve parola istiyor.",
   "Your connection to this site isn't private.": "Bu siteyle bağlantınız gizli değil.",
-  "That username or password didn't work.": "Bu kullanıcı adı veya parola kabul edilmedi."
+  "That username or password didn't work.": "Bu kullanıcı adı veya parola kabul edilmedi.",
+  "Move up workspace": "Önceki çalışma alanını seç",
+  "Move down workspace": "Sonraki çalışma alanını seç",
+  "Add a project to get started.": "Başlamak için bir proje ekleyin.",
+  "Select a workspace from the sidebar to begin.": "Başlamak için kenar çubuğundan bir çalışma alanı seçin."
 }

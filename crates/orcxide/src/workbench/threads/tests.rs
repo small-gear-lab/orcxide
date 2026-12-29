@@ -114,11 +114,8 @@ fn a_thread_is_started_moved_to_done_reopened_and_deleted(cx: &mut TestAppContex
     cx.refresh().expect("drawn");
     click_selector("delete-thread", cx);
     heard(&view, cx, "deleted", |this| counts(this) == (0, 0));
-    // A shell takes the place of the last terminal, so that the window stays.
-    cx.read_entity(&view, |this, _| {
-        assert_eq!(this.workspace().tabs.len(), 1);
-        assert_eq!(this.workspace().tabs[0].agent, None);
-    });
+    // The window stays without the last terminal.
+    cx.read_entity(&view, |this, _| assert!(this.nothing_here()));
     let _ = std::fs::remove_dir_all(&root);
 }
 

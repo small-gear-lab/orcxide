@@ -580,7 +580,8 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Close the terminal of a thread. The window does not end with its last terminal.
+    /// Close the terminal of a thread. The main window then has its landing page; another is not ended with its last
+    /// terminal.
     fn close_thread_pane(
         &mut self,
         workspace: PathBuf,
@@ -592,7 +593,7 @@ impl Workbench {
         let others = tabs
             .flat_map(|tab| tab.layout.panes())
             .any(|other| other != pane);
-        if !others {
+        if !others && self.is_secondary() {
             self.enter_workspace(Some(workspace));
             self.open_shell_tab(window, cx);
         }

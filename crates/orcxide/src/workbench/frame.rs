@@ -164,7 +164,10 @@ impl Workbench {
                 let groups = &self.workspace().groups;
                 let palette = crate::terminal_view::shown_palette(&self.terminal, cx);
                 let panes = card.bg(rgb(palette.background().to_u32()));
-                let panes = if self.split_shown() {
+                let landed = self.nothing_here();
+                let panes = if landed {
+                    panes.child(div().size_full().child(self.middle(shown, cx)))
+                } else if self.split_shown() {
                     panes.child(
                         div()
                             .size_full()
@@ -184,7 +187,7 @@ impl Workbench {
                 };
                 body.children(self.sidebar(cx))
                     .child(panes)
-                    .children(self.side_panel(cx))
+                    .children(self.side_panel(cx).filter(|_| !landed))
             })
     }
 

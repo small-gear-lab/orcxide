@@ -540,9 +540,8 @@ told, and every close asks. Orca's "Don't ask again" is not built.
 ## The window and unsaved changes (#265)
 
 When the compositor or the title bar asks the window to close while the editor holds changes that are not saved, the
-window stays and asks: Cancel, Don't Save or Save, as Orca does. Closing the last terminals asks the same first; after
-"a running command" is agreed to, this is asked too. When the program of the last terminal ends by itself there is
-nothing to keep, so the window stays with the file and asks. Save writes the file as autosave does, without the
+window stays and asks: Cancel, Don't Save or Save, as Orca does. Closing the last tab leaves the window on its landing
+page (see "The landing page"), so it asks nothing. Save writes the file as autosave does, without the
 formatter, and when that fails (the file changed on disk) the window stays and says why.
 
 The window does not ask about running programs when it closes: the daemon keeps them.
@@ -2902,7 +2901,7 @@ terminals.
   bar, resized from two corners and maximized. Its tabs, place and size are remembered with the window.
 - New tabs start in the home directory or in the one of the settings. While it has the focus, the keys for a new tab
   and for closing are about its tabs.
-- Closing the last tab of all workspaces closes the window as before; the tabs of the panel come back with the next.
+- Closing the last tab of all workspaces leaves the window on its landing page, under the panel.
 - All edges and corners resize it, as in Orca.
 - `terminal create`, `list` and `close --all` take Orca's name of the panel, `--worktree global-floating-terminal`. A
   new tab needs an open window, as a split does, and does not show the panel. It is refused while the panel is off,
@@ -5574,3 +5573,11 @@ browser does not say when the network is back, so an offline page is tried again
 
 A server or a proxy that asks who is there is answered with "Sign in" over the page, as in Orca, again after a refusal.
 It is asked in a tab that the view has looked at: the requests of such a tab stop at orcxide for a moment on their way.
+
+## The landing page (ported from Orca)
+
+Closing the last tab of what the main window shows leaves the window on Orca's landing page: "Add project", "Create
+worktree" and the keys, with no workspace chosen. It used to go to another workspace's tabs, and to close the window
+with the last one of all; a window beside the main one still does. A start without saved tabs still opens a shell, where
+Orca shows the landing page, and putting the shown workspace to sleep still goes to another one. Orca's "Star on GitHub"
+is not there.

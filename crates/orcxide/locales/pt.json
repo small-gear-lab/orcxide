@@ -6543,5 +6543,9 @@
   "this address": "este endereço",
   "{} is asking for a username and password.": "{} está solicitando um nome de usuário e uma senha.",
   "Your connection to this site isn't private.": "Sua conexão com este site não é privada.",
-  "That username or password didn't work.": "Esse nome de usuário ou senha não funcionou."
+  "That username or password didn't work.": "Esse nome de usuário ou senha não funcionou.",
+  "Move up workspace": "Selecionar espaço de trabalho anterior",
+  "Move down workspace": "Selecionar próximo espaço de trabalho",
+  "Add a project to get started.": "Adicione um projeto para começar.",
+  "Select a workspace from the sidebar to begin.": "Selecione um espaço de trabalho na barra lateral para começar."
 }

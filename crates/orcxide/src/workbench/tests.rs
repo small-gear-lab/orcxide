@@ -10759,6 +10759,24 @@ fn a_port_of_an_ssh_host_is_forwarded_and_the_forward_removed_once_agreed(cx: &m
 }
 
 #[gpui_kit::test]
+fn closing_the_last_tab_leaves_the_window_on_its_landing_page(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    assert_eq!(cx.update(|_, cx| cx.windows().len()), 1);
+    assert_eq!(shape(&view, cx), (vec![], 0));
+    assert!(cx.debug_bounds("landing-add-project").is_some());
+    assert!(cx.debug_bounds("landing-create").is_some());
+    // No workspace is chosen for a new tab to be of.
+    cx.simulate_keystrokes("ctrl-t");
+    assert_eq!(shape(&view, cx), (vec![], 0));
+    // The keys of the window go on working.
+    cx.simulate_keystrokes("ctrl-b");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("landing").is_some());
+}
+
+#[gpui_kit::test]
 fn a_terminal_is_ended_from_the_resource_manager_only_once_agreed(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t");
@@ -10771,17 +10789,18 @@ fn a_terminal_is_ended_from_the_resource_manager_only_once_agreed(cx: &mut TestA
     cx.simulate_keystrokes("enter");
     assert_eq!(shape(&view, cx), (vec![1, 1], 1));
 
-    // All of them: the window stays with a new shell.
+    // All of them: the window stays on its landing page.
     let before = cx.read_entity(&view, |this, _| {
         this.panes.keys().copied().collect::<Vec<_>>()
     });
     press("status-resources", cx);
     press("resources-end-all", cx);
     press("end-terminals", cx);
-    assert_eq!(shape(&view, cx), (vec![1], 0));
+    assert_eq!(shape(&view, cx), (vec![], 0));
     cx.read_entity(&view, |this, _| {
         assert!(before.iter().all(|pane| !this.panes.contains_key(pane)));
     });
+    assert!(cx.debug_bounds("landing").is_some());
 }
 
 #[gpui_kit::test]
@@ -10850,7 +10869,7 @@ fn the_ptys_tab_shows_each_terminal_and_ends_all_of_a_workspace(cx: &mut TestApp
     assert!(said.contains("End all terminals?"), "{said}");
     assert!(said.contains("(sleep)"), "{said}");
     press("end-terminals", cx);
-    assert_eq!(shape(&view, cx), (vec![1], 0));
+    assert_eq!(shape(&view, cx), (vec![], 0));
 }
 
 #[gpui_kit::test]

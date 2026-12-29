@@ -241,10 +241,14 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Where the window goes when the workspace that is shown has neither terminals nor files left: to one that has,
-    /// or away when there is none.
+    /// Where the window goes when the workspace that is shown has neither terminals nor files left: the main one
+    /// stays on its landing page, as Orca does, and another goes to what it still has, or away.
     fn leave_empty(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab().is_some() || self.files_here().next().is_some() {
+            self.focus_active(window, cx);
+        } else if !self.is_secondary() {
+            self.overlay = None;
+            self.refresh_side(window, cx);
             self.focus_active(window, cx);
         } else if let Some(other) = self.workspaces.iter().position(|w| !w.tabs.is_empty()) {
             self.active = other;

@@ -147,6 +147,7 @@ mod jira_copy;
 mod jump;
 mod kept_branches;
 mod keybound;
+mod landing;
 mod launch_hooks;
 mod launch_picker;
 mod linear_project;
@@ -1362,7 +1363,10 @@ impl Workbench {
             self.focus_search(window, cx);
         } else if self.overlay == Some(Overlay::Settings) {
             self.focus_settings(window, cx);
-        } else if self.overlay.is_some_and(|o| o != Overlay::Chat) || self.cleanup.is_some() {
+        } else if self.overlay.is_some_and(|o| o != Overlay::Chat)
+            || self.cleanup.is_some()
+            || self.nothing_here()
+        {
             self.overlay_focus.focus(window, cx);
         } else if let Some(view) = self.active_view() {
             let view = view.clone();
@@ -1421,7 +1425,7 @@ impl Workbench {
     }
 
     fn split(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
-        if self.terminal_elsewhere() {
+        if self.terminal_elsewhere() || self.nothing_here() {
             return;
         }
         let (shell, beside) = (self.new_shell(), self.active_pane());
@@ -1506,6 +1510,15 @@ impl Workbench {
         }
         // The neighbor in its group takes the place of a tab that went.
         self.sync_groups();
+        // The main window stays when the last tab of what it shows goes, on its landing page, as in Orca.
+        if !self.is_secondary() && self.nothing_here() {
+            if at == self.active {
+                self.overlay = None;
+                self.refresh_side(window, cx);
+            }
+            self.focus_active(window, cx);
+            return;
+        }
         // Where files are open, their tabs stay.
         if self.workspace().tabs.is_empty()
             && self.files_here().next().is_none()
@@ -1519,24 +1532,15 @@ impl Workbench {
         }
         self.remember();
         let terminals = self.workspaces.iter().any(|w| !w.tabs.is_empty());
-        if !terminals && self.files.is_empty() {
+        if !terminals && self.files.is_empty() && self.is_secondary() {
             // The tab of the diffs, the graph or the browser keeps the window.
-            if self.is_secondary() && !self.is_empty_window() {
+            if self.is_empty_window() {
+                self.leave(window, cx);
+            } else {
                 self.bring_focused_forward();
                 self.ready_views(window, cx);
-                return;
             }
-            if self.is_secondary() {
-                self.leave(window, cx);
-                return;
-            }
-            // The main window stays while there are others.
-            if !self.other_windows(cx).is_empty() {
-                self.enter_workspace(None);
-                let shell = self.new_shell();
-                self.open_tab(shell, None, window, cx);
-                return;
-            }
+            return;
         }
         if !terminals && !self.unsaved_files(cx).is_empty() {
             // The program of the last terminal ended by itself: the window stays for the files.
@@ -1809,6 +1813,8 @@ impl Workbench {
             Some(Overlay::Host) => self.host_view(cx),
             Some(Overlay::Group) => self.group_view(self.bots.room.id, cx),
             Some(Overlay::File) if self.file().is_some() => self.file_view(cx),
+            // With nothing open here, the landing page.
+            _ if terminals.is_none() && self.nothing_here() => self.landing(cx),
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),
             // The guide is a dialog over the terminals.
@@ -1823,7 +1829,12 @@ impl Workbench {
     /// The actions that open a tab or go from one to another.
     fn tab_actions(root: Div, cx: &Context<Self>) -> Div {
         Self::switching_actions(root, cx)
-            .on_action(cx.listener(|this, _: &NewTab, window, cx| this.open_shell_tab(window, cx)))
+            .on_action(cx.listener(|this, _: &NewTab, window, cx| {
+                // On the landing page no workspace is chosen to open it in.
+                if !this.nothing_here() {
+                    this.open_shell_tab(window, cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
                 this.reopen_closed_tab(window, cx);
             }))

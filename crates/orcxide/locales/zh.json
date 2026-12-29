@@ -6437,5 +6437,9 @@
   "this address": "此地址",
   "{} is asking for a username and password.": "{} 要求输入用户名和密码",
   "Your connection to this site isn't private.": "你与此网站的连接不是私密连接",
-  "That username or password didn't work.": "用户名或密码不正确"
+  "That username or password didn't work.": "用户名或密码不正确",
+  "Move up workspace": "上移工作区",
+  "Move down workspace": "下移工作区",
+  "Add a project to get started.": "添加一个项目即可开始",
+  "Select a workspace from the sidebar to begin.": "从侧边栏中选择一个工作区开始"
 }

@@ -1067,8 +1067,8 @@ impl Workbench {
         .collect()
     }
 
-    /// Close the tabs and panes of a session; how many there were. With the last terminals the window would go, so a
-    /// shell is opened first.
+    /// Close the tabs and panes of a session; how many there were. A window beside the main one would go with its last
+    /// terminals, so a shell is opened there first.
     fn close_session_panes(
         &mut self,
         session: &Session,
@@ -1083,7 +1083,7 @@ impl Workbench {
         let last = tabs
             .flat_map(|tab| tab.layout.panes())
             .all(|pane| panes.contains(&pane));
-        if last {
+        if last && self.is_secondary() {
             self.open_shell_tab(window, cx);
         }
         self.close_panes(&panes, window, cx);

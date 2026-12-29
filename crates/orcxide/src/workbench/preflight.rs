@@ -202,10 +202,16 @@ impl Workbench {
         cx.notify();
     }
 
+    /// The card of the sidebar, which is shown while no project's workspace is.
     pub(super) fn preflight_card(&self, cx: &Context<Self>) -> Option<Div> {
         if self.workspace().path.is_some() {
             return None;
         }
+        self.preflight_issues(cx)
+    }
+
+    /// What is missing that the person has not dismissed.
+    pub(super) fn preflight_issues(&self, cx: &Context<Self>) -> Option<Div> {
         let preflight = &self.sidebar.preflight;
         // A dismissal holds until a GitHub project appears that was not there then.
         let shown: Vec<Issue> = preflight
