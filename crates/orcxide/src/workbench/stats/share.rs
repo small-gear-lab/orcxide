@@ -209,9 +209,13 @@ fn card(source: Source, report: &Report, range: Range, today: Date) -> String {
 
 /// The card at twice its size, as a PNG.
 fn png(svg: &str) -> Option<Vec<u8>> {
-    let mut options = resvg::usvg::Options::default();
-    options.fontdb_mut().load_system_fonts();
-    let tree = resvg::usvg::Tree::from_str(svg, &options).ok()?;
+    let fonts = resvg::usvg::FontdbResolver::system();
+    let resolvers = resvg::usvg::Resolvers {
+        font: &fonts,
+        ..resvg::usvg::Resolvers::default()
+    };
+    let options = resvg::usvg::Options::default();
+    let tree = resvg::usvg::Tree::from_str(svg, &options, &resolvers).ok()?;
     let size = tree.size().to_int_size().scale_by(2.)?;
     let mut pixels = resvg::tiny_skia::Pixmap::new(size.width(), size.height())?;
     let scale = resvg::tiny_skia::Transform::from_scale(2., 2.);

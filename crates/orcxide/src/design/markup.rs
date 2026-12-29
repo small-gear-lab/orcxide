@@ -342,7 +342,9 @@ fn touches(shape: &Shape, from: Point, to: Point) -> bool {
             let Some(ink) = tree(&svg(&[shape], (1., 1.))) else {
                 return false;
             };
-            let area = ink.root().abs_stroke_bounding_box();
+            let Some(area) = ink.root().abs_stroke_bounding_box() else {
+                return false;
+            };
             let inside = (area.left()..=area.right()).contains(&from.0)
                 && (area.top()..=area.bottom()).contains(&from.1);
             let outline = outline_of_rect((area.left(), area.top()), (area.right(), area.bottom()));
@@ -486,11 +488,13 @@ static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
 });
 
 fn tree(svg: &str) -> Option<usvg::Tree> {
-    let options = usvg::Options {
-        fontdb: FONTS.clone(),
-        ..usvg::Options::default()
+    static RESOLVER: LazyLock<usvg::FontdbResolver> =
+        LazyLock::new(|| usvg::FontdbResolver::new(|| FONTS.clone()));
+    let resolvers = usvg::Resolvers {
+        font: &*RESOLVER,
+        ..usvg::Resolvers::default()
     };
-    usvg::Tree::from_str(svg, &options).ok()
+    usvg::Tree::from_str(svg, &usvg::Options::default(), &resolvers).ok()
 }
 
 /// A count of pixels of a picture, at least one.
