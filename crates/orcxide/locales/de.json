@@ -6559,5 +6559,11 @@
   "Fork of {}": "Fork von {}",
   "Fast-forward": "Per Fast-Forward aktualisieren",
   "Publish Branch": "Branch veröffentlichen",
-  "Collapse Folder": "Ordner einklappen"
+  "Collapse Folder": "Ordner einklappen",
+  "Primary worktree (original clone directory)": "Primärer Worktree (ursprüngliches Klonverzeichnis)",
+  "Partial checkout. Files outside these paths are not on disk.": "Sparse-Checkout. Dateien außerhalb dieser Pfade befinden sich nicht auf dem Datenträger.",
+  "Notifications muted": "Benachrichtigungen stummgeschaltet",
+  "About sparse checkout scope": "Zum Umfang des Sparse-Checkouts",
+  "Search covers files present on disk.": "Die Suche erfasst Dateien auf dem Datenträger.",
+  "{}, +{} more": "{}, +{} weitere"
 }

@@ -16,12 +16,15 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Scope, changed_files, empty_directories, files_apart, follow_links};
 
 use super::Workbench;
+use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
 
 /// How many rows are drawn; more are not looked through by eye.
@@ -31,6 +34,8 @@ const ROWS: usize = 2000;
 #[derive(Default)]
 pub(super) struct Explorer {
     root: PathBuf,
+    /// Only a part of the workspace is checked out.
+    sparse: bool,
     paths: Vec<String>,
     /// The letter of git by path.
     status: HashMap<String, char>,
@@ -282,20 +287,23 @@ impl Workbench {
                 );
                 let status = changed.into_iter().map(|f| (f.path, f.status)).collect();
                 let lone = compact::lone(&root, &paths);
-                (paths, status, ignored, faded, lone)
+                let sparse = orcxide_core::checked_out_folders(&root).is_some();
+                (paths, status, ignored, faded, lone, sparse)
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (paths, status, ignored, faded, lone) = reading.await;
+            let (paths, status, ignored, faded, lone, sparse) = reading.await;
             let _ = this.update(cx, |this, cx| {
                 let explorer = &this.explorer;
                 if explorer.root == root
                     && (explorer.paths != paths
                         || explorer.status != status
                         || explorer.ignored != ignored
-                        || explorer.lone != lone)
+                        || explorer.lone != lone
+                        || explorer.sparse != sparse)
                 {
                     this.explorer.lone = lone;
+                    this.explorer.sparse = sparse;
                     this.explorer.ignored = ignored;
                     this.explorer.faded = faded;
                     this.explorer.paths = paths;
@@ -644,6 +652,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .child(self.explorer_heading(cx))
+            .children(self.explorer.sparse.then(|| Self::sparse_notice(cx)))
             .children(self.filter_field(cx))
             .children(self.explorer.problem.clone().map(|problem| {
                 div()
@@ -654,6 +663,50 @@ impl Workbench {
             }))
             .child(self.explorer_list(cx))
             .children(self.explorer_menu(cx))
+    }
+
+    /// As in Orca, what says that not all files are on disk, and what that means.
+    fn sparse_notice(cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let about = Popover::new("sparse-about")
+            .trigger(
+                Button::new("sparse-about-button")
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Info)
+                    .tooltip(tr("About sparse checkout scope")),
+            )
+            .content(move |_, _, _| {
+                div()
+                    .w_72()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .text_xs()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(tr("Sparse checkout")),
+                    )
+                    .child(
+                        div()
+                            .text_color(muted)
+                            .child(tr("Search covers files present on disk.")),
+                    )
+            });
+        div()
+            .debug_selector(|| "sparse-notice".to_owned())
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_between()
+            .px_3()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .text_xs()
+            .text_color(muted)
+            .child(tr("Sparse checkout"))
+            .child(about)
     }
 
     /// The name of the directory whose files are listed, and what is done with the list of them.

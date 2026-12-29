@@ -6459,5 +6459,11 @@
   "Fork of {}": "{} 的派生",
   "Fast-forward": "快进",
   "Publish Branch": "发布分支",
-  "Collapse Folder": "折叠文件夹"
+  "Collapse Folder": "折叠文件夹",
+  "Primary worktree (original clone directory)": "主工作树(原始克隆目录)",
+  "Partial checkout. Files outside these paths are not on disk.": "部分检出，这些路径之外的文件不在磁盘上",
+  "Notifications muted": "通知已静音",
+  "About sparse checkout scope": "关于稀疏检出范围",
+  "Search covers files present on disk.": "搜索磁盘上现有的文件。",
+  "{}, +{} more": "{}，另有 {} 个"
 }

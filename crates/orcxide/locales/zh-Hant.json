@@ -6459,5 +6459,11 @@
   "Fork of {}": "{} 的分支",
   "Fast-forward": "快轉",
   "Publish Branch": "發布分支",
-  "Collapse Folder": "收合資料夾"
+  "Collapse Folder": "收合資料夾",
+  "Primary worktree (original clone directory)": "主工作樹（原始複製目錄）",
+  "Partial checkout. Files outside these paths are not on disk.": "部分檢出。這些路徑之外的檔案不在磁碟上。",
+  "Notifications muted": "通知已靜音",
+  "About sparse checkout scope": "關於稀疏檢出範圍",
+  "Search covers files present on disk.": "搜尋磁碟上現有的檔案。",
+  "{}, +{} more": "{}，另有 {} 個"
 }

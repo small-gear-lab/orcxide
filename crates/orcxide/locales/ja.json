@@ -6458,5 +6458,11 @@
   "Fork of {}": "{} のフォーク",
   "Fast-forward": "Fast-forward",
   "Publish Branch": "ブランチを公開",
-  "Collapse Folder": "フォルダーを折りたたむ"
+  "Collapse Folder": "フォルダーを折りたたむ",
+  "Primary worktree (original clone directory)": "プライマリワークツリー (元のクローンディレクトリ)",
+  "Partial checkout. Files outside these paths are not on disk.": "部分的なチェックアウト。これらのパスの外にあるファイルはディスク上にありません。",
+  "Notifications muted": "通知はミュート中",
+  "About sparse checkout scope": "スパースチェックアウトの範囲について",
+  "Search covers files present on disk.": "ディスク上にあるファイルが検索対象です。",
+  "{}, +{} more": "{}、他 {} 件"
 }

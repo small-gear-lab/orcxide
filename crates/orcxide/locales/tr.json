@@ -6486,5 +6486,11 @@
   "Fork of {}": "{} çatalı",
   "Fast-forward": "Fast-forward",
   "Publish Branch": "Branch'i Yayınla",
-  "Collapse Folder": "Klasörü Daralt"
+  "Collapse Folder": "Klasörü Daralt",
+  "Primary worktree (original clone directory)": "Birincil worktree (orijinal clone dizini)",
+  "Partial checkout. Files outside these paths are not on disk.": "Kısmi checkout. Bu yolların dışındaki dosyalar diskte bulunmaz.",
+  "Notifications muted": "Bildirimler sessize alındı",
+  "About sparse checkout scope": "Sparse checkout kapsamı hakkında",
+  "Search covers files present on disk.": "Arama diskteki dosyaları kapsar.",
+  "{}, +{} more": "{}, +{} tane daha"
 }

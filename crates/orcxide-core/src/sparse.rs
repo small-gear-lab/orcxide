@@ -6,6 +6,9 @@
 
 //! Named sets of directories for sparse checkouts.
 
+use std::fs;
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 
 /// The longest name of a preset.
@@ -95,6 +98,46 @@ impl SparsePreset {
     }
 }
 
+/// What the git configuration `file` says of `core.sparseCheckout`, if anything.
+fn sparse_in(file: &Path) -> Option<bool> {
+    let text = fs::read_to_string(file).ok()?.to_lowercase();
+    for line in text.lines().rev() {
+        if let Some((name, value)) = line.split_once('=')
+            && name.trim() == "sparsecheckout"
+        {
+            return Some(value.trim() == "true");
+        }
+    }
+    None
+}
+
+/// The folders that the worktree at `worktree` has checked out, when only a part of it is (`git sparse-checkout`).
+#[must_use]
+pub fn checked_out_folders(worktree: &Path) -> Option<Vec<String>> {
+    let dot = worktree.join(".git");
+    let git = if dot.is_dir() {
+        dot
+    } else {
+        let said = fs::read_to_string(dot).ok()?;
+        worktree.join(said.strip_prefix("gitdir:")?.trim())
+    };
+    let common = fs::read_to_string(git.join("commondir"))
+        .map_or_else(|_| git.clone(), |said| git.join(said.trim()));
+    // What the worktree says of itself goes before what all of the repository say.
+    if !sparse_in(&git.join("config.worktree")).or_else(|| sparse_in(&common.join("config")))? {
+        return None;
+    }
+    let patterns = fs::read_to_string(git.join("info/sparse-checkout")).unwrap_or_default();
+    let lines: Vec<&str> = patterns.lines().collect();
+    // In a cone, a folder whose own folders are left out again only leads to another.
+    let folders = lines.iter().filter_map(|line| {
+        let folder = line.strip_prefix('/')?.strip_suffix('/')?;
+        let leads = lines.contains(&format!("!/{folder}/*/").as_str());
+        (!leads).then(|| folder.to_owned())
+    });
+    Some(folders.collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +162,23 @@ mod tests {
             Err(PresetProblem::NameExists("Web".to_owned()))
         );
         assert!(SparsePreset::typed("web", "a", &others, Some("Web")).is_ok());
+    }
+
+    #[test]
+    fn the_folders_of_a_sparse_checkout_are_read() {
+        let root = std::env::temp_dir().join(format!("orcxide-cone-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".git/info")).expect("directory");
+        assert_eq!(super::checked_out_folders(&root), None);
+        std::fs::write(
+            root.join(".git/config"),
+            "[core]\n\tsparseCheckout = true\n",
+        )
+        .expect("write");
+        let cone = "/*\n!/*/\n/docs/\n/src/\n!/src/*/\n/src/app/\n";
+        std::fs::write(root.join(".git/info/sparse-checkout"), cone).expect("write");
+        let found = super::checked_out_folders(&root);
+        assert_eq!(found, Some(vec!["docs".to_owned(), "src/app".to_owned()]));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

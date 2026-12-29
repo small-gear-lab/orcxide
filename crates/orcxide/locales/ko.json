@@ -6459,5 +6459,11 @@
   "Fork of {}": "{}의 포크",
   "Fast-forward": "Fast-forward",
   "Publish Branch": "브랜치 게시",
-  "Collapse Folder": "폴더 축소"
+  "Collapse Folder": "폴더 축소",
+  "Primary worktree (original clone directory)": "기본 워크트리(원래 복제 디렉터리)",
+  "Partial checkout. Files outside these paths are not on disk.": "부분 체크아웃. 이 경로 외부의 파일은 디스크에 없습니다.",
+  "Notifications muted": "알림 음소거됨",
+  "About sparse checkout scope": "스파스 체크아웃 범위 안내",
+  "Search covers files present on disk.": "디스크에 있는 파일을 검색합니다.",
+  "{}, +{} more": "{}, 외 {}개"
 }

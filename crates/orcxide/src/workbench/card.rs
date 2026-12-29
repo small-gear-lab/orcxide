@@ -8,8 +8,10 @@
 
 //! A row of the list of workspaces, and the pull requests of their branches.
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
@@ -50,6 +52,27 @@ fn pulls_due(asked: Option<Duration>, cadence: PrRefresh, returned: bool) -> boo
 const PULLS_EVERY: Duration = Duration::from_secs(120);
 
 /// How much of a workspace its card says.
+/// Which folders of a sparse checkout are there, looked for again after a while: cards are drawn often.
+#[derive(Default)]
+pub(super) struct Sparse(RefCell<HashMap<PathBuf, Looked>>);
+
+/// When the folders of a worktree were looked for, and what was found.
+type Looked = (Instant, Option<Rc<[String]>>);
+
+impl Sparse {
+    fn folders(&self, worktree: &Path) -> Option<Rc<[String]>> {
+        let mut known = self.0.borrow_mut();
+        if let Some((looked, folders)) = known.get(worktree)
+            && looked.elapsed() < Duration::from_secs(5)
+        {
+            return folders.clone();
+        }
+        let folders = orcxide_core::checked_out_folders(worktree).map(Rc::from);
+        known.insert(worktree.to_owned(), (Instant::now(), folders.clone()));
+        folders
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(super) enum Layout {
@@ -587,6 +610,52 @@ impl Workbench {
         lines
     }
 
+    /// The marks of what a workspace is: the clone itself, only partly checked out, or not to be told about.
+    fn kind_marks(&self, entry: Entry, project: &Project) -> Vec<AnyElement> {
+        let worktree = &project.worktrees[entry.place];
+        let id = entry.project * 1000 + entry.place;
+        let detailed = self.kept.view.cards.layout == Layout::Detailed;
+        let mark = |name: &str, icon: IconName, said: String| {
+            let selector = format!("{name}-{id}");
+            div()
+                .id(SharedString::from(selector.clone()))
+                .debug_selector(move || selector)
+                .child(Icon::new(icon).xsmall())
+                .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+                .into_any_element()
+        };
+        let mut marks = Vec::new();
+        if detailed && entry.place == 0 && !project.repository.folder {
+            let said = tr("Primary worktree (original clone directory)").to_owned();
+            marks.push(mark("primary", IconName::House, said));
+        }
+        let sparse = (detailed && !project.repository.folder)
+            .then(|| self.sidebar.sparse.folders(&worktree.path))
+            .flatten();
+        if let Some(folders) = sparse {
+            let mut said =
+                tr("Partial checkout. Files outside these paths are not on disk.").to_owned();
+            let shown = folders
+                .iter()
+                .take(4)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            if folders.len() > 4 {
+                let more = (folders.len() - 4).to_string();
+                said = format!("{said}\n{}", trf("{}, +{} more", &[&shown, &more]));
+            } else if !shown.is_empty() {
+                said = format!("{said}\n{shown}");
+            }
+            marks.push(mark("sparse", IconName::FolderMinus, said));
+        }
+        if project.details.get(&worktree.path).is_some_and(|d| d.muted) {
+            let said = tr("Notifications muted").to_owned();
+            marks.push(mark("muted", IconName::BellOff, said));
+        }
+        marks
+    }
+
     /// The issue, the pull request and where the workspace was made, each a mark on one line.
     fn badges(&self, entry: Entry, project: &Project, cx: &Context<Self>) -> Option<AnyElement> {
         let cards = &self.kept.view.cards;
@@ -619,7 +688,7 @@ impl Workbench {
                     cx.open_url(&url);
                 })
         };
-        let mut badges = Vec::new();
+        let mut badges = self.kind_marks(entry, project);
         if let Some(pull) = pull {
             let words = if pull.merge_request {
                 "MR !{}"

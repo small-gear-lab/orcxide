@@ -281,7 +281,7 @@ pub use source::{
     Source, branch_change, commit, fetch, push, source, stage, stage_all, stage_paths,
     staged_change, switch, unstage,
 };
-pub use sparse::{PresetProblem, SparsePreset, sparse_directories};
+pub use sparse::{PresetProblem, SparsePreset, checked_out_folders, sparse_directories};
 pub use ssh::ssh_hosts;
 pub use state::{State, landed, state};
 pub use statuses::Status;

@@ -133,6 +133,8 @@ pub(super) struct Sidebar {
     pub(super) preflight: super::preflight::Preflight,
     /// Where the setup that is about to run says how it ended, for the agent that waits for it.
     pub(super) after_setup: Option<PathBuf>,
+    /// Which folders of a sparse checkout are there, as last looked for on the cards.
+    pub(super) sparse: super::card::Sparse,
     /// What the agent of a forked session is given, once it starts in the workspace at this path.
     pub(super) fork_draft: Option<(PathBuf, String)>,
     /// The worktrees made outside that are left out.

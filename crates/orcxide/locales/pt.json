@@ -6565,5 +6565,11 @@
   "Fork of {}": "Fork de {}",
   "Fast-forward": "Fast-forward",
   "Publish Branch": "Publicar Branch",
-  "Collapse Folder": "Recolher Pasta"
+  "Collapse Folder": "Recolher Pasta",
+  "Primary worktree (original clone directory)": "Worktree primária (diretório de clone original)",
+  "Partial checkout. Files outside these paths are not on disk.": "Checkout parcial. Arquivos fora desses caminhos não estão no disco.",
+  "Notifications muted": "Notificações silenciadas",
+  "About sparse checkout scope": "Sobre o escopo do checkout esparso",
+  "Search covers files present on disk.": "A busca inclui arquivos presentes no disco.",
+  "{}, +{} more": "{}, +{} mais"
 }

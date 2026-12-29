@@ -6749,5 +6749,11 @@
   "Fork of {}": "Ответвление {}",
   "Fast-forward": "Перемотать вперёд",
   "Publish Branch": "Опубликовать ветку",
-  "Collapse Folder": "Свернуть папку"
+  "Collapse Folder": "Свернуть папку",
+  "Primary worktree (original clone directory)": "Основное рабочее дерево (исходная папка клонирования)",
+  "Partial checkout. Files outside these paths are not on disk.": "Частичная выгрузка. Файлов за пределами этих путей нет на диске.",
+  "Notifications muted": "Уведомления отключены",
+  "About sparse checkout scope": "Об области выборочной выгрузки",
+  "Search covers files present on disk.": "Поиск по файлам на диске.",
+  "{}, +{} more": "{}, ещё +{}"
 }
