@@ -5370,9 +5370,13 @@ narrower than 260 pixels.
   daemon is found as the parent of the programs of its terminals, so it is left out while none runs.
 - Rows are chosen with Ctrl or Shift and ended together, asked first as every end of a terminal is. A plain press still
   goes to the terminal.
-- Not built: Orca's separate Terminals tab (with the details of one terminal and End all of a workspace) and the
-  figures of other machines. Orca keeps a history of the memory of each workspace but draws none of it, so neither does
-  orcxide.
+- Orca's "PTYs" tab is there: the terminals with no tab first, then each workspace, the one used last above; each row
+  with "End", "Go to terminal" and its details, and "End all" for a line. "End all" ends at once when nothing runs, and
+  otherwise asks, naming the programs. One with no tab that an agent owns is left, saying "Agent running".
+- Not as in Orca: "End" of one row asks too when something runs in it, the buttons do not hide until the pointer is
+  there, a terminal has no incarnation, and there is one list for the whole machine.
+- Not built: the figures of other machines. Orca keeps a history of the memory of each workspace but draws none of it,
+  so neither does orcxide.
 
 ## Subagents are named as Orca names them (ported from Orca)
 

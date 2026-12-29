@@ -187,5 +187,8 @@
   "Importing these themes would exceed the {} custom terminal theme limit. Deselect {} new themes and try again.#one": "Importing these themes would exceed the {} custom terminal theme limit. Deselect {} new theme and try again.",
   "{} labels#one": "{} label",
   "{} members#one": "{} member",
-  "{} scoped issues#one": "{} scoped issue"
+  "{} scoped issues#one": "{} scoped issue",
+  "{} PTYs#one": "{} PTY",
+  "{} sessions are running agents or other programs.#one": "{} session is running an agent or another program.",
+  "Couldn't check for running work in {} terminals.#one": "Couldn't check for running work in {} terminal."
 }

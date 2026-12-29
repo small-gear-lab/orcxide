@@ -10,6 +10,8 @@
 //! The Resource Manager of the status bar: what each workspace and each terminal takes, and ending the terminals
 //! that are left over.
 
+mod ptys;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -40,6 +42,14 @@ enum Sort {
 #[derive(Default)]
 pub(super) struct Resources {
     card: bool,
+    /// Whether the PTYs tab is shown, and not the Resources one.
+    listing: bool,
+    /// The lines of that tab that are open, the rows whose details are, and those an "End all" left running.
+    open_groups: HashSet<ptys::GroupKey>,
+    details: HashSet<Picked>,
+    kept: Vec<Picked>,
+    /// When the terminals were last read, in seconds since 1970.
+    observed: Option<i64>,
     sort: Sort,
     /// Every terminal of the daemon, once it was asked.
     pub(super) sessions: Option<Vec<SessionInfo>>,
@@ -65,7 +75,7 @@ struct Part {
 }
 
 /// A terminal that a row of the list stands for.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Picked {
     Pane(Id),
     Orphan(SessionId),
@@ -234,6 +244,7 @@ impl Workbench {
             let (sessions, usage) = reading.await;
             let _ = this.update(cx, |this, cx| {
                 this.usage.resources.sessions.clone_from(&sessions);
+                this.usage.resources.observed = Some(jiff::Timestamp::now().as_second());
                 let sessions = sessions.unwrap_or_default();
                 let mut mine = this.own_sessions(cx);
                 mine.extend(this.working_sessions());
@@ -645,6 +656,9 @@ impl Workbench {
 
     /// Every row of the list that can be chosen, as they follow each other.
     fn pickable(&self, cx: &App) -> Vec<Picked> {
+        if self.usage.resources.listing {
+            return self.shown_ptys(cx);
+        }
         let shown = self.resource_groups(cx).into_iter();
         let mine =
             shown.flat_map(|group| group.terminals.into_iter().map(|t| Picked::Pane(t.pane)));
@@ -773,6 +787,49 @@ impl Workbench {
             }
         }
         rows
+    }
+
+    /// The two tabs of the card.
+    fn resource_tabs(&self, cx: &Context<Self>) -> Div {
+        let shown = self.usage.resources.listing;
+        let count = self.panes.len() + self.usage.resources.orphans.len();
+        let tab = |id: &'static str, name: String, listing: bool| {
+            div()
+                .id(id)
+                .debug_selector(move || id.to_owned())
+                .py_1()
+                .cursor_pointer()
+                .border_b_2()
+                .when(shown == listing, |tab| {
+                    tab.border_color(cx.theme().foreground)
+                        .font_weight(FontWeight::MEDIUM)
+                })
+                .when(shown != listing, |tab| {
+                    tab.border_color(transparent_black())
+                        .text_color(cx.theme().muted_foreground)
+                })
+                .child(name)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let resources = &mut this.usage.resources;
+                    if resources.listing != listing {
+                        resources.listing = listing;
+                        resources.picked.clear();
+                        cx.notify();
+                    }
+                }))
+        };
+        div()
+            .flex()
+            .gap_4()
+            .px_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(tab("resources-tab", tr("Resources").to_owned(), false))
+            .child(tab(
+                "resources-ptys-tab",
+                format!("{} {count}", tr("PTYs")),
+                true,
+            ))
     }
 
     fn resource_header(&self, cx: &Context<Self>) -> Div {
@@ -913,8 +970,13 @@ impl Workbench {
         if !self.usage.resources.card {
             return None;
         }
-        let rows = self.workspace_rows(cx);
-        let idle = rows.is_empty().then(|| {
+        let listing = self.usage.resources.listing;
+        let rows = if listing {
+            Vec::new()
+        } else {
+            self.workspace_rows(cx)
+        };
+        let idle = (!listing && rows.is_empty()).then(|| {
             div()
                 .px_2()
                 .py_3()
@@ -953,12 +1015,21 @@ impl Workbench {
             .text_color(cx.theme().popover_foreground)
             .text_xs()
             .shadow_lg()
-            .child(self.resource_header(cx))
+            .child(self.resource_tabs(cx))
+            .children((!listing).then(|| self.resource_header(cx)))
             .children(self.daemon_stalled().then(|| Self::unreachable_banner(cx)))
-            .children(self.app_rows(cx))
+            .children(if listing {
+                self.pty_rows(cx)
+            } else {
+                self.app_rows(cx)
+            })
             .children(rows)
             .children(idle)
-            .children(self.orphan_rows(cx))
+            .children(if listing {
+                Vec::new()
+            } else {
+                self.orphan_rows(cx)
+            })
             .children(self.picked_rows_bar(cx))
             .child(Self::resource_footer(cx));
         // A press beside the card closes it.

@@ -10708,6 +10708,52 @@ fn terminals_chosen_in_the_resource_manager_are_ended_together_once_agreed(
 }
 
 #[gpui_kit::test]
+fn the_ptys_tab_shows_each_terminal_and_ends_all_of_a_workspace(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    press("status-resources", cx);
+    press("resources-ptys-tab", cx);
+    // The lines are shut at first, and there is one for the workspace.
+    assert!(cx.debug_bounds("pty-row-0").is_none());
+    press("pty-group-0", cx);
+    press("pty-row-0", cx);
+    assert!(cx.debug_bounds("pty-details-0").is_some());
+    // One in which nothing runs is ended at once.
+    until(cx, "idle", |cx| {
+        cx.read_entity(&view, |this, cx| {
+            this.panes
+                .values()
+                .all(|pane| pane.view.read(cx).running() == orcxide_terminal::Running::Nothing)
+        })
+    });
+    press("pty-end-0", cx);
+    assert_eq!(asked(&view, cx), None);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+    // With a program in one, "End all" asks, and names what is lost.
+    cx.update(|_, cx| {
+        let pane = view.read(cx).active_view().expect("a pane");
+        pane.read(cx).send_bytes(b"sleep 60\n".to_vec());
+    });
+    until(cx, "running", |cx| {
+        cx.read_entity(&view, |this, cx| {
+            this.panes.values().any(|pane| {
+                matches!(
+                    pane.view.read(cx).running(),
+                    orcxide_terminal::Running::Program(_)
+                )
+            })
+        })
+    });
+    assert!(cx.debug_bounds("resources-card").is_some());
+    press("pty-end-all-0", cx);
+    let said = asked(&view, cx).expect("asked");
+    assert!(said.contains("End all terminals?"), "{said}");
+    assert!(said.contains("(sleep)"), "{said}");
+    press("end-terminals", cx);
+    assert_eq!(shape(&view, cx), (vec![1], 0));
+}
+
+#[gpui_kit::test]
 fn a_terminal_with_no_tab_is_ended_and_one_another_shows_is_not(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-orphan-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
