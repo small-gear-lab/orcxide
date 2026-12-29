@@ -21,7 +21,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
-use crate::browser::passwords::{Entry, Failure, Summary, Vaults, csv, host_of, key::Keyring};
+use crate::browser::passwords::{Entry, Failure, Summary, Vaults, csv, host_of};
 use crate::browser::profiles::Profile;
 use crate::i18n::{tr, trf};
 use crate::workbench::browser_import::since;
@@ -51,11 +51,7 @@ pub(in crate::workbench) struct State {
 
 impl Default for State {
     fn default() -> Self {
-        // Tests must not read the keyring or the files of whoever runs them.
-        let directory = orcxide_core::Places::of_user()
-            .filter(|_| !cfg!(test))
-            .map(|places| places.registry.with_file_name("browser-passwords"));
-        Self::of(Vaults::new(directory, Keyring::default()))
+        Self::of(Vaults::of_user())
     }
 }
 

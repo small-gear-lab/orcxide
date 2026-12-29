@@ -86,6 +86,18 @@ pub fn source(root: &Path, id: &str) -> Option<String> {
     Some(said.chars().take(200).collect()).filter(|said: &String| !said.is_empty())
 }
 
+/// The file of a profile that was made to hold imported cookies.
+const IMPORTED: &str = "orcxide-imported";
+
+/// Note that the profile `id` under `root` was made to hold imported cookies.
+pub fn mark_imported(root: &Path, id: &str) -> Result<(), String> {
+    fs::write(root.join(id).join(IMPORTED), "").map_err(|error| error.to_string())
+}
+
+pub fn is_imported(root: &Path, id: &str) -> bool {
+    root.join(id).join(IMPORTED).is_file()
+}
+
 /// A new profile under `root` that is called `label`.
 pub fn create(root: &Path, old: &[PathBuf], label: &str) -> Result<Profile, String> {
     let label: String = label.trim().chars().take(LONGEST).collect();

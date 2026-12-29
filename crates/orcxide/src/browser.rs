@@ -444,6 +444,19 @@ impl Session {
         self.show(created["targetId"].as_str().unwrap_or_default())
     }
 
+    /// Close the tab `id` and open nothing for it, as when it went to another profile. A browser whose last tab is
+    /// closed ends.
+    pub fn discard_page(&mut self, id: &str) -> Result<(), String> {
+        self.page = None;
+        // A browser without a window does not end by itself, and would be given an empty tab when next looked at.
+        if self.pages()?.iter().all(|page| page.id == id) {
+            profiles::close(&self.profile);
+            return Ok(());
+        }
+        self.call("Target.closeTarget", &json!({ "targetId": id }))
+            .map(drop)
+    }
+
     /// Close the tab `id`. When it is the one shown, `next` is shown instead, or another, or an empty one.
     pub fn close_page(&mut self, id: &str, next: Option<&str>) -> Result<(), String> {
         // Without any tab the browser ends, and a workspace keeps one as the window shows one.

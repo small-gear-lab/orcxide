@@ -1305,7 +1305,7 @@ pictures, PDF and tabs. They drive the Chromium of orcxide, over the DevTools po
 as before: there is one browser, whose tabs are each of a worktree (see "Browser view"). The refs of the snapshot are
 its numbers: `[3]` is `@e3`. Pictures go into the runtime directory, which only the user can read.
 
-Missing: Orca's `open-url`, `browser exec`, cookies, storage, profiles, network, console and viewport commands, the
+Missing: Orca's `open-url`, `browser exec`, cookies, storage, network, console and viewport commands, the
 mouse commands, `tab annotations`, `snapshot`'s filters and `wait`'s globs for `--url`.
 
 Unlike Orca, what would be deleted or written over asks for `--force` and is named in the refusal: `tab close`, `fill`
@@ -4987,6 +4987,10 @@ the profile of the settings is that of new tabs. A switch is asked first, as it 
 - The saved layout names the profile of each page. The pages of all profiles are opened again on the first turn to the
   browser.
 - What differs: the submenu says "Profile" without the name of the chosen one beside it, which is marked in the list.
+- `browser tab profile list|create|delete|set-default|set|show|use-default|clone` and `tab create --profile` are those
+  of Orca. `set` and `use-default` open the page anew, so the tab gets another id and loses its history, and are
+  refused without `--force`, as is `delete`, which takes the passwords of the profile with it. `tab create --headless`
+  changes nothing, as in Orca where there is a window on the desktop.
 
 ## Slow tests
 

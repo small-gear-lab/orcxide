@@ -42,6 +42,8 @@ macro_rules! element_command {
     };
 }
 
+pub(super) mod profile;
+
 pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser snapshot",
@@ -236,9 +238,10 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "browser tab list",
-        flags: "worktree",
+        flags: "worktree show-profile",
+        switches: "show-profile",
         summary: "List open browser tabs",
-        usage: "browser tab list [--worktree <selector>] [--json]",
+        usage: "browser tab list [--worktree <selector>] [--show-profile] [--json]",
         run: tab_list,
         ..SPEC
     },
@@ -271,9 +274,9 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "browser tab create",
         summary: "Create a new browser tab in the current worktree",
-        usage: "browser tab create [--url <url>] [--worktree <selector>] [--split <right|left|down|up>] [--focus] [--json]",
-        flags: "url worktree split focus",
-        switches: "focus",
+        usage: "browser tab create [--url <url>] [--worktree <selector>] [--profile <id>] [--split <right|left|down|up>] [--focus] [--headless] [--json]",
+        flags: "url worktree split focus profile headless",
+        switches: "focus headless",
         notes: &[
             "The tab opens behind the visible one; --focus shows it in its worktree without switching worktrees. --split puts the browser in a pane beside the terminal that ran the command; without an open window the tab opens plain.",
         ],
@@ -1158,10 +1161,18 @@ fn every_tab(call: &Call, all: bool) -> Result<Vec<(PathBuf, Value)>, Failure> {
 }
 
 fn tab_list(call: &Call) -> Result<Reply, Failure> {
-    let tabs: Vec<Value> = every_tab(call, false)?
+    let mut tabs: Vec<Value> = every_tab(call, false)?
         .into_iter()
         .map(|(_, tab)| tab)
         .collect();
+    let labelled = call.has("show-profile");
+    if labelled {
+        for tab in &mut tabs {
+            if let Some(label) = profile::label_of(text_of(tab, "profileId")) {
+                tab["profileLabel"] = json!(label);
+            }
+        }
+    }
     let mut text = String::new();
     for tab in &tabs {
         let marker = if tab["active"] == true { "* " } else { "  " };
@@ -1173,6 +1184,13 @@ fn tab_list(call: &Call) -> Result<Reply, Failure> {
             text_of(tab, "title"),
             text_of(tab, "url")
         );
+        if labelled {
+            text.pop();
+            let label = tab["profileLabel"]
+                .as_str()
+                .or_else(|| tab["profileId"].as_str());
+            let _ = writeln!(text, "  [{}]", label.unwrap_or("Unknown"));
+        }
     }
     let text = if tabs.is_empty() {
         "No browser tabs open.".to_owned()
@@ -1274,8 +1292,13 @@ fn workspace_directory(call: &Call) -> Result<Option<PathBuf>, Failure> {
 fn tab_create(call: &Call) -> Result<Reply, Failure> {
     let split = split_side(call)?;
     let focus = call.has("focus");
-    // A new tab is of the usual profile, wherever the one that is shown is.
-    let (profile, program) = places_of(None, None).map_err(failed)?;
+    // A new tab is of the usual profile, wherever the one that is shown is. `--headless` changes nothing here, as in
+    // Orca where there is a window on the desktop.
+    let (profile, program) = if call.has("profile") {
+        profile::directory_of(call.required("profile")?)?
+    } else {
+        places_of(None, None).map_err(failed)?
+    };
     let started = Session::connect(&profile).is_err();
     let session = session(&profile, program.as_deref()).map_err(failed)?;
     let mut session = in_workspace(call, session)?;

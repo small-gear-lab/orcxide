@@ -153,6 +153,15 @@ pub struct Vaults {
 }
 
 impl Vaults {
+    /// The vaults of whoever runs this, with their keyring.
+    pub fn of_user() -> Self {
+        // Tests must not read the keyring or the files of whoever runs them.
+        let directory = orcxide_core::Places::of_user()
+            .filter(|_| !cfg!(test))
+            .map(|places| places.registry.with_file_name("browser-passwords"));
+        Self::new(directory, Keyring::default())
+    }
+
     pub fn new(directory: Option<PathBuf>, keyring: Keyring) -> Self {
         Self {
             directory,
