@@ -6493,5 +6493,11 @@
   "About sparse checkout scope": "Sparse checkout kapsamı hakkında",
   "Search covers files present on disk.": "Arama diskteki dosyaları kapsar.",
   "{}, +{} more": "{}, +{} tane daha",
-  "Show full message": "Mesajın tamamını göster"
+  "Show full message": "Mesajın tamamını göster",
+  "{} running in other workspaces": "{} tanesi diğer çalışma alanlarında çalışıyor",
+  "Suggested": "Önerilenler",
+  "Remove from history": "Geçmişten kaldır",
+  "Removed “{}” from history": "“{}” geçmişten kaldırıldı",
+  "New Tab": "Yeni Sekme",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Yukarıda arama yapın veya bir adres girin. Ziyaret ettiğiniz siteler, bu çalışma alanında çalışan geliştirme sunucuları, çalışma alanının PR'ı ve sorunu burada görünür."
 }

@@ -5566,6 +5566,13 @@ keeps that choice for the agent (`agents.settings.<id>.surface`), choosing the d
 changed, the agents that stay where they were are named with "Set all to …". Not as Orca: the notice is a line on the
 page of the agents, not a toast, and there is no "Choose per agent" link.
 
+## The page of an empty tab (ported from Orca)
+
+An empty tab of the browser lists what Orca lists: the servers that run in this workspace and, folded, in the others, the
+pull request and issues of this workspace, and the sites visited most, which can be removed from the history and put
+back. A port is listed once `curl` got a page from it. A globe stands where Orca draws the icon of the site, the servers
+of this machine are what is scanned (not those of an SSH host), and the putting back is a line of the page, not a toast.
+
 ## A page of the browser that does not load (ported from Orca)
 
 As in Orca, such a page is covered by what went wrong, "Retry", for a certificate "Open Externally" and "Proceed

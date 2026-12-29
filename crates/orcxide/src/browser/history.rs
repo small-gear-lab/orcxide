@@ -279,6 +279,32 @@ impl History {
         found.take(3).collect()
     }
 
+    /// The pages of the web that are visited most and most lately, without those of this machine: servers there are
+    /// listed for what they serve now.
+    pub fn top_sites(&self, limit: usize, now: i64) -> Vec<&Visit> {
+        let elsewhere = |url: &str| {
+            let Ok(url) = url::Url::parse(url) else {
+                return false;
+            };
+            let host = url.host_str().unwrap_or_default().trim_end_matches('.');
+            matches!(url.scheme(), "http" | "https")
+                && !matches!(
+                    host,
+                    "localhost" | "127.0.0.1" | "0.0.0.0" | "[::1]" | "[::]"
+                )
+                && !host.ends_with(".localhost")
+        };
+        let mut found: Vec<&Visit> = self.visits.iter().filter(|v| elsewhere(&v.url)).collect();
+        found.sort_by(|a, b| {
+            score(b, now)
+                .cmp(&score(a, now))
+                .then(b.last_visited_at.cmp(&a.last_visited_at))
+                .then(a.url.cmp(&b.url))
+        });
+        found.truncate(limit);
+        found
+    }
+
     /// The rows under an address bar that holds `value`. The first is what Enter does with it.
     pub fn suggestions(&self, value: &str, now: i64) -> Vec<Suggestion> {
         let visited = |visit: &Visit| Suggestion {
@@ -361,6 +387,21 @@ mod tests {
 
     fn urls(rows: &[Suggestion]) -> Vec<&str> {
         rows.iter().map(|row| row.url.as_str()).collect()
+    }
+
+    #[test]
+    fn the_sites_visited_most_are_offered_without_those_of_this_machine() {
+        let history = history(&[
+            ("https://a.example/", "A", 1),
+            ("http://localhost:3000/", "Dev", 9),
+            ("https://b.example/", "B", 2),
+        ]);
+        let urls: Vec<&str> = history
+            .top_sites(8, 10)
+            .iter()
+            .map(|v| v.url.as_str())
+            .collect();
+        assert_eq!(urls, ["https://b.example/", "https://a.example/"]);
     }
 
     #[test]

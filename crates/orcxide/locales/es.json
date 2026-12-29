@@ -6576,5 +6576,11 @@
   "About sparse checkout scope": "Acerca del alcance del checkout disperso",
   "Search covers files present on disk.": "La búsqueda incluye los archivos en el disco.",
   "{}, +{} more": "{}, +{} más",
-  "Show full message": "Mostrar mensaje completo"
+  "Show full message": "Mostrar mensaje completo",
+  "{} running in other workspaces": "{} ejecutándose en otros espacios de trabajo",
+  "Suggested": "Sugerido",
+  "Remove from history": "Eliminar del historial",
+  "Removed “{}” from history": "Se eliminó “{}” del historial",
+  "New Tab": "Nueva pestaña",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Busca o introduce una dirección arriba. Aquí aparecerán los sitios que visites, los servidores de desarrollo que se ejecuten en este espacio de trabajo, y su PR e incidencia."
 }

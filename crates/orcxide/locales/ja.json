@@ -6465,5 +6465,11 @@
   "About sparse checkout scope": "スパースチェックアウトの範囲について",
   "Search covers files present on disk.": "ディスク上にあるファイルが検索対象です。",
   "{}, +{} more": "{}、他 {} 件",
-  "Show full message": "メッセージ全体を表示"
+  "Show full message": "メッセージ全体を表示",
+  "{} running in other workspaces": "他のワークスペースで {} 件実行中",
+  "Suggested": "おすすめ",
+  "Remove from history": "履歴から削除",
+  "Removed “{}” from history": "履歴から「{}」を削除しました",
+  "New Tab": "新規タブ",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "上で検索するかアドレスを入力してください。訪問したサイト、このワークスペースで実行中の開発サーバー、その PR と Issue がここに表示されます。"
 }

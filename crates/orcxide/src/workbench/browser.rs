@@ -30,6 +30,7 @@ mod live;
 mod markup;
 mod memory;
 mod menu;
+mod new_tab;
 mod passwords;
 mod route;
 mod scrollbars;
@@ -204,6 +205,7 @@ pub(super) struct Browser {
     display: Option<Display>,
     find: Find,
     visits: Visits,
+    new_tab: new_tab::NewTab,
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
@@ -1958,6 +1960,7 @@ impl Workbench {
         let title = title.map_or_else(String::new, |tab| tab.title.clone());
         self.keep_front(&self.browser.spot.key, &self.browser.at.profile);
         self.show_loaded(shown.place, shown.failure, &title, other, window, cx);
+        self.probe_servers(cx);
         if let Some(under) = shown.menu {
             self.show_page_menu(under, cx);
         }
@@ -2132,6 +2135,7 @@ impl Workbench {
                         |gate| Self::route_gate(gate, cx),
                     ))
                     .children(self.browser.scrollbars())
+                    .children(self.new_tab_page(cx))
                     .children(self.failure_view(cx))
                     .children(self.import_hint(cx))
                     .children(self.password_dropdown(cx))

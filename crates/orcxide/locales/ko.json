@@ -6466,5 +6466,11 @@
   "About sparse checkout scope": "스파스 체크아웃 범위 안내",
   "Search covers files present on disk.": "디스크에 있는 파일을 검색합니다.",
   "{}, +{} more": "{}, 외 {}개",
-  "Show full message": "전체 메시지 표시"
+  "Show full message": "전체 메시지 표시",
+  "{} running in other workspaces": "다른 워크스페이스에서 {}개 실행 중",
+  "Suggested": "추천",
+  "Remove from history": "기록에서 제거",
+  "Removed “{}” from history": "기록에서 “{}”을(를) 제거했습니다",
+  "New Tab": "새 탭",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "위에서 검색하거나 주소를 입력하세요. 방문한 사이트, 이 워크스페이스에서 실행 중인 개발 서버, 해당 PR 및 이슈가 여기에 표시됩니다."
 }

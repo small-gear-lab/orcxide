@@ -6756,5 +6756,11 @@
   "About sparse checkout scope": "Об области выборочной выгрузки",
   "Search covers files present on disk.": "Поиск по файлам на диске.",
   "{}, +{} more": "{}, ещё +{}",
-  "Show full message": "Показать сообщение целиком"
+  "Show full message": "Показать сообщение целиком",
+  "{} running in other workspaces": "Запущено в других рабочих пространствах: {}",
+  "Suggested": "Рекомендации",
+  "Remove from history": "Удалить из истории",
+  "Removed “{}” from history": "«{}» удалено из истории",
+  "New Tab": "Новая вкладка",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "Введите запрос или адрес выше. Здесь появятся посещённые сайты, серверы разработки этого рабочего пространства, а также связанные PR и задача."
 }

@@ -50,7 +50,7 @@ pub(super) struct Listed {
     drawn: usize,
 }
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     Timestamp::now().as_millisecond()
 }
 
@@ -234,7 +234,12 @@ impl Workbench {
         cx.notify();
     }
 
-    fn open_visited(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_visited(
+        &mut self,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.browser.visits.suggested = None;
         self.browser.visits.listed = None;
         self.focus_page(window, cx);

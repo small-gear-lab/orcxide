@@ -6466,5 +6466,11 @@
   "About sparse checkout scope": "关于稀疏检出范围",
   "Search covers files present on disk.": "搜索磁盘上现有的文件。",
   "{}, +{} more": "{}，另有 {} 个",
-  "Show full message": "显示完整消息"
+  "Show full message": "显示完整消息",
+  "{} running in other workspaces": "{} 个正在其他工作区中运行",
+  "Suggested": "建议",
+  "Remove from history": "从历史记录中移除",
+  "Removed “{}” from history": "已从历史记录中移除“{}”",
+  "New Tab": "新标签",
+  "Search or enter an address above. Sites you visit, dev servers running in this workspace, and its PR and issue will show up here.": "在上方搜索或输入网址。你访问过的网站、此工作区中运行的开发服务器，以及它的 PR 和议题会显示在这里"
 }

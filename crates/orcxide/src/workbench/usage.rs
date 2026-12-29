@@ -204,6 +204,7 @@ impl Workbench {
                 this.detect_ports(true, window, cx);
             }
             this.look_up_pulls(cx);
+            this.probe_servers(cx);
             cx.notify();
         })?;
         if sizes_due {

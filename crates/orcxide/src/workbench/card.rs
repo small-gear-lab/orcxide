@@ -610,6 +610,34 @@ impl Workbench {
         lines
     }
 
+    /// The pull request and the issues of the workspace in front, each with what is said under it and its address.
+    pub(super) fn linked_pages(&self) -> Vec<(String, String, String)> {
+        let Some(path) = self.workspace().path.as_deref() else {
+            return Vec::new();
+        };
+        let mut pages = Vec::new();
+        for project in &self.sidebar.projects {
+            let at = project.worktrees.iter().position(|w| w.path == path);
+            let Some(place) = at else {
+                continue;
+            };
+            let worktree = &project.worktrees[place];
+            let pull = self.pulls.get(&project.repository.path, worktree);
+            if let Some(pull) = pull.filter(|_| place > 0) {
+                let mark = if pull.merge_request { '!' } else { '#' };
+                let detail = format!("{mark}{}", pull.number);
+                pages.push((pull.title.clone(), detail, pull.url.clone()));
+            }
+            let details = project.details.get(path);
+            for link in details.map_or_default(|d| d.links.as_slice()) {
+                if !pages.iter().any(|(_, _, url)| *url == link.url) {
+                    pages.push((link.key.clone(), link.url.clone(), link.url.clone()));
+                }
+            }
+        }
+        pages
+    }
+
     /// The marks of what a workspace is: the clone itself, only partly checked out, or not to be told about.
     fn kind_marks(&self, entry: Entry, project: &Project) -> Vec<AnyElement> {
         let worktree = &project.worktrees[entry.place];
