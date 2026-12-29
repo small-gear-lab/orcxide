@@ -396,24 +396,44 @@ fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
     if effort.is_some() && model.is_none() {
         return Err(Failure::argument("--effort requires --model."));
     }
-    match call.optional("surface") {
-        None | Some("terminal") => {}
-        Some("chat") => {
-            return Err(Failure::argument(
-                "orcxide starts agents in terminals; switch the tab to chat in the window.",
-            ));
-        }
-        Some(_) => return Err(Failure::argument("--surface is chat or terminal.")),
-    }
+    surface(call)?;
     let directory = match call.optional("worktree") {
         Some(selector) => worktree_path(call.here, selector)?,
         None => call.here.to_owned(),
     };
+    let prompt = call.optional("prompt").map(str::to_owned);
+    let handle = launch_in(context, &directory, agent, prompt, model, effort)?;
+    Ok(Reply {
+        result: json!({"outcome": {"kind": "terminal", "terminal": handle},
+            "worktreePath": directory}),
+        text: format!("Started {agent} in a terminal: {handle}"),
+    })
+}
+
+/// Agents are started in terminals: what `--surface` asks has to be that.
+pub fn surface(call: &Call) -> Result<(), Failure> {
+    match call.optional("surface") {
+        None | Some("terminal") => Ok(()),
+        Some("chat") => Err(Failure::argument(
+            "orcxide starts agents in terminals; switch the tab to chat in the window.",
+        )),
+        Some(_) => Err(Failure::argument("--surface is chat or terminal.")),
+    }
+}
+
+/// Start `agent` in `directory` and give the handle of its terminal.
+pub fn launch_in(
+    context: &Context,
+    directory: &Path,
+    agent: &str,
+    prompt: Option<String>,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Result<String, Failure> {
     let chosen = model
         .map(|model| model_arguments(agent.split(':').next().unwrap_or(agent), model, effort))
         .transpose()?
         .unwrap_or_default();
-    let prompt = call.optional("prompt").map(str::to_owned);
     let mut out = Vec::new();
     let adjust = |launch: &mut Launch| {
         launch.arguments.extend(chosen);
@@ -426,15 +446,10 @@ fn launch(context: &Context, call: &Call) -> Result<Reply, Failure> {
         launch.prompt = prompt;
         Ok(())
     };
-    start_in(context, &directory, &[agent], adjust, &mut out)
+    start_in(context, directory, &[agent], adjust, &mut out)
         .map_err(|error| Failure::new("agent_launch_failed", error))?;
     let id = String::from_utf8_lossy(&out).trim().to_owned();
-    let handle = format!("term_{id}");
-    Ok(Reply {
-        result: json!({"outcome": {"kind": "terminal", "terminal": handle},
-            "worktreePath": directory}),
-        text: format!("Started {agent} in a terminal: {handle}"),
-    })
+    Ok(format!("term_{id}"))
 }
 
 #[cfg(test)]

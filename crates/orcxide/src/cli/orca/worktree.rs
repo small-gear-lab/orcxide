@@ -19,8 +19,10 @@ use orcxide_core::{
 };
 use serde_json::{Value, json};
 
+use super::links;
 use super::{Call, Failure, Reply, SPEC, Spec, confirmed, members, repo};
 use crate::backend::{Change, Repositories};
+use crate::cli::orchestration::{set_up, setup_wanted};
 use crate::cli::{agent, repositories};
 use crate::requests::Asked;
 
@@ -78,15 +80,26 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree create",
         summary: "Create a new orcxide-managed worktree",
-        usage: "worktree create --name <name> [--repo <selector>|--project <id-or-name>] [--member <id-or-name>...] [--base-branch <ref>] [--branch <name>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--json]",
-        flags: "name repo project member base-branch branch comment parent-worktree no-parent",
-        switches: "no-parent",
+        usage: "worktree create --name <name> [--repo <selector>|--project <id-or-name>] [--member <id-or-name>...] [--agent <id>] [--prompt <text>] [--model <id>] [--effort <level>] [--surface terminal] [--setup run|skip|inherit] [--base-branch <ref>] [--branch <name>] [--reference <url-or-jira-key>...] [--reference-site <url>] [--issue <number>] [--pr <number>] [--linear-issue <identifier-or-url>] [--gitlab-issue <number-or-url>] [--gitlab-mr <number-or-url>] [--comment <text>] [--parent-worktree <selector>] [--no-parent] [--run-hooks] [--activate] [--json]",
+        flags: "name repo project member agent prompt model effort surface setup base-branch branch reference reference-site issue pr linear-issue gitlab-issue gitlab-mr comment parent-worktree no-parent run-hooks activate",
+        switches: "no-parent run-hooks activate",
         notes: &[
+            "Repeat --reference to attach full issue or review URLs, or Jira issue keys, before setup or agent startup. Use --reference-site to choose the Jira site for keys. Other providers require full URLs. Cannot combine with legacy link flags.",
+            "This creates a new checkout. For a fresh agent in an existing worktree, use `orcxide agent launch` instead.",
             "If --repo is omitted, orcxide infers the repo from the current worktree.",
             "Pass --branch to name the Git branch; --base-branch selects the starting ref instead.",
             "Run inside a worktree, the new one is nested under it. Pass --no-parent for unrelated work, or --parent-worktree <selector> to name another parent.",
             "--no-parent only affects the nesting, not the starting ref.",
             "Repeat --member to include only specific Git repositories of a Multi-Repo Project in the new workspace without changing project defaults. Git-rooted projects require their root repository; omit --member to include all repositories.",
+            "Pass --agent to start an agent with the worktree, in a terminal of the daemon; --prompt sends initial work to it. --model and --effort pick its model and reasoning effort.",
+            "Repo-defined setup hooks follow the repository setup policy; pass --setup run to force them.",
+            "Pass --activate when the CLI caller intentionally wants to reveal the new worktree in the app.",
+            "Passing --run-hooks is kept as a legacy alias for --setup run and reveals the worktree; agents should pass --setup run instead unless the user asked to switch to it.",
+            "Use --pr for GitHub pull requests; --gitlab-issue and --gitlab-mr write separate GitLab links.",
+        ],
+        examples: &[
+            "orcxide worktree create --name agent-task --agent codex --prompt \"hi\" --json",
+            "orcxide worktree create --repo name:api --name related-task --issue 12 --json",
         ],
         run: create,
         ..SPEC
@@ -94,11 +107,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree set",
         summary: "Update orcxide metadata for a worktree",
-        usage: "worktree set --worktree <selector> [--display-name <name>] [--comment <text>] [--workspace-status <id>] [--parent-worktree <selector>] [--no-parent] [--force] [--json]",
-        flags: "worktree display-name comment workspace-status parent-worktree no-parent force",
+        usage: "worktree set --worktree <selector> [--display-name <name>] [--issue <number|null>] [--pr <number|null>] [--linear-issue <identifier-or-url|null>] [--gitlab-issue <number-or-url|null>] [--gitlab-mr <number-or-url|null>] [--comment <text>] [--workspace-status <id>] [--parent-worktree <selector>|--no-parent] [--force] [--json]",
+        flags: "worktree display-name comment workspace-status parent-worktree no-parent force issue pr linear-issue gitlab-issue gitlab-mr",
         switches: "force no-parent",
         notes: &[
             "Workspace status ids match the board columns: todo, in-progress, in-review, completed.",
+            "Pass --linear-issue null to clear the Linear issue link.",
+            "Pass --issue null, --pr null, --gitlab-issue null, or --gitlab-mr null to clear only the matching link.",
+            "Each link flag updates its own field and leaves unrelated links unchanged. A link that there already is is replaced or cleared only with --force.",
             "Pass --comment \"\" (or --comment=) to clear the comment.",
             "A comment or a display name that there already is is replaced or cleared only with --force.",
             "Pass --display-name \"\" (or --display-name=) to return a worktree's name to automatic, following its branch.",
@@ -185,7 +201,8 @@ impl Found {
             "comment": self.details.comment.clone().unwrap_or_default(),
             "workspaceStatus": self.details.status.id(),
             "isPinned": self.details.pinned,
-            "linkedIssue": null,
+            "linkedIssue": self.linked("issue"),
+            "linkedPR": self.linked("pr"),
             "parentWorktreeId": self.parent,
             "childWorktreeIds": self.children,
             "hostId": "local",
@@ -209,6 +226,13 @@ impl Found {
                 .collect();
         }
         record
+    }
+
+    /// The number of the link that `--<flag>` names.
+    fn linked(&self, flag: &str) -> Option<u64> {
+        let mut links = self.details.links.iter();
+        let link = links.rfind(|link| links::flag_of(link) == Some(flag))?;
+        link.key.trim_start_matches(['#', '!']).parse().ok()
     }
 
     /// The directory that holds all of it.
@@ -640,8 +664,15 @@ fn create(call: &Call) -> Result<Reply, Failure> {
             &format!("id:{}", repo::id(&here.repository)),
         )?
     };
-    // Settled before the worktree is made: a wrong selector makes nothing.
+    // Settled before the worktree is made: a wrong selector, link or option makes nothing.
     let parent = parent_of_new(&repositories, call)?;
+    let started = agent_of_new(call)?;
+    let setup = if call.has("run-hooks") {
+        Some(true)
+    } else {
+        setup_wanted(call)?
+    };
+    let links = links::of_new(&project.repository.path, call)?;
     let mut wanted = NewWorktree {
         name: name.to_owned(),
         start: call.optional("base-branch").map(str::to_owned),
@@ -673,6 +704,7 @@ fn create(call: &Call) -> Result<Reply, Failure> {
         comment: call.optional("comment").map(str::to_owned),
         from_cli: true,
         parent,
+        links,
         ..Details::default()
     };
     repositories
@@ -681,8 +713,81 @@ fn create(call: &Call) -> Result<Reply, Failure> {
             details,
         })
         .map_err(Failure::runtime)?;
+    // The workspace is there from here on: what fails after this is said and does not take it back.
+    let warning = set_up(&repositories, &path, setup)?;
+    let launched = started
+        .map(|started| started.launch(&path))
+        .transpose()
+        .map_err(|failure| {
+            Failure::new(
+                failure.code,
+                format!(
+                    "{} The worktree was created at {}.",
+                    failure.message,
+                    path.display()
+                ),
+            )
+        })?;
+    if call.has("activate") || call.has("run-hooks") {
+        activate_in(crate::requests::socket().as_deref(), path.clone())?;
+    }
     let made = format!("path:{}", path.display());
-    Ok(shown(&select(&repositories, call.here, &made)?))
+    let mut reply = shown(&select(&repositories, call.here, &made)?);
+    if let Some(warning) = warning {
+        let _ = write!(reply.text, "\nwarning: {warning}");
+        reply.result["warning"] = warning.into();
+    }
+    if let Some((agent, handle)) = launched {
+        let _ = write!(reply.text, "\nStarted {agent} in a terminal: {handle}");
+        reply.result["launch"] = json!({"outcome": {"kind": "terminal", "handle": handle}});
+    }
+    Ok(reply)
+}
+
+/// The agent that `worktree create` is to start.
+struct Started {
+    agent: String,
+    prompt: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
+impl Started {
+    /// The agent and the handle of its terminal.
+    fn launch(self, directory: &Path) -> Result<(String, String), Failure> {
+        let context = crate::cli::agent::Context::of_user().map_err(Failure::runtime)?;
+        let handle = crate::cli::agent::launch_in(
+            &context,
+            directory,
+            &self.agent,
+            self.prompt,
+            self.model.as_deref(),
+            self.effort.as_deref(),
+        )?;
+        Ok((self.agent, handle))
+    }
+}
+
+fn agent_of_new(call: &Call) -> Result<Option<Started>, Failure> {
+    let text = |flag| call.optional(flag).map(str::to_owned);
+    let Some(agent) = text("agent") else {
+        let alone = ["prompt", "model", "effort", "surface"];
+        return alone.into_iter().find(|flag| call.has(flag)).map_or_else(
+            || Ok(None),
+            |flag| Err(Failure::argument(format!("--{flag} requires --agent."))),
+        );
+    };
+    let (model, effort) = (text("model"), text("effort"));
+    if effort.is_some() && model.is_none() {
+        return Err(Failure::argument("--effort requires --model."));
+    }
+    crate::cli::agent::surface(call)?;
+    Ok(Some(Started {
+        agent,
+        prompt: text("prompt"),
+        model,
+        effort,
+    }))
 }
 
 fn set(call: &Call) -> Result<Reply, Failure> {
@@ -712,12 +817,14 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         details.comment = text(comment);
     }
     details.status = status.unwrap_or(details.status);
+    let unlinked = links::set(&found.repository, call, &mut details.links)?;
     if let Some(parent) = named_parent(repositories, call)? {
         details.parent = Some(parent);
     } else if call.has("no-parent") {
         details.parent = None;
     }
-    let replaced = replaced(&found.details, &details);
+    let mut replaced = replaced(&found.details, &details);
+    replaced.extend(unlinked);
     if !replaced.is_empty() {
         confirmed(call, &replaced.join(", "))?;
     }

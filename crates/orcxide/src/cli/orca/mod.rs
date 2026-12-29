@@ -25,6 +25,7 @@ pub use browser::own_tab;
 mod context;
 mod jira;
 mod linear;
+mod links;
 mod members;
 pub mod older;
 mod ports;
@@ -342,7 +343,17 @@ fn repeats(spec: &Spec, flag: &str) -> bool {
     let mail = [
         "to", "cc", "bcc", "attach", "ref", "add", "remove", "with", "without",
     ];
-    ["label", "url", "key", "chat", "skill", "member", "file"].contains(&flag)
+    [
+        "label",
+        "url",
+        "key",
+        "chat",
+        "skill",
+        "member",
+        "file",
+        "reference",
+    ]
+    .contains(&flag)
         || ((spec.path.starts_with("gmail ") || spec.path.starts_with("calendar "))
             && mail.contains(&flag))
 }

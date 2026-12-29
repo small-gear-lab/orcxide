@@ -151,7 +151,7 @@ fn placed(call: &Call, setup: &mut Option<String>) -> Result<PathBuf, Failure> {
 }
 
 /// What `--setup` asks for: run it, skip it, or what the project does.
-fn setup_wanted(call: &Call) -> Result<Option<bool>, Failure> {
+pub(in crate::cli) fn setup_wanted(call: &Call) -> Result<Option<bool>, Failure> {
     match call.optional("setup") {
         None | Some("inherit") => Ok(None),
         Some("run") => Ok(Some(true)),
@@ -163,7 +163,7 @@ fn setup_wanted(call: &Call) -> Result<Option<bool>, Failure> {
 /// Run the setup script of a new worktree before its worker starts, and say why when it was not run.
 ///
 /// Without `wanted`, the project decides. A script that nobody accepted does not run.
-fn set_up(
+pub(in crate::cli) fn set_up(
     repositories: &Repositories,
     path: &Path,
     wanted: Option<bool>,

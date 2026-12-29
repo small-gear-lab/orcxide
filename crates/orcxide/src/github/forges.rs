@@ -34,7 +34,7 @@ pub(super) enum Forge {
 }
 
 /// The host of an address of a remote, and the path under it. Both forms of git are read.
-pub(super) fn parts(address: &str) -> Option<(String, Vec<&str>)> {
+pub fn parts(address: &str) -> Option<(String, Vec<&str>)> {
     let (authority, path) = match address.split_once("://") {
         Some(("http" | "https" | "ssh" | "git+ssh", rest)) => rest.split_once('/')?,
         Some(_) => return None,

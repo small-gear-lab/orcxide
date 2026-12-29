@@ -29,6 +29,7 @@ mod state;
 mod tasks;
 mod workers;
 pub(super) use workers::model_arguments;
+pub(in crate::cli) use workers::{set_up, setup_wanted};
 mod world;
 
 #[cfg(test)]
