@@ -6190,5 +6190,7 @@
   "Move Group to Window": "グループをウィンドウへ移動",
   "Sessions & terminals": "セッションとターミナル",
   "Seen in {}": "{} で検出",
-  "Tab unavailable": "タブを利用できません"
+  "Tab unavailable": "タブを利用できません",
+  "Follow-up": "フォローアップ",
+  "Handed off": "引き継ぎ"
 }

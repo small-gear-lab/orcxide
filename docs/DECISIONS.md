@@ -5109,8 +5109,10 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   there when it was typed.
 - Mail that the agent has not been told of waits under the chat with Steer and Delete. **Not as Orca:** Delete asks
   first, as anything that loses something does here; there is no Edit.
-- **Not built:** rows for "Started", "Follow-up" and "Handed off" (the chat shows those as the commands the agent
-  ran), and the sender's name in "Task from".
+- A worker that the chat started, the next task of one that finished and a job handed to a bot show as "Started",
+  "Follow-up" and "Handed off" rows that open. **Not as Orca:** a row is read from the command and what it answered,
+  of the tool calls of Claude Code and Codex; it has no avatar and no badge.
+- **Not built:** the sender's name in "Task from".
 
 ## Notifications as Orca delivers them (ported from Orca)
 

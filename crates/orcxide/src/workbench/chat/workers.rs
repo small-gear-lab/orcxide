@@ -48,6 +48,13 @@ pub(super) struct Docked {
     pub(super) coordinator: Option<String>,
 }
 
+impl Docked {
+    /// What the dock says of the worker of the Dispatch `id`.
+    pub(super) fn row(&self, id: &str) -> Option<&DockRow> {
+        self.dock.rows.iter().find(|row| row.dispatch == id)
+    }
+}
+
 /// What the user does to workers from the dock.
 #[derive(Clone, PartialEq, Eq)]
 enum Action {

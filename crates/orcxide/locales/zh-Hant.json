@@ -6191,5 +6191,7 @@
   "Move Group to Window": "將群組移至視窗",
   "Sessions & terminals": "工作階段和終端機",
   "Seen in {}": "出現於 {}",
-  "Tab unavailable": "分頁無法使用"
+  "Tab unavailable": "分頁無法使用",
+  "Follow-up": "後續訊息",
+  "Handed off": "已交接"
 }

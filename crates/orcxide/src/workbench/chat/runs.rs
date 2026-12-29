@@ -14,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{FileEdit, Message};
 
-use super::{Chat, link_card, opened, tools};
+use super::{Chat, link_card, opened, started, tools};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -153,7 +153,11 @@ fn lists(message: &Message) -> bool {
 pub(super) fn run_from(messages: &[Message], start: usize) -> Option<usize> {
     // A sub-agent is shown in its place, not folded away.
     let calls = |message: &Message| {
-        let alone = lists(message) || message.call.as_ref().is_some_and(|c| c.subagent.is_some());
+        let alone = lists(message)
+            || message
+                .call
+                .as_ref()
+                .is_some_and(|c| c.subagent.is_some() || started::given(c).is_some());
         message.tool && message.call.is_some() && !alone
     };
     let end = start + messages[start..].iter().take_while(|m| calls(m)).count();

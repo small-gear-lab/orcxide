@@ -495,6 +495,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What `send` answers, looked for in the transcript of a chat.
+        "Sent to ",
         // What a field of Jira for the story points is called.
         "story point",
         // Names of services, the same in every language.

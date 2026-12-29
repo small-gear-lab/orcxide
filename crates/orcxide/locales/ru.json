@@ -6481,5 +6481,7 @@
   "Move Group to Window": "Переместить группу в окно",
   "Sessions & terminals": "Сессии и терминалы",
   "Seen in {}": "Найдено в {}",
-  "Tab unavailable": "Вкладка недоступна"
+  "Tab unavailable": "Вкладка недоступна",
+  "Follow-up": "Дослано получателю:",
+  "Handed off": "Передано получателю:"
 }

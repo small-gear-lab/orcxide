@@ -36,6 +36,7 @@ mod workers;
 pub(super) use reply::Reply;
 mod rows;
 mod runs;
+mod started;
 mod subagents;
 mod tasks;
 mod tools;
@@ -443,7 +444,8 @@ impl Workbench {
             let message = &chat.messages[index];
             let row = match &message.aside {
                 Some(aside) => Self::aside_row(chat, index, aside, message, cx),
-                None if message.tool => Self::tool_row(chat, index, message, cx),
+                None if message.tool => Self::given_row(chat, index, message, cx)
+                    .unwrap_or_else(|| Self::tool_row(chat, index, message, cx)),
                 None => {
                     let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
                     let quoted = message.from_user.then(|| quoted_reply(&message.text));
