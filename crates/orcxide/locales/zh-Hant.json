@@ -6555,5 +6555,7 @@
   "Reason": "原因",
   "line count exceeds the safe display limit": "行數超過安全顯示限制",
   "character count exceeds the safe display limit": "字元數超過安全顯示限制",
-  "Limits: {} lines per side · {} combined characters": "限制：每側 {} 行 · 共 {} 個字元"
+  "Limits: {} lines per side · {} combined characters": "限制：每側 {} 行 · 共 {} 個字元",
+  "Usage display": "用量顯示",
+  "Show one headline number per provider in the status bar, or every limit.": "在狀態列中為每個供應商顯示一個主要數值，或顯示全部限額。"
 }

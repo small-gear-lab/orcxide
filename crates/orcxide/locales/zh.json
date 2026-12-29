@@ -6555,5 +6555,7 @@
   "Reason": "原因",
   "line count exceeds the safe display limit": "行数超过安全显示限制",
   "character count exceeds the safe display limit": "字符数超过安全显示限制",
-  "Limits: {} lines per side · {} combined characters": "限制：每侧 {} 行 · 共 {} 个字符"
+  "Limits: {} lines per side · {} combined characters": "限制：每侧 {} 行 · 共 {} 个字符",
+  "Usage display": "用量显示",
+  "Show one headline number per provider in the status bar, or every limit.": "在状态栏中为每个提供商显示一个主要数值，或显示全部限额。"
 }

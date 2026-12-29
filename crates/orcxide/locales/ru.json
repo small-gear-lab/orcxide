@@ -6845,5 +6845,7 @@
   "Reason": "Причина",
   "line count exceeds the safe display limit": "число строк превышает безопасный лимит отображения",
   "character count exceeds the safe display limit": "число символов превышает безопасный лимит отображения",
-  "Limits: {} lines per side · {} combined characters": "Ограничения: строк с каждой стороны — {} · символов суммарно — {}"
+  "Limits: {} lines per side · {} combined characters": "Ограничения: строк с каждой стороны — {} · символов суммарно — {}",
+  "Usage display": "Вид использования",
+  "Show one headline number per provider in the status bar, or every limit.": "Показывать в строке состояния одно главное число на провайдера или все лимиты."
 }

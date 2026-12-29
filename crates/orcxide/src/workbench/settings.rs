@@ -42,7 +42,7 @@ use crate::config::{
     DashboardMode, DictationMode, FloatingTrigger, GroupOrder, IdleStop, KeepAwake, KeyCasing,
     Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
     SendShortcut, ShortcutPriority, SidebarAppearance, SuggestionPredictor, Surface, TabOrder,
-    ThemeChoice, UnreadBadge,
+    ThemeChoice, UnreadBadge, UsageMode,
 };
 use crate::terminal_import::Source;
 #[cfg(test)]
@@ -1252,6 +1252,19 @@ const SETTINGS: &[Setting] = &[
             Percentage::Used => "used",
             Percentage::Remaining => "remaining",
         }),
+    },
+    Setting {
+        key: "usage.mode",
+        section: Section::Appearance,
+        title: "Usage display",
+        said: "Show one headline number per provider in the status bar, or every limit.",
+        control: Control::Named(
+            &[("compact", "Compact"), ("detailed", "Detailed")],
+            |c| match c.usage.mode {
+                UsageMode::Compact => "compact",
+                UsageMode::Detailed => "detailed",
+            },
+        ),
     },
     Setting {
         key: "usage.claude",
@@ -3017,6 +3030,25 @@ impl Workbench {
             }
         }
         self.rates.shown.percentage = next;
+        cx.notify();
+    }
+
+    /// The other of "compact" and "detailed", as chosen in the card of the usage; kept in the file.
+    pub(super) fn flip_usage_mode(&mut self, cx: &mut Context<Self>) {
+        const KEY: &str = "usage.mode";
+        let (next, name) = match self.rates.shown.mode {
+            UsageMode::Compact => (UsageMode::Detailed, "detailed"),
+            UsageMode::Detailed => (UsageMode::Compact, "compact"),
+        };
+        if let Some(files) = &self.settings.files {
+            if managed(&files.managed, KEY) {
+                return;
+            }
+            if let Err(error) = write(&files.user, KEY, Some(name.into())) {
+                self.sidebar.report(error);
+            }
+        }
+        self.rates.shown.mode = next;
         cx.notify();
     }
 

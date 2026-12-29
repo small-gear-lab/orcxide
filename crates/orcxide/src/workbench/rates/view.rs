@@ -16,7 +16,7 @@ use orcxide_core::Limit;
 use orcxide_core::rate_limits::{Extra, Failure, Reading, Status};
 
 use super::{ChatAccount, Provider, Span, Workbench, in_status_bar, now};
-use crate::config::Percentage;
+use crate::config::{Percentage, UsageMode};
 use crate::i18n::{tr, trf};
 
 /// How long the figures of an idle login are shown without a warning.
@@ -62,6 +62,37 @@ fn shown(used: f64, percentage: Percentage) -> u32 {
         Percentage::Used => used_whole,
         Percentage::Remaining => 100 - used_whole,
     }
+}
+
+/// The one window that the compact status bar says, ported from Orca's `getUsageHeadlineSection`: the most used,
+/// where a window of one model stands behind those of the whole provider; a live one beats an equal one whose reset
+/// has passed. `windows` has at least one.
+fn headline(provider: Provider, windows: &[(Span, Limit)], now: u64) -> (Span, Limit) {
+    let whole: Vec<(Span, Limit)> = windows
+        .iter()
+        .copied()
+        .filter(|(span, _)| {
+            *span != Span::Fable && !(*span == Span::Monthly && provider == Provider::ZCode)
+        })
+        .collect();
+    let among = if matches!(
+        provider,
+        Provider::Claude | Provider::Antigravity | Provider::ZCode
+    ) && !whole.is_empty()
+    {
+        &whole[..]
+    } else {
+        windows
+    };
+    let passed = |limit: &Limit| limit.resets.is_some_and(|at| at <= now);
+    let mut best = among[0];
+    for &candidate in &among[1..] {
+        let more = candidate.1.used_percent - best.1.used_percent;
+        if more > 0.0 || more >= 0.0 && passed(&best.1) && !passed(&candidate.1) {
+            best = candidate;
+        }
+    }
+    best
 }
 
 /// What a window is called in the status bar: the time until it starts again, or its length.
@@ -372,8 +403,20 @@ impl Workbench {
         let calm = reading.failure == Some(Failure::StaleToken)
             && now.saturating_sub(reading.updated) <= CALM_FOR;
         let stale = reading.status == Status::Error && !is_notice(provider, reading) && !calm;
-        chip.child(bar(shown(tightest, percentage), muted, muted.opacity(0.25)).w(px(48.)))
-            .children(windows.iter().enumerate().flat_map(|(at, (span, limit))| {
+        let chip = if self.rates.shown.mode == UsageMode::Compact {
+            let (span, limit) = headline(provider, &windows, now);
+            let name = if span == Span::Fable {
+                tr("Fable").to_owned()
+            } else {
+                length(limit.minutes)
+            };
+            chip.child(format!("{}% {name}", shown(limit.used_percent, percentage)))
+        } else {
+            chip.child(bar(shown(tightest, percentage), muted, muted.opacity(0.25)).w(px(48.)))
+        };
+        let detailed = self.rates.shown.mode == UsageMode::Detailed;
+        chip.children(windows.iter().filter(|_| detailed).enumerate().flat_map(
+            |(at, (span, limit))| {
                 let text = format!(
                     "{}% {}",
                     shown(limit.used_percent, percentage),
@@ -383,8 +426,9 @@ impl Workbench {
                     .into_iter()
                     .flatten()
                     .map(|text| div().child(text))
-            }))
-            .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
+            },
+        ))
+        .children(stale.then(|| Icon::new(IconName::TriangleAlert).size_3()))
     }
 
     /// The menu of the status bar: which of the installed agents' usage is shown in it.
@@ -727,6 +771,10 @@ impl Workbench {
             Some(s @ 60..3600) => trf("Updated {}", &[&trf("{}m ago", &[&(s / 60).to_string()])]),
             Some(s) => trf("Updated {}", &[&trf("{}h ago", &[&(s / 3600).to_string()])]),
         };
+        let mode = match self.rates.shown.mode {
+            UsageMode::Compact => tr("Compact"),
+            UsageMode::Detailed => tr("Detailed"),
+        };
         let display = match self.rates.shown.percentage {
             Percentage::Used => tr("Used"),
             Percentage::Remaining => tr("Left"),
@@ -757,10 +805,25 @@ impl Workbench {
                             .child(provider.name()),
                     )
                     .child(
-                        link("usage-display")
-                            .child(display)
-                            .child(Icon::new(IconName::ArrowUpDown).size_3())
-                            .on_click(cx.listener(|this, _, _, cx| this.flip_percentage(cx))),
+                        div()
+                            .flex()
+                            .gap_1()
+                            .child(
+                                link("usage-mode")
+                                    .child(mode)
+                                    .child(Icon::new(IconName::ArrowUpDown).size_3())
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.flip_usage_mode(cx)),
+                                    ),
+                            )
+                            .child(
+                                link("usage-display")
+                                    .child(display)
+                                    .child(Icon::new(IconName::ArrowUpDown).size_3())
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.flip_percentage(cx)),
+                                    ),
+                            ),
                     ),
             )
             .child(

@@ -6554,5 +6554,7 @@
   "Reason": "理由",
   "line count exceeds the safe display limit": "行数が安全な表示制限を超えています",
   "character count exceeds the safe display limit": "文字数が安全な表示制限を超えています",
-  "Limits: {} lines per side · {} combined characters": "上限：片側 {} 行 · 合計 {} 文字"
+  "Limits: {} lines per side · {} combined characters": "上限：片側 {} 行 · 合計 {} 文字",
+  "Usage display": "使用状況の表示",
+  "Show one headline number per provider in the status bar, or every limit.": "ステータスバーに、プロバイダーごとの代表的な数値を 1 つ表示するか、すべての上限を表示します。"
 }

@@ -6555,5 +6555,7 @@
   "Reason": "이유",
   "line count exceeds the safe display limit": "줄 수가 안전한 표시 제한을 초과했습니다",
   "character count exceeds the safe display limit": "문자 수가 안전한 표시 제한을 초과했습니다",
-  "Limits: {} lines per side · {} combined characters": "제한: 한쪽당 {}줄 · 양쪽 합계 {}자"
+  "Limits: {} lines per side · {} combined characters": "제한: 한쪽당 {}줄 · 양쪽 합계 {}자",
+  "Usage display": "사용량 표시",
+  "Show one headline number per provider in the status bar, or every limit.": "상태 표시줄에 제공자별 대표 수치 하나 또는 모든 한도를 표시합니다."
 }

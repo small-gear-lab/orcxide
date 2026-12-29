@@ -595,6 +595,8 @@ pub struct UsageConfig {
     /// Ask Anthropic, with the login of Claude Code, how much of its limits is used.
     pub claude_checks: bool,
     pub percentage: Percentage,
+    /// How much of each provider the status bar says.
+    pub mode: UsageMode,
     pub others: OtherUsage,
 }
 
@@ -644,6 +646,7 @@ impl Default for UsageConfig {
             codex: true,
             claude_checks: true,
             percentage: Percentage::Used,
+            mode: UsageMode::Compact,
             others: OtherUsage::default(),
         }
     }
@@ -991,6 +994,17 @@ pub struct UsageHistoryConfig {
     pub codex: bool,
     pub opencode: bool,
     pub muse: bool,
+}
+
+/// How much of each provider the status bar says of its usage.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum UsageMode {
+    /// The number of one window.
+    #[default]
+    Compact,
+    /// A bar and the number of every window.
+    Detailed,
 }
 
 /// Whether a usage is told by what is used of it or by what is left.

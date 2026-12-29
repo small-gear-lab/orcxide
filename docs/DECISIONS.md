@@ -1390,7 +1390,12 @@ keeps the last figures for a while. Settings: `usage.claude`, `usage.codex`, `us
 `usage.claude_checks`, Orca's "Check Claude usage". The added accounts are listed in the card instead of Orca's
 switcher of accounts, as orcxide has no selected account.
 
-Missing: Orca's compact form of the status bar and its own format of the text, the icons of the providers (their names
+As in Orca the status bar is compact by default: the number and length of one window of each provider, the most used
+(a window of one model stands behind the others). "Detailed" in the card or `usage.mode` shows every window. The
+notice Orca shows once to those who had the detailed form before is not there, and a provider whose figures are only
+pools or a balance says the same in both forms.
+
+Missing: Orca's own format of the text, the icons of the providers (their names
 are written), the list of all providers in one card, and the offer to set one up when there is none.
 
 ## The history of usage and its cost (#372)

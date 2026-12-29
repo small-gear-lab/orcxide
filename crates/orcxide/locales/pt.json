@@ -6661,5 +6661,7 @@
   "Reason": "Motivo",
   "line count exceeds the safe display limit": "a contagem de linhas excede o limite seguro de exibição",
   "character count exceeds the safe display limit": "a contagem de caracteres excede o limite seguro de exibição",
-  "Limits: {} lines per side · {} combined characters": "Limites: {} linhas por lado · {} caracteres no total"
+  "Limits: {} lines per side · {} combined characters": "Limites: {} linhas por lado · {} caracteres no total",
+  "Usage display": "Exibição de uso",
+  "Show one headline number per provider in the status bar, or every limit.": "Mostrar na barra de status um número principal por provedor, ou todos os limites."
 }
