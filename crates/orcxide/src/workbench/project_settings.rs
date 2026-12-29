@@ -352,7 +352,6 @@ impl Workbench {
                 )
                 .children(self.sidebar.problem_said())
                 .children(self.upgrade_banners(cx))
-                .children(self.upgrade_notice(cx))
                 .children(cards)
                 .children(empty),
         )

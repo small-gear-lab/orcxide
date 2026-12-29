@@ -359,6 +359,7 @@ impl Workbench {
             self.kept_branch_card(cx),
             self.agent_update_card(under, cx),
             self.cleared_toast(cx),
+            self.upgrade_toast(cx),
             self.stale_base_card(below, cx),
         ]
         .into_iter()

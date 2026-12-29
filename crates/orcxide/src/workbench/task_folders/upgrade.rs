@@ -7,6 +7,7 @@
 //! A group of the repositories of a folder becomes one project of them.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::Button;
@@ -120,7 +121,8 @@ impl Workbench {
                     } else {
                         tr("This group has no local repositories to upgrade.").to_owned()
                     };
-                    this.sidebar.upgrade_said = Some(said);
+                    this.sidebar.upgrade_said = Some(said.clone());
+                    Self::unsay_upgrade(said, cx);
                 }
                 this.refresh(window, cx);
                 cx.notify();
@@ -130,25 +132,51 @@ impl Workbench {
         cx.notify();
     }
 
-    /// What the last upgrade did, under the list of projects until it is closed.
-    pub(in crate::workbench) fn upgrade_notice(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
+    /// The toast that says what the last upgrade did, wherever one is.
+    pub(in crate::workbench) fn upgrade_toast(&self, cx: &Context<Self>) -> Option<Div> {
         let said = self.sidebar.upgrade_said.clone()?;
+        let toast = div()
+            .id("upgrade-toast")
+            .occlude()
+            .px_3()
+            .py_2()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .text_color(cx.theme().popover_foreground)
+            .text_sm()
+            .shadow_md()
+            .cursor_pointer()
+            .child(said)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sidebar.upgrade_said = None;
+                cx.notify();
+            }));
         Some(
             div()
-                .id("upgrade-notice")
-                .flex_none()
-                .mx_2()
-                .p_2()
-                .rounded_md()
-                .border_1()
-                .border_color(cx.theme().border)
-                .cursor_pointer()
-                .child(said)
-                .on_click(cx.listener(|this, _, _, cx| {
+                .absolute()
+                .bottom_4()
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(toast),
+        )
+    }
+
+    /// Good news goes by itself, as Orca's toast does.
+    fn unsay_upgrade(said: String, cx: &Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.sidebar.upgrade_said.as_ref() == Some(&said) {
                     this.sidebar.upgrade_said = None;
                     cx.notify();
-                })),
-        )
+                }
+            });
+        })
+        .detach();
     }
 
     /// Over the projects in the settings: the groups that can become one project of their repositories.

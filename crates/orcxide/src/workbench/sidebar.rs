@@ -1617,7 +1617,6 @@ impl Workbench {
                     ),
                 )
                 .children(projects.then(|| self.hidden_notice(cx)).flatten())
-                .children(self.upgrade_notice(cx))
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
                 .children(self.threads_section(threads_fill, cx))
                 .children(self.setup_prompt_card(cx))

@@ -870,7 +870,8 @@ the marks of changes in the file explorer do not follow the pick.
 each repository, saved as they are changed. "Connect GitHub repository…" is left out: it needs Orca's cloud. A group
 that the import of a folder made remembers the folder, and "Upgrade to Multi-Repo Project" turns it into one project;
 groups made before that was kept cannot be told from hand-made ones and are not offered. Orca shows the banner of the
-upgrade in the settings of the group; orcxide has no such page and shows it over the projects in the settings.
+upgrade in the settings of the group; orcxide has no such page and shows it over the projects in the settings. What
+the upgrade did is said in a toast that goes by itself, as in Orca.
 
 On the command line, `worktree create --member` takes the repositories by name, path or `id:<path>`, and a wrong one
 is answered with `knownMembers`. `--project` is another way to say `--repo`: a project of orcxide is one repository or
