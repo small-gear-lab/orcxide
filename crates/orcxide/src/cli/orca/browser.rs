@@ -1276,10 +1276,11 @@ fn tab_create(call: &Call) -> Result<Reply, Failure> {
     let focus = call.has("focus");
     // A new tab is of the usual profile, wherever the one that is shown is.
     let (profile, program) = places_of(None, None).map_err(failed)?;
+    let started = Session::connect(&profile).is_err();
     let session = session(&profile, program.as_deref()).map_err(failed)?;
     let mut session = in_workspace(call, session)?;
     let before = session.front();
-    session.open_page().map_err(failed)?;
+    new_tab(&mut session, started)?;
     if let Some(url) = call.optional("url") {
         session.navigate(url).map_err(failed)?;
     }
@@ -1300,6 +1301,16 @@ fn tab_create(call: &Call) -> Result<Reply, Failure> {
         json!({ "browserPageId": id }),
         format!("Created browser tab {id}"),
     ))
+}
+
+/// Show a tab of the workspace that holds nothing yet: the one that a browser which was just `started` comes with, or
+/// the one that a workspace without a tab is given, and else another one.
+fn new_tab(session: &mut Session, started: bool) -> Result<(), Failure> {
+    if started || session.own_pages().map_err(failed)?.is_empty() {
+        session.attach().map_err(failed)
+    } else {
+        session.open_page().map_err(failed)
+    }
 }
 
 /// Have the window show the browser of the workspace, beside the terminal that ran the command with `split`. Without
