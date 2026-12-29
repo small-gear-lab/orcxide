@@ -6434,5 +6434,8 @@
   "Proceed Anyway (Unsafe)": "仍然繼續（不安全）",
   "Run connection check": "檢查連線",
   "This certificate request is no longer available. Retry the page to request a new one.": "此憑證要求已無法使用。請重試該頁面以提出新的要求。",
-  "this address": "此位址"
+  "this address": "此位址",
+  "{} is asking for a username and password.": "{} 要求輸入使用者名稱和密碼。",
+  "Your connection to this site isn't private.": "與此網站的連線並非私人連線。",
+  "That username or password didn't work.": "使用者名稱或密碼不正確。"
 }

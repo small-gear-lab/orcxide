@@ -6461,5 +6461,8 @@
   "Proceed Anyway (Unsafe)": "Yine de Devam Et (Güvenli Değil)",
   "Run connection check": "Bağlantı kontrolünü çalıştır",
   "This certificate request is no longer available. Retry the page to request a new one.": "Bu sertifika isteği artık kullanılamıyor. Yeni bir istek için sayfayı yeniden deneyin.",
-  "this address": "bu adres"
+  "this address": "bu adres",
+  "{} is asking for a username and password.": "{} kullanıcı adı ve parola istiyor.",
+  "Your connection to this site isn't private.": "Bu siteyle bağlantınız gizli değil.",
+  "That username or password didn't work.": "Bu kullanıcı adı veya parola kabul edilmedi."
 }

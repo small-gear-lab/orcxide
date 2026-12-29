@@ -34,6 +34,7 @@ mod passwords;
 mod route;
 mod scrollbars;
 mod select;
+mod sign_in;
 mod slots;
 
 use find::Find;
@@ -378,6 +379,13 @@ impl Listening {
         }
     }
 
+    fn sign_in(&self, tab: &str, credentials: Option<(String, String)>) {
+        let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(watcher) = watchers.get(tab) {
+            watcher.sign_in(credentials);
+        }
+    }
+
     fn choose(&self, tab: &str, chooser: Chooser, files: Vec<String>) {
         let watchers = self.watchers.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(watcher) = watchers.get(tab) {
@@ -403,6 +411,9 @@ struct Fields {
     typed: Entity<InputState>,
     /// The answer of a prompt.
     answer: Entity<InputState>,
+    /// The user name and the password of a sign-in that a server asks for.
+    username: Entity<InputState>,
+    password: Entity<InputState>,
     /// What is looked for in the page.
     find: Entity<InputState>,
     /// What is looked for in the history.
@@ -411,7 +422,7 @@ struct Fields {
     dialog: FocusHandle,
     /// Has the keyboard when the page is typed into.
     page: FocusHandle,
-    _events: [Subscription; 6],
+    _events: [Subscription; 8],
 }
 
 /// What is asked of the page.
@@ -1409,6 +1420,13 @@ impl Workbench {
         let (answer, answered) = field(tr("Answer"), |this, _, window, cx| {
             this.answer_dialog(true, window, cx);
         });
+        let (username, named) = field("", |this, _, window, cx| {
+            this.answer_dialog(true, window, cx);
+        });
+        let (password, keyed) = field("", |this, _, window, cx| {
+            this.answer_dialog(true, window, cx);
+        });
+        password.update(cx, |input, cx| input.set_masked(true, window, cx));
         // Only what is typed is said to have changed, not what is written into the field.
         let typing = cx.subscribe_in(&address, window, |this, _, event, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -1426,11 +1444,15 @@ impl Workbench {
             address,
             typed,
             answer,
+            username,
+            password,
             find,
             sought_visit,
             dialog: cx.focus_handle(),
             page: cx.focus_handle(),
-            _events: [opened, typing, entered, answered, sought, listed],
+            _events: [
+                opened, typing, entered, answered, named, keyed, sought, listed,
+            ],
         });
         let spot = self.browser_spot();
         self.browser.park(self.slot_of(&spot));
@@ -1500,7 +1522,14 @@ impl Workbench {
 
     fn show_dialog(&mut self, tab: String, dialog: Dialog, window: &mut Window, cx: &mut App) {
         if let Some(fields) = &self.browser.fields {
-            if dialog.kind == Kind::Prompt {
+            if matches!(dialog.kind, Kind::SignIn { .. }) {
+                for field in [&fields.password, &fields.username] {
+                    field.update(cx, |input, cx| {
+                        input.set_value("", window, cx);
+                        input.focus(window, cx);
+                    });
+                }
+            } else if dialog.kind == Kind::Prompt {
                 let said = dialog.default.clone();
                 fields.answer.update(cx, |input, cx| {
                     input.set_value(said, window, cx);
@@ -1520,9 +1549,10 @@ impl Workbench {
     }
 
     fn answer_dialog(&mut self, accept: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((tab, _)) = self.open_dialog() else {
+        let Some((tab, dialog)) = self.open_dialog() else {
             return;
         };
+        let sign_in = matches!(dialog.kind, Kind::SignIn { .. });
         let tab = tab.clone();
         let text = self
             .browser
@@ -1531,7 +1561,20 @@ impl Workbench {
             .map_or_else(String::new, |fields| {
                 fields.answer.read(cx).value().to_string()
             });
-        self.browser.listening.answer(&tab, accept, text);
+        if sign_in {
+            let read = |field: &Entity<InputState>| field.read(cx).value().to_string();
+            let fields = self.browser.fields.as_ref().filter(|_| accept);
+            let credentials = fields.map(|fields| (read(&fields.username), read(&fields.password)));
+            // What was typed is not kept in the window.
+            if let Some(fields) = &self.browser.fields {
+                fields
+                    .password
+                    .update(cx, |input, cx| input.set_value("", window, cx));
+            }
+            self.browser.listening.sign_in(&tab, credentials);
+        } else {
+            self.browser.listening.answer(&tab, accept, text);
+        }
         self.browser.dialogs.remove(&tab);
         if let Some(fields) = &self.browser.fields {
             fields.page.focus(window, cx);
@@ -1557,6 +1600,9 @@ impl Workbench {
                     this.answer_dialog(accept, window, cx);
                 }))
         };
+        if let Kind::SignIn { again } = dialog.kind {
+            return Some(Self::sign_in_view(fields, &dialog.url, again, cx));
+        }
         let message = if dialog.kind == Kind::Leave {
             tr("Leave this page? Changes you made may not be saved.").to_owned()
         } else {

@@ -6537,5 +6537,8 @@
   "Proceed Anyway (Unsafe)": "Continuer quand même (non sécurisé)",
   "Run connection check": "Exécuter la vérification de la connexion",
   "This certificate request is no longer available. Retry the page to request a new one.": "Cette demande de certificat n'est plus disponible. Rechargez la page pour en demander une nouvelle.",
-  "this address": "cette adresse"
+  "this address": "cette adresse",
+  "{} is asking for a username and password.": "{} demande un nom d'utilisateur et un mot de passe.",
+  "Your connection to this site isn't private.": "Votre connexion à ce site n'est pas privée.",
+  "That username or password didn't work.": "Ce nom d'utilisateur ou ce mot de passe n'a pas fonctionné."
 }

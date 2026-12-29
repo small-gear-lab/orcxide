@@ -6544,5 +6544,8 @@
   "Proceed Anyway (Unsafe)": "Continuar (no seguro)",
   "Run connection check": "Ejecutar comprobación de conexión",
   "This certificate request is no longer available. Retry the page to request a new one.": "Esta solicitud de certificado ya no está disponible. Vuelve a intentarlo con la página para solicitar una nueva.",
-  "this address": "esta dirección"
+  "this address": "esta dirección",
+  "{} is asking for a username and password.": "{} solicita un nombre de usuario y contraseña.",
+  "Your connection to this site isn't private.": "Su conexión a este sitio no es privada.",
+  "That username or password didn't work.": "Ese nombre de usuario o contraseña no funcionó."
 }

@@ -5571,3 +5571,6 @@ dev server, a refused connection, a host that reconnects), loading again by itse
 most. What went wrong is read from the error page of the browser. **Differences:** "Proceed Anyway (Unsafe)" is the
 browser's own exception, which it may keep for days and over a restart, where Orca keeps one until it quits; the
 browser does not say when the network is back, so an offline page is tried again by the clock.
+
+A server or a proxy that asks who is there is answered with "Sign in" over the page, as in Orca, again after a refusal.
+It is asked in a tab that the view has looked at: the requests of such a tab stop at orcxide for a moment on their way.

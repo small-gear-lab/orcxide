@@ -6433,5 +6433,8 @@
   "Proceed Anyway (Unsafe)": "続行（安全ではない）",
   "Run connection check": "接続チェックを実行する",
   "This certificate request is no longer available. Retry the page to request a new one.": "この証明書のリクエストは利用できなくなりました。ページを再試行して、もう一度リクエストしてください。",
-  "this address": "このアドレス"
+  "this address": "このアドレス",
+  "{} is asking for a username and password.": "{} はユーザー名とパスワードを要求しています。",
+  "Your connection to this site isn't private.": "このサイトへの接続はプライベートではありません。",
+  "That username or password didn't work.": "ユーザー名またはパスワードが正しくありません。"
 }

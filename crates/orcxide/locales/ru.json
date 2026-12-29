@@ -6724,5 +6724,8 @@
   "Proceed Anyway (Unsafe)": "Всё равно продолжить (небезопасно)",
   "Run connection check": "Выполнить проверку соединения",
   "This certificate request is no longer available. Retry the page to request a new one.": "Этот запрос сертификата больше недоступен. Загрузите страницу снова, чтобы создать новый.",
-  "this address": "этого адреса"
+  "this address": "этого адреса",
+  "{} is asking for a username and password.": "{} запрашивает имя пользователя и пароль.",
+  "Your connection to this site isn't private.": "Подключение к этому сайту не защищено.",
+  "That username or password didn't work.": "Неверное имя пользователя или пароль."
 }

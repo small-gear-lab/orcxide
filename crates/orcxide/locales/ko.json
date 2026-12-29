@@ -6434,5 +6434,8 @@
   "Proceed Anyway (Unsafe)": "계속(안전하지 않음)",
   "Run connection check": "연결 확인 실행",
   "This certificate request is no longer available. Retry the page to request a new one.": "이 인증서 요청은 더 이상 사용할 수 없습니다. 페이지를 다시 시도해 새로 요청하세요.",
-  "this address": "이 주소"
+  "this address": "이 주소",
+  "{} is asking for a username and password.": "{}이(가) 사용자 이름과 비밀번호를 요청하고 있습니다.",
+  "Your connection to this site isn't private.": "이 사이트와의 연결은 비공개로 보호되지 않습니다.",
+  "That username or password didn't work.": "사용자 이름 또는 비밀번호가 올바르지 않습니다."
 }

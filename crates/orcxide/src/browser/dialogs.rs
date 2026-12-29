@@ -1,11 +1,12 @@
-//! The dialogs of a page: `alert()`, `confirm()`, `prompt()` and the question before a page is left, and its file
-//! chooser. Such a dialog holds the page until it is answered, and only a connection that listened when it opened can
-//! answer it. So each tab that is looked at has a connection of its own that does nothing else.
+//! The dialogs of a page: `alert()`, `confirm()`, `prompt()` and the question before a page is left, the sign-in that a
+//! server asks for, and its file chooser. Such a dialog holds the page until it is answered, and only a connection
+//! that listened when it opened can answer it. So each tab that is looked at has a connection of its own that does
+//! nothing else.
 //!
 //! The chooser is taken from the browser, which has no window of its own to show it in, so that the window of orcxide
 //! shows the one of the desktop, as the web view of Orca does.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::ErrorKind;
 use std::path::Path;
 use std::sync::Arc;
@@ -29,13 +30,17 @@ pub enum Kind {
     Confirm,
     Prompt,
     Leave,
+    /// A server or a proxy asks for a user name and a password. `again` after those given were refused.
+    SignIn {
+        again: bool,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dialog {
     pub kind: Kind,
     pub message: String,
-    /// The page that opened it.
+    /// The page that opened it; of a sign-in, the server that asks.
     pub url: String,
     /// What a prompt starts with.
     pub default: String,
@@ -66,6 +71,8 @@ pub enum Event {
 enum Answer {
     /// Accept or refuse the dialog; the text is what a prompt gives back.
     Dialog(bool, String),
+    /// The user name and the password, or none when the person cancelled.
+    SignIn(Option<(String, String)>),
     /// The files that the person chose.
     Files(Chooser, Vec<String>),
 }
@@ -88,6 +95,11 @@ impl Watcher {
         session.listen(tab)?;
         // Without it the chooser stays with the browser, which shows none: the dialogs are listened to all the same.
         let _ = take_choosers(&mut session);
+        // Without it a server that asks who is there is answered by nobody: its page stays the refusal.
+        let _ = session.send(
+            "Fetch.enable",
+            &json!({ "handleAuthRequests": true, "patterns": [{ "urlPattern": "*" }] }),
+        );
         session.timeout(TICK)?;
         let (answers, answered) = channel();
         let tab = tab.to_owned();
@@ -99,6 +111,12 @@ impl Watcher {
     pub fn answer(&self, accept: bool, text: String) {
         // Without the thread there is no tab to answer.
         let _ = self.answers.send(Answer::Dialog(accept, text));
+    }
+
+    /// Answer the sign-in that is asked for; none cancels it.
+    pub fn sign_in(&self, credentials: Option<(String, String)>) {
+        // Without the thread there is no tab to answer.
+        let _ = self.answers.send(Answer::SignIn(credentials));
     }
 
     /// Give the field that `chooser` is about the `files` that the person chose.
@@ -127,6 +145,50 @@ fn send_to(session: &mut Session, of: &str, method: &str, params: &Value) -> Res
     let sent = session.send(method, params);
     session.page = own;
     sent
+}
+
+/// The requests that wait for who the person is, the one that is asked about first.
+#[derive(Default)]
+struct SignIns {
+    waiting: VecDeque<(Value, Dialog)>,
+    /// Those that were answered once: asked again, what was given did not do.
+    answered: BTreeSet<String>,
+}
+
+impl SignIns {
+    /// Keep a request that asks. The dialog to show when it is the only one.
+    fn asked(&mut self, params: &Value) -> Option<Dialog> {
+        let request = params["requestId"].clone();
+        let origin = params["authChallenge"]["origin"].as_str();
+        let dialog = Dialog {
+            kind: Kind::SignIn {
+                again: self.answered.contains(request.as_str().unwrap_or_default()),
+            },
+            message: String::new(),
+            url: origin.unwrap_or_default().to_owned(),
+            default: String::new(),
+        };
+        self.waiting.push_back((request, dialog.clone()));
+        (self.waiting.len() == 1).then_some(dialog)
+    }
+
+    /// The answer to the first one, as the browser takes it; none when nothing waits.
+    fn answer(&mut self, credentials: Option<(String, String)>) -> Option<Value> {
+        let (request, _) = self.waiting.pop_front()?;
+        self.answered
+            .insert(request.as_str().unwrap_or_default().to_owned());
+        let response = credentials.map_or_else(
+            || json!({ "response": "CancelAuth" }),
+            |(username, password)| {
+                json!({ "response": "ProvideCredentials", "username": username, "password": password })
+            },
+        );
+        Some(json!({ "requestId": request, "authChallengeResponse": response }))
+    }
+
+    fn next(&self) -> Option<Dialog> {
+        self.waiting.front().map(|(_, dialog)| dialog.clone())
+    }
 }
 
 /// What a message of the browser says.
@@ -207,6 +269,29 @@ impl Choosers {
     }
 }
 
+/// The dialog that the window was last told of.
+struct Shown<'a> {
+    tab: &'a str,
+    open: &'a AtomicUsize,
+    events: &'a async_channel::Sender<Event>,
+    /// One is open, and counted for those who wait behind it.
+    held: bool,
+}
+
+impl Shown<'_> {
+    /// Tell of the dialog that is open now. Whether there is still someone to hear it.
+    fn tell(&mut self, dialog: Option<Dialog>) -> bool {
+        match (self.held, dialog.is_some()) {
+            (false, true) => _ = self.open.fetch_add(1, Ordering::SeqCst),
+            (true, false) => _ = self.open.fetch_sub(1, Ordering::SeqCst),
+            _ => {}
+        }
+        self.held = dialog.is_some();
+        let told = Event::Dialog(self.tab.to_owned(), dialog);
+        self.events.send_blocking(told).is_ok()
+    }
+}
+
 fn follow(
     mut session: Session,
     tab: &str,
@@ -214,8 +299,14 @@ fn follow(
     events: &async_channel::Sender<Event>,
     answered: &Receiver<Answer>,
 ) {
-    let mut held = false;
     let mut choosers = Choosers::default();
+    let mut sign_ins = SignIns::default();
+    let mut shown = Shown {
+        tab,
+        open,
+        events,
+        held: false,
+    };
     loop {
         match answered.try_recv() {
             Ok(Answer::Dialog(accept, text)) => {
@@ -223,6 +314,14 @@ fn follow(
                 if session
                     .send("Page.handleJavaScriptDialog", &params)
                     .is_err()
+                {
+                    break;
+                }
+            }
+            Ok(Answer::SignIn(credentials)) => {
+                if let Some(params) = sign_ins.answer(credentials)
+                    && (session.send("Fetch.continueWithAuth", &params).is_err()
+                        || !shown.tell(sign_ins.next()))
                 {
                     break;
                 }
@@ -254,34 +353,44 @@ fn follow(
             }
             Err(_) => break,
         };
-        let dialog = match choosers.heard(&mut session, &said) {
-            Ok(Heard::Dialog(dialog)) => dialog,
+        let params = &said["params"];
+        match said["method"].as_str() {
+            // Every request stops for the sake of those that ask to sign in: the others go on as they are.
+            Some("Fetch.requestPaused") => {
+                let request = json!({ "requestId": params["requestId"] });
+                if session.send("Fetch.continueRequest", &request).is_err() {
+                    break;
+                }
+                continue;
+            }
+            Some("Fetch.authRequired") => {
+                if let Some(dialog) = sign_ins.asked(params)
+                    && !shown.tell(Some(dialog))
+                {
+                    break;
+                }
+                continue;
+            }
+            _ => {}
+        }
+        match choosers.heard(&mut session, &said) {
+            Ok(Heard::Dialog(dialog)) => {
+                if !shown.tell(dialog) {
+                    break;
+                }
+            }
             Ok(Heard::Chooser(chooser)) => {
                 let asked = Event::Chooser(tab.to_owned(), chooser);
                 if events.send_blocking(asked).is_err() {
                     break;
                 }
-                continue;
             }
-            Ok(Heard::Nothing) => continue,
+            Ok(Heard::Nothing) => {}
             Ok(Heard::Gone) | Err(_) => break,
-        };
-        match (held, dialog.is_some()) {
-            (false, true) => _ = open.fetch_add(1, Ordering::SeqCst),
-            (true, false) => _ = open.fetch_sub(1, Ordering::SeqCst),
-            _ => {}
-        }
-        held = dialog.is_some();
-        if events
-            .send_blocking(Event::Dialog(tab.to_owned(), dialog))
-            .is_err()
-        {
-            break;
         }
     }
-    if held {
-        open.fetch_sub(1, Ordering::SeqCst);
-        let _ = events.send_blocking(Event::Dialog(tab.to_owned(), None));
+    if shown.held {
+        shown.tell(None);
     }
 }
 
@@ -316,8 +425,11 @@ mod tests {
                 let id = asked(&mut socket)["id"].clone();
                 tell(&mut socket, json!({ "id": id, "result": result }));
             }
-            let id = asked(&mut socket)["id"].clone();
-            tell(&mut socket, json!({ "id": id, "result": {} }));
+            // What attaches the frames, and what has the sign-ins come here.
+            for _ in 0..2 {
+                let id = asked(&mut socket)["id"].clone();
+                tell(&mut socket, json!({ "id": id, "result": {} }));
+            }
             tell(
                 &mut socket,
                 json!({ "method": "Page.javascriptDialogOpening", "params": {
@@ -385,7 +497,8 @@ mod tests {
             let tell = |socket: &mut tungstenite::WebSocket<_>, said: Value| {
                 socket.send(Message::text(said.to_string())).expect("send");
             };
-            for result in [json!({ "sessionId": "s" }), json!({}), json!({}), json!({})] {
+            let attached = json!({ "sessionId": "s" });
+            for result in [attached, json!({}), json!({}), json!({}), json!({})] {
                 asked(&mut socket, result);
             }
             // A frame of another site comes, and its field is pressed.
@@ -435,17 +548,48 @@ mod tests {
                 "Page.enable",
                 INTERCEPT,
                 "Target.setAutoAttach",
+                "Fetch.enable",
                 INTERCEPT,
                 "DOM.describeNode",
                 "DOM.setFileInputFiles",
             ]
         );
-        let set = &asked[6];
+        let set = &asked[7];
         assert_eq!(set["sessionId"], "f");
         assert_eq!(
             set["params"],
             json!({ "backendNodeId": 7, "files": ["/tmp/a"] })
         );
         let _ = std::fs::remove_dir_all(&profile);
+    }
+
+    #[test]
+    fn a_sign_in_that_is_refused_is_asked_for_again_and_others_wait_their_turn() {
+        let mut sign_ins = SignIns::default();
+        let asks = |id: &str| json!({ "requestId": id, "authChallenge": { "origin": "http://localhost:1" } });
+        let first = sign_ins.asked(&asks("a")).expect("shown");
+        assert_eq!(first.kind, Kind::SignIn { again: false });
+        assert_eq!(first.url, "http://localhost:1");
+        assert_eq!(sign_ins.asked(&asks("b")), None, "one at a time");
+        let answer = sign_ins
+            .answer(Some(("u".to_owned(), "p".to_owned())))
+            .expect("asked");
+        assert_eq!(answer["requestId"], "a");
+        assert_eq!(
+            answer["authChallengeResponse"],
+            json!({ "response": "ProvideCredentials", "username": "u", "password": "p" })
+        );
+        assert_eq!(
+            sign_ins.next().map(|next| next.kind),
+            Some(Kind::SignIn { again: false })
+        );
+        let cancelled = sign_ins.answer(None).expect("asked");
+        assert_eq!(
+            cancelled["authChallengeResponse"],
+            json!({ "response": "CancelAuth" })
+        );
+        assert_eq!(sign_ins.answer(None), None);
+        let again = sign_ins.asked(&asks("a")).expect("shown");
+        assert_eq!(again.kind, Kind::SignIn { again: true });
     }
 }
