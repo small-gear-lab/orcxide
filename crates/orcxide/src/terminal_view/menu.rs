@@ -81,7 +81,9 @@ impl TerminalView {
             let view = view.clone();
             PopupMenuItem::new(tr(label)).on_click(move |_, _, cx| view.update(cx, run))
         };
+        // As tall as the window lets it be, as in Orca: the component would cap a long menu at half of it.
         let menu = menu
+            .max_h(window.viewport_size().height - px(24.))
             .item(
                 item("Copy", |this, cx| {
                     this.copy(cx);
