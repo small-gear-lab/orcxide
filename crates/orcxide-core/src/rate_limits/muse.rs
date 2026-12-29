@@ -202,8 +202,6 @@ fn allowance(stdout: &str, now: u64) -> Reading {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt as _;
-
     use super::*;
 
     #[test]
@@ -211,12 +209,14 @@ mod tests {
         let root = std::env::temp_dir().join(format!("orcxide-limits-muse-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("directory");
         let muse = root.join("muse");
-        std::fs::write(
-            &muse,
-            "#!/bin/sh\ncase \"$1\" in\n--help) printf 'Commands:\\n  usage  Show it\\n';;\n*) echo '{\"schemaVersion\":1,\"allowance\":{\"tier\":\"pro\",\"window\":{\"usedPercent\":12,\"resetsAtMs\":5000000}}}';;\nesac\n",
-        )
-        .expect("write");
-        std::fs::set_permissions(&muse, std::fs::Permissions::from_mode(0o755)).expect("mode");
+        // A file that this process wrote itself may be "busy" while another test starts a program, so a shell writes
+        // it.
+        let written = std::process::Command::new("/bin/sh")
+            .args(["-c", r#"printf %s "$2" > "$1" && chmod 755 "$1""#, "sh"])
+            .arg(&muse)
+            .arg("#!/bin/sh\ncase \"$1\" in\n--help) printf 'Commands:\\n  usage  Show it\\n';;\n*) echo '{\"schemaVersion\":1,\"allowance\":{\"tier\":\"pro\",\"window\":{\"usedPercent\":12,\"resetsAtMs\":5000000}}}';;\nesac\n")
+            .status();
+        assert!(written.is_ok_and(|status| status.success()));
         let reading = read(&Ask { muse: &muse }, 100);
         assert_eq!(reading.session.and_then(|s| s.resets), Some(5000));
         assert_eq!(reading.plan.as_deref(), Some("pro"));
