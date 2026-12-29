@@ -6652,5 +6652,6 @@
   "There is no finished response to fork from yet.": "Ainda não há resposta concluída para ramificar.",
   "No MCP servers.": "Nenhum servidor MCP.",
   "MCP servers": "Servidores MCP",
-  "Context: {} of {} tokens": "Contexto: {} de {} tokens"
+  "Context: {} of {} tokens": "Contexto: {} de {} tokens",
+  "Disable line wrap": "Desativar quebra de linha"
 }

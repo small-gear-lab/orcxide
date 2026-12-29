@@ -6836,5 +6836,6 @@
   "There is no finished response to fork from yet.": "Пока нет завершённого ответа, от которого можно ответвиться.",
   "No MCP servers.": "Нет серверов MCP.",
   "MCP servers": "Серверы MCP",
-  "Context: {} of {} tokens": "Контекст: {} из {} токенов"
+  "Context: {} of {} tokens": "Контекст: {} из {} токенов",
+  "Disable line wrap": "Выключить перенос строк"
 }

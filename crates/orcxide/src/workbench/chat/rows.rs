@@ -6,6 +6,8 @@
 //   src/renderer/src/components/native-chat/media/images/NativeChatImageAttachments.tsx
 //   src/renderer/src/components/native-chat/viewport/history/NativeChatOlderHistoryRow.tsx
 //   src/shared/native-chat/transcript/messages/native-chat-message-time.ts
+// The wrapping of code follows, at ff0a65441:
+//   src/renderer/src/components/native-chat/markdown/code/NativeChatCodeBlock.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! What a message of the chat shows beside its words, and the loading of earlier messages.
@@ -19,11 +21,12 @@ use crate::dates;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use gpui_kit::Global;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::text::{TextView, TextViewState, TextViewStyle};
+use gpui_kit::component::{Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
@@ -189,15 +192,25 @@ impl RenderOnce for Words {
         state.update(cx, |state, cx| state.set_text(&text, cx));
         let hovered = window.use_keyed_state(("said-link", index), cx, |_, _| None::<SharedString>);
         let size = cx.try_global::<CodeSize>().map_or(12.0, |size| size.0);
-        let code = StyleRefinement::default().text_size(px(size));
+        // As in Orca a long line of code is scrolled to until the button of a block wraps it. The style of code is
+        // one for all the blocks of a text, so the button of any of them is for them all.
+        let wrapped = window.use_keyed_state(("said-wrap", index), cx, |_, _| false);
+        let mut code = StyleRefinement::default().text_size(px(size));
+        if !*wrapped.read(cx) {
+            code.overflow.x = Some(Overflow::Scroll);
+            code = code.whitespace_nowrap();
+        }
         let view = TextView::new(&state)
             .style(TextViewStyle::default().code_block(code))
             .selectable(true)
-            .code_block_actions(move |block, _, _| {
+            .code_block_actions(move |block, _, cx| {
                 let start = block.span.map_or(0, |span| span.start);
-                Clipboard::new(ElementId::Name(format!("code-{index}-{start}").into()))
+                let copy = Clipboard::new(ElementId::Name(format!("code-{index}-{start}").into()))
                     .value(block.code())
-                    .tooltip(tr("Copy code"))
+                    .tooltip(tr("Copy code"));
+                h_flex()
+                    .child(wrap_button(index, start, &wrapped, cx))
+                    .child(copy)
             })
             .on_link_hover({
                 let hovered = hovered.clone();
@@ -243,6 +256,28 @@ impl RenderOnce for Words {
             })
             .child(view)
     }
+}
+
+/// The button that wraps the long lines of code, or takes the wrapping back.
+fn wrap_button(index: usize, start: usize, wrapped: &Entity<bool>, cx: &App) -> Button {
+    let on = *wrapped.read(cx);
+    let wrapped = wrapped.clone();
+    Button::new(ElementId::Name(format!("wrap-{index}-{start}").into()))
+        .ghost()
+        .xsmall()
+        .icon(IconName::TextWrap)
+        .selected(on)
+        .tooltip(if on {
+            tr("Disable line wrap")
+        } else {
+            tr("Wrap lines")
+        })
+        .on_click(move |_, _, cx| {
+            wrapped.update(cx, |wrapped, cx| {
+                *wrapped = !*wrapped;
+                cx.notify();
+            });
+        })
 }
 
 fn picture(source: &Drawn, cx: &App) -> AnyElement {

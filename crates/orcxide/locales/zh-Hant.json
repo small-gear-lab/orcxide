@@ -6546,5 +6546,6 @@
   "There is no finished response to fork from yet.": "尚無可分叉的已完成回應。",
   "No MCP servers.": "沒有 MCP 伺服器。",
   "MCP servers": "MCP 伺服器",
-  "Context: {} of {} tokens": "上下文：{} / {} 個權杖"
+  "Context: {} of {} tokens": "上下文：{} / {} 個權杖",
+  "Disable line wrap": "停用自動換行"
 }

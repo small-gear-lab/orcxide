@@ -6573,5 +6573,6 @@
   "There is no finished response to fork from yet.": "Henüz çatallanılacak tamamlanmış bir yanıt yok.",
   "No MCP servers.": "MCP sunucusu yok.",
   "MCP servers": "MCP sunucuları",
-  "Context: {} of {} tokens": "Bağlam: {} / {} token"
+  "Context: {} of {} tokens": "Bağlam: {} / {} token",
+  "Disable line wrap": "Satır kaydırmayı kapat"
 }

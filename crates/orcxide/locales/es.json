@@ -6656,5 +6656,6 @@
   "There is no finished response to fork from yet.": "Aún no hay ninguna respuesta terminada desde la que bifurcar.",
   "No MCP servers.": "No hay servidores MCP.",
   "MCP servers": "Servidores MCP",
-  "Context: {} of {} tokens": "Contexto: {} de {} tokens"
+  "Context: {} of {} tokens": "Contexto: {} de {} tokens",
+  "Disable line wrap": "Desactivar ajuste de línea"
 }

@@ -6545,5 +6545,6 @@
   "There is no finished response to fork from yet.": "分岐元にできる完了した応答がまだありません。",
   "No MCP servers.": "MCP サーバーはありません。",
   "MCP servers": "MCP サーバー",
-  "Context: {} of {} tokens": "コンテキスト: {} / {} トークン"
+  "Context: {} of {} tokens": "コンテキスト: {} / {} トークン",
+  "Disable line wrap": "行の折り返しを無効にする"
 }
