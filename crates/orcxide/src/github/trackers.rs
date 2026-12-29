@@ -77,6 +77,13 @@ pub struct Service {
     authorization: String,
 }
 
+impl Service {
+    /// What the tracker is shown to be asked by the user.
+    pub fn authorization(&self) -> &str {
+        &self.authorization
+    }
+}
+
 fn service(tracker: Tracker, env: Env) -> Option<Result<Service, String>> {
     match tracker {
         Tracker::Linear => {
@@ -114,6 +121,13 @@ pub fn configured(tracker: Tracker, env: Env) -> Result<Service, String> {
         }
         .to_owned())
     })
+}
+
+/// The scheme and the host of an address, with no user and no path.
+pub fn origin(url: &str) -> Option<String> {
+    let (scheme, rest) = url.split_once("://")?;
+    let authority = rest.split('/').next()?.rsplit('@').next()?;
+    (!authority.is_empty()).then(|| format!("{scheme}://{authority}"))
 }
 
 /// Ask with `method`; an empty answer, as of a change in Jira, is `null`.

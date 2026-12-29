@@ -30,7 +30,7 @@ mod media;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod navigate;
-mod preview;
+pub(super) mod preview;
 mod preview_search;
 mod reading;
 mod rope;

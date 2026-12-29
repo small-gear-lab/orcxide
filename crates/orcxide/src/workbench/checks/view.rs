@@ -30,7 +30,7 @@ use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
 use crate::workbench::page::nothing;
-use crate::workbench::review::untrusted;
+use crate::workbench::web_picture::{Signed, by, document, github_avatar, untrusted};
 use crate::workbench::write::Field;
 
 /// How many checks `gh` gives at once.
@@ -111,7 +111,10 @@ fn details(read: &Details, cx: &Context<Workbench>) -> Div {
         .gap_1()
         .child(trf("Status: {}", &[&read.status]))
         .children((!read.title.is_empty()).then(|| read.title.clone()))
-        .children((!read.summary.is_empty()).then(|| untrusted("check-summary", &read.summary)))
+        .children(
+            (!read.summary.is_empty())
+                .then(|| document("check-summary", &read.summary, &Signed::default())),
+        )
         .children(listed("Failed steps", &read.failed_steps))
         .children(listed("Annotations", &read.annotations))
         .children(read.log.as_ref().map(|log| {
@@ -742,7 +745,12 @@ impl Workbench {
                             .items_center()
                             .justify_between()
                             .text_color(muted)
-                            .child(said.author.clone())
+                            .child(by(
+                                &pull_avatar(pull, &said.author),
+                                &said.author,
+                                said.author.clone(),
+                                cx,
+                            ))
                             .children(self.queue_button(index, Queued::Comment(index), cx)),
                     )
                     .child(untrusted(("checks-comment", index), &said.body))
@@ -860,7 +868,12 @@ impl Workbench {
             div()
                 .flex()
                 .flex_col()
-                .child(div().text_color(muted).child(author.clone()))
+                .child(div().text_color(muted).child(by(
+                    &pull_avatar(pull, author),
+                    author,
+                    author.clone(),
+                    cx,
+                )))
                 .child(untrusted(id, body))
         });
         block
@@ -940,5 +953,14 @@ impl Workbench {
             .gap_1()
             .children(field.map(Textarea::new))
             .child(div().flex().justify_end().child(add))
+    }
+}
+
+/// Where the avatar of an author is; only GitHub has them at a known address.
+fn pull_avatar(pull: &Pull, author: &str) -> String {
+    if pull.provider == Provider::GitHub {
+        github_avatar(&pull.url, author)
+    } else {
+        String::new()
     }
 }

@@ -29,11 +29,12 @@ use sha2::{Digest as _, Sha256};
 use super::super::Workbench;
 use super::super::diff::view_mode;
 use super::super::item_edit::{OnLine, reaction_row};
-use super::{Open, Tab, day, untrusted};
+use super::{Open, Tab, day};
 use crate::github::contents::{self, Sides};
 use crate::github::item::{Detail, Entry, EntryKind};
 use crate::i18n::{tr, trf};
 use crate::look::code_colored;
+use crate::workbench::web_picture::{Signed, document};
 
 /// The key of the files of a pull request that have no ending.
 const NO_EXTENSION: &str = "";
@@ -798,7 +799,11 @@ fn comment(
                         }),
                 ),
         )
-        .child(untrusted(("pull-comment-body", index), &entry.body))
+        .child(document(
+            ("pull-comment-body", index),
+            &entry.body,
+            &Signed::default(),
+        ))
         .children(reactions)
         .into_any_element()
 }

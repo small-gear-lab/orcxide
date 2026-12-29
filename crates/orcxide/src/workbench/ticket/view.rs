@@ -29,7 +29,8 @@ use crate::github::trackers::{Ticket, Tracker};
 use crate::i18n::{tr, trf};
 use crate::workbench::dialog::button;
 use crate::workbench::finder::Sought;
-use crate::workbench::review::{activity, untrusted};
+use crate::workbench::review::activity;
+use crate::workbench::web_picture::{Signed, by, document, picture_line, untrusted};
 use crate::workbench::write::Field;
 
 /// The points offered at once.
@@ -553,7 +554,13 @@ impl Workbench {
         }
     }
 
-    fn remark(index: usize, remark: &Remark, markdown: bool, cx: &Context<Self>) -> Div {
+    fn remark(
+        index: usize,
+        remark: &Remark,
+        markdown: bool,
+        signed: &Signed,
+        cx: &Context<Self>,
+    ) -> Div {
         let author = if remark.author.is_empty() {
             tr("Unknown").to_owned()
         } else {
@@ -568,23 +575,39 @@ impl Workbench {
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(format!("{author} · {}", activity::since(&remark.when))),
-            )
-            .child(Self::said(("ticket-remark", index), &remark.body, markdown))
+            .child(div().text_color(cx.theme().muted_foreground).child(by(
+                &remark.avatar,
+                &author,
+                format!("{author} · {}", activity::since(&remark.when)),
+                cx,
+            )))
+            .child(Self::said(
+                ("ticket-remark", index),
+                &remark.body,
+                markdown,
+                // Linear's comments show only the links of pictures.
+                (!markdown).then_some(signed),
+            ))
     }
 
-    /// Markdown as Linear has it; what is read of a Jira document is shown line by line.
-    fn said(id: impl Into<ElementId>, text: &str, markdown: bool) -> Div {
+    /// Markdown as Linear has it; what is read of a Jira document is shown line by line. With `signed`, it is shown
+    /// as a document, with its pictures.
+    fn said(id: impl Into<ElementId>, text: &str, markdown: bool, signed: Option<&Signed>) -> Div {
         if markdown {
-            return div().child(untrusted(id, text));
+            return div().child(match signed {
+                Some(signed) => document(id, text, signed),
+                None => untrusted(id, text),
+            });
         }
+        let unsigned = Signed::default();
+        let signed = signed.unwrap_or(&unsigned);
         div().children(text.lines().map(|line| {
-            div()
-                .min_h(rems(1.2))
-                .child(SharedString::from(line.to_owned()))
+            picture_line(line, signed).unwrap_or_else(|| {
+                div()
+                    .min_h(rems(1.2))
+                    .child(SharedString::from(line.to_owned()))
+                    .into_any_element()
+            })
         }))
     }
 
@@ -689,7 +712,13 @@ impl Workbench {
                 .text_color(muted)
                 .child(tr("No description provided."))
         } else {
-            Self::said("ticket-description", &detail.description, linear)
+            let signed = Signed::of(&self.tracker_variables());
+            Self::said(
+                "ticket-description",
+                &detail.description,
+                linear,
+                Some(&signed),
+            )
         };
         let room = div().flex().flex_none().flex_col().items_start().gap_1();
         room.child(said.w_full()).when(linear, |room| {
@@ -761,11 +790,12 @@ impl Workbench {
         let linear = detail.tracker == Tracker::Linear;
         let line = |field: Field| self.review.lines.get(&field).map(Input::new);
         let muted = cx.theme().muted_foreground;
+        let signed = Signed::of(&self.tracker_variables());
         let comments = detail
             .comments
             .iter()
             .enumerate()
-            .map(|(index, remark)| Self::remark(index, remark, linear, cx));
+            .map(|(index, remark)| Self::remark(index, remark, linear, &signed, cx));
         let title = Field::TicketTitle(shown.key.clone());
         let title =
             div()

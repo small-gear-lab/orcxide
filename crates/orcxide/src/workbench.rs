@@ -238,6 +238,7 @@ mod usage;
 mod usage_resume;
 mod view;
 mod view_menu;
+mod web_picture;
 mod windows;
 mod worker_lifetime;
 mod write;

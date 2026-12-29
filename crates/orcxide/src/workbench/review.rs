@@ -9,7 +9,6 @@ use std::path::PathBuf;
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InputState, TextareaState};
-use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -21,6 +20,7 @@ use super::linear_project::ProjectForm;
 use super::new_ticket::NewTicket;
 use super::page::nothing;
 use super::ticket::Shown;
+use super::web_picture::{Signed, by, document, github_avatar};
 use super::write::{Field, Form};
 use crate::github::Gh;
 use crate::github::item::{Detail, Entry, EntryKind, Target, read};
@@ -106,18 +106,6 @@ pub(super) struct Review {
     pub(super) filter: Filter,
     /// The field that the list is searched with, made when the list is first shown.
     pub(super) search: Option<(Entity<InputState>, Subscription)>,
-}
-
-/// Text that someone else wrote, as Markdown. No picture in it is fetched, which would tell its host who reads it,
-/// and only addresses of the web are opened.
-pub(super) fn untrusted(id: impl Into<ElementId>, text: &str) -> TextView {
-    TextView::markdown(id, text.to_owned())
-        .image_source(|_| ImageSource::from(|_: &mut Window, _: &mut App| None))
-        .on_link_click(|url, _, _, cx| {
-            if url.starts_with("https://") || url.starts_with("http://") {
-                cx.open_url(url);
-            }
-        })
 }
 
 /// What GitHub calls a state, in the words of the window.
@@ -337,11 +325,12 @@ impl Workbench {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(detail.title.clone()),
             )
-            .child(
-                div()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(said.join(" · ")),
-            )
+            .child(div().text_color(cx.theme().muted_foreground).child(by(
+                &github_avatar(&detail.url, &detail.author),
+                &detail.author,
+                said.join(" · "),
+                cx,
+            )))
     }
 
     fn tabs_of(open: &Open, detail: &Detail, cx: &Context<Self>) -> Div {
@@ -395,10 +384,10 @@ impl Workbench {
         } else {
             div()
                 .flex_none()
-                .child(untrusted("item-body", &detail.body))
+                .child(document("item-body", &detail.body, &Signed::default()))
         };
         let entry = |(index, entry): (usize, &Entry)| {
-            Self::entry(index, entry, cx).children(self.reactions(
+            Self::entry(index, entry, &detail.url, cx).children(self.reactions(
                 index + 1,
                 &entry.subject,
                 detail,
@@ -449,7 +438,7 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn entry(index: usize, entry: &Entry, cx: &Context<Self>) -> Div {
+    fn entry(index: usize, entry: &Entry, page: &str, cx: &Context<Self>) -> Div {
         let reply = match &entry.kind {
             EntryKind::Line { path, line, thread } => {
                 let to = (*thread, format!("{} · {path}:{line}", entry.author));
@@ -486,11 +475,20 @@ impl Workbench {
                     .flex()
                     .justify_between()
                     .text_color(cx.theme().muted_foreground)
-                    .child(heading.join(" · "))
+                    .child(by(
+                        &github_avatar(page, &entry.author),
+                        &entry.author,
+                        heading.join(" · "),
+                        cx,
+                    ))
                     .children(reply),
             )
             .when(!entry.body.trim().is_empty(), |said| {
-                said.child(untrusted(("item-entry", index), &entry.body))
+                said.child(document(
+                    ("item-entry", index),
+                    &entry.body,
+                    &Signed::default(),
+                ))
             })
     }
 

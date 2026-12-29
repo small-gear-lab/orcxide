@@ -42,6 +42,8 @@ impl Reference {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
     pub author: String,
+    /// Where the picture of the author is; empty when they have none.
+    pub avatar: String,
     pub when: String,
     pub body: String,
 }
@@ -190,6 +192,7 @@ fn discussion(value: &Value) -> Option<Discussion> {
             .iter()
             .map(|note| Note {
                 author: line(&note["author"]["username"]),
+                avatar: line(&note["author"]["avatar_url"]),
                 when: line(&note["created_at"]),
                 body: text(&note["body"]),
             })

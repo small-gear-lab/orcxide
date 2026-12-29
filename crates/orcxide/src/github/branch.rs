@@ -10,6 +10,7 @@
 
 use orcxide_core::merge_preview::{self, Conflicts};
 use serde_json::Value;
+use std::collections::HashSet;
 
 use super::hosted::Provider;
 use super::item::{self, Entry, Target, clean};
@@ -19,12 +20,17 @@ use super::stack;
 use super::{Gh, check_log};
 use crate::i18n::tr;
 
-const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!) { \
+const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!, $cursor: String) { \
      repository(owner: $owner, name: $repo) { pullRequest(number: $pr) { \
-     reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { \
+     reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { \
      id isResolved isOutdated path line originalLine \
-     comments(first: 100) { pageInfo { hasNextPage } nodes { \
+     comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { \
      databaseId author { login } body } } } } } } }";
+
+/// The further comments of one thread.
+const REPLIES: &str = "query($thread: ID!, $cursor: String) { node(id: $thread) { \
+     ... on PullRequestReviewThread { comments(first: 100, after: $cursor) { \
+     pageInfo { hasNextPage endCursor } nodes { databaseId author { login } body } } } } }";
 
 /// What the repository says about merging into a branch.
 const MERGING: &str = "query($owner: String!, $repo: String!, $branch: String!, $qualified: String!) { \
@@ -192,12 +198,75 @@ fn thread(value: &Value) -> Option<Thread> {
     })
 }
 
-/// The threads of the answer, and whether there are more than it holds.
-fn threads(answer: &Value) -> (Vec<Thread>, bool) {
-    let found = &answer["data"]["repository"]["pullRequest"]["reviewThreads"];
-    let more = |value: &Value| value["pageInfo"]["hasNextPage"] == true;
-    let cut = more(found) || list(&found["nodes"]).any(|one| more(&one["comments"]));
-    (list(&found["nodes"]).filter_map(thread).collect(), cut)
+/// The cursor of the page after `connection`, if it has one that moves on from those `seen`.
+fn next_page(connection: &Value, seen: &mut HashSet<String>) -> Result<Option<String>, ()> {
+    if connection["pageInfo"]["hasNextPage"] != true {
+        return Ok(None);
+    }
+    let cursor = connection["pageInfo"]["endCursor"].as_str().ok_or(())?;
+    if !seen.insert(cursor.to_owned()) {
+        return Err(());
+    }
+    Ok(Some(cursor.to_owned()))
+}
+
+/// Every thread of the pull request with all of its comments, as Orca reads them, and whether some could not be
+/// read. `ask` puts a question with its variables to GraphQL.
+fn every_thread(
+    target: &Target,
+    ask: impl Fn(&str, &[(&str, &str)]) -> Result<Value, String>,
+) -> Result<(Vec<Thread>, bool), String> {
+    let number = target.number.to_string();
+    let mut nodes: Vec<Value> = Vec::new();
+    let mut seen = HashSet::new();
+    let mut cursor: Option<String> = None;
+    let mut cut = false;
+    loop {
+        let mut variables = vec![
+            ("owner", target.owner.as_str()),
+            ("repo", target.name.as_str()),
+            ("pr", number.as_str()),
+        ];
+        variables.extend(cursor.as_deref().map(|cursor| ("cursor", cursor)));
+        let answer = match ask(THREADS, &variables) {
+            Ok(answer) => answer,
+            // What the first pages hold is still shown.
+            Err(_) if !nodes.is_empty() => {
+                cut = true;
+                break;
+            }
+            Err(error) => return Err(error),
+        };
+        let found = &answer["data"]["repository"]["pullRequest"]["reviewThreads"];
+        nodes.extend(list(&found["nodes"]).cloned());
+        match next_page(found, &mut seen) {
+            Ok(Some(next)) => cursor = Some(next),
+            Ok(None) => break,
+            Err(()) => {
+                cut = true;
+                break;
+            }
+        }
+    }
+    for node in &mut nodes {
+        let id = node["id"].as_str().unwrap_or_default().to_owned();
+        let mut seen = HashSet::new();
+        let mut page = next_page(&node["comments"], &mut seen);
+        while let Ok(Some(cursor)) = &page {
+            let Ok(answer) = ask(REPLIES, &[("thread", &id), ("cursor", cursor)]) else {
+                page = Err(());
+                break;
+            };
+            let found = &answer["data"]["node"]["comments"];
+            let more: Vec<Value> = list(&found["nodes"]).cloned().collect();
+            if let Some(held) = node["comments"]["nodes"].as_array_mut() {
+                held.extend(more);
+            }
+            page = next_page(found, &mut seen);
+        }
+        cut |= page.is_err();
+    }
+    Ok((nodes.iter().filter_map(thread).collect(), cut))
 }
 
 /// What `pr view` tells about merging.
@@ -332,30 +401,21 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
     pull.comments.retain(|said| !said.body.trim().is_empty());
     pull.comments.sort_by(|a, b| a.when.cmp(&b.when));
     let target = &pull.target;
-    let asked = [
-        format!("query={THREADS}"),
-        format!("owner={}", target.owner),
-        format!("repo={}", target.name),
-        format!("pr={}", target.number),
-    ];
-    let [query, owner, repo, number] = asked.each_ref().map(String::as_str);
-    let answer = gh.json(&[
-        "api",
-        "--hostname",
-        &target.host,
-        "graphql",
-        "-f",
-        query,
-        "-f",
-        owner,
-        "-f",
-        repo,
-        "-F",
-        number,
-    ]);
+    let answer = every_thread(target, |query, variables| {
+        let query = format!("query={query}");
+        let variables: Vec<(&str, String)> = variables
+            .iter()
+            .map(|(name, value)| (*name, format!("{name}={value}")))
+            .collect();
+        let mut arguments = vec!["api", "--hostname", &target.host, "graphql", "-f", &query];
+        for (name, variable) in &variables {
+            // Only the number is not text.
+            arguments.extend([if *name == "pr" { "-F" } else { "-f" }, variable]);
+        }
+        gh.json(&arguments)
+    });
     match answer {
-        Ok(answer) => {
-            let (found, cut) = threads(&answer);
+        Ok((found, cut)) => {
             pull.threads = found;
             if cut {
                 let said = tr("Showing first 100 comments per source");
@@ -448,9 +508,47 @@ mod tests {
             "nodes": [{"id": "T1", "isResolved": true, "path": "f", "line": null, "originalLine": 4,
                        "comments": {"nodes": [{"databaseId": 5, "author": {"login": "a"},
                                                "body": "x\u{1b}"}]}}]}}}}});
-        let (found, cut) = threads(&answer);
+        let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+        let (found, cut) = every_thread(&target, |_, _| Ok(answer.clone())).expect("the threads");
         assert!(!cut && found[0].resolved);
         assert_eq!((found[0].line, found[0].root), (4, 5));
         assert_eq!(found[0].comments, [("a".to_owned(), "x".to_owned())]);
+    }
+
+    #[test]
+    fn every_page_of_threads_and_of_their_comments_is_read() {
+        let said = |id: u64| json!({"databaseId": id, "author": {"login": "a"}, "body": "x"});
+        let page = |nodes: Vec<Value>, next: Option<&str>| json!({"pageInfo": {"hasNextPage": next.is_some(), "endCursor": next}, "nodes": nodes});
+        let thread =
+            |id: &str, comments: Value| json!({"id": id, "path": "f", "comments": comments});
+        let threads = |found: Value| json!({"data": {"repository": {"pullRequest": {"reviewThreads": found}}}});
+        let target = Target::of("https://github.com/o/n/pull/7").expect("a pull request");
+        let ask = |query: &str, variables: &[(&str, &str)]| {
+            let cursor = variables.iter().find(|(name, _)| *name == "cursor");
+            Ok(
+                match (query == REPLIES, cursor.map(|(_, cursor)| *cursor)) {
+                    (false, None) => threads(page(
+                        vec![thread("T1", page(vec![said(1)], Some("more")))],
+                        Some("next"),
+                    )),
+                    (false, Some("next")) => {
+                        threads(page(vec![thread("T2", page(vec![said(3)], None))], None))
+                    }
+                    (true, Some("more")) => {
+                        json!({"data": {"node": {"comments": page(vec![said(2)], None)}}})
+                    }
+                    _ => return Err("asked again".to_owned()),
+                },
+            )
+        };
+        let (found, cut) = every_thread(&target, ask).expect("the threads");
+        assert!(!cut);
+        assert_eq!(
+            found
+                .iter()
+                .map(|one| one.comments.len())
+                .collect::<Vec<_>>(),
+            [2, 1]
+        );
     }
 }

@@ -10,6 +10,7 @@
 //! Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
 
 use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
 
 use orcxide_core::{DiffLine, patch_files, patch_parts};
 use serde_json::Value;
@@ -20,7 +21,6 @@ use super::items::Checks;
 use super::merge_state::{self, Standing};
 use super::timeline;
 use super::viewed::{self, Mark};
-use crate::i18n::trf;
 
 /// How many review comments on lines are asked for at once, the most GitHub gives.
 const LINE_COMMENTS: usize = 100;
@@ -292,6 +292,34 @@ fn on_lines(answer: &Value) -> impl Iterator<Item = Entry> {
     })
 }
 
+/// The comments on lines at `path`, page after page, and why a page could not be read.
+pub(super) fn every_line_comment(
+    path: &str,
+    ask: impl Fn(&str) -> Result<Value, String>,
+) -> (Value, Option<String>) {
+    let mut found = Vec::new();
+    let mut page = 1;
+    let problem = loop {
+        let mut asked = format!("{path}?per_page={LINE_COMMENTS}");
+        if page > 1 {
+            let _ = write!(asked, "&page={page}");
+        }
+        match ask(&asked) {
+            Ok(Value::Array(said)) => {
+                let full = said.len() == LINE_COMMENTS;
+                found.extend(said);
+                if !full {
+                    break None;
+                }
+                page += 1;
+            }
+            Ok(_) => break None,
+            Err(error) => break Some(error),
+        }
+    };
+    (Value::Array(found), problem)
+}
+
 /// Read what can be chosen for the item, and the reactions. What is not told is only not offered.
 fn offered(gh: &Gh, target: &Target, detail: &mut Detail) {
     let repository = target.repository();
@@ -318,20 +346,18 @@ fn offered(gh: &Gh, target: &Target, detail: &mut Detail) {
     let subjects: Vec<String> = std::iter::once(&detail.subject)
         .chain(detail.entries.iter().map(|entry| &entry.subject))
         .filter(|subject| !subject.is_empty())
-        // The most one question takes.
-        .take(100)
         .map(|subject| format!("ids[]={subject}"))
         .collect();
-    if subjects.is_empty() {
-        return;
-    }
     let query = format!("query={REACTIONS_QUERY}");
-    let mut asked = vec!["api", "--hostname", &target.host, "graphql", "-f", &query];
-    for subject in &subjects {
-        asked.extend(["-f", subject]);
-    }
-    if let Ok(answer) = gh.json(&asked) {
-        detail.reactions = reactions(&answer);
+    // The most one question takes is 100.
+    for subjects in subjects.chunks(100) {
+        let mut asked = vec!["api", "--hostname", &target.host, "graphql", "-f", &query];
+        for subject in subjects {
+            asked.extend(["-f", subject]);
+        }
+        if let Ok(answer) = gh.json(&asked) {
+            detail.reactions.extend(reactions(&answer));
+        }
     }
 }
 
@@ -416,19 +442,12 @@ pub fn read(gh: &Gh, target: &Target) -> Result<Detail, String> {
             .count();
         detail.outcome = merge_state::outcome(states);
         detail.standing = branch::standing(&view);
-        let comments = target.api(&format!("pulls/{number}/comments?per_page={LINE_COMMENTS}"));
-        match gh.json(&["api", "--hostname", &target.host, &comments]) {
-            Ok(answer) => {
-                if list(&answer).count() == LINE_COMMENTS {
-                    detail.problems.push(trf(
-                        "Only the first {} comments on lines are shown",
-                        &[&LINE_COMMENTS.to_string()],
-                    ));
-                }
-                detail.entries.extend(on_lines(&answer));
-            }
-            Err(error) => detail.problems.push(clean(&error)),
-        }
+        let comments = target.api(&format!("pulls/{number}/comments"));
+        let (read, problem) = every_line_comment(&comments, |path| {
+            gh.json(&["api", "--hostname", &target.host, path])
+        });
+        detail.entries.extend(on_lines(&read));
+        detail.problems.extend(problem.map(|error| clean(&error)));
         match gh.run(&["pr", "diff", &number, "--repo", &repository], None) {
             Ok(patch) => {
                 let patch = String::from_utf8_lossy(&patch);

@@ -21,7 +21,8 @@ use super::Workbench;
 use super::dialog::button;
 use super::diff::{colour, shown};
 use super::page::nothing;
-use super::review::{day, untrusted};
+use super::review::day;
+use super::web_picture::{Signed, by, document, untrusted};
 use super::write::Field;
 use crate::github::hosted::item::{Detail, Discussion, Job, LineAt, Reference};
 use crate::github::hosted::{self, Place, Provider};
@@ -388,7 +389,7 @@ impl Workbench {
         let body = if detail.body.trim().is_empty() {
             div().text_color(muted).child(tr("No description"))
         } else {
-            div().child(untrusted("gitlab-body", &detail.body))
+            div().child(document("gitlab-body", &detail.body, &Signed::default()))
         };
         let edit = button("gitlab-edit", tr("Edit"), false, cx)
             .debug_selector(|| "gitlab-edit".to_owned())
@@ -448,10 +449,11 @@ impl Workbench {
             div()
                 .flex()
                 .flex_col()
-                .child(div().text_color(muted).child(format!(
-                    "{} · {}",
-                    note.author,
-                    day(&note.when)
+                .child(div().text_color(muted).child(by(
+                    &note.avatar,
+                    &note.author,
+                    format!("{} · {}", note.author, day(&note.when)),
+                    cx,
                 )))
                 .child(untrusted(id, &note.body))
         });

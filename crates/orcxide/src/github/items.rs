@@ -462,8 +462,11 @@ pub fn feedback(gh: &Gh, number: u64) -> Result<String, String> {
     let number = number.to_string();
     let fields = "url,statusCheckRollup,reviews,comments";
     let view = gh.json(&["pr", "view", &number, "--json", fields])?;
-    let path = format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments?per_page=100");
-    let lines = gh.json(&["api", &path])?;
+    let path = format!("repos/{{owner}}/{{repo}}/pulls/{number}/comments");
+    let (lines, problem) = super::item::every_line_comment(&path, |path| gh.json(&["api", path]));
+    if let Some(problem) = problem {
+        return Err(problem);
+    }
     Ok(report(&view, &lines))
 }
 

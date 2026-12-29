@@ -24,6 +24,8 @@ pub struct Choice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Remark {
     pub author: String,
+    /// Where the picture of the author is; empty when they have none.
+    pub avatar: String,
     pub when: String,
     pub body: String,
 }
@@ -190,14 +192,76 @@ pub(super) fn choices(value: &Value, id: &str, name: &str) -> Vec<Choice> {
         .collect()
 }
 
-fn walk(node: &Value, out: &mut String) {
-    if let Some(text) = node["text"].as_str() {
+/// The attached pictures of a Jira issue that the media of its documents are matched with, those that the text
+/// shows first. As Orca: by the name of the file, and else in the order that they are left in.
+struct Pictures {
+    base: String,
+    /// The id and the file name of each that is not yet placed.
+    left: Vec<(String, String)>,
+}
+
+impl Pictures {
+    fn of(base: &str, attachments: &Value, shown: &str) -> Self {
+        let mut left: Vec<(String, String)> = list(attachments)
+            .iter()
+            .filter(|one| {
+                one["mimeType"]
+                    .as_str()
+                    .is_some_and(|kind| kind.starts_with("image/"))
+            })
+            .filter_map(|one| Some((one["id"].as_str()?.to_owned(), line(&one["filename"]))))
+            .collect();
+        // Where an id stands in the HTML that Jira made of the text.
+        left.sort_by_key(|(id, _)| {
+            ["content/", "thumbnail/", "attachment/"]
+                .iter()
+                .filter_map(|part| shown.find(&format!("/{part}{id}")))
+                .min()
+                .unwrap_or(usize::MAX)
+        });
+        Self {
+            base: base.to_owned(),
+            left,
+        }
+    }
+
+    /// The Markdown of the picture of a media node.
+    fn place(&mut self, node: &Value) -> Option<String> {
+        let attributes = &node["attrs"];
+        let alt = line(&attributes["alt"]).replace([']', '['], "");
+        if let Some(url) = attributes["url"].as_str()
+            && (url.starts_with("https://") || url.starts_with("http://"))
+            && !url.contains([')', ' ', '\n'])
+        {
+            return Some(format!("![{alt}]({url})"));
+        }
+        let named = self.left.iter().position(|(_, name)| *name == alt);
+        let at = named.or_else(|| (!self.left.is_empty()).then_some(0))?;
+        let (id, name) = self.left.remove(at);
+        let name = name.replace([']', '['], "");
+        Some(format!(
+            "![{name}]({}/rest/api/3/attachment/content/{id})",
+            self.base
+        ))
+    }
+}
+
+fn walk(node: &Value, out: &mut String, pictures: &mut Option<&mut Pictures>) {
+    if ["media", "mediaInline"].contains(&node["type"].as_str().unwrap_or_default())
+        && let Some(picture) = pictures.as_mut().and_then(|held| held.place(node))
+    {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push_str(&picture);
+        out.push('\n');
+    } else if let Some(text) = node["text"].as_str() {
         out.push_str(text);
     } else if node["type"] == "hardBreak" {
         out.push('\n');
     }
     for child in list(&node["content"]) {
-        walk(child, out);
+        walk(child, out, pictures);
     }
     if ["paragraph", "heading", "codeBlock"].contains(&node["type"].as_str().unwrap_or_default()) {
         out.push('\n');
@@ -206,8 +270,13 @@ fn walk(node: &Value, out: &mut String) {
 
 /// The words of a document in Atlassian's format, a line for each block.
 pub fn plain_text(node: &Value) -> String {
+    shown_text(node, None)
+}
+
+/// The same, with a line of Markdown for each attached picture.
+fn shown_text(node: &Value, mut pictures: Option<&mut Pictures>) -> String {
     let mut out = String::new();
-    walk(node, &mut out);
+    walk(node, &mut out, &mut pictures);
     out.truncate(out.trim_end().len());
     out
 }
@@ -233,7 +302,7 @@ fn linear(service: &Service, key: &str) -> Result<Detail, String> {
         dueDate updatedAt branchName state { name type } assignee { displayName } project { id name url } \
         labels { nodes { id name } } organization { name } \
         children(first: 50) { nodes { identifier title url state { name } } } \
-        comments(first: 50) { nodes { body createdAt user { displayName } } } \
+        comments(first: 50) { nodes { body createdAt user { displayName avatarUrl } } } \
         team { id key name states { nodes { id name } } members(first: 100) { nodes { id displayName } } \
         labels(first: 100) { nodes { id name } } } } }";
     let answer = graphql(service, query, &json!({ "id": key }))?;
@@ -263,6 +332,7 @@ fn linear(service: &Service, key: &str) -> Result<Detail, String> {
         .iter()
         .map(|comment| Remark {
             author: line(&comment["user"]["displayName"]),
+            avatar: line(&comment["user"]["avatarUrl"]),
             when: line(&comment["createdAt"]),
             body: prose(&comment["body"]),
         })
@@ -329,12 +399,14 @@ fn part(found: Result<Value, String>, problems: &mut Vec<String>) -> Value {
 fn jira(service: &Service, key: &str) -> Result<Detail, String> {
     let get = |path: &str| ask(service, "GET", &format!("{}{path}", service.base), None);
     let found = get(&format!(
-        "/rest/api/3/issue/{key}?fields=summary,status,priority,assignee,labels,project,description,updated"
+        "/rest/api/3/issue/{key}?fields=summary,status,priority,assignee,labels,project,description,updated,attachment&expand=renderedFields"
     ))?;
     let fields = &found["fields"];
     let mut problems = Vec::new();
     let comments = part(
-        get(&format!("/rest/api/3/issue/{key}/comment?maxResults=100")),
+        get(&format!(
+            "/rest/api/3/issue/{key}/comment?maxResults=100&expand=renderedBody"
+        )),
         &mut problems,
     );
     let transitions = part(
@@ -366,13 +438,30 @@ fn jira(service: &Service, key: &str) -> Result<Detail, String> {
         assignee: line(&fields["assignee"]["displayName"]),
         labels: list(&fields["labels"]).iter().map(line).collect(),
         project: line(&fields["project"]["name"]),
-        description: clean(&plain_text(&fields["description"])),
+        description: clean(&shown_text(
+            &fields["description"],
+            Some(&mut Pictures::of(
+                &service.base,
+                &fields["attachment"],
+                found["renderedFields"]["description"]
+                    .as_str()
+                    .unwrap_or_default(),
+            )),
+        )),
         comments: list(&comments["comments"])
             .iter()
             .map(|comment| Remark {
                 author: line(&comment["author"]["displayName"]),
+                avatar: line(&comment["author"]["avatarUrls"]["48x48"]),
                 when: line(&comment["created"]),
-                body: clean(&plain_text(&comment["body"])),
+                body: clean(&shown_text(
+                    &comment["body"],
+                    Some(&mut Pictures::of(
+                        &service.base,
+                        &fields["attachment"],
+                        comment["renderedBody"].as_str().unwrap_or_default(),
+                    )),
+                )),
             })
             .collect(),
         states,
@@ -556,6 +645,25 @@ pub fn projects(words: &str, env: Env) -> Result<Vec<Choice>, String> {
 mod tests {
     use super::*;
     use crate::github::trackers::tests::{answering, env};
+
+    #[test]
+    fn the_attached_pictures_of_a_jira_document_stand_where_its_media_are() {
+        let media = |alt: &str| json!({"type":"mediaSingle","content":[{"type":"media","attrs":{"alt":alt}}]});
+        let attached = json!([
+            {"id":"1","filename":"a.png","mimeType":"image/png"},
+            {"id":"2","filename":"notes.txt","mimeType":"text/plain"},
+            {"id":"3","filename":"b.png","mimeType":"image/png"},
+            {"id":"4","filename":"c.png","mimeType":"image/png"},
+        ]);
+        let shown = r#"<img src="/rest/api/3/attachment/content/4"/>"#;
+        let document = json!({"type":"doc","content":[media("b.png"), media("")]});
+        let mut pictures = super::Pictures::of("https://j", &attached, shown);
+        assert_eq!(
+            super::shown_text(&document, Some(&mut pictures)),
+            "![b.png](https://j/rest/api/3/attachment/content/3)\n![c.png](https://j/rest/api/3/attachment/content/4)"
+        );
+        assert_eq!(super::plain_text(&document), "");
+    }
 
     #[test]
     fn a_linear_issue_is_read_whole_and_changed_by_its_own_id() {

@@ -645,8 +645,8 @@ the item and given to `gh` with `--repo`, so that what is shown is what is later
 and the other forges are still only listed.
 
 Titles and texts are written by whoever can write on GitHub. Control characters and the marks that turn the direction
-of text are taken out. Markdown is drawn, but no picture in it is fetched, which would tell its host who reads it, and
-only addresses of the web are opened. Not built: avatars, pictures and more than 100 comments on lines.
+of text are taken out. Markdown is drawn, and only addresses of the web are opened. Pictures are as in "Pictures and
+avatars of what others wrote". Every page of the comments on lines is read.
 
 Writing: comments, replies to a thread on a line, closing and reopening (an issue as completed or not planned),
 ready and draft, approving, requesting changes, merging, and new issues and pull requests. As in Orca, merging and
@@ -1758,7 +1758,8 @@ right, with Orca's words. These are tested against stand-ins only.
 - Orca's page has no relations, attachments or history of changes (its "Activity" is the comments), and changes neither
   the due day nor, in Jira, the description; so neither does this. `orcxide linear` has some of those for agents.
 - The description is Markdown that is typed as it is, not Orca's editor that shows it formatted while typing. A comment
-  is sent to Jira as paragraphs, and what is read of a Jira document is its words, line by line.
+  is sent to Jira as paragraphs, and what is read of a Jira document is its words, line by line, with each attached
+  picture on a line of its own where its media are.
 - The list of the two trackers is also shown when no workspace of a repository is chosen.
 
 ## Creating an issue of Linear or Jira (#408)
@@ -2484,7 +2485,8 @@ pull request, a comment, an answer, resolving a conversation and opening it agai
   while it is shown in the active window.
 - A failed check of GitHub Actions shows its failed steps and the end of the log of its job, cut as Orca cuts it. A
   status that is only a link opens in the browser.
-- Of the conversations, the first 100 threads with their first 100 comments are read.
+- Every thread is read with all of its comments, page after page, as Orca does; when a later page cannot be read, what
+  was read is shown and the panel says so.
 
 The panel also acts on a pull request of GitHub (#642), each time asked first with the commands:
 
@@ -2596,7 +2598,24 @@ its own "Approve" (the one under the conversation stays).
 The page of an issue puts what happened to it among the comments, each at its time: assigning and unassigning, being
 mentioned by another issue or pull request, closing (with the reason and the pull request that did it), reopening and
 moving between the columns of a project; "mentioned" is left out, as in Orca. At most 300 events are read, and when
-they cannot be read the page is shown without them. A pull request shows no events, as in Orca. Without the avatars.
+they cannot be read the page is shown without them. A pull request shows no events, as in Orca. The events are without
+avatars.
+
+## Pictures and avatars of what others wrote
+
+As in Orca, the pictures of what Orca shows as a document are fetched and shown: the description and the conversation
+of an item of GitHub, the output of a check, the description of a merge request, and the description of a Linear issue
+and the descriptions and comments of a Jira issue. Where Orca shows only the link (the comments of the Checks panel, of
+GitLab and of Linear), so does this. It tells the host of a picture that it was looked at, as with Orca and a browser.
+
+- A picture is asked for with `curl`: http and https only, 10 MB at most, or out of a `data:` address. An SVG that
+  names other pictures is not drawn, as it could name files of this machine.
+- A token goes only to its own address: the Linear key to `uploads.linear.app`, and the Jira token to the site of Jira,
+  and `curl` drops it when the answer sends elsewhere.
+- Who wrote a comment is shown with their picture, or with their initials: GitHub's from `<host>/<login>.png` (a bot has
+  none), the others as their answers name them.
+- Missing: the pictures of a private repository of GitHub that only its page can show, which Orca gets through the
+  HTML that GitHub makes of a text; and avatars in the lists, the menus of people and the events of an issue.
 
 ## Closing an issue as a duplicate
 

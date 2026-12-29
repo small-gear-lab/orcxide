@@ -433,6 +433,7 @@ mod tests {
         issue.comments = (0..10)
             .map(|n| Remark {
                 author: "A".to_owned(),
+                avatar: String::new(),
                 when: format!("2026-01-{:02}", n + 1),
                 body: format!("say {n}"),
             })

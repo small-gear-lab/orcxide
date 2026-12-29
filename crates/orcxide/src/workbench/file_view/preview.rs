@@ -88,7 +88,7 @@ pub(super) fn unescaped(text: &str) -> String {
 }
 
 /// The picture that a `data:` address holds.
-pub(super) fn held(url: &str) -> Option<Image> {
+pub(in crate::workbench) fn held(url: &str) -> Option<Image> {
     let (kind, data) = url.strip_prefix("data:")?.split_once(";base64,")?;
     let format = ImageFormat::from_mime_type(kind)?;
     let bytes = base64::engine::general_purpose::STANDARD
