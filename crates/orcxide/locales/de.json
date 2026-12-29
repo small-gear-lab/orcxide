@@ -6669,5 +6669,6 @@
   "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "Verwendet OpenSSH-Multiplexing, sofern verfügbar. Für Hosts mit individuellen SSH-Einschränkungen deaktivieren.",
   "Reconnect on launch": "Beim Start erneut verbinden",
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Wenn deaktiviert, lässt orcxide diesen Host beim Start getrennt, bis du ihn verbindest.",
-  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "Beim Hochladen des Bildes zu GitHub ist eine Zeitüberschreitung oder Unterbrechung aufgetreten. Füge das Bild erneut ein."
+  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "Beim Hochladen des Bildes zu GitHub ist eine Zeitüberschreitung oder Unterbrechung aufgetreten. Füge das Bild erneut ein.",
+  "Edit notes": "Notizen bearbeiten"
 }

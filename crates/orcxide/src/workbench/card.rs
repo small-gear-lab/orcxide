@@ -4,6 +4,8 @@
 //   src/shared/workspace-view/workspace-view-options.ts
 //   src/shared/workspace-view/workspace-pr-groups.ts
 //   src/renderer/src/components/sidebar/workspace-card/metadata/WorktreeCardMetaBadges.tsx
+// The notes as a mark with a card over it, at commit ac959917b:
+//   src/renderer/src/components/sidebar/workspace-card/details/WorktreeCardHoverContent.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A row of the list of workspaces, and the pull requests of their branches.
@@ -15,7 +17,10 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::hover_card::HoverCard;
 use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::text::TextView;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -595,10 +600,6 @@ impl Workbench {
             lines.push(line(of.join(" · ")));
         }
         lines.extend(self.badges(entry, project, cx));
-        let details = project.details.get(&worktree.path);
-        if cards.shows(Property::Notes) {
-            lines.extend(details.and_then(|d| d.comment.clone()).map(line));
-        }
         let ports = cards.shows(Property::Ports);
         // The ports are a mark of their own, as on Orca's card.
         lines.extend(self.usage.line(&worktree.path, false, detailed).map(line));
@@ -745,6 +746,12 @@ impl Workbench {
             let card = format!("link-seen-{id}-{at}");
             badges.push(self.with_seen_in(card, &worktree.path, &link.url, mark, cx));
         }
+        let comment = details.and_then(|d| d.comment.clone());
+        if let Some(comment) =
+            comment.filter(|c| cards.shows(Property::Notes) && !c.trim().is_empty())
+        {
+            badges.push(Self::notes_mark(id, &worktree.path, comment, cx));
+        }
         if details.is_some_and(|d| d.from_cli) {
             badges.push(
                 Icon::new(IconName::SquareTerminal)
@@ -763,6 +770,56 @@ impl Workbench {
                 .children(badges)
                 .into_any_element()
         })
+    }
+
+    /// The mark of the notes of a workspace, with a card over it that shows them as Markdown and edits them.
+    fn notes_mark(id: usize, path: &Path, comment: String, cx: &Context<Self>) -> AnyElement {
+        let selector = format!("notes-{id}");
+        let mark = div()
+            .id(SharedString::from(selector.clone()))
+            .debug_selector(move || selector)
+            .child(Icon::default().path("icons/sticky-note.svg").xsmall());
+        let (workbench, path) = (cx.weak_entity(), path.to_path_buf());
+        HoverCard::new(("notes-card", id))
+            .trigger(mark)
+            .content(move |_, _, _| {
+                let (workbench, path) = (workbench.clone(), path.clone());
+                let edit = Button::new("edit-notes")
+                    .ghost()
+                    .xsmall()
+                    .icon(Icon::default().path("icons/pencil.svg"))
+                    .tooltip(tr("Edit notes"))
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        workbench
+                            .update(cx, |this, cx| this.edit_details(path.clone(), window, cx))
+                            .ok();
+                    });
+                div()
+                    .w(px(320.))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .text_xs()
+                    // Not also a click on the row under the card.
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(tr("Notes"))
+                            .child(edit),
+                    )
+                    .child(
+                        div()
+                            .id("notes-text")
+                            .max_h(px(320.))
+                            .overflow_y_scroll()
+                            .child(TextView::markdown("notes", comment.clone()).selectable(true)),
+                    )
+            })
+            .into_any_element()
     }
 
     /// A line for each tab of the workspace with an agent, which shows that tab.

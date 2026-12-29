@@ -6859,5 +6859,6 @@
   "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "По возможности использует мультиплексирование OpenSSH. Выключите для серверов с особыми ограничениями SSH.",
   "Reconnect on launch": "Подключаться при запуске",
   "When off, orcxide leaves this host disconnected at launch until you connect it.": "Если выключено, orcxide не подключается к этому хосту при запуске, пока вы не подключите его сами.",
-  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "Время загрузки изображения в GitHub истекло, или загрузка была прервана. Вставьте изображение ещё раз."
+  "The GitHub image upload timed out or was interrupted. Paste the image again to retry.": "Время загрузки изображения в GitHub истекло, или загрузка была прервана. Вставьте изображение ещё раз.",
+  "Edit notes": "Изменить заметки"
 }
