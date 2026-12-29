@@ -5660,3 +5660,6 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   `mcpServerStatus/list` for Codex) and the answer stands after the conversation until the next message. Orca has a
   tray for the servers, with sign-in and switching them, and a ring beside the model for the context; neither is here.
 \n
+- **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
+  client opens a new thread. The view follows the conversation whose id the tab now keeps.
+

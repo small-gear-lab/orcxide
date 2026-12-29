@@ -556,6 +556,15 @@ fn codex_is_driven_over_its_app_server() {
         "{told_it}"
     );
 
+    // A new thread is opened in the place of this one.
+    types.write_all(b"/clear\r").expect("typed");
+    until("thread", || {
+        place
+            .read("told")
+            .matches(r#""method":"thread/start""#)
+            .count()
+            == 2
+    });
     types
         .write_all(b"/effort low\r/plan wait\r")
         .expect("typed");

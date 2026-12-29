@@ -343,7 +343,10 @@ impl Workbench {
                     .map(std::path::PathBuf::from)?
             } else if let Some((reach, ssh, mirror)) = &remote {
                 fetch(reach, ssh, mirror, &status_file)?
-            } else if let Some((file, _)) = last.as_ref().filter(|(file, _)| !is_live(file)) {
+            } else if let Some((file, _)) = last
+                .as_ref()
+                .filter(|(file, _)| !is_live(file) && (!structured || holds(file, &status_file)))
+            {
                 file.clone()
             } else {
                 let kept = std::fs::read_to_string(session_file(&status_file)).ok();
@@ -777,4 +780,11 @@ impl Workbench {
                     .then_some(tr("Nothing was said yet")),
             )
     }
+}
+
+/// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.
+fn holds(file: &std::path::Path, status: &std::path::Path) -> bool {
+    let kept = std::fs::read_to_string(session_file(status));
+    let name = file.file_name().and_then(|name| name.to_str());
+    kept.is_ok_and(|id| name.is_some_and(|name| name.contains(id.trim())))
 }

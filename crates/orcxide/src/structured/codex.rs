@@ -725,6 +725,12 @@ impl Protocol for Codex {
                 }
                 self.request(core, Sent::Servers, "mcpServerStatus/list", &params)?;
             }
+            ("clear" | "new", "") if self.turn.is_none() && !self.starting => {
+                self.thread = None;
+                self.resume = None;
+                core.change(true, super::live::Live::clear_turn);
+                self.open_thread(core)?;
+            }
             ("compact", "") => {
                 if let Some(thread) = self.thread.clone() {
                     let params = json!({"threadId": thread});
