@@ -6505,5 +6505,18 @@
   "No bot comments.": "没有机器人评论",
   "No human comments.": "没有人类评论",
   "Needs review · {}": "需审核 · {}",
-  "Resolved · {}": "已解决 · {}"
+  "Resolved · {}": "已解决 · {}",
+  "Open a terminal tab in the active workspace.": "在活动工作区中打开终端选项卡",
+  "Open a browser tab in the active workspace.": "在活动工作区中打开浏览器选项卡",
+  "Start a new worktree.": "启动一个新的工作树",
+  "Delete the current worktree.": "删除当前工作树",
+  "Open a browser tab in a new split to the right.": "在右侧新建分屏并打开浏览器标签页",
+  "Create an untitled markdown file in the active workspace.": "在活动工作区中创建一个无标题的 Markdown 文件",
+  "Read the active file from disk and reload it if it changed.": "从磁盘读取当前文件，如有更改则重新加载。",
+  "Create a saved terminal command.": "创建保存的终端命令",
+  "{} plugin command": "{} 插件命令",
+  "Wrap lines in the editor": "编辑器自动换行",
+  "Wrap lines in diffs": "差异自动换行",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "在文件编辑器中自动换行长行，而无需水平滚动",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "在差异编辑器中换行显示长行，而不是要求水平滚动"
 }

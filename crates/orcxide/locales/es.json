@@ -6615,5 +6615,18 @@
   "No bot comments.": "Sin comentarios de bots.",
   "No human comments.": "Sin comentarios humanos.",
   "Needs review · {}": "Necesita revisión · {}",
-  "Resolved · {}": "Resuelto · {}"
+  "Resolved · {}": "Resuelto · {}",
+  "Open a terminal tab in the active workspace.": "Abre una pestaña de terminal en el espacio de trabajo activo.",
+  "Open a browser tab in the active workspace.": "Abre una pestaña del navegador en el espacio de trabajo activo.",
+  "Start a new worktree.": "Inicia un nuevo worktree.",
+  "Delete the current worktree.": "Elimina el worktree actual.",
+  "Open a browser tab in a new split to the right.": "Abre una pestaña del navegador en una nueva división a la derecha.",
+  "Create an untitled markdown file in the active workspace.": "Crea un archivo Markdown sin título en el espacio de trabajo activo.",
+  "Read the active file from disk and reload it if it changed.": "Lee el archivo activo desde el disco y lo recarga si cambió.",
+  "Create a saved terminal command.": "Crea un comando de terminal guardado.",
+  "{} plugin command": "Comando del plugin {}",
+  "Wrap lines in the editor": "Ajustar líneas en el editor",
+  "Wrap lines in diffs": "Ajustar líneas en las diferencias",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Ajusta las líneas largas en editores de archivos en lugar de requerir desplazamiento horizontal.",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Ajusta líneas largas en editores de diff en lugar de requerir desplazamiento horizontal."
 }

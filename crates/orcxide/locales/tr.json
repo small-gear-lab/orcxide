@@ -6532,5 +6532,18 @@
   "No bot comments.": "Bot yorumu yok.",
   "No human comments.": "İnsan yorumu yok.",
   "Needs review · {}": "İnceleme gerekiyor · {}",
-  "Resolved · {}": "Çözüldü · {}"
+  "Resolved · {}": "Çözüldü · {}",
+  "Open a terminal tab in the active workspace.": "Aktif çalışma alanında bir terminal sekmesi açın.",
+  "Open a browser tab in the active workspace.": "Aktif çalışma alanında bir tarayıcı sekmesi açın.",
+  "Start a new worktree.": "Yeni bir worktree başlatın.",
+  "Delete the current worktree.": "Geçerli worktree'yi silin.",
+  "Open a browser tab in a new split to the right.": "Sağda yeni bir bölme oluşturup içinde bir tarayıcı sekmesi açın.",
+  "Create an untitled markdown file in the active workspace.": "Aktif çalışma alanında adsız bir markdown dosyası oluşturun.",
+  "Read the active file from disk and reload it if it changed.": "Etkin dosyayı diskten okur ve değiştiyse yeniden yükler.",
+  "Create a saved terminal command.": "Kaydedilmiş bir terminal komutu oluşturun.",
+  "{} plugin command": "{} eklenti komutu",
+  "Wrap lines in the editor": "Düzenleyicide satırları kaydır",
+  "Wrap lines in diffs": "Farklarda satırları kaydır",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Yatay kaydırma gerektirmek yerine dosya düzenleyicilerinde uzun satırları kaydırın.",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Yatay kaydırmaya gerek kalmaması için diff düzenleyicilerinde uzun satırları alt satıra kaydırın."
 }

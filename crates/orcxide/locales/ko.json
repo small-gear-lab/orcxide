@@ -6505,5 +6505,18 @@
   "No bot comments.": "봇 댓글이 없습니다.",
   "No human comments.": "사람 댓글이 없습니다.",
   "Needs review · {}": "리뷰 필요 · {}",
-  "Resolved · {}": "해결됨 · {}"
+  "Resolved · {}": "해결됨 · {}",
+  "Open a terminal tab in the active workspace.": "활성 워크스페이스에서 터미널 탭을 엽니다.",
+  "Open a browser tab in the active workspace.": "활성 워크스페이스에서 브라우저 탭을 엽니다.",
+  "Start a new worktree.": "새 워크트리를 시작합니다.",
+  "Delete the current worktree.": "현재 워크트리를 삭제합니다.",
+  "Open a browser tab in a new split to the right.": "오른쪽에 새 분할을 만들어 브라우저 탭을 엽니다.",
+  "Create an untitled markdown file in the active workspace.": "활성 워크스페이스에 제목 없는 Markdown 파일을 만듭니다.",
+  "Read the active file from disk and reload it if it changed.": "활성 파일을 디스크에서 읽고 변경된 경우 다시 불러옵니다.",
+  "Create a saved terminal command.": "저장된 터미널 명령을 만듭니다.",
+  "{} plugin command": "{} 플러그인 명령",
+  "Wrap lines in the editor": "편집기 자동 줄바꿈",
+  "Wrap lines in diffs": "변경 비교 자동 줄바꿈",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "가로 스크롤 대신 파일 편집기에서 긴 줄을 자동으로 줄 바꿈합니다.",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "가로 스크롤을 요구하는 대신 diff 편집기에서 긴 줄을 줄 바꿈합니다."
 }

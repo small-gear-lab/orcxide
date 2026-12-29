@@ -11,6 +11,7 @@ pub(in crate::workbench) mod source_ai;
 
 use super::keybound::SearchSettings;
 use super::rates::keys::Secret;
+use super::view::View;
 use crate::i18n::{Language, set_language, tr, trf};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -75,6 +76,8 @@ enum Control {
     Proxy(fn(&Config) -> String),
     /// Hosts that are typed with something between them.
     Hosts(fn(&Config) -> String),
+    /// On or off in what is kept of how the window is arranged, which is not in the file: read, and turned.
+    Kept(fn(&View) -> bool, fn(&mut View)),
     /// A button that gives these settings their defaults back.
     Reset(&'static [&'static str]),
     /// The icon in the tray: one of the built in ones, or an image of the user.
@@ -764,6 +767,23 @@ const SETTINGS: &[Setting] = &[
         title: "Jira",
         said: "Show in Tasks",
         control: Control::Switch(|c| c.tasks.jira),
+    },
+    Setting {
+        key: "editor.wrap",
+        section: Section::General,
+        title: "Wrap lines in the editor",
+        said: "Wrap long lines in file editors instead of requiring horizontal scrolling.",
+        control: Control::Kept(|view| !view.no_wrap, |view| view.no_wrap = !view.no_wrap),
+    },
+    Setting {
+        key: "editor.wrap_diffs",
+        section: Section::General,
+        title: "Wrap lines in diffs",
+        said: "Wrap long lines in diff editors instead of requiring horizontal scrolling.",
+        control: Control::Kept(
+            |view| view.diff_wrap,
+            |view| view.diff_wrap = !view.diff_wrap,
+        ),
     },
     Setting {
         key: "autosave",
@@ -2366,6 +2386,7 @@ impl Setting {
             | Control::Cleanup
             | Control::Sessions
             | Control::Looks(_)
+            | Control::Kept(..)
             | Control::AppIcon => None,
         }
     }
@@ -2853,6 +2874,14 @@ impl Workbench {
         ) else {
             return;
         };
+        if let Control::Kept(on, turn) = setting.control {
+            // A choice that is pressed again stays.
+            if wanted.is_none_or(|wanted| (wanted == "true") != on(&self.kept.view)) {
+                self.arrange_window(turn, cx);
+                self.set_editors_wrap(!self.kept.view.no_wrap, window, cx);
+            }
+            return;
+        }
         match Config::load_from(Some(&files.user), &files.managed) {
             Ok(config) => {
                 let sources = config.tasks;
@@ -3264,6 +3293,11 @@ impl Workbench {
         let key = setting.key;
         let control = match setting.control {
             Control::Switch(on) | Control::Inverse(on) => switch(on(config), cx),
+            Control::Kept(on, _) => {
+                let values = [("false", tr("Off")), ("true", tr("On"))];
+                let chosen = if on(&self.kept.view) { "true" } else { "false" };
+                segments(key, &values, chosen, fixed, cx)
+            }
             Control::Either([off, yes], on) => {
                 let values = [("false", tr(off)), ("true", tr(yes))];
                 let chosen = if on(config) { "true" } else { "false" };

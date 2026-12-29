@@ -6505,5 +6505,18 @@
   "No bot comments.": "沒有機器人留言。",
   "No human comments.": "沒有人類留言。",
   "Needs review · {}": "需審查 · {}",
-  "Resolved · {}": "已解決 · {}"
+  "Resolved · {}": "已解決 · {}",
+  "Open a terminal tab in the active workspace.": "在使用中的工作區中開啟終端機分頁。",
+  "Open a browser tab in the active workspace.": "在使用中的工作區中開啟瀏覽器分頁。",
+  "Start a new worktree.": "啟動一個新的工作樹。",
+  "Delete the current worktree.": "刪除目前工作樹。",
+  "Open a browser tab in a new split to the right.": "在右側新的分割窗格中開啟瀏覽器分頁。",
+  "Create an untitled markdown file in the active workspace.": "在使用中的工作區中建立一個無標題的 Markdown 檔案。",
+  "Read the active file from disk and reload it if it changed.": "從磁碟讀取目前的檔案，若有變更則重新載入。",
+  "Create a saved terminal command.": "建立並儲存終端機命令。",
+  "{} plugin command": "{} 外掛命令",
+  "Wrap lines in the editor": "編輯器自動換行",
+  "Wrap lines in diffs": "差異自動換行",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "在檔案編輯器中自動換行長行，而無需水平捲動。",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "在差異編輯器中換行顯示長行，而不是要求水平捲動。"
 }

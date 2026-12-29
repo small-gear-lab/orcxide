@@ -6504,5 +6504,18 @@
   "No bot comments.": "ボットのコメントはありません。",
   "No human comments.": "ユーザーによるコメントはありません。",
   "Needs review · {}": "レビューが必要 · {}",
-  "Resolved · {}": "解決済み · {}"
+  "Resolved · {}": "解決済み · {}",
+  "Open a terminal tab in the active workspace.": "アクティブなワークスペースでターミナルタブを開きます。",
+  "Open a browser tab in the active workspace.": "アクティブなワークスペースでブラウザタブを開きます。",
+  "Start a new worktree.": "新規ワークツリーを開始します。",
+  "Delete the current worktree.": "現在のワークツリーを削除します。",
+  "Open a browser tab in a new split to the right.": "右側の新しい分割にブラウザタブを開きます。",
+  "Create an untitled markdown file in the active workspace.": "アクティブなワークスペースに無題の markdown ファイルを作成します。",
+  "Read the active file from disk and reload it if it changed.": "アクティブなファイルをディスクから読み込み、変更があれば再読み込みします。",
+  "Create a saved terminal command.": "保存されたターミナルコマンドを作成します。",
+  "{} plugin command": "{} プラグインのコマンド",
+  "Wrap lines in the editor": "エディターで行を折り返す",
+  "Wrap lines in diffs": "差分で行を折り返す",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "水平スクロールを使わずに、ファイルエディターで長い行を折り返します。",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "水平スクロールを使わずに、差分エディターで長い行を折り返します。"
 }

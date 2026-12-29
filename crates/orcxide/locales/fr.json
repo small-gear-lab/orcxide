@@ -6608,5 +6608,18 @@
   "No bot comments.": "Aucun commentaire de bot.",
   "No human comments.": "Aucun commentaire humain.",
   "Needs review · {}": "À examiner · {}",
-  "Resolved · {}": "Résolu · {}"
+  "Resolved · {}": "Résolu · {}",
+  "Open a terminal tab in the active workspace.": "Ouvrir un onglet de terminal dans l'espace de travail actif.",
+  "Open a browser tab in the active workspace.": "Ouvrir un onglet de navigateur dans l'espace de travail actif.",
+  "Start a new worktree.": "Démarrer un nouveau worktree.",
+  "Delete the current worktree.": "Supprimer le worktree actuel.",
+  "Open a browser tab in a new split to the right.": "Ouvrir un onglet de navigateur dans une nouvelle division à droite.",
+  "Create an untitled markdown file in the active workspace.": "Créer un fichier markdown sans titre dans l'espace de travail actif.",
+  "Read the active file from disk and reload it if it changed.": "Lit le fichier actif depuis le disque et le recharge s'il a changé.",
+  "Create a saved terminal command.": "Créer une commande de terminal enregistrée.",
+  "{} plugin command": "commande du plugin {}",
+  "Wrap lines in the editor": "Retour à la ligne dans l’éditeur",
+  "Wrap lines in diffs": "Retour à la ligne dans les diffs",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Renvoie à la ligne les lignes longues dans les éditeurs de fichiers au lieu d'imposer un défilement horizontal.",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Renvoie à la ligne les lignes longues dans les éditeurs de diff au lieu d'imposer un défilement horizontal."
 }

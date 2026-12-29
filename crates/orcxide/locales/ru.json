@@ -6795,5 +6795,18 @@
   "No bot comments.": "Комментариев ботов нет.",
   "No human comments.": "Комментариев людей нет.",
   "Needs review · {}": "Требует ревью · {}",
-  "Resolved · {}": "Закрыто · {}"
+  "Resolved · {}": "Закрыто · {}",
+  "Open a terminal tab in the active workspace.": "Открыть вкладку терминала в активном рабочем пространстве.",
+  "Open a browser tab in the active workspace.": "Открыть вкладку браузера в активном рабочем пространстве.",
+  "Start a new worktree.": "Создать новое рабочее дерево.",
+  "Delete the current worktree.": "Удалить текущее рабочее дерево.",
+  "Open a browser tab in a new split to the right.": "Открыть вкладку браузера в новой области справа.",
+  "Create an untitled markdown file in the active workspace.": "Создать файл Markdown без названия в активном рабочем пространстве.",
+  "Read the active file from disk and reload it if it changed.": "Читает активный файл с диска и перезагружает его, если он изменился.",
+  "Create a saved terminal command.": "Создать сохранённую команду терминала.",
+  "{} plugin command": "Команда плагина {}",
+  "Wrap lines in the editor": "Переносить строки в редакторе",
+  "Wrap lines in diffs": "Переносить строки в сравнении",
+  "Wrap long lines in file editors instead of requiring horizontal scrolling.": "Переносить длинные строки в редакторах файлов вместо горизонтальной прокрутки.",
+  "Wrap long lines in diff editors instead of requiring horizontal scrolling.": "Переносить длинные строки в редакторах сравнения вместо горизонтальной прокрутки."
 }

@@ -16,7 +16,9 @@ use orcxide_core::{Project, Removal, Worktree, rank};
 use super::Workbench;
 use super::details::name_of;
 use super::palette::Target;
-use crate::i18n::tr;
+use super::palette_actions::Do;
+use crate::i18n::{tr, trf};
+use crate::layout::Direction;
 
 /// The most that a section lists of what was found.
 const FOUND: usize = 50;
@@ -98,10 +100,11 @@ pub(super) fn find(entries: &[Entry], query: &str) -> Vec<Found> {
     let mut recent = 0;
     for part in order(words.is_empty()) {
         let of: Vec<&Entry> = entries.iter().filter(|e| e.part == part).collect();
-        let row = |entry: &Entry, why| Found {
+        // An action that was not found by other words says what it does.
+        let row = |entry: &Entry, why: Option<String>| Found {
             part: Some(part),
             title: entry.title.clone(),
-            why,
+            why: why.or_else(|| description(entry)),
             target: entry.target.clone(),
         };
         if words.is_empty() {
@@ -156,6 +159,30 @@ pub(super) fn find_bots(entries: &[Entry], query: &str) -> Vec<Found> {
             .collect();
     }
     find(&bots.cloned().collect::<Vec<_>>(), query)
+}
+
+/// The line under an action of those that come with the window, as in Orca.
+fn description(entry: &Entry) -> Option<String> {
+    let said = match &entry.target {
+        Target::NewTab => "Open a terminal tab in the active workspace.",
+        Target::NewPage => "Open a browser tab in the active workspace.",
+        Target::AskWorktree(_) => "Start a new worktree.",
+        Target::Remove { .. } => "Delete the current worktree.",
+        Target::Do(Do::BrowserSplit) => "Open a browser tab in a new split to the right.",
+        Target::Do(Do::NewMarkdown) => "Create an untitled markdown file in the active workspace.",
+        Target::Do(Do::SplitChat(Direction::Right)) => "Split Right",
+        Target::Do(Do::SplitChat(Direction::Down)) => "Split Down",
+        Target::Do(Do::Reload(_)) => "Read the active file from disk and reload it if it changed.",
+        Target::Do(Do::QuickCommand) => "Create a saved terminal command.",
+        Target::Do(Do::NewFile { plugin, .. }) => return Some(trf("{} plugin command", &[plugin])),
+        // The title of what a plugin adds starts with the name of the plugin.
+        Target::PluginCommand(_) | Target::PluginPanel(_) => {
+            let plugin = entry.title.split(": ").next()?;
+            return Some(trf("{} plugin command", &[plugin]));
+        }
+        _ => return None,
+    };
+    Some(tr(said).to_owned())
 }
 
 /// Before anything is typed, the tabs lead.
@@ -468,7 +495,8 @@ mod tests {
             part,
             title: title.to_owned(),
             known: known.iter().map(|&(k, v)| (k, v.to_owned())).collect(),
-            target: Target::NewTab,
+            // One that says nothing of itself.
+            target: Target::Templates,
             recent,
         }
     }
