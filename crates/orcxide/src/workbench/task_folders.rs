@@ -26,6 +26,7 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::removal::{chat_lines, found_lines};
 use super::sidebar::{Field, Prompt, Purpose};
+use crate::backend::Change;
 use crate::i18n::{tr, trf};
 
 /// A repository that a new workspace can have.
@@ -45,6 +46,13 @@ pub(super) struct Companion {
     name: String,
     source: PathBuf,
     checkout: PathBuf,
+}
+
+/// A workspace that waits to be made until the setups of its other repositories are answered for.
+pub(super) struct Before {
+    change: Change,
+    /// Those that have still to be asked about.
+    left: Vec<Prompt>,
 }
 
 /// The section of the dialog of a new workspace that names the repositories of the project.
@@ -177,6 +185,130 @@ impl Workbench {
             .collect()
     }
 
+    /// Ask about the setup scripts of the other repositories of the workspace that `change` makes, before it is
+    /// made, as Orca does; gives the change back when there is nothing to ask.
+    pub(super) fn ask_setups_first(
+        &mut self,
+        change: Change,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<Change> {
+        self.sidebar.skipped_setups.clear();
+        let Change::Create { repository, wanted } = &change else {
+            return Some(change);
+        };
+        // No setup is run at all.
+        let skips = self
+            .sidebar
+            .field
+            .as_ref()
+            .and_then(|field| field.work.as_ref())
+            .and_then(|work| work.setup.as_ref())
+            .is_some_and(|setup| setup.run == Some(false));
+        let project = self
+            .sidebar
+            .projects
+            .iter()
+            .map(|p| &p.repository)
+            .find(|p| p.path == *repository);
+        let members: Vec<PathBuf> = project.map_or_default(|project| {
+            repositories_of(project)
+                .into_iter()
+                .map(|(path, ..)| path)
+                .filter(|path| path != repository)
+                .filter(|path| {
+                    wanted
+                        .members
+                        .as_ref()
+                        .is_none_or(|kept| kept.contains(path))
+                })
+                .filter(|path| brought_setup(path).is_some())
+                .collect()
+        });
+        if skips || members.is_empty() {
+            return Some(change);
+        }
+        self.sidebar.before = Some(Before {
+            change,
+            left: Vec::new(),
+        });
+        let repositories = self.backend.repositories();
+        let reading = cx.background_spawn(async move {
+            members
+                .into_iter()
+                .map(|source| {
+                    let hooks = repositories.hooks(source.clone(), source.clone());
+                    (source, hooks)
+                })
+                .collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let read = reading.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let Some(before) = &mut this.sidebar.before else {
+                    return;
+                };
+                for (source, hooks) in read {
+                    match hooks {
+                        Ok(hooks) if !hooks.trusted => before.left.push(Prompt {
+                            agent: None,
+                            repository: source.clone(),
+                            path: source,
+                            hooks,
+                            purpose: Purpose::Before,
+                            host: None,
+                        }),
+                        // One that cannot be read is said when it is to run.
+                        Ok(_) | Err(_) => {}
+                    }
+                }
+                this.next_setup_before(window, cx);
+            });
+        })
+        .detach();
+        None
+    }
+
+    /// Ask the next of these questions, or make the workspace when none is left.
+    fn next_setup_before(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let Some(mut before) = self.sidebar.before.take() else {
+            return;
+        };
+        if before.left.is_empty() {
+            self.submit_asked(before.change, window, cx);
+        } else {
+            self.sidebar.prompt = Some(before.left.remove(0));
+            self.sidebar.before = Some(before);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn answer_setup_before(
+        &mut self,
+        prompt: Prompt,
+        run: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !run {
+            self.sidebar.skipped_setups.insert(prompt.repository);
+            self.next_setup_before(window, cx);
+            return;
+        }
+        let change = Change::Accept {
+            repository: prompt.repository,
+            commands: prompt.hooks.commands(),
+        };
+        self.change(change, window, cx, |this, result, window, cx| {
+            if result.is_ok() {
+                this.next_setup_before(window, cx);
+            } else {
+                // Said at the foot of the sidebar; nothing is made.
+                this.sidebar.before = None;
+            }
+        });
+    }
+
     /// Run the setup scripts that the other checkouts bring, one after another, asking where one is not accepted
     /// yet.
     pub(super) fn next_companion(&mut self, window: &Window, cx: &mut Context<Self>) {
@@ -184,6 +316,10 @@ impl Workbench {
             return;
         }
         let next = self.sidebar.companions.remove(0);
+        if self.sidebar.skipped_setups.contains(&next.source) {
+            self.next_companion(window, cx);
+            return;
+        }
         let Some(setup) = brought_setup(&next.checkout) else {
             self.next_companion(window, cx);
             return;

@@ -3,7 +3,7 @@
 use crate::config::BoardConfig;
 use crate::i18n::tr;
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
@@ -32,8 +32,8 @@ use super::sections::Section;
 use super::setup_choice::usual;
 use super::sparse_presets::PresetForm;
 use super::ssh_hosts::HostAsked;
-use super::task_folders::Companion;
 use super::task_folders::source::Overview;
+use super::task_folders::{Before, Companion};
 use super::tours::TourTarget;
 use crate::backend::Change;
 use crate::emoji::has_emoji;
@@ -102,6 +102,8 @@ pub(super) enum Purpose {
     /// Run the archive script and remove the worktree.
     Removal(Removal),
     Environment(Step),
+    /// The setup of another repository of the task folder that is about to be made.
+    Before,
 }
 
 /// Commands the user has not seen, waiting for an answer.
@@ -190,6 +192,10 @@ pub(super) struct Sidebar {
     refused: Option<(PathBuf, PathBuf, bool)>,
     /// The other checkouts of a new task folder whose setup scripts are still to be seen to.
     pub(super) companions: Vec<Companion>,
+    /// The other repositories of a task folder whose setup is asked about before it is made.
+    pub(super) before: Option<Before>,
+    /// Those of them whose setup the user chose not to run.
+    pub(super) skipped_setups: BTreeSet<PathBuf>,
     /// The repository whose changes were picked, by the task folder workspace.
     pub(super) picked_members: std::collections::BTreeMap<PathBuf, PathBuf>,
     /// The original checkouts of a folder of repositories, while they are shown.
@@ -624,6 +630,17 @@ impl Workbench {
 
     /// Make what a dialog asks for. The dialog stays, with what was typed, until that is done.
     pub(super) fn submit(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
+        // Pressed again while the setups of its repositories are read or asked about.
+        if self.sidebar.before.is_some() {
+            return;
+        }
+        if let Some(change) = self.ask_setups_first(change, window, cx) {
+            self.submit_asked(change, window, cx);
+        }
+    }
+
+    /// [`Self::submit`], once nothing is left to ask before it.
+    pub(super) fn submit_asked(&mut self, change: Change, window: &Window, cx: &mut Context<Self>) {
         // The dialog that asks for it, when that is still open.
         let asking = self.sidebar.field.as_mut().and_then(|field| {
             matches!(
@@ -1181,6 +1198,10 @@ impl Workbench {
         }
         self.focus_active(window, cx);
         cx.notify();
+        if matches!(prompt.purpose, Purpose::Before) {
+            self.answer_setup_before(prompt, run, window, cx);
+            return;
+        }
         let Prompt {
             repository,
             path,
@@ -1241,6 +1262,8 @@ impl Workbench {
                 Purpose::Removal(how) => {
                     this.remove_now(repository, path, how, window, cx);
                 }
+                // Answered above.
+                Purpose::Before => {}
             }
         });
     }
@@ -1716,9 +1739,10 @@ impl Workbench {
     pub(super) fn prompt(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let prompt = self.sidebar.prompt.as_ref()?;
         let (run, skip) = match prompt.purpose {
-            Purpose::Start | Purpose::Companion { .. } | Purpose::Environment(_) => {
-                (tr("Run"), tr("Do not run"))
-            }
+            Purpose::Start
+            | Purpose::Companion { .. }
+            | Purpose::Environment(_)
+            | Purpose::Before => (tr("Run"), tr("Do not run")),
             Purpose::Removal(_) => (tr("Run and remove"), tr("Remove without running")),
         };
         Some(
