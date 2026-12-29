@@ -939,7 +939,13 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .children(field.map(Textarea::new))
+            .children(field.map(|input| {
+                if pull.provider == Provider::GitHub {
+                    Self::github_field(input, Some((&pull.target).into()), cx)
+                } else {
+                    div().child(Textarea::new(input))
+                }
+            }))
             .child(
                 div()
                     .flex()
@@ -959,19 +965,19 @@ impl Workbench {
             button("checks-comment-send", tr("Send comment"), true, cx)
                 .on_click(cx.listener(|this, _, window, cx| this.ask_said(None, window, cx)))
         } else {
-            button("checks-comment-add", tr("Add comment"), false, cx).on_click(cx.listener(
-                move |this, _, window, cx| {
+            button("checks-comment-add", tr("Add comment"), false, cx)
+                .debug_selector(|| "checks-comment-add".to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
                     let field = this.text_field(Field::Comment(target.clone()), window, cx);
                     field.update(cx, |input, cx| input.focus(window, cx));
                     cx.notify();
-                },
-            ))
+                }))
         };
         div()
             .flex()
             .flex_col()
             .gap_1()
-            .children(field.map(Textarea::new))
+            .children(field.map(|input| Self::github_field(input, Some((&pull.target).into()), cx)))
             .child(div().flex().justify_end().child(add))
     }
 }

@@ -10,7 +10,7 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
@@ -118,7 +118,7 @@ impl Workbench {
             .child(tr("Title"))
             .children(title.map(Input::new))
             .child(tr("Description"))
-            .children(body.map(Textarea::new))
+            .children(body.map(|input| Self::github_field(input, Some((&open.target).into()), cx)))
             .child(
                 div()
                     .flex()
@@ -312,7 +312,7 @@ impl Workbench {
                         .text_color(cx.theme().muted_foreground)
                         .child(trf("Comment on {}", &[&on.said()])),
                 )
-                .child(Textarea::new(field))
+                .child(Self::github_field(field, Some((&open.target).into()), cx))
                 .child(
                     div()
                         .flex()

@@ -5541,3 +5541,11 @@ As in Orca, the palette lists group chats beside bots, and an `@` typed into its
 an input method) narrows it to them: all of them before anything is typed, then those that fit, with a row that goes
 back to searching everything. Backspace in the empty field leaves. Not as Orca: the rows are those of the palette, not
 drawn as the rows of the sidebar.
+
+## Images in the fields of GitHub
+
+As in Orca, an image that is pasted or dropped into a comment, a reply, a description or the body of a new issue or pull
+request of GitHub is uploaded as GitHub's own page does, with `gh`, and the field holds its place until the address
+is there; what is on its way is not sent. PNG, JPEG, GIF, WebP and SVG up to 10 MB, on github.com and `ghe.com`. Not
+as Orca: the fields are of Markdown only, without its editor that shows the picture; a paste that holds text pastes the
+text; and an upload is not given up after two minutes. Tested against a stand-in for `gh` only.

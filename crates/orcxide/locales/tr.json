@@ -6409,5 +6409,14 @@
   "Hidden comment by {}": "{} tarafından yazılan gizli yorum",
   "No bots yet": "Henüz bot yok",
   "No bots match \"{}\"": "\"{}\" ile eşleşen bot yok",
-  "Search everything for \"{}\"": "Her yerde \"{}\" ara"
+  "Search everything for \"{}\"": "Her yerde \"{}\" ara",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "GitHub görselleri PNG, JPEG, GIF, WebP veya SVG olmalıdır. Başka bir biçim için görsel URL'si kullanın.",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "GitHub görselleri boş olmamalı ve 10 MB'tan büyük olmamalıdır. Daha küçük bir görsel seçin.",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub bu depoyu bulamadı. Yeniden açıp tekrar deneyin.",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "Bu GitHub sunucusunda görsel yüklenemiyor. Görseli GitHub'da ekleyin veya bir görsel URL'si kullanın.",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub bir görsel URL'si döndürmedi. Yeniden denemek için görseli tekrar yapıştırın.",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub bu görseli seçili hesapla yükleyemedi. GitHub'da ekleyin veya bir görsel URL'si kullanın.",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub bu görseli yükleyemedi. Bağlantınızı kontrol edip tekrar yapıştırın.",
+  "Could not attach image: {}": "Görsel eklenemedi: {}",
+  "Wait for images to finish uploading, then send again.": "Görsellerin yüklenmesi bitince yeniden gönderin."
 }

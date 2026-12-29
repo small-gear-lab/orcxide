@@ -179,6 +179,45 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
+fn an_image_pasted_into_a_comment_is_uploaded_and_linked(cx: &mut TestAppContext) {
+    let root = scratch("images");
+    std::fs::write(root.join("made"), "").expect("write");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let gh = root.join("gh").to_string_lossy().into_owned();
+    // What uploads is answered here, the rest by the stand-in of the others.
+    let script = root.join("gh-images").to_string_lossy().into_owned();
+    let answers = format!(
+        "case \"$*\" in\n*user-attachments/assets*) cat >/dev/null; \
+         echo '{{\"url\":\"https://github.com/user-attachments/assets/1\"}}';;\n\
+         *repos/o/n) echo '{{\"id\":7}}';;\n*) exec sh '{gh}' \"$@\";;\nesac\n"
+    );
+    std::fs::write(&script, answers).expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    wait(cx, "shown", |cx| {
+        cx.debug_bounds("checks-comment-add").is_some()
+    });
+    click("checks-comment-add", cx);
+    cx.run_until_parked();
+    let picture = gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, vec![1, 2, 3]);
+    cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&picture));
+    cx.simulate_keystrokes("ctrl-v");
+    wait(cx, "linked", |cx| {
+        view.read_with(cx, |this, cx| {
+            this.review.texts.values().any(|field| {
+                field.read(cx).value()
+                    == "![image.png](<https://github.com/user-attachments/assets/1>)"
+            })
+        })
+    });
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_pull_request_is_run_again_at_once_and_renamed_and_merged_once_agreed(cx: &mut TestAppContext) {
     let root = scratch("actions");
     std::fs::write(root.join("made"), "").expect("write");

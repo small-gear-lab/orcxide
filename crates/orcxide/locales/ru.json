@@ -6672,5 +6672,14 @@
   "Hidden comment by {}": "Скрытый комментарий от {}",
   "No bots yet": "Ботов пока нет",
   "No bots match \"{}\"": "Нет ботов, подходящих под «{}»",
-  "Search everything for \"{}\"": "Искать «{}» везде"
+  "Search everything for \"{}\"": "Искать «{}» везде",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "Изображения GitHub должны быть в формате PNG, JPEG, GIF, WebP или SVG. Для другого формата используйте URL изображения.",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "Изображения GitHub не должны быть пустыми и больше 10 МБ. Выберите изображение поменьше.",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub не нашёл этот репозиторий. Откройте его заново и повторите.",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "Загрузка изображений на этом сервере GitHub недоступна. Прикрепите изображение в GitHub или используйте его URL.",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub не вернул URL изображения. Вставьте изображение ещё раз.",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub не смог загрузить это изображение с выбранной учётной записью. Прикрепите его в GitHub или используйте URL.",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub не смог загрузить это изображение. Проверьте соединение и вставьте его ещё раз.",
+  "Could not attach image: {}": "Не удалось прикрепить изображение: {}",
+  "Wait for images to finish uploading, then send again.": "Дождитесь окончания загрузки изображений и отправьте снова."
 }

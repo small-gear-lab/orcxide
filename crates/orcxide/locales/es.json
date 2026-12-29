@@ -6492,5 +6492,14 @@
   "Hidden comment by {}": "Comentario oculto de {}",
   "No bots yet": "Aún no hay bots",
   "No bots match \"{}\"": "Ningún bot coincide con «{}»",
-  "Search everything for \"{}\"": "Buscar en todo «{}»"
+  "Search everything for \"{}\"": "Buscar en todo «{}»",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "Las imágenes de GitHub deben ser PNG, JPEG, GIF, WebP o SVG. Usa una URL de imagen para otros formatos.",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "Las imágenes de GitHub no pueden estar vacías ni superar los 10 MB. Elige una imagen más pequeña.",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub no encontró este repositorio. Vuelve a abrirlo e inténtalo de nuevo.",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "La subida de imágenes no está disponible en este servidor de GitHub. Adjunta la imagen en GitHub o usa una URL de imagen.",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub no devolvió la URL de la imagen. Vuelve a pegar la imagen para reintentarlo.",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub no pudo subir esta imagen con la cuenta seleccionada. Adjúntala en GitHub o usa una URL de imagen.",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub no pudo subir esta imagen. Comprueba tu conexión y vuelve a pegarla.",
+  "Could not attach image: {}": "No se pudo adjuntar la imagen: {}",
+  "Wait for images to finish uploading, then send again.": "Espera a que terminen de subirse las imágenes y vuelve a enviar."
 }

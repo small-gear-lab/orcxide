@@ -6485,5 +6485,14 @@
   "Hidden comment by {}": "Commentaire masqué de {}",
   "No bots yet": "Aucun bot pour l’instant",
   "No bots match \"{}\"": "Aucun bot ne correspond à « {} »",
-  "Search everything for \"{}\"": "Tout rechercher pour « {} »"
+  "Search everything for \"{}\"": "Tout rechercher pour « {} »",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "Les images GitHub doivent être au format PNG, JPEG, GIF, WebP ou SVG. Utilisez une URL d’image pour un autre format.",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "Les images GitHub ne doivent pas être vides ni dépasser 10 Mo. Choisissez une image plus petite.",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub n’a pas trouvé ce dépôt. Rouvrez-le et réessayez.",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "L’envoi d’images n’est pas disponible sur ce serveur GitHub. Joignez l’image dans GitHub ou utilisez une URL d’image.",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub n’a pas renvoyé d’URL d’image. Recollez l’image pour réessayer.",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub n’a pas pu envoyer cette image avec le compte sélectionné. Joignez-la dans GitHub ou utilisez une URL d’image.",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub n’a pas pu envoyer cette image. Vérifiez votre connexion et recollez-la.",
+  "Could not attach image: {}": "Impossible de joindre l’image : {}",
+  "Wait for images to finish uploading, then send again.": "Attendez la fin de l’envoi des images, puis envoyez à nouveau."
 }

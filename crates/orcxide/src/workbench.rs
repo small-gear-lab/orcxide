@@ -133,6 +133,7 @@ mod first_work;
 pub mod floating;
 mod forwards;
 mod frame;
+mod github_images;
 mod gitlab_page;
 mod graph;
 mod guide;

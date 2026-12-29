@@ -5,6 +5,7 @@ use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::*;
 
 use crate::github::hosted::Provider;
+use crate::github::images::Repository;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
@@ -67,7 +68,13 @@ impl Workbench {
             .child(tr("Title"))
             .children(self.review.lines.get(&form.title_field()).map(Input::new))
             .child(tr("Description"))
-            .children(self.review.texts.get(&form.body_field()).map(Textarea::new))
+            .children(self.review.texts.get(&form.body_field()).map(|input| {
+                if pull.provider == Provider::GitHub {
+                    Self::github_field(input, Repository::named(&form.repository), cx)
+                } else {
+                    div().child(Textarea::new(input))
+                }
+            }))
             .child(
                 div()
                     .flex()

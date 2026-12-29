@@ -6382,5 +6382,14 @@
   "Hidden comment by {}": "{} 的隱藏留言",
   "No bots yet": "還沒有 bots",
   "No bots match \"{}\"": "沒有符合「{}」的 bots",
-  "Search everything for \"{}\"": "在全部內容中搜尋「{}」"
+  "Search everything for \"{}\"": "在全部內容中搜尋「{}」",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "GitHub 圖片必須是 PNG、JPEG、GIF、WebP 或 SVG。其他格式請使用圖片網址。",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "GitHub 圖片不得為空，且不可超過 10 MB。請選擇較小的圖片。",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub 找不到此儲存庫。請重新開啟後再試一次。",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "此 GitHub 伺服器無法上傳圖片。請在 GitHub 中附加圖片，或使用圖片網址。",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub 未回傳圖片網址。請重新貼上圖片再試一次。",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub 無法用所選帳戶上傳此圖片。請在 GitHub 中附加，或使用圖片網址。",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub 無法上傳此圖片。請檢查連線後重新貼上。",
+  "Could not attach image: {}": "無法附加圖片：{}",
+  "Wait for images to finish uploading, then send again.": "請等圖片上傳完成後再傳送。"
 }

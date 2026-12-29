@@ -6382,5 +6382,14 @@
   "Hidden comment by {}": "{} 的已隐藏评论",
   "No bots yet": "还没有 bots",
   "No bots match \"{}\"": "没有与“{}”匹配的 bots",
-  "Search everything for \"{}\"": "在全部内容中搜索“{}”"
+  "Search everything for \"{}\"": "在全部内容中搜索“{}”",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "GitHub 图片必须是 PNG、JPEG、GIF、WebP 或 SVG。其他格式请使用图片 URL。",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "GitHub 图片不能为空，且不能超过 10 MB。请选择较小的图片。",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub 找不到此仓库。请重新打开后再试。",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "此 GitHub 服务器无法上传图片。请在 GitHub 中添加图片，或使用图片 URL。",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub 未返回图片 URL。请重新粘贴图片以重试。",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub 无法用所选账户上传此图片。请在 GitHub 中添加，或使用图片 URL。",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub 无法上传此图片。请检查网络连接后重新粘贴。",
+  "Could not attach image: {}": "无法添加图片：{}",
+  "Wait for images to finish uploading, then send again.": "请等图片上传完成后再发送。"
 }

@@ -6482,5 +6482,14 @@
   "Hidden comment by {}": "Ausgeblendeter Kommentar von {}",
   "No bots yet": "Noch keine Bots",
   "No bots match \"{}\"": "Keine Bots passen zu „{}“",
-  "Search everything for \"{}\"": "Überall nach „{}“ suchen"
+  "Search everything for \"{}\"": "Überall nach „{}“ suchen",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "GitHub-Bilder müssen PNG, JPEG, GIF, WebP oder SVG sein. Verwende für andere Formate eine Bild-URL.",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "GitHub-Bilder dürfen nicht leer und höchstens 10 MB groß sein. Wähle ein kleineres Bild.",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub konnte dieses Repository nicht finden. Öffne es erneut und versuche es noch einmal.",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "Bild-Uploads sind auf diesem GitHub-Server nicht verfügbar. Füge das Bild in GitHub an oder verwende eine Bild-URL.",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub hat keine Bild-URL zurückgegeben. Füge das Bild erneut ein, um es noch einmal zu versuchen.",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "GitHub konnte dieses Bild mit dem gewählten Konto nicht hochladen. Füge es in GitHub an oder verwende eine Bild-URL.",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub konnte dieses Bild nicht hochladen. Prüfe deine Verbindung und füge es erneut ein.",
+  "Could not attach image: {}": "Bild konnte nicht angehängt werden: {}",
+  "Wait for images to finish uploading, then send again.": "Warte, bis die Bilder hochgeladen sind, und sende dann erneut."
 }

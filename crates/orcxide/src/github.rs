@@ -9,6 +9,7 @@ pub mod contents;
 pub mod events;
 pub mod forges;
 pub mod hosted;
+pub mod images;
 pub mod item;
 pub mod items;
 pub mod jira_search;
@@ -70,6 +71,15 @@ impl Gh {
 
     /// What it answered. `input` is given on its standard input, for texts that are not to be taken for options.
     pub fn run(&self, arguments: &[&str], input: Option<&str>) -> Result<Vec<u8>, String> {
+        self.run_bytes(arguments, input.map(str::as_bytes))
+    }
+
+    /// [`Self::run`] with an input that need not be text.
+    ///
+    /// # Errors
+    ///
+    /// What the program says.
+    pub fn run_bytes(&self, arguments: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
         let (program, before) = self.program.split_first().ok_or("gh")?;
         let failed = |error: std::io::Error| format!("{program}: {error}");
         let mut child = Command::new(program)
@@ -91,7 +101,7 @@ impl Gh {
         let output = std::thread::scope(|scope| {
             if let (Some(mut stdin), Some(input)) = (stdin, input) {
                 // A program may end without reading all of it.
-                scope.spawn(move || stdin.write_all(input.as_bytes()));
+                scope.spawn(move || stdin.write_all(input));
             }
             child.wait_with_output()
         })

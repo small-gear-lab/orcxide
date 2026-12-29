@@ -106,6 +106,8 @@ pub(super) struct Review {
     marking: HashSet<(Target, String)>,
     /// The hidden comments that were opened.
     pub(super) revealed: HashSet<String>,
+    /// How many images are on their way to GitHub.
+    pub(super) uploading: usize,
     /// What the list shows; kept while the window lives.
     pub(super) filter: Filter,
     /// The field that the list is searched with, made when the list is first shown.

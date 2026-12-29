@@ -6381,5 +6381,14 @@
   "Hidden comment by {}": "{} の非表示コメント",
   "No bots yet": "ボットはまだありません",
   "No bots match \"{}\"": "「{}」に一致するボットはありません",
-  "Search everything for \"{}\"": "「{}」をすべての項目から検索"
+  "Search everything for \"{}\"": "「{}」をすべての項目から検索",
+  "GitHub images must be PNG, JPEG, GIF, WebP, or SVG. Use an image URL for another format.": "GitHub の画像は PNG、JPEG、GIF、WebP、SVG のいずれかである必要があります。その他の形式は画像 URL を使ってください。",
+  "GitHub images must be nonempty and no larger than 10 MB. Choose a smaller image.": "GitHub の画像は空でなく 10 MB 以下である必要があります。小さい画像を選んでください。",
+  "GitHub could not find this repository. Reopen it and try again.": "GitHub でこのリポジトリが見つかりませんでした。開き直してもう一度お試しください。",
+  "Image uploads are unavailable on this GitHub server. Attach the image in GitHub or use an image URL.": "この GitHub サーバーでは画像をアップロードできません。GitHub で添付するか、画像 URL を使ってください。",
+  "GitHub did not return an image URL. Paste the image again to retry.": "GitHub が画像 URL を返しませんでした。画像をもう一度貼り付けて再試行してください。",
+  "GitHub could not upload this image with the selected account. Attach it in GitHub or use an image URL.": "選択中のアカウントではこの画像を GitHub にアップロードできませんでした。GitHub で添付するか、画像 URL を使ってください。",
+  "GitHub could not upload this image. Check your connection and paste it again to retry.": "GitHub にこの画像をアップロードできませんでした。接続を確認して、もう一度貼り付けてください。",
+  "Could not attach image: {}": "画像を添付できませんでした: {}",
+  "Wait for images to finish uploading, then send again.": "画像のアップロードが終わるまで待ってから、もう一度送信してください。"
 }

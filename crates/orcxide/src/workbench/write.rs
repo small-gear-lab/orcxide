@@ -14,6 +14,7 @@ use gpui_kit::*;
 
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
+use super::github_images::without_holders;
 use super::review::Open;
 use super::side::Side;
 use super::{Overlay, Workbench};
@@ -21,6 +22,7 @@ use crate::github::Gh;
 use crate::github::branch;
 use crate::github::hosted::item::{Change, Reference};
 use crate::github::hosted::{self, NewReview, Provider};
+use crate::github::images::Repository;
 use crate::github::item::{Detail, REACTIONS, Target, clean};
 use crate::github::items::Act;
 use crate::github::merge_state::Standing;
@@ -722,7 +724,7 @@ impl Workbench {
     pub(super) fn written(&self, key: &Field, cx: &App) -> String {
         let line = self.review.lines.get(key).map(|i| i.read(cx).value());
         let text = self.review.texts.get(key).map(|i| i.read(cx).value());
-        line.or(text).unwrap_or_default().to_string()
+        without_holders(&line.or(text).unwrap_or_default())
     }
 
     /// Say something about writing, where the list and the items are.
@@ -739,6 +741,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.waits_for_images(cx) {
+            return;
+        }
         if self.review.sending {
             self.tell(tr("Wait for what is being sent"), cx);
             return;
@@ -1145,7 +1150,10 @@ impl Workbench {
             .gap_2()
             .children(self.duplicate_picker(open, detail, cx))
             .children(replying)
-            .children(self.review.texts.get(&key).map(Textarea::new))
+            .children(
+                (self.review.texts.get(&key))
+                    .map(|input| Self::github_field(input, Some((&open.target).into()), cx)),
+            )
             .child(
                 div()
                     .flex()
@@ -1441,7 +1449,15 @@ impl Workbench {
             .child(tr("Title"))
             .children(self.review.lines.get(&form.title_field()).map(Input::new))
             .child(tr("Description"))
-            .children(self.review.texts.get(&form.body_field()).map(Textarea::new))
+            .children(self.review.texts.get(&form.body_field()).map(|input| {
+                let github =
+                    (form.pull.as_ref()).is_none_or(|pull| pull.provider == Provider::GitHub);
+                if github {
+                    Self::github_field(input, Repository::named(&form.repository), cx)
+                } else {
+                    div().child(Textarea::new(input))
+                }
+            }))
             .child(
                 div().flex().justify_end().child(
                     button("form-create", create_label(form), true, cx)
