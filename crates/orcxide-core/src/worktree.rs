@@ -628,6 +628,8 @@ fn parse_status(output: &str) -> Loss {
 
 /// How to remove a worktree.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+// Each is a choice of its own.
+#[allow(clippy::struct_excessive_bools)]
 pub struct Removal {
     /// Also when it holds changes that are not committed: they are lost.
     pub force: bool,
@@ -635,6 +637,9 @@ pub struct Removal {
     pub delete_branch: bool,
     /// Do not run the archive script.
     pub skip_archive: bool,
+    /// Keep the worktree when the archive script fails, also with `force`.
+    #[serde(default)]
+    pub archive_must_succeed: bool,
     #[serde(default)]
     pub changes: Changes,
 }

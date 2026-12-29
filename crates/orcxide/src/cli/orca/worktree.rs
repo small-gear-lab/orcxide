@@ -25,6 +25,7 @@ use crate::backend::{Change, Repositories};
 use crate::cli::orchestration::{set_up, setup_wanted};
 use crate::cli::{agent, repositories};
 use crate::requests::Asked;
+use crate::saved::Saved;
 
 pub const SPECS: &[Spec] = &[
     Spec {
@@ -46,10 +47,11 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree ps",
         summary: "Show a compact orchestration summary across worktrees",
-        usage: "worktree ps [--limit <n>] [--json]",
-        flags: "limit",
+        usage: "worktree ps [--since <age>] [--limit <n>] [--json]",
+        flags: "since limit",
         notes: &[
             "Each workspace shows its project, its links and the terminals open in it, with the agent of each that orcxide started and what it is doing.",
+            "--since 7d (or 30m, 12h, 2w) lists only workspaces active in that time, most recent first.",
         ],
         run: ps,
         ..SPEC
@@ -107,9 +109,9 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "worktree set",
         summary: "Update orcxide metadata for a worktree",
-        usage: "worktree set --worktree <selector> [--display-name <name>] [--issue <number|null>] [--pr <number|null>] [--linear-issue <identifier-or-url|null>] [--gitlab-issue <number-or-url|null>] [--gitlab-mr <number-or-url|null>] [--comment <text>] [--workspace-status <id>] [--parent-worktree <selector>|--no-parent] [--force] [--json]",
-        flags: "worktree display-name comment workspace-status parent-worktree no-parent force issue pr linear-issue gitlab-issue gitlab-mr",
-        switches: "force no-parent",
+        usage: "worktree set --worktree <selector> [--display-name <name>] [--issue <number|null>] [--pr <number|null>] [--linear-issue <identifier-or-url|null>] [--gitlab-issue <number-or-url|null>] [--gitlab-mr <number-or-url|null>] [--comment <text>] [--workspace-status <id>] [--unread|--read] [--parent-worktree <selector>|--no-parent] [--force] [--json]",
+        flags: "worktree display-name comment workspace-status unread read parent-worktree no-parent force issue pr linear-issue gitlab-issue gitlab-mr",
+        switches: "force no-parent unread read",
         notes: &[
             "Workspace status ids match the board columns: todo, in-progress, in-review, completed.",
             "Pass --linear-issue null to clear the Linear issue link.",
@@ -130,14 +132,16 @@ pub const SPECS: &[Spec] = &[
         path: "worktree rm",
         aliases: &["worktree remove", "worktree delete"],
         summary: "Remove a Git worktree from orcxide",
-        usage: "worktree rm --worktree <selector> --force [--delete-branch] [--run-hooks] [--json]",
-        flags: "worktree force delete-branch run-hooks",
-        switches: "force delete-branch run-hooks",
+        usage: "worktree rm --worktree <selector> --force [--delete-branch] [--run-hooks] [--allow-failed-archive-hook] [--json]",
+        flags: "worktree force delete-branch run-hooks allow-failed-archive-hook",
+        switches: "force delete-branch run-hooks allow-failed-archive-hook",
         notes: &[
             "Needs an explicit workspace: --worktree current and active are refused.",
             "Removal is refused without --force; the refusal names the files that would be lost, the ignored ones too.",
             "The local branch is kept, including with --force. Pass --delete-branch to delete it when it is merged.",
             "Repo-defined orca.yaml archive hooks are skipped unless --run-hooks is passed.",
+            "With --run-hooks, a failed archive hook blocks the removal: nothing is deleted, and the command fails with error code worktree_archive_hook_failed. --force does not waive this.",
+            "Pass --allow-failed-archive-hook to delete anyway after the hook has run and failed; the waived failure is reported back on result.archiveHookOverride. It requires --run-hooks and is rejected without it, because with no hook running there is no failure to waive.",
         ],
         run: remove,
         ..SPEC
@@ -566,11 +570,89 @@ fn ps(call: &Call) -> Result<Reply, Failure> {
             })
             .collect()
     });
-    summary(&repositories, call, &open)
+    let since = call.optional("since").map(age).transpose()?;
+    let stirred = if since.is_some() {
+        last_stirred()?
+    } else {
+        BTreeMap::new()
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    let recent = since.map(|age| Recent {
+        after: now.saturating_sub(age),
+        stirred,
+    });
+    summary(&repositories, call, &open, recent.as_ref())
 }
 
-fn summary(repositories: &Repositories, call: &Call, open: &[Open]) -> Result<Reply, Failure> {
+/// The seconds of an age such as `30m`, `12h`, `7d` or `2w`.
+fn age(text: &str) -> Result<u64, Failure> {
+    let text = text.trim();
+    let unit = match text.chars().last() {
+        Some('m') => Some(60),
+        Some('h') => Some(3600),
+        Some('d') => Some(86_400),
+        Some('w') => Some(604_800),
+        _ => None,
+    };
+    let number = text
+        .get(..text.len().saturating_sub(1))
+        .filter(|digits| digits.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|digits| digits.parse::<u64>().ok());
+    unit.zip(number)
+        .map(|(unit, number)| number.saturating_mul(unit))
+        .ok_or_else(|| Failure::argument("--since takes an age such as 30m, 12h, 7d or 2w."))
+}
+
+/// What `--since` lists by: when something last happened in each workspace, as the window last kept it.
+struct Recent {
+    after: u64,
+    stirred: BTreeMap<PathBuf, u64>,
+}
+
+fn last_stirred() -> Result<BTreeMap<PathBuf, u64>, Failure> {
+    let Ok(context) = agent::Context::of_user() else {
+        return Ok(BTreeMap::new());
+    };
+    let Some(layout) = context.client.layout().map_err(Failure::runtime)? else {
+        return Ok(BTreeMap::new());
+    };
+    let saved: Saved = serde_json::from_str(&layout).map_err(Failure::runtime)?;
+    let beside = saved.windows.into_iter().flat_map(|w| w.workspaces);
+    Ok(saved
+        .workspaces
+        .into_iter()
+        .chain(beside)
+        .filter_map(|w| Some((w.path?, w.stirred?)))
+        .collect())
+}
+
+fn summary(
+    repositories: &Repositories,
+    call: &Call,
+    open: &[Open],
+    recent: Option<&Recent>,
+) -> Result<Reply, Failure> {
     let mut found: Vec<Found> = repositories.list().into_iter().flat_map(of).collect();
+    if let Some(recent) = recent {
+        let stirred = |one: &Found| {
+            let at = recent.stirred.get(&one.worktree.path);
+            at.copied().unwrap_or(0)
+        };
+        // An agent that is busy or waits right now is active, whatever the clocks say.
+        let busy = |one: &Found| {
+            open.iter().any(|terminal| {
+                terminal.directory.starts_with(&one.worktree.path)
+                    && terminal
+                        .agent
+                        .as_ref()
+                        .is_some_and(|(_, state)| state != "done" && state != "failed")
+            })
+        };
+        found.retain(|one| stirred(one) >= recent.after || busy(one));
+        found.sort_by_key(|one| std::cmp::Reverse(stirred(one)));
+    }
     let total = found.len();
     if let Some(limit) = call.positive("limit")? {
         found.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
@@ -810,6 +892,11 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
             })
         })
         .transpose()?;
+    if call.has("unread") && call.has("read") {
+        return Err(Failure::argument(
+            "Choose either --unread or --read, not both.",
+        ));
+    }
     let found = select(repositories, call.here, selector)?;
     let text = |value: &str| Some(value.trim().to_owned()).filter(|value| !value.is_empty());
     let mut details = found.details.clone();
@@ -832,6 +919,17 @@ fn set_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure> {
         confirmed(call, &replaced.join(", "))?;
     }
     let path = found.worktree.path.clone();
+    // Only a window keeps what is unread: it is asked first, so that nothing is half done without one.
+    if call.has("unread") || call.has("read") {
+        let asked = Asked::Unread {
+            path: path.clone(),
+            unread: call.has("unread"),
+        };
+        crate::requests::socket()
+            .ok_or_else(|| "there is no runtime directory".to_owned())
+            .and_then(|socket| crate::requests::tell(&socket, &asked))
+            .map_err(Failure::runtime)?;
+    }
     let details_status = details.status;
     repositories
         .change(Change::Details { path, details })
@@ -923,10 +1021,18 @@ fn remove_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure>
     let selector = call.required("worktree")?;
     refuse_current(repositories, call.here, selector)?;
     let found = select(repositories, call.here, selector)?;
+    let allowed = call.has("allow-failed-archive-hook");
+    if allowed && !call.has("run-hooks") {
+        return Err(Failure::argument(
+            "--allow-failed-archive-hook requires --run-hooks.",
+        ));
+    }
     let how = Removal {
         force: call.has("force"),
         delete_branch: call.has("delete-branch"),
         skip_archive: !call.has("run-hooks"),
+        // As in Orca, --force does not waive a script that failed.
+        archive_must_succeed: call.has("run-hooks"),
         ..Removal::default()
     };
     let path = found.worktree.path.clone();
@@ -936,7 +1042,25 @@ fn remove_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure>
         path,
         how,
     };
-    repositories.change(change).map_err(Failure::runtime)?;
+    let waived = match repositories.change(change.clone()) {
+        Ok(_) => None,
+        Err(error) if !error.contains("the archive script failed") => {
+            return Err(Failure::runtime(error));
+        }
+        Err(error) if !allowed => {
+            return Err(Failure::new("worktree_archive_hook_failed", error)
+                .next("Pass --allow-failed-archive-hook to remove it anyway."));
+        }
+        // It has run: what is left is to remove the worktree without it.
+        Err(error) => {
+            let mut skipped = change;
+            if let Change::Remove { how, .. } = &mut skipped {
+                how.skip_archive = true;
+            }
+            repositories.change(skipped).map_err(Failure::runtime)?;
+            Some(error)
+        }
+    };
     let mut text = "removed: true".to_owned();
     if !lost.is_empty() {
         let _ = write!(text, "\nlost: {}", lost.join(", "));
@@ -952,10 +1076,12 @@ fn remove_in(repositories: &Repositories, call: &Call) -> Result<Reply, Failure>
             "\nwarning: local branch \"{name}\" was kept because Git could not safely delete it"
         );
     }
-    Ok(Reply {
-        result: json!({"removed": true, "lost": lost}),
-        text,
-    })
+    let mut result = json!({"removed": true, "lost": lost});
+    if let Some(error) = waived {
+        let _ = write!(text, "\nwarning: {error}; removed anyway");
+        result["archiveHookOverride"] = error.into();
+    }
+    Ok(Reply { result, text })
 }
 
 #[cfg(test)]
@@ -1073,7 +1199,7 @@ mod tests {
             agent: Some(("Claude".to_owned(), "working".to_owned())),
         }];
         let call = test_call("worktree ps", &root, &[]);
-        let said = summary(&repositories, &call, &open).expect("summary");
+        let said = summary(&repositories, &call, &open, None).expect("summary");
         assert_eq!(
             said.result["worktrees"][0]["terminals"][0]["agent"],
             "Claude"
@@ -1156,6 +1282,65 @@ mod tests {
         assert_eq!(children.as_array().map(Vec::len), Some(1), "{children}");
         let apart = set(&named, &["--no-parent"]).expect("apart");
         assert!(apart.result["worktree"]["parentWorktreeId"].is_null());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_age_is_read_and_a_failed_archive_hook_keeps_the_worktree() {
+        assert_eq!(age("30m").ok(), Some(1800));
+        assert_eq!(age(" 2w ").ok(), Some(1_209_600));
+        for wrong in ["", "7", "d", "-1d", "1y", "1.5h"] {
+            assert!(age(wrong).is_err(), "{wrong:?}");
+        }
+        let root = std::env::temp_dir().join(format!("orcxide-cli-hook-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let repository = root.join("repo");
+        std::fs::create_dir_all(&repository).expect("directory");
+        git(&repository, &["init", "-q", "-b", "main"]);
+        std::fs::write(
+            repository.join("orca.yaml"),
+            "scripts:\n  archive: exit 3\n",
+        )
+        .expect("yaml");
+        git(&repository, &["add", "orca.yaml"]);
+        git(&repository, &["commit", "-q", "-m", "start"]);
+        let other = root.join("other");
+        let target = other.to_string_lossy().into_owned();
+        git(&repository, &["worktree", "add", "-q", &target]);
+        let places = Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("worktrees"),
+        };
+        let projects = Arc::new(Projects::open(places).expect("projects"));
+        projects.add(&repository).expect("add");
+        let found = projects.hooks(&repository, &other).expect("hooks");
+        projects
+            .accept(&repository, found.commands())
+            .expect("accepted");
+        let repositories = Repositories::Local(Some(projects));
+        let named = format!("path:{}", other.display());
+        let remove = |words: &[&str]| {
+            let words = [&["--worktree", &named, "--force"], words].concat();
+            let call = test_call("worktree rm", &root, &words);
+            remove_in(&repositories, &call)
+        };
+        let refused = remove(&["--allow-failed-archive-hook"])
+            .err()
+            .map(|f| f.message);
+        assert_eq!(
+            refused.as_deref(),
+            Some("--allow-failed-archive-hook requires --run-hooks.")
+        );
+        let failed = remove(&["--run-hooks"]).err().map(|f| f.code);
+        assert_eq!(failed, Some("worktree_archive_hook_failed"));
+        assert!(other.is_dir());
+        let waived = remove(&["--run-hooks", "--allow-failed-archive-hook"]).expect("removed");
+        assert!(
+            waived.result["archiveHookOverride"].is_string(),
+            "{}",
+            waived.text
+        );
+        assert!(!other.exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 

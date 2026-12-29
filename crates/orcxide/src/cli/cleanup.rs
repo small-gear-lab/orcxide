@@ -443,6 +443,7 @@ fn remove(call: &Call, world: &World) -> Result<Reply, Failure> {
             repository: agreed.repository,
             path: agreed.path.clone(),
             how: Removal {
+                archive_must_succeed: false,
                 force: false,
                 delete_branch: true,
                 skip_archive: false,

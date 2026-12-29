@@ -508,7 +508,7 @@ impl Projects {
                 let secrets = self.secrets_of(repository, &settings.secrets);
                 let ran = hooks::run(repository, path, "archive", script, &settings.env, &secrets);
                 if let Err(error) = ran
-                    && !how.force
+                    && (!how.force || how.archive_must_succeed)
                 {
                     return Err(error);
                 }

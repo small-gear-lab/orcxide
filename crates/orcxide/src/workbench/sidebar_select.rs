@@ -492,6 +492,7 @@ impl Workbench {
         }
         let (repository, path, changes) = queue.remove(0);
         let how = Removal {
+            archive_must_succeed: false,
             force: false,
             delete_branch: true,
             skip_archive: false,

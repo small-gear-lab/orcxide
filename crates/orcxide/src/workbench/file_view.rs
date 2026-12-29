@@ -421,6 +421,7 @@ impl Workbench {
                     self.new_home_chat(home, window, cx);
                     window.activate_window();
                 }
+                Asked::Unread { path, unread } => self.mark_unread(&path, unread, cx),
                 Asked::Activate(path) => {
                     self.show_workspace(Some(path), window, cx);
                     window.activate_window();

@@ -103,6 +103,7 @@ const fn removal(force: bool, changes: Changes) -> Removal {
         force,
         delete_branch: true,
         skip_archive: false,
+        archive_must_succeed: false,
         changes,
     }
 }

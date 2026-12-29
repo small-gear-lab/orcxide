@@ -626,6 +626,7 @@ impl Workbench {
             return;
         }
         let how = Removal {
+            archive_must_succeed: false,
             force: false,
             delete_branch: true,
             skip_archive: false,

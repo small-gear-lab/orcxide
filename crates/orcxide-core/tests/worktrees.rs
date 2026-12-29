@@ -93,6 +93,7 @@ fn a_worktree_is_made_listed_and_removed_with_its_branch() {
         force: false,
         delete_branch: true,
         skip_archive: false,
+        archive_must_succeed: false,
         changes: Changes::Keep,
     };
     assert_eq!(
@@ -113,6 +114,7 @@ fn work_that_is_not_committed_or_merged_is_not_thrown_away() {
         force: false,
         delete_branch: true,
         skip_archive: false,
+        archive_must_succeed: false,
         changes: Changes::Keep,
     };
     assert!(remove(&repository, &made.path, how).is_err());
@@ -312,6 +314,7 @@ fn an_archive_script_runs_only_when_accepted_and_can_stop_the_removal() {
     assert!(again.path.exists());
     let skip = Removal {
         skip_archive: true,
+        archive_must_succeed: false,
         ..how
     };
     projects
@@ -895,6 +898,7 @@ fn the_shared_paths_of_a_project_are_linked_kept_out_of_commits_and_go_with_the_
         force: false,
         delete_branch: true,
         skip_archive: false,
+        archive_must_succeed: false,
         changes: Changes::Keep,
     };
     projects

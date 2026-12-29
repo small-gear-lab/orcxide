@@ -50,6 +50,8 @@ pub enum Asked {
     Rename { session: u64, title: String },
     /// Show the workspace of a directory.
     Activate(PathBuf),
+    /// Mark the workspace of a directory unread, or read.
+    Unread { path: PathBuf, unread: bool },
     /// Start a new Home Chat of the bot whose home this is.
     NewChat { home: PathBuf },
     /// Say which windows are open, in the file `reply` beside the socket.
