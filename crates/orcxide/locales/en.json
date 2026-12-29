@@ -192,5 +192,18 @@
   "{} sessions are running agents or other programs.#one": "{} session is running an agent or another program.",
   "Couldn't check for running work in {} terminals.#one": "Couldn't check for running work in {} terminal.",
   "Follow-up": "Follow-up",
-  "Handed off": "Handed off"
+  "Handed off": "Handed off",
+  "orca.yaml only": "orca.yaml only",
+  "Run only committed repo commands; ignore local commands.": "Run only committed repo commands; ignore local commands.",
+  "Local only": "Local only",
+  "Ignore orca.yaml; run only your local commands.": "Ignore orca.yaml; run only your local commands.",
+  "Run both": "Run both",
+  "orca.yaml first, then your local commands.": "orca.yaml first, then your local commands.",
+  "Use local commands": "Use local commands",
+  "Local scripts will not run": "Local scripts will not run",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Local scripts are saved, but Script Source is set to orca.yaml only.",
+  "Advanced": "Advanced",
+  "Command source": "Command source",
+  "When both orca.yaml and local commands exist, choose which run.": "When both orca.yaml and local commands exist, choose which run.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Run when creating or archiving worktrees. Local scripts stay on this computer."
 }

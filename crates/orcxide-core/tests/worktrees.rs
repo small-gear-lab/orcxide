@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use orcxide_core::{
-    BranchPrefix, BranchRefusal, Changes, Loss, NewWorktree, Places, Projects, Registry, Removal,
-    Removed, RepositorySettings, base_ref, branches, clone_repository, commits_only_in, create,
-    create_repository, force_delete_branch, kept_branch, list, loss, remove,
+    BranchPrefix, BranchRefusal, Changes, CommandSource, Loss, NewWorktree, Places, Projects,
+    Registry, Removal, Removed, RepositorySettings, base_ref, branches, clone_repository,
+    commits_only_in, create, create_repository, force_delete_branch, kept_branch, list, loss,
+    remove,
 };
 use std::sync::atomic::AtomicBool;
 
@@ -690,11 +691,22 @@ fn the_settings_of_a_repository_say_where_from_and_where_its_worktrees_are_made(
         fs::read_dir(&repository).expect("there").count() - 1,
         "it starts from the older branch, without the second file"
     );
-    // A script of the settings needs no acceptance; one of the repository does, and takes its place.
+    // A script of the settings needs no acceptance, and is the one that runs until something else is chosen.
     let hooks = projects.hooks(&listed.path, &made.path).expect("hooks");
     assert_eq!(hooks.setup.as_deref(), Some("make setup"));
     assert!(hooks.trusted);
     fs::write(made.path.join("orca.yaml"), "scripts:\n  setup: theirs\n").expect("write");
+    let hooks = projects.hooks(&listed.path, &made.path).expect("hooks");
+    assert_eq!(hooks.setup.as_deref(), Some("make setup"));
+    assert!(hooks.trusted);
+    // With "orca.yaml only", the script of the repository runs, once it is accepted.
+    let shared = RepositorySettings {
+        command_source: Some(CommandSource::SharedOnly),
+        ..projects.list().remove(0).repository.settings
+    };
+    projects
+        .configure(&listed.path, "Shown", shared)
+        .expect("configure");
     let hooks = projects.hooks(&listed.path, &made.path).expect("hooks");
     assert_eq!(hooks.setup.as_deref(), Some("theirs"));
     assert!(!hooks.trusted);

@@ -405,9 +405,8 @@ impl Projects {
         let mut hooks = Hooks::load(repository, path)?;
         // What the repository brings has to be accepted, shown with what completes it; what the user wrote in the
         // settings alone does not.
-        let none_brought = hooks.commands().is_empty();
-        hooks.complete(&self.registry().settings(repository));
-        hooks.trusted = none_brought || self.trusted().accepts(repository, &hooks.commands());
+        let brought = hooks.complete(&self.registry().settings(repository));
+        hooks.trusted = !brought || self.trusted().accepts(repository, &hooks.commands());
         Ok(hooks)
     }
 

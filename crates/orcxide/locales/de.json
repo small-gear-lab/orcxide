@@ -1513,7 +1513,6 @@
   "Worktree location": "Speicherort der Worktrees",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Projektspezifisches Verzeichnis für neue Worktrees. Relative Pfade gelten ab dem Projektstamm.",
   "Worktree hooks": "Worktree-Hooks",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Läuft beim Anlegen oder Archivieren von Worktrees. Lokale Skripte bleiben auf diesem Rechner. Ein Skript aus `orca.yaml` hat Vorrang.",
   "Setup script": "Einrichtungsskript",
   "Run when a worktree is created.": "Läuft, wenn ein Worktree angelegt wird.",
   "Archive script": "Archivierungsskript",
@@ -6293,5 +6292,17 @@
   "Seen in {}": "In {} gefunden",
   "Tab unavailable": "Tab nicht verfügbar",
   "Follow-up": "Folgenachricht an",
-  "Handed off": "Übergeben an"
+  "Handed off": "Übergeben an",
+  "orca.yaml only": "Nur orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "Nur im Repository committete Befehle ausführen; lokale Befehle ignorieren.",
+  "Local only": "Nur lokal",
+  "Ignore orca.yaml; run only your local commands.": "orca.yaml ignorieren; nur die lokalen Befehle ausführen.",
+  "Run both": "Beide ausführen",
+  "orca.yaml first, then your local commands.": "Zuerst orca.yaml, dann die lokalen Befehle.",
+  "Use local commands": "Lokale Befehle verwenden",
+  "Local scripts will not run": "Lokale Skripte werden nicht ausgeführt",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Lokale Skripte sind gespeichert, aber als Befehlsquelle ist „Nur orca.yaml“ festgelegt.",
+  "Command source": "Befehlsquelle",
+  "When both orca.yaml and local commands exist, choose which run.": "Wenn sowohl orca.yaml als auch lokale Befehle vorhanden sind, auswählen, welche ausgeführt werden.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Läuft beim Anlegen oder Archivieren von Worktrees. Lokale Skripte bleiben auf diesem Rechner."
 }

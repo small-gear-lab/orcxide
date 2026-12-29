@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::{DefaultTab, RepositoryConfig};
 use crate::git::Error;
-use crate::registry::{AgentStart, RepositorySettings};
+use crate::registry::{AgentStart, CommandSource, RepositorySettings};
 
 /// What applies to a worktree.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,15 +63,26 @@ impl Hooks {
         }
     }
 
-    /// Take the scripts of the settings where the repository brings none.
-    pub(crate) fn complete(&mut self, settings: &RepositorySettings) {
-        if self.setup.is_none() {
-            self.setup.clone_from(&settings.setup);
+    /// Put the scripts of the settings beside those of the repository, or in their place, as the command source of
+    /// the settings says. Says whether anything that the repository brings is still to run, which has to be accepted.
+    pub(crate) fn complete(&mut self, settings: &RepositorySettings) -> bool {
+        let setup = settings.setup_source();
+        let archive = settings.archive_source();
+        // With local scripts only, the tabs of `orca.yaml` open without their commands.
+        if setup == CommandSource::LocalOnly {
+            for tab in &mut self.tabs {
+                tab.command = None;
+            }
         }
-        if self.archive.is_none() {
-            self.archive.clone_from(&settings.archive);
-        }
+        let brought = (setup != CommandSource::LocalOnly && self.setup.is_some())
+            || (archive != CommandSource::LocalOnly && self.archive.is_some())
+            || self.tabs.iter().any(|tab| tab.command.is_some())
+            || self.suspend.is_some()
+            || self.resume.is_some();
+        self.setup = chosen(self.setup.take(), settings.setup.as_deref(), setup);
+        self.archive = chosen(self.archive.take(), settings.archive.as_deref(), archive);
         self.agent_waits_for_setup |= settings.agent_start == AgentStart::WaitForSetup;
+        brought
     }
 
     pub(crate) fn load(primary: &Path, worktree: &Path) -> Result<Self, Error> {
@@ -93,6 +104,18 @@ impl Hooks {
             resume: primary.resume,
             trusted: false,
         }
+    }
+}
+
+fn chosen(shared: Option<String>, local: Option<&str>, source: CommandSource) -> Option<String> {
+    let local = local.filter(|script| !script.trim().is_empty());
+    match source {
+        CommandSource::LocalOnly => local.map(str::to_owned),
+        CommandSource::SharedOnly => shared,
+        CommandSource::RunBoth => match (shared, local) {
+            (Some(shared), Some(local)) => Some(format!("{shared}\n{local}")),
+            (shared, local) => shared.or_else(|| local.map(str::to_owned)),
+        },
     }
 }
 
@@ -216,4 +239,47 @@ pub fn run(
         "the {} script failed: {}",
         &[what, last],
     )))
+}
+
+#[cfg(test)]
+mod command_source_tests {
+    use super::*;
+
+    fn brought() -> Hooks {
+        Hooks {
+            setup: Some("shared".to_owned()),
+            tabs: vec![DefaultTab {
+                title: None,
+                command: Some("serve".to_owned()),
+                color: None,
+            }],
+            ..Hooks::default()
+        }
+    }
+
+    #[test]
+    fn the_command_source_decides_which_setup_runs() {
+        let run = |command_source, setup: Option<&str>| {
+            let mut hooks = brought();
+            let asks = hooks.complete(&RepositorySettings {
+                setup: setup.map(str::to_owned),
+                command_source,
+                ..RepositorySettings::default()
+            });
+            (hooks.setup, hooks.tabs[0].command.is_some(), asks)
+        };
+        let said = |text: &str| Some(text.to_owned());
+        assert_eq!(run(None, None), (said("shared"), true, true));
+        // A script written on this computer is the one that runs until something else is chosen.
+        assert_eq!(run(None, Some("local")), (said("local"), false, false));
+        let shared = Some(CommandSource::SharedOnly);
+        assert_eq!(run(shared, Some("local")), (said("shared"), true, true));
+        let both = Some(CommandSource::RunBoth);
+        assert_eq!(
+            run(both, Some("local")),
+            (said("shared\nlocal"), true, true)
+        );
+        let local = Some(CommandSource::LocalOnly);
+        assert_eq!(run(local, None), (None, false, false));
+    }
 }

@@ -1513,7 +1513,6 @@
   "Worktree location": "Emplacement des worktrees",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Répertoire propre au projet pour les nouveaux worktrees. Les chemins relatifs partent de la racine du projet.",
   "Worktree hooks": "Hooks de worktree",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Exécutés à la création ou à l’archivage des worktrees. Les scripts locaux restent sur cet ordinateur. Un script de `orca.yaml` les remplace.",
   "Setup script": "Script de préparation",
   "Run when a worktree is created.": "Exécuté à la création d’un worktree.",
   "Archive script": "Script d’archivage",
@@ -6296,5 +6295,17 @@
   "Seen in {}": "Vu dans {}",
   "Tab unavailable": "Onglet indisponible",
   "Follow-up": "Suivi",
-  "Handed off": "Transféré"
+  "Handed off": "Transféré",
+  "orca.yaml only": "orca.yaml uniquement",
+  "Run only committed repo commands; ignore local commands.": "Exécute uniquement les commandes commises du dépôt ; ignore les commandes locales.",
+  "Local only": "Local uniquement",
+  "Ignore orca.yaml; run only your local commands.": "Ignore orca.yaml ; exécute uniquement vos commandes locales.",
+  "Run both": "Exécuter les deux",
+  "orca.yaml first, then your local commands.": "d'abord orca.yaml, puis vos commandes locales.",
+  "Use local commands": "Utiliser les commandes locales",
+  "Local scripts will not run": "Les scripts locaux ne s'exécuteront pas",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Les scripts locaux sont enregistrés, mais la source des scripts est réglée sur orca.yaml uniquement.",
+  "Command source": "Source des commandes",
+  "When both orca.yaml and local commands exist, choose which run.": "Lorsque orca.yaml et des commandes locales existent tous les deux, choisissez celles qui s'exécutent.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Exécutés à la création ou à l’archivage des worktrees. Les scripts locaux restent sur cet ordinateur."
 }

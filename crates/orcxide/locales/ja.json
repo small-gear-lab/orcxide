@@ -1564,7 +1564,6 @@
   "Worktree location": "ワークツリーの場所",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "新しいワークツリーを置くプロジェクト専用のディレクトリ。相対パスはプロジェクトのルートから解決します。",
   "Worktree hooks": "ワークツリーのフック",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "ワークツリーの作成時とアーカイブ時に実行します。ローカルのスクリプトはこのコンピュータに残ります。`orca.yaml` のスクリプトがあればそちらを使います。",
   "Setup script": "セットアップスクリプト",
   "Run when a worktree is created.": "ワークツリーの作成時に実行します。",
   "Archive script": "アーカイブスクリプト",
@@ -6192,5 +6191,17 @@
   "Seen in {}": "{} で検出",
   "Tab unavailable": "タブを利用できません",
   "Follow-up": "フォローアップ",
-  "Handed off": "引き継ぎ"
+  "Handed off": "引き継ぎ",
+  "orca.yaml only": "orca.yaml のみ",
+  "Run only committed repo commands; ignore local commands.": "コミットされたリポジトリコマンドのみを実行します。ローカルコマンドを無視します。",
+  "Local only": "ローカルのみ",
+  "Ignore orca.yaml; run only your local commands.": "orca.yaml を無視します。ローカルコマンドのみを実行します。",
+  "Run both": "両方を実行",
+  "orca.yaml first, then your local commands.": "まず orca.yaml、次にローカルのコマンドの順です。",
+  "Use local commands": "ローカルコマンドを使用する",
+  "Local scripts will not run": "ローカルスクリプトは実行されません",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "ローカルスクリプトは保存されていますが、コマンドソースが「orca.yaml のみ」に設定されています。",
+  "Command source": "コマンドソース",
+  "When both orca.yaml and local commands exist, choose which run.": "orca.yaml とローカルの両方にコマンドがある場合は、どちらを実行するかを選択します。",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "ワークツリーの作成時とアーカイブ時に実行します。ローカルのスクリプトはこのコンピュータに残ります。"
 }

@@ -1513,7 +1513,6 @@
   "Worktree location": "worktree 位置",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "此專案新 worktree 的目錄。相對路徑以專案根目錄為準。",
   "Worktree hooks": "worktree 掛鉤",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "建立或封存 worktree 時執行。本機指令碼留在這台電腦上。`orca.yaml` 中的指令碼優先。",
   "Setup script": "設定指令碼",
   "Run when a worktree is created.": "建立 worktree 時執行。",
   "Archive script": "封存指令碼",
@@ -6193,5 +6192,17 @@
   "Seen in {}": "出現於 {}",
   "Tab unavailable": "分頁無法使用",
   "Follow-up": "後續訊息",
-  "Handed off": "已交接"
+  "Handed off": "已交接",
+  "orca.yaml only": "僅 orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "僅執行已提交的存放庫命令；忽略本機命令。",
+  "Local only": "僅限本機",
+  "Ignore orca.yaml; run only your local commands.": "忽略 orca.yaml；僅執行本機命令。",
+  "Run both": "執行兩者",
+  "orca.yaml first, then your local commands.": "首先是 orca.yaml，然後是本機命令。",
+  "Use local commands": "使用本機命令",
+  "Local scripts will not run": "本機指令碼將不會執行",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "本機指令碼已儲存，但指令碼來源僅設定為 orca.yaml。",
+  "Command source": "命令來源",
+  "When both orca.yaml and local commands exist, choose which run.": "當 orca.yaml 和本機命令同時存在時，選擇要執行哪些命令。",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "建立或封存 worktree 時執行。本機指令碼留在這台電腦上。"
 }

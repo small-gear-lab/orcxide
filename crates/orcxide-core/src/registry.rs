@@ -31,6 +31,10 @@ pub struct Repository {
     pub settings: RepositorySettings,
 }
 
+fn written(script: Option<&str>) -> bool {
+    script.is_some_and(|script| !script.trim().is_empty())
+}
+
 /// Whether the setup script of a new worktree is run when nothing else is said.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -39,6 +43,32 @@ pub enum SetupRun {
     #[default]
     RunByDefault,
     SkipByDefault,
+}
+
+/// Which of the scripts of `orca.yaml` and of the settings run where both are written.
+// Follows Orca (https://github.com/stablyai/orca), commit ac959917bc5a:
+//   src/shared/workspace-setup/hooks/hook-command-source-policy.ts
+//   src/main/workspace-hooks/effective-hook-config.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CommandSource {
+    SharedOnly,
+    LocalOnly,
+    RunBoth,
+}
+
+impl CommandSource {
+    /// What applies when `chosen` was chosen, for a script that the settings have or not: one that was written on
+    /// this computer before anything was chosen is the one that runs.
+    #[must_use]
+    pub fn resolve(chosen: Option<Self>, has_local: bool) -> Self {
+        chosen.unwrap_or(if has_local {
+            Self::LocalOnly
+        } else {
+            Self::SharedOnly
+        })
+    }
 }
 
 /// Whether an agent of a new worktree starts beside its setup script or after it.
@@ -64,6 +94,8 @@ pub struct RepositorySettings {
     /// A file of the project whose words the chats of a bot bound to it are told; a path from its root.
     pub instructions: Option<String>,
     pub setup_run: SetupRun,
+    /// Absent until one is chosen.
+    pub command_source: Option<CommandSource>,
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
     pub env: BTreeMap<String, String>,
     pub sparse_presets: Vec<SparsePreset>,
@@ -126,6 +158,18 @@ pub struct ProjectGroup {
 }
 
 impl RepositorySettings {
+    /// Which setup scripts run here.
+    #[must_use]
+    pub fn setup_source(&self) -> CommandSource {
+        CommandSource::resolve(self.command_source, written(self.setup.as_deref()))
+    }
+
+    /// Which archive scripts run here.
+    #[must_use]
+    pub fn archive_source(&self) -> CommandSource {
+        CommandSource::resolve(self.command_source, written(self.archive.as_deref()))
+    }
+
     fn is_usual(&self) -> bool {
         self == &Self::default()
     }
@@ -141,6 +185,7 @@ impl RepositorySettings {
             archive: text(self.archive),
             instructions: text(self.instructions),
             setup_run: self.setup_run,
+            command_source: self.command_source,
             env: self
                 .env
                 .into_iter()

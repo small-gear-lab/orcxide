@@ -243,7 +243,8 @@ pub use rank::rank;
 pub use redaction::redact_secrets;
 pub use references::{ReferenceQuery, is_issue_key, parse_reference, reference_identity};
 pub use registry::{
-    AgentStart, OutsideWorktrees, ProjectGroup, Registry, Repository, RepositorySettings, SetupRun,
+    AgentStart, CommandSource, OutsideWorktrees, ProjectGroup, Registry, Repository,
+    RepositorySettings, SetupRun,
 };
 pub use remote_url::{
     address_of as remote_address, commit_url, origin_remote, parts as remote_parts,

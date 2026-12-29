@@ -5490,3 +5490,13 @@ narrower than 260 pixels.
 - The custom commands of the host are asked for with its skills, and paths that messages name become links to files of
   the workspace on the host, shown in its file list. Not built: links to files of the host outside the workspace, and
   the menu of actions on such a link.
+
+## Which hook scripts run (ported from Orca)
+
+As in Orca, a project has a "Command source", under "Advanced" of its worktree hooks: "orca.yaml only", "Local only"
+or "Run both". Until one is chosen, a script written in the settings is the one that runs ("Local only"), and
+`orca.yaml` otherwise. With "Local only" nothing of `orca.yaml` is asked about, its default tabs open without their
+commands, and in a task folder no other repository's setup runs; a repository that is itself set to "Local only" is
+left out too. This changes what a project with both ran before: `orca.yaml` took the place of the settings. The suspend
+and resume scripts, which Orca does not have, are not affected. **Not there:** the look at the `orca.yaml` that Orca
+shows under "Advanced".

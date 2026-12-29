@@ -1513,7 +1513,6 @@
   "Worktree location": "Ubicación de los worktrees",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Directorio del proyecto para nuevos worktrees. Las rutas relativas parten de la raíz del proyecto.",
   "Worktree hooks": "Hooks de worktree",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Se ejecutan al crear o archivar worktrees. Los scripts locales se quedan en este equipo. Un script de `orca.yaml` los sustituye.",
   "Setup script": "Script de preparación",
   "Run when a worktree is created.": "Se ejecuta al crear un worktree.",
   "Archive script": "Script de archivado",
@@ -6303,5 +6302,17 @@
   "Seen in {}": "Visto en {}",
   "Tab unavailable": "Pestaña no disponible",
   "Follow-up": "Seguimiento",
-  "Handed off": "Traspasado"
+  "Handed off": "Traspasado",
+  "orca.yaml only": "orca.yaml solamente",
+  "Run only committed repo commands; ignore local commands.": "Ejecutar solo comandos confirmados en el repositorio; ignorar comandos locales.",
+  "Local only": "Solo local",
+  "Ignore orca.yaml; run only your local commands.": "Ignorar orca.yaml; ejecutar solo tus comandos locales.",
+  "Run both": "Ejecutar ambos",
+  "orca.yaml first, then your local commands.": "orca.yaml primero, luego tus comandos locales.",
+  "Use local commands": "Usar comandos locales",
+  "Local scripts will not run": "Los scripts locales no se ejecutarán",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Los scripts locales están guardados, pero el origen de comandos está configurado en «orca.yaml solamente».",
+  "Command source": "Origen de comandos",
+  "When both orca.yaml and local commands exist, choose which run.": "Cuando existen tanto orca.yaml como comandos locales, elige cuáles se ejecutan.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Se ejecutan al crear o archivar worktrees. Los scripts locales se quedan en este equipo."
 }

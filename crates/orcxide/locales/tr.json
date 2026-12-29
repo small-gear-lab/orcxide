@@ -1513,7 +1513,6 @@
   "Worktree location": "Worktree konumu",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Yeni worktree'ler için projeye özel dizin. Göreli yollar proje kökünden çözülür.",
   "Worktree hooks": "Worktree kancaları",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Worktree oluşturulurken veya arşivlenirken çalışır. Yerel betikler bu bilgisayarda kalır. `orca.yaml` betiği onların yerine geçer.",
   "Setup script": "Kurulum betiği",
   "Run when a worktree is created.": "Bir worktree oluşturulduğunda çalışır.",
   "Archive script": "Arşivleme betiği",
@@ -6220,5 +6219,17 @@
   "Seen in {}": "{} içinde görüldü",
   "Tab unavailable": "Sekme kullanılamıyor",
   "Follow-up": "Takip",
-  "Handed off": "Devredildi"
+  "Handed off": "Devredildi",
+  "orca.yaml only": "Yalnızca orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "Yalnızca repoda commit'lenmiş komutlar çalıştırılır; yerel komutlar yok sayılır.",
+  "Local only": "Yalnızca yerel",
+  "Ignore orca.yaml; run only your local commands.": "orca.yaml yok sayılır; yalnızca yerel komutlarınız çalıştırılır.",
+  "Run both": "İkisini de çalıştır",
+  "orca.yaml first, then your local commands.": "önce orca.yaml, ardından yerel komutlarınız.",
+  "Use local commands": "Yerel komutları kullan",
+  "Local scripts will not run": "Yerel betikler çalıştırılmayacak",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Yerel betikler kaydedildi, ancak Betik Kaynağı yalnızca orca.yaml olarak ayarlandı.",
+  "Command source": "Komut Kaynağı",
+  "When both orca.yaml and local commands exist, choose which run.": "Hem orca.yaml hem de yerel komutlar varsa hangilerinin çalışacağını seçin.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Worktree oluşturulurken veya arşivlenirken çalışır. Yerel betikler bu bilgisayarda kalır."
 }

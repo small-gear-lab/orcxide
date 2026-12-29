@@ -1513,7 +1513,6 @@
   "Worktree location": "工作树位置",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "此项目新建工作树所在目录。相对路径以项目根目录为基准。",
   "Worktree hooks": "工作树钩子",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "创建或归档工作树时运行。本地脚本只保存在此电脑上。`orca.yaml` 中的脚本优先。",
   "Setup script": "初始化脚本",
   "Run when a worktree is created.": "创建工作树时运行。",
   "Archive script": "归档脚本",
@@ -6193,5 +6192,17 @@
   "Seen in {}": "出现在 {}",
   "Tab unavailable": "标签页不可用",
   "Follow-up": "跟进",
-  "Handed off": "已移交"
+  "Handed off": "已移交",
+  "orca.yaml only": "仅 Orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "仅运行已提交的仓库命令，忽略本地命令",
+  "Local only": "仅限本地",
+  "Ignore orca.yaml; run only your local commands.": "忽略 orca.yaml，仅运行本地命令",
+  "Run both": "运行两者",
+  "orca.yaml first, then your local commands.": "首先是 orca.yaml，然后是本地命令",
+  "Use local commands": "使用本地命令",
+  "Local scripts will not run": "本地脚本将不会运行",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "保存本地脚本，但脚本源仅设置为 orca.yaml",
+  "Command source": "命令源",
+  "When both orca.yaml and local commands exist, choose which run.": "当 orca.yaml 和本地命令同时存在时，选择要运行哪些命令",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "创建或归档工作树时运行。本地脚本只保存在此电脑上。"
 }

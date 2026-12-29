@@ -1513,7 +1513,6 @@
   "Worktree location": "Расположение worktree",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Каталог проекта для новых worktree. Относительные пути считаются от корня проекта.",
   "Worktree hooks": "Хуки worktree",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Выполняются при создании и архивации worktree. Локальные скрипты остаются на этом компьютере. Скрипт из `orca.yaml` заменяет их.",
   "Setup script": "Скрипт подготовки",
   "Run when a worktree is created.": "Выполняется при создании worktree.",
   "Archive script": "Скрипт архивации",
@@ -6483,5 +6482,17 @@
   "Seen in {}": "Найдено в {}",
   "Tab unavailable": "Вкладка недоступна",
   "Follow-up": "Дослано получателю:",
-  "Handed off": "Передано получателю:"
+  "Handed off": "Передано получателю:",
+  "orca.yaml only": "Только orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "Выполнять только команды, закоммиченные в репозитории; игнорировать локальные.",
+  "Local only": "Только локально",
+  "Ignore orca.yaml; run only your local commands.": "Игнорировать orca.yaml; выполнять только ваши локальные команды.",
+  "Run both": "Запускать оба источника",
+  "orca.yaml first, then your local commands.": "Сначала orca.yaml, затем ваши локальные команды.",
+  "Use local commands": "Использовать локальные команды",
+  "Local scripts will not run": "Локальные скрипты не будут выполняться",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Локальные скрипты сохранены, но источником скриптов выбран только orca.yaml.",
+  "Command source": "Источник команд",
+  "When both orca.yaml and local commands exist, choose which run.": "Если есть и orca.yaml, и локальные команды, выберите, что запускать.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Выполняются при создании и архивации worktree. Локальные скрипты остаются на этом компьютере."
 }

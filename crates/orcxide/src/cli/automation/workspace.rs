@@ -226,7 +226,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use orcxide_core::{Places, RepositorySettings};
+    use orcxide_core::{CommandSource, Places, RepositorySettings};
     use orcxide_protocol::{ClientMessage, ConnectError, Frame, RuntimeDirectory, write_frame};
 
     use super::*;
@@ -349,6 +349,8 @@ mod tests {
             .expect("added");
         let settings = RepositorySettings {
             setup: Some("echo \"$ORCA_WORKSPACE_NAME\" > set-up".to_owned()),
+            // With the local script alone, the tabs of `orca.yaml` would open without their commands.
+            command_source: Some(CommandSource::RunBoth),
             ..RepositorySettings::default()
         };
         let change = Change::Configure {

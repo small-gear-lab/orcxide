@@ -17,8 +17,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::*;
 use orcxide_core::{
-    Changes, ChatWithin, Loss, NewWorktree, Removal, Repository, TaskFolder, brought_setup, loss,
-    member_losses,
+    Changes, ChatWithin, CommandSource, Loss, NewWorktree, Removal, Repository, TaskFolder,
+    brought_setup, loss, member_losses,
 };
 
 use super::Workbench;
@@ -174,7 +174,17 @@ impl Workbench {
         let Some(folder) = self.task_folder(path) else {
             return Vec::new();
         };
-        let others = folder.repositories().filter(|m| m.checkout != path);
+        // As in Orca, a project that runs only its local scripts runs none of `orca.yaml`, of any repository.
+        let anchor = self.sidebar.projects.iter();
+        let anchor = anchor
+            .into_iter()
+            .find(|p| p.task_folders.contains_key(path));
+        if anchor.is_some_and(|p| self.local_scripts_only(&p.repository.path)) {
+            return Vec::new();
+        }
+        let others = folder
+            .repositories()
+            .filter(|m| m.checkout != path && !self.local_scripts_only(&m.source));
         others
             .map(|member| Companion {
                 workspace: path.to_path_buf(),
@@ -183,6 +193,14 @@ impl Workbench {
                 checkout: member.checkout.clone(),
             })
             .collect()
+    }
+
+    fn local_scripts_only(&self, repository: &Path) -> bool {
+        let projects = self.sidebar.projects.iter();
+        projects
+            .into_iter()
+            .find(|p| p.repository.path == repository)
+            .is_some_and(|p| p.repository.settings.setup_source() == CommandSource::LocalOnly)
     }
 
     /// Ask about the setup scripts of the other repositories of the workspace that `change` makes, before it is
@@ -225,7 +243,11 @@ impl Workbench {
                 .filter(|path| brought_setup(path).is_some())
                 .collect()
         });
-        if skips || members.is_empty() {
+        let members: Vec<PathBuf> = members
+            .into_iter()
+            .filter(|path| !self.local_scripts_only(path))
+            .collect();
+        if skips || self.local_scripts_only(repository) || members.is_empty() {
             return Some(change);
         }
         self.sidebar.before = Some(Before {

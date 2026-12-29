@@ -1513,7 +1513,6 @@
   "Worktree location": "Local dos worktrees",
   "Project-specific directory for new worktrees. Relative paths resolve from this project root.": "Diretório do projeto para novos worktrees. Caminhos relativos partem da raiz do projeto.",
   "Worktree hooks": "Hooks de worktree",
-  "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.": "Executados ao criar ou arquivar worktrees. Scripts locais ficam neste computador. Um script do `orca.yaml` os substitui.",
   "Setup script": "Script de preparação",
   "Run when a worktree is created.": "Executado quando um worktree é criado.",
   "Archive script": "Script de arquivamento",
@@ -6299,5 +6298,17 @@
   "Seen in {}": "Visto em {}",
   "Tab unavailable": "Aba indisponível",
   "Follow-up": "Acompanhamento",
-  "Handed off": "Repassado"
+  "Handed off": "Repassado",
+  "orca.yaml only": "Somente orca.yaml",
+  "Run only committed repo commands; ignore local commands.": "Executa somente os comandos commitados no repositório; ignora comandos locais.",
+  "Local only": "Somente local",
+  "Ignore orca.yaml; run only your local commands.": "Ignora o orca.yaml; executa somente seus comandos locais.",
+  "Run both": "Executar ambos",
+  "orca.yaml first, then your local commands.": "orca.yaml primeiro, depois seus comandos locais.",
+  "Use local commands": "Usar comandos locais",
+  "Local scripts will not run": "Scripts locais não serão executados",
+  "Local scripts are saved, but Script Source is set to orca.yaml only.": "Os scripts locais estão salvos, mas a Origem do Script está definida como somente orca.yaml.",
+  "Command source": "Origem do Comando",
+  "When both orca.yaml and local commands exist, choose which run.": "Quando houver comandos em orca.yaml e comandos locais, escolha quais executar.",
+  "Run when creating or archiving worktrees. Local scripts stay on this computer.": "Executados ao criar ou arquivar worktrees. Scripts locais ficam neste computador."
 }

@@ -24,7 +24,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use orcxide_core::{
-    AgentStart, Project, ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun,
+    AgentStart, CommandSource, Project, ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun,
 };
 
 use super::Workbench;
@@ -38,6 +38,15 @@ use super::task_folders::members::{MemberCards, listed_members};
 use crate::backend::Change;
 use crate::i18n::tr;
 
+/// The command source of the hooks, as it is chosen.
+struct SourceFields {
+    chosen: Option<CommandSource>,
+    /// "Advanced" is open.
+    advanced: bool,
+    /// The `orca.yaml` of the primary checkout brings a setup or an archive script.
+    shared_script: bool,
+}
+
 /// The fields of the project that is edited.
 pub(super) struct Form {
     pub(super) repository: PathBuf,
@@ -49,6 +58,7 @@ pub(super) struct Form {
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
     agent_waits: bool,
+    source: SourceFields,
     pub(super) color: Option<String>,
     pub(super) icon: Option<ProjectIcon>,
     pub(super) picker: IconPicker,
@@ -64,6 +74,37 @@ pub(super) struct Form {
 }
 
 /// The choices of when the setup script runs, as Orca words them.
+// The choice of the command source and the notice of local scripts that do not run follow Orca
+// (https://github.com/stablyai/orca), commit ac959917bc5a:
+//   src/renderer/src/components/settings/repository/hooks/RepositoryHookPolicySettings.tsx
+//   src/renderer/src/components/settings/repository/hooks/repository-hook-settings-draft.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+const COMMAND_SOURCES: [(CommandSource, &str, &str, &str); 3] = [
+    (
+        CommandSource::SharedOnly,
+        "source-shared",
+        "orca.yaml only",
+        "Run only committed repo commands; ignore local commands.",
+    ),
+    (
+        CommandSource::LocalOnly,
+        "source-local",
+        "Local only",
+        "Ignore orca.yaml; run only your local commands.",
+    ),
+    (
+        CommandSource::RunBoth,
+        "source-both",
+        "Run both",
+        "orca.yaml first, then your local commands.",
+    ),
+];
+
+fn source_label(source: CommandSource) -> &'static str {
+    let found = COMMAND_SOURCES.iter().find(|s| s.0 == source);
+    found.map_or("", |s| s.2)
+}
+
 const SETUP_RUNS: [(SetupRun, &str, &str); 3] = [
     (
         SetupRun::Ask,
@@ -119,6 +160,12 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
         ("Bot instructions file", settings.instructions.clone()),
         ("Setup script", settings.setup.clone()),
         ("Archive script", settings.archive.clone()),
+        (
+            "Command source",
+            settings
+                .command_source
+                .map(|source| tr(source_label(source)).to_owned()),
+        ),
         ("When to run", run.map(|r| tr(r.1).to_owned())),
         ("Environment variables", env),
         ("Sparse checkout presets", presets),
@@ -201,7 +248,9 @@ impl Workbench {
         self.keep_recipe_fields(recipes);
         let shared = SharedPaths::new(&repository, window, cx);
         let edited = repository.clone();
-        let declared = RepositoryConfig::load(&repository).map_or_default(|c| c.secrets);
+        let config = RepositoryConfig::load(&repository).unwrap_or_default();
+        let shared_script = config.setup.is_some() || config.archive.is_some();
+        let declared = config.secrets;
         self.project_form = Some(Form {
             repository,
             name,
@@ -211,6 +260,11 @@ impl Workbench {
             setup,
             archive,
             setup_run: settings.setup_run,
+            source: SourceFields {
+                chosen: settings.command_source,
+                advanced: false,
+                shared_script,
+            },
             agent_waits: settings.agent_start == AgentStart::WaitForSetup,
             color: settings.color,
             icon: settings.icon,
@@ -291,6 +345,7 @@ impl Workbench {
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
+            command_source: form.source.chosen,
             agent_start: if form.agent_waits {
                 AgentStart::WaitForSetup
             } else {
@@ -450,6 +505,98 @@ impl Workbench {
             .children(said.map(|r| div().text_color(muted).child(tr(r.2))))
     }
 
+    /// Which scripts run where `orca.yaml` and the settings both have one, under "Advanced" as in Orca, and the
+    /// notice of local scripts that do not run.
+    fn command_source_section(form: &Form, project: &Project, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let typed = |input: &Entity<TextareaState>| !input.read(cx).value().trim().is_empty();
+        let local = typed(&form.setup) || (!project.repository.folder && typed(&form.archive));
+        let source = CommandSource::resolve(form.source.chosen, local);
+        let choose = |id: &'static str, label: &str, chosen: bool, wanted: CommandSource| {
+            button(id, label.to_owned(), chosen, cx)
+                .debug_selector(move || id.to_owned())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(form) = &mut this.project_form {
+                        form.source.chosen = Some(wanted);
+                        cx.notify();
+                    }
+                }))
+        };
+        let notice = (local && source == CommandSource::SharedOnly).then(|| {
+            let (wanted, label) = if form.source.shared_script {
+                (CommandSource::RunBoth, "Run both")
+            } else {
+                (CommandSource::LocalOnly, "Use local commands")
+            };
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_3()
+                .p_3()
+                .rounded_lg()
+                .border_1()
+                .border_color(cx.theme().warning)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(tr("Local scripts will not run")),
+                        )
+                        .child(div().text_color(muted).child(tr(
+                            "Local scripts are saved, but Script Source is set to orca.yaml only.",
+                        ))),
+                )
+                .child(choose("source-notice", tr(label), false, wanted))
+        });
+        let toggle = div()
+            .id("source-advanced")
+            .debug_selector(|| "source-advanced".to_owned())
+            .flex()
+            .items_center()
+            .justify_between()
+            .cursor_pointer()
+            .child(div().font_weight(FontWeight::MEDIUM).child(format!(
+                "{} {}",
+                tr("Advanced"),
+                if form.source.advanced { "⌄" } else { "›" }
+            )))
+            .child(div().text_color(muted).child(tr(source_label(source))))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(form) = &mut this.project_form {
+                    form.source.advanced = !form.source.advanced;
+                    cx.notify();
+                }
+            }));
+        let choices = form.source.advanced.then(|| {
+            let choices = COMMAND_SOURCES
+                .iter()
+                .map(|&(wanted, id, label, _)| choose(id, tr(label), source == wanted, wanted));
+            let said = COMMAND_SOURCES.iter().find(|s| s.0 == source);
+            div()
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(tr("Command source")),
+                )
+                .child(div().text_color(muted).child(tr(
+                    "When both orca.yaml and local commands exist, choose which run.",
+                )))
+                .child(div().flex().gap_2().py_1().children(choices))
+                .children(said.map(|s| div().text_color(muted).child(tr(s.3))))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .children(notice)
+            .child(toggle)
+            .children(choices)
+    }
+
     fn trust_choice(form: &Form, cx: &Context<Self>) -> Div {
         let choose = |id: &'static str, label: &str, ask: bool| {
             button(id, label.to_owned(), form.agents_ask == ask, cx)
@@ -562,7 +709,7 @@ impl Workbench {
                 .child(Input::new(&form.instructions))
                 .child(titled(
                     "Worktree hooks",
-                    "Run when creating or archiving worktrees. Local scripts stay on this computer. A script of `orca.yaml` is used in their place.",
+                    "Run when creating or archiving worktrees. Local scripts stay on this computer.",
                 ))
                 .child(titled("Setup script", "Run when a worktree is created."))
                 .child(Textarea::new(&form.setup))
@@ -570,6 +717,7 @@ impl Workbench {
                 .child(Self::agent_waits_choice(form.agent_waits, cx))
                 .child(titled("Archive script", "Run before a worktree is removed."))
                 .child(Textarea::new(&form.archive))
+                .child(Self::command_source_section(form, project, cx))
         });
         div()
             .flex()
