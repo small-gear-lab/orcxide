@@ -3649,6 +3649,8 @@ fn a_setting_is_changed_in_the_window(cx: &mut TestAppContext) {
         view.update(cx, |workbench, _| workbench.set_settings_files(Some(files)));
     });
     cx.dispatch_action(super::ShowSettings);
+    // Tall enough for the row to be in view among the general settings.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
     cx.run_until_parked();
     let row = cx.debug_bounds("setting-autosave").expect("the row");
     cx.simulate_click(row.center(), gpui_kit::Modifiers::default());
