@@ -2,12 +2,13 @@
 //   src/renderer/src/components/plugins/dialogs/PluginMarketplaceSourceDialog.tsx, PluginRemoveDialog.tsx,
 //   PluginInstallTrustDialog.tsx, src/renderer/src/components/plugins/review/PluginInstallConsent.tsx,
 //   list/PluginSettingsMenu.tsx, page/PluginPageHero.tsx, src/renderer/src/store/plugins/updates/
-//   plugin-auto-updates.ts
+//   plugin-auto-updates.ts, src/renderer/src/components/plugins/dialogs/PluginRollbackDialog.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The catalogs of plugins in the settings: their sources, their plugins, and the questions before a plugin is
 //! installed or anything is removed.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,15 +24,17 @@ use super::dialog::button;
 use crate::config::Config;
 use crate::marketplace::images::{Slot, of_package};
 use crate::marketplace::release::{INTERVAL, STARTUP};
+use crate::marketplace::rollback::Candidate;
 use crate::marketplace::{
     Catalog, Entry, HOST, Held, Market, Reason, Source, Staged, Store, Updates,
 };
-use crate::plugins::{Mode, Plugin, list};
+use crate::plugins::{Manifest, Mode, Plugin, list};
 
 /// What waits for a yes.
 enum Asked {
     Install(Box<Staged>),
     RemovePlugin(String),
+    Rollback(Box<Candidate>),
     RemoveCatalog(Source),
     /// Nothing to agree to: the pictures and words of a plugin.
     Details(String),
@@ -43,6 +46,8 @@ pub(super) struct PluginMarket {
     fields: Option<(Entity<InputState>, Entity<InputState>)>,
     store: Store,
     plugins: Vec<Plugin>,
+    /// By id: the versions that can be rolled back to.
+    kept: BTreeMap<String, Candidate>,
     /// Whether git is at work; one thing at a time.
     busy: bool,
     error: Option<String>,
@@ -208,6 +213,13 @@ impl Workbench {
             Err(error) => self.plugin_market.error = Some(error),
         }
         self.plugin_market.plugins = list(&market.plugins()).0;
+        let store = &self.plugin_market.store;
+        self.plugin_market.kept = (store.installed.keys())
+            .filter_map(|id| {
+                let candidate = market.rollback_candidate(store, id)?;
+                Some((id.clone(), candidate))
+            })
+            .collect();
     }
 
     /// Run `work` away from the window, and then `after` with what it gave.
@@ -327,6 +339,7 @@ impl Workbench {
             move |market| match asked {
                 Asked::Install(staged) => market.install(&staged),
                 Asked::RemovePlugin(id) => market.remove(&id),
+                Asked::Rollback(candidate) => market.roll_back(&candidate.id),
                 Asked::RemoveCatalog(source) => market.remove_catalog(&source),
                 Asked::Details(_) => Ok(()),
             },
@@ -349,7 +362,13 @@ impl Workbench {
                 };
                 (
                     trf(title, &[&staged.id]),
-                    Self::consent(staged, cx),
+                    Self::consent(
+                        &staged.manifest,
+                        &format!("{} @ {}", staged.source.url, staged.source.git_ref),
+                        &staged.commit,
+                        &staged.text,
+                        cx,
+                    ),
                     confirm,
                 )
             }
@@ -358,6 +377,32 @@ impl Workbench {
                 div().child(tr("Its files are removed.")),
                 "Remove",
             ),
+            Asked::Rollback(candidate) => {
+                let restores = if candidate.version.is_empty() {
+                    tr("Restores the previous version.").to_owned()
+                } else {
+                    trf("Restores version {}.", &[&candidate.version])
+                };
+                let agreed = candidate.asks.then(|| {
+                    Self::consent(
+                        &candidate.manifest,
+                        &candidate.url,
+                        &candidate.commit,
+                        &candidate.text,
+                        cx,
+                    )
+                });
+                (
+                    trf("Roll back {}?", &[&candidate.id]),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(restores)
+                        .children(agreed),
+                    "Roll back",
+                )
+            }
             Asked::RemoveCatalog(source) => (
                 tr("Remove this catalog?").to_owned(),
                 div().child(source.url.clone()).child(
@@ -401,30 +446,33 @@ impl Workbench {
     }
 
     /// What is agreed to: where it comes from, what it may do, and its `plugin.toml` as it is.
-    fn consent(staged: &Staged, cx: &Context<Self>) -> Div {
+    fn consent(
+        manifest: &Manifest,
+        from: &str,
+        commit: &str,
+        text: &str,
+        cx: &Context<Self>,
+    ) -> Div {
         let muted = cx.theme().muted_foreground;
-        let runs = !staged.manifest.commands.is_empty() || !staged.manifest.panels.is_empty();
+        let runs = !manifest.commands.is_empty() || !manifest.panels.is_empty();
         let (lead, said) = if runs {
             (
                 "Full access, like any app you install",
                 "Its commands can read your files, use your saved logins, SSH keys and the network, and run other programs. Updates can change its code.",
             )
-        } else if staged.manifest.new_files.is_empty() {
+        } else if manifest.new_files.is_empty() {
             ("Adds colors only", "It runs nothing.")
         } else {
             ("Adds new file types", "It runs nothing.")
         };
-        let commit = staged.commit.get(..12).unwrap_or(&staged.commit);
+        let commit = commit.get(..12).unwrap_or(commit);
         div()
             .flex()
             .flex_col()
             .gap_2()
             .child(div().font_weight(FontWeight::SEMIBOLD).child(tr(lead)))
             .child(tr(said))
-            .child(div().text_color(muted).child(format!(
-                "{} @ {} ({commit})",
-                staged.source.url, staged.source.git_ref
-            )))
+            .child(div().text_color(muted).child(format!("{from} ({commit})")))
             .child(
                 div()
                     .id("plugin-manifest")
@@ -436,7 +484,7 @@ impl Workbench {
                     .border_color(cx.theme().border)
                     .text_xs()
                     .font_family(cx.theme().mono_font_family.clone())
-                    .children(staged.text.lines().map(|line| div().child(line.to_owned()))),
+                    .children(text.lines().map(|line| div().child(line.to_owned()))),
             )
     }
 
@@ -514,6 +562,14 @@ impl Workbench {
             .flex_col()
             .gap_3()
             .children(said.map(|said| div().child(said)))
+            .children(self.plugin_market.kept.get(id).and_then(|candidate| {
+                let version = &candidate.version;
+                (!version.is_empty()).then(|| {
+                    div()
+                        .text_color(muted)
+                        .child(trf("Previous: {}", &[version]))
+                })
+            }))
             .child(
                 div()
                     .id("plugin-pictures")
@@ -607,8 +663,24 @@ impl Workbench {
                         },
                     ))
                 });
+                let back = self.plugin_market.kept.get(&name).map(|candidate| {
+                    let label = if candidate.version.is_empty() {
+                        tr("Roll back…").to_owned()
+                    } else {
+                        trf("Roll back to {}…", &[&candidate.version])
+                    };
+                    let selector = format!("plugin-rollback-{name}");
+                    let candidate = candidate.clone();
+                    button(SharedString::from(selector.clone()), label, false, cx)
+                        .debug_selector(move || selector)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            let asked = Asked::Rollback(Box::new(candidate.clone()));
+                            this.ask_about_plugin(asked, window, cx);
+                        }))
+                });
                 row(SharedString::from(format!("plugin-{name}")))
                     .child(Self::plugin_name(&name, said, icon, cx))
+                    .children(back)
                     .children(remove)
                     .into_any_element()
             })

@@ -6066,5 +6066,13 @@
   "Target": "Cible",
   "Teams": "Équipes",
   "Backlog": "Backlog",
-  "{} scoped issues#one": "{} issue dans le périmètre"
+  "{} scoped issues#one": "{} issue dans le périmètre",
+  "Restores the previous version.": "Restaure la version précédente.",
+  "Restores version {}.": "Restaure la version {}.",
+  "Roll back {}?": "Restaurer {} ?",
+  "Roll back": "Restaurer",
+  "Roll back to {}…": "Revenir à {}…",
+  "Roll back…": "Restaurer…",
+  "Previous: {}": "Précédente : {}",
+  "no rollback version is available": "aucune version à restaurer n'est disponible"
 }

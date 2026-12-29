@@ -6250,5 +6250,13 @@
   "Target": "Цель",
   "Teams": "Команды",
   "Backlog": "Бэклог",
-  "{} scoped issues#one": "{} задача в выбранной области"
+  "{} scoped issues#one": "{} задача в выбранной области",
+  "Restores the previous version.": "Восстанавливает предыдущую версию.",
+  "Restores version {}.": "Восстанавливает версию {}.",
+  "Roll back {}?": "Откатить {}?",
+  "Roll back": "Откатить плагин",
+  "Roll back to {}…": "Откатить до {}…",
+  "Roll back…": "Откатить…",
+  "Previous: {}": "Предыдущая: {}",
+  "no rollback version is available": "нет версии для отката"
 }

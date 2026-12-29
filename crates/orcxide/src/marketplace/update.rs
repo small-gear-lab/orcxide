@@ -94,6 +94,10 @@ impl Market {
         if compare(&release.version, &plugin.manifest.version) != Ordering::Greater {
             return Ok(());
         }
+        // The user rolled back from this release.
+        if self.rolled_back_from(&store, &plugin.name, &release.version) {
+            return Ok(());
+        }
         let (catalog, entry, version) =
             (catalog.to_owned(), entry.clone(), release.version.clone());
         let seen = format!("{version}@{}", release.commit);

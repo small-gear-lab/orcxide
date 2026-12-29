@@ -5965,5 +5965,13 @@
   "Health": "健全性",
   "Target": "目標日",
   "Teams": "チーム",
-  "Backlog": "バックログ"
+  "Backlog": "バックログ",
+  "Restores the previous version.": "以前のバージョンに戻します。",
+  "Restores version {}.": "バージョン {} に戻します。",
+  "Roll back {}?": "{} をロールバックしますか？",
+  "Roll back": "ロールバック",
+  "Roll back to {}…": "{} に戻す…",
+  "Roll back…": "ロールバック…",
+  "Previous: {}": "以前: {}",
+  "no rollback version is available": "戻せるバージョンがありません"
 }

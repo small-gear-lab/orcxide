@@ -5966,5 +5966,13 @@
   "Health": "健康",
   "Target": "目标",
   "Teams": "团队",
-  "Backlog": "待办"
+  "Backlog": "待办",
+  "Restores the previous version.": "恢复到上一个版本",
+  "Restores version {}.": "恢复到版本 {}",
+  "Roll back {}?": "回滚 {}？",
+  "Roll back": "回滚",
+  "Roll back to {}…": "回滚到 {}…",
+  "Roll back…": "回滚…",
+  "Previous: {}": "上一版本：{}",
+  "no rollback version is available": "没有可回滚的版本"
 }

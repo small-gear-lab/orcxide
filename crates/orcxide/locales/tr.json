@@ -5993,5 +5993,13 @@
   "Target": "Hedef",
   "Teams": "Takımlar",
   "Backlog": "İş birikimi",
-  "{} scoped issues#one": "Seçili kapsamda {} sorun"
+  "{} scoped issues#one": "Seçili kapsamda {} sorun",
+  "Restores the previous version.": "Önceki sürümü geri yükler.",
+  "Restores version {}.": "{} sürümünü geri yükler.",
+  "Roll back {}?": "{} geri alınsın mı?",
+  "Roll back": "Eklentiyi geri al",
+  "Roll back to {}…": "{} sürümüne geri al…",
+  "Roll back…": "Geri al…",
+  "Previous: {}": "Önceki: {}",
+  "no rollback version is available": "geri alınabilecek sürüm yok"
 }

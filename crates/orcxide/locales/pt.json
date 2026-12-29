@@ -6069,5 +6069,13 @@
   "Target": "Alvo",
   "Teams": "Equipes",
   "Backlog": "Backlog",
-  "{} scoped issues#one": "{} issue no escopo"
+  "{} scoped issues#one": "{} issue no escopo",
+  "Restores the previous version.": "Restaura a versão anterior.",
+  "Restores version {}.": "Restaura a versão {}.",
+  "Roll back {}?": "Reverter {}?",
+  "Roll back": "Reverter",
+  "Roll back to {}…": "Reverter para {}…",
+  "Roll back…": "Reverter…",
+  "Previous: {}": "Anterior: {}",
+  "no rollback version is available": "nenhuma versão para reverter está disponível"
 }

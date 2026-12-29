@@ -5966,5 +5966,13 @@
   "Health": "진행 현황",
   "Target": "목표",
   "Teams": "팀",
-  "Backlog": "백로그"
+  "Backlog": "백로그",
+  "Restores the previous version.": "이전 버전으로 되돌립니다.",
+  "Restores version {}.": "버전 {}(으)로 되돌립니다.",
+  "Roll back {}?": "{}을(를) 롤백할까요?",
+  "Roll back": "롤백",
+  "Roll back to {}…": "{}(으)로 되돌리기…",
+  "Roll back…": "롤백…",
+  "Previous: {}": "이전: {}",
+  "no rollback version is available": "되돌릴 수 있는 버전이 없습니다"
 }

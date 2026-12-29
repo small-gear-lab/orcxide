@@ -4249,6 +4249,14 @@ ask for `--force`. Install takes the id of a catalog entry; Git URLs and folders
 none. Not built: `create`, `types`, `test`, `check`, `release-entry`, `logs`, `system`, `restart`, `dev`, `open` and
 `shot`, which serve Orca's plugin runtime and authoring.
 
+## Rolling a plugin back
+
+As in Orca, a plugin that was updated has "Roll back to …" in its place in the list: the version that was replaced is put
+back, the one that is left is kept in its turn, and the automatic update leaves the version that was rolled back from
+alone until a newer one. One earlier version is kept, under `plugin-previous/`. Where the earlier version runs more than
+the installed one does, the dialog shows its `plugin.toml` and asks as for an install. Orca has this in the menu of the
+row; here it is a button of the row. There is no command for it, as in Orca.
+
 ## Disabled agents, launch commands and default models (#646)
 
 - As in Orca, `agents.disabled` takes an agent out of every list and refuses to start or continue it; its status hooks

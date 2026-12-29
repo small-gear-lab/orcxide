@@ -6066,5 +6066,13 @@
   "Target": "Ziel",
   "Teams": "Teams",
   "Backlog": "Backlog",
-  "{} scoped issues#one": "{} Issue im ausgewählten Bereich"
+  "{} scoped issues#one": "{} Issue im ausgewählten Bereich",
+  "Restores the previous version.": "Stellt die vorherige Version wieder her.",
+  "Restores version {}.": "Stellt Version {} wieder her.",
+  "Roll back {}?": "{} zurücksetzen?",
+  "Roll back": "Plugin zurücksetzen",
+  "Roll back to {}…": "Auf {} zurücksetzen…",
+  "Roll back…": "Zurücksetzen…",
+  "Previous: {}": "Vorherige: {}",
+  "no rollback version is available": "Keine Version zum Zurücksetzen verfügbar"
 }

@@ -6073,5 +6073,13 @@
   "Target": "Objetivo",
   "Teams": "Equipos",
   "Backlog": "Backlog",
-  "{} scoped issues#one": "{} issue en el ámbito seleccionado"
+  "{} scoped issues#one": "{} issue en el ámbito seleccionado",
+  "Restores the previous version.": "Restaura la versión anterior.",
+  "Restores version {}.": "Restaura la versión {}.",
+  "Roll back {}?": "¿Revertir {}?",
+  "Roll back": "Revertir",
+  "Roll back to {}…": "Volver a {}…",
+  "Roll back…": "Revertir…",
+  "Previous: {}": "Anterior: {}",
+  "no rollback version is available": "no hay ninguna versión a la que volver"
 }

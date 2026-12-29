@@ -111,6 +111,32 @@ pub struct Installed {
     /// The repository the files came from.
     #[serde(default)]
     pub url: String,
+    /// The version that this one replaced, which is kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<Previous>,
+    /// The kept version is the one that the user rolled back from.
+    #[serde(default)]
+    pub rolled_back: bool,
+}
+
+/// What is kept of a version that was replaced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Previous {
+    pub catalog: String,
+    pub commit: String,
+    pub url: String,
+    /// The hash of its files, which they must still have to be put back.
+    pub hash: String,
+}
+
+/// Whether `new` runs something that `old` does not.
+fn brings_commands(old: &Manifest, new: &Manifest) -> bool {
+    let runs = |manifest: &Manifest| -> Vec<(String, String)> {
+        let actions = manifest.commands.iter().chain(&manifest.panels);
+        actions.map(|a| (a.title.clone(), a.run.clone())).collect()
+    };
+    let before = runs(old);
+    runs(new).iter().any(|run| !before.contains(run))
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -592,14 +618,7 @@ impl Market {
         let Some(previous) = previous.filter(|_| kept) else {
             return true;
         };
-        let runs = |manifest: &Manifest| -> Vec<(String, String)> {
-            let actions = manifest.commands.iter().chain(&manifest.panels);
-            actions.map(|a| (a.title.clone(), a.run.clone())).collect()
-        };
-        let before = runs(&previous.manifest);
-        runs(&staged.manifest)
-            .iter()
-            .any(|run| !before.contains(run))
+        brings_commands(&previous.manifest, &staged.manifest)
     }
 
     /// Whether what was staged comes from another repository than what is installed.
@@ -614,14 +633,21 @@ impl Market {
     pub fn install(&self, staged: &Staged) -> Result<(), String> {
         let mut store = self.load()?;
         let target = self.plugins().join(&staged.id);
+        let mut previous = None;
         if target.symlink_metadata().is_ok() {
-            if !store.installed.contains_key(&staged.id) {
+            let Some(old) = store.installed.get(&staged.id) else {
                 return Err(trf(
                     "A plugin {} that was not installed from a catalog is there already.",
                     &[&staged.id],
                 ));
+            };
+            // The same version again keeps what was kept before.
+            if old.commit == staged.commit {
+                previous.clone_from(&old.previous);
+                fs::remove_dir_all(&target).map_err(said)?;
+            } else {
+                previous = self.set_aside(&staged.id, old)?;
             }
-            fs::remove_dir_all(&target).map_err(said)?;
         }
         fs::create_dir_all(self.plugins()).map_err(said)?;
         fs::rename(staged.files.0.join("files"), &target).map_err(said)?;
@@ -631,6 +657,8 @@ impl Market {
                 catalog: staged.catalog.clone(),
                 commit: staged.commit.clone(),
                 url: staged.source.url.clone(),
+                previous,
+                rolled_back: false,
             },
         );
         for catalog in &mut store.catalogs {
@@ -656,10 +684,12 @@ impl Market {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(said(error)),
             _ => {}
         }
+        self.drop_kept(id);
         self.save(&store)
     }
 }
 
+pub mod rollback;
 pub mod update;
 
 pub use update::{Held, Reason, Updates};

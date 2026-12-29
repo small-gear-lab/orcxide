@@ -5966,5 +5966,13 @@
   "Health": "健康",
   "Target": "目標",
   "Teams": "團隊",
-  "Backlog": "待辦清單"
+  "Backlog": "待辦清單",
+  "Restores the previous version.": "還原為上一個版本。",
+  "Restores version {}.": "還原為版本 {}。",
+  "Roll back {}?": "要復原 {} 嗎？",
+  "Roll back": "將外掛回復舊版",
+  "Roll back to {}…": "回復到 {}…",
+  "Roll back…": "回復舊版…",
+  "Previous: {}": "上一版本：{}",
+  "no rollback version is available": "沒有可回復的版本"
 }
