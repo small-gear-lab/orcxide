@@ -156,6 +156,9 @@ impl Workbench {
             .item(entry(&help, "Check for Updates...", |this, window, cx| {
                 this.check_for_updates_in_settings(window, cx);
             }))
+            .item(entry(&help, "Restart orcxide", |this, _, cx| {
+                this.restart(cx);
+            }))
         })
     }
 

@@ -7,18 +7,17 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, TitleBar};
+use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
-use super::settings::Section;
 use super::side::Side;
 use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
-use super::{Overlay, ShowActivity, Tab, Workbench};
+use super::{Overlay, ShowActivity, ShowSettings, Tab, Workbench};
 use crate::groups::{Group, Item};
 use crate::layout::{Direction, Id};
 
@@ -81,69 +80,41 @@ impl Workbench {
         cx.restart();
     }
 
-    pub(super) fn help_menu(cx: &Context<Self>) -> impl IntoElement {
+    /// The one button at the foot of the rail, as Orca's when nobody is signed in: the gear, whose menu has the
+    /// milestones that are left, the settings and the links of the project.
+    pub(super) fn account_menu(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let workbench = cx.weak_entity();
-        gpui_kit::component::button::Button::new("rail-help")
-            .debug_selector(|| "rail-help".to_owned())
-            .icon(IconName::CircleQuestionMark)
+        gpui_kit::component::button::Button::new("rail-settings")
+            .debug_selector(|| "rail-settings".to_owned())
+            .icon(IconName::Settings)
             .ghost()
-            .tooltip(crate::i18n::tr("Help"))
-            .dropdown_menu(move |menu, _, _| {
-                let shortcuts = workbench.clone();
-                let onboarding = workbench.clone();
+            .selected(self.overlay == Some(Overlay::Settings))
+            .tooltip(crate::i18n::tr("Settings"))
+            .dropdown_menu(move |menu, window, cx| {
+                let milestones = workbench
+                    .upgrade()
+                    .and_then(|this| this.read(cx).milestones());
                 let checklist = workbench.clone();
-                let updates = workbench.clone();
-                let restart = workbench.clone();
-                menu.item(
-                    PopupMenuItem::new(crate::i18n::tr("Keyboard shortcuts")).on_click(
-                        move |_, window, cx| {
-                            let _ = shortcuts.update(cx, |this, cx| {
-                                this.open_settings_at(Section::Shortcuts, window, cx);
-                            });
-                        },
-                    ),
-                )
-                .item(PopupMenuItem::new(crate::i18n::tr("Setup guide")).on_click(
-                    move |_, window, cx| {
+                let menu = menu.when_some(milestones, |menu, (done, total)| {
+                    let label = format!("{}  {done}/{total}", crate::i18n::tr("Milestones"));
+                    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
                         let _ = checklist.update(cx, |this, cx| {
                             this.show_setup_guide(None, window, cx);
                         });
-                    },
-                ))
-                .item(PopupMenuItem::new(crate::i18n::tr("Onboarding")).on_click(
-                    move |_, window, cx| {
-                        let _ = onboarding.update(cx, |this, cx| {
-                            this.show_onboarding(window, cx);
-                        });
-                    },
-                ))
-                .separator()
-                .item(Self::help_link(
-                    "Docs",
-                    concat!(env!("CARGO_PKG_REPOSITORY"), "#readme"),
-                ))
-                .item(Self::help_link(
-                    "Changelog",
-                    concat!(env!("CARGO_PKG_REPOSITORY"), "/releases"),
-                ))
-                .item(Self::help_link("GitHub", env!("CARGO_PKG_REPOSITORY")))
-                .separator()
-                .item(
-                    PopupMenuItem::new(crate::i18n::tr("Check for Updates")).on_click(
-                        move |_, window, cx| {
-                            let _ = updates.update(cx, |this, cx| {
-                                this.check_for_updates_in_settings(window, cx);
-                            });
-                        },
-                    ),
-                )
-                .item(
-                    PopupMenuItem::new(crate::i18n::tr("Restart orcxide")).on_click(
-                        move |_, _, cx| {
-                            let _ = restart.update(cx, Self::restart);
-                        },
-                    ),
-                )
+                    }))
+                });
+                menu.menu(crate::i18n::tr("Settings"), Box::new(ShowSettings))
+                    .submenu(crate::i18n::tr("Resources"), window, cx, |menu, _, _| {
+                        menu.item(Self::help_link(
+                            "Docs",
+                            concat!(env!("CARGO_PKG_REPOSITORY"), "#readme"),
+                        ))
+                        .item(Self::help_link(
+                            "Changelog",
+                            concat!(env!("CARGO_PKG_REPOSITORY"), "/releases"),
+                        ))
+                        .item(Self::help_link("GitHub", env!("CARGO_PKG_REPOSITORY")))
+                    })
             })
     }
 

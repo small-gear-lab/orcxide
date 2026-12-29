@@ -224,6 +224,12 @@ impl Workbench {
         }
     }
 
+    /// How many of the steps of the setup guide are done, while some are left.
+    pub(super) fn milestones(&self) -> Option<(usize, usize)> {
+        let (done, total) = (self.steps_done(), Step::ALL.len());
+        (done < total).then_some((done, total))
+    }
+
     fn steps_done(&self) -> usize {
         Step::ALL.iter().filter(|&&s| self.step_done(s)).count()
     }

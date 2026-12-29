@@ -20,8 +20,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{
-    Overlay, ShowActivity, ShowArtifacts, ShowAutomations, ShowBrowser, ShowSettings, ShowSkills,
-    ShowTasks, ToggleBoard, ToggleSidebar, Workbench,
+    Overlay, ShowActivity, ShowArtifacts, ShowAutomations, ShowBrowser, ShowSkills, ShowTasks,
+    ToggleBoard, ToggleSidebar, Workbench,
 };
 use crate::i18n::tr;
 
@@ -222,7 +222,6 @@ impl Workbench {
     }
 
     fn rail_column(&self, window: &Window, cx: &Context<Self>) -> Stateful<Div> {
-        let shown = |overlay| self.overlay == Some(overlay);
         let auto_hide = self.prefs.rail.auto_hide;
         let board = self.prefs.board.available && !self.sidebar.hidden;
         let pages: Vec<Page> = PAGES
@@ -230,8 +229,8 @@ impl Workbench {
             .filter(|&page| self.page_shown(page))
             .collect();
         let reveal = self.reveal_current_in_front();
-        // The application menu, the sidebar, the activity, the browser, the menu, the help and the settings.
-        let fixed = 7 + usize::from(reveal) + usize::from(board);
+        // The application menu, the sidebar, the activity, the browser, the menu and the settings.
+        let fixed = 6 + usize::from(reveal) + usize::from(board);
         let height = f32::from(window.viewport_size().height) - OUTSIDE;
         #[expect(
             clippy::cast_possible_truncation,
@@ -281,15 +280,8 @@ impl Workbench {
                         MouseButton::Left,
                         cx.listener(|this, _, _, _| this.prefs.rail.held = Some(Held::Pressed)),
                     )
-                    .child(Self::help_menu(cx)),
+                    .child(self.account_menu(cx)),
             )
-            .child(entry(
-                "rail-settings",
-                IconName::Settings,
-                shown(Overlay::Settings),
-                Box::new(ShowSettings),
-                cx,
-            ))
             .child(self.hide_handle(cx))
     }
 

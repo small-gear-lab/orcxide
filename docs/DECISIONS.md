@@ -5337,8 +5337,13 @@ narrower than 260 pixels.
 - As in Orca, Skills is not on the rail until it is chosen. The browser is a button of orcxide's own, which cannot be
   taken off.
 - Not built: Orca's Mobile page, which pairs the Orca Mobile app with a server of the desktop app that orcxide does not
-  have (pairing on a local network needs no Orca account, the relay does); its account menu and the tour of the rail;
-  moving along the rail with the keys.
+  have (pairing on a local network needs no Orca account, the relay does); the introduction of the rail and its tour,
+  which Orca shows to those who do not have the rail yet, while orcxide has no other layout; moving along the rail with
+  the keys.
+- The foot of the rail has one gear, as Orca's account button when nobody is signed in: its menu has the milestones that
+  are left, Settings and Resources. There is no account, sign-in or "Send Feedback", which are Orca's cloud. Orca keeps
+  "Restart" in the menu at the foot of its sidebar, which the rail replaces; orcxide has it in the Help menu of the
+  application menu.
 
 ## Agents spawned, time worked and pull requests made (ported from Orca)
 
