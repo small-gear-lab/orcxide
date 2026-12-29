@@ -1,6 +1,9 @@
 // The pages of a remote on the web are ported from Orca (https://github.com/stablyai/orca), commit f1b33602821c:
 //   src/main/git/remotes/hosted-remote-url.ts
 //   src/shared/git/remotes/git-remote-host-alias.ts
+// Codeberg and Azure DevOps at commit ac959917b:
+//   src/shared/git/remotes/public-forge-host.ts
+//   src/main/azure-devops/repository-ref.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Where on the web a commit of a repository is, by the address of its `origin`.
@@ -16,6 +19,8 @@ enum Provider {
     Github,
     Gitlab,
     Bitbucket,
+    Gitea,
+    Azure,
 }
 
 /// A host that is known to have pages for commits, with what its ssh over port 443 is called.
@@ -27,6 +32,7 @@ fn provider(host: &str) -> Option<(&'static str, Provider)> {
         "bitbucket.org" | "ssh.bitbucket.org" | "altssh.bitbucket.org" => {
             Some(("bitbucket.org", Provider::Bitbucket))
         }
+        "codeberg.org" => Some(("codeberg.org", Provider::Gitea)),
         _ => None,
     }
 }
@@ -106,6 +112,123 @@ pub fn parts(remote: &str) -> Option<(&str, &str)> {
     Some((host, path))
 }
 
+/// The page of the repository at `remote` on the web, and what kind of host has it.
+fn web_base(remote: &str) -> Option<(String, Provider)> {
+    if let Some(base) = azure_base(remote) {
+        return Some((base, Provider::Azure));
+    }
+    let (host, path) = parts(remote)?;
+    let (host, provider) = provider(host)?;
+    let path = repository(path)?;
+    Some((format!("https://{host}/{path}"), provider))
+}
+
+/// The page of a repository on Azure DevOps: in the cloud, or on a server of one's own, which is told by the `_git`
+/// of its path.
+fn azure_base(remote: &str) -> Option<String> {
+    let remote = remote.trim();
+    let (host, path) = parts(remote)?;
+    let host = host.to_ascii_lowercase();
+    let mut segments: Vec<String> = path
+        .trim_end_matches('/')
+        .split('/')
+        .map(str::to_owned)
+        .collect();
+    segments.retain(|part| !part.is_empty());
+    if let Some(last) = segments.last_mut()
+        && let Some(at) = last.len().checked_sub(4)
+        && last
+            .get(at..)
+            .is_some_and(|end| end.eq_ignore_ascii_case(".git"))
+    {
+        last.truncate(at);
+    }
+    let segments: Vec<String> = segments
+        .iter()
+        .map(|part| decoded(part).unwrap_or_else(|| part.clone()))
+        .collect();
+    let joined = |origin: &str, parts: &[&str]| {
+        let path: Vec<String> = parts.iter().map(|part| encoded(part)).collect();
+        format!("{origin}/{}", path.join("/"))
+    };
+    // Over ssh the cloud names a repository `v3/organization/project/repository`.
+    if host == "ssh.dev.azure.com" || host == "vs-ssh.visualstudio.com" {
+        let [version, organization, project, repository] = segments.as_slice() else {
+            return None;
+        };
+        if !version.eq_ignore_ascii_case("v3") {
+            return None;
+        }
+        return Some(if host == "ssh.dev.azure.com" {
+            let parts = [organization, project, "_git", repository];
+            joined("https://dev.azure.com", &parts)
+        } else {
+            let origin = format!(
+                "https://{}.visualstudio.com",
+                organization.to_ascii_lowercase()
+            );
+            joined(&origin, &[project, "_git", repository])
+        });
+    }
+    let (scheme, rest) = remote.split_once("://")?;
+    let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http");
+    let cloud = host == "dev.azure.com";
+    let old_cloud = host.ends_with(".visualstudio.com");
+    // The host and port of ssh serve no pages.
+    if !web && !cloud && !old_cloud {
+        return None;
+    }
+    let mut segments = segments;
+    // The cloud leaves the project out when the repository has its name.
+    let project_at = if cloud {
+        Some(1)
+    } else if old_cloud {
+        let collection = segments
+            .first()
+            .is_some_and(|s| s.eq_ignore_ascii_case("DefaultCollection"));
+        Some(usize::from(collection))
+    } else {
+        None
+    };
+    if let Some(at) = project_at
+        && segments
+            .get(at)
+            .is_some_and(|s| s.eq_ignore_ascii_case("_git"))
+        && let Some(name) = segments.get(at + 1).cloned()
+    {
+        segments.insert(at, name);
+    }
+    let git = segments
+        .iter()
+        .position(|s| s.eq_ignore_ascii_case("_git"))?;
+    if git == 0 || git + 1 >= segments.len() {
+        return None;
+    }
+    let project = &segments[git - 1];
+    let repository = &segments[git + 1];
+    if cloud {
+        let organization = segments[..git - 1].first()?;
+        let parts = [organization, project, "_git", repository];
+        return Some(joined("https://dev.azure.com", &parts));
+    }
+    let authority = rest.split('/').next()?.rsplit('@').next()?;
+    // The port of an ssh address is not that of the pages.
+    let authority = if web {
+        authority
+    } else {
+        authority.split(':').next()?
+    };
+    let authority = authority.to_ascii_lowercase();
+    let origin = if web {
+        format!("{}://{authority}", scheme.to_ascii_lowercase())
+    } else {
+        format!("https://{authority}")
+    };
+    let mut parts: Vec<&str> = segments[..git - 1].iter().map(String::as_str).collect();
+    parts.extend([project.as_str(), "_git", repository.as_str()]);
+    Some(joined(&origin, &parts))
+}
+
 /// Where the remote `name` of the work tree at `directory` is; none without it.
 #[must_use]
 pub fn address_of(directory: &Path, name: &str) -> Option<String> {
@@ -114,15 +237,13 @@ pub fn address_of(directory: &Path, name: &str) -> Option<String> {
 
 /// The page of the commit `id` of the repository at `remote`; none for a host that is not known.
 fn page_of_commit(remote: &str, id: &str) -> Option<String> {
-    let (host, path) = parts(remote)?;
-    let (host, provider) = provider(host)?;
-    let path = repository(path)?;
+    let (base, provider) = web_base(remote)?;
     let commits = match provider {
-        Provider::Github => "commit",
+        Provider::Github | Provider::Gitea | Provider::Azure => "commit",
         Provider::Gitlab => "-/commit",
         Provider::Bitbucket => "commits",
     };
-    Some(format!("https://{host}/{path}/{commits}/{id}"))
+    Some(format!("{base}/{commits}/{id}"))
 }
 
 /// The page of a commit on the host of `origin`; none when there is no `origin` or its host has no page that is known.
@@ -132,12 +253,43 @@ pub fn commit_url(directory: &Path, id: CommitId) -> Option<String> {
     page_of_commit(&remote, id.as_str())
 }
 
+/// Whether GitHub and Gitea draw the document at `path`, so that its lines are shown only in its source.
+fn rendered(path: &str) -> bool {
+    const DRAWN: [&str; 20] = [
+        "md",
+        "markdown",
+        "mdown",
+        "mkdn",
+        "mkd",
+        "mdwn",
+        "mdx",
+        "livemd",
+        "ronn",
+        "rst",
+        "adoc",
+        "asciidoc",
+        "asc",
+        "org",
+        "textile",
+        "rdoc",
+        "pod",
+        "creole",
+        "mediawiki",
+        "wiki",
+    ];
+    path.rsplit_once('.')
+        .is_some_and(|(_, kind)| DRAWN.contains(&kind.to_ascii_lowercase().as_str()))
+}
+
 /// The page of the lines `line` to `end` of the file `path` of the repository at `remote`, as the commit or branch
 /// `at` has it; none for a host that is not known.
 fn page_of_lines(remote: &str, path: &str, at: &str, line: usize, end: usize) -> Option<String> {
-    let (host, repository_path) = parts(remote)?;
-    let (host, provider) = provider(host)?;
-    let base = format!("https://{host}/{}", repository(repository_path)?);
+    let (base, provider) = web_base(remote)?;
+    let commit = matches!(at.len(), 40 | 64) && at.bytes().all(|b| b.is_ascii_hexdigit());
+    let segmented: Vec<String> = at.split('/').map(encoded).collect();
+    let segmented = segmented.join("/");
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let head = at == "HEAD";
     let at = encoded(at);
     let file: Vec<String> = path.split('/').map(encoded).collect();
     let file = file.join("/");
@@ -145,36 +297,7 @@ fn page_of_lines(remote: &str, path: &str, at: &str, line: usize, end: usize) ->
     Some(match provider {
         Provider::Github => {
             // GitHub has no anchor for a line of a document that it draws, unless the source is asked for.
-            let drawn = [
-                "md",
-                "markdown",
-                "mdown",
-                "mkdn",
-                "mkd",
-                "mdwn",
-                "mdx",
-                "livemd",
-                "ronn",
-                "rst",
-                "adoc",
-                "asciidoc",
-                "asc",
-                "org",
-                "textile",
-                "rdoc",
-                "pod",
-                "creole",
-                "mediawiki",
-                "wiki",
-            ];
-            let kind = path
-                .rsplit_once('.')
-                .map(|(_, kind)| kind.to_ascii_lowercase());
-            let plain = if kind.is_some_and(|k| drawn.contains(&k.as_str())) {
-                "?plain=1"
-            } else {
-                ""
-            };
+            let plain = if rendered(path) { "?plain=1" } else { "" };
             let range = if ranged {
                 format!("-L{end}")
             } else {
@@ -196,7 +319,36 @@ fn page_of_lines(remote: &str, path: &str, at: &str, line: usize, end: usize) ->
             } else {
                 String::new()
             };
-            format!("{base}/src/{at}/{file}#lines-{line}{range}")
+            let anchor = encoded(&format!("{name}-{line}"));
+            format!("{base}/src/{at}/{file}#{anchor}{range}")
+        }
+        Provider::Gitea => {
+            let range = if ranged {
+                format!("-L{end}")
+            } else {
+                String::new()
+            };
+            let kind = if commit { "commit" } else { "branch" };
+            let source = if rendered(path) {
+                "?display=source"
+            } else {
+                ""
+            };
+            format!("{base}/src/{kind}/{segmented}/{file}{source}#L{line}{range}")
+        }
+        Provider::Azure => {
+            // Azure has no HEAD version; without one it opens the default branch.
+            let version = if head {
+                String::new()
+            } else {
+                let kind = if commit { "GC" } else { "GB" };
+                format!("&version={kind}{at}")
+            };
+            // Azure marks a selection that ends before the first column of the line after it.
+            let after = end.max(line) + 1;
+            format!(
+                "{base}?path=/{file}{version}&line={line}&lineEnd={after}&lineStartColumn=1&lineEndColumn=1&_a=contents"
+            )
         }
     })
 }
@@ -286,5 +438,52 @@ mod tests {
             Some("https://gitlab.com/g/n/-/blob/feat%2Fx/a%20b/c.md#L3-5")
         );
         assert_eq!(page("git@example.com:o/n"), None);
+        assert_eq!(
+            page("https://codeberg.org/o/n").as_deref(),
+            Some("https://codeberg.org/o/n/src/branch/feat/x/a%20b/c.md?display=source#L3-L5")
+        );
+        assert_eq!(
+            page("git@bitbucket.org:o/n").as_deref(),
+            Some("https://bitbucket.org/o/n/src/feat%2Fx/a%20b/c.md#c.md-3:5")
+        );
+    }
+
+    #[test]
+    fn azure_devops_has_pages_in_every_form_of_its_address() {
+        let cloud = "https://dev.azure.com/o/My%20P/_git/r";
+        for remote in [
+            "https://o@dev.azure.com/o/My%20P/_git/r",
+            "git@ssh.dev.azure.com:v3/o/My%20P/r",
+            "ssh://git@ssh.dev.azure.com:22/v3/o/My%20P/r",
+        ] {
+            assert_eq!(
+                super::azure_base(remote).as_deref(),
+                Some(cloud),
+                "{remote}"
+            );
+        }
+        for (remote, base) in [
+            (
+                "https://O.visualstudio.com/DefaultCollection/_git/r",
+                "https://o.visualstudio.com/DefaultCollection/r/_git/r",
+            ),
+            (
+                "o@vs-ssh.visualstudio.com:v3/O/p/r",
+                "https://o.visualstudio.com/p/_git/r",
+            ),
+            (
+                "http://tfs.local:8080/tfs/c/p/_git/r.git",
+                "http://tfs.local:8080/tfs/c/p/_git/r",
+            ),
+        ] {
+            assert_eq!(super::azure_base(remote).as_deref(), Some(base), "{remote}");
+        }
+        assert_eq!(super::azure_base("ssh://git@tfs.local/c/p/_git/r"), None);
+        assert_eq!(
+            super::page_of_lines(cloud, "a/b.rs", "main", 2, 2),
+            Some(format!(
+                "{cloud}?path=/a/b.rs&version=GBmain&line=2&lineEnd=3&lineStartColumn=1&lineEndColumn=1&_a=contents"
+            ))
+        );
     }
 }
