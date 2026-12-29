@@ -5,7 +5,7 @@
 //   src/cli/session-search/agent-session-search-format.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! `orcxide search` with the flags of `orca search`: the full text of all conversations. A bare `search TEXT`
+//! `orcxide search`, as `orca search`: the full text of all conversations.
 //! stays the search of the files here, which orcxide had before.
 
 use std::io::Write;
@@ -18,29 +18,6 @@ use orcxide_core::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
-
-/// The flags that ask for the search of the history.
-const FLAGS: [&str; 11] = [
-    "--query",
-    "--scope",
-    "--fresh",
-    "--limit",
-    "--cursor",
-    "--agent",
-    "--path",
-    "--since",
-    "--sort",
-    "--debug",
-    "--index-status",
-];
-
-/// Whether the words after `search` are of this search.
-pub fn asked(words: &[String]) -> bool {
-    words.iter().any(|word| {
-        let name = word.split_once('=').map_or(word.as_str(), |(name, _)| name);
-        FLAGS.contains(&name)
-    })
-}
 
 #[derive(Debug, Default)]
 struct Asked {
@@ -117,7 +94,7 @@ fn parse(words: &[String]) -> Result<Asked, String> {
     asked.sought.query = query.unwrap_or_default();
     if !asked.status && asked.sought.query.trim().is_empty() {
         return Err(
-            "Missing a search query. Pass it as `orcxide search --query \"<query>\"`, or ask for the index report \
+            "Missing a search query. Pass it as `orcxide search \"<query>\"`, or ask for the index report \
              with --index-status."
                 .to_owned(),
         );
@@ -260,7 +237,7 @@ mod tests {
 
     use orcxide_core::Roots;
 
-    use super::{asked, run};
+    use super::run;
 
     fn words(line: &[&str]) -> Vec<String> {
         line.iter().map(|&word| word.to_owned()).collect()
@@ -329,8 +306,6 @@ mod tests {
                 .contains("all 2")
         );
         assert!(said(&places, &["--query", "x", "--since", "yesterday"]).is_err());
-        assert!(!asked(&words(&["TEXT"])));
-        assert!(asked(&words(&["--query=x"])));
         let _ = fs::remove_dir_all(&root);
     }
 }

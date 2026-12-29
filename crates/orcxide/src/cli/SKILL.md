@@ -106,6 +106,7 @@ ORCXIDE worktree create --name <name> --repo id:<repoId> --json
 ORCXIDE worktree list --json
 ORCXIDE worktree current --json
 ORCXIDE worktree ps --json
+ORCXIDE worktree ps --since 2h --json
 ORCXIDE worktree show --worktree <selector> --json
 ORCXIDE worktree activate --worktree <selector> --json
 ORCXIDE worktree rm --worktree id:<id> --force --json
@@ -136,6 +137,7 @@ Keep the card's comment short and current. Update it after a reproduction, a fix
 
 ```text
 ORCXIDE worktree set --worktree active --comment '<status>' --json
+ORCXIDE worktree set --worktree active --unread --json
 ```
 
 `--workspace-status` takes `todo`, `in-progress`, `in-review`, `completed` or a custom id. A comment or a name that is
@@ -173,6 +175,9 @@ ORCXIDE terminal split --terminal <handle> --direction vertical --json
 ORCXIDE terminal switch --terminal <handle> --json
 ORCXIDE terminal rename --terminal <handle> --title '<name>' --force --json
 ORCXIDE terminal close --terminal <handle> --force --json
+ORCXIDE terminal close --terminal <handle> --tab --force --json      # every terminal of its tab
+ORCXIDE terminal set-pane-title --terminal <handle> --title '<name>' --force --json
+ORCXIDE chat rename --session <handle> --name '<name>' --force --json
 ```
 
 - Without `--terminal`, commands use the latest terminal of your worktree. Keep the handle you were given.
@@ -199,7 +204,7 @@ ORCXIDE file open <path> --worktree active
 ORCXIDE file diff <path> --worktree active
 ORCXIDE file open-changed
 ORCXIDE file changes
-ORCXIDE search <text>                        # lines of the files here
+ORCXIDE file search <text>                   # lines of the files here
 ORCXIDE search --query '<words>' --json      # what agents said in past sessions
 ORCXIDE chat list
 ORCXIDE chat read claude|codex <id>

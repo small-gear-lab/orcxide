@@ -4365,8 +4365,8 @@ and never covers a name the user gave. It is shown on the tab; the lists of agen
 Orca keeps a full-text index that a person turns on. orcxide reads the conversations anew at each search, on all
 cores: there is nothing to turn on, to fall behind or to hold a second copy of what was said. It costs time in a
 large history; an index can be added behind the same flags. All words must be said in one conversation; what tools
-printed is not searched. `orcxide search TEXT` was already the search of the files here and stays so: the history is
-searched when a flag of `orca search` is given (`orcxide search --query TEXT`).
+printed is not searched. As in Orca, `orcxide search TEXT` searches this history; the search of the files here, which
+had that name before, is `orcxide file search TEXT`.
 
 ## Starting an agent with options (#657)
 

@@ -129,6 +129,36 @@ pub const SPECS: &[Spec] = &[
         ..SPEC
     },
     Spec {
+        path: "terminal set-pane-title",
+        summary: "Set or clear the title of one terminal pane",
+        usage: "terminal set-pane-title [--terminal <handle>] --title <text> --force [--json]",
+        flags: "terminal title force",
+        switches: "force",
+        notes: &[
+            "Sets the title of ONE pane. Split panes share a tab, so terminal rename cannot address one of them; use this command for a single pane.",
+            "Requires an open window, which keeps the title.",
+            "Pass --title \"\" to clear the pane back to its automatic title.",
+            "A title that was given by hand is lost, so it is refused without --force.",
+        ],
+        examples: &["orcxide terminal set-pane-title --terminal term_1 --title \"RUNNER\" --force"],
+        run: |call| pane_title(&client()?, crate::requests::socket().as_deref(), call),
+        ..SPEC
+    },
+    Spec {
+        path: "chat rename",
+        summary: "Rename a chat tab",
+        usage: "chat rename [--session <handle>] --name <text> --force [--json]",
+        flags: "session name force",
+        switches: "force",
+        notes: &[
+            "--session takes the terminal handle that `orcxide agent launch` prints. Run inside a chat, it defaults to that chat.",
+            "The name shows in the tab, the same as renaming the tab by hand. A name that was given by hand is lost, so it is refused without --force.",
+        ],
+        examples: &["orcxide chat rename --name \"Release notes\" --force"],
+        run: |call| chat_rename(&client()?, crate::requests::socket().as_deref(), call),
+        ..SPEC
+    },
+    Spec {
         path: "terminal split",
         summary: "Split an existing terminal pane",
         usage: "terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--json]",
@@ -146,12 +176,13 @@ pub const SPECS: &[Spec] = &[
     },
     Spec {
         path: "terminal close",
-        summary: "Close one terminal, or every terminal in a workspace",
-        usage: "terminal close ([--terminal <handle>] | --worktree <selector> --all) --force [--json]",
-        flags: "terminal worktree all force",
-        switches: "all force",
+        summary: "Close one terminal, its whole tab, or every terminal in a workspace",
+        usage: "terminal close ([--terminal <handle>] [--tab] | --worktree <selector> --all) --force [--json]",
+        flags: "terminal tab worktree all force",
+        switches: "tab all force",
         notes: &[
             "What runs in a closed terminal is stopped and its output is lost, so it is refused without --force.",
+            "Without --all, closes one terminal pane; add --tab to close its whole tab.",
             "With --worktree <selector> --all, stops every terminal process of that workspace.",
         ],
         examples: &[
@@ -529,6 +560,89 @@ fn rename(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, 
     Ok(Reply { result, text })
 }
 
+fn pane_title(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let Some(title) = call.allowing_empty("title") else {
+        return Err(Failure::argument("Missing required --title"));
+    };
+    let title = title.trim().to_owned();
+    let id = target(client, call)?.session;
+    confirmed(
+        call,
+        &format!("a title given by hand to the pane of {}", handle(id)),
+    )?;
+    let text = if title.is_empty() {
+        format!(
+            "Asked the window to reset the pane title of {}.",
+            handle(id)
+        )
+    } else {
+        format!(
+            "Asked the window to name the pane of {} \"{title}\".",
+            handle(id)
+        )
+    };
+    let result = json!({"setPaneTitle": {"handle": handle(id), "title": title}});
+    ask_window(socket, &Asked::PaneTitle { session: id, title })?;
+    Ok(Reply { result, text })
+}
+
+fn chat_rename(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
+    let name = call.required("name")?.trim().to_owned();
+    let named = call
+        .optional("session")
+        .map(str::to_owned)
+        .or_else(|| std::env::var("ORCXIDE_TERMINAL_HANDLE").ok());
+    let Some(named) = named else {
+        return Err(Failure::argument("Missing required --session"));
+    };
+    let all = terminals(client)?;
+    let id = number(&named)
+        .filter(|id| all.iter().any(|terminal| terminal.session == *id))
+        .ok_or_else(|| {
+            Failure::new(
+                "session_not_found",
+                format!("No chat has the session \"{named}\"."),
+            )
+        })?;
+    confirmed(
+        call,
+        &format!("a name given by hand to the tab of {}", handle(id)),
+    )?;
+    let result = json!({"rename": {"session": handle(id), "name": name}});
+    let text = format!(
+        "Asked the window to name the chat of {} \"{name}\".",
+        handle(id)
+    );
+    ask_window(
+        socket,
+        &Asked::Rename {
+            session: id,
+            title: name,
+        },
+    )?;
+    Ok(Reply { result, text })
+}
+
+/// The terminals of the tab that `session` is a pane of, as the window last kept its tabs.
+fn tab_of(layout: &str, session: u64) -> Result<Vec<u64>, Failure> {
+    let saved: Saved = serde_json::from_str(layout).map_err(Failure::runtime)?;
+    let beside = saved.windows.into_iter().flat_map(|w| w.workspaces);
+    saved
+        .workspaces
+        .into_iter()
+        .chain(beside)
+        .flat_map(|workspace| workspace.tabs)
+        .map(|tab| tab.layout.panes())
+        .find(|panes| panes.contains(&session))
+        .ok_or_else(|| {
+            Failure::new(
+                "terminal_tab_not_found",
+                format!("No tab of a window has {}.", handle(session)),
+            )
+            .next("Close it without --tab.")
+        })
+}
+
 fn split(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, Failure> {
     let below = match call.optional("direction") {
         None | Some("horizontal") => true,
@@ -604,9 +718,24 @@ fn close(call: &Call) -> Result<Reply, Failure> {
             "Pass --terminal, or --worktree with --all, not both.",
         ));
     }
+    if named && call.has("tab") {
+        return Err(Failure::argument(
+            "Pass --tab with --terminal, not with --all.",
+        ));
+    }
     let client = client()?;
     let closing = if named {
         within(&client, call)?
+    } else if call.has("tab") {
+        let session = target(&client, call)?.session;
+        let layout = client
+            .layout()
+            .map_err(Failure::runtime)?
+            .unwrap_or_default();
+        let panes = tab_of(&layout, session)?;
+        let mut all = terminals(&client)?;
+        all.retain(|terminal| panes.contains(&terminal.session));
+        all
     } else {
         vec![target(&client, call)?]
     };
@@ -673,6 +802,30 @@ mod tests {
     use orcxide_protocol::{ConnectError, Frame, RuntimeDirectory};
 
     use super::*;
+
+    #[test]
+    fn the_terminals_of_a_tab_are_found_in_any_window() {
+        use crate::layout::{Direction, Node};
+        let tab = |layout: Value| json!({"layout": layout, "active": 1, "zoomed": false});
+        let workspace = |tabs: Vec<Value>| json!({"path": null, "tabs": tabs, "current": 0});
+        let split = json!(Node::Split {
+            id: 9,
+            direction: Direction::Right,
+            children: vec![Node::Pane(2), Node::Pane(3)],
+            sizes: Vec::new(),
+        });
+        let layout = json!({"workspaces": [workspace(vec![tab(json!({"Pane": 1}))])], "active": 0,
+            "windows": [{"workspaces": [workspace(vec![tab(split)])], "active": 0}]});
+        assert_eq!(
+            super::tab_of(&layout.to_string(), 3).map_err(|f| f.message),
+            Ok(vec![2, 3])
+        );
+        assert_eq!(
+            super::tab_of(&layout.to_string(), 1).map_err(|f| f.message),
+            Ok(vec![1])
+        );
+        assert!(super::tab_of(&layout.to_string(), 7).is_err());
+    }
 
     #[test]
     fn a_terminal_of_the_daemon_is_told_with_its_lines_and_place() {

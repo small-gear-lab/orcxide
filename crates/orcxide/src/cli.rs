@@ -46,9 +46,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use orcxide_core::{
-    NewWorktree, Places, Projects, Query, Removal, Roots, Status, find_command, search,
-};
+use orcxide_core::{NewWorktree, Places, Projects, Removal, Roots, Status, find_command};
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
 
@@ -139,8 +137,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide diagnostics memory       what orcxide and each worktree take
   orcxide ports [--worktree SELECTOR] [--all]
                                    the listening ports of the workspace here, as `orca ports`
-  orcxide search TEXT              lines of the files here that hold TEXT
-  orcxide search --query TEXT      conversations that say the words of TEXT: --scope, --limit, --cursor, --agent,
+  orcxide search TEXT              conversations that say the words of TEXT: --scope, --limit, --cursor, --agent,
                                    --path, --since, --sort relevance|newest, --index-status, as `orca search`
 
   orcxide google status|client|connect|disconnect|default|bot
@@ -173,6 +170,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide claude-teams [claude args...]
                                    Claude Code with Agent Teams in this terminal; teammates become panes beside it
   orcxide file changes             what changed here since the last commit
+  orcxide file search TEXT         lines of the files here that hold TEXT
   orcxide file open|diff PATH      a file, or what changed in it, as a tab of its worktree
   orcxide chat list                past sessions of the agents, newest first
   orcxide chat read AGENT ID       what was said in one of Claude Code or Codex
@@ -317,11 +315,7 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
     match words.first().map(String::as_str) {
         Some("repo") => repo(&repositories()?, here, &words[1..], json, out),
         Some("worktree") => worktree(&repositories()?, here, &words[1..], json, out),
-        Some("search") if session_search::asked(&words[1..]) => {
-            let places = places_of_user()?;
-            session_search::run(&places, &words[1..], json, out)
-        }
-        Some("search") => found(here, &words[1..], json, out),
+        Some("search") => session_search::run(&places_of_user()?, &words[1..], json, out),
         Some("terminal") => terminal::run(&Backend::daemon()?, here, &words[1..], json, out),
         Some("agent") => agent::run(&agent::Context::of_user()?, here, &words[1..], json, out),
         Some("file") => inspect::file(here, &words[1..], json, out),
@@ -475,27 +469,6 @@ fn listed_by_orca(file: &Path) -> Result<Vec<PathBuf>, String> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .collect())
-}
-
-fn found(here: &Path, words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {
-    let [query] = words else {
-        return Err(usage());
-    };
-    let query = Query {
-        text: query.clone(),
-        ..Query::default()
-    };
-    let hits = search(here, &query).map_err(|error| error.to_string())?;
-    if as_json {
-        let list: Vec<_> = hits
-            .iter()
-            .map(|h| json!({"path": h.path, "line": h.line, "text": h.text}))
-            .collect();
-        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
-    }
-    hits.iter()
-        .try_for_each(|h| writeln!(out, "{}:{}: {}", h.path, h.line, h.text))
-        .map_err(|error| error.to_string())
 }
 
 /// The repositories as the window has them: of the daemon when one runs, which keeps them in memory, or else of the

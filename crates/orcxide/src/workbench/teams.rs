@@ -124,6 +124,16 @@ impl Workbench {
         }
     }
 
+    /// Give the pane of a session a title; an empty one takes it away.
+    pub(super) fn name_pane_of(&mut self, session: u64, title: &str) {
+        if let Some((_, _, pane)) = self.pane_of_session(session)
+            && let Some(pane) = self.panes.get_mut(&pane)
+        {
+            let title = title.trim();
+            pane.title = (!title.is_empty()).then(|| title.to_owned());
+        }
+    }
+
     /// Give the tab of a session a title; an empty one gives back the title it has of itself.
     pub(super) fn name_session(&mut self, session: u64, title: &str) {
         if let Some((at, index, _)) = self.pane_of_session(session) {

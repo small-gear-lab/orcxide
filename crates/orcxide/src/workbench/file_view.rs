@@ -422,6 +422,7 @@ impl Workbench {
                     window.activate_window();
                 }
                 Asked::Unread { path, unread } => self.mark_unread(&path, unread, cx),
+                Asked::PaneTitle { session, title } => self.name_pane_of(session, &title),
                 Asked::Activate(path) => {
                     self.show_workspace(Some(path), window, cx);
                     window.activate_window();

@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::path::Path;
 
-use orcxide_core::{Roots, Scope, changed_files, conversation};
+use orcxide_core::{Query, Roots, Scope, changed_files, conversation, search};
 use orcxide_core::{session_cache, session_file_of, sessions};
 use orcxide_protocol::{connect, runtime_directory};
 use serde_json::json;
@@ -38,8 +38,28 @@ pub fn file(
                 .try_for_each(|f| writeln!(out, "{}\t{}", f.status, f.path))
                 .map_err(|error| error.to_string())
         }
+        ["search", query] => found(here, query, as_json, out),
         _ => Err(usage()),
     }
+}
+
+/// The lines of the files of the worktree here that hold `text`.
+fn found(here: &Path, text: &str, as_json: bool, out: &mut impl Write) -> Result<(), String> {
+    let query = Query {
+        text: text.to_owned(),
+        ..Query::default()
+    };
+    let hits = search(here, &query).map_err(|error| error.to_string())?;
+    if as_json {
+        let list: Vec<_> = hits
+            .iter()
+            .map(|h| json!({"path": h.path, "line": h.line, "text": h.text}))
+            .collect();
+        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
+    }
+    hits.iter()
+        .try_for_each(|h| writeln!(out, "{}:{}: {}", h.path, h.line, h.text))
+        .map_err(|error| error.to_string())
 }
 
 pub fn chat(words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {

@@ -48,6 +48,8 @@ pub enum Asked {
     Show(u64),
     /// Give the tab of a session a title, or with none the one it has of itself.
     Rename { session: u64, title: String },
+    /// Give the pane of a session a title, or with none the one it has of itself.
+    PaneTitle { session: u64, title: String },
     /// Show the workspace of a directory.
     Activate(PathBuf),
     /// Mark the workspace of a directory unread, or read.
