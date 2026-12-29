@@ -41,6 +41,8 @@ enum Content {
     Diff(Entity<DiffState>),
     /// Not text, too large, or a link.
     Unshown,
+    /// A diff too large to be drawn.
+    Large(orcxide_core::LargeDiff),
     Failed(SharedString),
 }
 
@@ -390,6 +392,9 @@ impl Workbench {
         }
         view.content = match answer {
             Ok(Answer::Text(_)) => Content::Unshown,
+            Ok(Answer::Patch(patch)) if let Some(size) = orcxide_core::large_diff(&patch) => {
+                Content::Large(size)
+            }
             Ok(Answer::Patch(patch)) => {
                 // A long patch is cut where it is, inside a part.
                 let options = DiffParseOptions::new().truncated_hunks(true);
@@ -464,6 +469,7 @@ impl Workbench {
             }
             Content::Diff(diff) => format!("diff of {}", diff.read(cx).files().len()),
             Content::Unshown => "unshown".to_owned(),
+            Content::Large(size) => format!("large diff of {} lines", size.modified),
             Content::Failed(why) => format!("failed: {why}"),
         };
         Some((names, content))
@@ -585,6 +591,11 @@ impl Workbench {
             Content::Nothing => div().into_any_element(),
             Content::Loading => said(tr("Loading…").into()),
             Content::Unshown => said(tr("This file cannot be shown").into()),
+            Content::Large(size) => crate::workbench::diff::large::fallback(
+                view.chosen.as_deref().unwrap_or_default(),
+                *size,
+                cx,
+            ),
             Content::Failed(why) => div()
                 .text_color(cx.theme().danger)
                 .child(why.clone())

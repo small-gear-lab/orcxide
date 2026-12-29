@@ -6547,5 +6547,13 @@
   "No MCP servers.": "MCP 서버가 없습니다.",
   "MCP servers": "MCP 서버",
   "Context: {} of {} tokens": "컨텍스트: {} / {} 토큰",
-  "Disable line wrap": "줄 바꿈 끄기"
+  "Disable line wrap": "줄 바꿈 끄기",
+  "This diff is too large to display safely.": "이 diff는 너무 커서 안전하게 표시할 수 없습니다.",
+  "Original lines": "원본 줄 수",
+  "Modified lines": "수정된 줄 수",
+  "Characters": "문자 수",
+  "Reason": "이유",
+  "line count exceeds the safe display limit": "줄 수가 안전한 표시 제한을 초과했습니다",
+  "character count exceeds the safe display limit": "문자 수가 안전한 표시 제한을 초과했습니다",
+  "Limits: {} lines per side · {} combined characters": "제한: 한쪽당 {}줄 · 양쪽 합계 {}자"
 }

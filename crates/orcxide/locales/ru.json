@@ -6837,5 +6837,13 @@
   "No MCP servers.": "Нет серверов MCP.",
   "MCP servers": "Серверы MCP",
   "Context: {} of {} tokens": "Контекст: {} из {} токенов",
-  "Disable line wrap": "Выключить перенос строк"
+  "Disable line wrap": "Выключить перенос строк",
+  "This diff is too large to display safely.": "Эти различия слишком велики для безопасного отображения.",
+  "Original lines": "Исходные строки",
+  "Modified lines": "Изменённые строки",
+  "Characters": "Символы",
+  "Reason": "Причина",
+  "line count exceeds the safe display limit": "число строк превышает безопасный лимит отображения",
+  "character count exceeds the safe display limit": "число символов превышает безопасный лимит отображения",
+  "Limits: {} lines per side · {} combined characters": "Ограничения: строк с каждой стороны — {} · символов суммарно — {}"
 }

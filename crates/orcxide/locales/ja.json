@@ -6546,5 +6546,13 @@
   "No MCP servers.": "MCP サーバーはありません。",
   "MCP servers": "MCP サーバー",
   "Context: {} of {} tokens": "コンテキスト: {} / {} トークン",
-  "Disable line wrap": "行の折り返しを無効にする"
+  "Disable line wrap": "行の折り返しを無効にする",
+  "This diff is too large to display safely.": "この差分は大きすぎるため安全に表示できません。",
+  "Original lines": "元の行数",
+  "Modified lines": "変更後の行数",
+  "Characters": "文字数",
+  "Reason": "理由",
+  "line count exceeds the safe display limit": "行数が安全な表示制限を超えています",
+  "character count exceeds the safe display limit": "文字数が安全な表示制限を超えています",
+  "Limits: {} lines per side · {} combined characters": "上限：片側 {} 行 · 合計 {} 文字"
 }

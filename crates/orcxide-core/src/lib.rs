@@ -55,6 +55,7 @@ mod hooks;
 mod huge;
 mod kept;
 mod kept_branch;
+mod large_diff;
 mod limits;
 mod lineage;
 mod localhost_labels;
@@ -222,6 +223,7 @@ pub use huge::{CHANGES_LIMIT, cap, huge_folders, ignore_folder};
 pub use kept_branch::{
     Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
 };
+pub use large_diff::{LargeDiff, MAX_DIFF_CHARACTERS, MAX_DIFF_LINES, large_diff, patch_header};
 pub use limits::{Limit, claude_limits, codex_limits};
 pub use lineage::{can_nest, descendants, resolved_parents};
 pub use localhost_labels::{Proxy as LabelProxy, label_of};

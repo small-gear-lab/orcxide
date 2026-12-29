@@ -6647,5 +6647,13 @@
   "No MCP servers.": "Keine MCP-Server.",
   "MCP servers": "MCP-Server",
   "Context: {} of {} tokens": "Kontext: {} von {} Tokens",
-  "Disable line wrap": "Zeilenumbruch deaktivieren"
+  "Disable line wrap": "Zeilenumbruch deaktivieren",
+  "This diff is too large to display safely.": "Dieser Diff ist zu groß, um sicher angezeigt zu werden.",
+  "Original lines": "Ursprüngliche Zeilen",
+  "Modified lines": "Geänderte Zeilen",
+  "Characters": "Zeichen",
+  "Reason": "Grund",
+  "line count exceeds the safe display limit": "Zeilenanzahl überschreitet die sichere Anzeigegrenze",
+  "character count exceeds the safe display limit": "Zeichenanzahl überschreitet die sichere Anzeigegrenze",
+  "Limits: {} lines per side · {} combined characters": "Grenzen: {} Zeilen pro Seite · {} Zeichen insgesamt"
 }

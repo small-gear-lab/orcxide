@@ -4,6 +4,7 @@ use crate::look::code_colored;
 use crate::workbench::file_view::FindInEditor;
 use crate::workbench::keybound::{AddReviewNote, ToggleChangesView};
 use crate::workbench::{NextChange, PreviousChange};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -14,7 +15,9 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::text_encoding::Reading;
-use orcxide_core::{ChangedFile, DiffLine, Scope, file_patches, patch_lines};
+use orcxide_core::{
+    ChangedFile, DiffLine, LargeDiff, Scope, file_patches, large_diff, patch_header, patch_lines,
+};
 
 use super::picture::{self, Among, Pictures};
 use crate::i18n::{tr, trf};
@@ -50,6 +53,7 @@ pub(super) struct Read {
     shown: Vec<Shown>,
     files: Vec<DiffFile>,
     left_out: usize,
+    large: BTreeMap<String, LargeDiff>,
 }
 
 /// Read the diffs of `wanted`; this takes a while.
@@ -67,7 +71,13 @@ pub(super) fn read(
     let options = DiffParseOptions::new().truncated_hunks(true);
     let mut files = Vec::new();
     let mut shown = Vec::new();
-    for (file, patch) in wanted.iter().zip(patches) {
+    let mut large = BTreeMap::new();
+    for (file, mut patch) in wanted.iter().zip(patches) {
+        // Of a file too large to be drawn only the name is kept.
+        if let Some(size) = large_diff(&patch) {
+            large.insert(file.path.clone(), size);
+            patch = patch_header(&patch);
+        }
         match DiffFile::parse_with(&patch, options) {
             Ok(parsed) => files.extend(parsed),
             Err(error) => {
@@ -101,6 +111,7 @@ pub(super) fn read(
         shown,
         files,
         left_out,
+        large,
     })
 }
 
@@ -117,8 +128,10 @@ impl Workbench {
         let same = self.diff.view.is_some()
             && self.diff.shown.len() == read.shown.len()
             && (self.diff.shown.iter().zip(&read.shown))
-                .all(|(old, new)| old.path == new.path && old.patch == new.patch);
+                .all(|(old, new)| old.path == new.path && old.patch == new.patch)
+            && *self.diff.large == read.large;
         self.diff.left_out = read.left_out;
+        self.diff.large = Rc::new(read.large);
         self.show_pictures(read.pictures);
         self.diff.among = Rc::new(read.among);
         // What did not change keeps its place and what is selected in it.
@@ -287,9 +300,14 @@ impl Workbench {
         let diff = self.diff.view.as_ref().map(|view| {
             let (among, workbench) = (self.diff.among.clone(), this.clone());
             let side_by_side = self.side_by_side;
+            let large = self.diff.large.clone();
             self.styled_diff(Diff::new(view))
                 .notice(move |file, _, cx| {
-                    picture::among(&among, file.path(), side_by_side, &workbench, cx)
+                    let path: &str = file.path();
+                    large.get(path).map_or_else(
+                        || picture::among(&among, path, side_by_side, &workbench, cx),
+                        |size| Some(super::large::fallback(path, *size, cx)),
+                    )
                 })
                 .size_full()
                 .soft_wrap(self.kept.view.diff_wrap)

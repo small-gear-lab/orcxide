@@ -6657,5 +6657,13 @@
   "No MCP servers.": "No hay servidores MCP.",
   "MCP servers": "Servidores MCP",
   "Context: {} of {} tokens": "Contexto: {} de {} tokens",
-  "Disable line wrap": "Desactivar ajuste de línea"
+  "Disable line wrap": "Desactivar ajuste de línea",
+  "This diff is too large to display safely.": "Este diff es demasiado grande para mostrarse de forma segura.",
+  "Original lines": "Líneas originales",
+  "Modified lines": "Líneas modificadas",
+  "Characters": "Caracteres",
+  "Reason": "Motivo",
+  "line count exceeds the safe display limit": "el conteo de líneas supera el límite seguro de visualización",
+  "character count exceeds the safe display limit": "el conteo de caracteres supera el límite seguro de visualización",
+  "Limits: {} lines per side · {} combined characters": "Límites: {} líneas por lado · {} caracteres en total"
 }

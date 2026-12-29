@@ -7,6 +7,7 @@ mod discard;
 mod editing;
 mod history;
 mod huge;
+pub(super) mod large;
 mod line_total;
 mod listing;
 mod notes;
@@ -67,6 +68,8 @@ pub(super) struct Review {
     pub(super) shown: Vec<view::Shown>,
     /// How many files are too many to be shown with the others.
     left_out: usize,
+    /// The files whose diff is too large to be drawn, by their path.
+    large: std::rc::Rc<std::collections::BTreeMap<String, orcxide_core::LargeDiff>>,
     pub(super) view: Option<Entity<DiffState>>,
     /// Shown in place of the diff, for a picture.
     pictures: Option<picture::Pictures>,

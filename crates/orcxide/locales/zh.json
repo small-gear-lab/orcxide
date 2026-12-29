@@ -6547,5 +6547,13 @@
   "No MCP servers.": "没有 MCP 服务器。",
   "MCP servers": "MCP 服务器",
   "Context: {} of {} tokens": "上下文：{} / {} 个令牌",
-  "Disable line wrap": "关闭自动换行"
+  "Disable line wrap": "关闭自动换行",
+  "This diff is too large to display safely.": "此差异过大，无法安全显示",
+  "Original lines": "原始行数",
+  "Modified lines": "修改后行数",
+  "Characters": "字符数",
+  "Reason": "原因",
+  "line count exceeds the safe display limit": "行数超过安全显示限制",
+  "character count exceeds the safe display limit": "字符数超过安全显示限制",
+  "Limits: {} lines per side · {} combined characters": "限制：每侧 {} 行 · 共 {} 个字符"
 }

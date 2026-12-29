@@ -1,5 +1,6 @@
 //! What was changed in a workspace.
 
+use crate::large_diff::{MAX_DIFF_LINES, large_diff};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -10,10 +11,12 @@ use crate::text_encoding::{self, Reading};
 
 /// The tree without files, to compare with where there is no commit yet.
 pub const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
-/// How many lines of the diff of one file are given.
+/// How many lines a patch may have and still have all of its file around the changes.
 const LINES: usize = 5000;
 /// How many lines of patches are read for all files at once.
 const ALL_LINES: usize = 40_000;
+/// More lines around the changes than a file may have to be drawn.
+const ALL_CONTEXT: &str = "--unified=200000";
 
 /// What the files are compared with.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -482,16 +485,17 @@ pub fn file_patches_with(
             } else {
                 &["--ignore-space-change"]
             };
-            let mut whole = around("--unified=100000", space)?;
+            let mut whole = around(ALL_CONTEXT, space)?;
             // A file whose only changes are of white space is shown with them, not as unchanged.
             if !space.is_empty() && !whole.contains("\n@@ ") {
                 space = &[];
-                whole = around("--unified=100000", space)?;
+                whole = around(ALL_CONTEXT, space)?;
             }
-            if whole.lines().count() <= LINES {
+            // One beyond the limits is given whole, to say how large it is.
+            if whole.lines().count() <= LINES || large_diff(&whole).is_some() {
                 whole
             } else {
-                cut(&around("--unified=3", space)?)
+                around("--unified=3", space)?
             }
         };
         // git calls UTF-16 binary, so the patch of such a file is made here.
@@ -505,7 +509,10 @@ pub fn file_patches_with(
             Some(made) => made?.map_or(patch, |made| cut(&made)),
             None => patch,
         };
-        lines += patch.lines().count();
+        // None of the lines of one beyond the limits are drawn.
+        if large_diff(&patch).is_none() {
+            lines += patch.lines().count();
+        }
         patches.push(patch);
     }
     Ok(patches)
@@ -802,7 +809,7 @@ fn new_patch(git: &dyn Git, top: &Path, path: &str, reading: Reading) -> Result<
         let _ = writeln!(out, "Binary files /dev/null and {new} differ");
         return Ok(out);
     };
-    let count = text.split_inclusive('\n').take(LINES).count();
+    let count = text.split_inclusive('\n').count();
     if count == 0 {
         return Ok(out);
     }
@@ -812,7 +819,7 @@ fn new_patch(git: &dyn Git, top: &Path, path: &str, reading: Reading) -> Result<
         out,
         "--- /dev/null\n+++ {new}{end}\n@@ -0,0 +1,{count} @@\n"
     );
-    for line in text.split_inclusive('\n').take(LINES) {
+    for line in text.split_inclusive('\n') {
         out.push('+');
         out.push_str(line);
     }
@@ -840,8 +847,8 @@ fn parse(diff: &str) -> Vec<DiffLine> {
     let (mut old, mut new) = (0, 0);
     let mut inside = false;
     for line in diff.lines() {
-        // A patch of a whole file has one part more than it has lines of the file.
-        if lines.len() > LINES {
+        // A patch cannot have more than both sides of the largest diff that is drawn.
+        if lines.len() > MAX_DIFF_LINES * 2 {
             break;
         }
         if line.starts_with("@@ ") {

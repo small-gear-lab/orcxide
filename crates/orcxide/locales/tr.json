@@ -6574,5 +6574,13 @@
   "No MCP servers.": "MCP sunucusu yok.",
   "MCP servers": "MCP sunucuları",
   "Context: {} of {} tokens": "Bağlam: {} / {} token",
-  "Disable line wrap": "Satır kaydırmayı kapat"
+  "Disable line wrap": "Satır kaydırmayı kapat",
+  "This diff is too large to display safely.": "Bu diff güvenli şekilde görüntülenemeyecek kadar büyük.",
+  "Original lines": "Orijinal satırlar",
+  "Modified lines": "Değiştirilen satırlar",
+  "Characters": "Karakterler",
+  "Reason": "Neden",
+  "line count exceeds the safe display limit": "satır sayısı güvenli görüntüleme sınırını aşıyor",
+  "character count exceeds the safe display limit": "karakter sayısı güvenli görüntüleme sınırını aşıyor",
+  "Limits: {} lines per side · {} combined characters": "Sınırlar: taraf başına {} satır · toplam {} karakter"
 }
