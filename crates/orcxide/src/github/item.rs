@@ -216,7 +216,7 @@ pub(super) fn viewed(view: &Value) -> Detail {
         kind: EntryKind::Comment,
         body: text(&said["body"]),
         subject: line(&said["id"]),
-        hidden: None,
+        hidden: (said["isMinimized"] == true).then(|| reason(said)),
     });
     let reviews = list(&view["reviews"]).map(|said| Entry {
         author: line(&said["author"]["login"]),
@@ -557,6 +557,20 @@ mod tests {
         ] {
             assert_eq!(Target::of(other), None, "{other}");
         }
+    }
+
+    #[test]
+    fn a_comment_that_gh_lists_as_hidden_is_known_to_be() {
+        let view = serde_json::json!({ "comments": [
+            { "id": "a", "body": "x", "isMinimized": true, "minimizedReason": "spam" },
+            { "id": "b", "body": "y", "isMinimized": false, "minimizedReason": "" },
+        ] });
+        let hidden: Vec<_> = viewed(&view)
+            .entries
+            .into_iter()
+            .map(|e| e.hidden)
+            .collect();
+        assert_eq!(hidden, [Some("spam".to_owned()), None]);
     }
 
     #[test]
