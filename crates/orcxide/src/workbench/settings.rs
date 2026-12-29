@@ -3232,6 +3232,8 @@ impl Workbench {
             .id(key)
             .debug_selector(move || format!("setting-{key}"))
             .flex()
+            // In a narrow window the control goes under the words instead of squeezing them.
+            .flex_wrap()
             .items_center()
             .gap_4()
             .px_4()
@@ -3239,7 +3241,7 @@ impl Workbench {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(240.))
                     .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
                     .child(div().text_color(muted).child(tr(said)))
                     .children(fixed.then(|| {

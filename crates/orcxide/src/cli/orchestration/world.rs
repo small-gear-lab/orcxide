@@ -347,7 +347,18 @@ fn due(
         .iter()
         .filter(|(_, seen)| seen.daemon == daemon)
         .map(|(handle, _)| handle);
-    let handles: BTreeSet<String> = coordinators.chain(workers).chain(seen).cloned().collect();
+    // Also an agent that never ran an orchestration command, which only what it is addressed tells of.
+    let addressed = state
+        .messages
+        .iter()
+        .filter(|m| !m.woken && m.read == 0 && m.to_handle.starts_with("term_"))
+        .map(|m| &m.to_handle);
+    let handles: BTreeSet<String> = coordinators
+        .chain(workers)
+        .chain(seen)
+        .chain(addressed)
+        .cloned()
+        .collect();
     let mut found = Vec::new();
     for handle in handles {
         let Some(id) = handle

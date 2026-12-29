@@ -96,6 +96,10 @@ fn a_code_block_of_the_preview_can_be_copied(cx: &mut TestAppContext) {
     std::fs::write(&file, "```sh\nmake\n```\n").expect("write");
     let (view, cx) = workbench(cx);
     show(&view, &file, cx);
+    // The button is there once the pointer is on the preview.
+    let at = cx.debug_bounds("copy-code").expect("a button").center();
+    cx.simulate_mouse_move(at, None, gpui_kit::Modifiers::default());
+    cx.run_until_parked();
     click_selector("copy-code", cx);
     cx.run_until_parked();
     assert_eq!(

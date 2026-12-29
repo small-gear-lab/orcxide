@@ -1475,11 +1475,16 @@ impl Workbench {
             .image_source(move |uri| preview::picture(&directory, uri))
             .code_block_actions(move |block, _, _| {
                 let start = block.span.map_or(0, |span| span.start);
-                div().debug_selector(|| "copy-code".to_owned()).child(
-                    Clipboard::new(ElementId::Name(format!("file-code-{id}-{start}").into()))
-                        .value(block.code())
-                        .tooltip(tr("Copy code")),
-                )
+                // Shown while the pointer is on the preview.
+                div()
+                    .debug_selector(|| "copy-code".to_owned())
+                    .invisible()
+                    .group_hover("markdown-preview", Styled::visible)
+                    .child(
+                        Clipboard::new(ElementId::Name(format!("file-code-{id}-{start}").into()))
+                            .value(block.code())
+                            .tooltip(tr("Copy code")),
+                    )
             })
             .markdown_extensions(Self::extensions(file, reading, this.clone()))
             .on_link_click({
@@ -1497,6 +1502,7 @@ impl Workbench {
         let preview = div()
             .id(("markdown-preview", id))
             .debug_selector(|| "markdown-preview".to_owned())
+            .group("markdown-preview")
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if event.click_count() == 1 && !event.modifiers().modified() {
                     this.show_picture_at(id, event.position(), window, cx);

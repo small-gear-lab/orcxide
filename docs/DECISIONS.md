@@ -5273,6 +5273,11 @@ covers the directories of `orca.yaml`. A removal does not name these links as lo
 **Not as Orca:** nothing is copied in their place where the file system could (Orca does so on macOS only), and the
 worktrees of hosts over SSH and of task folders take only what `orca.yaml` and `.worktreeinclude` say.
 
+## The copy button of a code block in a preview
+
+It is shown while the pointer is on the preview. Orca shows that of the block under the pointer only; the text view
+that draws the preview gives no way to know which one that is.
+
 ## The card that offers a setup script (ported from Orca)
 
 At the foot of the sidebar, once the project of the shown workspace has a second worktree and neither its settings nor

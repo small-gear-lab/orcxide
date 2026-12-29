@@ -181,6 +181,7 @@ impl Workbench {
             let send = format!("mail-send-{at}");
             let delete = format!("mail-delete-{at}");
             let (id, lead) = (mail.id.clone(), card.lead.clone());
+            let steered = mail.id.clone();
             let edited = chat.workers.editing.as_ref();
             if let Some((_, input)) = edited.filter(|(edited, _)| *edited == mail.id) {
                 return Self::mail_editor(at, &card.lead, &mail.id, input, cx).into_any_element();
@@ -205,7 +206,9 @@ impl Workbench {
                     button(SharedString::from(send.clone()), tr("Steer"), false, cx)
                         .text_xs()
                         .debug_selector(move || send)
-                        .on_click(cx.listener(|this, _, _, cx| this.send_waiting_mail(cx))),
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.send_waiting_mail(&steered, cx);
+                        })),
                 )
                 .child(
                     button(
@@ -357,7 +360,8 @@ impl Workbench {
     }
 
     /// Tell the agent of the waiting mail now, in the turn it works in.
-    fn send_waiting_mail(&mut self, cx: &mut Context<Self>) {
+    /// Tell the agent of one waiting message now; the others wait on.
+    fn send_waiting_mail(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(chat) = &self.chat else {
             return;
         };
@@ -367,13 +371,7 @@ impl Workbench {
         let Some(session) = pane.session else {
             return;
         };
-        let ids: Vec<String> = chat
-            .workers
-            .mail
-            .iter()
-            .filter(|m| m.waiting)
-            .map(|m| m.id.clone())
-            .collect();
+        let ids = [id.to_owned()];
         let reader = self.reader(Some(chat.kind()));
         let notice = crate::cli::mail_notice(ids.len(), session);
         if !pane.view.read(cx).say(&reader, &notice) {

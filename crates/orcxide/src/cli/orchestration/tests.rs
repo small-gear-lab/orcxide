@@ -1075,3 +1075,17 @@ fn mail_for_an_agent_that_does_not_read_is_told_of_later() {
     let typed = o.stand.typed.lock().expect("typed").clone();
     assert!(typed[&1][0].contains("1 new orchestration message(s)"));
 }
+
+#[test]
+fn an_idle_agent_that_never_ran_a_command_is_told_of_its_mail() {
+    let o = Orchestration::new("addressed");
+    o.ok(1, "send", &["--to", "term_5", "--subject", "hello"]);
+    let told = || o.stand.typed.lock().expect("typed").contains_key(&5);
+    o.world(1).wake().expect("woken");
+    assert!(!told(), "it is not known to be idle");
+    let mut states = o.stand.states.lock().expect("states");
+    states.insert(5, "done".to_owned());
+    drop(states);
+    o.world(1).wake().expect("woken");
+    assert!(told());
+}
