@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
-use crate::browser::downloads::{Download, State, Watcher, bytes, directory};
+use crate::browser::downloads::{Download, State, Watcher, bytes, of_user};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -29,15 +29,9 @@ pub(super) struct Listening {
 
 impl Default for Listening {
     fn default() -> Self {
-        let home = std::env::home_dir().filter(|_| !cfg!(test));
-        let into = home.map(|home| {
-            let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
-            let config = config.filter(|path| path.is_absolute());
-            directory(&home, &config.unwrap_or_else(|| home.join(".config")))
-        });
         Self {
             watchers: Arc::default(),
-            into,
+            into: of_user(),
             events: async_channel::unbounded(),
         }
     }

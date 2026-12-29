@@ -161,6 +161,7 @@ pub fn waiting(run: &Run) -> Option<Card> {
         .then_some(Card::Services)
 }
 
+const KEY_REFUSED: &str = "The key download didn't reach orcxide:";
 const STARTED: &str = "Google setup started by your owner";
 const STARTED_NEW_APP: &str = "Setup of a new Google app started by your owner";
 
@@ -168,6 +169,11 @@ const STARTED_NEW_APP: &str = "Setup of a new Google app started by your owner";
 pub fn started_words(from: &str, new_app: bool) -> String {
     let what = if new_app { STARTED_NEW_APP } else { STARTED };
     format!("{what} (from {from}). Run `orcxide bot google-setup show` and carry on from there.")
+}
+
+/// What the bot is told when a download from its setup's tab isn't a key orcxide can use.
+pub fn key_refused_words(reason: &str) -> String {
+    format!("{KEY_REFUSED} {reason}")
 }
 
 /// What the bot is told when its owner answers a card.
@@ -184,6 +190,7 @@ pub fn told_by_a_card(text: &str) -> bool {
     text.starts_with("Card google-setup/")
         || text.starts_with(STARTED)
         || text.starts_with(STARTED_NEW_APP)
+        || text.starts_with(KEY_REFUSED)
 }
 
 /// The chat that the cards go to: the Home Chat, else the one the change came from.

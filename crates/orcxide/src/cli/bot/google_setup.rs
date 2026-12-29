@@ -8,9 +8,10 @@
 
 //! The bot moves its Google setup run from its chat; its owner's cards draw from it.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use orcxide_core::{Bot, CardKind};
 use serde_json::json;
@@ -20,6 +21,7 @@ use super::keep_card;
 use crate::google::scopes::Choice;
 use crate::google::setup::blocker::{self, Blocker};
 use crate::google::setup::cards;
+use crate::google::setup::key;
 use crate::google::setup::runs::{Change, Refused};
 use crate::google::setup::{Asked, By, Kind, Mode, NOTE_MAX, Run, Status, Step};
 use crate::google::{Host, now};
@@ -330,6 +332,8 @@ pub struct Setup<'a> {
     pub host: &'a Host,
     /// Whether the browser tab of this id is one of the bot whose home is given.
     pub own_tab: &'a dyn Fn(&Path, &str) -> Result<bool, String>,
+    /// Where a downloaded key may be.
+    pub downloads: Option<PathBuf>,
 }
 
 /// `run` with the computer's Google and browser.
@@ -343,6 +347,7 @@ pub fn of_user(
     let setup = Setup {
         host: &host,
         own_tab: &crate::cli::orca::own_tab,
+        downloads: crate::browser::downloads::of_user(),
     };
     run(from, &setup, words, as_json, out)
 }
@@ -434,6 +439,11 @@ impl Told<'_> {
                 let Some(run) = run else {
                     return Ok(());
                 };
+                // The key may have just landed, before the window has looked.
+                if let Some(dir) = &self.setup.downloads {
+                    let runs = std::slice::from_ref(&run);
+                    key::take(host, dir, runs, &mut BTreeSet::new());
+                }
                 if blocker::key_blocker(&run, &host.setup_view()?).is_some() {
                     // The bot is past Download JSON: the key went missing, so the owner's card offers the recovery.
                     // Once, so that asking again makes no new card.
@@ -580,6 +590,7 @@ mod tests {
         let setup = Setup {
             host: &host,
             own_tab: &own,
+            downloads: None,
         };
         let ask = |chat: Option<&Path>, words: &[&str]| {
             let mut out = Vec::new();
@@ -673,6 +684,7 @@ mod tests {
         let setup = Setup {
             host: &host,
             own_tab: &|_, _| Ok(true),
+            downloads: None,
         };
         let mut out = Vec::new();
         run(&from, &setup, &["start"], false, &mut out).expect("routed");

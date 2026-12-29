@@ -6310,5 +6310,7 @@
   "Not allowed": "未允許",
   "Blocked by your admin": "已遭管理員封鎖",
   "Couldn’t be checked": "無法檢查",
-  "This Google setup card changed. Use the latest card in Home.": "這張 Google 設定卡片已變更。請使用 Home 中的最新卡片。"
+  "This Google setup card changed. Use the latest card in Home.": "這張 Google 設定卡片已變更。請使用 Home 中的最新卡片。",
+  "This file is too large to be your team's Google app file.": "此檔案過大，無法作為你團隊的 Google 應用程式檔案。",
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide 無法監看你的下載資料夾。請改為手動新增檔案。"
 }

@@ -16138,6 +16138,37 @@ fn themes_are_imported_chosen_and_deleted_only_once_agreed(cx: &mut TestAppConte
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Download the key of the app, and wait until `taken`.
+fn lands_in_downloads(
+    view: &gpui_kit::Entity<Workbench>,
+    cx: &mut gpui_kit::VisualTestContext,
+    root: &std::path::Path,
+    taken: impl Fn() -> bool,
+) {
+    let downloads = root.join("Downloads");
+    std::fs::create_dir_all(&downloads).expect("directory");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.bots.setups.downloads = Some(downloads.clone());
+        });
+    });
+    let key = r#"{"installed":{"client_id":"c.apps.googleusercontent.com","client_secret":"s"}}"#;
+    std::fs::write(downloads.join("client_secret_c.json"), key).expect("written");
+    for _ in 0..400 {
+        if taken() {
+            break;
+        }
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.bots.setups.stale();
+                this.follow_results(window, cx);
+            });
+        });
+        cx.run_until_parked();
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+}
+
 #[gpui_kit::test]
 fn a_setup_of_google_goes_from_card_to_card_as_its_owner_answers(cx: &mut TestAppContext) {
     use crate::google::setup::runs::Change;
@@ -16226,15 +16257,9 @@ fn a_setup_of_google_goes_from_card_to_card_as_its_owner_answers(cx: &mut TestAp
     assert_eq!(cards().last().map(String::as_str), Some("progress"));
     drawn("card-setup-5", cx);
 
-    // The key arrives by hand: the sign-in is next.
-    let file = root.join("key.json");
-    let key = r#"{"installed":{"client_id":"c.apps.googleusercontent.com","client_secret":"s"}}"#;
-    std::fs::write(&file, key).expect("written");
-    let id = run().id;
-    cx.update(|_, cx| {
-        view.update(cx, |this, cx| {
-            this.take_setup_file("scout", &id, false, file, cx);
-        });
+    // The key lands in Downloads: the watch takes it, and the sign-in is next.
+    lands_in_downloads(&view, cx, &root, || {
+        run().status(Step::Client) == Status::Done
     });
     assert_eq!(run().status(Step::Client), Status::Done);
     assert_eq!(cards().last().map(String::as_str), Some("connect"));

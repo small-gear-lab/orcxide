@@ -6337,5 +6337,7 @@
   "Not allowed": "İzin verilmedi",
   "Blocked by your admin": "Yöneticiniz engelledi",
   "Couldn’t be checked": "Denetlenemedi",
-  "This Google setup card changed. Use the latest card in Home.": "Bu Google kurulum kartı değişti. Home’daki en son kartı kullanın."
+  "This Google setup card changed. Use the latest card in Home.": "Bu Google kurulum kartı değişti. Home’daki en son kartı kullanın.",
+  "This file is too large to be your team's Google app file.": "Bu dosya, ekibinizin Google uygulama dosyası olmak için fazla büyük.",
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide, İndirilenler klasörünüzü izleyemiyor. Bunun yerine dosyayı ekleyin."
 }

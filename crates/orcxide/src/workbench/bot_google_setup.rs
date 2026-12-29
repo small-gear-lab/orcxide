@@ -14,7 +14,7 @@
 //! The setup of Google as its owner sees it: each card draws from the run, so it locks and updates itself. A click
 //! records the answer and tells the bot; "Card google-setup/…" is what the bot reads, which the chat view leaves out.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -37,6 +37,7 @@ use crate::google::readiness::{Readiness, State};
 use crate::google::scopes::Choice;
 use crate::google::setup::blocker::{self, Action, Blocker, Why};
 use crate::google::setup::cards::{self, Card as Shown, Standing, StepView};
+use crate::google::setup::key;
 use crate::google::setup::runs::Change;
 use crate::google::setup::{Asked, By, Kind, Mode, Run, RunState, Status, Step, console};
 use crate::google::store::{Access, Account};
@@ -81,12 +82,22 @@ pub(super) struct Setups {
     reading: bool,
     /// A setup waits for the bot that is being made; whether it is of a new app.
     pub(super) for_new_bot: Option<bool>,
+    /// Where downloaded keys are looked for, when it is not the user's Downloads directory.
+    pub(super) downloads: Option<PathBuf>,
+    /// The downloads already looked at.
+    seen: BTreeSet<String>,
 }
 
 impl Setups {
     /// A card was written: what it draws from is read at once.
     pub(super) const fn stale(&mut self) {
         self.read_at = None;
+    }
+
+    fn downloads(&self) -> Option<PathBuf> {
+        self.downloads
+            .clone()
+            .or_else(crate::browser::downloads::of_user)
     }
 }
 
@@ -1327,19 +1338,58 @@ impl Workbench {
         };
         self.bots.setups.reading = true;
         self.bots.setups.read_at = Some(Instant::now());
-        let reading = cx.background_spawn(async move { read(&host, &bots) });
+        let downloads = self.bots.setups.downloads();
+        let mut seen = std::mem::take(&mut self.bots.setups.seen);
+        let reading = cx.background_spawn(async move {
+            let found = read(&host, &bots);
+            let runs: Vec<Run> = found.values().map(|read| read.run.clone()).collect();
+            let keys = downloads.map(|dir| key::take(&host, &dir, &runs, &mut seen));
+            (found, keys.unwrap_or_default(), seen)
+        });
         cx.spawn(async move |this, cx| {
-            let found = reading.await;
+            let (found, keys, seen) = reading.await;
             // Fails only when the window is gone.
             let _ = this.update(cx, |this, cx| {
                 this.bots.setups.reading = false;
                 this.bots.setups.read = found;
+                this.bots.setups.seen = seen;
+                for event in keys {
+                    this.take_key_event(event, cx);
+                }
                 // A card that was written meanwhile, as for a run that finished by itself.
                 this.read_cards();
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// What came of a key that was downloaded.
+    fn take_key_event(&mut self, event: key::Event, cx: &mut Context<Self>) {
+        let key::Event { bot, run, outcome } = event;
+        match outcome {
+            key::Outcome::Arrived => {
+                self.settings.google.changed();
+                let values = vec!["done".to_owned(), "client".to_owned()];
+                self.answer_setup(&bot, &run, Asked::Step, values, cx);
+            }
+            key::Outcome::Refused(reason) => {
+                let Ok((host, bot, _)) = self.setup_of(&bot, &run) else {
+                    return;
+                };
+                let change = Change::KeyMissed {
+                    reason: Some(reason.clone()),
+                };
+                if self.apply_setup(&host, &bot, &change, cx).is_some() {
+                    let words = cards::key_refused_words(&reason);
+                    self.tell_setup(&bot, &words, None, cx);
+                }
+            }
+            key::Outcome::Shown(why) => {
+                self.bots.setups.ui.entry(run).or_default().failed = Some(why);
+                cx.notify();
+            }
+        }
     }
 
     /// The bot of `folder` with the run `id`, as long as that is still its run.
@@ -1415,10 +1465,23 @@ impl Workbench {
                 return;
             }
         };
-        // Done on the key step without the key: the card offers the recovery instead.
         let client_done = asked == Asked::Step
             && values.first().is_some_and(|v| v == "done")
             && values.get(1).is_some_and(|v| v == "client");
+        // Done on the key step in the person's own browser saves a key that is already downloaded first.
+        if client_done
+            && run.awaits_key()
+            && run.mode == Mode::GuideBrowser
+            && let Some(text) = self
+                .bots
+                .setups
+                .downloads()
+                .and_then(|dir| key::newer(&host, &dir, &run))
+            && let Err(why) = host.import_client(&text)
+        {
+            self.sidebar.report(why);
+        }
+        // Done on the key step without the key: the card offers the recovery instead.
         if client_done
             && run.running()
             && host

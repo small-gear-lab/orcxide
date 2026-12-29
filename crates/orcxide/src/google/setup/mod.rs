@@ -9,6 +9,7 @@
 pub mod blocker;
 pub mod cards;
 pub mod console;
+pub mod key;
 pub mod runs;
 
 #[cfg(test)]

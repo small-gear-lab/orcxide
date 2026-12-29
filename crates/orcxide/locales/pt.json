@@ -6416,5 +6416,7 @@
   "Not allowed": "Não permitido",
   "Blocked by your admin": "Bloqueado pelo administrador",
   "Couldn’t be checked": "Não foi possível verificar",
-  "This Google setup card changed. Use the latest card in Home.": "Este cartão de configuração do Google mudou. Use o cartão mais recente em Home."
+  "This Google setup card changed. Use the latest card in Home.": "Este cartão de configuração do Google mudou. Use o cartão mais recente em Home.",
+  "This file is too large to be your team's Google app file.": "Este arquivo é grande demais para ser o arquivo do app do Google da sua equipe.",
+  "orcxide can't watch your Downloads folder. Add the file instead.": "O orcxide não consegue monitorar sua pasta Downloads. Adicione o arquivo manualmente."
 }

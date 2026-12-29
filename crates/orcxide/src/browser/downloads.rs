@@ -63,6 +63,17 @@ pub fn directory(home: &Path, config: &Path) -> PathBuf {
     named.unwrap_or_else(|| home.join("Downloads"))
 }
 
+/// The Downloads directory of the person who runs orcxide; none without a home, and in tests.
+pub fn of_user() -> Option<PathBuf> {
+    let home = std::env::home_dir().filter(|_| !cfg!(test))?;
+    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    let config = config.filter(|path| path.is_absolute());
+    Some(directory(
+        &home,
+        &config.unwrap_or_else(|| home.join(".config")),
+    ))
+}
+
 /// A number of bytes, in the largest unit that keeps it short.
 pub fn bytes(count: u64) -> String {
     if count < 1024 {

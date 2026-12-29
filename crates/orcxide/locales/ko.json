@@ -6310,5 +6310,7 @@
   "Not allowed": "허용되지 않음",
   "Blocked by your admin": "관리자가 차단함",
   "Couldn’t be checked": "확인할 수 없음",
-  "This Google setup card changed. Use the latest card in Home.": "이 Google 설정 카드가 바뀌었습니다. Home의 최신 카드를 사용하세요."
+  "This Google setup card changed. Use the latest card in Home.": "이 Google 설정 카드가 바뀌었습니다. Home의 최신 카드를 사용하세요.",
+  "This file is too large to be your team's Google app file.": "이 파일은 팀의 Google 앱 파일로 사용하기에 너무 큽니다.",
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide가 다운로드 폴더를 감시할 수 없습니다. 파일을 직접 추가하세요."
 }

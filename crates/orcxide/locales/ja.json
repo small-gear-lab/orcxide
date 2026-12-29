@@ -6309,5 +6309,7 @@
   "Not allowed": "許可されていません",
   "Blocked by your admin": "管理者がブロックしています",
   "Couldn’t be checked": "確認できませんでした",
-  "This Google setup card changed. Use the latest card in Home.": "この Google セットアップのカードは変わりました。Home にある最新のカードを使ってください。"
+  "This Google setup card changed. Use the latest card in Home.": "この Google セットアップのカードは変わりました。Home にある最新のカードを使ってください。",
+  "This file is too large to be your team's Google app file.": "このファイルはチームの Google アプリファイルとしては大きすぎます。",
+  "orcxide can't watch your Downloads folder. Add the file instead.": "orcxide はダウンロードフォルダーを監視できません。代わりにファイルを追加してください。"
 }
