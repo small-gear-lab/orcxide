@@ -139,6 +139,13 @@ impl Workbench {
                     && (chat.kind() == "codex" || crate::acp::marker(&chat.status_file).exists())))
     }
 
+    /// Whether the agent takes no words now, because a permission prompt or a question stands. A question of Codex
+    /// or of a form is asked without a permission prompt.
+    pub(super) fn holds_input(chat: &Chat) -> bool {
+        Self::asks_permission(chat)
+            || chat.asked.is_some() && Status::read(&chat.status_file) == Some(Status::Waiting)
+    }
+
     /// Answer the permission prompt with the keys it takes, unless it asks for something else by now.
     pub(in crate::workbench) fn answer_permission(
         &mut self,

@@ -5918,6 +5918,18 @@ fn a_question_of_the_agent_is_answered_in_the_chat(cx: &mut TestAppContext) {
         chat.asked.as_ref().map(|a| a.questions[0].text.clone())
     });
     assert_eq!(asked.as_deref(), Some("Which?"));
+    // Words that are sent meanwhile wait, also for an agent that asks without a permission prompt, as Codex does.
+    view.update(cx, |workbench, cx| {
+        let chat = workbench.chat.as_mut().expect("chat");
+        let (pane, claude) = (
+            chat.pane,
+            std::mem::replace(&mut chat.agent, "codex".to_owned()),
+        );
+        assert!(workbench.queue_message("later", false, cx));
+        let queue = workbench.sidebar.queued.remove(&pane);
+        assert_eq!(queue.expect("queued").messages, ["later"]);
+        workbench.chat.as_mut().expect("chat").agent = claude;
+    });
     press("answer-0-1", cx);
     press("answer-0-0", cx);
     press("submit-answer", cx);

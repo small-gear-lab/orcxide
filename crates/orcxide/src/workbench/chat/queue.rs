@@ -104,7 +104,7 @@ impl Workbench {
             self.prefs.chat.queue_follow_ups
         };
         let held = queues != reverse;
-        if !(Self::asks_permission(chat) || held && Self::works(chat)) {
+        if !(Self::holds_input(chat) || held && Self::works(chat)) {
             return false;
         }
         let queue = self.sidebar.queued.entry(chat.pane).or_default();
@@ -217,7 +217,7 @@ impl Workbench {
         };
         let (pane, kind) = (chat.pane, chat.kind().to_owned());
         // Enter would answer the prompt.
-        if Self::asks_permission(chat) {
+        if Self::holds_input(chat) {
             return;
         }
         if !self.agent_reads(pane, Some(&kind), cx) {
@@ -248,7 +248,7 @@ impl Workbench {
         let (pane, input) = (chat.pane, chat.composer.input.clone());
         let kind = chat.kind().to_owned();
         // Enter would answer the prompt.
-        if matches!(choice, Choice::Steer) && Self::asks_permission(chat) {
+        if matches!(choice, Choice::Steer) && Self::holds_input(chat) {
             return;
         }
         // One that cannot be sent stays where it is.
@@ -421,7 +421,7 @@ impl Workbench {
                     })),
             )
         });
-        let blocked = Self::asks_permission(chat)
+        let blocked = Self::holds_input(chat)
             .then(|| tr("Answer the pending request before sending the queue."));
         let send_all = (queue.messages.len() > 1).then(|| {
             Button::new("queued-send-all")
