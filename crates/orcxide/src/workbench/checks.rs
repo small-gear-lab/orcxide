@@ -7,6 +7,7 @@
 
 mod actions;
 mod ai;
+mod comments;
 mod form;
 mod merge_request;
 mod stacks;
@@ -50,6 +51,8 @@ pub(super) struct Checks {
     opened: HashMap<u64, Opened>,
     /// The resolved conversations that are opened.
     unfolded: HashSet<String>,
+    /// How the comments are listed.
+    comments: comments::Shown,
     /// The conversation that is being answered.
     replying: Option<String>,
     /// The pull request that is being written.

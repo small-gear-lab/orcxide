@@ -6785,5 +6785,15 @@
   "Error details": "Сведения об ошибке",
   "Copy Path to Line": "Скопировать путь со строкой",
   "Copy Rel. Path to Line": "Скопировать относительный путь со строкой",
-  "Copy Remote URL": "Скопировать URL в удалённом репозитории"
+  "Copy Remote URL": "Скопировать URL в удалённом репозитории",
+  "Unmark author as bot": "Снять с автора отметку бота",
+  "Mark author as bot": "Отметить автора как бота",
+  "Comment display options": "Параметры отображения комментариев",
+  "Grouped": "По группам",
+  "Timeline": "Хронология",
+  "Humans": "Люди",
+  "No bot comments.": "Комментариев ботов нет.",
+  "No human comments.": "Комментариев людей нет.",
+  "Needs review · {}": "Требует ревью · {}",
+  "Resolved · {}": "Закрыто · {}"
 }

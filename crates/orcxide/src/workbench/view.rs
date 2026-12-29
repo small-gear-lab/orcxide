@@ -47,6 +47,8 @@ pub(super) struct View {
     pub(super) table_widths: BTreeMap<String, BTreeMap<usize, u16>>,
     /// The long lines of a file run on to the right.
     pub(super) no_wrap: bool,
+    /// The logins that were marked as bots among the comments of pull requests, in small letters.
+    pub(super) bot_authors: Vec<String>,
     /// The long lines of the changes are wrapped.
     pub(super) diff_wrap: bool,
     /// The sidebar at the right was closed. It is open on the first start, as in Orca.
@@ -92,6 +94,7 @@ impl Default for View {
             cards: Cards::default(),
             table_widths: BTreeMap::new(),
             no_wrap: false,
+            bot_authors: Vec::new(),
             diff_wrap: false,
             side_closed: false,
             side_order: Vec::new(),

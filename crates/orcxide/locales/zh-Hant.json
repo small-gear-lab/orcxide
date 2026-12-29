@@ -6495,5 +6495,15 @@
   "Error details": "錯誤詳情",
   "Copy Path to Line": "複製含行號的路徑",
   "Copy Rel. Path to Line": "複製含行號的相對路徑",
-  "Copy Remote URL": "複製遠端 URL"
+  "Copy Remote URL": "複製遠端 URL",
+  "Unmark author as bot": "取消將作者標記為機器人",
+  "Mark author as bot": "將作者標記為機器人",
+  "Comment display options": "留言顯示選項",
+  "Grouped": "已分組",
+  "Timeline": "時間軸",
+  "Humans": "人類",
+  "No bot comments.": "沒有機器人留言。",
+  "No human comments.": "沒有人類留言。",
+  "Needs review · {}": "需審查 · {}",
+  "Resolved · {}": "已解決 · {}"
 }

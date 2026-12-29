@@ -25,12 +25,12 @@ const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!, $cursor
      reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { \
      id isResolved isOutdated path line originalLine startLine originalStartLine \
      comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { \
-     databaseId author { login } body isMinimized minimizedReason } } } } } } }";
+     databaseId createdAt author { __typename login } body isMinimized minimizedReason } } } } } } }";
 
 /// The further comments of one thread.
 const REPLIES: &str = "query($thread: ID!, $cursor: String) { node(id: $thread) { \
      ... on PullRequestReviewThread { comments(first: 100, after: $cursor) { \
-     pageInfo { hasNextPage endCursor } nodes { databaseId author { login } body isMinimized \
+     pageInfo { hasNextPage endCursor } nodes { databaseId createdAt author { __typename login } body isMinimized \
      minimizedReason } } } } }";
 
 /// What the repository says about merging into a branch.
@@ -77,6 +77,11 @@ pub struct Thread {
     pub comments: Vec<(String, String)>,
     /// Why those of `comments` that are hidden on GitHub were hidden, by their place in it.
     pub hidden: BTreeMap<usize, String>,
+    /// The logins among them that the forge calls bots.
+    pub bots: Vec<String>,
+    /// When the first and the last of them were written, as the forge writes it, which sorts by time.
+    pub when: String,
+    pub last: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -218,6 +223,13 @@ fn thread(value: &Value) -> Option<Thread> {
             .filter(|(_, said)| said["isMinimized"] == true)
             .map(|(at, said)| (at, item::reason(said)))
             .collect(),
+        bots: comments
+            .iter()
+            .filter(|said| said["author"]["__typename"] == "Bot")
+            .map(|said| line(&said["author"]["login"]))
+            .collect(),
+        when: line(&comments.first()?["createdAt"]),
+        last: line(&comments.last()?["createdAt"]),
         comments: comments
             .iter()
             .map(|said| {

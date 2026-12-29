@@ -345,6 +345,10 @@ impl Workbench {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(tr("Comments")),
             )
+            .children(
+                (!pull.threads.is_empty() || !pull.comments.is_empty())
+                    .then(|| self.comment_view_menu(cx)),
+            )
             .children(send)
             .child(div().flex_1())
             .children(all)

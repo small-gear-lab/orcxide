@@ -165,6 +165,13 @@ fn a_pull_request_is_made_read_and_its_conversation_resolved(cx: &mut TestAppCon
     assert!(cx.debug_bounds("annotation-0").is_some());
     assert!(cx.debug_bounds("check-log-copy").is_some());
 
+    // The conversation of a person is not among those of bots.
+    assert!(cx.debug_bounds("thread-0").is_some());
+    click("comments-bots", cx);
+    assert!(cx.debug_bounds("thread-0").is_none());
+    click("comments-humans", cx);
+    assert!(cx.debug_bounds("thread-0").is_some());
+
     click("resolve-0", cx);
     wait(cx, "resolved", |_| {
         asked(&root).contains("resolveReviewThread(input: { threadId: $threadId })")

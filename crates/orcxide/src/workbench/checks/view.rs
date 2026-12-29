@@ -25,7 +25,7 @@ use orcxide_core::merge_preview::RECALCULATE;
 use super::ai::Queued;
 use crate::github::branch::{Annotation, Check, Details, Pull, State, Thread};
 use crate::github::hosted::Provider;
-use crate::github::item::{Target, clean};
+use crate::github::item::{Entry, Target, clean};
 use crate::github::items::Act;
 use crate::github::merge_state::{self, Standing, method_label};
 use crate::github::write::Write;
@@ -883,49 +883,57 @@ impl Workbench {
     }
 
     fn pull_comments(&self, pull: &Pull, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let threads = pull.threads.iter().enumerate();
-        let threads = threads.map(|(index, thread)| self.thread_shown(pull, index, thread, cx));
         div()
             .flex()
             .flex_col()
             .gap_2()
             .child(self.comments_heading(pull, cx))
-            .children(threads)
-            .children(pull.comments.iter().enumerate().map(|(index, said)| {
-                let whole = || {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .text_color(muted)
-                                .child(by(
-                                    &pull_avatar(pull, &said.author),
-                                    &said.author,
-                                    said.author.clone(),
-                                    cx,
-                                ))
-                                .children(
-                                    (said.hidden.is_none())
-                                        .then(|| {
-                                            self.queue_button(index, Queued::Comment(index), cx)
-                                        })
-                                        .flatten(),
-                                ),
-                        )
-                        .child(untrusted(("checks-comment", index), &said.body))
-                };
-                let Some(reason) = &said.hidden else {
-                    return whole();
-                };
-                self.folded(&said.subject, reason, &said.author, whole, cx)
-            }))
+            .child(self.comment_list(pull, cx))
             // GitLab's is only read and resolved here, as in Orca.
             .children((pull.provider == Provider::GitHub).then(|| self.comment_field(pull, cx)))
+    }
+
+    /// A comment on the pull request as a whole.
+    pub(super) fn said_shown(
+        &self,
+        pull: &Pull,
+        index: usize,
+        said: &Entry,
+        cx: &Context<Self>,
+    ) -> Div {
+        let whole = || {
+            let author = by(
+                &pull_avatar(pull, &said.author),
+                &said.author,
+                said.author.clone(),
+                cx,
+            );
+            let queue = (said.hidden.is_none())
+                .then(|| self.queue_button(index, Queued::Comment(index), cx))
+                .flatten();
+            let actions = div()
+                .flex()
+                .items_center()
+                .children(queue)
+                .children(self.author_menu(&format!("comment-{index}"), &said.author, cx));
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(author)
+                        .child(actions),
+                )
+                .child(untrusted(("checks-comment", index), &said.body))
+        };
+        let Some(reason) = &said.hidden else {
+            return whole();
+        };
+        self.folded(&said.subject, reason, &said.author, whole, cx)
     }
 
     fn pull_check_row(&self, index: usize, check: &Check, cx: &Context<Self>) -> Div {
@@ -979,7 +987,13 @@ impl Workbench {
             .children(read.map(Styled::pl_5))
     }
 
-    fn thread_shown(&self, pull: &Pull, index: usize, thread: &Thread, cx: &Context<Self>) -> Div {
+    pub(super) fn thread_shown(
+        &self,
+        pull: &Pull,
+        index: usize,
+        thread: &Thread,
+        cx: &Context<Self>,
+    ) -> Div {
         let muted = cx.theme().muted_foreground;
         let folded = thread.resolved && !self.checks.unfolded.contains(&thread.id);
         let mut place = match (thread.path.as_str(), thread.line) {
@@ -1033,19 +1047,24 @@ impl Workbench {
             return block;
         }
         let said = thread.comments.iter().enumerate();
+        let said = said.filter(|(_, (author, _))| self.comment_listed(pull, author));
         let said = said.map(|(one, (author, body))| {
             let id = SharedString::from(format!("thread-{index}-{one}"));
             let key = id.to_string();
+            let menu = format!("thread-{index}-{one}");
             let whole = || {
                 div()
                     .flex()
                     .flex_col()
-                    .child(div().text_color(muted).child(by(
-                        &pull_avatar(pull, author),
-                        author,
-                        author.clone(),
-                        cx,
-                    )))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .text_color(muted)
+                            .child(by(&pull_avatar(pull, author), author, author.clone(), cx))
+                            .children(self.author_menu(&menu, author, cx)),
+                    )
                     .child(untrusted(id, body))
             };
             let Some(reason) = thread.hidden.get(&one) else {

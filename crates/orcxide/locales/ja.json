@@ -6494,5 +6494,15 @@
   "Error details": "エラーの詳細",
   "Copy Path to Line": "行までのパスをコピー",
   "Copy Rel. Path to Line": "行までの相対パスをコピー",
-  "Copy Remote URL": "リモート URL をコピー"
+  "Copy Remote URL": "リモート URL をコピー",
+  "Unmark author as bot": "作成者のボット指定を解除",
+  "Mark author as bot": "作成者をボットとして指定",
+  "Comment display options": "コメント表示オプション",
+  "Grouped": "グループ化",
+  "Timeline": "タイムライン",
+  "Humans": "人間",
+  "No bot comments.": "ボットのコメントはありません。",
+  "No human comments.": "ユーザーによるコメントはありません。",
+  "Needs review · {}": "レビューが必要 · {}",
+  "Resolved · {}": "解決済み · {}"
 }

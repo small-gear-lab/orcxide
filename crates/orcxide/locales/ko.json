@@ -6495,5 +6495,15 @@
   "Error details": "오류 세부 정보",
   "Copy Path to Line": "줄까지의 경로 복사",
   "Copy Rel. Path to Line": "줄까지의 상대 경로 복사",
-  "Copy Remote URL": "원격 URL 복사"
+  "Copy Remote URL": "원격 URL 복사",
+  "Unmark author as bot": "작성자의 봇 지정 해제",
+  "Mark author as bot": "작성자를 봇으로 지정",
+  "Comment display options": "댓글 표시 옵션",
+  "Grouped": "그룹화",
+  "Timeline": "타임라인",
+  "Humans": "사람",
+  "No bot comments.": "봇 댓글이 없습니다.",
+  "No human comments.": "사람 댓글이 없습니다.",
+  "Needs review · {}": "리뷰 필요 · {}",
+  "Resolved · {}": "해결됨 · {}"
 }

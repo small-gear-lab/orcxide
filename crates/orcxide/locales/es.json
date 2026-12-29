@@ -6605,5 +6605,15 @@
   "Error details": "Detalles del error",
   "Copy Path to Line": "Copiar ruta con número de línea",
   "Copy Rel. Path to Line": "Copiar ruta relativa con número de línea",
-  "Copy Remote URL": "Copiar URL remota"
+  "Copy Remote URL": "Copiar URL remota",
+  "Unmark author as bot": "Desmarcar autor como bot",
+  "Mark author as bot": "Marcar autor como bot",
+  "Comment display options": "Opciones de visualización de comentarios",
+  "Grouped": "Agrupados",
+  "Timeline": "Cronología",
+  "Humans": "Humanos",
+  "No bot comments.": "Sin comentarios de bots.",
+  "No human comments.": "Sin comentarios humanos.",
+  "Needs review · {}": "Necesita revisión · {}",
+  "Resolved · {}": "Resuelto · {}"
 }

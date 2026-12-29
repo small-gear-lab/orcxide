@@ -6598,5 +6598,15 @@
   "Error details": "Détails de l'erreur",
   "Copy Path to Line": "Copier le chemin jusqu'à la ligne",
   "Copy Rel. Path to Line": "Copier le chemin relatif jusqu'à la ligne",
-  "Copy Remote URL": "Copier l'URL du remote"
+  "Copy Remote URL": "Copier l'URL du remote",
+  "Unmark author as bot": "Retirer le marqueur bot de l'auteur",
+  "Mark author as bot": "Marquer l'auteur comme bot",
+  "Comment display options": "Options d'affichage des commentaires",
+  "Grouped": "Groupés",
+  "Timeline": "Chronologie",
+  "Humans": "Humains",
+  "No bot comments.": "Aucun commentaire de bot.",
+  "No human comments.": "Aucun commentaire humain.",
+  "Needs review · {}": "À examiner · {}",
+  "Resolved · {}": "Résolu · {}"
 }

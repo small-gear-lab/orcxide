@@ -6522,5 +6522,15 @@
   "Error details": "Hata ayrıntıları",
   "Copy Path to Line": "Satır numarasıyla yolu kopyala",
   "Copy Rel. Path to Line": "Satır numarasıyla göreli yolu kopyala",
-  "Copy Remote URL": "Uzak URL'yi Kopyala"
+  "Copy Remote URL": "Uzak URL'yi Kopyala",
+  "Unmark author as bot": "Yazarın bot işaretini kaldır",
+  "Mark author as bot": "Yazarı bot olarak işaretle",
+  "Comment display options": "Yorum görüntüleme seçenekleri",
+  "Grouped": "Gruplandırılmış",
+  "Timeline": "Zaman çizelgesi",
+  "Humans": "İnsanlar",
+  "No bot comments.": "Bot yorumu yok.",
+  "No human comments.": "İnsan yorumu yok.",
+  "Needs review · {}": "İnceleme gerekiyor · {}",
+  "Resolved · {}": "Çözüldü · {}"
 }

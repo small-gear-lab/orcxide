@@ -6495,5 +6495,15 @@
   "Error details": "错误详情",
   "Copy Path to Line": "复制带行号的路径",
   "Copy Rel. Path to Line": "复制带行号的相对路径",
-  "Copy Remote URL": "复制远程 URL"
+  "Copy Remote URL": "复制远程 URL",
+  "Unmark author as bot": "取消将作者标记为机器人",
+  "Mark author as bot": "将作者标记为机器人",
+  "Comment display options": "评论显示选项",
+  "Grouped": "已分组",
+  "Timeline": "时间线",
+  "Humans": "人类",
+  "No bot comments.": "没有机器人评论",
+  "No human comments.": "没有人类评论",
+  "Needs review · {}": "需审核 · {}",
+  "Resolved · {}": "已解决 · {}"
 }

@@ -112,6 +112,9 @@ pub(super) fn conversations(
             line: at.unwrap_or_default(),
             start: range_start(position).unwrap_or_default(),
             root: 0,
+            bots: Vec::new(),
+            when: line(&first["created_at"]),
+            last: notes.last().map_or_default(|n| line(&n["created_at"])),
             comments: notes.iter().map(|n| (author(n), body(n))).collect(),
             hidden: BTreeMap::new(),
         });
