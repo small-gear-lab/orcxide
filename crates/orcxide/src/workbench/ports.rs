@@ -7,6 +7,8 @@
 //   src/renderer/src/lib/workspace-ports/workspace-port-urls.ts
 // The label of a localhost link also follows it, at commit 7873f6ff7468:
 //   src/renderer/src/lib/browser/navigation/http-link-localhost-route.ts
+// The plug of a card of a workspace follows it, at commit ac959917b:
+//   src/renderer/src/components/sidebar/workspace-card/details/WorktreeCardPorts.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The ports that are listened on: the card over the status bar and the panel of the right sidebar, to open one,
