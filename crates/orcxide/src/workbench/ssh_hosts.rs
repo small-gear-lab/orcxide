@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::*;
@@ -53,6 +54,8 @@ pub(super) enum HostForm {
         /// The label of the host that is changed; a new one without.
         editing: Option<String>,
         fields: Vec<(Part, Entity<InputState>, Subscription)>,
+        /// The switches that are off.
+        switches: Switches,
         /// The names of `~/.ssh/config`, to fill the form with.
         configured: Vec<String>,
         /// The test that was asked last, and what it said once it did.
@@ -103,6 +106,13 @@ fn words(part: Part) -> (&'static str, &'static str) {
             tr("e.g. cloudflared access ssh --hostname %h"),
         ),
     }
+}
+
+/// The switches of the form of a host that are off.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Switches {
+    no_connection_reuse: bool,
+    no_reconnect_on_launch: bool,
 }
 
 const fn value_of(draft: &mut Draft, part: Part) -> &mut String {
@@ -235,6 +245,10 @@ impl Workbench {
         self.hosts.form = Some(HostForm::Host {
             tested: None,
             editing: target.map(|t| t.label.clone()),
+            switches: Switches {
+                no_connection_reuse: draft.no_connection_reuse,
+                no_reconnect_on_launch: draft.no_reconnect_on_launch,
+            },
             fields,
             configured,
             error: None,
@@ -347,10 +361,15 @@ impl Workbench {
 
     /// The host that the form describes.
     fn typed_host(&self, cx: &App) -> Result<SshTarget, String> {
-        let Some(HostForm::Host { fields, .. }) = &self.hosts.form else {
+        let Some(HostForm::Host {
+            fields, switches, ..
+        }) = &self.hosts.form
+        else {
             return Err(String::new());
         };
         let mut draft = Draft::new();
+        draft.no_connection_reuse = switches.no_connection_reuse;
+        draft.no_reconnect_on_launch = switches.no_reconnect_on_launch;
         for (part, input, _) in fields {
             *value_of(&mut draft, *part) = input.read(cx).value().to_string();
         }
@@ -845,6 +864,7 @@ impl Workbench {
             } => Self::left_view(host, found.as_ref(), focus, cx),
             HostForm::Host {
                 editing,
+                switches,
                 fields,
                 configured,
                 tested,
@@ -857,6 +877,7 @@ impl Workbench {
                 };
                 let content = Self::host_fields(
                     editing.is_some(),
+                    *switches,
                     fields,
                     configured,
                     tested.as_ref(),
@@ -1002,6 +1023,7 @@ impl Workbench {
 
     fn host_fields(
         editing: bool,
+        switches: Switches,
         fields: &[(Part, Entity<InputState>, Subscription)],
         configured: &[String],
         tested: Option<&(u64, Option<Result<(), String>>)>,
@@ -1046,6 +1068,22 @@ impl Workbench {
                 .child(div().w(px(120.)).flex_none().child(words(*part).0))
                 .child(div().flex_1().child(Input::new(input)))
         }));
+        content.push(Self::host_switch(
+            "host-reuse",
+            tr("Reuse SSH connection for faster setup"),
+            tr("Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions."),
+            !switches.no_connection_reuse,
+            |switches| switches.no_connection_reuse = !switches.no_connection_reuse,
+            cx,
+        ));
+        content.push(Self::host_switch(
+            "host-reconnect",
+            tr("Reconnect on launch"),
+            tr("When off, orcxide leaves this host disconnected at launch until you connect it."),
+            !switches.no_reconnect_on_launch,
+            |switches| switches.no_reconnect_on_launch = !switches.no_reconnect_on_launch,
+            cx,
+        ));
         let test = button("test", tr("Test connection"), false, cx)
             .debug_selector(|| "host-test".to_owned())
             .on_click(cx.listener(|this, _, window, cx| {
@@ -1063,6 +1101,34 @@ impl Workbench {
             .debug_selector(|| "host-save".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.save_host(window, cx)));
         Self::host_dialog(content, error, confirm, cx)
+    }
+}
+
+impl Workbench {
+    /// A switch of the form of a host, with the line that says what it does.
+    fn host_switch(
+        id: &'static str,
+        label: &'static str,
+        help: &'static str,
+        on: bool,
+        flip: fn(&mut Switches),
+        cx: &Context<Self>,
+    ) -> Div {
+        let toggle = Checkbox::new(id)
+            .label(label)
+            .checked(on)
+            .on_click(cx.listener(move |this, _: &bool, _, cx| {
+                if let Some(HostForm::Host { switches, .. }) = &mut this.hosts.form {
+                    flip(switches);
+                    cx.notify();
+                }
+            }));
+        div()
+            .debug_selector(move || id.to_owned())
+            .flex()
+            .flex_col()
+            .child(toggle)
+            .child(dim(help, cx))
     }
 }
 

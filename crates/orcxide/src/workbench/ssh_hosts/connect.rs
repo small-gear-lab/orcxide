@@ -94,7 +94,9 @@ impl Workbench {
         .detach();
         let listed = self.listed_hosts();
         for host in before {
-            if listed.contains(&host) {
+            let stays_away = (self.hosts.targets.iter())
+                .any(|target| target.label == host && !target.reconnects_on_launch());
+            if listed.contains(&host) && !stays_away {
                 self.connect_host(&host, window, cx);
             }
         }
@@ -109,6 +111,11 @@ impl Workbench {
                 .extend(connections::shared(&keeping.directory));
         }
         reach
+    }
+
+    fn shares_connection(&self, host: &str) -> bool {
+        !(self.hosts.targets.iter())
+            .any(|target| target.label == host && !target.reuses_connection())
     }
 
     /// The hosts that were added, and those of the projects.
@@ -184,7 +191,8 @@ impl Workbench {
         for other in self.other_windows(cx) {
             open += other.workbench.read(cx).tabs_on(host);
         }
-        if open == 0 {
+        // Terminals of a host that shares no connection stay.
+        if open == 0 || !self.shares_connection(host) {
             self.disconnect_host(host, window, cx);
             return;
         }
@@ -215,7 +223,14 @@ impl Workbench {
             .count()
     }
 
-    fn disconnect_host(&mut self, host: &str, window: &Window, cx: &Context<Self>) {
+    fn disconnect_host(&mut self, host: &str, window: &Window, cx: &mut Context<Self>) {
+        if !self.shares_connection(host) {
+            self.remember_link(host, false);
+            let states = &mut self.hosts.links.states;
+            states.insert(host.to_owned(), Link::Disconnected);
+            cx.notify();
+            return;
+        }
         let Some(ssh) = self.ssh() else {
             return;
         };
@@ -246,6 +261,8 @@ impl Workbench {
         let hosts: Vec<(String, Reach)> = self
             .listed_hosts()
             .into_iter()
+            // Without a shared connection there is none to ask about.
+            .filter(|host| self.shares_connection(host))
             .map(|host| {
                 let reach = self.reach(&host);
                 (host, reach)

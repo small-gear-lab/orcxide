@@ -6854,5 +6854,9 @@
   "Ordering": "Порядок",
   "Display properties": "Отображаемые свойства",
   "No grouping": "Без группировки",
-  "Identifier": "Идентификатор"
+  "Identifier": "Идентификатор",
+  "Reuse SSH connection for faster setup": "Повторно использовать SSH-подключение для ускорения настройки",
+  "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "По возможности использует мультиплексирование OpenSSH. Выключите для серверов с особыми ограничениями SSH.",
+  "Reconnect on launch": "Подключаться при запуске",
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "Если выключено, orcxide не подключается к этому хосту при запуске, пока вы не подключите его сами."
 }

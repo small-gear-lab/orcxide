@@ -6664,5 +6664,9 @@
   "Ordering": "Sortierung",
   "Display properties": "Anzeigeeigenschaften",
   "No grouping": "Keine Gruppierung",
-  "Identifier": "Kennung"
+  "Identifier": "Kennung",
+  "Reuse SSH connection for faster setup": "SSH-Verbindung für eine schnellere Einrichtung wiederverwenden",
+  "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "Verwendet OpenSSH-Multiplexing, sofern verfügbar. Für Hosts mit individuellen SSH-Einschränkungen deaktivieren.",
+  "Reconnect on launch": "Beim Start erneut verbinden",
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "Wenn deaktiviert, lässt orcxide diesen Host beim Start getrennt, bis du ihn verbindest."
 }

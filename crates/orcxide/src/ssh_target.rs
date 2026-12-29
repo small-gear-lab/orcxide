@@ -2,6 +2,7 @@
 // (https://github.com/stablyai/orca), commit 5958ef38f8c1:
 //   src/renderer/src/components/ssh-host-form/ssh-target-draft.ts
 //   src/renderer/src/components/settings/ssh/targets/ssh-target-save-payload.ts
+//   src/renderer/src/components/ssh-host-form/SshHostAdvancedFields.tsx (commit ff0a65441)
 //   src/renderer/src/components/sidebar/host-admission/ssh/ssh-target-duplicate.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -41,6 +42,12 @@ pub struct SshTarget {
     /// Run by `ssh` with a shell of this machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy_command: Option<String>,
+    /// `false` keeps every `ssh` to a login of its own. On without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_reuse: Option<bool>,
+    /// `false` leaves the host disconnected when orcxide starts. On without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconnect_on_launch: Option<bool>,
 }
 
 /// A field of the form of a host.
@@ -77,6 +84,9 @@ pub struct Draft {
     pub identity_file: String,
     pub jump_host: String,
     pub proxy_command: String,
+    /// The two switches, which are on in an empty form.
+    pub no_connection_reuse: bool,
+    pub no_reconnect_on_launch: bool,
 }
 
 /// What `host`, `user@host:port` or `ssh://user@host:port` says.
@@ -241,6 +251,16 @@ impl SshTarget {
                 || self.username == other.username)
     }
 
+    #[must_use]
+    pub fn reuses_connection(&self) -> bool {
+        self.connection_reuse != Some(false)
+    }
+
+    #[must_use]
+    pub fn reconnects_on_launch(&self) -> bool {
+        self.reconnect_on_launch != Some(false)
+    }
+
     /// The options of `ssh` for this host.
     #[must_use]
     pub fn ssh_options(&self) -> Vec<String> {
@@ -260,6 +280,10 @@ impl SshTarget {
         }
         if let Some(proxy) = &self.proxy_command {
             add("-o", format!("ProxyCommand={proxy}"));
+        }
+        // The first value given of an option counts, so this stands before the path of a shared connection.
+        if !self.reuses_connection() {
+            add("-o", "ControlPath=none".to_owned());
         }
         options
     }
@@ -307,6 +331,8 @@ impl Draft {
             identity_file: text(&target.identity_file),
             jump_host: text(&target.jump_host),
             proxy_command: text(&target.proxy_command),
+            no_connection_reuse: !target.reuses_connection(),
+            no_reconnect_on_launch: !target.reconnects_on_launch(),
         }
     }
 
@@ -353,6 +379,8 @@ impl Draft {
             identity_file: optional(&self.identity_file),
             jump_host: optional(&self.jump_host),
             proxy_command: optional(&self.proxy_command),
+            connection_reuse: self.no_connection_reuse.then_some(false),
+            reconnect_on_launch: self.no_reconnect_on_launch.then_some(false),
         };
         target.check()?;
         Ok(target)

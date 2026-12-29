@@ -6591,5 +6591,9 @@
   "Ordering": "Sıralama",
   "Display properties": "Görüntülenecek özellikler",
   "No grouping": "Gruplama yok",
-  "Identifier": "Tanımlayıcı"
+  "Identifier": "Tanımlayıcı",
+  "Reuse SSH connection for faster setup": "Daha hızlı kurulum için SSH bağlantısını yeniden kullan",
+  "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "Uygun olduğunda OpenSSH çoğullamasını kullanır. Özel SSH kısıtlamaları olan sunucular için kapatın.",
+  "Reconnect on launch": "Açılışta yeniden bağlan",
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "Kapalıyken orcxide, siz bağlayana kadar bu ana makineyi açılışta bağlantısız bırakır."
 }

@@ -6564,5 +6564,9 @@
   "Ordering": "排序",
   "Display properties": "显示属性",
   "No grouping": "没有分组",
-  "Identifier": "标识符"
+  "Identifier": "标识符",
+  "Reuse SSH connection for faster setup": "复用 SSH 连接以加快设置",
+  "Uses OpenSSH multiplexing when available. Turn off for hosts with custom SSH restrictions.": "可用时使用 OpenSSH 多路复用，对于有自定义 SSH 限制的主机，请关闭此项",
+  "Reconnect on launch": "启动时重新连接",
+  "When off, orcxide leaves this host disconnected at launch until you connect it.": "关闭后，orcxide 启动时不连接此主机，直到你手动连接。"
 }
