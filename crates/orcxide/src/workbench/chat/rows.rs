@@ -28,6 +28,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
+use markdown::mdast::Node;
 use orcxide_core::split_visuals;
 use orcxide_core::{Message, Picture, Shown};
 
@@ -134,11 +135,41 @@ pub(super) struct Words {
 pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
     Words {
         index,
-        text: text.to_owned().into(),
+        text: keep_line_breaks(text).into(),
         noting,
         opens: None,
         previews: None,
     }
+}
+
+/// `text` with each line break of its prose made a hard one: a chat shows the lines as they were written, as Orca's
+/// does (`src/shared/markdown/remark-line-breaks.ts`), where Markdown would run them into one. Two spaces do that, so
+/// that what is copied of the source reads as before.
+fn keep_line_breaks(text: &str) -> String {
+    fn find(node: &Node, text: &str, ends: &mut Vec<usize>) {
+        if let Node::Text(here) = node
+            && let Some(place) = &here.position
+        {
+            let start = place.start.offset;
+            let span = text.get(start..place.end.offset).unwrap_or_default();
+            ends.extend(span.match_indices('\n').map(|(at, _)| {
+                let at = start + at;
+                at - usize::from(text[..at].ends_with('\r'))
+            }));
+        }
+        for child in node.children().into_iter().flatten() {
+            find(child, text, ends);
+        }
+    }
+    let mut ends = Vec::new();
+    if let Ok(tree) = markdown::to_mdast(text, &markdown::ParseOptions::gfm()) {
+        find(&tree, text, &mut ends);
+    }
+    let mut kept = text.to_owned();
+    for at in ends.into_iter().rev() {
+        kept.insert_str(at, "  ");
+    }
+    kept
 }
 
 impl RenderOnce for Words {
@@ -437,6 +468,21 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use jiff::ZonedDateTime;
+
+    #[test]
+    fn the_lines_of_prose_stay_apart_and_code_stays_as_it_is() {
+        let kept = super::keep_line_breaks;
+        assert_eq!(kept("one\ntwo\r\n三行目"), "one  \ntwo  \r\n三行目");
+        assert_eq!(kept("- a\n  b\n\nc **d**\ne"), "- a  \n  b\n\nc **d**  \ne");
+        for same in [
+            "one\n\ntwo",
+            "```\na\nb\n```",
+            "| a |\n| - |\n| b |",
+            "- a\n- b",
+        ] {
+            assert_eq!(kept(same), same);
+        }
+    }
 
     #[test]
     fn a_time_names_its_day_when_it_is_not_today() {
