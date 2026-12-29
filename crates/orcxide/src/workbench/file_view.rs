@@ -19,6 +19,7 @@ mod find;
 mod formatting;
 mod forms;
 mod front_matter;
+mod gutter;
 mod json_problems;
 mod language;
 mod lightbox;
@@ -1271,10 +1272,15 @@ impl Workbench {
     /// The editor, whose menu can quote the selection into a chat.
     fn source_editor(&self, editor: &Entity<EditorState>, cx: &App) -> Editor {
         let state = editor.clone();
+        let pressed = self.editing.pressed_line.clone();
         self.styled_editor(Editor::new(editor), cx)
             .h(relative(1.0))
             .context_menu(move |menu, _, cx| {
                 let state = state.read(cx);
+                let menu = match gutter::menu(menu, state, &pressed) {
+                    Ok(of_line) => return of_line,
+                    Err(menu) => menu,
+                };
                 let nothing = state.selected_range().is_empty();
                 default_context_menu(menu, state.context_menu_capabilities())
                     .separator()
@@ -1871,6 +1877,7 @@ impl Workbench {
             .children(self.inline_blame(file.look == Look::Source));
         let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
         let view = Self::navigation_actions(view, id, cx);
+        let view = Self::gutter_actions(view, cx);
         view.when(focused, |view| {
             view.key_context(CONTEXT).track_focus(&self.overlay_focus)
         })

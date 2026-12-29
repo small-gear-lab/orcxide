@@ -6592,5 +6592,8 @@
   "Naming this workspace…": "Dieser Arbeitsbereich wird benannt…",
   "Couldn’t auto-name": "Automatische Benennung fehlgeschlagen",
   "Copy error": "Fehler kopieren",
-  "Error details": "Fehlerdetails"
+  "Error details": "Fehlerdetails",
+  "Copy Path to Line": "Pfad zur Zeile kopieren",
+  "Copy Rel. Path to Line": "Relativen Pfad zur Zeile kopieren",
+  "Copy Remote URL": "Remote-URL kopieren"
 }

@@ -6595,5 +6595,8 @@
   "Naming this workspace…": "Nommage de cet espace de travail…",
   "Couldn’t auto-name": "Échec du nommage automatique",
   "Copy error": "Copier l'erreur",
-  "Error details": "Détails de l'erreur"
+  "Error details": "Détails de l'erreur",
+  "Copy Path to Line": "Copier le chemin jusqu'à la ligne",
+  "Copy Rel. Path to Line": "Copier le chemin relatif jusqu'à la ligne",
+  "Copy Remote URL": "Copier l'URL du remote"
 }

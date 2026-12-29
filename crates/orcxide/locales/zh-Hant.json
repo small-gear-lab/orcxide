@@ -6492,5 +6492,8 @@
   "Naming this workspace…": "正在為此工作區命名…",
   "Couldn’t auto-name": "無法自動命名",
   "Copy error": "複製錯誤",
-  "Error details": "錯誤詳情"
+  "Error details": "錯誤詳情",
+  "Copy Path to Line": "複製含行號的路徑",
+  "Copy Rel. Path to Line": "複製含行號的相對路徑",
+  "Copy Remote URL": "複製遠端 URL"
 }

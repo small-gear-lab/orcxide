@@ -249,7 +249,7 @@ pub use registry::{
     RepositorySettings, SetupRun,
 };
 pub use remote_url::{
-    address_of as remote_address, commit_url, origin_remote, parts as remote_parts,
+    address_of as remote_address, commit_url, file_url, origin_remote, parts as remote_parts,
 };
 pub use reply::{Quoted, quoted_reply, reply_excerpt, with_reply};
 pub use repository::{

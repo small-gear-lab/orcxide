@@ -6598,5 +6598,8 @@
   "Naming this workspace…": "Nomeando este espaço de trabalho…",
   "Couldn’t auto-name": "Não foi possível nomear automaticamente",
   "Copy error": "Copiar erro",
-  "Error details": "Detalhes do erro"
+  "Error details": "Detalhes do erro",
+  "Copy Path to Line": "Copiar Caminho para a Linha",
+  "Copy Rel. Path to Line": "Copiar Caminho Rel. para a Linha",
+  "Copy Remote URL": "Copiar URL Remota"
 }

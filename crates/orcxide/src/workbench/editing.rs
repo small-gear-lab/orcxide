@@ -53,6 +53,8 @@ const LIGATURE_FONTS: [&str; 19] = [
 #[derive(Default)]
 pub(super) struct Editing {
     pub(super) config: EditorConfig,
+    /// The line whose number in a file was last pressed with the right button.
+    pub(super) pressed_line: std::rc::Rc<std::cell::Cell<usize>>,
     /// The file, the line and the text that the blame is of.
     blamed: Option<(PathBuf, u32, u64)>,
     /// Who last changed that line, and when.

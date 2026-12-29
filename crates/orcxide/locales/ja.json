@@ -6491,5 +6491,8 @@
   "Naming this workspace…": "このワークスペースに名前を付けています…",
   "Couldn’t auto-name": "自動で名前を付けられませんでした",
   "Copy error": "エラーをコピー",
-  "Error details": "エラーの詳細"
+  "Error details": "エラーの詳細",
+  "Copy Path to Line": "行までのパスをコピー",
+  "Copy Rel. Path to Line": "行までの相対パスをコピー",
+  "Copy Remote URL": "リモート URL をコピー"
 }

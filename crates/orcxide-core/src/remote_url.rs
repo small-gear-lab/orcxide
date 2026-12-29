@@ -132,6 +132,104 @@ pub fn commit_url(directory: &Path, id: CommitId) -> Option<String> {
     page_of_commit(&remote, id.as_str())
 }
 
+/// The page of the lines `line` to `end` of the file `path` of the repository at `remote`, as the commit or branch
+/// `at` has it; none for a host that is not known.
+fn page_of_lines(remote: &str, path: &str, at: &str, line: usize, end: usize) -> Option<String> {
+    let (host, repository_path) = parts(remote)?;
+    let (host, provider) = provider(host)?;
+    let base = format!("https://{host}/{}", repository(repository_path)?);
+    let at = encoded(at);
+    let file: Vec<String> = path.split('/').map(encoded).collect();
+    let file = file.join("/");
+    let ranged = end > line;
+    Some(match provider {
+        Provider::Github => {
+            // GitHub has no anchor for a line of a document that it draws, unless the source is asked for.
+            let drawn = [
+                "md",
+                "markdown",
+                "mdown",
+                "mkdn",
+                "mkd",
+                "mdwn",
+                "mdx",
+                "livemd",
+                "ronn",
+                "rst",
+                "adoc",
+                "asciidoc",
+                "asc",
+                "org",
+                "textile",
+                "rdoc",
+                "pod",
+                "creole",
+                "mediawiki",
+                "wiki",
+            ];
+            let kind = path
+                .rsplit_once('.')
+                .map(|(_, kind)| kind.to_ascii_lowercase());
+            let plain = if kind.is_some_and(|k| drawn.contains(&k.as_str())) {
+                "?plain=1"
+            } else {
+                ""
+            };
+            let range = if ranged {
+                format!("-L{end}")
+            } else {
+                String::new()
+            };
+            format!("{base}/blob/{at}/{file}{plain}#L{line}{range}")
+        }
+        Provider::Gitlab => {
+            let range = if ranged {
+                format!("-{end}")
+            } else {
+                String::new()
+            };
+            format!("{base}/-/blob/{at}/{file}#L{line}{range}")
+        }
+        Provider::Bitbucket => {
+            let range = if ranged {
+                format!(":{end}")
+            } else {
+                String::new()
+            };
+            format!("{base}/src/{at}/{file}#lines-{line}{range}")
+        }
+    })
+}
+
+/// The page on the web of some lines of the file `path`, given from the root of the work tree at `directory`: on the
+/// branch that is checked out where the remote has it, else at the commit.
+#[must_use]
+pub fn file_url(directory: &Path, path: &str, line: usize, end: usize) -> Option<String> {
+    let said = |arguments: &[&str]| {
+        let answer = git::run(directory, arguments).ok()?;
+        let answer = answer.trim().to_owned();
+        (!answer.is_empty()).then_some(answer)
+    };
+    let branch = said(&["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    let of_branch = |key: &str| {
+        let branch = branch.as_deref()?;
+        said(&["config", "--get", &format!("branch.{branch}.{key}")])
+    };
+    let remote = of_branch("remote").filter(|r| r != ".");
+    let remote = remote.unwrap_or_else(|| "origin".to_owned());
+    let followed = of_branch("merge").map(|m| m.trim_start_matches("refs/heads/").to_owned());
+    let published = |name: &String| {
+        let there = format!("refs/remotes/{remote}/{name}");
+        said(&["rev-parse", "--verify", "--quiet", &there]).is_some()
+    };
+    let at = followed
+        .filter(published)
+        .or_else(|| branch.clone().filter(published))
+        .or_else(|| said(&["rev-parse", "HEAD"]))?;
+    let address = said(&["remote", "get-url", &remote])?;
+    page_of_lines(&address, path, &at, line, end)
+}
+
 /// The host and the path of `origin`; none without one or for an address of another kind.
 #[must_use]
 pub fn origin_remote(directory: &Path) -> Option<(String, String)> {
@@ -174,5 +272,19 @@ mod tests {
         ] {
             assert_eq!(page(remote), None, "{remote}");
         }
+    }
+
+    #[test]
+    fn lines_of_a_file_have_a_page() {
+        let page = |remote| super::page_of_lines(remote, "a b/c.md", "feat/x", 3, 5);
+        assert_eq!(
+            page("git@github.com:o/n.git").as_deref(),
+            Some("https://github.com/o/n/blob/feat%2Fx/a%20b/c.md?plain=1#L3-L5")
+        );
+        assert_eq!(
+            page("https://gitlab.com/g/n").as_deref(),
+            Some("https://gitlab.com/g/n/-/blob/feat%2Fx/a%20b/c.md#L3-5")
+        );
+        assert_eq!(page("git@example.com:o/n"), None);
     }
 }

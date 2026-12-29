@@ -6492,5 +6492,8 @@
   "Naming this workspace…": "이 워크스페이스의 이름을 짓는 중…",
   "Couldn’t auto-name": "이름을 자동으로 짓지 못했습니다",
   "Copy error": "오류 복사",
-  "Error details": "오류 세부 정보"
+  "Error details": "오류 세부 정보",
+  "Copy Path to Line": "줄까지의 경로 복사",
+  "Copy Rel. Path to Line": "줄까지의 상대 경로 복사",
+  "Copy Remote URL": "원격 URL 복사"
 }

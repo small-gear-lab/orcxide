@@ -6602,5 +6602,8 @@
   "Naming this workspace…": "Poniendo nombre a este espacio de trabajo…",
   "Couldn’t auto-name": "No se pudo poner nombre automáticamente",
   "Copy error": "Copiar error",
-  "Error details": "Detalles del error"
+  "Error details": "Detalles del error",
+  "Copy Path to Line": "Copiar ruta con número de línea",
+  "Copy Rel. Path to Line": "Copiar ruta relativa con número de línea",
+  "Copy Remote URL": "Copiar URL remota"
 }

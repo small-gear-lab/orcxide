@@ -6519,5 +6519,8 @@
   "Naming this workspace…": "Bu çalışma alanı adlandırılıyor…",
   "Couldn’t auto-name": "Otomatik adlandırılamadı",
   "Copy error": "Hatayı kopyala",
-  "Error details": "Hata ayrıntıları"
+  "Error details": "Hata ayrıntıları",
+  "Copy Path to Line": "Satır numarasıyla yolu kopyala",
+  "Copy Rel. Path to Line": "Satır numarasıyla göreli yolu kopyala",
+  "Copy Remote URL": "Uzak URL'yi Kopyala"
 }
