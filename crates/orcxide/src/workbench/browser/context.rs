@@ -15,7 +15,7 @@ use crate::browser::Session;
 use crate::browser::context::Under;
 use crate::browser::downloads::{Download, State, save};
 use crate::browser::links::web;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
 /// What the menu asks of the page.
@@ -38,6 +38,8 @@ pub(super) struct Menu {
 #[derive(Debug, Clone, PartialEq)]
 enum Item {
     Line,
+    /// Look for what is selected, with the engine of the address bar.
+    Search(String),
     OpenLink(String),
     Outside(String),
     Copy(String),
@@ -88,10 +90,18 @@ fn items(under: &Under) -> Vec<(&'static str, Item)> {
             ("Cut", Item::Cut),
             ("Copy", Item::CopySelection),
             ("Paste", Item::Paste),
+            // What is pasted is plain text here already.
+            ("Paste as Plain Text", Item::Paste),
             ("Select All", Item::Edit("selectAll")),
         ]);
     } else if !under.selection.is_empty() {
         sections.push(vec![("Copy", Item::CopySelection)]);
+    }
+    if !under.selection.trim().is_empty() {
+        sections.push(vec![(
+            "Search for Selection",
+            Item::Search(under.selection.trim().to_owned()),
+        )]);
     }
     let mut page = vec![
         ("Back", Item::Back),
@@ -108,6 +118,15 @@ fn items(under: &Under) -> Vec<(&'static str, Item)> {
     sections.push(page);
     sections.push(vec![("Inspect", Item::Inspect)]);
     sections.join(&("", Item::Line))
+}
+
+/// What is selected, as the item that searches for it names it.
+fn shortened(selection: &str) -> String {
+    let one_line = selection.split_whitespace().collect::<Vec<_>>().join(" ");
+    match one_line.char_indices().nth(31) {
+        Some((at, _)) if one_line.chars().count() > 32 => format!("{}…", &one_line[..at]),
+        _ => one_line,
+    }
 }
 
 /// The kind of a picture, from how it starts.
@@ -240,6 +259,14 @@ impl Workbench {
         self.close_page_menu(cx);
         let what = match item {
             Item::Line => return,
+            Item::Search(selection) => {
+                let config = self.browser_config().unwrap_or_default();
+                let url = config
+                    .search_engine
+                    .search_with(&selection, &config.kagi_session_link);
+                self.browse(Ask::NewTab, window, cx);
+                Ask::Open(url)
+            }
             Item::Outside(url) => {
                 if let Some(url) = self.outside_url(&url) {
                     cx.open_url(&url);
@@ -271,6 +298,7 @@ impl Workbench {
     pub(super) fn page_menu(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let menu = self.browser.menu.as_ref()?;
         let theme = cx.theme();
+        let engine = self.browser_config().unwrap_or_default().search_engine;
         let back = self.browser.place.back;
         let forward = self.browser.place.forward;
         let rows = items(&menu.under)
@@ -284,13 +312,20 @@ impl Workbench {
                         .border_color(theme.border)
                         .into_any_element();
                 }
+                let words = match &item {
+                    Item::Search(selection) => trf(
+                        "Search {} for “{}”",
+                        &[engine.title(), &shortened(selection)],
+                    ),
+                    _ => tr(label).to_owned(),
+                };
                 let off = (item == Item::Back && !back) || (item == Item::Forward && !forward);
                 div()
                     .id(("browser-context", at))
                     .debug_selector(move || format!("browser-context-{label}"))
                     .px_2()
                     .rounded_md()
-                    .child(tr(label))
+                    .child(words)
                     .map(|row| {
                         if off {
                             return row.text_color(theme.muted_foreground);

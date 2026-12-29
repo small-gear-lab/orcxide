@@ -6596,5 +6596,8 @@
   "{} wants to open another application.": "{} quiere abrir otra aplicación.",
   "A page in the browser wants to open another application.": "Una página en el navegador quiere abrir otra aplicación.",
   "Always allow {} to open {} links": "Permitir siempre que {} abra enlaces {}",
-  "Open this {} link?": "¿Abrir este enlace {}?"
+  "Open this {} link?": "¿Abrir este enlace {}?",
+  "Paste as Plain Text": "Pegar como texto sin formato",
+  "Search {} for “{}”": "Buscar «{}» en {}",
+  "Search for Selection": "Buscar la selección"
 }

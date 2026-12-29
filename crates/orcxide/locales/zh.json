@@ -6486,5 +6486,8 @@
   "{} wants to open another application.": "{} 想要打开另一个应用程序",
   "A page in the browser wants to open another application.": "浏览器中的某个页面想要打开另一个应用程序",
   "Always allow {} to open {} links": "始终允许 {} 打开 {} 链接",
-  "Open this {} link?": "打开此 {} 链接？"
+  "Open this {} link?": "打开此 {} 链接？",
+  "Paste as Plain Text": "粘贴为纯文本",
+  "Search {} for “{}”": "使用 {} 搜索“{}”",
+  "Search for Selection": "搜索所选内容"
 }

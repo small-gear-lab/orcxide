@@ -6486,5 +6486,8 @@
   "{} wants to open another application.": "{} 要求開啟另一個應用程式。",
   "A page in the browser wants to open another application.": "瀏覽器中的網頁要求開啟另一個應用程式。",
   "Always allow {} to open {} links": "一律允許 {} 開啟 {} 連結",
-  "Open this {} link?": "要開啟此 {} 連結嗎？"
+  "Open this {} link?": "要開啟此 {} 連結嗎？",
+  "Paste as Plain Text": "貼上為純文字",
+  "Search {} for “{}”": "使用 {} 搜尋「{}」",
+  "Search for Selection": "搜尋所選內容"
 }

@@ -6486,5 +6486,8 @@
   "{} wants to open another application.": "{}이(가) 다른 애플리케이션을 열려고 합니다.",
   "A page in the browser wants to open another application.": "브라우저의 페이지에서 다른 애플리케이션을 열려고 합니다.",
   "Always allow {} to open {} links": "{}이(가) {} 링크를 열도록 항상 허용",
-  "Open this {} link?": "이 {} 링크를 여시겠습니까?"
+  "Open this {} link?": "이 {} 링크를 여시겠습니까?",
+  "Paste as Plain Text": "일반 텍스트로 붙여넣기",
+  "Search {} for “{}”": "{}에서 “{}” 검색",
+  "Search for Selection": "선택 항목 검색"
 }

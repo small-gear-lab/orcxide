@@ -6776,5 +6776,8 @@
   "{} wants to open another application.": "{} хочет открыть другое приложение.",
   "A page in the browser wants to open another application.": "Страница браузера хочет открыть другое приложение.",
   "Always allow {} to open {} links": "Всегда разрешать {} открывать ссылки {}",
-  "Open this {} link?": "Открыть эту ссылку {}?"
+  "Open this {} link?": "Открыть эту ссылку {}?",
+  "Paste as Plain Text": "Вставить как обычный текст",
+  "Search {} for “{}”": "Найти «{}» в {}",
+  "Search for Selection": "Искать выделенное"
 }

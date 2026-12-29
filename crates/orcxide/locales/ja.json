@@ -6485,5 +6485,8 @@
   "{} wants to open another application.": "{} は別のアプリケーションを開こうとしています。",
   "A page in the browser wants to open another application.": "ブラウザ内のページが別のアプリケーションを開こうとしています。",
   "Always allow {} to open {} links": "{} が {} リンクを開くことを常に許可",
-  "Open this {} link?": "この {} リンクを開きますか？"
+  "Open this {} link?": "この {} リンクを開きますか？",
+  "Paste as Plain Text": "プレーンテキストとして貼り付け",
+  "Search {} for “{}”": "{} で「{}」を検索",
+  "Search for Selection": "選択範囲を検索"
 }

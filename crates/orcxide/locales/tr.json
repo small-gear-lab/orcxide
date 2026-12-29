@@ -6513,5 +6513,8 @@
   "{} wants to open another application.": "{} başka bir uygulama açmak istiyor.",
   "A page in the browser wants to open another application.": "Tarayıcıdaki bir sayfa başka bir uygulama açmak istiyor.",
   "Always allow {} to open {} links": "{} sitesinin {} bağlantılarını açmasına her zaman izin ver",
-  "Open this {} link?": "Bu {} bağlantısı açılsın mı?"
+  "Open this {} link?": "Bu {} bağlantısı açılsın mı?",
+  "Paste as Plain Text": "Düz metin olarak yapıştır",
+  "Search {} for “{}”": "{} ile “{}” ara",
+  "Search for Selection": "Seçimi ara"
 }
