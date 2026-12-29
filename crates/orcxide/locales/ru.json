@@ -2085,7 +2085,6 @@
   "Name of the work, or empty (: directories)": "Название работы или пусто (: каталоги)",
   "Automatically rename branches and worktrees": "Автоматически переименовывать ветки и рабочие деревья",
   "Rename the auto-generated branch based on the work once an agent starts.": "Переименовать автоматически созданную ветку по задаче после начала работы агента.",
-  "The workspace was not renamed: {}": "Рабочая область не переименована: {}",
   "Create worktree": "Создать рабочее дерево",
   "Toggle Right Sidebar": "Показать или скрыть правую панель",
   "Close all editor tabs": "Закрыть все вкладки редактора",
@@ -6779,5 +6778,9 @@
   "Open this {} link?": "Открыть эту ссылку {}?",
   "Paste as Plain Text": "Вставить как обычный текст",
   "Search {} for “{}”": "Найти «{}» в {}",
-  "Search for Selection": "Искать выделенное"
+  "Search for Selection": "Искать выделенное",
+  "Naming this workspace…": "Выбор имени для рабочего пространства…",
+  "Couldn’t auto-name": "Не удалось дать имя автоматически",
+  "Copy error": "Копировать ошибку",
+  "Error details": "Сведения об ошибке"
 }

@@ -3,7 +3,7 @@
 use crate::config::BoardConfig;
 use crate::i18n::tr;
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
@@ -145,6 +145,7 @@ pub(super) struct Sidebar {
     pub(super) kept: super::kept_branches::KeptBranches,
     /// The workspaces that are being named after their first request, and those that could not be.
     pub(super) naming: HashSet<PathBuf>,
+    pub(super) unnamed: HashMap<PathBuf, super::first_work::Unnamed>,
     pub(super) prompt: Option<Prompt>,
     /// The repositories under a folder, to choose which are added.
     pub(super) review: Option<Review>,

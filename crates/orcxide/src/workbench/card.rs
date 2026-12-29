@@ -501,6 +501,7 @@ impl Workbench {
                     )
                     .children(self.card_lines(entry, project, head, cx)),
             )
+            .children(self.unnamed_mark(id, &worktree.path, cx))
             .children(self.cache_mark(&worktree.path, cx))
             .children(self.window_marker(&worktree.path, cx))
             .children(
