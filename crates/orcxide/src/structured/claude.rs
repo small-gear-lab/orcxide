@@ -20,6 +20,7 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
+use super::context::Report;
 use super::live::Block;
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -60,7 +61,8 @@ enum Sent {
     Servers(bool),
     /// An order about a server.
     Server(mcp::Order),
-    Context,
+    /// The report of the context; `true` to print it too.
+    Context(bool),
 }
 
 #[derive(Default)]
@@ -183,6 +185,11 @@ impl Claude {
             }
         });
         self.read_servers(core, false)
+    }
+
+    fn read_context(&mut self, core: &mut Core, print: bool) -> io::Result<()> {
+        let request = json!({"subtype": "get_context_usage"});
+        self.control(core, Sent::Context(print), &request)
     }
 
     fn set_mode(&mut self, core: &mut Core, mode: &str) -> io::Result<()> {
@@ -349,6 +356,8 @@ impl Claude {
             self.outcome.take()
         };
         core.turn_over(outcome);
+        // A report that can not be asked for leaves the last one.
+        let _ = self.read_context(core, false);
     }
 
     fn result(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
@@ -388,6 +397,16 @@ impl Claude {
             Sent::Server(order) => return self.ordered(core, &order, response),
             sent => sent,
         };
+        // Older versions do not know the request; then there is no report.
+        if let Sent::Context(print) = sent {
+            if let Some(report) = Report::of_claude(&response["response"]) {
+                core.change(true, |live| live.context = Some(report));
+            }
+            if print && text(response, "subtype") != "error" {
+                core.note(context_of(&response["response"]))?;
+            }
+            return Ok(());
+        }
         if text(response, "subtype") == "error" {
             let error = text(response, "error");
             return match sent {
@@ -421,8 +440,7 @@ impl Claude {
                 }
                 core.change(true, |live| live.mcp.listed(servers));
             }
-            Sent::Context => core.note(context_of(&response["response"]))?,
-            Sent::Initialize | Sent::Interrupt | Sent::Server(_) => {}
+            Sent::Initialize | Sent::Interrupt | Sent::Server(_) | Sent::Context(_) => {}
         }
         Ok(())
     }
@@ -584,10 +602,7 @@ impl Protocol for Claude {
                 self.set_mode(core, &mode)?;
             }
             ("mcp", "") => self.read_servers(core, true)?,
-            ("context", "") => {
-                let request = json!({"subtype": "get_context_usage"});
-                self.control(core, Sent::Context, &request)?;
-            }
+            ("context", "") => self.read_context(core, true)?,
             // Its own commands and those of the project go to it.
             _ => return Ok(false),
         }

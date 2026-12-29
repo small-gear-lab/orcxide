@@ -6588,5 +6588,16 @@
   "{} tools#one": "{} 個工具",
   "Needs sign-in. Send a message to sign in here.": "需要登入。傳送訊息後即可在此登入。",
   "Failed: {}": "失敗：{}",
-  "Not started": "尚未啟動"
+  "Not started": "尚未啟動",
+  "System prompt": "系統提示詞",
+  "System tools": "系統工具",
+  "MCP tools": "MCP 工具",
+  "MCP instructions": "MCP 指令",
+  "Custom agents": "自訂代理程式",
+  "Memory files": "記憶檔案",
+  "Messages": "訊息",
+  "Autocompact buffer": "自動壓縮緩衝區",
+  "Compact buffer": "壓縮緩衝區",
+  "Free space": "剩餘空間",
+  "On demand, not counted": "按需載入，不計入用量"
 }

@@ -22,6 +22,7 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 
+use super::context::Report;
 use super::live::{Block, Model};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -746,6 +747,12 @@ impl Codex {
             "turn/completed" => {
                 self.turn_completed(core, params.get("turn").unwrap_or(&Value::Null))
             }
+            "thread/tokenUsage/updated" => {
+                if let Some(report) = Report::of_codex(params) {
+                    core.change(false, |live| live.context = Some(report));
+                }
+                Ok(())
+            }
             "item/agentMessage/delta" => self.delta(core, params, false),
             "item/reasoning/summaryTextDelta" | "item/reasoning/textDelta" => {
                 self.delta(core, params, true)
@@ -876,7 +883,10 @@ impl Protocol for Codex {
             ("clear" | "new", "") if self.turn.is_none() && !self.starting => {
                 self.thread = None;
                 self.resume = None;
-                core.change(true, super::live::Live::clear_turn);
+                core.change(true, |live| {
+                    live.clear_turn();
+                    live.context = None;
+                });
                 self.open_thread(core)?;
             }
             ("compact", "") => {

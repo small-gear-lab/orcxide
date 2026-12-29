@@ -6588,5 +6588,16 @@
   "{} tools#one": "도구 {}개",
   "Needs sign-in. Send a message to sign in here.": "로그인이 필요합니다. 메시지를 보내면 여기서 로그인할 수 있습니다.",
   "Failed: {}": "실패: {}",
-  "Not started": "시작하지 않음"
+  "Not started": "시작하지 않음",
+  "System prompt": "시스템 프롬프트",
+  "System tools": "시스템 도구",
+  "MCP tools": "MCP 도구",
+  "MCP instructions": "MCP 지침",
+  "Custom agents": "사용자 지정 에이전트",
+  "Memory files": "메모리 파일",
+  "Messages": "메시지",
+  "Autocompact buffer": "자동 압축 버퍼",
+  "Compact buffer": "압축 버퍼",
+  "Free space": "남은 공간",
+  "On demand, not counted": "필요 시 로드, 사용량에서 제외"
 }

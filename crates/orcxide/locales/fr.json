@@ -6691,5 +6691,16 @@
   "{} tools#one": "{} outils",
   "Needs sign-in. Send a message to sign in here.": "Connexion requise. Envoyez un message pour vous connecter ici.",
   "Failed: {}": "Échec : {}",
-  "Not started": "Non démarré"
+  "Not started": "Non démarré",
+  "System prompt": "Prompt système",
+  "System tools": "Outils système",
+  "MCP tools": "Outils MCP",
+  "MCP instructions": "Instructions MCP",
+  "Custom agents": "Agents personnalisés",
+  "Memory files": "Fichiers de mémoire",
+  "Messages": "Messages",
+  "Autocompact buffer": "Tampon de compaction auto.",
+  "Compact buffer": "Tampon de compaction",
+  "Free space": "Espace libre",
+  "On demand, not counted": "À la demande, non comptés"
 }

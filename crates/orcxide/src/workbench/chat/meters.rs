@@ -31,7 +31,7 @@ use crate::workbench::{Id, Workbench};
 /// What the agent is sent to go on after a limit, in Orca's words.
 const CONTINUE: &str = "Continue where you left off. Retry with the same models you were using, including for subagents.";
 
-fn tokens(count: u64) -> String {
+pub(super) fn tokens(count: u64) -> String {
     let short = |tenths: u64, unit: &str| {
         if tenths.is_multiple_of(10) {
             format!("{}{unit}", tenths / 10)
@@ -67,7 +67,7 @@ pub(in crate::workbench) fn clock(at: i64) -> String {
 }
 
 /// The ring of the context used, with the numbers under the pointer.
-pub(super) fn ring(used: Used, cx: &App) -> impl IntoElement {
+pub(super) fn ring(used: Used, reported: bool, cx: &App) -> impl IntoElement + use<> {
     let percent = used.percentage();
     let mut said = trf(
         "Context {} of {} tokens, {}% used",
@@ -77,8 +77,10 @@ pub(super) fn ring(used: Used, cx: &App) -> impl IntoElement {
             &percent.to_string(),
         ],
     );
-    said.push('\n');
-    said.push_str(tr("Estimated from the last response."));
+    if !reported {
+        said.push('\n');
+        said.push_str(tr("Estimated from the last response."));
+    }
     if used.assumed {
         said.push('\n');
         said.push_str(tr("The size of the window is assumed."));

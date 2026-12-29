@@ -5677,8 +5677,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   opened by the window that asked for it. The chat is on this machine, so the field where Orca takes the address the
   browser landed on is not needed. Not built: the servers of a chat at rest, Orca's own list of servers in the tray
   with its check and sign-in, and "Manage MCP servers".
-- **`/context` answers in the chat.** The client asks the agent (`get_context_usage`) and the answer stands after the
-  conversation until the next message.
+- **The ring of the context is the agent's report**: `get_context_usage` of Claude Code, asked for after each turn,
+  and `thread/tokenUsage/updated` of Codex. A click shows the breakdown with the parts and colours of Orca, those of
+  Codex without parts, as it gives none. Orca opens it on hover too. `/context` still answers in the chat.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
 

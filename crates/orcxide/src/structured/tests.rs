@@ -390,6 +390,9 @@ fn the_servers_and_the_context_are_said_when_asked() {
     types.write_all(b"/context\r").expect("typed");
     until("context", || note().contains("40 of 200 tokens"));
     assert!(note().contains("- Messages: 12"));
+    let report = place.live().context.expect("report");
+    assert_eq!((report.used, report.percentage()), (40, 20));
+    assert_eq!(report.categories[0].name, "Messages");
     drop(types);
     talk.join().expect("joined").expect("talked");
 }
@@ -517,6 +520,7 @@ while read -r line; do
           say '{"id":"q","method":"item/tool/requestUserInput","params":{"threadId":"th-1","questions":[{"id":"which","header":"Pick","question":"Which?","options":[{"label":"A"},{"label":"B"}]}]}}'
           read -r answer
           printf '%s\n' "$answer" >> "$here/told"
+          told thread/tokenUsage/updated '{"threadId":"th-1","tokenUsage":{"last":{"totalTokens":30},"modelContextWindow":120}}'
           done_turn completed ;;
       esac ;;
     *'"method":"config/read"'*)
@@ -612,6 +616,9 @@ fn codex_is_driven_over_its_app_server() {
         .expect("answered");
     until("end of the turn", || says(&status, "done"));
     let told_it = place.read("told");
+    until("context", || {
+        place.live().context.is_some_and(|c| c.percentage() == 25)
+    });
     assert!(told_it.contains(r#""decision":"accept""#), "{told_it}");
     assert!(
         told_it.contains(r#""answers":{"which":{"answers":["A"]}}"#),

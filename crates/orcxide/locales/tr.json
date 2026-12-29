@@ -6615,5 +6615,16 @@
   "{} tools#one": "{} araç",
   "Needs sign-in. Send a message to sign in here.": "Oturum açılmalı. Burada oturum açmak için bir mesaj gönderin.",
   "Failed: {}": "Başarısız: {}",
-  "Not started": "Başlatılmadı"
+  "Not started": "Başlatılmadı",
+  "System prompt": "Sistem istemi",
+  "System tools": "Sistem araçları",
+  "MCP tools": "MCP araçları",
+  "MCP instructions": "MCP talimatları",
+  "Custom agents": "Özel ajanlar",
+  "Memory files": "Bellek dosyaları",
+  "Messages": "Mesajlar",
+  "Autocompact buffer": "Otomatik sıkıştırma arabelleği",
+  "Compact buffer": "Sıkıştırma arabelleği",
+  "Free space": "Boş alan",
+  "On demand, not counted": "Gerektikçe, sayılmaz"
 }

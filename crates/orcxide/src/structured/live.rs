@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use orcxide_core::{Aside, Message};
 use serde::{Deserialize, Serialize};
 
+use super::context::Report;
 use super::mcp::Mcp;
 
 /// The file beside `status` whose being there says that the tab is a structured chat.
@@ -64,6 +65,8 @@ pub struct Live {
     pub models: Vec<Model>,
     /// The MCP servers it connects, once they were asked for.
     pub mcp: Mcp,
+    /// What it reported of its context last.
+    pub context: Option<Report>,
 }
 
 impl Live {

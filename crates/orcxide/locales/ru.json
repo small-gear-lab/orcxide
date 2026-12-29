@@ -6878,5 +6878,16 @@
   "{} tools#one": "{} инструмента",
   "Needs sign-in. Send a message to sign in here.": "Требуется вход. Отправьте сообщение, чтобы войти здесь.",
   "Failed: {}": "Сбой: {}",
-  "Not started": "Не запущен"
+  "Not started": "Не запущен",
+  "System prompt": "Системный промпт",
+  "System tools": "Системные инструменты",
+  "MCP tools": "Инструменты MCP",
+  "MCP instructions": "Инструкции MCP",
+  "Custom agents": "Пользовательские агенты",
+  "Memory files": "Файлы памяти",
+  "Messages": "Сообщения",
+  "Autocompact buffer": "Буфер автосжатия",
+  "Compact buffer": "Буфер сжатия",
+  "Free space": "Свободно",
+  "On demand, not counted": "По запросу, не учитывается"
 }

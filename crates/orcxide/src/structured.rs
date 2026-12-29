@@ -9,6 +9,7 @@
 
 mod claude;
 mod codex;
+pub mod context;
 mod live;
 pub mod mcp;
 mod session;

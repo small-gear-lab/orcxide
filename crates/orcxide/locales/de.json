@@ -6688,5 +6688,16 @@
   "{} tools#one": "{} Werkzeuge",
   "Needs sign-in. Send a message to sign in here.": "Anmeldung nötig. Zum Anmelden hier eine Nachricht senden.",
   "Failed: {}": "Fehler: {}",
-  "Not started": "Nicht gestartet"
+  "Not started": "Nicht gestartet",
+  "System prompt": "Systemprompt",
+  "System tools": "Systemtools",
+  "MCP tools": "MCP-Tools",
+  "MCP instructions": "MCP-Anweisungen",
+  "Custom agents": "Eigene Agenten",
+  "Memory files": "Gedächtnisdateien",
+  "Messages": "Nachrichten",
+  "Autocompact buffer": "Puffer für Autokomprimierung",
+  "Compact buffer": "Komprimierungspuffer",
+  "Free space": "Freier Platz",
+  "On demand, not counted": "Bei Bedarf, nicht mitgezählt"
 }

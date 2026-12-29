@@ -6588,5 +6588,16 @@
   "{} tools#one": "{} 个工具",
   "Needs sign-in. Send a message to sign in here.": "需要登录，发送一条消息即可在这里登录",
   "Failed: {}": "失败：{}",
-  "Not started": "尚未启动"
+  "Not started": "尚未启动",
+  "System prompt": "系统提示词",
+  "System tools": "系统工具",
+  "MCP tools": "MCP 工具",
+  "MCP instructions": "MCP 指令",
+  "Custom agents": "自定义智能体",
+  "Memory files": "记忆文件",
+  "Messages": "消息",
+  "Autocompact buffer": "自动压缩缓冲区",
+  "Compact buffer": "压缩缓冲区",
+  "Free space": "剩余空间",
+  "On demand, not counted": "按需加载，不计入用量"
 }

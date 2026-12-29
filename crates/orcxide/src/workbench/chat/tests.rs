@@ -288,7 +288,7 @@ fn the_servers_of_a_structured_chat_are_listed_and_signed_in_to(cx: &mut TestApp
 beside="${ORCXIDE_STATUS%.*}"
 : > "$beside.structured"
 printf s-9 > "$beside.session"
-echo '{"mcp":{"read":true,"servers":[{"name":"docs","state":"needs-auth","source":"user","sign_in":true,"toggle":true}]}}' > "$beside.live"
+echo '{"context":{"used":50,"window":200,"categories":[{"name":"Messages","tokens":40}]},"mcp":{"read":true,"servers":[{"name":"docs","state":"needs-auth","source":"user","sign_in":true,"toggle":true}]}}' > "$beside.live"
 printf done > "$ORCXIDE_STATUS"
 stty -echo -icanon
 printf '\033[?2004h'
@@ -325,6 +325,14 @@ cat > ROOT/key
             && std::fs::read_dir(root.join("status")).is_ok_and(|mut files| {
                 files.any(|f| f.is_ok_and(|f| f.path().extension().is_some_and(|e| e == "live")))
             })
+    });
+    // The ring is the report of the agent, which shows its parts.
+    until(cx, "no ring", &mut |cx| {
+        cx.debug_bounds("context-ring").is_some()
+    });
+    click_selector("context-ring", cx);
+    until(cx, "no breakdown", &mut |cx| {
+        cx.debug_bounds("context-card").is_some()
     });
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

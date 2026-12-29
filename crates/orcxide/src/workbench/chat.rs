@@ -9,6 +9,7 @@ pub(super) mod approval;
 mod asides;
 mod branching;
 mod ci;
+mod context_card;
 mod context_menu;
 mod details;
 mod find;
@@ -143,6 +144,8 @@ pub(super) struct Chat {
     ci: ci::Watch,
     /// The MCP servers of a structured chat.
     tray: mcp_tray::Tray,
+    /// What the agent of a structured chat reports of its context.
+    card: context_card::Card,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
 }
@@ -161,6 +164,28 @@ impl Chat {
     /// The transcript that was read last.
     fn transcript(&self) -> Option<&std::path::Path> {
         self.read.as_ref().map(|(file, _)| file.as_path())
+    }
+
+    /// Take what was read beside the conversation: the questions of Codex, and what the client of a structured
+    /// chat says; a page to open.
+    fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
+        self.codex_asks = asks.unwrap_or_default();
+        let (mcp, report) = said?;
+        self.card.report = report;
+        self.tray.told(mcp)
+    }
+
+    /// Show the conversation as it was read.
+    fn show_read(
+        &mut self,
+        shown: orcxide_core::Shown,
+        pictures: Vec<Vec<rows::Drawn>>,
+        linked: Vec<Option<String>>,
+        read: (PathBuf, SystemTime),
+    ) {
+        self.show(shown, pictures);
+        self.linked = linked;
+        self.read = Some(read);
     }
 
     /// Whether a card asks for an answer.
@@ -259,6 +284,7 @@ impl Workbench {
             predicted: predict::Turn::Unseen,
             ci: ci::Watch::default(),
             tray: mcp_tray::Tray::default(),
+            card: context_card::Card::default(),
         });
     }
 
@@ -369,7 +395,9 @@ impl Workbench {
             } else {
                 chat_window(&agent, &file, limit)
             };
-            let mcp = structured.then(|| add_live(&mut shown, &status_file));
+            let said = structured
+                .then(|| add_live(&mut shown, &status_file))
+                .flatten();
             // The files that a host names are fetched, not looked for here.
             let pictures = if let Some((reach, ssh, _)) = &remote {
                 host::pictures(reach, ssh, &status_file, &shown.messages)
@@ -398,22 +426,19 @@ impl Workbench {
                 }
                 paths::linked_messages(&shown.messages, &from)
             });
-            Some(((shown, pictures, linked), (file, modified), asks, mcp))
+            Some(((shown, pictures, linked), (file, modified), asks, said))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some(((shown, pictures, linked), read, asks, mcp)) = reading.await else {
+            let Some(((shown, pictures, linked), read, asks, said)) = reading.await else {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
                 if let Some(chat) = this.chat_mut(pane) {
                     // What was read before earlier messages were asked for does not answer that.
                     if chat.limit == limit {
-                        chat.show(shown, pictures);
-                        chat.linked = linked;
-                        chat.read = Some(read);
+                        chat.show_read(shown, pictures, linked, read);
                     }
-                    chat.codex_asks = asks.unwrap_or_default();
-                    if let Some(url) = mcp.flatten().and_then(|mcp| chat.tray.told(mcp)) {
+                    if let Some(url) = chat.take_said(said, asks) {
                         cx.open_url(&url);
                     }
                     this.with_chat(pane, |this| this.read_question(window, cx));
@@ -641,6 +666,7 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_2()
+            .children(Self::context_card(chat, cx))
             .child(self.messages_area(chat, cx))
             .children(asks.then_some(tr(
                 "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
@@ -711,7 +737,7 @@ impl Workbench {
     fn show_terminal_row(&self, chat: &Chat, cx: &Context<Self>) -> Div {
         let row = div().flex().justify_end().items_center().gap_2();
         row.children(self.agent_options(chat, cx))
-            .children(chat.context.map(|used| meters::ring(used, cx)))
+            .children(Self::context_meter(chat, cx))
             .child(
                 Button::new("show-terminal")
                     .debug_selector(|| "show-terminal".to_owned())
@@ -786,16 +812,19 @@ impl Workbench {
     }
 }
 
-/// Add to what was `shown` of a structured chat what its client says beside it; its MCP servers.
-fn add_live(
-    shown: &mut orcxide_core::Shown,
-    status: &std::path::Path,
-) -> Option<crate::structured::mcp::Mcp> {
+/// What the client of a structured chat says beside the conversation: its MCP servers and its context.
+type Said = (
+    crate::structured::mcp::Mcp,
+    Option<crate::structured::context::Report>,
+);
+
+/// Add to what was `shown` of a structured chat what its client says beside it.
+fn add_live(shown: &mut orcxide_core::Shown, status: &std::path::Path) -> Option<Said> {
     let live = crate::structured::Live::read(status)?;
     live.add_to(&mut shown.messages);
     // What was chosen holds before anything was answered with it.
     shown.model = live.model.or_else(|| shown.model.take());
-    Some(live.mcp)
+    Some((live.mcp, live.context))
 }
 
 /// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.

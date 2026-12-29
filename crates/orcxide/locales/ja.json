@@ -6587,5 +6587,16 @@
   "{} tools#one": "{} 個のツール",
   "Needs sign-in. Send a message to sign in here.": "サインインが必要です。メッセージを送信すると、ここでサインインできます。",
   "Failed: {}": "失敗: {}",
-  "Not started": "未開始"
+  "Not started": "未開始",
+  "System prompt": "システムプロンプト",
+  "System tools": "システムツール",
+  "MCP tools": "MCP ツール",
+  "MCP instructions": "MCP の指示",
+  "Custom agents": "カスタム Agent",
+  "Memory files": "メモリーファイル",
+  "Messages": "メッセージ",
+  "Autocompact buffer": "自動圧縮用バッファ",
+  "Compact buffer": "圧縮用バッファ",
+  "Free space": "空き容量",
+  "On demand, not counted": "必要時に読み込み・使用量に含まず"
 }
