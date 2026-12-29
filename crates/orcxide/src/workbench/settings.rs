@@ -3587,6 +3587,24 @@ impl Workbench {
             }))
     }
 
+    /// The row of a setting and what is said right under it.
+    fn row_with_what_follows(
+        &self,
+        setting: &'static Setting,
+        config: &Config,
+        fixed: bool,
+        cx: &Context<Self>,
+    ) -> impl Iterator<Item = AnyElement> {
+        let row = self
+            .setting_row(setting, config, fixed, cx)
+            .into_any_element();
+        // Who does not follow a new default is said where it was changed.
+        let kept = (setting.key == "agents.default_surface")
+            .then(|| self.kept_surfaces(config, cx))
+            .flatten();
+        std::iter::once(row).chain(kept.map(IntoElement::into_any_element))
+    }
+
     pub(super) fn settings_view(&self, cx: &Context<Self>) -> AnyElement {
         let Some(files) = &self.settings.files else {
             return div().into_any_element();
@@ -3611,9 +3629,9 @@ impl Workbench {
             let rows: Vec<_> = SETTINGS
                 .iter()
                 .filter(|s| s.section == section && s.matches(&sought) && s.applies(&config))
-                .map(|setting| {
+                .flat_map(|setting| {
                     let fixed = managed(&files.managed, setting.key);
-                    self.setting_row(setting, &config, fixed, cx).into_any_element()
+                    self.row_with_what_follows(setting, &config, fixed, cx)
                 })
                 .chain(values.into_iter().map(IntoElement::into_any_element))
                 .chain(under)

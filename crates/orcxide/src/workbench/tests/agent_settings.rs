@@ -172,3 +172,28 @@ fn a_tab_is_named_after_the_first_prompt_when_that_is_on(cx: &mut TestAppContext
     assert_eq!(title(cx), "mine");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn those_that_keep_their_own_surface_are_named_right_under_the_default(cx: &mut TestAppContext) {
+    let (root, view, cx) = agents_page(cx, "agents-kept");
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let own = Some("terminal".into());
+            this.put_setting("agents.settings.claude.surface", own, window, cx);
+            let surface = Some("chat".into());
+            this.put_setting("agents.default_surface", surface, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let at = |cx: &mut VisualTestContext, selector: &'static str| {
+        cx.debug_bounds(selector)
+            .unwrap_or_else(|| panic!("no {selector}"))
+    };
+    let follow = at(cx, "agents-follow-surface");
+    assert!(follow.top() > at(cx, "setting-agents.default_surface").bottom());
+    // Above the list of the agents, however long it is.
+    assert!(follow.bottom() < at(cx, "agent-switch-claude").top());
+    let next = at(cx, "setting-agents.default_surface").bottom();
+    assert!(follow.top() - next < px(100.), "{follow:?} {next:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}

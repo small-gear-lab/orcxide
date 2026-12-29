@@ -664,7 +664,7 @@ impl Workbench {
     }
 
     /// After a change of where agents open: those that stay where they were set, and one click for them to follow.
-    fn kept_surfaces(&self, config: &Config, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn kept_surfaces(&self, config: &Config, cx: &Context<Self>) -> Option<Div> {
         if !self.settings.agents.surface_changed {
             return None;
         }
@@ -788,9 +788,6 @@ impl Workbench {
                 .into_any_element()
         };
         rows.extend(installed.iter().map(|agent| row(agent, true)));
-        if let Some(kept) = self.kept_surfaces(&config, cx) {
-            rows.insert(0, kept.into_any_element());
-        }
         let count = trf("{} agents", &[&missing.len().to_string()]);
         rows.push(heading(tr("Available to install"), count).into_any_element());
         rows.extend(missing.iter().map(|agent| row(agent, false)));

@@ -5564,7 +5564,7 @@ listed, with no login typed into the menu (`reviewed-by:` typed into the search 
 As in Orca, the row of an installed agent that has a chat offers "Chat | CLI": choosing other than "Open agents as"
 keeps that choice for the agent (`agents.settings.<id>.surface`), choosing the default drops it. After the default is
 changed, the agents that stay where they were are named with "Set all to …". Not as Orca: the notice is a line on the
-page of the agents, not a toast, and there is no "Choose per agent" link.
+page of the agents, right under "Open agents as", not a toast, and there is no "Choose per agent" link.
 
 ## The page of an empty tab (ported from Orca)
 
