@@ -14,6 +14,7 @@ use orcxide_core::{Plan, Task, TaskStatus};
 
 use super::Chat;
 use crate::i18n::{tr, trf};
+use crate::structured::Order;
 use crate::workbench::Workbench;
 
 fn label(task: &Task) -> &str {
@@ -206,7 +207,10 @@ impl Workbench {
             } else {
                 div().child(trf("{} background tasks", &[&count]))
             };
-            let rows = chat.background.iter().map(|one| {
+            // Only the client of a structured chat of Claude Code can stop one of them.
+            let stops =
+                chat.kind() == "claude" && crate::structured::marker(&chat.status_file).exists();
+            let rows = chat.background.iter().enumerate().map(|(at, one)| {
                 let kind = if one.agent {
                     tr("Background agent")
                 } else {
@@ -217,6 +221,17 @@ impl Workbench {
                     .gap_2()
                     .child(div().opacity(0.6).child(kind))
                     .child(div().min_w_0().truncate().child(one.label.clone()))
+                    .children(one.id.clone().filter(|_| stops).map(|task| {
+                        div()
+                            .id(("stop-task", at))
+                            .debug_selector(move || format!("stop-task-{at}"))
+                            .cursor_pointer()
+                            .text_color(cx.theme().danger)
+                            .child(tr("Stop"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.order_chat(&Order::StopTask(task.clone()), cx);
+                            }))
+                    }))
             });
             let body = div().flex().flex_col().pl_4().children(rows);
             docked.push(fold("docked-background", title, Some(body)));

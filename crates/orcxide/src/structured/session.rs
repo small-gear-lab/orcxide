@@ -94,6 +94,8 @@ pub enum Reply {
 #[serde(rename_all = "snake_case")]
 pub enum Order {
     Mcp(mcp::Order),
+    /// Stop one background task of Claude Code, by the name it has for it.
+    StopTask(String),
 }
 
 /// The protocol of one agent.

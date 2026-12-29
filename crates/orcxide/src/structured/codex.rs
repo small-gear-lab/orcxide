@@ -937,6 +937,8 @@ impl Protocol for Codex {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
+            // Its app server has nothing that stops one of them.
+            Order::StopTask(_) => Ok(()),
         }
     }
 

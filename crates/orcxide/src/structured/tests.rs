@@ -399,6 +399,14 @@ fn the_servers_and_the_context_are_said_when_asked() {
     assert!(note().contains("- Messages: 12"));
     let report = place.live().context.expect("report");
     assert_eq!((report.used, report.percentage()), (40, 20));
+    types
+        .write_all(&told(r#"{"stop_task":"b1"}"#))
+        .expect("ordered");
+    until("stopped", || {
+        place
+            .read("told")
+            .contains(r#""subtype":"stop_task","task_id":"b1""#)
+    });
     assert_eq!(report.categories[0].name, "Messages");
     drop(types);
     talk.join().expect("joined").expect("talked");

@@ -62,6 +62,8 @@ enum Sent {
     Servers(bool),
     /// An order about a server.
     Server(mcp::Order),
+    /// A background task is to stop; only a refusal says anything.
+    StopTask,
     /// The report of the context; `true` to print it too.
     Context(bool),
 }
@@ -454,7 +456,11 @@ impl Claude {
                 }
                 core.change(true, |live| live.mcp.listed(servers));
             }
-            Sent::Initialize | Sent::Interrupt | Sent::Server(_) | Sent::Context(_) => {}
+            Sent::Initialize
+            | Sent::Interrupt
+            | Sent::Server(_)
+            | Sent::Context(_)
+            | Sent::StopTask => {}
         }
         Ok(())
     }
@@ -634,6 +640,10 @@ impl Protocol for Claude {
     fn order(&mut self, core: &mut Core, order: Order) -> io::Result<()> {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
+            Order::StopTask(task) => {
+                let request = json!({"subtype": "stop_task", "task_id": task});
+                self.control(core, Sent::StopTask, &request)
+            }
         }
     }
 
