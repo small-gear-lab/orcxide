@@ -425,7 +425,7 @@ impl Workbench {
             .filter(|_| view.default.as_deref() == Some(email.as_str()))
             .map(|next| trf("{} becomes the default.", &[&next.email]));
         let note = if revoke {
-            "Bots stop using this account here, and Google cancels Orca’s access everywhere it was allowed."
+            "Bots stop using this account here, and Google cancels orcxide’s access everywhere it was allowed."
         } else if view.accounts.len() > 1 {
             "Bots stop using this account here."
         } else {

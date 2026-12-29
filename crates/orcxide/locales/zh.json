@@ -6013,7 +6013,7 @@
   "This file is too large to be a Google app file.": "此文件过大，不可能是 Google 应用文件",
   "Saved. Send the file to your teammates.": "已保存。请将文件发送给你的队友",
   "Couldn’t save the file. Try again.": "无法保存文件，请重试",
-  "Bots stop using this account here, and Google cancels Orca’s access everywhere it was allowed.": "Bots 将停止在此处使用此账户，Google 也会在所有已授权的地方撤销 Orca 的访问权限",
+  "Bots stop using this account here, and Google cancels orcxide’s access everywhere it was allowed.": "Bots 将停止在此处使用此账户，Google 也会在所有已授权的地方撤销 orcxide 的访问权限",
   "Bots stop using this account here.": "Bots 将停止在此处使用此账户",
   "Bots stop using this account here. Bot settings stay, so Connect Google turns it back on.": "Bots 将停止在此处使用此账户。Bot 设置会保留，之后点击“连接 Google”即可重新开启",
   "Finish connecting Google in your browser.": "请在浏览器中完成 Google 连接",
