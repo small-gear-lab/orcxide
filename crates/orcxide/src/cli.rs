@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use orcxide_core::{
-    NewWorktree, Places, Projects, Query, Removal, Roots, Status, find_command, running, search,
+    NewWorktree, Places, Projects, Query, Removal, Roots, Status, find_command, search,
 };
 use orcxide_protocol::{ConnectError, runtime_directory};
 use serde_json::json;
@@ -134,7 +134,8 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
   orcxide agent hooks status|on|off [--force]
   orcxide file open-changed        show every changed file of the worktree in the window
   orcxide diagnostics memory       what orcxide and each worktree take
-  orcxide ports                    what listens and runs in each worktree
+  orcxide ports [--worktree SELECTOR] [--all]
+                                   the listening ports of the workspace here, as `orca ports`
   orcxide search TEXT              lines of the files here that hold TEXT
   orcxide search --query TEXT      conversations that say the words of TEXT: --scope, --limit, --cursor, --agent,
                                    --path, --since, --sort relevance|newest, --index-status, as `orca search`
@@ -254,7 +255,7 @@ pub const HELP: &str = "orcxide — work with agents in git worktrees
 
   orcxide daemon [stop|restart]    the process that keeps terminals alive
 
-`list` (also of skills and bots), `ps`, `ports`, `search`, `changes` and `diagnostics` take --json.
+`list` (also of skills and bots), `ps`, `search`, `changes` and `diagnostics` take --json.
 ";
 
 /// Why `words` are neither a command of orcxide nor a program to open the window with; nothing when they are one.
@@ -309,7 +310,6 @@ pub fn run(words: &[String], here: &Path, out: &mut impl Write) -> Result<(), St
     match words.first().map(String::as_str) {
         Some("repo") => repo(&repositories()?, here, &words[1..], json, out),
         Some("worktree") => worktree(&repositories()?, here, &words[1..], json, out),
-        Some("ports") => ports(&repositories()?, json, out),
         Some("search") if session_search::asked(&words[1..]) => {
             let places = places_of_user()?;
             session_search::run(&places, &words[1..], json, out)
@@ -468,38 +468,6 @@ fn listed_by_orca(file: &Path) -> Result<Vec<PathBuf>, String> {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .collect())
-}
-
-fn ports(repositories: &Repositories, as_json: bool, out: &mut impl Write) -> Result<(), String> {
-    let workspaces: Vec<PathBuf> = repositories
-        .list()
-        .into_iter()
-        .flat_map(|p| p.worktrees.into_iter().map(|w| w.path))
-        .collect();
-    let mut found: Vec<_> = running(&workspaces).into_iter().collect();
-    found.sort_by(|a, b| a.0.cmp(&b.0));
-    if as_json {
-        let list: Vec<_> = found
-            .iter()
-            .map(|(path, r)| {
-                json!({"worktree": path, "ports": r.ports, "processes": r.processes, "memory": r.memory})
-            })
-            .collect();
-        return writeln!(out, "{}", json!(list)).map_err(|error| error.to_string());
-    }
-    found
-        .iter()
-        .try_for_each(|(path, r)| {
-            let ports: Vec<String> = r.ports.iter().map(ToString::to_string).collect();
-            writeln!(
-                out,
-                "{}\t{}\t{} processes",
-                path.display(),
-                ports.join(","),
-                r.processes
-            )
-        })
-        .map_err(|error| error.to_string())
 }
 
 fn found(here: &Path, words: &[String], as_json: bool, out: &mut impl Write) -> Result<(), String> {

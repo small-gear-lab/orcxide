@@ -34,6 +34,30 @@ fn holder<'a>(workspaces: &'a [PathBuf], directory: &Path) -> Option<&'a PathBuf
         .max_by_key(|w| w.as_os_str().len())
 }
 
+/// The workspace a command line names: the longest path of one that stands in it as a whole.
+fn named_in<'a>(workspaces: &'a [PathBuf], command: &str) -> Option<&'a PathBuf> {
+    let ends = |rest: &str| {
+        let after = rest.chars().next();
+        after.is_none_or(|c| c == '/' || c == '"' || c == '\'' || c.is_whitespace())
+    };
+    workspaces
+        .iter()
+        .filter(|w| w.components().count() > 1)
+        .filter(|w| {
+            w.to_str().is_some_and(|path| {
+                command
+                    .match_indices(path)
+                    .any(|(at, _)| ends(&command[at + path.len()..]))
+            })
+        })
+        .max_by_key(|w| w.as_os_str().len())
+}
+
+fn command_of(process: &Path) -> String {
+    fs::read(process.join("cmdline"))
+        .map_or_default(|words| String::from_utf8_lossy(&words).replace('\0', " "))
+}
+
 /// A port that something listens on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listener {
@@ -248,6 +272,8 @@ pub fn machine_memory() -> u64 {
 pub struct Seen {
     pub running: HashMap<PathBuf, Running>,
     pub external: Vec<Listener>,
+    /// The processes that are of a workspace by their command line and not by their directory.
+    pub by_command: HashSet<u32>,
 }
 
 /// What runs in each of the workspaces now. Processes of other users cannot be read and are left out.
@@ -292,7 +318,19 @@ pub fn scan(workspaces: &[PathBuf]) -> Seen {
             process: name_of(&process),
         };
         let Some(workspace) = workspace else {
-            outside.extend(held.iter().map(|one| (one.0, listener(one))));
+            // A server that was started elsewhere with the workspace on its command line is the workspace's, as in Orca.
+            let by_command = (!held.is_empty())
+                .then(|| named_in(workspaces, &command_of(&process)))
+                .flatten();
+            if let Some(workspace) = by_command {
+                let running = found.running.entry(workspace.clone()).or_default();
+                claimed.extend(held.iter().map(|one| one.0));
+                running.ports.extend(held.iter().map(|one| one.1));
+                running.listeners.extend(held.iter().map(listener));
+                found.by_command.insert(pid);
+            } else {
+                outside.extend(held.iter().map(|one| (one.0, listener(one))));
+            }
             continue;
         };
         let running = found.running.entry(workspace.clone()).or_default();
@@ -359,7 +397,9 @@ pub fn stop_listener(
     let handle = pidfd_open(named, PidfdFlags::empty()).map_err(|_| Refused::Gone)?;
     let process = PathBuf::from(format!("/proc/{pid}"));
     let cwd = fs::read_link(process.join("cwd")).map_err(|_| Refused::NotOwned)?;
-    if holder(workspaces, &cwd).map(PathBuf::as_path) != Some(workspace) {
+    let command = command_of(&process);
+    let owner = holder(workspaces, &cwd).or_else(|| named_in(workspaces, &command));
+    if owner.map(PathBuf::as_path) != Some(workspace) {
         return Err(Refused::NotOwned);
     }
     let sockets = sockets();
@@ -458,6 +498,15 @@ mod tests {
             process: String::new(),
         };
         assert_eq!(v6.address(), "[::1]:80");
+    }
+
+    #[test]
+    fn a_command_line_names_a_workspace_as_a_whole() {
+        let workspaces = [PathBuf::from("/r"), PathBuf::from("/r/.w/a")];
+        let of = |command| named_in(&workspaces, command);
+        assert_eq!(of("node /r/.w/a/server.js"), Some(&workspaces[1]));
+        assert_eq!(of("serve --dir=/r"), Some(&workspaces[0]));
+        assert_eq!(of("node /rest/server.js"), None);
     }
 
     #[test]

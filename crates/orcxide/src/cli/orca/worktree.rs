@@ -147,7 +147,7 @@ pub(super) struct Found {
 }
 
 impl Found {
-    fn id(&self) -> String {
+    pub(super) fn id(&self) -> String {
         format!(
             "{}::{}",
             repo::id(&self.repository),
@@ -294,6 +294,10 @@ impl Found {
         &self.worktree.path
     }
 
+    pub(super) fn repository(&self) -> &Path {
+        &self.repository
+    }
+
     /// Whether this is the primary checkout of its project.
     pub(super) const fn is_main(&self) -> bool {
         self.main
@@ -318,7 +322,11 @@ impl Found {
     }
 }
 
-fn select(repositories: &Repositories, here: &Path, selector: &str) -> Result<Found, Failure> {
+pub(super) fn select(
+    repositories: &Repositories,
+    here: &Path,
+    selector: &str,
+) -> Result<Found, Failure> {
     let all = listed(repositories).into_iter();
     let missing = || {
         Failure::new(

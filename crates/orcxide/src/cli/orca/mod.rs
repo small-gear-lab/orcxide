@@ -27,6 +27,7 @@ mod jira;
 mod linear;
 mod members;
 pub mod older;
+mod ports;
 mod reference;
 
 pub use worktree::path_of_user as worktree_path;
@@ -98,6 +99,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::computer::specs::SPECS,
     crate::cli::bundled::SPECS,
     jira::SPECS,
+    ports::SPECS,
     linear::SPECS,
     reference::SPECS,
     crate::cli::orchestration::SPECS,
