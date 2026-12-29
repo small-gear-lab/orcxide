@@ -4873,6 +4873,10 @@ ends between the paste and the Enter gets no Enter.
 
 ## Automations: the list as Orca's (#643)
 
+As in Orca, a schedule that comes at most every 15 minutes starts up to 3 minutes after its time, a delay that is the
+same each time for one automation, so that hourly and daily runs do not all start at :00. A wait is not delayed. A run
+is missed when it is later than its grace and 2 minutes more, the delay not counted.
+
 The page has Orca's two tabs, "Automations" and "Runs", one reload button and "New Automation". The list has Orca's
 "Filters" menu (status, last run, agent, with a search among the agents) with a chip for each that narrows it, and its
 columns: name with the schedule in words, project, next run, last run. A missed run counts as skipped there, not as

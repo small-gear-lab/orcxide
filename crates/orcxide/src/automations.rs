@@ -533,9 +533,14 @@ impl Store {
             let Some(at) = Schedule::parse(&automation.schedule)?.due(after, now, zone) else {
                 continue;
             };
+            // Not yet its turn: it stays unchecked, so that the next look finds it again.
+            let spread = spread(&automation.name, &automation.schedule, at, zone);
+            if now < at + spread {
+                continue;
+            }
             changed = true;
             history.checked.insert(automation.name.clone(), now);
-            if now - at > i64::from(automation.grace_minutes) * 60 {
+            if now - at - spread > i64::from(automation.grace_minutes) * 60 + LATE_START {
                 let missed = Run::new(at, Outcome::Missed, Cause::Scheduled);
                 self.add(&mut history, &automation.name, missed);
             } else {
@@ -547,6 +552,40 @@ impl Store {
         }
         Ok(due)
     }
+}
+
+/// Hourly and daily schedules would start on every desktop at the same moment: each starts up to this much later,
+/// in seconds. Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917bc5a:
+/// src/shared/automations/scheduling/automation-schedule-spread.ts and
+/// src/main/automations/dispatch/dispatch-refusal.ts.
+/// Copyright (c) 2026 Lovecast Inc. MIT License, see licenses/orca-MIT.txt.
+pub const SPREAD: i64 = 3 * 60;
+/// Schedules closer together than this keep their exact minute.
+const SPREAD_GAP: i64 = 15 * 60;
+/// How late past its grace a run may still start: a tick to reach it, and one for jitter.
+const LATE_START: i64 = 2 * 60;
+
+/// How long after `at` the scheduled run of the automation `name` starts, the same each time.
+pub fn spread(name: &str, schedule: &str, at: i64, zone: &TimeZone) -> i64 {
+    let next = Schedule::parse(schedule)
+        .ok()
+        .and_then(|schedule| schedule.next(at, zone));
+    if next.is_none_or(|next| next - at < SPREAD_GAP) {
+        return 0;
+    }
+    (i64::from(id_hash(name)) * SPREAD) >> 32
+}
+
+/// FNV-1a of the name with the finalizer of murmur3, so that names that differ in one character still spread.
+fn id_hash(name: &str) -> u32 {
+    let mut hash = name.encode_utf16().fold(0x811c_9dc5_u32, |hash, unit| {
+        (hash ^ u32::from(unit)).wrapping_mul(0x0100_0193)
+    });
+    hash ^= hash >> 16;
+    hash = hash.wrapping_mul(0x85eb_ca6b);
+    hash ^= hash >> 13;
+    hash = hash.wrapping_mul(0xc2b2_ae35);
+    hash ^ (hash >> 16)
 }
 
 /// Whether the check lets the run go on.
@@ -704,6 +743,35 @@ mod tests {
         assert!(passes("true", Path::new("/"), 60));
         assert!(!passes("false", Path::new("/"), 60));
         assert!(!passes("sleep 5", Path::new("/"), 1));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_hourly_one_starts_a_little_after_its_hour_and_a_frequent_one_on_it() {
+        let zone = TimeZone::UTC;
+        let late = spread("nightly", "0 * * * *", 3600, &zone);
+        assert!((1..SPREAD).contains(&late), "{late}");
+        assert_eq!(late, spread("nightly", "0 * * * *", 7200, &zone));
+        assert_ne!(late, spread("nightly2", "0 * * * *", 3600, &zone));
+        assert_eq!(spread("nightly", "*/10 * * * *", 600, &zone), 0);
+
+        let root = std::env::temp_dir().join(format!("orcxide-spread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let store = Store::new(root.clone());
+        let automation: Automation = serde_json::from_str(
+            r#"{"name":"nightly","schedule":"0 * * * *","agent":"claude","directory":"/x","prompt":"p",
+                "precheck":null,"grace_minutes":0,"reuse":false,"since":0}"#,
+        )
+        .expect("an automation");
+        store
+            .change(|all| {
+                all.push(automation);
+                Ok(())
+            })
+            .expect("added");
+        assert_eq!(store.take_due(3600, &zone).expect("early"), []);
+        assert_eq!(store.take_due(3600 + late, &zone).expect("due").len(), 1);
+        assert_eq!(store.take_due(3600 + SPREAD, &zone).expect("once"), []);
         let _ = fs::remove_dir_all(&root);
     }
 

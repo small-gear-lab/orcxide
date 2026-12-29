@@ -13,7 +13,7 @@ use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
 use super::super::bot_automations::{Cadence, said_by};
-use crate::automations::{Automation, Schedule};
+use crate::automations::{self, Automation, Schedule};
 use crate::dates;
 use crate::i18n::{tr, trf};
 
@@ -98,9 +98,16 @@ pub(super) fn next_run(automation: &Automation, now: i64) -> (String, Option<Str
         .options
         .zone()
         .unwrap_or_else(|_| TimeZone::system());
+    // One whose time has come and whose spread has not passed is starting now.
     let next = Schedule::parse(&automation.schedule)
         .ok()
-        .and_then(|schedule| schedule.next(now, &zone));
+        .and_then(|schedule| {
+            let passed = schedule.due(now - automations::SPREAD - 60, now, &zone);
+            let waits = passed.filter(|&at| {
+                automations::spread(&automation.name, &automation.schedule, at, &zone) > 0
+            });
+            waits.map_or_else(|| schedule.next(now, &zone), |_| Some(now))
+        });
     next.map_or_else(
         || (never().to_owned(), None),
         |at| (relative(at, now), Some(date_time(at))),
