@@ -168,8 +168,15 @@ impl Account {
     }
 }
 
+/// The account that a chat uses: the one of the system when it has no name.
+pub(super) struct ChatAccount {
+    pub(super) name: Option<String>,
+}
+
 #[derive(Default)]
 pub(super) struct Rates {
+    /// The card is that of the account of a chat, not of every account of its provider.
+    pub(super) of_chat: Option<ChatAccount>,
     source: Option<Source>,
     pub(super) shown: UsageConfig,
     accounts: BTreeMap<Key, Account>,

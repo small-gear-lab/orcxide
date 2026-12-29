@@ -15822,6 +15822,17 @@ esac
         cx.run_until_parked();
         root.join("codex/spent").exists()
     });
+    // `/usage` of a chat shows the account that it uses, with the reset.
+    cx.simulate_keystrokes("escape");
+    let opened = cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_chat_usage("codex", window, cx)
+        })
+    });
+    assert!(opened);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("chat-usage").is_some());
+    assert!(cx.debug_bounds("codex-reset").is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
 

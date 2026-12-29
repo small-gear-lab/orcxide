@@ -15,7 +15,7 @@ use gpui_kit::*;
 use orcxide_core::Limit;
 use orcxide_core::rate_limits::{Extra, Failure, Reading, Status};
 
-use super::{Provider, Span, Workbench, in_status_bar, now};
+use super::{ChatAccount, Provider, Span, Workbench, in_status_bar, now};
 use crate::config::Percentage;
 use crate::i18n::{tr, trf};
 
@@ -347,9 +347,42 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.rates.open = Some(provider);
+        self.rates.of_chat = None;
         self.usage_focus.focus(window, cx);
         self.refresh_usage(provider, false, window, cx);
         cx.notify();
+    }
+
+    /// `/usage` of a chat of Claude Code or Codex shows the account that the chat uses, as Orca does; false when this
+    /// is another agent or one of a host, which is then told the command.
+    pub(in crate::workbench) fn open_chat_usage(
+        &mut self,
+        agent: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let (kind, account) = agent
+            .split_once(':')
+            .map_or((agent, None), |(kind, account)| (kind, Some(account)));
+        let provider = match kind {
+            "claude" => Provider::Claude,
+            "codex" => Provider::Codex,
+            _ => return false,
+        };
+        if self.rates.source.is_none() {
+            return false;
+        }
+        let account = account.map(str::to_owned);
+        let folder = self
+            .account_folders(provider)
+            .into_iter()
+            .find(|(name, _)| *name == account);
+        let Some((name, _)) = folder else {
+            return false;
+        };
+        self.open_usage(provider, window, cx);
+        self.rates.of_chat = Some(ChatAccount { name });
+        true
     }
 
     fn close_usage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -605,11 +638,12 @@ impl Workbench {
     pub(in crate::workbench) fn usage_card(&self, cx: &Context<Self>) -> Option<Deferred> {
         // A question is over the window, and the card comes back when it is answered.
         let provider = self.rates.open.filter(|_| self.confirmation.is_none())?;
+        let of_chat = self.rates.of_chat.as_ref();
         let others: Vec<AnyElement> = self
             .agents
             .accounts
             .iter()
-            .filter(|account| account.agent == provider.id())
+            .filter(|account| account.agent == provider.id() && of_chat.is_none())
             .map(|account| {
                 div()
                     .flex()
@@ -655,9 +689,20 @@ impl Workbench {
             .text_color(cx.theme().popover_foreground)
             .text_xs()
             .shadow_lg()
+            .children(of_chat.map(|_| {
+                div()
+                    .debug_selector(|| "chat-usage".to_owned())
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("Account used by this chat"))
+            }))
             .child(self.usage_header(provider, cx))
             .child(div().h(px(1.)).flex_none().bg(cx.theme().border))
-            .children(self.account_part(provider, None, cx))
+            .children(of_chat.and_then(|account| account.name.clone()))
+            .children(self.account_part(
+                provider,
+                of_chat.and_then(|account| account.name.as_deref()),
+                cx,
+            ))
             .children(others);
         // A press beside the card closes it.
         let around = div()

@@ -607,6 +607,40 @@ impl Workbench {
         held
     }
 
+    /// `/usage` in the field opens the account of the chat in place of being sent. A chat of a host types it: its
+    /// account is over there.
+    fn show_chat_usage(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(chat) = self.chat.as_ref().filter(|chat| chat.host.is_none()) else {
+            return false;
+        };
+        let (agent, input) = (chat.agent.clone(), chat.composer.input.clone());
+        if !self.open_chat_usage(&agent, window, cx) {
+            return false;
+        }
+        input.update(cx, |input, cx| input.set_value("", window, cx));
+        true
+    }
+
+    /// Leave `value` in the field, without the line that its Enter left, and say that it was not sent.
+    fn leave_unsent(
+        &mut self,
+        pane: super::Id,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = self.chat.as_ref() else {
+            return;
+        };
+        let typed = value.trim_end_matches('\n').to_owned();
+        let end = typed.len();
+        chat.composer.input.clone().update(cx, |input, cx| {
+            input.set_value(typed, window, cx);
+            input.set_selected_range(end..end, cx);
+        });
+        self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
+    }
+
     /// Send what is in the field, with what is attached, to the agent.
     pub(super) fn say(&mut self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.held_by_rewind(cx) {
@@ -634,16 +668,15 @@ impl Workbench {
         }
         // What is typed where the agent does not read would be run by the shell: it stays in the field.
         if !self.agent_reads(pane, Some(&agent), cx) {
-            // Without the line that its Enter left.
-            let typed = value.trim_end_matches('\n').to_owned();
-            let end = typed.len();
-            chat.composer.input.clone().update(cx, |input, cx| {
-                input.set_value(typed, window, cx);
-                input.set_selected_range(end..end, cx);
-            });
-            self.say_not_sent(pane, MESSAGE_NOT_SENT, cx);
+            self.leave_unsent(pane, &value, window, cx);
             return;
         }
+        if attached.is_empty() && text.trim() == "/usage" && self.show_chat_usage(window, cx) {
+            return;
+        }
+        let Some(chat) = self.chat.as_ref() else {
+            return;
+        };
         let typed = value.trim_end_matches('\n').to_owned();
         // A command goes as it is: the agent would not take it for one after a quote.
         if let Some(reply) = &chat.composer.reply

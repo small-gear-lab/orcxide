@@ -6048,5 +6048,6 @@
   "Ending these terminals stops their processes and can lose unsaved work.": "结束这些终端会停止其进程，并可能导致未保存的工作丢失。",
   "{} PTYs#one": "{} 个 PTY",
   "{} sessions are running agents or other programs.#one": "{} 个会话正在运行智能体或其他程序。",
-  "Couldn't check for running work in {} terminals.#one": "无法检查 {} 个终端中是否有正在运行的任务。"
+  "Couldn't check for running work in {} terminals.#one": "无法检查 {} 个终端中是否有正在运行的任务。",
+  "Account used by this chat": "此聊天使用的账户"
 }

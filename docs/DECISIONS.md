@@ -1359,9 +1359,10 @@ A reset of a Codex limit can be used from the card. It asks first unless "Don't 
 credit is spent. The app server spends it, or the service for a Codex that cannot.
 
 Orca no longer reads `/usage` in a terminal of Claude Code, and no longer uses the reset grants of Claude ("Claude
-resets are used on Claude's own page"), so orcxide has neither. Missing: the providers other than Claude, Codex, Kimi
-and Grok (Gemini, Antigravity, OpenCode Go, MiniMax, Cursor, Copilot, ZCode, Muse, DeepSeek, Mistral Vibe), and using a
-reset from the usage card of a chat.
+resets are used on Claude's own page"), so orcxide has neither.
+
+As Orca, `/usage` in a chat of Claude Code or Codex shows the account that the chat uses, with the reset of Codex; the
+command is not typed into the agent. A chat of a host, whose account is not of this machine, still types it.
 
 ## The usage limits in the status bar (#372)
 

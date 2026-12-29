@@ -6048,5 +6048,6 @@
   "Ending these terminals stops their processes and can lose unsaved work.": "結束這些終端機會停止其行程，並可能遺失未儲存的工作。",
   "{} PTYs#one": "{} 個 PTY",
   "{} sessions are running agents or other programs.#one": "有 {} 個工作階段正在執行代理程式或其他程式。",
-  "Couldn't check for running work in {} terminals.#one": "無法檢查 {} 個終端機中是否有執行中的工作。"
+  "Couldn't check for running work in {} terminals.#one": "無法檢查 {} 個終端機中是否有執行中的工作。",
+  "Account used by this chat": "此聊天使用的帳戶"
 }

@@ -6154,5 +6154,6 @@
   "{} sessions are running agents or other programs.#one": "{} sessão está executando um agente ou outro programa.",
   "{} sessions are running agents or other programs.#many": "{} sessões estão executando agentes ou outros programas.",
   "Couldn't check for running work in {} terminals.#one": "Não foi possível verificar se há trabalho em execução em {} terminal.",
-  "Couldn't check for running work in {} terminals.#many": "Não foi possível verificar se há trabalho em execução em {} terminais."
+  "Couldn't check for running work in {} terminals.#many": "Não foi possível verificar se há trabalho em execução em {} terminais.",
+  "Account used by this chat": "Conta usada por este chat"
 }

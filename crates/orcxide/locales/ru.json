@@ -6338,5 +6338,6 @@
   "{} sessions are running agents or other programs.#many": "Сессий с агентами или другими программами: {}.",
   "Couldn't check for running work in {} terminals.#one": "Терминалов, в которых не удалось проверить активность: {}.",
   "Couldn't check for running work in {} terminals.#few": "Терминалов, в которых не удалось проверить активность: {}.",
-  "Couldn't check for running work in {} terminals.#many": "Терминалов, в которых не удалось проверить активность: {}."
+  "Couldn't check for running work in {} terminals.#many": "Терминалов, в которых не удалось проверить активность: {}.",
+  "Account used by this chat": "Учётная запись этого чата"
 }

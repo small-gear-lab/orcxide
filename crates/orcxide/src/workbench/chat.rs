@@ -76,7 +76,7 @@ const SECOND_ESCAPE: Duration = Duration::from_millis(100);
 pub(super) struct Chat {
     pub(super) pane: Id,
     /// The id of the agent, and the account.
-    agent: String,
+    pub(super) agent: String,
     pub(super) status_file: PathBuf,
     /// The agent was typed into the shell of the pane, and the chat goes when it leaves.
     typed: bool,

@@ -6048,5 +6048,6 @@
   "Ending these terminals stops their processes and can lose unsaved work.": "이 터미널을 종료하면 해당 프로세스가 중지되며 저장하지 않은 작업이 손실될 수 있습니다.",
   "{} PTYs#one": "PTY {}개",
   "{} sessions are running agents or other programs.#one": "세션 {}개에서 에이전트 또는 다른 프로그램이 실행 중입니다.",
-  "Couldn't check for running work in {} terminals.#one": "터미널 {}개에서 작업이 실행 중인지 확인하지 못했습니다."
+  "Couldn't check for running work in {} terminals.#one": "터미널 {}개에서 작업이 실행 중인지 확인하지 못했습니다.",
+  "Account used by this chat": "이 채팅이 사용하는 계정"
 }

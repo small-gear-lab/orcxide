@@ -6075,5 +6075,6 @@
   "Ending these terminals stops their processes and can lose unsaved work.": "Bu terminalleri sonlandırmak işlemlerini durdurur ve kaydedilmemiş çalışmaların kaybolmasına neden olabilir.",
   "{} PTYs#one": "{} PTY",
   "{} sessions are running agents or other programs.#one": "{} oturumda bir ajan veya başka bir program çalışıyor.",
-  "Couldn't check for running work in {} terminals.#one": "{} terminalde çalışan iş olup olmadığı kontrol edilemedi."
+  "Couldn't check for running work in {} terminals.#one": "{} terminalde çalışan iş olup olmadığı kontrol edilemedi.",
+  "Account used by this chat": "Bu sohbetin kullandığı hesap"
 }

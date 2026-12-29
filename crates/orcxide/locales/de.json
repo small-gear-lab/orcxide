@@ -6148,5 +6148,6 @@
   "Ending these terminals stops their processes and can lose unsaved work.": "Wenn du diese Terminals beendest, werden ihre Prozesse gestoppt und nicht gespeicherte Arbeit kann verloren gehen.",
   "{} PTYs#one": "{} PTY",
   "{} sessions are running agents or other programs.#one": "In {} Sitzung läuft ein Agent oder ein anderes Programm.",
-  "Couldn't check for running work in {} terminals.#one": "Es konnte nicht geprüft werden, ob in {} Terminal etwas läuft."
+  "Couldn't check for running work in {} terminals.#one": "Es konnte nicht geprüft werden, ob in {} Terminal etwas läuft.",
+  "Account used by this chat": "Von diesem Chat verwendetes Konto"
 }
