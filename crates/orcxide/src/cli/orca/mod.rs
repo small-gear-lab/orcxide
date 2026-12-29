@@ -569,6 +569,12 @@ fn computer_flag_help(flag: &str) -> Option<&'static str> {
 /// The flags of the groups of commands that say some in their own words.
 /// The flags of the commands of one group, where the general words do not fit them: the group, the flag, the help.
 const GROUP_FLAGS: &[(&str, &str, &str)] = &[
+    ("webhooks", "bot", "--bot <name>           The bot"),
+    (
+        "webhooks",
+        "hook",
+        "--hook <hook id>       The hook, as `webhooks list` shows it",
+    ),
     (
         "automations",
         "agent",

@@ -3,8 +3,9 @@
 //! The commands, their flags, the schedules of the presets and what is said follow Orca
 //! (<https://github.com/stablyai/orca>) at commit 9e2ada721b08: `src/cli/specs/automations.ts`,
 //! `src/cli/automations/automations.ts`, `src/cli/automations/automation-handler-flags.ts`,
-//! `src/cli/automations/automation-format.ts`, `src/cli/automations/automation-runs-format.ts` and
-//! `src/cli/automations/automation-event-words.ts`.
+//! `src/cli/automations/automation-format.ts`, `src/cli/automations/automation-runs-format.ts`,
+//! `src/cli/automations/automation-event-words.ts`, and for `webhooks`, `src/cli/specs/webhooks.ts` and
+//! `src/cli/webhooks/webhooks.ts` at commit ac959917b.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 use std::fmt::Write as _;
@@ -169,7 +170,146 @@ pub const SPECS: &[Spec] = &[
         run: |call| runs(&of_user()?, call),
         ..SPEC
     },
+    Spec {
+        path: "webhooks list",
+        summary: "List a bot's webhooks",
+        usage: "webhooks list --bot <name> [--json]",
+        flags: "bot",
+        notes: WEBHOOK_NOTES,
+        run: |call| webhooks(&of_user()?, bots_of_user().as_ref(), call),
+        ..SPEC
+    },
+    Spec {
+        path: "webhooks show",
+        summary: "Show a webhook: its automation, state and last call",
+        usage: "webhooks show --hook <hook id> [--json]",
+        flags: "hook",
+        notes: WEBHOOK_NOTES,
+        run: |call| webhook_shown(&of_user()?, call),
+        ..SPEC
+    },
+    Spec {
+        path: "webhooks calls",
+        summary: "List a webhook's recent calls",
+        usage: "webhooks calls --hook <hook id> [--json]",
+        flags: "hook",
+        notes: &[
+            "The id of a hook is the name of its automation. Nothing of what was sent is kept.",
+        ],
+        run: |call| webhook_calls(&of_user()?, call),
+        ..SPEC
+    },
 ];
+
+const WEBHOOK_NOTES: &[&str] = &[
+    "A bot automation's webhook is made with `orcxide automations create --bot <name> --on \"webhook.call ...\"`; `orcxide automations trigger-options --bot <name>` lists its filters.",
+    "No command prints a webhook's key: it is shown once, when the automation is made.",
+    "The id of a hook is the name of its automation.",
+];
+
+/// What is shown of the hook of an automation: no address and no key.
+fn hook(store: &Store, automation: &Automation) -> Result<(Value, String), Failure> {
+    let calls = store.calls(&automation.name).map_err(Failure::runtime)?;
+    let last = calls.last();
+    let state = if automation.paused {
+        "paused"
+    } else {
+        "active"
+    };
+    let checks = automation.signature.as_ref().map_or_else(
+        || "key only (no signature check is set up)".to_owned(),
+        |signature| format!("{} signature", signature.sender.name()),
+    );
+    let said = last.map_or_else(
+        || "no calls yet".to_owned(),
+        |line| format!("last call {} ({})", iso(line.at), word(&json!(line.state))),
+    );
+    let record = json!({
+        "hookId": automation.name,
+        "automationId": automation.name,
+        "state": state,
+        "signatureCheck": if automation.signature.is_some() { "set_up" } else { "not_set_up" },
+        "lastCall": last.map(|line| json!({"at": line.at.saturating_mul(1000), "state": line.state})),
+    });
+    let text = format!(
+        "{}  {state}  {said}\nautomation: {}\nchecks: {checks}",
+        automation.name, automation.name
+    );
+    Ok((record, text))
+}
+
+fn word(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
+}
+
+fn webhooks(store: &Store, bots: Option<&Bots>, call: &Call) -> Result<Reply, Failure> {
+    let bot = bot_named(bots, call.required("bot")?)?;
+    let all = store.automations().map_err(Failure::runtime)?;
+    let hooks = all
+        .iter()
+        .filter(|a| a.token.is_some() && a.directory == bot.home)
+        .map(|a| hook(store, a))
+        .collect::<Result<Vec<_>, _>>()?;
+    let (records, texts): (Vec<Value>, Vec<String>) = hooks.into_iter().unzip();
+    let text = if texts.is_empty() {
+        format!("{} has no webhooks.", bot.name)
+    } else {
+        texts.join("\n\n")
+    };
+    Ok(Reply {
+        result: json!({ "hooks": records }),
+        text,
+    })
+}
+
+/// The automation that has the webhook `--hook` names.
+fn hooked(store: &Store, call: &Call) -> Result<Automation, Failure> {
+    let id = call.required("hook")?;
+    let all = store.automations().map_err(Failure::runtime)?;
+    all.into_iter()
+        .find(|a| a.name == id && a.token.is_some())
+        .ok_or_else(|| Failure::new("webhook_not_found", format!("No webhook {id:?}.")))
+}
+
+fn webhook_shown(store: &Store, call: &Call) -> Result<Reply, Failure> {
+    let (result, text) = hook(store, &hooked(store, call)?)?;
+    Ok(Reply { result, text })
+}
+
+fn webhook_calls(store: &Store, call: &Call) -> Result<Reply, Failure> {
+    let automation = hooked(store, call)?;
+    let calls = store.calls(&automation.name).map_err(Failure::runtime)?;
+    let rows: Vec<String> = calls
+        .iter()
+        .map(|line| {
+            let state = word(&json!(line.state)).replace('_', " ");
+            let mut row = format!("{}  {state}", iso(line.at));
+            if line.count > 1 {
+                let _ = write!(row, " ×{}", line.count);
+            }
+            if line.sample {
+                row.push_str("  (sample)");
+            }
+            row
+        })
+        .collect();
+    let text = if rows.is_empty() {
+        "No calls yet.".to_owned()
+    } else {
+        rows.join("\n")
+    };
+    let calls: Vec<Value> = calls
+        .iter()
+        .map(|line| {
+            json!({"receivedAt": line.at.saturating_mul(1000), "state": line.state,
+                "count": line.count, "sample": line.sample})
+        })
+        .collect();
+    Ok(Reply {
+        result: json!({ "calls": calls }),
+        text,
+    })
+}
 
 fn of_user() -> Result<Store, Failure> {
     store().map_err(Failure::runtime)
