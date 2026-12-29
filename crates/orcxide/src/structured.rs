@@ -110,16 +110,20 @@ pub fn resume_in(launch: &mut Launch, orcxide: &str, agent: &str, session: &str)
     true
 }
 
-/// Have `launch` of Codex start a structured chat on a fork of the thread `thread`, up to the end of its turn `turn`.
-/// False when it can not be one.
-pub fn fork_in(launch: &mut Launch, orcxide: &str, thread: &str, turn: &str) -> bool {
-    if launch.id != Some("codex") || launch.host.is_some() || is_chat(launch) {
+/// Have `launch` of Claude Code or Codex start a structured chat on the conversation `thread`; of Codex, on a fork
+/// of it up to the end of its turn `turn` when one is given. False when it can not be one.
+pub fn go_on_in(launch: &mut Launch, orcxide: &str, thread: &str, turn: Option<&str>) -> bool {
+    let driven = launch.id.is_some_and(is_driven);
+    if !driven || launch.host.is_some() || is_chat(launch) {
         return false;
     }
     drive(launch, orcxide);
-    let options = ["--resume", thread, "--fork", turn].map(str::to_owned);
+    let mut options = vec!["--resume".to_owned(), thread.to_owned()];
+    if let Some(turn) = turn {
+        options.extend(["--fork".to_owned(), turn.to_owned()]);
+    }
+    launch.head += options.len();
     launch.arguments.splice(2..2, options);
-    launch.head += 4;
     true
 }
 

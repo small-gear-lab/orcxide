@@ -6632,5 +6632,9 @@
   "{} needs an answer.": "{} için bir yanıt gerekiyor.",
   "Sign-in requested": "Oturum açma isteniyor",
   "Open sign-in page": "Oturum açma sayfasını aç",
-  "Decline": "Reddet"
+  "Decline": "Reddet",
+  "Resume in New Chat": "Yeni sohbette sürdür",
+  "Open a copy in terminal": "Terminalde bir kopya aç",
+  "This chat keeps its own session and any running work.": "Bu sohbet kendi oturumunu ve süren işlerini korur.",
+  "There is no conversation to copy yet.": "Henüz kopyalanacak bir konuşma yok."
 }

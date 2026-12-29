@@ -109,6 +109,8 @@ impl Workbench {
                 let _ = workbench.update(cx, |this, cx| run(this, id, window, cx));
             })
         };
+        let held = this.held_conversation(id);
+        let moves = held.map(|held| held.structured);
         let kept = tab.is_some_and(|tab| this.holds_kept_worker(tab));
         let pinned = tab.is_some_and(|tab| tab.pinned);
         let color = tab.and_then(|tab| tab.color.clone());
@@ -131,6 +133,12 @@ impl Workbench {
                     "Switch to chat view"
                 };
                 menu.item(item(label, Self::switch_view))
+            })
+            .when(moves == Some(false), |menu| {
+                menu.item(item("Resume in New Chat", Self::resume_in_chat))
+            })
+            .when(moves == Some(true), |menu| {
+                menu.item(item("Open a copy in terminal", Self::copy_to_terminal))
             })
             .item(item("Change Title", Self::rename_tab))
             .item(Self::color_row(workbench, id, color))

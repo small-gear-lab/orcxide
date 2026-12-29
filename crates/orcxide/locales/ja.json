@@ -6604,5 +6604,9 @@
   "{} needs an answer.": "{} への回答が必要です。",
   "Sign-in requested": "サインインが求められています",
   "Open sign-in page": "サインインページを開く",
-  "Decline": "拒否"
+  "Decline": "拒否",
+  "Resume in New Chat": "新しいチャットで再開",
+  "Open a copy in terminal": "ターミナルでコピーを開く",
+  "This chat keeps its own session and any running work.": "このチャットのセッションと実行中の作業はそのまま残ります。",
+  "There is no conversation to copy yet.": "コピーできる会話はまだありません。"
 }

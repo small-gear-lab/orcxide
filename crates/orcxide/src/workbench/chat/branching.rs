@@ -340,7 +340,8 @@ impl Workbench {
         };
         let beside = prompt.is_some();
         launch.prompt = prompt;
-        if !crate::structured::fork_in(&mut launch, &self.hook_program, thread.trim(), &turn) {
+        if !crate::structured::go_on_in(&mut launch, &self.hook_program, thread.trim(), Some(&turn))
+        {
             return false;
         }
         let directory = self.directory_of_pane(pane, cx);

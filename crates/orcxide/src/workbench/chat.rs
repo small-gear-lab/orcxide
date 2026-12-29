@@ -13,6 +13,7 @@ mod context_card;
 mod context_menu;
 mod details;
 mod find;
+mod handoff;
 pub(super) use find::FindInChat;
 pub(in crate::workbench) mod host;
 pub(super) mod idle;
@@ -739,6 +740,7 @@ impl Workbench {
         let row = div().flex().justify_end().items_center().gap_2();
         row.children(self.agent_options(chat, cx))
             .children(Self::context_meter(chat, cx))
+            .children(Self::terminal_copy_button(chat, cx))
             .child(
                 Button::new("show-terminal")
                     .debug_selector(|| "show-terminal".to_owned())

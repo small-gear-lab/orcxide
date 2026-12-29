@@ -6711,5 +6711,9 @@
   "{} needs an answer.": "{} precisa de uma resposta.",
   "Sign-in requested": "Login solicitado",
   "Open sign-in page": "Abrir página de login",
-  "Decline": "Recusar"
+  "Decline": "Recusar",
+  "Resume in New Chat": "Retomar em novo chat",
+  "Open a copy in terminal": "Abrir uma cópia no terminal",
+  "This chat keeps its own session and any running work.": "Este chat mantém a própria sessão e o trabalho em andamento.",
+  "There is no conversation to copy yet.": "Ainda não há conversa para copiar."
 }

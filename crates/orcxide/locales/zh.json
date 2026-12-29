@@ -6605,5 +6605,9 @@
   "{} needs an answer.": "{} 需要回答。",
   "Sign-in requested": "请求登录",
   "Open sign-in page": "打开登录页面",
-  "Decline": "拒绝"
+  "Decline": "拒绝",
+  "Resume in New Chat": "在新聊天中恢复",
+  "Open a copy in terminal": "在终端中打开副本",
+  "This chat keeps its own session and any running work.": "此聊天会保留自己的会话和正在运行的工作",
+  "There is no conversation to copy yet.": "还没有可复制的对话。"
 }

@@ -6895,5 +6895,9 @@
   "{} needs an answer.": "Для {} нужен ответ.",
   "Sign-in requested": "Требуется вход",
   "Open sign-in page": "Открыть страницу входа",
-  "Decline": "Отклонить"
+  "Decline": "Отклонить",
+  "Resume in New Chat": "Продолжить в новом чате",
+  "Open a copy in terminal": "Открыть копию в терминале",
+  "This chat keeps its own session and any running work.": "Этот чат сохраняет свою сессию и выполняемую работу.",
+  "There is no conversation to copy yet.": "Пока нечего копировать: разговора нет."
 }

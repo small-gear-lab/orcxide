@@ -5691,6 +5691,11 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **The ring of the context is the agent's report**: `get_context_usage` of Claude Code, asked for after each turn,
   and `thread/tokenUsage/updated` of Codex. A click shows the breakdown with the parts and colours of Orca, those of
   Codex without parts, as it gives none. Orca opens it on hover too. `/context` still answers in the chat.
+- **A conversation moves between a terminal and a chat.** The menu of a terminal tab of Claude Code or Codex has
+  "Resume in New Chat": a structured chat goes on with the conversation and the terminal closes. A structured chat has
+  "Open a copy in terminal" (also in the menu of its tab): the agent forks the conversation in its own interface
+  (`claude --resume ID --fork-session`, `codex fork ID`). Not built: the setting that hides the button, the question
+  about queued messages, and both on SSH hosts.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
 
