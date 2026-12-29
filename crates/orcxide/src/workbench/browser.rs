@@ -23,6 +23,7 @@ use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
 mod downloads;
+mod failure;
 mod find;
 pub(super) mod history;
 mod live;
@@ -44,6 +45,7 @@ use crate::browser::context::Under;
 use crate::browser::dialogs::{Chooser, Dialog, Event, Kind, Watcher};
 use crate::browser::display::{self, Display, Scheme};
 use crate::browser::downloads::Download;
+use crate::browser::failure::Failure;
 use crate::browser::links::opens_in_app;
 
 use crate::browser::tabs::Tabs;
@@ -204,6 +206,8 @@ pub(super) struct Browser {
     /// What is asked of the page and not done yet, in order.
     waiting: VecDeque<Ask>,
     place: Place,
+    /// What the page that is shown says when it did not load.
+    failed: Option<failure::Failed>,
     /// The pages of before the restart, until the browser has them again.
     pub(super) kept: Option<SavedBrowser>,
     /// The tabs of the browser, in the order they are shown in, and the one that is shown.
@@ -421,6 +425,8 @@ enum Ask {
     /// Open the page of a link: in a new tab, or in the one shown while that is empty.
     Link(String),
     Reload,
+    /// Pass the warning about the certificate of the page.
+    Proceed,
     /// Without what the browser has kept of the page.
     HardReload,
     Back,
@@ -542,6 +548,7 @@ struct Shown {
     profile: PathBuf,
     size: (u32, u32),
     place: Place,
+    failure: Option<Failure>,
     tabs: Vec<BrowserTab>,
     owners: Tabs,
     spot: Spot,
@@ -883,6 +890,16 @@ fn reopen(page: &mut Session, kept: &SavedBrowser, at: &At<'_>) -> Result<Vec<St
     Ok(tabs)
 }
 
+/// Open `url`. A page that does not load says so in its place; a load that is given up, as when a page is not left
+/// after all, is no error, as in Orca.
+fn open(page: &mut Session, url: &str) -> Result<(), String> {
+    match page.navigate(url) {
+        Err(problem) if problem.ends_with("net::ERR_ABORTED") => Ok(()),
+        Err(problem) if problem.contains(": net::ERR_") => page.wait_for_failure(),
+        done => done,
+    }
+}
+
 /// Do one thing that is asked. Whether what it set off is still to be waited for.
 fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Result<bool, String> {
     let moved = matches!(ask, Ask::Scroll { .. } | Ask::Key(_) | Ask::Insert(_));
@@ -890,19 +907,22 @@ fn carry_out(page: &mut Session, ask: Ask, at: &At<'_>, came: &mut Came) -> Resu
         // Done before the others, when it is asked; turning to another workspace is what every ask begins with.
         Ask::Restore(_) | Ask::Turn => {}
         // A load that is given up, as when a page is not left after all, is no error, as in Orca.
-        Ask::Open(url) => match page.navigate(&url) {
-            Err(problem) if problem.ends_with("net::ERR_ABORTED") => {}
-            done => done?,
-        },
+        Ask::Open(url) => open(page, &url)?,
         Ask::Link(url) => {
             if page.place()?.url != "about:blank" {
                 page.open_page()?;
                 make_ready(page, at)?;
                 at.listening.to(page, at.profile);
             }
-            page.navigate(&url)?;
+            open(page, &url)?;
         }
         Ask::Reload => page.reload()?,
+        Ask::Proceed => {
+            if !page.proceed()? {
+                return Err(tr("This certificate request is no longer available. Retry the page to request a new one.").to_owned());
+            }
+            page.settle()?;
+        }
         Ask::HardReload => page.hard_reload()?,
         Ask::Viewport(screen) => {
             let shown = page.shown();
@@ -1016,6 +1036,20 @@ fn turned_by_the_page(
     page.pages()
 }
 
+/// Keep the sizes that the pages were given, for the connections that give them again.
+fn keep_view(at: &At<'_>, viewports: &BTreeMap<String, &'static Preset>) -> Result<(), String> {
+    let kept = View {
+        size: at.size,
+        scheme: at.scheme,
+        zoom: at.zoom,
+        viewports: viewports
+            .iter()
+            .map(|(tab, screen)| (tab.clone(), screen.id.to_owned()))
+            .collect(),
+    };
+    view::keep(at.profile, &kept)
+}
+
 /// Do what is asked, in order, and give a picture of the page after it.
 fn ask(
     asked: Vec<Ask>,
@@ -1081,16 +1115,7 @@ fn ask(
     let mut viewports = at.viewports.borrow().clone();
     viewports.retain(|id, _| tabs.iter().any(|tab| tab.id == *id));
     let screen = viewports.get(&page.shown()).copied();
-    let kept = View {
-        size: at.size,
-        scheme: at.scheme,
-        zoom: at.zoom,
-        viewports: viewports
-            .iter()
-            .map(|(tab, screen)| (tab.clone(), screen.id.to_owned()))
-            .collect(),
-    };
-    view::keep(at.profile, &kept)?;
+    keep_view(at, &viewports)?;
     let picture = if at.live == Some(page.shown().as_str()) {
         None
     } else {
@@ -1115,6 +1140,7 @@ fn ask(
         viewports,
         display,
         place: page.place()?,
+        failure: page.failure()?,
         owners: {
             let mut owners = Tabs::read(at.profile);
             owners.follow(&tabs);
@@ -1595,6 +1621,7 @@ impl Workbench {
         self.browser.park(self.slot_of(&spot));
         self.browser.spot = spot;
         self.browser.gate = None;
+        self.browser.failed = None;
         // What was asked and what is seen is of the other workspace.
         self.browser.waiting.clear();
         // Nothing has been asked of the browser: showing the view does not start it.
@@ -1884,9 +1911,7 @@ impl Workbench {
             .find(|tab| tab.id == self.browser.shown);
         let title = title.map_or_else(String::new, |tab| tab.title.clone());
         self.keep_front(&self.browser.spot.key, &self.browser.at.profile);
-        self.visited(&shown.place.url, &title, cx);
-        self.show_place(shown.place, other, window, cx);
-        self.consider_sign_in(cx);
+        self.show_loaded(shown.place, shown.failure, &title, other, window, cx);
         if let Some(under) = shown.menu {
             self.show_page_menu(under, cx);
         }
@@ -2061,6 +2086,7 @@ impl Workbench {
                         |gate| Self::route_gate(gate, cx),
                     ))
                     .children(self.browser.scrollbars())
+                    .children(self.failure_view(cx))
                     .children(self.import_hint(cx))
                     .children(self.password_dropdown(cx))
                     .children(self.password_offer(cx))

@@ -64,7 +64,7 @@ impl Links {
 #[derive(Default)]
 pub(in crate::workbench) struct Links {
     pub(in crate::workbench) keeping: Option<Keeping>,
-    pub(super) states: BTreeMap<String, Link>,
+    pub(in crate::workbench) states: BTreeMap<String, Link>,
     questions: VecDeque<Question>,
     /// The attempts whose question was cancelled: what they ask next is not shown.
     declined: HashSet<u64>,

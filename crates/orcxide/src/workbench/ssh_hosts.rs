@@ -1096,7 +1096,7 @@ mod worktrees;
 
 pub(super) use environment::{HostAsked, HostChoices};
 
-pub(super) use connect::Links;
+pub(super) use connect::{Link, Links};
 pub(super) use edit::{Draft as HostDraft, Key as HostKey};
 pub(super) use viewer::{HostView, Tab, host_files};
 

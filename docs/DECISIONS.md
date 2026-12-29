@@ -5562,3 +5562,12 @@ As in Orca, the row of an installed agent that has a chat offers "Chat | CLI": c
 keeps that choice for the agent (`agents.settings.<id>.surface`), choosing the default drops it. After the default is
 changed, the agents that stay where they were are named with "Set all to …". Not as Orca: the notice is a line on the
 page of the agents, not a toast, and there is no "Choose per agent" link.
+
+## A page of the browser that does not load (ported from Orca)
+
+As in Orca, such a page is covered by what went wrong, "Retry", for a certificate "Open Externally" and "Proceed
+Anyway (Unsafe)", for an SSH host that was passed over "Run connection check", and, for an address that may come up (a
+dev server, a refused connection, a host that reconnects), loading again by itself with growing waits, 120 times at
+most. What went wrong is read from the error page of the browser. **Differences:** "Proceed Anyway (Unsafe)" is the
+browser's own exception, which it may keep for days and over a restart, where Orca keeps one until it quits; the
+browser does not say when the network is back, so an offline page is tried again by the clock.

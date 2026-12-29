@@ -16,6 +16,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 use tungstenite::{Error, Message};
 
+use super::failure::{self, Failure};
 use super::{Place, Session, kagi, view};
 
 /// The shortest time between two frames: thirty a second.
@@ -48,6 +49,8 @@ pub enum Said {
     Picture(image::RgbaImage),
     /// The page is at another address, or calls itself otherwise.
     Moved { place: Place, title: String },
+    /// The page has loaded: what it says when it could not.
+    Loaded(Option<Failure>),
     /// The page opened this tab.
     Opened(String),
     /// The tab is no more.
@@ -145,6 +148,8 @@ struct Stream {
     /// The number of the request for it, and when it was made.
     still: Option<(u64, Instant)>,
     history: Option<u64>,
+    /// The number of the request for what the page that has loaded says of it.
+    loaded: Option<u64>,
     place: Place,
     title: String,
 }
@@ -290,10 +295,19 @@ impl Stream {
             };
             return Ok(self.moved(to));
         }
+        if self.loaded.take_if(|asked| Some(*asked) == id).is_some() {
+            let failed = failure::failure_of(&said["result"]["result"]["value"]);
+            return Ok(to.say(Said::Loaded(failed)));
+        }
         let own = self.session.page.clone();
         let of_own = |value: &Value| own.as_deref() == value.as_str();
         match said["method"].as_str() {
             Some("Page.screencastFrame") => return self.frame(params, to),
+            Some("Page.loadEventFired") if of_own(&said["sessionId"]) => {
+                self.session
+                    .send("Runtime.evaluate", &failure::question())?;
+                self.loaded = Some(self.session.last);
+            }
             Some("Target.targetInfoChanged") if params["targetInfo"]["targetId"] == tab => {
                 let info = &params["targetInfo"];
                 let url = info["url"].as_str().unwrap_or_default();
@@ -360,6 +374,7 @@ fn follow(
         still_due: false,
         still: None,
         history: None,
+        loaded: None,
         place: Place::default(),
         title: String::new(),
     };

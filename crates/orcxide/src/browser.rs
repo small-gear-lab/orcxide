@@ -26,6 +26,7 @@ pub mod cookies;
 pub mod dialogs;
 pub mod display;
 pub mod downloads;
+pub mod failure;
 pub mod history;
 pub mod import;
 pub mod kagi;
@@ -538,6 +539,18 @@ impl Session {
             }
             if Instant::now() > deadline {
                 return Err(tr("the page did not finish loading").to_owned());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Wait until the page says that it did not load, which it does a moment after the browser does.
+    pub fn wait_for_failure(&mut self) -> Result<(), String> {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            self.wait_for_the_page()?;
+            if self.failure()?.is_some() || Instant::now() > deadline {
+                return Ok(());
             }
             std::thread::sleep(Duration::from_millis(100));
         }
