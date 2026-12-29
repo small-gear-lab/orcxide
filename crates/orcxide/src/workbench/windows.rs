@@ -27,6 +27,7 @@ use orcxide_terminal::SpawnOptions;
 
 use super::file_view::FileView;
 use super::{Pane, Tab, Workbench, sidebar_menu::entry};
+use crate::groups::Item;
 use crate::i18n::{tr, trf};
 use crate::layout::Id;
 use crate::requests::Claim;
@@ -98,6 +99,8 @@ pub(super) enum Moved {
     Workspaces(Vec<Option<PathBuf>>),
     /// The tab of a file, by its number.
     File(Id),
+    /// The tab of the diffs or of the commit graph of a workspace.
+    View(Option<PathBuf>, Item),
     All,
 }
 
@@ -116,6 +119,8 @@ struct Packed {
     asleep: Vec<Asleep>,
     /// The file that was moved on its own, which is shown where it arrives.
     shows_file: bool,
+    /// The tab of the diffs or of the graph that was moved on its own.
+    view: Option<Item>,
 }
 
 impl Workbench {
@@ -460,7 +465,7 @@ impl Workbench {
                 .files
                 .iter()
                 .any(|file| file.id == *id && file.unsaved(cx)),
-            Moved::Tab(_) => false,
+            Moved::Tab(_) | Moved::View(..) => false,
         };
         if unsaved {
             let why = if matches!(moved, Moved::File(_)) {
@@ -476,7 +481,7 @@ impl Workbench {
             Moved::Workspaces(of) => of.contains(&file.workspace),
             Moved::All => true,
             Moved::File(id) => file.id == *id,
-            Moved::Tab(_) => false,
+            Moved::Tab(_) | Moved::View(..) => false,
         };
         if self
             .files
@@ -497,7 +502,7 @@ impl Workbench {
                 Moved::Tab(id) => tab.id == *id,
                 Moved::Workspace(of) => path == of.as_deref(),
                 Moved::Workspaces(of) => of.iter().any(|of| path == of.as_deref()),
-                Moved::File(_) => false,
+                Moved::File(_) | Moved::View(..) => false,
                 Moved::All => true,
             };
             goes && tab.host.is_some()
@@ -585,11 +590,14 @@ impl Workbench {
         if let Moved::File(id) = *moved {
             return self.pack_file(id, cx).into_iter().collect();
         }
+        if let Moved::View(path, item) = moved {
+            return self.pack_view(path.as_deref(), *item).into_iter().collect();
+        }
         let mut parcel = Vec::new();
         for at in 0..self.workspaces.len() {
             let path = self.workspaces[at].path.clone();
             let whole = match moved {
-                Moved::Tab(_) | Moved::File(_) => false,
+                Moved::Tab(_) | Moved::File(_) | Moved::View(..) => false,
                 Moved::Workspace(of) => path == *of,
                 Moved::Workspaces(of) => of.contains(&path),
                 Moved::All => true,
@@ -635,13 +643,14 @@ impl Workbench {
                 files,
                 asleep,
                 shows_file: false,
+                view: None,
             });
         }
         // A workspace that was never opened goes too: it is opened there.
         let named: &[Option<PathBuf>] = match moved {
             Moved::Workspace(path) => std::slice::from_ref(path),
             Moved::Workspaces(paths) => paths,
-            Moved::Tab(_) | Moved::File(_) | Moved::All => &[],
+            Moved::Tab(_) | Moved::File(_) | Moved::View(..) | Moved::All => &[],
         };
         for path in named {
             if !parcel.iter().any(|packed| packed.path == *path) {
@@ -651,10 +660,37 @@ impl Workbench {
                     files: Vec::new(),
                     asleep: Vec::new(),
                     shows_file: false,
+                    view: None,
                 });
             }
         }
         parcel
+    }
+
+    /// Take the tab of the diffs or of the graph out of this window.
+    fn pack_view(&mut self, path: Option<&Path>, item: Item) -> Option<Packed> {
+        self.sync_groups();
+        let at = self
+            .workspaces
+            .iter()
+            .position(|w| w.path.as_deref() == path)?;
+        let next = self.workspaces[at].groups.retain(|other| other != item);
+        if at == self.active {
+            if let Some(next) = next {
+                self.bring_forward(next);
+            }
+            if self.front_item() == Some(item) {
+                self.overlay = None;
+            }
+        }
+        Some(Packed {
+            path: path.map(Path::to_path_buf),
+            tabs: Vec::new(),
+            files: Vec::new(),
+            asleep: Vec::new(),
+            shows_file: false,
+            view: Some(item),
+        })
     }
 
     /// Take the tab of one file, which has nothing unsaved, out of this window.
@@ -670,6 +706,7 @@ impl Workbench {
             files,
             asleep: Vec::new(),
             shows_file: true,
+            view: None,
         })
     }
 
@@ -677,6 +714,7 @@ impl Workbench {
     fn unpack(&mut self, parcel: Vec<Packed>, window: &mut Window, cx: &mut Context<Self>) {
         let mut shown = None;
         let mut shown_file = None;
+        let mut shown_view = None;
         for packed in parcel {
             let at = self.workspace_of(packed.path.clone());
             let came = !packed.tabs.is_empty();
@@ -717,7 +755,9 @@ impl Workbench {
                 }
             }
             self.workspaces[at].asleep.extend(packed.asleep);
-            if !packed.shows_file && (came || shown.is_none()) {
+            if let Some(item) = packed.view {
+                shown_view = Some((at, item));
+            } else if !packed.shows_file && (came || shown.is_none()) {
                 shown = Some(packed.path);
             }
         }
@@ -734,6 +774,12 @@ impl Workbench {
             self.sidebar.reveal();
             self.refresh_side(window, cx);
             self.show_file_tab(id, window, cx);
+        }
+        if let Some((at, item)) = shown_view {
+            self.active = at;
+            self.sidebar.reveal();
+            self.refresh_side(window, cx);
+            self.go_to_item(item, window, cx);
         }
         self.remember();
         cx.notify();
@@ -770,7 +816,15 @@ impl Workbench {
                 .map(|at| self.workspaces[at].path.clone());
             if let Some(path) = other {
                 self.show_workspace(path, window, cx);
-            } else if self.is_secondary() && self.files.is_empty() {
+            } else if self.is_secondary()
+                && self.files.is_empty()
+                && !self.workspaces.iter().any(|w| {
+                    w.groups.iter().any(|group| {
+                        let views = [Item::Diff, Item::Graph];
+                        group.items.iter().any(|item| views.contains(item))
+                    })
+                })
+            {
                 self.leave(window, cx);
                 return;
             } else if !self.is_secondary() {

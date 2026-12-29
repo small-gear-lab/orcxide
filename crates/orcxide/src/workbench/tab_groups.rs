@@ -25,6 +25,7 @@ use super::frame::pill;
 use super::pane_drag::DraggedPane;
 use super::tab_card::{Card, url_label, with_card};
 use super::tabs::Dragged;
+use super::windows::Moved;
 use super::{Overlay, Workbench};
 use crate::groups::{Group, Item, Side, Zone, drop_zone};
 use crate::i18n::tr;
@@ -120,7 +121,7 @@ impl Workbench {
     }
 
     /// Make a tab the one that is in front, as far as no page covers it.
-    fn bring_forward(&mut self, item: Item) {
+    pub(super) fn bring_forward(&mut self, item: Item) {
         let paged = self.covers();
         let front = match item {
             Item::Terminal(id) => {
@@ -613,13 +614,17 @@ impl Workbench {
             .map(|pill| with_card(pill, card, icon_of_card))
             .context_menu(move |menu, window, cx| {
                 let close = workbench.clone();
-                let menu = menu
+                let mut menu = menu
                     .item(
                         PopupMenuItem::new(tr("Close")).on_click(move |_, window, cx| {
                             let _ = close.update(cx, |this, cx| this.close_view(item, window, cx));
                         }),
                     )
                     .separator();
+                if let (Item::Diff | Item::Graph, Some(this)) = (item, workbench.upgrade()) {
+                    let moved = Moved::View(this.read(cx).workspace().path.clone(), item);
+                    menu = Self::moved_entries(&workbench, moved, menu, window, cx).separator();
+                }
                 Self::split_entries(&workbench, item, menu, window, cx)
             })
     }

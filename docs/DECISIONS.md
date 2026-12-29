@@ -3519,7 +3519,8 @@ window has its own state, and a tab is in one window only. The first window is t
 Not as in Orca yet:
 
 - Terminals of SSH hosts stay in the main window.
-- A group of tabs is not moved as one, nor are the tabs of the diff and of the browser. A moved workspace opens in one
+- A group of tabs is not moved as one, nor is the tab of the browser. The tabs of the diffs and of the commit graph
+  move, and the other window reads them anew. A moved workspace opens in one
   group.
 - The activity list, the count on the launcher and the mark of the tray look at all windows. The list of a window
   beside the main one is redrawn only when that window is, so it can show what another had a moment ago.

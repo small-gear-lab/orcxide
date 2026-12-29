@@ -10,6 +10,7 @@ use super::super::Workbench;
 use super::super::confirm::Line;
 use super::super::windows::{Destination, Moved};
 use super::{connected, serve, stop, workbench};
+use crate::groups::Item;
 
 /// The workbench of the window beside the main one, which there is one of.
 fn beside(view: &Entity<Workbench>, cx: &VisualTestContext) -> Option<Entity<Workbench>> {
@@ -390,4 +391,33 @@ fn the_activity_of_every_window_is_listed_and_acted_on(cx: &mut TestAppContext) 
     cx.run_until_parked();
     let unread = cx.read_entity(&other, |this, _| this.workspaces[0].tabs[0].unread);
     assert!(!unread);
+}
+
+#[gpui_kit::test]
+fn the_tab_of_the_diffs_goes_to_another_window(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let tab = second_tab(&view, cx);
+    move_to(&view, Moved::Tab(tab), Destination::New, cx);
+    let other = beside(&view, cx).expect("a second window");
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.workspace_mut().groups.show(Item::Diff);
+        });
+    });
+    let has = |view: &Entity<Workbench>, cx: &VisualTestContext| {
+        cx.read_entity(view, |this, _| {
+            this.workspaces
+                .iter()
+                .any(|w| w.groups.of(Item::Diff).is_some())
+        })
+    };
+    assert!(has(&view, cx));
+    move_to(
+        &view,
+        Moved::View(None, Item::Diff),
+        Destination::Window(1),
+        cx,
+    );
+    assert!(!has(&view, cx));
+    assert!(has(&other, cx));
 }
