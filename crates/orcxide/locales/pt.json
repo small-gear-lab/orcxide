@@ -7065,5 +7065,6 @@
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Ative as gravações de área de transferência do TUI nas configurações do Terminal para copiar do SSH, Zellij, tmux, Neovim, fzf, ou Grok.",
   "Open Setting": "Abrir Configuração",
   "Panes now share space equally": "Os painéis agora têm o mesmo tamanho",
-  "Split or close one and the rest adjust.": "Divida ou feche um e o restante se ajusta."
+  "Split or close one and the rest adjust.": "Divida ou feche um e o restante se ajusta.",
+  "Jump to top": "Ir para o topo"
 }

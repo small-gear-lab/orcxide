@@ -6959,5 +6959,6 @@
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "在終端機設定中啟用 TUI 剪貼簿寫入，以從 SSH、Zellij、tmux、Neovim、fzf 或 Grok 進行複製。",
   "Open Setting": "開啟設定",
   "Panes now share space equally": "窗格現在平均分配空間",
-  "Split or close one and the rest adjust.": "分割或關閉窗格後，其餘窗格會自動調整。"
+  "Split or close one and the rest adjust.": "分割或關閉窗格後，其餘窗格會自動調整。",
+  "Jump to top": "跳到頂部"
 }

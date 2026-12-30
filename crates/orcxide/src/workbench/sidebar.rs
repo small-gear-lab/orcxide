@@ -221,6 +221,7 @@ pub(super) struct Sidebar {
     pub(super) upgrade_said: Option<String>,
     /// Where the list is scrolled to.
     pub(super) scroll: ScrollHandle,
+    pub(super) jump: super::jump_to_top::JumpToTop,
     /// The workspace whose row the list was last scrolled to, so that it can be scrolled away from again.
     revealed: RefCell<Option<PathBuf>>,
 }
@@ -1682,33 +1683,49 @@ impl Workbench {
                 .children(projects.then(|| self.projects_heading(cx)))
                 // Only the list scrolls: what is above it and below it stays in place.
                 .child(
-                    self.worktree_list_keys(
-                        div()
-                            .id("sidebar-list")
-                            .flex()
-                            .flex_col()
-                            .map(|list| {
-                                if threads_fill && self.sections().threads && !unified {
-                                    list.flex_none()
-                                } else {
-                                    list.flex_1()
-                                }
-                            })
-                            .min_h_0()
-                            .gap_1()
-                            .overflow_y_scroll()
-                            .track_scroll(&self.sidebar.scroll)
-                            .children(rows)
-                            .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .min_h_0()
+                        .map(|frame| {
+                            if threads_fill && self.sections().threads && !unified {
+                                frame.flex_none()
+                            } else {
+                                frame.flex_1()
+                            }
+                        })
+                        .on_scroll(cx.listener(|this, event, _, cx| this.list_wheeled(event, cx)))
+                        .child(
+                            self.worktree_list_keys(
                                 div()
+                                    .id("sidebar-list")
                                     .flex()
                                     .flex_col()
-                                    .flex_none()
+                                    .map(|list| {
+                                        if threads_fill && self.sections().threads && !unified {
+                                            list.flex_none()
+                                        } else {
+                                            list.flex_1()
+                                        }
+                                    })
+                                    .min_h_0()
                                     .gap_1()
-                                    .children(self.host_rows(cx)),
+                                    .overflow_y_scroll()
+                                    .track_scroll(&self.sidebar.scroll)
+                                    .children(rows)
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .flex_none()
+                                            .gap_1()
+                                            .children(self.host_rows(cx)),
+                                    ),
+                                cx,
                             ),
-                        cx,
-                    ),
+                        )
+                        .children(self.jump_to_top_button(cx)),
                 )
                 .children(projects.then(|| self.hidden_notice(cx)).flatten())
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())

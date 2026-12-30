@@ -7062,5 +7062,6 @@
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Activez l'écriture du presse-papiers par les TUI dans les paramètres du terminal pour copier depuis SSH, Zellij, tmux, Neovim, fzf ou Grok.",
   "Open Setting": "Ouvrir le paramètre",
   "Panes now share space equally": "Les volets sont désormais égaux",
-  "Split or close one and the rest adjust.": "Divisez ou fermez : le reste s’ajuste."
+  "Split or close one and the rest adjust.": "Divisez ou fermez : le reste s’ajuste.",
+  "Jump to top": "Remonter en haut"
 }

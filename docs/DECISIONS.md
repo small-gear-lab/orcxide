@@ -6213,3 +6213,9 @@ could not be confirmed, has no counterpart: the clipboard of GPUI reports no fai
 As in Orca, who used orcxide before panes shared the space equally is told so once, at the next split or closed pane
 in the terminal interface, with "Turn off". Who had projects when the window first started with this counts as such;
 a new profile is told nothing. The card has no drawing of a pane.
+
+## Jump to top of the workspace list
+
+As in Orca, a hard scroll upward in a long list of workspaces offers "Jump to top" over it, for 2.6 seconds after the
+last such scroll, with Orca's limits. Only the wheel and the touchpad are read: the list has no scrollbar to drag, so
+Orca's second measure, the speed of a dragged scrollbar, has nothing to measure.

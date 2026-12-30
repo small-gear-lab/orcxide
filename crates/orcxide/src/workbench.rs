@@ -155,6 +155,7 @@ mod issue_command;
 mod item_edit;
 mod jira_copy;
 mod jump;
+mod jump_to_top;
 mod kept_branches;
 mod keybound;
 mod landing;
