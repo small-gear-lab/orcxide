@@ -497,6 +497,8 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
         "Linked Linear issue: ",
+        // How a warning of Codex begins that is not shown.
+        "Automatic approval review denied (",
         // What Claude says of a failed request, looked for in it.
         "bad gateway",
         "gateway timeout",

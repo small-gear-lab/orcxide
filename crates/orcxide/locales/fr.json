@@ -6800,5 +6800,6 @@
   "Or tell {} what to change…": "Ou dites à {} ce qu’il faut changer…",
   "Or tell {} what to do instead…": "Ou dites à {} quoi faire à la place…",
   "Send and keep planning": "Envoyer et continuer à planifier",
-  "Deny and send": "Refuser et envoyer"
+  "Deny and send": "Refuser et envoyer",
+  "Codex switched models: {} → {}.": "Codex a changé de modèle : {} → {}."
 }

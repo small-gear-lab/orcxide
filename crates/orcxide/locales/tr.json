@@ -6724,5 +6724,6 @@
   "Or tell {} what to change…": "Ya da {} uygulamasına neyi değiştireceğini söyleyin…",
   "Or tell {} what to do instead…": "Ya da {} uygulamasına bunun yerine ne yapacağını söyleyin…",
   "Send and keep planning": "Gönder ve planlamaya devam et",
-  "Deny and send": "Reddet ve gönder"
+  "Deny and send": "Reddet ve gönder",
+  "Codex switched models: {} → {}.": "Codex model değiştirdi: {} → {}."
 }

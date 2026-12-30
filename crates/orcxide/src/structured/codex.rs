@@ -24,11 +24,11 @@ use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
-use super::live::{Activity, Retry};
+use super::live::{Activity, Live, Retry};
 use super::live::{Block, Model};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::outcome::Outcome;
 
 /// The permission modes of a chat, by the names orcxide gives them.
@@ -799,7 +799,16 @@ impl Codex {
                 }
                 Ok(())
             }
-            "item/agentMessage/delta" => self.delta(core, params, false),
+            "item/agentMessage/delta" | "item/plan/delta" => self.delta(core, params, false),
+            "warning" | "guardianWarning" | "configWarning" | "deprecationNotice"
+            | "model/rerouted" => {
+                let Some(words) = notice_of(core.live(), method, params) else {
+                    return Ok(());
+                };
+                core.show(&format!("\n{words}\n"))?;
+                core.change(true, |live| live.notices.push(words));
+                Ok(())
+            }
             "item/reasoning/summaryTextDelta" | "item/reasoning/textDelta" => {
                 self.delta(core, params, true)
             }
@@ -1042,6 +1051,36 @@ impl Protocol for Codex {
                 .as_u64()
                 .map_or(Ok(()), |id| self.responded(core, id, message)),
             (None, None) => Ok(()),
+        }
+    }
+}
+
+/// What a notification that warns or tells of something says in the chat, in Orca's words.
+fn notice_of(live: &Live, method: &str, params: &Value) -> Option<String> {
+    let said = |name| Some(text(params, name).trim()).filter(|words| !words.is_empty());
+    match method {
+        "model/rerouted" => {
+            let (from, to) = said("fromModel").zip(said("toModel"))?;
+            let name = |id: &str| {
+                let model = live.models.iter().find(|model| model.id == id);
+                model.map_or_else(|| id.to_owned(), |model| model.name.clone())
+            };
+            (from != to).then(|| trf("Codex switched models: {} → {}.", &[&name(from), &name(to)]))
+        }
+        // The automatic review says its refusals with the call that was refused.
+        "guardianWarning" => said("message")
+            .filter(|words| !words.starts_with("Automatic approval review denied ("))
+            .map(str::to_owned),
+        _ => {
+            let parts: Vec<&str> = [said("summary"), said("details")]
+                .into_iter()
+                .flatten()
+                .collect();
+            if parts.is_empty() {
+                said("message").map(str::to_owned)
+            } else {
+                Some(parts.join("\n\n"))
+            }
         }
     }
 }

@@ -745,6 +745,13 @@ while read -r line; do
       result '{}'
       told turn/started '{"threadId":"th-1","turn":{"id":"t"}}'
       case "$line" in
+        *'warn me'*)
+          told warning '{"threadId":"th-1","message":"Careful."}'
+          told deprecationNotice '{"summary":"Old flag.","details":"Use the new one."}'
+          told guardianWarning '{"threadId":"th-1","message":"Automatic approval review denied (x)"}'
+          told model/rerouted '{"threadId":"th-1","turnId":"t","fromModel":"a","toModel":"b"}'
+          told item/plan/delta '{"threadId":"th-1","itemId":"p","delta":"1. Look"}'
+          ;;
         *'rm it'*)
           told item/agentMessage/delta '{"threadId":"th-1","itemId":"a","delta":"May "}'
           told item/agentMessage/delta '{"threadId":"th-1","itemId":"a","delta":"I"}'
@@ -791,6 +798,33 @@ fn codex_lists_and_switches_servers(place: &Place, types: &mut io::PipeWriter) {
             .read("told")
             .contains(r#""keyPath":"mcp_servers.files.enabled""#)
     );
+}
+
+#[test]
+fn what_codex_warns_of_is_said_and_a_plan_streams() {
+    let place = Place::new("structured-notices");
+    crate::stand_in::write(place.0.join("claude"), CODEX);
+    let mut start = place.start();
+    start.agent = "codex".to_owned();
+    let (talk, mut types, _) = place.talk(start, &[]);
+    until("thread", || place.read("told").contains("thread/start"));
+    types
+        .write_all(b"\x1b[200~warn me\x1b[201~\r")
+        .expect("typed");
+    until("plan", || !place.live().blocks.is_empty());
+    until("notices", || place.live().notices.len() == 3);
+    let live = place.live();
+    assert_eq!(live.blocks[0].text, "1. Look");
+    assert_eq!(
+        live.notices,
+        [
+            "Careful.",
+            "Old flag.\n\nUse the new one.",
+            "Codex switched models: a → b."
+        ]
+    );
+    drop(types);
+    talk.join().expect("joined").expect("ended");
 }
 
 #[test]

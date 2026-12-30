@@ -6697,5 +6697,6 @@
   "Or tell {} what to change…": "또는 {}에게 무엇을 바꿀지 알려 주세요…",
   "Or tell {} what to do instead…": "또는 {}에게 대신 할 일을 알려 주세요…",
   "Send and keep planning": "보내고 계획 계속",
-  "Deny and send": "거부하고 보내기"
+  "Deny and send": "거부하고 보내기",
+  "Codex switched models: {} → {}.": "Codex가 모델을 전환했습니다: {} → {}."
 }

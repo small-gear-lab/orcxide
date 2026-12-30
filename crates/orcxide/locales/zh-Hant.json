@@ -6697,5 +6697,6 @@
   "Or tell {} what to change…": "或告訴 {} 要修改什麼…",
   "Or tell {} what to do instead…": "或告訴 {} 改做什麼…",
   "Send and keep planning": "傳送並繼續規劃",
-  "Deny and send": "拒絕並傳送"
+  "Deny and send": "拒絕並傳送",
+  "Codex switched models: {} → {}.": "Codex 已切換模型：{} → {}。"
 }

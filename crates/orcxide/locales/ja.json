@@ -6696,5 +6696,6 @@
   "Or tell {} what to change…": "または、{}に変更点を伝える…",
   "Or tell {} what to do instead…": "または、代わりにすることを{}に伝える…",
   "Send and keep planning": "送信して計画を続ける",
-  "Deny and send": "拒否して送信"
+  "Deny and send": "拒否して送信",
+  "Codex switched models: {} → {}.": "Codexがモデルを切り替えました: {} → {}。"
 }

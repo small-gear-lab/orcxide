@@ -110,6 +110,8 @@ pub struct Live {
     pub note: Option<String>,
     /// What was said while the agent retried requests, a line for each run of retries of the turn.
     pub retries: Vec<String>,
+    /// What the agent warned of or told of itself in this turn.
+    pub notices: Vec<String>,
     /// The turn was stopped here.
     pub interrupted: bool,
     pub activity: Option<Activity>,
@@ -145,6 +147,7 @@ impl Live {
         self.errors.clear();
         self.note = None;
         self.retries.clear();
+        self.notices.clear();
         self.interrupted = false;
         self.activity = None;
         self.signed_out = false;
@@ -169,6 +172,7 @@ impl Live {
         let retries = self
             .retries
             .iter()
+            .chain(&self.notices)
             .map(|retry| (Some(Aside::Warning), retry.clone()));
         let interrupted = self
             .interrupted
