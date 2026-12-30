@@ -10,6 +10,7 @@ use gpui_kit::component::input::{EditorState, InputEvent, Textarea, TextareaStat
 use gpui_kit::*;
 
 use super::super::Workbench;
+use super::formatting::kept;
 use super::{Content, reading};
 use crate::i18n::tr;
 use crate::layout::Id;
@@ -137,6 +138,47 @@ impl Workbench {
             });
         }
         cx.notify();
+    }
+
+    /// Read the block that is being edited again, after the formatter rewrote the file from `old` to `new`, so that
+    /// what is typed next still goes into it.
+    pub(super) fn follow_block(
+        &mut self,
+        id: Id,
+        old: &str,
+        new: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.files.iter_mut().find(|file| file.id == id);
+        let Some(reading) = file.and_then(|file| file.reading.as_mut()) else {
+            return;
+        };
+        let Some(editing) = reading.editing.as_mut() else {
+            return;
+        };
+        // A formatter moves and rewrites blocks, but keeps their order.
+        let at = reading::blocks(old)
+            .iter()
+            .take_while(|block| block.start <= editing.range.start)
+            .count()
+            .saturating_sub(1);
+        let range = reading::blocks(new).get(at).cloned();
+        let Some((range, said)) = range.and_then(|r| Some((r.clone(), new.get(r)?.to_owned())))
+        else {
+            reading.editing = None;
+            return;
+        };
+        let before = std::mem::replace(&mut editing.said, said.clone());
+        editing.range = range;
+        reading.set_text(new.to_owned(), cx);
+        if let Some(editing) = reading.editing.as_ref() {
+            editing.input.update(cx, |input, cx| {
+                let at = kept(input.cursor(), &before, &said);
+                input.replace_all(said, window, cx);
+                input.set_selected_range(at..at, cx);
+            });
+        }
     }
 
     /// Put what the field of the block has into the file.

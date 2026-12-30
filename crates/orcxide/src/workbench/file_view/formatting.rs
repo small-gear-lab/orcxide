@@ -101,6 +101,25 @@ fn formatted(mut command: Command, path: &Path, bytes: &[u8]) -> Result<Vec<u8>,
     made
 }
 
+/// Where the cursor at `at` of `old` is in `new`: kept by the text after it where that did not change.
+pub(super) fn kept(at: usize, old: &str, new: &str) -> usize {
+    let same_end = old
+        .bytes()
+        .rev()
+        .zip(new.bytes().rev())
+        .take_while(|(old, new)| old == new)
+        .count();
+    let mut at = if at >= old.len() - same_end {
+        new.len() - (old.len() - at)
+    } else {
+        at.min(new.len())
+    };
+    while !new.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
+
 impl Workbench {
     /// The command of the formatter of the project that holds `path`, when it formats that file, with its root.
     fn project_formatter(&self, path: &Path) -> Option<(String, PathBuf, PathBuf)> {
@@ -181,6 +200,7 @@ impl Workbench {
             return;
         }
         let notebook = file.notebook.is_some();
+        let mut rewritten = None;
         let Content::Text {
             editor, disk, form, ..
         } = &mut file.content
@@ -201,31 +221,22 @@ impl Workbench {
             }
             *form = now;
             *disk = text.clone().into();
+            let old = editor.read(cx).value();
             editor.update(cx, |editor, cx| {
                 let (at, scrolled) = (editor.cursor(), editor.scroll_offset());
-                let old = editor.value();
-                let same_end = old
-                    .bytes()
-                    .rev()
-                    .zip(text.bytes().rev())
-                    .take_while(|(old, new)| old == new)
-                    .count();
-                let mut at = if at >= old.len() - same_end {
-                    text.len() - (old.len() - at)
-                } else {
-                    at.min(text.len())
-                };
-                while !text.is_char_boundary(at) {
-                    at -= 1;
-                }
-                editor.replace_all(text, window, cx);
+                let at = kept(at, &old, &text);
+                editor.replace_all(text.clone(), window, cx);
                 editor.set_selected_range(at..at, cx);
                 editor.set_scroll_offset(scrolled, cx);
             });
+            rewritten = Some((old, text));
         }
         file.said = Some(tr("Saved and formatted").into());
         if notebook {
             self.reread_file(id, window, cx);
+        }
+        if let Some((old, new)) = rewritten {
+            self.follow_block(id, &old, &new, window, cx);
         }
         cx.notify();
     }

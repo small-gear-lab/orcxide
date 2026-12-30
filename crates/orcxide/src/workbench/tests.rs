@@ -8989,6 +8989,67 @@ fn a_markdown_preview_has_a_table_of_contents_that_goes_to_a_heading(cx: &mut Te
 }
 
 #[gpui_kit::test]
+fn what_is_typed_into_a_block_after_the_file_was_formatted_stays(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::terminal_view::bind_keys(cx);
+        bind_keys(cx);
+        super::bind_dashboard_keys(cx);
+    });
+    let root = std::env::temp_dir().join(format!("orcxide-mdformat-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let file = root.join("guide.md");
+    std::fs::write(&file, "Words here.\n\nLast.\n").expect("write");
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), Vec::new())),
+            working_directory: Some(root.clone()),
+        };
+        Workbench::new(
+            options,
+            Backend::Local(None),
+            FontConfig::default(),
+            window,
+            cx,
+        )
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.editing.config.format_on_save = true;
+            let format = ["sed", "-i", "s/words/Words/g"].map(str::to_owned);
+            workbench.set_formatters([("md".to_owned(), format.into())].into());
+            workbench.view_file(&file, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let preview = cx.debug_bounds("markdown-preview").expect("shown");
+    let at = preview.origin + gpui_kit::point(gpui_kit::px(20.0), gpui_kit::px(8.0));
+    cx.simulate_event(gpui_kit::MouseDownEvent {
+        button: gpui_kit::MouseButton::Left,
+        position: at,
+        modifiers: gpui_kit::Modifiers::default(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("more words");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    let on_disk = || std::fs::read_to_string(&file).expect("read");
+    assert_eq!(on_disk(), "more Words\n\nLast.\n");
+    cx.simulate_input(" end");
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert_eq!(on_disk(), "more Words end\n\nLast.\n");
+    std::fs::remove_dir_all(&root).expect("remove");
+}
+
+#[gpui_kit::test]
 fn a_block_and_a_check_box_of_a_markdown_preview_are_edited_and_saved(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|cx| {
