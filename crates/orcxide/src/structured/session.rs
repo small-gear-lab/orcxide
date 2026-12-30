@@ -509,9 +509,14 @@ impl Core {
         })
         .to_string();
         let own = self.start.bot.as_deref();
+        let changed = own.and_then(|own| {
+            crate::turns::open_turn(status);
+            let told = std::env::var(bot_hook::WORK_VARIABLE).ok()?;
+            bot_hook::work_note(bots, own, status, &told)
+        });
         let results = own.and_then(|own| bot_hook::context(bots, own, status, &input));
         let named = bot_hook::mentioned(bots, own, &input);
-        let added: Vec<String> = [results, named].into_iter().flatten().collect();
+        let added: Vec<String> = [changed, results, named].into_iter().flatten().collect();
         with_context(&added, words)
     }
 

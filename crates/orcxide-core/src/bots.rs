@@ -468,6 +468,35 @@ fn delegation(agent: &str) -> String {
     )
 }
 
+/// What a chat that is open is told when its owner changed how the bot works since it was told. Nothing when
+/// nothing changed.
+#[must_use]
+pub fn work_change(agent: &str, before: WorkChoices, now: WorkChoices) -> Option<String> {
+    let mut rules = Vec::new();
+    if before.use_workers != now.use_workers {
+        rules.push(if now.use_workers {
+            delegation(agent)
+        } else {
+            SELF_WORK.to_owned()
+        });
+    }
+    if before.track_tasks != now.track_tasks {
+        let rule = if now.track_tasks {
+            ITEM_QUESTIONS.to_owned()
+        } else {
+            chat_questions()
+        };
+        rules.push(rule.trim_end().to_owned());
+    }
+    (!rules.is_empty()).then(|| {
+        format!(
+            "[orcxide: your owner changed how you work. From now on follow this in place of what you were told before \
+             about it; SOUL.md still wins.]\n{}",
+            rules.join("\n")
+        )
+    })
+}
+
 /// What every chat of a bot is told before its first message.
 #[must_use]
 pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str, defaults: WorkChoices) -> String {
@@ -784,6 +813,12 @@ impl Bots {
             },
         );
         kept.map_err(failed(&file))
+    }
+
+    /// Where it is kept what the owner was told of the settings for how bots work.
+    #[must_use]
+    pub fn work_intro_file(&self) -> PathBuf {
+        self.root.with_extension("work-intro.json")
     }
 
     /// The items of all bots, beside the homes.

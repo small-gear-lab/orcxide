@@ -385,6 +385,7 @@ impl Workbench {
             self.cleared_toast(cx),
             self.upgrade_toast(cx),
             self.stale_base_card(below, cx),
+            self.work_intro_card(under, cx),
         ]
         .into_iter()
         .flatten()

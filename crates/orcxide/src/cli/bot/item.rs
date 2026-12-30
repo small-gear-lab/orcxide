@@ -356,6 +356,12 @@ fn reassign(
     chat.map_or(Ok(()), |chat| items.move_chat(id, chat))
 }
 
+/// What a bot is told when it asks on an item.
+fn tips_of_asking(bots: &Bots, bot: &str, out: &mut impl Write) -> Result<(), String> {
+    tip_to_ask_in_the_chat(bots, bot, out)?;
+    tip_of_the_first_question(bots, bot, out)
+}
+
 pub(super) fn run(
     bots: &Bots,
     caller: Caller,
@@ -456,7 +462,7 @@ pub(super) fn run(
             let asks = change.status == Some(ItemStatus::NeedsYou);
             items.set(&bot, id, change, caller.chat, at)?;
             if asks {
-                tip_to_ask_in_the_chat(bots, &bot, out)?;
+                tips_of_asking(bots, &bot, out)?;
             }
             Ok(())
         }
@@ -571,6 +577,30 @@ fn maker_comment(
         format!("{text}\nFiles: {}", named.join(", "))
     };
     request(bots, &sending, &target, chat, (&subject, &body)).map_err(|failure| failure.message)
+}
+
+/// What a bot is to say to its owner when this is the first question it put on an item for them.
+fn tip_of_the_first_question(
+    bots: &Bots,
+    folder: &str,
+    out: &mut impl Write,
+) -> Result<(), String> {
+    // Only a bot's own chat speaks for it.
+    if std::env::var(crate::launch::BOT_VARIABLE).ok().as_deref() != Some(folder) {
+        return Ok(());
+    }
+    let tip = crate::status::own_file().and_then(|file| {
+        crate::work_intro::tip(
+            bots,
+            folder,
+            std::path::Path::new(&file),
+            crate::work_intro::Topic::Questions,
+        )
+    });
+    if let Some(tip) = tip {
+        writeln!(out, "{tip}").map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 /// Refuse to close an item over workers that run for it, as Orca does
@@ -718,6 +748,45 @@ mod tests {
             "#2\tplanned\tLater\n"
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_bot_that_asks_in_the_chat_is_told_so_when_it_asks_on_an_item() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-tip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let mut bots = Bots::new(root.join("bots"));
+        let bot = bots
+            .create(
+                "scout",
+                BotSettings {
+                    agent: "claude".to_owned(),
+                    model: None,
+                    effort: None,
+                    work: orcxide_core::OwnWork::default(),
+                    directory: None,
+                    permissions: None,
+                    project: None,
+                    paused: false,
+                    muted: false,
+                    notifications: orcxide_core::BotNotifications::default(),
+                    secret_grants: Vec::new(),
+                    items_stale: None,
+                },
+            )
+            .expect("bot");
+        let told = |bots: &Bots| {
+            let mut out = Vec::new();
+            super::tip_to_ask_in_the_chat(bots, &bot.folder, &mut out).expect("written");
+            String::from_utf8(out).expect("text")
+        };
+        assert_eq!(told(&bots), "");
+        bots.set_work_choices(orcxide_core::WorkChoices {
+            use_workers: true,
+            track_tasks: false,
+        });
+        assert_eq!(told(&bots), format!("{}\n", super::CHAT_TIP));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

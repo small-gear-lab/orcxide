@@ -36,10 +36,11 @@ pub use orchestration::handover;
 pub use orchestration::preamble;
 pub use orchestration::{
     Answered, Dock, DockRow, DockState, How, Lifetime, Mail, Moved, Started, answer_approval,
-    assignee_of, bot_workers, clear_failed, coordinator_of, dock, follow_restart, hold_approval,
-    inbox, keep as keep_worker, lifetimes, linked_workers, live_worker_files, made_worktrees,
-    mail_notice, noticed, reports_to_another, rewrite_mail, running_workers, settle, started,
-    stop_plan, stop_worker, typed_message, typed_task, wake_idle, workers_of,
+    assignee_of, bot_workers, bots_started_workers, clear_failed, coordinator_of, dock,
+    follow_restart, hold_approval, inbox, keep as keep_worker, lifetimes, linked_workers,
+    live_worker_files, made_worktrees, mail_notice, noticed, reports_to_another, rewrite_mail,
+    running_workers, settle, started, stop_plan, stop_worker, typed_message, typed_task, wake_idle,
+    workers_of,
 };
 
 use std::ffi::OsStr;

@@ -93,6 +93,8 @@ pub enum PaneEvent {
     Exited,
     /// The program rang the bell.
     Bell,
+    /// The user pressed Enter in it.
+    Entered,
     /// The output showed the address of a pull request.
     PullLink(PullLink),
     /// The program told its state through the terminal.
@@ -784,6 +786,9 @@ impl TerminalView {
                 session.input(bytes);
             }
             if stroke == Stroke::Press {
+                if key == "enter" && !pressed.shift && !pressed.alt && !pressed.control {
+                    cx.emit(PaneEvent::Entered);
+                }
                 self.held.push(key);
             }
             // Otherwise the text of the key would arrive a second time through the input handler.

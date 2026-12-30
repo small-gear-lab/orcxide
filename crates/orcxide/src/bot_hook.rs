@@ -7,12 +7,45 @@ use std::path::Path;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Addressed, Bot, Bots, ChatResults, HomeChat, Item, mention_context, mentions, result_preamble,
-    soul_description,
+    Addressed, Bot, Bots, ChatResults, HomeChat, Item, WorkChoices, mention_context, mentions,
+    result_preamble, soul_description, work_change,
 };
 use serde_json::Value;
 
 use crate::status::quote;
+
+/// The variable that says how the bot works as its chat was told: `use_workers,track_tasks`.
+pub const WORK_VARIABLE: &str = "ORCXIDE_BOT_WORK";
+
+pub fn work_words(work: WorkChoices) -> String {
+    format!("{},{}", work.use_workers, work.track_tasks)
+}
+
+fn work_said(words: &str) -> Option<WorkChoices> {
+    let (workers, tasks) = words.split_once(',')?;
+    Some(WorkChoices {
+        use_workers: workers.parse().ok()?,
+        track_tasks: tasks.parse().ok()?,
+    })
+}
+
+/// What the chat of the bot in `folder` that reports in `status` is to be told of a change of how it works, once.
+/// `told` is what it was launched with.
+pub fn work_note(bots: &Bots, folder: &str, status: &Path, told: &str) -> Option<String> {
+    let bot = bots.get(folder).ok()?;
+    let now = bot.settings.work.over(bots.work_choices());
+    let file = status.with_extension("work");
+    // What the last note said, for this launch.
+    let kept = std::fs::read_to_string(&file).ok();
+    let last = kept.as_deref().and_then(|kept| {
+        let (launch, last) = kept.split_once(' ')?;
+        (launch == told).then_some(last)
+    });
+    let before = work_said(last.unwrap_or(told))?;
+    let note = work_change(&bot.settings.agent, before, now)?;
+    std::fs::write(file, format!("{told} {}", work_words(now))).ok()?;
+    Some(note)
+}
 
 /// How much of what a bot is for is said.
 const PURPOSE: usize = 120;
@@ -139,6 +172,42 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn an_open_chat_is_told_once_that_its_owner_changed_how_it_works() {
+        let root = std::env::temp_dir().join(format!("orcxide-work-note-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let mut bots = Bots::new(root.join("bots"));
+        let settings = BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            effort: None,
+            work: orcxide_core::OwnWork::default(),
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
+            items_stale: None,
+        };
+        let bot = bots.create("scout", settings).expect("bot");
+        let status = root.join("status");
+        let told = work_words(bots.work_choices());
+        let note = |bots: &Bots| work_note(bots, &bot.folder, &status, &told);
+        assert_eq!(note(&bots), None);
+        bots.set_work_choices(orcxide_core::WorkChoices {
+            use_workers: false,
+            track_tasks: true,
+        });
+        let said = note(&bots).expect("told");
+        assert!(said.contains("**Do code work yourself:**"), "{said}");
+        assert!(!said.contains("Needs you"), "{said}");
+        assert_eq!(note(&bots), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn the_home_chat_reads_the_notes_once_and_no_other_chat_does() {

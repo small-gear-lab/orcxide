@@ -7181,5 +7181,9 @@
   "Run issue command from {}?": "Выполнить команду задачи из {}?",
   "Run hooks": "Выполнить хуки",
   "Don't run": "Не выполнять",
-  "Issue command": "Команда задачи"
+  "Issue command": "Команда задачи",
+  "New in Bots": "Новое в разделе «Боты»",
+  "Bots’ worker agents are now optional": "Агенты-исполнители для ботов теперь необязательны",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "Ваши боты могут сами выполнять работу с кодом. Отслеживание задач тоже необязательно.",
+  "Open settings": "Открыть настройки"
 }

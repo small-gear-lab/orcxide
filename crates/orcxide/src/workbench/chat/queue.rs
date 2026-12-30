@@ -152,8 +152,44 @@ impl Workbench {
         }
     }
 
+    /// Keep what was said for the end of the turn where it is to wait there; what goes at once is the owner's.
+    pub(in crate::workbench) fn kept_for_later(
+        &mut self,
+        pane: Id,
+        text: Option<&str>,
+        reverse: bool,
+        cx: &Context<Self>,
+    ) -> bool {
+        let queued = text.is_some_and(|text| self.queue_message(text, reverse, cx));
+        if !queued {
+            self.owner_entered(pane, cx);
+        }
+        queued
+    }
+
+    /// The user entered something in the pane `id`: the turn that a bot's agent there opens with it is theirs.
+    pub(in crate::workbench) fn owner_entered(&self, id: Id, cx: &App) {
+        let directory = self.directory_of_pane(id, cx);
+        if self.bot_of(directory.as_deref()).is_none() {
+            return;
+        }
+        let own = self
+            .panes
+            .get(&id)
+            .and_then(|pane| pane.status_file.clone());
+        let file = own.or_else(|| {
+            let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            let mut of = tabs.filter(|t| self.agent_pane(t) == Some(id));
+            of.find_map(|tab| tab.status_file.clone())
+        });
+        if let Some(file) = file {
+            crate::turns::mark_typed(&file);
+        }
+    }
+
     fn send_message(&mut self, pane: Id, kind: &str, text: String, cx: &Context<Self>) {
         self.snapshot_before(pane, kind, &text, cx);
+        self.owner_entered(pane, cx);
         let writes = vec![
             (Duration::ZERO, Written::Paste(text.clone())),
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),

@@ -6891,5 +6891,9 @@
   "Run issue command from {}?": "執行 {} 的議題命令？",
   "Run hooks": "執行掛鉤",
   "Don't run": "不執行",
-  "Issue command": "議題命令"
+  "Issue command": "議題命令",
+  "New in Bots": "Bots 新功能",
+  "Bots’ worker agents are now optional": "Bots 現在可以不使用工作者代理程式",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "你的 bots 可以自行處理程式碼工作。任務追蹤也是選用的。",
+  "Open settings": "開啟設定"
 }

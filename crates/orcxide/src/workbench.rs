@@ -259,6 +259,7 @@ mod view_menu;
 mod web_picture;
 mod window_asked;
 mod windows;
+mod work_intro_card;
 mod worker_lifetime;
 mod write;
 
@@ -1693,6 +1694,7 @@ impl Workbench {
             PaneEvent::Exited => self.pane_ended(id, window, cx),
             PaneEvent::Restart => self.restart_pane(id, window, cx),
             PaneEvent::Bell => self.rung(id, window, cx),
+            PaneEvent::Entered => self.owner_entered(id, cx),
             PaneEvent::PullLink(link) => self.pull_link_shown(id, link, window, cx),
             PaneEvent::AddToChat(selected) => {
                 if let Some(pane) = self.panes.get(&id) {

@@ -272,6 +272,11 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     launch
         .environment
         .push((BOT_VARIABLE.to_owned(), bot.folder.clone()));
+    let work = bot.settings.work.over(bots.work_choices());
+    launch.environment.push((
+        crate::bot_hook::WORK_VARIABLE.to_owned(),
+        crate::bot_hook::work_words(work),
+    ));
     give_skills(launch, bots, bot);
     if let Some(project) = &bot.settings.project {
         give_project(launch, project);

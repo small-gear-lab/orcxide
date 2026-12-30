@@ -90,11 +90,13 @@ mod terminal_themes;
 mod terminal_view;
 mod title_status;
 mod tray;
+mod turns;
 mod uninstall;
 mod updates;
 mod vim;
 mod webhook;
 mod window_state;
+mod work_intro;
 mod workbench;
 
 use orcxide_core::{Places, ReviewNotes};
@@ -382,7 +384,18 @@ fn mention_context(input: &str) -> Option<String> {
 
 fn bot_context(file: &Path, input: &str) -> Option<String> {
     let folder = std::env::var(launch::BOT_VARIABLE).ok()?;
-    bot_hook::context(&launch::bots_of_user()?, &folder, file, input)
+    let bots = launch::bots_of_user()?;
+    let note = turns::prompted(input).then(|| {
+        turns::open_turn(file);
+        let told = std::env::var(bot_hook::WORK_VARIABLE).ok()?;
+        bot_hook::work_note(&bots, &folder, file, &told)
+    });
+    let added = [
+        note.flatten(),
+        bot_hook::context(&bots, &folder, file, input),
+    ];
+    let added: Vec<String> = added.into_iter().flatten().collect();
+    (!added.is_empty()).then(|| added.join("\n\n"))
 }
 
 /// What the hooks of agents run, with the words after `hook`.

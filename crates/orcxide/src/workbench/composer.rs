@@ -1111,7 +1111,8 @@ impl Workbench {
         }
         // A command and a file go at once; what is only words waits for the turn to end.
         let typed_out = !structured && is_typed_command(&agent, &text);
-        let queued = attached.is_empty() && !typed_out && self.queue_message(&text, reverse, cx);
+        let waits = attached.is_empty() && !typed_out;
+        let queued = self.kept_for_later(pane, waits.then_some(text.as_str()), reverse, cx);
         let mut writes = Vec::new();
         let shows_terminal = !structured
             && attached.is_empty()

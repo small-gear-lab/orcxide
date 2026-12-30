@@ -6891,5 +6891,9 @@
   "Run issue command from {}?": "运行 {} 的议题命令？",
   "Run hooks": "运行钩子",
   "Don't run": "不运行",
-  "Issue command": "议题命令"
+  "Issue command": "议题命令",
+  "New in Bots": "Bots 新功能",
+  "Bots’ worker agents are now optional": "Bots 现在可以不使用工作者智能体",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "你的 bots 可以自行处理代码工作。任务跟踪也是可选的。",
+  "Open settings": "打开设置"
 }

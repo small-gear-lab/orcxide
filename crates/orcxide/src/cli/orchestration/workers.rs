@@ -620,6 +620,7 @@ pub fn start_following(
             dispatch.task_id, dispatch.id
         )));
     }
+    notes.extend(first_worker(world));
     let reply = started_reply(&dispatch, &notes);
     if let Some(request) = request {
         world.change(|state| {
@@ -633,6 +634,17 @@ pub fn start_following(
         })?;
     }
     Ok(reply)
+}
+
+/// What a bot is to say to its owner when this is the first worker it started for them.
+fn first_worker(world: &World) -> Option<String> {
+    let of = &world.environment;
+    crate::work_intro::tip(
+        of.bots.as_ref()?,
+        of.bot.as_deref()?,
+        of.status_file.as_deref()?,
+        crate::work_intro::Topic::CodeWork,
+    )
 }
 
 fn started_reply(dispatch: &Dispatch, notes: &[String]) -> Reply {

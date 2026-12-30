@@ -49,12 +49,22 @@ pub(super) enum FollowUps {
     Queue,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum IntroCard {
+    #[default]
+    None,
+    /// It is owed, and shown until it is closed.
+    Owed,
+}
+
 pub(super) struct Roster {
     /// The automations, to name those of a bot that is about to be deleted. `None` under test.
     pub(super) automations: Option<Store>,
     /// Where the homes of the bots are; absent without a home directory.
     pub(super) store: Option<Bots>,
     pub(super) list: Vec<Bot>,
+    /// The card on how bots work.
+    pub(super) intro_card: IntroCard,
     /// Whether bots are shown at all.
     pub(super) enabled: bool,
     /// The setting "Queue follow-ups while a bot works".
@@ -199,6 +209,7 @@ impl Default for Roster {
             automations: store().ok().filter(|_| !cfg!(test)),
             list: Vec::new(),
             enabled: true,
+            intro_card: IntroCard::None,
             follow_ups: FollowUps::Steer,
             tidies: HashMap::new(),
             results: HashMap::new(),
@@ -319,6 +330,7 @@ impl Workbench {
         self.read_layout();
         self.read_groups();
         self.read_bot_rows();
+        self.read_work_intro();
     }
 
     /// Fold or open the section, for the next start too.

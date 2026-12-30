@@ -6890,5 +6890,9 @@
   "Run issue command from {}?": "{} の Issue コマンドを実行しますか？",
   "Run hooks": "フックを実行する",
   "Don't run": "実行しない",
-  "Issue command": "Issue コマンド"
+  "Issue command": "Issue コマンド",
+  "New in Bots": "Bots の新機能",
+  "Bots’ worker agents are now optional": "ボットのワーカー Agent をオフにできるようになりました",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "ボット自身がコーディングできます。タスクの追跡もオフにできます。",
+  "Open settings": "設定を開く"
 }

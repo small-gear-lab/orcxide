@@ -6918,5 +6918,9 @@
   "Run issue command from {}?": "{} kaynaklı sorun komutu çalıştırılsın mı?",
   "Run hooks": "Hook'ları çalıştır",
   "Don't run": "Çalıştırma",
-  "Issue command": "Sorun komutu"
+  "Issue command": "Sorun komutu",
+  "New in Bots": "Botlar’da yeni",
+  "Bots’ worker agents are now optional": "Botların işçi ajanları artık isteğe bağlı",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "Botlarınız kod işini kendileri yapabilir. Görev takibi de isteğe bağlı.",
+  "Open settings": "Ayarları aç"
 }

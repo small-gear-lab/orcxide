@@ -131,6 +131,7 @@ impl Orchestration {
                 handle: Some(format!("term_{term}")),
                 status_file: Some(self.root.join(format!("status-{term}"))),
                 bot: None,
+                bots: None,
                 items: Some(Bots::new(self.root.join("bots")).items()),
             },
             settings: OrchestrationConfig::default(),

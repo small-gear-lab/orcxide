@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use orcxide_core::Items;
+use orcxide_core::{Bots, Items};
 use orcxide_protocol::runtime_directory;
 use serde_json::Value;
 
@@ -147,6 +147,8 @@ pub struct Environment {
     pub bot: Option<String>,
     /// The items of the bots, which a worker can be linked to.
     pub items: Option<Items>,
+    /// The bots, for what a bot is to tell its owner besides.
+    pub bots: Option<Bots>,
 }
 
 pub struct World {
@@ -169,6 +171,7 @@ impl World {
                 status_file: own_file().map(PathBuf::from),
                 bot: value(crate::launch::BOT_VARIABLE),
                 items: crate::launch::bots_of_user().map(|bots| bots.items()),
+                bots: crate::launch::bots_of_user(),
             },
             settings: Config::load().map_or_default(|c| c.orchestration),
             pause: Duration::from_millis(200),

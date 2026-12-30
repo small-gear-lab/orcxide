@@ -55,6 +55,14 @@ fn deny(world: &World, call: &Call) -> Result<Reply, Failure> {
     approvals::answer(world, call, false)
 }
 
+/// Whether a bot ever started a worker here.
+pub fn bots_started_workers() -> bool {
+    let state = super::automation::store()
+        .ok()
+        .and_then(|store| store.read::<state::State>(world::FILE).ok());
+    state.is_some_and(|state| state.dispatches.iter().any(|d| d.bot.is_some()))
+}
+
 /// `orcxide hook approval`: what the permission hook of a worker answers, when its coordinator does.
 pub fn hold_approval(input: &str) -> Option<String> {
     let world = World::of_user().ok()?;

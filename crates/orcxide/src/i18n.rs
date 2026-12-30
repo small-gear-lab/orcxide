@@ -438,11 +438,13 @@ mod tests {
         // What the bridge of a tool says, it says to the agent.
         // The commands of `acp/specs.rs` are typed as they are.
         // What "Copy prompt" puts on the clipboard is for an agent, in Orca's English.
+        // What a bot is to say to its owner is for the agent, which says it in their language.
         // The notes on items are told to an agent.
         // What a run waits on is printed by the command and typed to the Home Chat, in Orca's English.
-        const ELSEWHERE: [&str; 18] = [
+        const ELSEWHERE: [&str; 19] = [
             "waiting.rs",
             "bot_item_notes.rs",
+            "work_intro.rs",
             "ticket_text.rs",
             "specs.rs",
             "avatar_generation.rs",

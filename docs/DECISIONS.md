@@ -5997,9 +5997,16 @@ As Orca's "Use worker agents" and "Track tasks and questions", both on by defaul
 self|workers|default --questions chat|needs-you|default` (`--all-bots` writes the setting). They change what a chat is
 told when it starts, and `bot item set --status needs-you` adds Orca's tip for a bot that should ask in its chat.
 
-Not built: Orca changes these from a chat only on a turn of the owner's own messages (orcxide cannot tell, so any chat
-may), tells open chats from their next message, shows an introduction card and a one-time tip with a link to the
-setting, and adds a line to the guides that `skills get` prints.
+As in Orca, a chat changes them only on a turn of the owner's own message, and the owner's shell with no agent in it
+does so too. orcxide tells whose turn it is from what the window saw: Enter in a bot's pane or a message of the chat
+view leaves a mark, and the hook that opens a turn takes it. This keeps an agent from doing it unasked; it is no wall
+against a program that goes out of its way. A chat that is open is told a changed answer with its next message (Orca's
+hook or, for structured chats, the message itself). An owner whose bot already used a worker or an item gets the
+"Bots' worker agents are now optional" card once; others hear Orca's sentence from the bot at its first worker and its
+first question on an item. `skills get` begins with Orca's note where the answers change a guide.
+
+Unlike Orca: the sentence names "Settings → Bots" where Orca links to it; an answer counts as chosen only when it
+differs from the default for all bots or a bot has its own; and there are no teammates of a shared bot.
 
 ## Hidden projects in lists to choose from
 

@@ -12,6 +12,8 @@ use serde_json::{Value, json};
 
 use super::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 
+mod work_notes;
+
 /// A skill that this program brings.
 pub struct Bundled {
     pub name: &'static str,
@@ -213,12 +215,23 @@ fn get(call: &Call) -> Result<Reply, Failure> {
                 let _ = write!(guide, "\n---\n\nreferences/{name}.md\n\n{text}");
             }
         }
-        guide
+        match work_note(skill.name) {
+            Some(note) => format!("{note}\n\n{guide}"),
+            None => guide,
+        }
     };
     Ok(Reply {
         result: json!({"topic": skill.name, "content": content}),
         text: content,
     })
+}
+
+/// What to say before the guide `topic` to the bot that reads it.
+fn work_note(topic: &str) -> Option<String> {
+    let folder = std::env::var(crate::launch::BOT_VARIABLE).ok()?;
+    let bots = crate::launch::bots_of_user()?;
+    let bot = bots.get(&folder).ok()?;
+    work_notes::note(bot.settings.work.over(bots.work_choices()), topic)
 }
 
 /// Where the skills go: of the user, or of the repository here.

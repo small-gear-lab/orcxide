@@ -6994,5 +6994,9 @@
   "Run issue command from {}?": "Exécuter la commande d'issue de {} ?",
   "Run hooks": "Exécuter les hooks",
   "Don't run": "Ne pas exécuter",
-  "Issue command": "Commande d'issue"
+  "Issue command": "Commande d'issue",
+  "New in Bots": "Nouveau dans Bots",
+  "Bots’ worker agents are now optional": "Les agents workers des bots sont désormais facultatifs",
+  "Your bots can do the code work themselves. Task tracking is optional too.": "Vos bots peuvent s’occuper eux-mêmes du code. Le suivi des tâches est aussi facultatif.",
+  "Open settings": "Ouvrir les paramètres"
 }

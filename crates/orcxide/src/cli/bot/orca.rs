@@ -105,8 +105,40 @@ pub const SPECS: &[Spec] = &[
 ];
 
 /// The bots, the places that keep their chats, and who asks.
+const NOTHING_CHANGED: &str = "In a chat it takes a turn of only their own messages; Settings in orcxide always works. Nothing was changed: tell whoever asked, and leave SOUL.md and MEMORY.md as they are.";
+
+/// What anyone else is told, in Orca's words (`src/shared/bots/settings/bot-work-choice-values.ts` at commit
+/// ff0a65441, Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`).
+static CHOICES_REFUSAL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "Only your owner can change \"Use worker agents\" and \"Track tasks and questions\", in orcxide. {NOTHING_CHANGED}"
+    )
+});
+static DEFAULTS_REFUSAL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "Only your owner can change the default for all their bots, in orcxide. {NOTHING_CHANGED}"
+    )
+});
+
+/// Whether the command comes of the owner: a shell with no agent in it, or a bot's chat in a turn that their own
+/// message opened. It keeps an agent from doing this unasked; it is no wall against a program that goes out of its
+/// way.
+fn owners_request() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+    let bot = set(crate::launch::BOT_VARIABLE);
+    let agent =
+        bot || set(crate::status::AGENT_VARIABLE) || set("CLAUDECODE") || set("CODEX_THREAD_ID");
+    !agent
+        || bot
+            && crate::status::own_file()
+                .is_some_and(|file| crate::turns::owners_turn(std::path::Path::new(&file)))
+}
+
 struct World {
     bots: Bots,
+    /// Whether how bots work may be changed by who calls: the owner's own shell, or a bot in a turn of the
+    /// owner's message.
+    may_change_work: bool,
     places: Vec<Roots>,
     cache: Option<PathBuf>,
     caller: Option<Bot>,
@@ -139,6 +171,7 @@ impl World {
             roots
         });
         Ok(Self {
+            may_change_work: owners_request(),
             places: Roots::of_user().into_iter().chain(accounts).collect(),
             cache: session_cache(),
             caller: caller.bot,
@@ -565,6 +598,13 @@ fn set_work(world: &World, call: &Call) -> Result<Reply, Failure> {
             "Set --code-work and --questions apart from --agent, --model and --effort.",
         ));
     }
+    if !world.may_change_work {
+        return Err(Failure::argument(if call.has("all-bots") {
+            DEFAULTS_REFUSAL.as_str()
+        } else {
+            CHOICES_REFUSAL.as_str()
+        }));
+    }
     let workers = work_flag(call, "code-work", "workers", "self")?;
     let tasks = work_flag(call, "questions", "needs-you", "chat")?;
     let state = |value: Option<bool>| match value {
@@ -640,6 +680,7 @@ mod tests {
         let mut roots = Roots::under(&root.join("none"));
         roots.claude = root.join("claude");
         World {
+            may_change_work: true,
             bots: Bots::new(root.join("bots")),
             places: vec![roots],
             cache: None,
@@ -673,6 +714,28 @@ mod tests {
         let line = json!({"type": "user", "cwd": home, "sessionId": id,
             "message": {"role": "user", "content": words}});
         fs::write(directory.join(format!("{id}.jsonl")), format!("{line}\n")).expect("session");
+    }
+
+    #[test]
+    fn an_agent_outside_the_owners_turn_changes_nothing_of_how_bots_work() {
+        let root = std::env::temp_dir().join(format!("orcxide-work-gate-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let mut world = world(&root);
+        world.may_change_work = false;
+        world.bots.create("scout", settings()).expect("bot");
+        let words = ["--bot", "scout", "--code-work", "self"];
+        let call = test_call("bot set", &root, &words);
+        let Err(failure) = set_work(&world, &call) else {
+            panic!("refused");
+        };
+        let refused = failure.message;
+        assert!(
+            refused.starts_with("Only your owner can change"),
+            "{refused}"
+        );
+        let kept = world.bots.get("scout").expect("kept");
+        assert_eq!(kept.settings.work.use_workers, None);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
