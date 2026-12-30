@@ -6985,5 +6985,9 @@
   "Execution": "執行",
   "Recent runs": "最近的執行",
   "All {} run": "全部 {} 次執行",
-  "All {} runs": "全部 {} 次執行"
+  "All {} runs": "全部 {} 次執行",
+  "unknown author": "作者不詳",
+  "Edit reviewers: {}": "編輯審查人：{}",
+  "Assigned to {}": "指派給 {}",
+  "Assign issue": "指派議題"
 }

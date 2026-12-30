@@ -45,7 +45,7 @@ pub(super) struct Tasks {
     /// How many pages there are, when that was counted.
     pages: Option<usize>,
     /// Who and which labels the filter can be given.
-    authors: Vec<String>,
+    pub(super) authors: Vec<String>,
     labels: Vec<String>,
     /// The to-dos of GitLab, when they are shown in place of the list.
     todos: Option<Result<Vec<Todo>, SharedString>>,
@@ -322,7 +322,7 @@ impl Workbench {
     }
 
     /// Whether the item at `index` is of GitLab.
-    fn gitlab_item(&self, index: usize) -> bool {
+    pub(super) fn gitlab_item(&self, index: usize) -> bool {
         let home = self.tasks.homes.get(index);
         home.map_or(self.tasks.gitlab, |(_, gitlab)| *gitlab)
     }
@@ -1176,14 +1176,15 @@ impl Workbench {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .child(item.title.clone()),
+                    .child(div().truncate().child(item.title.clone()))
+                    .children(super::task_cells::context(item, cx)),
             )
             .children((!item.done.is_empty()).then(|| match item.done {
                 "merged" => tr("merged"),
                 _ => tr("closed"),
             }))
             .child(item.checks.name())
+            .children(self.task_cells(index, item, cx))
             .children(
                 (item.kind == Kind::Pull || (item.kind == Kind::Issue && !self.gitlab_item(index)))
                     .then(|| self.shown_target(index))

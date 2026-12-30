@@ -7088,5 +7088,9 @@
   "Execution": "Exécution",
   "Recent runs": "Exécutions récentes",
   "All {} run": "{} exécution",
-  "All {} runs": "Les {} exécutions"
+  "All {} runs": "Les {} exécutions",
+  "unknown author": "auteur inconnu",
+  "Edit reviewers: {}": "Modifier les reviewers : {}",
+  "Assigned to {}": "Assigné à {}",
+  "Assign issue": "Assigner le ticket"
 }

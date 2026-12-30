@@ -344,6 +344,7 @@ fn read(forge: Forge, question: &Question, answer: &Value) -> Vec<Item> {
                 kind: Kind::Review,
                 checks: Checks::None,
                 done: "",
+                about: super::items::About::default(),
             })
         })
         .collect()

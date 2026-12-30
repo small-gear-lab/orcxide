@@ -7012,5 +7012,9 @@
   "Execution": "Çalıştırma",
   "Recent runs": "Son çalıştırmalar",
   "All {} run": "Tüm çalıştırmalar ({})",
-  "All {} runs": "{} çalıştırmanın tümü"
+  "All {} runs": "{} çalıştırmanın tümü",
+  "unknown author": "bilinmeyen yazar",
+  "Edit reviewers: {}": "İnceleyenleri düzenle: {}",
+  "Assigned to {}": "{} kişisine atandı",
+  "Assign issue": "Sorunu ata"
 }

@@ -6984,5 +6984,9 @@
   "Execution": "実行",
   "Recent runs": "最近の実行",
   "All {} run": "すべての実行（{} 件）",
-  "All {} runs": "すべての実行（{} 件）"
+  "All {} runs": "すべての実行（{} 件）",
+  "unknown author": "作成者不明",
+  "Edit reviewers: {}": "レビュアーを編集: {}",
+  "Assigned to {}": "{} に割り当て済み",
+  "Assign issue": "Issue の割り当て"
 }

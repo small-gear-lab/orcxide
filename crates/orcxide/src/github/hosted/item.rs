@@ -612,6 +612,7 @@ fn row(value: &Value, kind: Kind) -> Option<Item> {
             Some("merged") => "merged",
             _ => "",
         },
+        about: crate::github::items::About::default(),
     })
 }
 

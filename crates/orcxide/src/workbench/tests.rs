@@ -5391,7 +5391,7 @@ fn the_list_is_filtered_and_paged(cx: &mut TestAppContext) {
         .unwrap_or_default();
     assert_eq!(
         last,
-        "pr list --limit 37 --json number,title,url,state,author,statusCheckRollup --state all --search=is:merged sort:created-desc"
+        "pr list --limit 37 --json number,title,url,state,author,statusCheckRollup,labels,assignees,updatedAt,isDraft,reviewRequests,latestReviews --state all --search=is:merged sort:created-desc"
     );
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -14475,6 +14475,40 @@ fn the_tasks_are_narrowed_paged_and_listed_of_several_repositories(cx: &mut Test
         kept.contains("two") && kept.contains(r#""labels":["bug"]"#),
         "{kept}"
     );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+const ROW_ANSWERS: &str = r#"
+"pr list "*) printf '%s' '[]';;
+"issue list "*) printf '%s' '[{"number":4,"title":"Broken","url":"https://github.com/o/n/issues/4","state":"OPEN","author":{"login":"zed"},"assignees":[{"login":"ann"}],"labels":[{"name":"bug","color":"ff0000"}],"updatedAt":"2026-01-02T00:00:00Z"}]';;
+"run list "*) printf '%s' '[]';;
+"label list "*) printf '%s' '[]';;
+"api repos/{owner}/{repo}/assignees?per_page=100") printf '%s' '[{"login":"ann"}]';;
+"repo view --json url") printf '%s' '{"url":"https://github.com/o/n"}';;
+"issue close "*) ;;
+"#;
+
+#[gpui_kit::test]
+fn an_issue_says_who_has_it_in_its_row_and_is_closed_from_there(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::ShowTasks);
+    cx.run_until_parked();
+    let root = stand_in(&view, "rows", ROW_ANSWERS, cx);
+    view.update_in(cx, |this, window, cx| {
+        this.tasks.repository = Some(root.clone());
+        this.filter_tasks(|filter| filter.labels = vec!["bug".to_owned()], window, cx);
+    });
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("task-assignees-0").is_some(),
+        "{}",
+        calls(&root)
+    );
+    press("task-state-0", cx);
+    // The first is what the issue is now, and cannot be chosen.
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert!(calls(&root).contains("issue close"), "{}", calls(&root));
     let _ = std::fs::remove_dir_all(&root);
 }
 

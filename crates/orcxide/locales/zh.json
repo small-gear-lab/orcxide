@@ -6985,5 +6985,9 @@
   "Execution": "执行",
   "Recent runs": "最近运行",
   "All {} run": "全部 {} 次运行",
-  "All {} runs": "全部 {} 次运行"
+  "All {} runs": "全部 {} 次运行",
+  "unknown author": "作者不详",
+  "Edit reviewers: {}": "编辑评审人：{}",
+  "Assigned to {}": "分配给 {}",
+  "Assign issue": "分配议题"
 }

@@ -7095,5 +7095,9 @@
   "Execution": "Ejecución",
   "Recent runs": "Ejecuciones recientes",
   "All {} run": "Ver todas ({})",
-  "All {} runs": "Ver todas ({})"
+  "All {} runs": "Ver todas ({})",
+  "unknown author": "autor desconocido",
+  "Edit reviewers: {}": "Editar revisores: {}",
+  "Assigned to {}": "Asignado a {}",
+  "Assign issue": "Asignar issue"
 }

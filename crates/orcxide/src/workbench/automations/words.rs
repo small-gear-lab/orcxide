@@ -81,7 +81,7 @@ pub(in crate::workbench) fn relative(at: i64, now: i64) -> String {
 }
 
 /// A date with its time of day, by the clock of this computer.
-pub(super) fn date_time(at: i64) -> String {
+pub(in crate::workbench) fn date_time(at: i64) -> String {
     Timestamp::from_second(at)
         .map_or_default(|at| dates::day_time(TimeZone::system().to_datetime(at)))
 }

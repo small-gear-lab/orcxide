@@ -247,6 +247,7 @@ mod tab_moves;
 mod tab_scroll;
 mod tabs;
 mod tally;
+mod task_cells;
 mod task_folders;
 mod tasks;
 mod teams;

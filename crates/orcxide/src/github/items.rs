@@ -80,6 +80,62 @@ pub struct Item {
     pub checks: Checks,
     /// `closed` or `merged`; nothing while it is open.
     pub done: &'static str,
+    /// What the columns of the list of GitHub show; empty elsewhere.
+    pub about: About,
+}
+
+/// Who opened an item, who it is given to, what it is marked with and when it last changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct About {
+    pub author: String,
+    /// Each with its color, as six digits of hex.
+    pub labels: Vec<(String, String)>,
+    pub assignees: Vec<String>,
+    /// Who is asked for a review, and who gave one.
+    pub reviewers: Vec<String>,
+    /// In seconds since 1970.
+    pub updated: Option<i64>,
+    pub draft: bool,
+}
+
+impl About {
+    fn of(item: &Value) -> Self {
+        let each = |list: &Value| list.as_array().cloned().unwrap_or_default();
+        let login = |one: &Value| {
+            let name = one["login"].as_str().or_else(|| one["slug"].as_str());
+            name.or_else(|| one["name"].as_str()).map(str::to_owned)
+        };
+        let labels = each(&item["labels"])
+            .iter()
+            .filter_map(|label| {
+                let color = label["color"].as_str().unwrap_or_default();
+                Some((label["name"].as_str()?.to_owned(), color.to_owned()))
+            })
+            .collect();
+        let author = login(&item["author"]).unwrap_or_default();
+        let mut reviewers: Vec<String> = each(&item["reviewRequests"])
+            .iter()
+            .filter_map(login)
+            .collect();
+        for review in each(&item["latestReviews"]) {
+            if let Some(who) = login(&review["author"])
+                && who != author
+                && !reviewers.contains(&who)
+            {
+                reviewers.push(who);
+            }
+        }
+        let updated = item["updatedAt"].as_str();
+        let updated = updated.and_then(|at| at.parse::<jiff::Timestamp>().ok());
+        Self {
+            assignees: each(&item["assignees"]).iter().filter_map(login).collect(),
+            updated: updated.map(jiff::Timestamp::as_second),
+            draft: item["isDraft"].as_bool().unwrap_or_default(),
+            author,
+            labels,
+            reviewers,
+        }
+    }
 }
 
 /// A page of the list.
@@ -125,6 +181,7 @@ fn parse(list: &Value, kind: Kind) -> Vec<Item> {
                     Some("MERGED") => "merged",
                     _ => "",
                 },
+                about: About::of(item),
             })
         })
         .collect()
@@ -152,6 +209,7 @@ fn parse_gitlab(list: &Value, kind: Kind) -> Vec<Item> {
                 kind,
                 checks: Checks::None,
                 done: "",
+                about: About::default(),
             })
         })
         .collect()
@@ -215,11 +273,16 @@ pub fn list(gh: &Gh, filter: &Filter) -> Result<Listing, String> {
         ..Listing::default()
     };
     if filter.pulls() {
-        let fields = "number,title,url,state,author,statusCheckRollup";
+        let fields = "number,title,url,state,author,statusCheckRollup,labels,assignees,updatedAt,isDraft,\
+                      reviewRequests,latestReviews";
         (listing.items, listing.more) = asked(true, fields, Kind::Pull)?;
     }
     if filter.issues() {
-        let (issues, more) = asked(false, "number,title,url,state,author", Kind::Issue)?;
+        let (issues, more) = asked(
+            false,
+            "number,title,url,state,author,labels,assignees,updatedAt",
+            Kind::Issue,
+        )?;
         listing.items.extend(issues);
         listing.more |= more;
     }
@@ -302,6 +365,7 @@ fn parse_runs(list: &Value) -> Vec<Item> {
                 kind: Kind::Run,
                 checks: Checks::of_one(&state),
                 done: "",
+                about: About::default(),
             })
         })
         .collect()

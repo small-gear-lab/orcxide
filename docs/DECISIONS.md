@@ -6244,3 +6244,11 @@ and the next run and the estimated spend, the prompt, how it is scheduled and ru
 run or the whole history is opened. Deleting from there asks first, as from the list. Differences from Orca: the spend
 is summed from the runs that reported a price, a model without one leaves a "+" behind the sum, "Copy URL" of a webhook
 stays in the menu of the list, and there is no notice about SSH hosts, as automations of orcxide do not run on them.
+
+## The columns of the list of GitHub
+
+As in Orca, a row of the list says who opened the item, that it is a draft, and its labels; who an issue is assigned
+to and who reviews a pull request; whether an issue is open; and when it last changed. Assignees, reviewers and the
+state of an issue are changed from the row, with the same questions as in the page of the item. Differences from Orca:
+people are named instead of pictured, the rows have no heading line, as pull requests, issues and runs share one list,
+and "Close as duplicate" is done in the page of the issue.
