@@ -6270,3 +6270,11 @@ history (`git fetch --unshallow origin`, in a new tab of the workspace) or to st
 As in Orca, the card of a web address that was pressed in a terminal also says where it leads: the preview of the
 page, or the issue or pull request of GitHub, as the cards of chat messages do, and under the same setting ("Link
 previews").
+
+## The preview of a HTML file
+
+The preview of a HTML file is the page as a browser draws it, with the style sheets and pictures that lie in its
+workspace, as far as a picture of it goes: it reuses the drawing of the HTML preview of chat messages, so it runs no
+script and reaches no network, and a press on it does nothing. A browser that cannot be had leaves the text of the page
+set as before. Differences from Orca: Orca shows a live page, which runs its scripts, follows its links and takes a
+find and a zoom; what is named from within a style sheet (fonts, backgrounds) is not loaded here.

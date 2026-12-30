@@ -31,6 +31,7 @@ mod media;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;
 mod navigate;
+mod page;
 pub(super) mod preview;
 mod preview_search;
 mod reading;
@@ -1447,7 +1448,11 @@ impl Workbench {
                     .into_any_element()
             }
             (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
-                || Self::preview_body(file, editor.read(cx).value().to_string(), cx),
+                || {
+                    let root = self.workspace().path.clone();
+                    let root = root.filter(|root| file.path.starts_with(root));
+                    Self::preview_body(file, editor.read(cx).value().to_string(), root, cx)
+                },
                 |reading| self.markdown_body(file, reading, cx),
             ),
             (Content::Text { .. }, Look::Blame) => scrolled()
@@ -1583,7 +1588,12 @@ impl Workbench {
     }
 
     /// The text of `file` as what it is of.
-    fn preview_body(file: &FileView, text: String, cx: &Context<Self>) -> AnyElement {
+    fn preview_body(
+        file: &FileView,
+        text: String,
+        root: Option<PathBuf>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let scrolled = div()
             .id(("file-body", file.id))
             .size_full()
@@ -1604,7 +1614,17 @@ impl Workbench {
                 return Self::picture_view(of, &file.zoom, source, size, true, about, cx);
             }
             Some(Preview::Mermaid) => return Self::diagram(file, cx),
-            Some(Preview::Html) => TextView::html(id, text),
+            Some(Preview::Html) => {
+                let root = root.unwrap_or_else(|| directory.clone());
+                let (id, path) = (file.id, file.path.clone());
+                return page::Page {
+                    id,
+                    text,
+                    path,
+                    root,
+                }
+                .into_any_element();
+            }
             Some(Preview::Markdown | Preview::Notebook | Preview::Table(_)) | None => {
                 TextView::markdown(id, text)
             }
