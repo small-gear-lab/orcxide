@@ -94,7 +94,7 @@ impl Workbench {
     }
 
     /// The name of the project that the automation runs in, or of the bot whose it is.
-    fn automation_project(&self, automation: &Automation) -> String {
+    pub(super) fn automation_project(&self, automation: &Automation) -> String {
         if let Some(bot) = self.bot_of(Some(&automation.directory)) {
             return bot.name;
         }

@@ -74,6 +74,8 @@ pub(super) struct Shown {
     pub(super) of: Option<String>,
     /// The newest first, each with the name of its automation.
     runs: Vec<(String, Run)>,
+    /// The runs of one automation are listed whole, rather than on its page.
+    pub(super) listed: bool,
     /// The run that is opened, and what it printed.
     opened: Option<(String, Run, Option<SharedString>)>,
 }
@@ -103,7 +105,19 @@ pub(super) fn read(
         let output = store.and_then(|store| store.output(&run.id));
         Some((name, run, output.map(SharedString::from)))
     });
-    Ok(Shown { of, runs, opened })
+    Ok(Shown {
+        of,
+        runs,
+        listed: false,
+        opened,
+    })
+}
+
+impl Shown {
+    /// The runs that are read, the newest first.
+    pub(super) fn runs(&self) -> impl Iterator<Item = &Run> {
+        self.runs.iter().map(|(_, run)| run)
+    }
 }
 
 /// The estimated cost of a run; a dash when it is not known.
@@ -197,8 +211,16 @@ impl Workbench {
         opened: Option<(&str, &Run)>,
         cx: &mut Context<Self>,
     ) {
+        // What was listed stays so on the way to a run and back.
+        let listed = (self.automations.shown.as_ref()).is_some_and(|s| s.listed && s.of == of);
+        if (self.automations.shown.as_ref()).is_none_or(|s| s.of != of) {
+            self.automations.prompt_open = false;
+        }
         match read(self.bots.automations.as_ref(), of, opened) {
-            Ok(shown) => self.automations.shown = Some(shown),
+            Ok(mut shown) => {
+                shown.listed = listed;
+                self.automations.shown = Some(shown);
+            }
             Err(error) => self.automations.said = Some(error.into()),
         }
         cx.notify();
@@ -298,8 +320,16 @@ impl Workbench {
     }
 
     pub(super) fn runs_view(&self, shown: &Shown, cx: &Context<Self>) -> Div {
-        match &shown.opened {
-            Some((name, run, output)) => Self::run_page(shown, name, run, output.as_ref(), cx),
+        if let Some((name, run, output)) = &shown.opened {
+            return Self::run_page(shown, name, run, output.as_ref(), cx);
+        }
+        let one = shown.of.as_ref().filter(|_| !shown.listed);
+        let one = one.and_then(|name| {
+            let list = &self.automations.list;
+            list.iter().find(|(automation, _)| automation.name == *name)
+        });
+        match one {
+            Some((automation, _)) => self.detail_page(automation, shown, cx),
             None => self.run_history(shown, cx),
         }
     }
@@ -318,7 +348,10 @@ impl Workbench {
             button("runs-back", tr("Back"), false, cx)
                 .debug_selector(|| "runs-back".to_owned())
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.automations.shown = None;
+                    // Back to the page of the automation whose runs these are.
+                    if let Some(shown) = &mut this.automations.shown {
+                        shown.listed = false;
+                    }
                     cx.notify();
                 }))
         });

@@ -8,6 +8,7 @@
 
 //! The automations, as `orcxide automation` keeps them: what is due when, and how the last run ended.
 
+mod detail;
 mod editor;
 mod filters;
 mod listing;
@@ -47,6 +48,8 @@ pub(super) struct Automations {
     said: Option<SharedString>,
     /// The runs of one of them, shown in place of the list.
     shown: Option<runs::Shown>,
+    /// The prompt on the page of one of them is shown whole.
+    prompt_open: bool,
     filter: listing::Filter,
     /// The section of the filter menu that is open, and what its agents are sought by.
     filtering: Option<filters::Section>,
@@ -142,8 +145,11 @@ impl Workbench {
 
     fn read_automations(&mut self) {
         let shown = self.automations.shown.take();
-        let shown =
-            shown.and_then(|shown| runs::read(self.bots.automations.as_ref(), shown.of, None).ok());
+        let shown = shown.and_then(|shown| {
+            let mut read = runs::read(self.bots.automations.as_ref(), shown.of, None).ok()?;
+            read.listed = shown.listed;
+            Some(read)
+        });
         let (list, said) = match read(self.bots.automations.as_ref()) {
             Ok(list) => {
                 let said = list

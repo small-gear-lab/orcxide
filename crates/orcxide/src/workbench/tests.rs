@@ -11704,7 +11704,7 @@ fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut Test
     cx.run_until_parked();
 
     press("automation-row-0", cx);
-    press("automation-past-run-0", cx);
+    press("automation-recent-0", cx);
     press("run-open-workspace", cx);
     let shown = |cx: &mut VisualTestContext| {
         cx.read_entity(&view, |this, _| {
@@ -11723,7 +11723,7 @@ fn the_workspace_of_a_run_is_opened_with_the_terminals_made_for_it(cx: &mut Test
     cx.update(|window, cx| view.update(cx, |this, cx| this.toggle_automations(window, cx)));
     cx.run_until_parked();
     press("automation-row-0", cx);
-    press("automation-past-run-0", cx);
+    press("automation-recent-0", cx);
     press("run-open-workspace", cx);
     assert_eq!(shown(cx).1, want);
 

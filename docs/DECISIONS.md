@@ -6236,3 +6236,11 @@ SSH and tabs of the workspace of a bot stay where they are, and so does a file t
 Differences from Orca: the tab is let go on the workspace itself (holding it over a workspace does not switch to it),
 pages of the browser are not moved, and nothing is dragged into a workspace that another window shows. The program
 that runs in a moved tab keeps the directory it was started in.
+
+## The page of an automation
+
+As in Orca, pressing an automation opens its page: whether it is active, a notice when its last run failed, the last
+and the next run and the estimated spend, the prompt, how it is scheduled and run, and its newest runs, from which one
+run or the whole history is opened. Deleting from there asks first, as from the list. Differences from Orca: the spend
+is summed from the runs that reported a price, a model without one leaves a "+" behind the sum, "Copy URL" of a webhook
+stays in the menu of the list, and there is no notice about SSH hosts, as automations of orcxide do not run on them.

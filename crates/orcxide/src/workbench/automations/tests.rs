@@ -85,8 +85,11 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
         });
     });
     cx.run_until_parked();
-    // A press on a row opens its runs.
+    // A press on a row opens its page, with its newest runs, and all of them from there.
     click("automation-row-0", cx);
+    assert!(cx.debug_bounds("automation-detail").is_some());
+    assert!(cx.debug_bounds("automation-recent-1").is_some());
+    click("automation-all-runs", cx);
     // The newest is first: the missed one, which printed nothing.
     click("automation-past-run-0", cx);
     assert!(cx.debug_bounds("run-output").is_none());
@@ -97,6 +100,8 @@ fn the_runs_of_an_automation_are_listed_and_one_is_opened(cx: &mut TestAppContex
     assert!(cx.debug_bounds("run-output").is_none());
     assert!(cx.debug_bounds("run-again").is_some());
     click("run-back", cx);
+    click("runs-back", cx);
+    assert!(cx.debug_bounds("automation-detail").is_some());
     click("runs-back", cx);
     assert!(cx.debug_bounds("automation-row-0").is_some());
     // The runs of all of them, newest first, narrowed by how they went; one leads to the next.
