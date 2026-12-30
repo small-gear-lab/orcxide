@@ -76,7 +76,9 @@ fn arguments(bot: &Bot, preamble: &Path, orcxide: &Path) -> Vec<String> {
         "--setting-sources",
         "",
         "--strict-mcp-config",
-        "--no-session-persistence",
+        // The look is kept as a chat of the bot, where its last words and a usage limit are read.
+        "--name",
+        "Look around",
         "--output-format",
         "stream-json",
         "--verbose",

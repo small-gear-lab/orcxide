@@ -4066,9 +4066,8 @@ and only Bash, Read, Grep and Glob. Every use of a tool is first asked to `orcxi
 Orca's allow-list of read-only commands; what is not listed is refused. Should the guard not run at all, Claude's
 own permissions still refuse a command that writes, as nothing allows it.
 
-- **Not as Orca:** only Claude looks around (Orca also holds Codex to reads through its approvals); a look is not
-  kept as a chat, and what it says at its end is not posted; a usage limit does not hold looks back; a new
-  suggestion is not marked as new; one look runs at a time.
+- **Not as Orca:** only Claude looks around (Orca also holds Codex to reads through its approvals); a new suggestion
+  is not marked as new; one look runs at a time.
 - Not verified: a real Claude in a look, and with it the guard as a hook of Claude. The tests run a stand-in.
 
 ## Bots: cards in the chat (#652)
@@ -6512,3 +6511,12 @@ workers, with Stop (which asks first), and the last 50 that ended; a press shows
 
 - **Not as Orca:** a row does not show what the worker is doing or its result, and one whose terminal is closed cannot
   be opened.
+
+## Bots: a look around is kept as a chat
+
+As in Orca, a look is a conversation of the bot's home that is kept, so that "Chats" lists it, with its last words and
+a usage limit that stopped it.
+
+- **Not as Orca:** a look that its usage limit stopped is not recorded as done when its chat is continued, and looks
+  are not closed when a later one replaces them.
+- Not verified: that a real Claude keeps the name "Look around" and a real Codex lists the thread.

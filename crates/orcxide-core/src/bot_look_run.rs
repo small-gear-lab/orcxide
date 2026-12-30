@@ -243,7 +243,8 @@ impl<W: Write> Talk<'_, W> {
                     "approvalPolicy": "on-request",
                     "approvalsReviewer": "user",
                     "sandbox": "read-only",
-                    "ephemeral": true,
+                    // Kept, so that the look is a chat of the bot.
+                    "ephemeral": false,
                     "developerInstructions": self.look.preamble,
                     "config": thread_config(result)?,
                 });
@@ -513,7 +514,7 @@ sleep 30
             lines[2].contains("\"mcp_servers.docs.enabled\":false"),
             "{told}"
         );
-        assert!(lines[2].contains("\"ephemeral\":true"), "{told}");
+        assert!(lines[2].contains("\"ephemeral\":false"), "{told}");
         assert!(lines[2].contains("You are Scout."), "{told}");
         assert!(lines[3].contains("Look around"), "{told}");
         assert!(lines[4].contains("\"accept\""), "{told}");
