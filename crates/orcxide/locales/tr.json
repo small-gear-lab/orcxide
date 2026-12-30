@@ -7072,5 +7072,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "Etkin çalışma alanı kenar çubuğunda gizli. Bu işlem yalnızca onu gizleyen filtreleri ayarlar.",
   "Adjust & reveal": "Ayarla ve göster",
   "Keep filters": "Filtreleri koru",
+  "Copy as Markdown": "Markdown olarak kopyala",
+  "Copied Markdown": "Markdown kopyalandı",
   "Hide automation-created": "Otomasyonla oluşturulanları gizle"
 }

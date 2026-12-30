@@ -7335,5 +7335,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "Активное рабочее пространство скрыто в боковой панели. Будут изменены только фильтры, которые его скрывают.",
   "Adjust & reveal": "Настроить и показать",
   "Keep filters": "Оставить фильтры",
+  "Copy as Markdown": "Копировать как Markdown",
+  "Copied Markdown": "Markdown скопирован",
   "Hide automation-created": "Скрыть созданные автоматизацией"
 }

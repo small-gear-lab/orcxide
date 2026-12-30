@@ -7155,5 +7155,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "El espacio de trabajo activo está oculto en la barra lateral. Mostrarlo solo ajustará los filtros que lo ocultan.",
   "Adjust & reveal": "Ajustar y mostrar",
   "Keep filters": "Mantener filtros",
+  "Copy as Markdown": "Copiar como Markdown",
+  "Copied Markdown": "Markdown copiado",
   "Hide automation-created": "Ocultar creados por automatizaciones"
 }

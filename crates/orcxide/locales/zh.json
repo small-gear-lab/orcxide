@@ -7045,5 +7045,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "当前工作区已在侧边栏中隐藏，将其显示只会调整导致其隐藏的筛选条件",
   "Adjust & reveal": "调整并显示",
   "Keep filters": "保留筛选条件",
+  "Copy as Markdown": "复制为 Markdown",
+  "Copied Markdown": "已复制 Markdown",
   "Hide automation-created": "隐藏自动化创建的工作区"
 }

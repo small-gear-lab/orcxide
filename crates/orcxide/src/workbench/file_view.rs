@@ -1924,18 +1924,37 @@ impl Workbench {
         }
     }
 
-    /// A file in its group: the keys of files go to the one of the focused group.
-    pub(super) fn file_view_of(
-        &self,
-        file: &FileView,
-        focused: bool,
-        cx: &Context<Self>,
-    ) -> AnyElement {
+    fn markdown_button(file: &FileView, cx: &Context<Self>) -> Option<Stateful<Div>> {
+        let id = file.id;
+        file.is_markdown().then(|| {
+            div()
+                .id("copy-markdown")
+                .debug_selector(|| "copy-markdown".to_owned())
+                .px_2()
+                .child(tr("Copy as Markdown"))
+                .on_click(cx.listener(move |this, _, _, cx| this.copy_as_markdown(id, cx)))
+        })
+    }
+
+    /// Put the whole text of a Markdown file on the clipboard, with what is not saved.
+    fn copy_as_markdown(&mut self, id: Id, cx: &mut Context<Self>) {
+        let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
+            return;
+        };
+        if let Some(text) = file.source(cx) {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            file.said = Some(tr("Copied Markdown").into());
+            cx.notify();
+        }
+    }
+
+    /// The line over a file: its path, the ways to look at it and what can be done with it.
+    fn file_bar(&self, file: &FileView, cx: &Context<Self>) -> Div {
         let id = file.id;
         let text = matches!(file.content, Content::Text { .. });
         let preview = file.preview_view();
         let path = file.path.clone();
-        let bar = div()
+        div()
             .flex()
             .flex_wrap()
             .gap_2()
@@ -1957,6 +1976,7 @@ impl Workbench {
             .children(text.then(|| Self::look_button(Look::Blame, tr("Blame"), file.look, cx)))
             .children(Self::encoding_button(file, cx))
             .children(Self::reading_buttons(file, cx))
+            .children(Self::markdown_button(file, cx))
             .child(div().id("reload").px_2().child(tr("Reload")).on_click(
                 cx.listener(move |this, _, window, cx| this.reload_from_disk(id, window, cx)),
             ))
@@ -1976,7 +1996,18 @@ impl Workbench {
                 vim::Mode::Insert => "INSERT".to_owned(),
             }))
             .children(file.said.clone())
-            .children(self.inline_blame(file.look == Look::Source));
+            .children(self.inline_blame(file.look == Look::Source))
+    }
+
+    /// A file in its group: the keys of files go to the one of the focused group.
+    pub(super) fn file_view_of(
+        &self,
+        file: &FileView,
+        focused: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let id = file.id;
+        let bar = self.file_bar(file, cx);
         let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
         let view = Self::navigation_actions(view, id, cx);
         let view = Self::search_actions(Self::gutter_actions(view, cx), cx);

@@ -7148,5 +7148,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "L'espace de travail actif est masqué dans la barre latérale. Le révéler ajustera uniquement les filtres qui le cachent.",
   "Adjust & reveal": "Ajuster et afficher",
   "Keep filters": "Conserver les filtres",
+  "Copy as Markdown": "Copier en Markdown",
+  "Copied Markdown": "Markdown copié",
   "Hide automation-created": "Masquer ceux créés par l'automatisation"
 }

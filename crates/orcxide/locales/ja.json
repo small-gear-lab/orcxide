@@ -7044,5 +7044,7 @@
   "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "アクティブなワークスペースはサイドバーで非表示になっています。表示すると、このワークスペースを非表示にしているフィルターのみが調整されます。",
   "Adjust & reveal": "調整して表示",
   "Keep filters": "フィルターを保持する",
+  "Copy as Markdown": "Markdown としてコピー",
+  "Copied Markdown": "Markdown をコピーしました",
   "Hide automation-created": "自動化で作成されたワークスペースを非表示"
 }
