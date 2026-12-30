@@ -6787,5 +6787,8 @@
   "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "新分頁（包括代理程式分頁）使用此設定檔。跨專案使用相同設定檔即可共用登入資訊。",
   "Profile for new tabs": "新分頁的設定檔",
   "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "為此專案選擇的設定檔已被刪除，因此新分頁會改依照瀏覽器設定。",
-  "Browser setting ({})": "瀏覽器設定（{}）"
+  "Browser setting ({})": "瀏覽器設定（{}）",
+  "Running {}": "正在執行 {}",
+  "tomorrow {}": "明天 {}",
+  "Idle · next {} · {}": "閒置 · 下次 {} · {}"
 }

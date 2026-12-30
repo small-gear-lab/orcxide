@@ -6043,3 +6043,7 @@ request, and is refused once that chat is closed. `reassign --chat` and `list --
 preamble teaches both. It also says how repeating automations are made and how a line of memory is removed, and names
 the `automations`, `items` and `google` references of the `orcxide-cli` guide. These are Orca's guides cut down to what
 the commands of orcxide do; the rest of Orca's references are not brought.
+
+## The header of a bot says what it is at (ported from Orca)
+
+The line under the name says "Paused", "Running <automation>" (the terminal of its latest run is working) or "Idle · next <time> · <automation>", in place of the agent, which the settings show. The bound project has a "Project" row that opens the settings; the popover of Orca, with repositories, variables and skills of a project, is not built, as a project here is one folder.

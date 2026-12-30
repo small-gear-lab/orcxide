@@ -6787,5 +6787,8 @@
   "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "에이전트 탭을 포함한 새 탭에서 이 프로필을 사용합니다. 여러 프로젝트에서 같은 프로필을 사용하면 로그인 정보를 공유합니다.",
   "Profile for new tabs": "새 탭의 프로필",
   "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "이 프로젝트에 선택한 프로필이 삭제되어 새 탭은 브라우저 설정을 따릅니다.",
-  "Browser setting ({})": "브라우저 설정 ({})"
+  "Browser setting ({})": "브라우저 설정 ({})",
+  "Running {}": "{} 실행 중",
+  "tomorrow {}": "내일 {}",
+  "Idle · next {} · {}": "유휴 · 다음 {} · {}"
 }

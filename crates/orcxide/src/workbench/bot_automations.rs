@@ -52,6 +52,8 @@ pub(super) struct Row {
     /// Its last run did not happen.
     failed: bool,
     next: Option<i64>,
+    /// The terminal of its latest run, when that one ran in one.
+    terminal: Option<u64>,
     /// The recent calls of a webhook, the newest last.
     calls: Vec<crate::automations::Line>,
 }
@@ -246,6 +248,7 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
         when,
         failed,
         next,
+        terminal: None,
         calls: Vec::new(),
     }
 }
@@ -268,6 +271,37 @@ pub(super) fn mark_unheard(rows: &mut [Row], google: bool) {
     }
 }
 
+/// What the header of a bot says while its own chat is quiet: the automation that runs in one of the `working`
+/// terminals, else what runs next.
+// As `botQuietLine` of `src/renderer/src/components/bots/panel/BotPanelHeader.tsx` of Orca
+// (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+// licenses/orca-MIT.txt.
+pub(super) fn quiet_line(rows: &[Row], working: &[u64], now: i64, zone: &TimeZone) -> String {
+    let running = rows
+        .iter()
+        .find(|row| row.terminal.is_some_and(|t| working.contains(&t)));
+    if let Some(row) = running {
+        return trf("Running {}", &[&row.automation.name]);
+    }
+    let next = rows
+        .iter()
+        .filter_map(|row| Some((row.next?, row.automation.name.as_str())))
+        .min();
+    let at = |at: i64| Timestamp::from_second(at).map(|at| zone.to_datetime(at));
+    let Some((Ok(next), Ok(now), name)) = next.map(|(next, name)| (at(next), at(now), name)) else {
+        return tr("Idle").to_owned();
+    };
+    let time = next.strftime("%R").to_string();
+    let when = if next.date() == now.date() {
+        time
+    } else if now.date().tomorrow().is_ok_and(|day| day == next.date()) {
+        trf("tomorrow {}", &[&time])
+    } else {
+        next.strftime("%F %R").to_string()
+    };
+    trf("Idle · next {} · {}", &[&when, name])
+}
+
 /// The automations of the bot whose home this is: failed first, then the soonest.
 pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<Row>, String> {
     let Some(store) = store else {
@@ -286,7 +320,12 @@ pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<R
                 last.is_some_and(|run| matches!(run.outcome, Outcome::Failed(_) | Outcome::Missed));
             let hook = automation.on == Some(Trigger::Webhook);
             let name = automation.name.clone();
+            let terminal = last.and_then(|run| match run.outcome {
+                Outcome::Started(terminal) => Some(terminal),
+                _ => None,
+            });
             let mut row = row(automation, failed, now, &zone);
+            row.terminal = terminal;
             if hook {
                 row.calls = store.calls(&name).unwrap_or_default();
             }
@@ -1543,6 +1582,33 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_quiet_bot_says_what_runs_or_what_is_next() {
+        let zone = jiff::tz::TimeZone::UTC;
+        let made = |name: &str, next, terminal| super::Row {
+            automation: serde_json::from_value(serde_json::json!({
+                "name": name, "schedule": "", "agent": "claude", "directory": "/h", "prompt": "p",
+                "precheck": null, "grace_minutes": 0, "reuse": false, "since": 0,
+            }))
+            .expect("an automation"),
+            when: String::new(),
+            failed: false,
+            next,
+            terminal,
+            calls: Vec::new(),
+        };
+        let rows = [
+            made("Triage", Some(72_000), Some(4)),
+            made("Look", Some(3600), None),
+        ];
+        assert_eq!(super::quiet_line(&rows, &[4], 0, &zone), "Running Triage");
+        assert_eq!(
+            super::quiet_line(&rows, &[], 0, &zone),
+            "Idle · next 01:00 · Look"
+        );
+        assert_eq!(super::quiet_line(&[], &[], 0, &zone), "Idle");
+    }
+
     use super::{Cadence, Trigger, cron, said_by, unheard};
 
     #[test]

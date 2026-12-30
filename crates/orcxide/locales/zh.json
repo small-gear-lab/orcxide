@@ -6787,5 +6787,8 @@
   "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "新标签页（包括智能体标签页）使用此配置文件。各项目使用相同配置文件可共享登录信息。",
   "Profile for new tabs": "新标签页使用的配置文件",
   "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "为此项目选择的配置文件已被删除，因此新标签页会沿用浏览器设置",
-  "Browser setting ({})": "浏览器设置（{}）"
+  "Browser setting ({})": "浏览器设置（{}）",
+  "Running {}": "正在运行 {}",
+  "tomorrow {}": "明天 {}",
+  "Idle · next {} · {}": "空闲 · 下次 {} · {}"
 }

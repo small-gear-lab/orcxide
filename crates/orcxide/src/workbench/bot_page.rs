@@ -23,6 +23,8 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use orcxide_core::{
     Bot, ChatNotes, HomeChat, MemoryChange, Session, is_bot_opening, memory_facts, models,
     session_cache, sessions_where, soul_description,
@@ -452,7 +454,7 @@ impl Workbench {
                 &[&bot.name],
             )
         });
-        let header = Self::bot_header(bot, page, cx);
+        let header = self.bot_header(bot, page, cx);
         let line = |id: &'static str| {
             div()
                 .id(id)
@@ -490,6 +492,7 @@ impl Workbench {
                     .clone()
                     .map(|said| div().text_xs().text_color(cx.theme().danger).child(said)),
             )
+            .children(Self::bot_project_section(bot, cx))
             .child(self.item_rows(bot, page, cx))
             .child(Self::bot_automations_section(
                 bot,
@@ -519,8 +522,8 @@ impl Workbench {
             )
     }
 
-    /// The picture, name and agent of the bot, with the way to its settings.
-    fn bot_header(bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+    /// The picture and name of the bot, what it is at, and the way to its settings.
+    fn bot_header(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let folder = bot.folder.clone();
         div()
@@ -538,13 +541,14 @@ impl Workbench {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(bot.name.clone()),
                     )
-                    .child(div().truncate().text_xs().text_color(muted).child(
-                        if bot.settings.paused {
-                            format!("{} · {}", page.agent, tr("Paused"))
-                        } else {
-                            page.agent.clone()
-                        },
-                    )),
+                    .child(
+                        div()
+                            .debug_selector(|| "bot-now".to_owned())
+                            .truncate()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(self.bot_now_line(bot, page)),
+                    ),
             )
             .child(
                 small("bot-gear", IconName::Settings)
@@ -555,6 +559,60 @@ impl Workbench {
                     })),
             )
             .child(Self::bot_more(&bot.home, cx))
+    }
+
+    /// "Paused", "Running <automation>" or "Idle · next <time> · <automation>".
+    fn bot_now_line(&self, bot: &Bot, page: &BotPage) -> String {
+        if bot.settings.paused {
+            return tr("Paused").to_owned();
+        }
+        let working: Vec<u64> = self
+            .panes
+            .values()
+            .filter(|pane| {
+                let status = pane.status_file.as_deref().and_then(Status::read);
+                status == Some(Status::Working)
+            })
+            .filter_map(|pane| pane.session)
+            .collect();
+        let rows = page.automations.as_deref().unwrap_or_default();
+        let now = Timestamp::now().as_second();
+        super::bot_automations::quiet_line(rows, &working, now, &TimeZone::system())
+    }
+
+    /// The project the bot is bound to, with the way to its settings.
+    fn bot_project_section(bot: &Bot, cx: &Context<Self>) -> Option<Div> {
+        let project = bot.settings.project.as_deref()?;
+        let name = project.file_name()?.to_string_lossy().into_owned();
+        let folder = bot.folder.clone();
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("Project")),
+                )
+                .child(
+                    div()
+                        .id("bot-page-project")
+                        .debug_selector(|| "bot-page-project".to_owned())
+                        .px_2()
+                        .py_1()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .truncate()
+                        .hover(|row| row.bg(cx.theme().sidebar_accent))
+                        .child(name)
+                        .tooltip(|window, cx| Tooltip::new(tr("Bot settings…")).build(window, cx))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_bot_settings(&folder, window, cx);
+                        })),
+                ),
+        )
     }
 
     fn bot_more(home: &Path, cx: &Context<Self>) -> impl IntoElement + use<> {
