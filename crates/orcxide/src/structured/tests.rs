@@ -976,6 +976,7 @@ fn codex_is_driven_over_its_app_server() {
             .count()
             == 2
     });
+    until("remembered", || place.live().earlier.len() == 1);
     types
         .write_all(b"/effort low\r/plan wait\r")
         .expect("typed");
@@ -1143,6 +1144,54 @@ fn a_turn_of_a_group_chat_is_given_over_the_protocol_and_its_last_message_is_the
     let order = serde_json::to_string(&Order::Turn(turn("@Rex again", 2))).expect("written");
     types.write_all(&told(&order)).expect("ordered");
     until("second reply", || replies() == ["Looked.", "Looked."]);
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+/// `/clear` of Claude Code starts it anew, on a conversation that names what was left, as in Orca.
+#[test]
+fn a_cleared_claude_starts_anew_and_remembers_what_it_left() {
+    let place = Place::new("structured-clear");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    let status = place.status();
+    until("ready", || says(&status, "done"));
+    types.write_all(b"shared group\r").expect("typed");
+    until("turn", || {
+        session_file(&status).exists() && place.read("told").contains("shared group")
+    });
+    until("over", || says(&status, "done"));
+    let first = std::fs::read_to_string(session_file(&status)).expect("kept");
+    std::fs::remove_file(place.0.join("started-with")).expect("removed");
+    types.write_all(b"/clear\r").expect("typed");
+    until("another process", || {
+        place.read("started-with").contains("--session-id")
+    });
+    until("cleared", || {
+        place.live().earlier == std::slice::from_ref(&first)
+            && std::fs::read_to_string(session_file(&status)).is_ok_and(|id| id != first)
+    });
+    // The words of the command are not told to the agent.
+    assert!(!place.read("told").contains("/clear"));
+    assert!(!place.read("started-with").contains("--resume"));
+    let second = std::fs::read_to_string(session_file(&status)).expect("kept");
+    let record = place.0.join(format!("structured/claude/{second}.json"));
+    let record = std::fs::read_to_string(record).expect("record");
+    assert!(record.contains(&first), "{record}");
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+
+    // Nothing was said since, so that going on with it starts a conversation anew that still names what was left.
+    std::fs::remove_file(place.0.join("started-with")).expect("removed");
+    let mut start = place.start();
+    start.resume = Some(second);
+    let (talk, types, _) = place.talk(start, &[]);
+    until("started", || {
+        place.read("started-with").contains("--session-id")
+    });
+    assert!(!place.read("started-with").contains("--resume"));
+    until("remembered", || {
+        place.live().earlier == std::slice::from_ref(&first)
+    });
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

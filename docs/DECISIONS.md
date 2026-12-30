@@ -5726,8 +5726,13 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   "Open a copy in terminal" (also in the menu of its tab): the agent forks the conversation in its own interface
   (`claude --resume ID --fork-session`, `codex fork ID`). Not built: the setting that hides the button, the question
   about queued messages, and both on SSH hosts.
-- **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
-  client opens a new thread. The view follows the conversation whose id the tab now keeps.
+- **`/clear` starts anew in the same tab, and what was said stays above "Context cleared"**, as in Orca. As Orca, the
+  client does not give `/clear` to Claude Code: it ends the process and starts one with a new id. For Codex it opens a
+  new thread. Orca keeps one journal for the chat; orcxide keeps the conversations that the agents write, so the record
+  of the new conversation names those that were left (`earlier`, at most 50), and the view reads them above it as far
+  as its limit of messages goes. What stands above the line can not be rewound or forked from. A conversation that was
+  cleared and never spoken in is started anew when it is gone on with. A chat in a terminal follows the id that the
+  tab keeps, as before.
 - **The slash commands of a structured chat are Orca's**, not those of a chat in a terminal: `/plan`, `/mcp`,
   `/model`, `/effort`, `/clear`, `/compact`, for Codex also `/default`, `/new` and `/goal`, and the ones the window
   runs itself (`/resume`, `/usage`, `/fork`, `/side`, `/btw`). Nothing is typed out as keys and nothing sends the user

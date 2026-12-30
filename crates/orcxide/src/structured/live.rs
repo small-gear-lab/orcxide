@@ -114,6 +114,8 @@ pub struct Live {
     pub notices: Vec<String>,
     /// The turn was stopped here.
     pub interrupted: bool,
+    /// The conversations that were cleared away before the one that runs, the oldest first.
+    pub earlier: Vec<String>,
     pub activity: Option<Activity>,
     /// The turn failed because the agent is not signed in.
     pub signed_out: bool,

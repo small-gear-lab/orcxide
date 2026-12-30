@@ -6719,5 +6719,6 @@
   "Won’t run: needs the {} connector": "実行されません: {} コネクターが必要です",
   "Paused. Nothing runs for you until you turn it back on.": "一時停止中です。再開するまで何も実行されません。",
   "Couldn’t turn on live status for {}": "{} のライブステータスをオンにできませんでした",
-  "Couldn’t remove CLI hooks for {}": "{} の CLI フックを削除できませんでした"
+  "Couldn’t remove CLI hooks for {}": "{} の CLI フックを削除できませんでした",
+  "Context cleared": "コンテキストをクリアしました"
 }

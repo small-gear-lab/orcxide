@@ -7010,5 +7010,6 @@
   "Won’t run: needs the {} connector": "Не запустится: нужен коннектор {}",
   "Paused. Nothing runs for you until you turn it back on.": "Приостановлен. Ничего не запускается, пока вы его не включите.",
   "Couldn’t turn on live status for {}": "Не удалось включить статус в реальном времени для {}",
-  "Couldn’t remove CLI hooks for {}": "Не удалось удалить CLI-хуки для {}"
+  "Couldn’t remove CLI hooks for {}": "Не удалось удалить CLI-хуки для {}",
+  "Context cleared": "Контекст очищен"
 }

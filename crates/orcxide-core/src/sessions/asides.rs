@@ -22,6 +22,8 @@ pub enum Aside {
     Error,
     /// Something is amiss that the agent gets over, such as a request that it retries.
     Warning,
+    /// The conversation was cleared: what stands above is no longer known to the agent.
+    ContextCleared,
 }
 
 /// What a reasoning record of Codex tells: its text, or else its summary.

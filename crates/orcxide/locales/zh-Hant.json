@@ -6720,5 +6720,6 @@
   "Won’t run: needs the {} connector": "不會執行：需要 {} 連接器",
   "Paused. Nothing runs for you until you turn it back on.": "已暫停。重新開啟前不會為你執行任何工作。",
   "Couldn’t turn on live status for {}": "無法為 {} 開啟即時狀態",
-  "Couldn’t remove CLI hooks for {}": "無法移除 {} 的 CLI hooks"
+  "Couldn’t remove CLI hooks for {}": "無法移除 {} 的 CLI hooks",
+  "Context cleared": "上下文已清除"
 }

@@ -6747,5 +6747,6 @@
   "Won’t run: needs the {} connector": "Çalışmayacak: {} bağlayıcısı gerekiyor",
   "Paused. Nothing runs for you until you turn it back on.": "Duraklatıldı. Yeniden açana kadar sizin için hiçbir şey çalışmaz.",
   "Couldn’t turn on live status for {}": "{} için canlı durum açılamadı",
-  "Couldn’t remove CLI hooks for {}": "{} için CLI kancaları kaldırılamadı"
+  "Couldn’t remove CLI hooks for {}": "{} için CLI kancaları kaldırılamadı",
+  "Context cleared": "Bağlam temizlendi"
 }

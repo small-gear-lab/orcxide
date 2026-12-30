@@ -3031,3 +3031,34 @@ fn the_size_of_the_text_of_the_chat_is_stepped_from_the_chat(cx: &mut TestAppCon
         });
     });
 }
+
+/// What was said before `/clear` stays in sight above the line that says so, as in Orca.
+#[gpui_kit::test]
+fn what_was_cleared_away_stays_above_its_line(cx: &mut TestAppContext) {
+    let script = r#"beside="${ORCXIDE_STATUS%.*}"
+printf '%s\n' '{"type":"user","uuid":"u1","message":{"role":"user","content":"old words"}}' > "$(dirname "$ORCXIDE_STATUS")/../claude/projects/p/s-8.jsonl"
+: > "$beside.structured"
+echo '{"earlier":["s-8"]}' > "$beside.live""#;
+    let said = "{\"type\":\"user\",\"uuid\":\"u2\",\"message\":{\"role\":\"user\",\"content\":\"new words\"}}\n";
+    let (_place, view, cx) = chat("chat-cleared", said, &format!("{script}\nsleep 60"), cx);
+    let until = Instant::now() + Duration::from_secs(10);
+    loop {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        let texts = view.update(cx, |workbench, _| {
+            let messages = workbench.chat.as_ref().map(|chat| &chat.messages);
+            messages.map_or_else(Vec::new, |messages| {
+                messages.iter().map(|m| m.text.clone()).collect()
+            })
+        });
+        if texts == ["old words", "", "new words"] {
+            break;
+        }
+        assert!(Instant::now() < until, "{texts:?}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(cx.debug_bounds("aside-1").is_some());
+    // The conversation that runs can not go back to what was cleared away, but can to before its own first words.
+    assert!(cx.debug_bounds("rewind-0").is_none());
+}

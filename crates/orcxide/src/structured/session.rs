@@ -1,3 +1,8 @@
+// Starting a cleared conversation anew follows Orca (https://github.com/stablyai/orca), commit ff0a65441080:
+//   src/main/native-chat/agent-session-wire/operations/structured-conversation-command.ts
+//   src/main/native-chat/agent-session-journal/context-epochs/journal-domain-context-command.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! What the structured chats of all agents share: the terminal that the client runs in, where the window types and
 //! reads what happens, the state that is reported as hooks report it, and what waits for the user.
 
@@ -46,7 +51,14 @@ pub struct Saved {
     pub mode: Option<String>,
     /// The group chat whose turn runs, so that its reply is posted also when the chat is gone on with.
     pub room: Option<Room>,
+    /// The conversations that were cleared away before this one, the oldest first; they are still shown.
+    pub earlier: Vec<String>,
+    /// The conversation was cleared and nothing was said since: there is nothing of it to go on with.
+    pub unsaid: bool,
 }
+
+/// The most cleared conversations that a chat remembers.
+const EARLIER: usize = 50;
 
 /// What was last chosen in a chat of an agent, which its next new chats begin with, as in Orca. An effort belongs to
 /// the model that it was chosen for.
@@ -165,6 +177,8 @@ enum Again {
     /// A line and the pictures with it.
     Typed(String, Vec<PathBuf>),
     Turn(Turn),
+    /// The conversation was cleared: nothing is given to the new process.
+    Cleared,
 }
 
 /// The protocol of one agent.
@@ -386,6 +400,11 @@ impl Core {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
+        if self.saved.unsaid {
+            self.start.resume = None;
+        }
+        let earlier = self.saved.earlier.clone();
+        self.change(true, |live| live.earlier = earlier);
     }
 
     /// The conversation was set to something else.
@@ -503,6 +522,27 @@ impl Core {
         }
     }
 
+    /// The conversation is set aside for a new one, which says its id next. What was said stays in sight.
+    pub fn new_conversation(&mut self) {
+        let left = self.session.take();
+        // One that never took a message leaves nothing behind.
+        if self.kept {
+            if let Some(left) = left.filter(|_| !self.saved.unsaid) {
+                self.saved.earlier.push(left);
+                let over = self.saved.earlier.len().saturating_sub(EARLIER);
+                self.saved.earlier.drain(..over);
+            }
+            self.saved.unsaid = true;
+        }
+        self.start.resume = None;
+        let earlier = self.saved.earlier.clone();
+        self.change(true, |live| {
+            live.clear_turn();
+            live.context = None;
+            live.earlier = earlier;
+        });
+    }
+
     /// A turn begins with `prompt`, or words join the one that runs.
     pub fn turn_begins(&mut self, prompt: &str) -> io::Result<()> {
         let prompt = without_context(prompt);
@@ -513,6 +553,7 @@ impl Core {
         }
         self.working = true;
         self.kept = true;
+        self.saved.unsaid = false;
         self.keep()?;
         self.said("working", &json!({"prompt": prompt}));
         if self.asked.is_empty() {
@@ -754,6 +795,9 @@ impl Core {
 
     /// The conversation that a new process of the agent is to go on with. One that never took a message has none.
     fn to_go_on_with(&self) -> Option<String> {
+        if self.saved.unsaid {
+            return None;
+        }
         let had = self.start.resume.is_some() || self.ready && self.kept;
         self.session
             .clone()
@@ -907,6 +951,18 @@ impl Core {
         if line.is_empty() && pictures.is_empty() {
             return Ok(());
         }
+        // Claude Code would change its conversation under the chat: it is started anew instead, as in Orca.
+        if self.start.agent == "claude" && pictures.is_empty() && line == "/clear" {
+            if self.working {
+                return self.error(tr(
+                    "Wait for pending work and messages to finish before using this command.",
+                ));
+            }
+            self.cleared();
+            self.new_conversation();
+            self.again = Some(Again::Cleared);
+            return Ok(());
+        }
         if self.ended || self.stale {
             self.again = Some(Again::Typed(line, pictures));
             return Ok(());
@@ -1031,6 +1087,10 @@ impl<L: FnMut(Option<String>) -> io::Result<(Command, P)>, P: Protocol> Agent<L,
                 core.entered(&mut self.protocol)
             }
             Again::Turn(turn) => core.take_turn(&turn, &mut self.protocol),
+            Again::Cleared => {
+                core.report(&["done"]);
+                Ok(())
+            }
         }
     }
 }
@@ -1042,7 +1102,7 @@ pub fn talk<P: Protocol>(
     mut typed: impl Read + Send + 'static,
     screen: Box<dyn Write>,
 ) -> io::Result<i32> {
-    let (command, protocol) = launch(start.resume.clone())?;
+    let status = start.status.clone();
     let (events, heard) = mpsc::channel();
     let typed_events = events.clone();
     thread::spawn(move || {
@@ -1059,13 +1119,14 @@ pub fn talk<P: Protocol>(
             }
         }
     });
-    if let Some(status) = &start.status {
+    if let Some(status) = &status {
         // That the tab is such a chat, and nothing of the chat before in it.
         fs::write(live::marker(status), "")?;
         let _ = fs::remove_file(live::file(status));
     }
     let mut core = Core::new(start, Box::new(io::sink()), screen);
     core.go_on();
+    let (command, protocol) = launch(core.start.resume.clone())?;
     if let Some(turn) = &core.start.turn {
         core.saved.room = Some(turn.room);
     }
@@ -1100,7 +1161,7 @@ pub fn talk<P: Protocol>(
                             return Ok(());
                         }
                         core.typed(input, &mut agent.protocol)?;
-                        if let Some(again) = core.again.take() {
+                        while let Some(again) = core.again.take() {
                             agent.again(&mut core, again)?;
                         }
                     }

@@ -6720,5 +6720,6 @@
   "Won’t run: needs the {} connector": "실행되지 않음: {} 커넥터가 필요합니다",
   "Paused. Nothing runs for you until you turn it back on.": "일시 중지됨. 다시 켤 때까지 아무것도 실행되지 않습니다.",
   "Couldn’t turn on live status for {}": "{}의 실시간 상태를 켤 수 없습니다",
-  "Couldn’t remove CLI hooks for {}": "{}의 CLI 훅을 제거할 수 없습니다"
+  "Couldn’t remove CLI hooks for {}": "{}의 CLI 훅을 제거할 수 없습니다",
+  "Context cleared": "컨텍스트 지워짐"
 }

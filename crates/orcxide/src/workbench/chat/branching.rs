@@ -11,7 +11,7 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _
 use gpui_kit::*;
 use orcxide_core::checkpoints::Preview;
 use orcxide_core::{
-    CodexRewindError, Message, Until, branch_conversation, rewind_codex, session_file_of,
+    Aside, CodexRewindError, Message, Until, branch_conversation, rewind_codex, session_file_of,
 };
 
 use super::Chat;
@@ -96,7 +96,12 @@ impl Workbench {
                 && (message.record.is_some() || chat.unrewindable.is_some());
         }
         // Nothing comes before the first words of a conversation.
-        Self::branches(chat, message) && message.from_user && (index > 0 || chat.more)
+        let before = &chat.messages[..index];
+        let cleared = before
+            .iter()
+            .rposition(|m| m.aside == Some(Aside::ContextCleared));
+        let first = cleared.map_or(index == 0 && !chat.more, |at| at + 1 == index);
+        Self::branches(chat, message) && message.from_user && !first
     }
 
     /// Why the chat cannot be rewound now, which its rows say.

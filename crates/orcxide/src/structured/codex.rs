@@ -951,10 +951,7 @@ impl Protocol for Codex {
                 self.thread = None;
                 self.resume = None;
                 self.fork = None;
-                core.change(true, |live| {
-                    live.clear_turn();
-                    live.context = None;
-                });
+                core.new_conversation();
                 self.open_thread(core)?;
             }
             ("compact", "") if self.turn.is_none() && !self.starting => {

@@ -159,7 +159,8 @@ pub fn carry_over(agent: &str, from: &Path, session: &str) -> io::Result<()> {
         model: live.model,
         effort: live.effort,
         mode: live.mode,
-        room: None,
+        earlier: live.earlier,
+        ..session::Saved::default()
     };
     session::keep_record(&records, kind, session, &saved)
 }

@@ -6820,5 +6820,6 @@
   "Won’t run: needs the {} connector": "Wird nicht ausgeführt: benötigt den {}-Connector",
   "Paused. Nothing runs for you until you turn it back on.": "Pausiert. Nichts läuft für dich, bis du ihn wieder einschaltest.",
   "Couldn’t turn on live status for {}": "Live-Status für {} konnte nicht aktiviert werden",
-  "Couldn’t remove CLI hooks for {}": "CLI-Hooks für {} konnten nicht entfernt werden"
+  "Couldn’t remove CLI hooks for {}": "CLI-Hooks für {} konnten nicht entfernt werden",
+  "Context cleared": "Kontext geleert"
 }

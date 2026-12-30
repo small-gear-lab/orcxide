@@ -43,5 +43,7 @@ authors, under the Apache License 2.0: see the LICENSE-APACHE in it. It is modif
 So are, at commit ac959917bc5a, those of the texts that Orca has of what was added from its screens of the browser and
 of a workspace since.
 
+So are, at commit ff0a65441080, those of the texts that Orca has of what was added to the chats since.
+
 vendor/rust-i18n-support is rust-i18n-support 4.2.4 (https://github.com/longbridge/rust-i18n), by the authors of
 rust-i18n, under the MIT License: see the LICENSE-MIT in it. It is modified: see docs/DECISIONS.md.

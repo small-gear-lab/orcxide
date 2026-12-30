@@ -54,6 +54,7 @@ impl Workbench {
                 };
                 divider(index, words, cx).into_any_element()
             }
+            Aside::ContextCleared => divider(index, "Context cleared", cx).into_any_element(),
             Aside::Interrupted => divider(index, "Conversation interrupted", cx).into_any_element(),
             Aside::Error | Aside::Warning => div()
                 .debug_selector(move || format!("aside-{index}"))

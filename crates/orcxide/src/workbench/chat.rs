@@ -419,7 +419,7 @@ impl Workbench {
                 chat_window(&agent, &file, limit)
             };
             let said = structured
-                .then(|| add_live(&mut shown, &status_file))
+                .then(|| add_structured(&mut shown, &status_file, roots.as_ref(), &agent, limit))
                 .flatten();
             // The files that a host names are fetched, not looked for here.
             let pictures = if let Some((reach, ssh, _)) = &remote {
@@ -919,13 +919,58 @@ type Said = (
     bool,
 );
 
-/// Add to what was `shown` of a structured chat what its client says beside it.
-fn add_live(shown: &mut orcxide_core::Shown, status: &std::path::Path) -> Option<Said> {
+/// Add to what was `shown` of a structured chat what its client says beside it, and above it what was cleared away.
+fn add_structured(
+    shown: &mut orcxide_core::Shown,
+    status: &std::path::Path,
+    roots: Option<&Roots>,
+    agent: &str,
+    limit: usize,
+) -> Option<Said> {
     let live = crate::structured::Live::read(status)?;
     live.add_to(&mut shown.messages);
     // What was chosen holds before anything was answered with it.
     shown.model = live.model.or_else(|| shown.model.take());
+    add_cleared(shown, &live.earlier, roots, agent, limit);
     Some((live.mcp, live.context, live.activity, live.signed_out))
+}
+
+/// Put what was said in the `earlier` conversations, which were cleared away, above what was `shown`, each ended by
+/// the line that says so, as far as `limit` messages go.
+fn add_cleared(
+    shown: &mut orcxide_core::Shown,
+    earlier: &[String],
+    roots: Option<&Roots>,
+    agent: &str,
+    limit: usize,
+) {
+    for id in earlier.iter().rev() {
+        let room = limit.saturating_sub(shown.messages.len());
+        if room == 0 {
+            shown.more = true;
+            return;
+        }
+        let file = roots.and_then(|roots| session_file_of(roots, agent, id));
+        let before = file.map(|file| chat_window(agent, &file, room));
+        let mut before = before.unwrap_or_default();
+        shown.more |= before.more;
+        // The conversation that runs can not go back into one that was left.
+        for message in &mut before.messages {
+            message.record = None;
+        }
+        before.messages.push(Message {
+            from_user: false,
+            text: String::new(),
+            tool: false,
+            call: None,
+            pictures: Vec::new(),
+            at: None,
+            aside: Some(orcxide_core::Aside::ContextCleared),
+            record: None,
+        });
+        before.messages.append(&mut shown.messages);
+        shown.messages = before.messages;
+    }
 }
 
 /// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.
