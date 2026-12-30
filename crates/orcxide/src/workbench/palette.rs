@@ -151,6 +151,8 @@ pub(super) enum Target {
     Parent(PathBuf),
     /// Where a new thread is started; Home without a path.
     ThreadPlace(Option<PathBuf>),
+    /// The workspace that the tab asked about moves to.
+    MoveTab(PathBuf),
     Remove {
         repository: PathBuf,
         path: PathBuf,
@@ -169,6 +171,8 @@ pub(super) enum Kind {
     Parent,
     /// The workspaces a new thread can be started in.
     ThreadPlace,
+    /// The workspaces a tab can move to.
+    MoveTab,
 }
 
 pub(super) struct Palette {
@@ -229,6 +233,7 @@ impl Workbench {
                 trf("Set parent for {}", &[&name]).into()
             }
             Kind::ThreadPlace => tr("Search workspaces…").into(),
+            Kind::MoveTab => tr("Move Tab to Workspace").into(),
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let events = cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -258,6 +263,10 @@ impl Workbench {
                 .into_iter()
                 .map(|(title, path)| (title, Target::ThreadPlace(path)))
                 .collect(),
+            Kind::MoveTab => {
+                let tab = self.sidebar.tab_moves.asked;
+                tab.map_or_default(|tab| self.tab_move_targets(tab, cx))
+            }
         };
         let (labels, targets) = listed.into_iter().unzip();
         let entries = if kind == Kind::Jump {
@@ -298,7 +307,7 @@ impl Workbench {
         match kind {
             Kind::Files | Kind::Create => self.read_files(window, cx),
             Kind::Sessions => self.read_sessions(window, cx),
-            Kind::Jump | Kind::Agents | Kind::Parent | Kind::ThreadPlace => {}
+            Kind::Jump | Kind::Agents | Kind::Parent | Kind::ThreadPlace | Kind::MoveTab => {}
         }
     }
 
@@ -797,6 +806,11 @@ impl Workbench {
             Target::Page(url) => self.open_in_browser(url, window, cx),
             Target::Parent(parent) => self.take_parent(parent, window, cx),
             Target::ThreadPlace(path) => self.new_thread(path, window, cx),
+            Target::MoveTab(to) => {
+                if let Some(tab) = self.sidebar.tab_moves.asked.take() {
+                    self.move_tab_to_workspace(tab, to, window, cx);
+                }
+            }
             Target::NewWorktree { repository, name } => {
                 self.compose_worktree(repository, name, window, cx);
             }

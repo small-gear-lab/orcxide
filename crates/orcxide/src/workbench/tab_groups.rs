@@ -458,7 +458,9 @@ impl Workbench {
                 }),
             )
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
-                this.drop_on_group(dragged.item, id, window, cx);
+                if !this.brought_over(dragged.item, window, cx) {
+                    this.drop_on_group(dragged.item, id, window, cx);
+                }
             }))
             .child(content)
             .children(hint.map(|zone| Self::drop_overlay(zone, cx)))
@@ -602,7 +604,9 @@ impl Workbench {
             }))
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
-                this.move_item(dragged.item, group, place, window, cx);
+                if !this.brought_over(dragged.item, window, cx) {
+                    this.move_item(dragged.item, group, place, window, cx);
+                }
             }))
             .drag_over::<DraggedPane>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {

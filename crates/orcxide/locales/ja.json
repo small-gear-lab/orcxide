@@ -7061,5 +7061,7 @@
   "Local {} changed since this check.": "この確認以降にローカルの {} が変更されました。",
   "{} is checked out now.": "{} は現在チェックアウトされています。",
   "Move 1 commit to a new branch, then match {}": "コミット 1 件を新しいブランチに移してから {} に合わせます",
-  "Move {} commits to a new branch, then match {}": "{} 件のコミットを新しいブランチに移動してから、{} に合わせる"
+  "Move {} commits to a new branch, then match {}": "{} 件のコミットを新しいブランチに移動してから、{} に合わせる",
+  "Move to Workspace…": "ワークスペースへ移動…",
+  "Move Tab to Workspace": "タブをワークスペースへ移動"
 }

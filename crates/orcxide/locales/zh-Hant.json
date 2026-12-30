@@ -7062,5 +7062,7 @@
   "Local {} changed since this check.": "本機 {} 在此次檢查後已變更。",
   "{} is checked out now.": "{} 目前已簽出。",
   "Move 1 commit to a new branch, then match {}": "將 1 個提交移至新分支，然後與 {} 保持一致",
-  "Move {} commits to a new branch, then match {}": "將 {} 個提交移至新分支，然後與 {} 一致"
+  "Move {} commits to a new branch, then match {}": "將 {} 個提交移至新分支，然後與 {} 一致",
+  "Move to Workspace…": "移至工作區…",
+  "Move Tab to Workspace": "將分頁移至工作區"
 }

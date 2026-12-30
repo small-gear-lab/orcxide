@@ -7089,5 +7089,7 @@
   "Local {} changed since this check.": "Yerel {} bu kontrolden sonra değişti.",
   "{} is checked out now.": "{} şu anda checkout edilmiş durumda.",
   "Move 1 commit to a new branch, then match {}": "1 commit'i yeni bir dala taşı, sonra {} ile eşitle",
-  "Move {} commits to a new branch, then match {}": "{} commit'i yeni bir branch'e taşı, ardından {} ile eşleştir"
+  "Move {} commits to a new branch, then match {}": "{} commit'i yeni bir branch'e taşı, ardından {} ile eşleştir",
+  "Move to Workspace…": "Çalışma Alanına Taşı…",
+  "Move Tab to Workspace": "Sekmeyi Çalışma Alanına Taşı"
 }

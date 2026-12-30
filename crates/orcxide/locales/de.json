@@ -7162,5 +7162,7 @@
   "Local {} changed since this check.": "Der lokale Branch {} hat sich seit dieser Prüfung geändert.",
   "{} is checked out now.": "{} ist jetzt ausgecheckt.",
   "Move 1 commit to a new branch, then match {}": "1 Commit auf einen neuen Branch verschieben, dann an {} angleichen",
-  "Move {} commits to a new branch, then match {}": "{} Commits in einen neuen Branch verschieben, dann an {} angleichen"
+  "Move {} commits to a new branch, then match {}": "{} Commits in einen neuen Branch verschieben, dann an {} angleichen",
+  "Move to Workspace…": "In Arbeitsbereich verschieben…",
+  "Move Tab to Workspace": "Tab in Arbeitsbereich verschieben"
 }

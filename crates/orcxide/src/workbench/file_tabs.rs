@@ -426,6 +426,7 @@ impl Workbench {
         };
         let menu = Self::split_entries(workbench, Item::File(id), menu, window, cx);
         let menu = Self::moved_entries(workbench, Moved::File(id), menu, window, cx);
+        let menu = Self::move_entry(workbench, Item::File(id), menu, cx);
         let here = this.read(cx);
         let Some(file) = here.files.iter().find(|file| file.id == id) else {
             return menu;
@@ -591,7 +592,9 @@ impl Workbench {
             })
             .drag_over::<Dragged>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &Dragged, window, cx| {
-                this.move_item(dragged.item, group, place, window, cx);
+                if !this.brought_over(dragged.item, window, cx) {
+                    this.move_item(dragged.item, group, place, window, cx);
+                }
             }))
             .drag_over::<DraggedPane>(|style, _, _, cx| style.bg(cx.theme().drop_target))
             .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {

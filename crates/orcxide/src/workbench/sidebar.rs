@@ -182,6 +182,7 @@ pub(super) struct Sidebar {
     pub(super) lifetimes: std::collections::BTreeMap<u64, crate::cli::Lifetime>,
     /// The workspace a parent is being chosen for.
     pub(super) parenting: Option<PathBuf>,
+    pub(super) tab_moves: super::tab_moves::Moving,
     /// The workspace that the one being asked for is made under.
     pub(super) child_of: Option<PathBuf>,
     /// The status that the one being asked for starts with, when a column of the board asked.

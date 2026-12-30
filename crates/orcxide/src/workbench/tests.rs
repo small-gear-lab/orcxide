@@ -17415,6 +17415,77 @@ fn who_had_projects_before_is_told_once_that_panes_share_the_space(cx: &mut Test
 }
 
 #[gpui_kit::test]
+fn a_tab_is_moved_to_a_chosen_workspace_or_to_one_it_is_held_over(cx: &mut TestAppContext) {
+    let (view, cx, root, repository) = with_project("tab-move", cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.create_worktree(repository.clone(), "work".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let made = root.join("workspaces/repo/work");
+    until(cx, "listed", |cx| {
+        cx.read_entity(&view, |workbench, _| workbench.thread_places().len() == 3)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.show_workspace(Some(repository.clone()), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| workbench.workspace().path.clone())
+    };
+    let moved = cx.read_entity(&view, |workbench, _| workbench.tab().expect("a tab").id);
+    let item = crate::groups::Item::Terminal(moved);
+
+    // "Move to Workspace…" lists the other one.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.ask_tab_move(item, window, cx));
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.palette_titles(), ["repo / work"]);
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(shown(cx).as_deref(), Some(made.as_path()));
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.tab().map(|tab| tab.id), Some(moved));
+    });
+
+    // Held over the card of the first one, that one opens; let go outside of it, the drag goes back.
+    let left = gpui_kit::MouseButton::Left;
+    let none = gpui_kit::Modifiers::default();
+    let drag = |cx: &mut VisualTestContext| {
+        let index = cx.read_entity(&view, |workbench, _| {
+            workbench
+                .workspace()
+                .tabs
+                .iter()
+                .position(|t| t.id == moved)
+        });
+        let from = tab_middle(&view, index.expect("the tab"), cx);
+        let to = cx.debug_bounds("workspace-0-0").expect("a card").center();
+        cx.simulate_mouse_down(from, left, none);
+        cx.simulate_mouse_move(from + gpui_kit::point(px(8.), px(8.)), left, none);
+        cx.simulate_mouse_move(to, left, none);
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(400));
+        cx.run_until_parked();
+    };
+    drag(cx);
+    assert_eq!(shown(cx).as_deref(), Some(repository.as_path()));
+    let nowhere = gpui_kit::point(px(1.), px(1.));
+    cx.simulate_mouse_move(nowhere, left, none);
+    cx.simulate_mouse_up(nowhere, left, none);
+    cx.run_until_parked();
+    cx.executor().advance_clock(Duration::from_millis(100));
+    cx.run_until_parked();
+    assert_eq!(shown(cx).as_deref(), Some(made.as_path()));
+}
+
+#[gpui_kit::test]
 fn a_tab_moves_to_another_workspace_with_its_program(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.simulate_keystrokes("ctrl-t");

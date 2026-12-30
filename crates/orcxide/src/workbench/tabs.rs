@@ -149,6 +149,7 @@ impl Workbench {
                 .disabled(none_closed),
             );
         let menu = Self::moved_entries(workbench, Moved::Tab(id), menu.separator(), window, cx);
+        let menu = Self::move_entry(workbench, Item::Terminal(id), menu, cx);
         Self::split_entries(workbench, Item::Terminal(id), menu.separator(), window, cx)
     }
 

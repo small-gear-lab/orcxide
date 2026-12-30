@@ -7352,5 +7352,7 @@
   "Local {} changed since this check.": "Локальная ветка {} изменилась после проверки.",
   "{} is checked out now.": "Сейчас выбрана ветка {}.",
   "Move 1 commit to a new branch, then match {}": "Переместить 1 коммит в новую ветку и выровнять по {}",
-  "Move {} commits to a new branch, then match {}": "Перенести коммиты в новую ветку ({}), затем синхронизировать с {}"
+  "Move {} commits to a new branch, then match {}": "Перенести коммиты в новую ветку ({}), затем синхронизировать с {}",
+  "Move to Workspace…": "Переместить в рабочее пространство…",
+  "Move Tab to Workspace": "Переместить вкладку в рабочее пространство"
 }
