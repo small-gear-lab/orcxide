@@ -7015,5 +7015,8 @@
   "Preview is available when this code block finishes.": "Предпросмотр появится, когда блок кода будет готов.",
   "{} has several pages, so it attached as a file instead of one JPEG.": "В {} несколько страниц, поэтому вложение добавлено как файл вместо одного JPEG.",
   "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "Не удалось преобразовать {} в JPEG. Вложение добавлено как файл. Возможно, изображение повреждено.",
-  "Converting to JPEG…": "Преобразование в JPEG…"
+  "Converting to JPEG…": "Преобразование в JPEG…",
+  "Remove attachment": "Убрать вложение",
+  "Open the question to attach files to its answer.": "Откройте вопрос, чтобы прикрепить файлы к ответу.",
+  "An answer takes up to {} files.": "Максимум файлов в ответе: {}."
 }

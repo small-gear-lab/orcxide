@@ -6825,5 +6825,8 @@
   "Preview is available when this code block finishes.": "Die Vorschau ist verfügbar, sobald dieser Codeblock fertig ist.",
   "{} has several pages, so it attached as a file instead of one JPEG.": "{} hat mehrere Seiten und wurde daher als Datei statt als einzelnes JPEG angehängt.",
   "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "{} konnte nicht in JPEG konvertiert werden und wurde daher als Datei angehängt. Das Bild ist möglicherweise beschädigt.",
-  "Converting to JPEG…": "Wird in JPEG umgewandelt…"
+  "Converting to JPEG…": "Wird in JPEG umgewandelt…",
+  "Remove attachment": "Anhang entfernen",
+  "Open the question to attach files to its answer.": "Öffne die Frage, um Dateien an die Antwort anzuhängen.",
+  "An answer takes up to {} files.": "Eine Antwort kann bis zu {} Dateien enthalten."
 }

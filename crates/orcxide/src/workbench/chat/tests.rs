@@ -269,10 +269,28 @@ cat > ROOT/key
     click_selector("answer-0-1", cx);
     cx.run_until_parked();
     cx.refresh().expect("drawn");
+    // From the card, Escape folds it.
+    press(cx, "escape");
+    assert!(cx.debug_bounds("answer-0-1").is_none());
+    click_selector("fold-question", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("attach-answer-0").is_some());
+    let note = root.join("note.txt");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.add_answer_files(0, vec![note.clone(), note.clone()], cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("answer-file-0-0").is_some());
+    assert!(cx.debug_bounds("answer-file-0-1").is_none());
     click_selector("submit-answer", cx);
     let until = Instant::now() + Duration::from_secs(10);
-    let told = r#"orcxide;[{"chosen":[1],"other":""}]"#;
-    while !std::fs::read_to_string(root.join("key")).is_ok_and(|key| key.contains(told)) {
+    let lines = format!("B\n\nAttached file: \"{}\"", note.display());
+    let other = serde_json::to_string(&lines).expect("written");
+    let told = format!(r#"orcxide;[{{"chosen":[],"other":{other}}}]"#);
+    while !std::fs::read_to_string(root.join("key")).is_ok_and(|key| key.contains(&told)) {
         assert!(Instant::now() < until, "the answer was not sent");
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(10));

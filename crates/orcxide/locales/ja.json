@@ -6724,5 +6724,8 @@
   "Preview is available when this code block finishes.": "このコードブロックが完了するとプレビューを利用できます。",
   "{} has several pages, so it attached as a file instead of one JPEG.": "{} は複数ページあるため、1 枚の JPEG ではなくファイルとして添付しました。",
   "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "{} を JPEG に変換できなかったため、ファイルとして添付しました。画像が破損している可能性があります。",
-  "Converting to JPEG…": "JPEG に変換中…"
+  "Converting to JPEG…": "JPEG に変換中…",
+  "Remove attachment": "添付ファイルを削除する",
+  "Open the question to attach files to its answer.": "回答にファイルを添付するには、質問を開いてください。",
+  "An answer takes up to {} files.": "回答には最大 {} 個のファイルを添付できます。"
 }

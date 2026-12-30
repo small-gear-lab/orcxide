@@ -5639,7 +5639,12 @@ workspace of an SSH host; here only one of this machine can be.
   after 60 seconds, which is not done here. HEVC is under patents in some places.
 
 - **A question card can be folded to a strip** with its first question, as in Orca, which writes nothing to the agent.
-  Escape keeps stopping the turn and does not fold it. Files cannot be attached to an answer yet.
+  Escape folds it when the card itself has the focus, not one of its fields, as in Orca; in the field of the chat,
+  Escape still stops the turn.
+- **Files go with an answer of a structured chat**, as in Orca: by "Attach files", by pasting into the answer field or
+  by dropping them on the question, at most 10 for each. No agent takes a file as an answer, so their paths follow the
+  words as "Attached image:" or "Attached file:" lines, after the chosen label where one choice can be made. A form of
+  an MCP server, and a chat on a host, take none.
 
 - **A chat over the Agent Client Protocol offers the modes and levels of effort that the agent lists** (its
   configuration options, else its modes) beside its models, and its commands in the menu of `/`, as in Orca.

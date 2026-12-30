@@ -1,7 +1,10 @@
 //! A question of the agent with its choices, answered in the chat.
 
+mod files;
+
 use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
@@ -19,6 +22,7 @@ use super::composer::Written;
 use crate::hidden_characters;
 use crate::i18n::tr;
 use crate::status::{Status, question_file};
+use crate::terminal_view::DraggedFile;
 
 /// Between the keys of an answer, for the selector of the agent to draw.
 const BETWEEN_STEPS: Duration = Duration::from_millis(1000);
@@ -36,6 +40,14 @@ pub(super) struct Asked {
     pub(super) sent: bool,
     /// Folded away to a strip, so that what it is about can be read.
     folded: bool,
+    /// The files of the answer to each question.
+    files: Vec<Vec<PathBuf>>,
+    /// How many sets of pictures are being made into JPEG ones.
+    converting: usize,
+    /// The answer can take files: of a structured chat, and not of a form.
+    takes_files: bool,
+    /// The focus of the card itself, where Escape folds it.
+    focus: FocusHandle,
 }
 
 impl Workbench {
@@ -48,16 +60,22 @@ impl Workbench {
         };
         // What a structured chat asks is told beside its status, whichever agent it is.
         let structured = crate::structured::marker(&chat.status_file).exists();
+        let mut form = false;
         let questions = if chat.kind() == "codex" && !structured {
             chat.codex_asks.clone()
         } else if Status::read(&chat.status_file) == Some(Status::Waiting) {
             fs::read(question_file(&chat.status_file))
                 .ok()
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-                .map_or_default(|input| questions_of(&input))
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                .map_or_default(|input| {
+                    form = !input["fields"].is_null();
+                    questions_of(&input)
+                })
         } else {
             Vec::new()
         };
+        // A host would need the files sent there first.
+        let takes_files = structured && !form && chat.host.is_none();
         if chat.asked.as_ref().map_or(&[][..], |a| &a.questions[..]) == questions {
             return;
         }
@@ -73,6 +91,10 @@ impl Workbench {
                 .map(|other| Self::clean_answer(other, window, cx))
                 .collect();
             Asked {
+                files: vec![Vec::new(); questions.len()],
+                converting: 0,
+                takes_files,
+                focus: cx.focus_handle(),
                 answers: vec![Answer::default(); questions.len()],
                 others,
                 _cleaning: cleaning,
@@ -200,20 +222,17 @@ impl Workbench {
         for (answer, other) in asked.answers.iter_mut().zip(&asked.others) {
             answer.other = other.read(cx).value().to_string();
         }
-        if !is_answered(&asked.answers) {
+        let filed = asked.files.iter().any(|files| !files.is_empty());
+        if !is_answered(&asked.answers) && !filed || asked.converting > 0 {
             return;
         }
         // The client of a structured chat takes what was chosen as it is.
         let told = crate::structured::marker(&chat.status_file)
             .exists()
             .then(|| {
-                let chosen = asked
-                    .answers
-                    .iter()
-                    .map(|answer| crate::structured::Answered {
-                        chosen: answer.chosen.clone(),
-                        other: answer.other.clone(),
-                    });
+                let each = asked.questions.iter().zip(&asked.answers).zip(&asked.files);
+                let chosen = each
+                    .map(|((question, answer), paths)| files::answered(question, answer, paths));
                 serde_json::to_string(&chosen.collect::<Vec<_>>()).unwrap_or_default()
             });
         if let Some(told) = told {
@@ -291,6 +310,18 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
+            .when(asked.takes_files, |one| {
+                one.on_drop(cx.listener(move |this, dropped: &ExternalPaths, _, cx| {
+                    cx.stop_propagation();
+                    this.add_answer_files(at, dropped.paths().to_vec(), cx);
+                }))
+                .on_drop(cx.listener(
+                    move |this, dragged: &DraggedFile, _, cx| {
+                        cx.stop_propagation();
+                        this.add_answer_files(at, dragged.paths().to_vec(), cx);
+                    },
+                ))
+            })
             .when(!question.header.is_empty(), |one| {
                 one.child(div().opacity(0.6).child(question.header.clone()))
             })
@@ -300,7 +331,63 @@ impl Workbench {
                     .child(question.text.clone()),
             )
             .children(choices)
-            .child(Input::new(&asked.others[at]).small())
+            .child(Self::answer_field(asked, at, cx))
+            .child(Self::answer_files_view(asked, at, cx))
+    }
+
+    /// The field for words of the user, which takes files too where the answer can.
+    fn answer_field(asked: &Asked, at: usize, cx: &Context<Self>) -> Div {
+        let field = Input::new(&asked.others[at]).small();
+        if !asked.takes_files {
+            return div().child(field);
+        }
+        let this = cx.entity().downgrade();
+        let field = field.on_paste(move |item, _, cx| {
+            this.update(cx, |this, cx| this.paste_into_answer(at, item, cx))
+                .unwrap_or(false)
+        });
+        let attach = Button::new(("attach-answer", at))
+            .debug_selector(move || format!("attach-answer-{at}"))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Paperclip)
+            .tooltip(tr("Attach files"))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.browse_answer_files(at, window, cx);
+            }));
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(div().flex_1().min_w_0().child(field))
+            .child(attach)
+    }
+
+    /// The card of a question, which Escape folds as in Orca, unless it comes from a field of it.
+    fn card(asked: &Asked, cx: &Context<Self>) -> Stateful<Div> {
+        div()
+            .id("question")
+            .debug_selector(|| "question-card".to_owned())
+            .track_focus(&asked.focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let Some(asked) = this.asked_mut() else {
+                    return;
+                };
+                if event.keystroke.key == "escape"
+                    && !asked.folded
+                    && asked.focus.is_focused(window)
+                {
+                    cx.stop_propagation();
+                    this.fold_question(cx);
+                }
+            }))
+            // Folded, it says why files do not go in.
+            .when(asked.folded && asked.takes_files, |card| {
+                card.on_drop(cx.listener(|this, dropped: &ExternalPaths, _, cx| {
+                    cx.stop_propagation();
+                    this.add_answer_files(0, dropped.paths().to_vec(), cx);
+                }))
+            })
     }
 
     /// The questions with their choices, while they wait for an answer.
@@ -324,7 +411,8 @@ impl Workbench {
         let written = asked
             .others
             .iter()
-            .any(|other| !other.read(cx).value().trim().is_empty());
+            .any(|other| !other.read(cx).value().trim().is_empty())
+            || asked.files.iter().any(|files| !files.is_empty());
         // Over the protocol a question can be turned down without stopping the turn, as with Orca's close button.
         let structured = self
             .chat
@@ -360,8 +448,7 @@ impl Workbench {
             })
             .child(Self::fold_button(asked.folded, cx));
         Some(
-            div()
-                .id("question")
+            Self::card(asked, cx)
                 .flex_none()
                 .max_h(relative(0.6))
                 .overflow_y_scroll()
@@ -382,7 +469,10 @@ impl Workbench {
                                 .primary()
                                 .small()
                                 .label(tr("Submit"))
-                                .disabled(!written && !is_answered(&asked.answers))
+                                .disabled(
+                                    asked.converting > 0
+                                        || !written && !is_answered(&asked.answers),
+                                )
                                 .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
                         ),
                     )
