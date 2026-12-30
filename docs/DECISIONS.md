@@ -5905,3 +5905,10 @@ own, so it is the input of orcxide's windows that counts; a window that was just
 
 The settings say under the button what Orca says in a toast: that it was sent, that the system did not show it, or
 that notifications are disabled. orcxide has no toasts.
+
+## What keeps the computer awake, and what Antigravity grants itself (ported from Orca)
+
+- An agent whose status says it works but has reported nothing for two hours no longer keeps the computer awake; a
+  look around or a tidy-up of a bot does, while it runs.
+- Antigravity reports `ask_permission` to its hooks and then grants it by itself when started to skip permissions.
+  orcxide says so with a variable of the environment where it chose "Full access", and takes such a report as work.

@@ -93,9 +93,13 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     if let others::Sifted::Child(said) = sifted {
         return said.map_or(Ok(()), |words| report(file, &words));
     }
-    let Some(state) = crate::hook_events::state(agent, event, &payload) else {
+    let Some(mut state) = crate::hook_events::state(agent, event, &payload) else {
         return Ok(());
     };
+    let approves = std::env::var_os(orcxide_core::AUTO_APPROVES).is_some();
+    if crate::hook_events::approved_by_itself(agent, &payload, approves) {
+        state = "working";
+    }
     let mut words = vec![state.to_owned()];
     if sifted == others::Sifted::Own {
         report_session(file, agent, input)?;

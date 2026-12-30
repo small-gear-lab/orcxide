@@ -31,7 +31,7 @@ use super::announced::Announced;
 use super::chat::meters::clock;
 use super::listing::{hidden, name_of};
 use super::rates::Provider;
-use super::{Id, Workbench};
+use super::{Id, Tab, Workbench};
 use crate::backend::Backend;
 use crate::config::{KeepAwake, NotificationsConfig, UnreadBadge};
 use crate::said::{Said, cut};
@@ -46,6 +46,8 @@ const AWAY: Duration = Duration::from_secs(180);
 const BELL_GRACE: Duration = Duration::from_millis(250);
 /// As `BELL_GRACE`, where an agent works, whose end is read from what it reports.
 const BELL_GRACE_OF_AGENT: Duration = Duration::from_millis(1500);
+/// An agent that has reported nothing for this long no longer keeps the computer awake.
+const SILENT: Duration = Duration::from_hours(2);
 /// The longest names in a title.
 const TITLE: usize = 80;
 
@@ -935,16 +937,42 @@ impl Workbench {
         self.programs.badge.show(count, None);
     }
 
+    /// Whether nothing has been reported in `tab` for two hours; a tab that reports nowhere is not held to that.
+    // As `agent-awake-status-lease.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c)
+    // 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    fn silent(&self, tab: &Tab) -> bool {
+        let panes = tab.layout.panes();
+        let of_panes = panes
+            .iter()
+            .filter_map(|id| self.panes.get(id)?.status_file.as_deref());
+        let written: Vec<_> = tab
+            .status_file
+            .as_deref()
+            .into_iter()
+            .chain(of_panes)
+            .filter_map(|file| std::fs::metadata(file).and_then(|m| m.modified()).ok())
+            .collect();
+        !written.is_empty()
+            && written
+                .iter()
+                .all(|at| at.elapsed().is_ok_and(|since| since > SILENT))
+    }
+
     /// Hold the machine awake as the mode says, and the screen on with it when that is wanted.
     pub(super) fn keep_awake(&mut self) {
         let wanted = match self.notifications.keep_awake {
             KeepAwake::Off => false,
             KeepAwake::On => true,
-            KeepAwake::Auto => self
-                .workspaces
-                .iter()
-                .flat_map(|w| &w.tabs)
-                .any(|tab| tab.status == Some(Status::Working)),
+            // A look around or a tidy-up of a bot works out of sight.
+            KeepAwake::Auto => {
+                !self.bots.looking.is_empty()
+                    || self.bots.tidying.is_some()
+                    || self
+                        .workspaces
+                        .iter()
+                        .flat_map(|w| &w.tabs)
+                        .any(|tab| tab.status == Some(Status::Working) && !self.silent(tab))
+            }
         };
         hold(&mut self.attention.sleep, wanted, &self.programs.inhibit);
         let screen = wanted && self.notifications.keep_screen_on;
@@ -1594,5 +1622,33 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
         }
+    }
+    #[gpui_kit::test]
+    fn a_silent_agent_lets_the_computer_sleep_and_a_bot_at_work_does_not(cx: &mut TestAppContext) {
+        let root = std::env::temp_dir().join(format!("orcxide-silent-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let file = root.join("a.status");
+        std::fs::write(&file, "working").expect("status");
+        let old = std::time::SystemTime::now() - 2 * super::SILENT;
+        let (view, cx) = workbench(cx);
+        cx.update(|_, cx| {
+            view.update(cx, |this, _| {
+                this.programs.inhibit = vec!["cat".to_owned()];
+                this.notifications.keep_awake = KeepAwake::Auto;
+                let tab = &mut this.workspaces[0].tabs[0];
+                tab.status = Some(Status::Working);
+                tab.status_file = Some(file.clone());
+                this.keep_awake();
+                assert!(this.attention.sleep.is_some());
+                let written = std::fs::File::options().write(true).open(&file);
+                written.expect("open").set_modified(old).expect("aged");
+                this.keep_awake();
+                assert!(this.attention.sleep.is_none());
+                this.bots.looking.insert("scout".to_owned());
+                this.keep_awake();
+                assert!(this.attention.sleep.is_some());
+            });
+        });
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

@@ -126,6 +126,17 @@ pub fn state(agent: &str, event: &str, payload: &Value) -> Option<&'static str> 
     }
 }
 
+/// Whether what is asked is approved without the user: Antigravity reports its `ask_permission` and then allows it by
+/// itself when it was started to skip permissions, which `approves` says.
+// As `antigravity-auto-approved-permission.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+// Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+pub fn approved_by_itself(agent: &str, payload: &Value, approves: bool) -> bool {
+    let call = payload.get("toolCall").unwrap_or(payload);
+    approves
+        && agent == "antigravity"
+        && text(call, &["name", "tool_name", "toolName"]) == "ask_permission"
+}
+
 fn antigravity(event: &str, payload: &Value) -> Option<&'static str> {
     match event {
         "PreToolUse" => {
@@ -241,5 +252,13 @@ mod tests {
         assert_eq!(state("codebuddy", "PermissionRequest", &prompt), None);
         let idle = json!({"message": "Droid is waiting for your input"});
         assert_eq!(state("droid", "Notification", &idle), Some("done"));
+    }
+    #[test]
+    fn a_permission_that_antigravity_grants_itself_is_not_asked_of_the_user() {
+        let asks = serde_json::json!({"toolCall": {"name": "ask_permission"}});
+        let question = serde_json::json!({"toolCall": {"name": "ask_question"}});
+        assert!(super::approved_by_itself("antigravity", &asks, true));
+        assert!(!super::approved_by_itself("antigravity", &asks, false));
+        assert!(!super::approved_by_itself("antigravity", &question, true));
     }
 }

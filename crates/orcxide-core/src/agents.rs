@@ -89,6 +89,8 @@ macro_rules! agent {
     };
 }
 
+/// Set where an agent approves by itself what it still asks its hooks about.
+pub const AUTO_APPROVES: &str = "ORCXIDE_AUTO_APPROVES";
 const SKIP: &str = "--dangerously-skip-permissions";
 
 impl Agent {
@@ -222,7 +224,7 @@ pub const AGENTS: &[Agent] = &[
     agent!("claude", "Claude", ["claude"], ask: ["--permission-mode", "default"], accept_edits: ["--permission-mode", "acceptEdits"], auto: ["--permission-mode", "auto"], yolo: [SKIP]),
     agent!("openclaude", "OpenClaude", ["openclaude"], yolo: [SKIP]),
     agent!("codex", "Codex", ["codex"], ask: ["-a", "on-request", "-s", "read-only", "-c", "approvals_reviewer=user"], auto: ["--approve-for-me"], yolo: ["--dangerously-bypass-approvals-and-sandbox"]),
-    agent!("antigravity", "Antigravity", ["agy"], auto: ["--mode", "auto"], yolo: [SKIP]),
+    agent!("antigravity", "Antigravity", ["agy"], auto: ["--mode", "auto"], yolo: [SKIP], yolo_environment: [(AUTO_APPROVES, "1")]),
     agent!("grok", "Grok", ["grok"], ask: ["--permission-mode", "default"], yolo: ["--permission-mode", "bypassPermissions"]),
     agent!("copilot", "GitHub Copilot", ["copilot"], yolo: ["--yolo"]),
     agent!("opencode2", "OpenCode 2", ["opencode2"], arguments: ["--standalone"]),
