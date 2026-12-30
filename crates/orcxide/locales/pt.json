@@ -7226,5 +7226,8 @@
   "Using the browser": "Usando o navegador",
   "Used the browser {} times": "Usou o navegador {} vezes",
   "Using the browser {} times": "Usando o navegador {} vezes",
-  "Continue, and the agent first checks whether its last step finished.": "Ao continuar, o agente verifica primeiro se a última etapa foi concluída."
+  "Continue, and the agent first checks whether its last step finished.": "Ao continuar, o agente verifica primeiro se a última etapa foi concluída.",
+  "You allowed {}": "Você permitiu {}",
+  "You allowed {} for this session": "Você permitiu {} nesta sessão",
+  "You denied {}": "Você negou {}"
 }

@@ -105,6 +105,7 @@ impl Workbench {
             let mut notes = self.chat_notes(chat, cx);
             notes.extend(self.ci_notes(chat, cx));
             notes.extend(Self::answered_notes(chat, cx));
+            notes.extend(Self::receipt_notes(chat, cx));
             let above = notes.iter().filter(|(place, _)| *place <= row).count();
             if let Some(chat) = &mut self.chat {
                 chat.following = false;

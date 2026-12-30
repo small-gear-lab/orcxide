@@ -23,6 +23,7 @@ use orcxide_core::ToolCall;
 use serde_json::Value;
 
 use super::Chat;
+use super::receipts::How;
 use super::tools::change_card;
 use crate::i18n::{tr, trf};
 use crate::status::{Status, permission_file};
@@ -294,7 +295,7 @@ impl Workbench {
             self.say_not_sent(pane, ANSWER_NOT_SENT, cx);
             return;
         }
-        let order = crate::structured::Order::Decline(words);
+        let order = crate::structured::Order::Decline(words.clone());
         let order = serde_json::to_string(&order).unwrap_or_default();
         let keys = Written::Keys(crate::acp::input::told(&order));
         self.write_to(pane, &kind, vec![(Duration::ZERO, keys)], Kept::Answer, cx);
@@ -303,6 +304,8 @@ impl Workbench {
             chat.instead = None;
             if let Some(approval) = &mut chat.approval {
                 approval.answered = true;
+                let (tool, detail) = (approval.tool.clone(), approval.detail.clone());
+                chat.answered(How::Denied, &tool, &detail, Some(words));
             }
         }
         self.focus_active(window, cx);
@@ -345,6 +348,17 @@ impl Workbench {
         if !answered {
             self.say_not_sent(pane, ANSWER_NOT_SENT, cx);
             return;
+        }
+        if let Some(chat) = self.chat.as_mut()
+            && let Some(approval) = &chat.approval
+        {
+            let how = match choice {
+                Choice::Allow => How::Allowed,
+                Choice::Always => How::ForSession,
+                Choice::Deny => How::Denied,
+            };
+            let (tool, detail) = (approval.tool.clone(), approval.detail.clone());
+            chat.answered(how, &tool, &detail, None);
         }
         if let Some(approval) = self.chat.as_mut().and_then(|c| c.approval.as_mut()) {
             if let Some(page) = approval.page.as_ref().filter(|_| choice == Choice::Allow) {

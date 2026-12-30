@@ -7410,5 +7410,8 @@
   "Using the browser": "Использует браузер",
   "Used the browser {} times": "Браузер использован {} раз(а)",
   "Using the browser {} times": "Использует браузер {} раз(а)",
-  "Continue, and the agent first checks whether its last step finished.": "При продолжении агент сначала проверит, завершился ли его последний шаг."
+  "Continue, and the agent first checks whether its last step finished.": "При продолжении агент сначала проверит, завершился ли его последний шаг.",
+  "You allowed {}": "Вы разрешили {}",
+  "You allowed {} for this session": "Вы разрешили {} на этот сеанс",
+  "You denied {}": "Вы отклонили {}"
 }

@@ -7119,5 +7119,8 @@
   "Using the browser": "ブラウザを使用しています",
   "Used the browser {} times": "ブラウザを {} 回使用",
   "Using the browser {} times": "ブラウザを {} 回使用中",
-  "Continue, and the agent first checks whether its last step finished.": "続行すると、Agent はまず最後の手順が完了したかどうかを確認します。"
+  "Continue, and the agent first checks whether its last step finished.": "続行すると、Agent はまず最後の手順が完了したかどうかを確認します。",
+  "You allowed {}": "{} を許可しました",
+  "You allowed {} for this session": "このセッションで {} を許可しました",
+  "You denied {}": "{} を拒否しました"
 }

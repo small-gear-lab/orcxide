@@ -42,6 +42,7 @@ mod progress;
 pub(super) mod queue;
 mod rail;
 pub(super) mod recall;
+mod receipts;
 mod reply;
 mod rewind;
 mod sign_in;
@@ -131,6 +132,8 @@ pub(super) struct Chat {
     looking: viewer::Looking,
     /// The workers that the agent of the chat started.
     workers: workers::Docked,
+    /// What was answered on the cards of permission requests.
+    receipts: Vec<receipts::Receipt>,
     /// The rows of tools that are open, by their calls.
     opened: HashSet<String>,
     /// The search, while it is open.
@@ -274,8 +277,10 @@ impl Workbench {
                 .input
                 .update(cx, |input, cx| input.set_value(draft, window, cx));
         }
+        let receipts = receipts::read(&of.status_file);
         self.chat = Some(Chat {
             pane,
+            receipts,
             agent: of.agent,
             status_file: of.status_file,
             typed: of.typed,
@@ -976,6 +981,7 @@ impl Workbench {
         let mut notes = self.chat_notes(chat, cx);
         notes.extend(self.ci_notes(chat, cx));
         notes.extend(Self::answered_notes(chat, cx));
+        notes.extend(Self::receipt_notes(chat, cx));
         notes.sort_by_key(|(place, _)| *place);
         for (added, (place, note)) in notes.into_iter().enumerate() {
             rows.insert(place + added, note);

@@ -190,6 +190,12 @@ cat
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(10));
     }
+    // What was answered stays in the conversation, and opens to what was asked for.
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("receipt-0").is_some());
+    click_selector("receipt-0", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("receipt-detail-0").is_some());
     drop(place);
 }
 

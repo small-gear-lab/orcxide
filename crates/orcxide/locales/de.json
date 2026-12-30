@@ -7220,5 +7220,8 @@
   "Using the browser": "Browser wird verwendet",
   "Used the browser {} times": "Browser {}-mal verwendet",
   "Using the browser {} times": "Verwendet den Browser {}-mal",
-  "Continue, and the agent first checks whether its last step finished.": "Beim Fortfahren prüft der Agent zuerst, ob sein letzter Schritt abgeschlossen wurde."
+  "Continue, and the agent first checks whether its last step finished.": "Beim Fortfahren prüft der Agent zuerst, ob sein letzter Schritt abgeschlossen wurde.",
+  "You allowed {}": "Du hast {} erlaubt",
+  "You allowed {} for this session": "Du hast {} für diese Sitzung erlaubt",
+  "You denied {}": "Du hast {} abgelehnt"
 }
