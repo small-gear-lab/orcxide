@@ -68,6 +68,34 @@ fn stepped<'a>(levels: &[&'a str], current: Option<&str>, up: bool) -> Option<St
     Some(next.map_or(Step::AtEnd, |level| Step::To(level)))
 }
 
+/// The levels that are stepped through, weakest first, and where the effort is on them. They are those the model
+/// takes; a chat of Claude Code whose model is not among those listed, as one in a terminal, takes what Claude Code
+/// takes. Ultracode is no step of the scale, as in Orca: it runs at xhigh.
+fn scale<'a>(
+    claude: bool,
+    live: &'a crate::structured::Live,
+    chosen: Option<&'a str>,
+) -> (Vec<&'a str>, Option<&'a str>) {
+    // Claude Code lists what it runs when nothing was chosen as the model `default`.
+    let chosen_model = live
+        .model
+        .as_deref()
+        .or_else(|| claude.then_some("default"));
+    let model = live
+        .models
+        .iter()
+        .find(|m| chosen_model == Some(m.id.as_str()));
+    let mut levels: Vec<&str> = match model {
+        Some(model) => model.efforts.iter().map(String::as_str).collect(),
+        None if claude => EFFORTS.map(|(id, _)| id).to_vec(),
+        None => Vec::new(),
+    };
+    levels.retain(|level| *level != "ultracode");
+    let current = live.effort.as_deref().or(chosen);
+    let current = current.map(|level| if level == "ultracode" { "xhigh" } else { level });
+    (levels, current)
+}
+
 /// The permission modes of a structured chat, by their names there and here.
 const MODES: [(&str, &str); 5] = [
     ("default", "Ask for approval"),
@@ -167,21 +195,9 @@ impl Workbench {
             .then(|| crate::structured::Live::read(&chat.status_file))
             .flatten()
             .unwrap_or_default();
-        let levels: Vec<&str>;
-        let current = match chat.kind() {
-            "claude" => {
-                levels = EFFORTS.map(|(id, _)| id).to_vec();
-                live.effort.as_deref().or(chat.effort.as_deref())
-            }
-            "codex" if structured => {
-                let model = live
-                    .models
-                    .iter()
-                    .find(|m| live.model.as_ref() == Some(&m.id));
-                levels = model
-                    .map_or_default(|model| model.efforts.iter().map(String::as_str).collect());
-                live.effort.as_deref()
-            }
+        let (levels, current) = match chat.kind() {
+            "claude" => scale(true, &live, chat.effort.as_deref()),
+            "codex" if structured => scale(false, &live, None),
             _ => return false,
         };
         match stepped(&levels, current, up) {
@@ -628,7 +644,8 @@ fn offered(status_file: &std::path::Path) -> Option<Vec<(String, String)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Step, asks_to_switch, permission_mode, stepped};
+    use super::{Step, asks_to_switch, permission_mode, scale, stepped};
+    use crate::structured::Live;
 
     #[test]
     fn the_effort_is_stepped_from_the_agents_own_level_to_the_ends() {
@@ -642,6 +659,40 @@ mod tests {
         // A level that is not listed, and a list with nothing to step through.
         assert_eq!(stepped(&levels, Some("ultra"), true), None);
         assert_eq!(stepped(&["low"], None, true), None);
+    }
+
+    #[test]
+    fn the_steps_are_the_levels_of_the_model_and_ultracode_is_none_of_them() {
+        let listed = serde_json::json!({
+            "models": [
+                {"id": "opus", "efforts": ["low", "xhigh", "max", "ultracode"]},
+                {"id": "sonnet", "efforts": ["low", "high"]},
+                {"id": "haiku", "efforts": []},
+            ],
+            "model": "opus",
+            "effort": "ultracode",
+        });
+        let mut live: Live = serde_json::from_value(listed).expect("read");
+        let (levels, current) = scale(true, &live, None);
+        assert_eq!(levels, ["low", "xhigh", "max"]);
+        assert_eq!(current, Some("xhigh"));
+        live.model = Some("sonnet".to_owned());
+        live.effort = None;
+        assert_eq!(
+            scale(true, &live, Some("high")),
+            (vec!["low", "high"], Some("high"))
+        );
+        // A model without effort is not stepped, and Ultracode is not the step above Max.
+        live.model = Some("haiku".to_owned());
+        assert_eq!(scale(true, &live, None).0, Vec::<&str>::new());
+        // Nothing chosen yet is the default model, where one is listed.
+        live.model = None;
+        live.models[1].id = "default".to_owned();
+        assert_eq!(scale(true, &live, None).0, ["low", "high"]);
+        assert_eq!(scale(false, &live, None).0, Vec::<&str>::new());
+        let none = Live::default();
+        let (levels, _) = scale(true, &none, Some("max"));
+        assert_eq!(stepped(&levels, Some("max"), true), Some(Step::AtEnd));
     }
 
     #[test]
