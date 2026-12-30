@@ -366,7 +366,7 @@ impl Workbench {
             workbench,
             "New Workspace",
             move |this, window, cx| {
-                this.ask_worktree(at.clone(), window, cx);
+                this.start_workspace(at.clone(), window, cx);
             },
         ));
         let at = repository.to_owned();

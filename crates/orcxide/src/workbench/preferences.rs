@@ -164,6 +164,11 @@ impl Workbench {
         Some((workspaces.hide_external, places))
     }
 
+    /// What the settings choose as the host of new workspaces; empty to follow the one that is shown.
+    pub(super) fn default_host(&self) -> &str {
+        (self.prefs.workspaces.as_ref()).map_or("", |w| w.default_host.as_str())
+    }
+
     /// The folders added to the settings as places of worktrees, and the places that are shown.
     pub(super) fn listed_places(&self) -> (&[PathBuf], &[String]) {
         self.prefs.workspaces.as_ref().map_or((&[], &[]), |w| {

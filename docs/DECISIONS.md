@@ -1531,8 +1531,7 @@ sections of their own below.
   recent tabs, five recent workspaces (ten together) and three bots.
 - As in Orca, the button "Filter", or Tab, narrows the list to hosts and projects, which are shown as chips until
   the list is closed. It is there only with more than one host or project. What is of no project, as the settings and
-  the bots, stays listed. The projects are not grouped across hosts, where Orca can join the same repository of two
-  hosts into one project.
+  the bots, stays listed. The list does not group the projects across hosts.
 - What is typed also lists up to three visited pages of the browser, from two letters on, and, 600 ms after the last
   letter, open issues: of the repositories of this computer with `gh` or `glab`, and of one's own in Linear and Jira,
   where Orca searches all of those two. Nothing is listed of the history before something is typed. Orca offers
@@ -6143,3 +6142,18 @@ up; what was seen is kept with the rest of the guidance in `education.json`.
 Not as in Orca: there are no animated pictures. They are React scenes of Orca's own screens, not images that could be
 copied, so "Try it out" opens the screen of orcxide that the page is about instead. "Usage" counts as done once seen,
 and the tour is not offered by itself; it is opened from the menu only.
+
+## One project on several hosts, and the default host of new worktrees
+
+As in Orca, a repository on an SSH host that is a clone of the same repository as a project here is that project. The
+two are matched by the host and path of their `origin`, whatever form the address has. Its worktrees stand under the
+project in the sidebar when it is grouped by project (else under "Hosts", as before), and "New workspace" of such a
+project has "Run on", to choose this computer or the host. Settings > General > "Default host for new worktrees"
+chooses which the dialog opens on: "Automatic" follows the terminal that is in front, as Orca follows the active
+workspace; a host where the project is not is passed over.
+
+Not as in Orca: the settings, name and color of the two are not merged, the jump palette and the filter of the sidebar
+still name a repository on a host on its own, and there is no setting to keep the copies apart (Orca's "Project
+grouping"). Hosts of paired Orca servers are not offered, as orcxide has none of their projects. Where two projects
+here are clones of one repository, the copy on the host goes under the first. A dialog that is opened from a task or an
+issue stays on this computer, as only a workspace here keeps the link.

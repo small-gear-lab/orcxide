@@ -390,9 +390,63 @@ pub fn origin_remote(directory: &Path) -> Option<(String, String)> {
     Some((host.to_owned(), path.to_owned()))
 }
 
+/// What two clones of one repository have in common, whatever form their address has: its host and path. `None` for
+/// an address of a kind that is not known.
+#[must_use]
+pub fn identity(address: &str) -> Option<String> {
+    let (host, path) = parts(address)?;
+    let host = host.to_lowercase();
+    let host = if host == "ssh.github.com" {
+        "github.com".to_owned()
+    } else {
+        host
+    };
+    let path = path.trim_matches('/');
+    let path = path
+        .get(path.len().saturating_sub(4)..)
+        .map_or(path, |end| {
+            if end.eq_ignore_ascii_case(".git") {
+                &path[..path.len() - 4]
+            } else {
+                path
+            }
+        });
+    // GitHub does not tell names apart by their case.
+    let path = if host == "github.com" {
+        path.to_lowercase()
+    } else {
+        path.to_owned()
+    };
+    (!host.is_empty() && !path.is_empty()).then(|| format!("{host}/{path}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::page_of_commit;
+    use super::{identity, page_of_commit};
+
+    #[test]
+    fn clones_of_one_repository_have_one_identity_whatever_the_form_of_their_address() {
+        for address in [
+            "git@github.com:Owner/Name.git\n",
+            "https://github.com/owner/name",
+            "ssh://git@ssh.github.com:443/owner/name.GIT",
+        ] {
+            assert_eq!(
+                identity(address).as_deref(),
+                Some("github.com/owner/name"),
+                "{address}"
+            );
+        }
+        assert_eq!(
+            identity("git@example.org:a/B.git").as_deref(),
+            Some("example.org/a/B")
+        );
+        assert_ne!(
+            identity("https://example.org/a/b"),
+            identity("https://example.org/a/c")
+        );
+        assert_eq!(identity("/srv/repositories/name.git"), None);
+    }
 
     #[test]
     fn every_form_of_an_address_gives_the_page_of_a_commit() {

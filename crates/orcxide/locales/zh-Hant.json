@@ -6923,5 +6923,10 @@
   "Optional": "選用",
   "Get to know Orcxide": "瞭解 Orcxide",
   "Reopen any time from Help > Explore Orcxide.": "可隨時從「說明」>「探索 Orcxide」重新開啟。",
-  "Explore Orcxide": "探索 Orcxide"
+  "Explore Orcxide": "探索 Orcxide",
+  "Default host for new worktrees": "新工作樹的預設主機",
+  "Default host for new worktrees when the project is available there.": "專案在該主機上可用時，建立新工作樹的預設主機。",
+  "Follow active workspace": "跟隨使用中的工作區",
+  "Run on": "執行於",
+  "{} (unavailable)": "{}（不可用）"
 }

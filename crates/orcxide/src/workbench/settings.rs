@@ -101,6 +101,8 @@ enum Control {
     Sound,
     /// The volume of that sound.
     Volume,
+    /// Where new workspaces of a project on several hosts are made, from a menu.
+    DefaultHost,
     /// A button that sends a test notification.
     Test,
     /// The agent of a new workspace, from a menu.
@@ -267,6 +269,8 @@ impl Section {
         }
     }
 }
+
+const DEFAULT_HOST: &str = "workspaces.default_host";
 
 const SETTINGS: &[Setting] = &[
     Setting {
@@ -601,6 +605,13 @@ const SETTINGS: &[Setting] = &[
         title: "Workspace directory",
         said: "Use a relative path like .orca/worktrees per project or an absolute path for a shared folder.",
         control: Control::Text(|c| c.workspaces.directory.clone()),
+    },
+    Setting {
+        key: DEFAULT_HOST,
+        section: Section::General,
+        title: "Default host for new worktrees",
+        said: "Default host for new worktrees when the project is available there.",
+        control: Control::DefaultHost,
     },
     Setting {
         key: "workspaces.nest",
@@ -2508,6 +2519,7 @@ impl Setting {
             | Control::Reset(_)
             | Control::Test
             | Control::Agent
+            | Control::DefaultHost
             | Control::Encoding
             | Control::Zoom
             | Control::Cleanup
@@ -2530,6 +2542,10 @@ impl Setting {
             "system" | "none"
         );
         unviewed
+            && (self.key != DEFAULT_HOST
+                || !config.ssh_hosts.is_empty()
+                || !config.remotes.is_empty()
+                || !config.workspaces.default_host.is_empty())
             && (self.key != "agents.hibernate_after_minutes" || config.agents.hibernates())
             && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
             && (!matches!(self.control, Control::Volume) || played)
@@ -2551,6 +2567,7 @@ impl Setting {
                 | Control::Reset(_)
                 | Control::Test
                 | Control::Agent
+                | Control::DefaultHost
                 | Control::Encoding
                 | Control::Zoom
                 | Control::Cleanup
@@ -3551,6 +3568,7 @@ impl Workbench {
             Control::Volume => self.volume_control(config, fixed, cx),
             Control::Test => self.test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
+            Control::DefaultHost => Self::default_host_control(config, fixed, cx),
             Control::Encoding => Self::encoding_control(config, fixed, cx),
             Control::Zoom => Self::zoom_control(config, fixed, cx),
         };

@@ -354,7 +354,11 @@ impl Workbench {
         match &field.question {
             Question::HandOver(path) => Some(self.hand_over_choice(path, cx)),
             Question::SendToBot(task) => Some(self.send_choice(task, cx)),
-            Question::Worktree(_) => self.nest_under(cx),
+            Question::Worktree(repository) => {
+                let parts = [self.run_on_of(repository, cx), self.nest_under(cx)];
+                let gap = div().flex().flex_col().gap_3();
+                Some(gap.children(parts.into_iter().flatten()))
+            }
             Question::ProjectGroup(naming) => Some(div().child(tr(naming.title().1))),
             _ => field.project.as_ref().map(|p| Self::project_kinds(p, cx)),
         }

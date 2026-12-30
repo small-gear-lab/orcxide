@@ -3,11 +3,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{
     AppContext as _, Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext,
 };
+use orcxide_core::{Places, Projects};
 use orcxide_terminal::SpawnOptions;
 
 use super::super::settings::SettingsFiles;
@@ -93,6 +95,15 @@ impl Fixture {
         &self,
         cx: &'a mut TestAppContext,
     ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
+        self.window_of(Backend::Local(None), cx)
+    }
+
+    /// [`Self::window`], with the projects of `backend`.
+    fn window_of<'a>(
+        &self,
+        backend: Backend,
+        cx: &'a mut TestAppContext,
+    ) -> (Entity<Workbench>, &'a mut VisualTestContext) {
         cx.executor().allow_parking();
         cx.update(|cx| {
             gpui_kit::init(cx);
@@ -105,13 +116,7 @@ impl Fixture {
             working_directory: Some("/".into()),
         };
         let (view, cx) = cx.add_window_view(|window, cx| {
-            Workbench::new(
-                options,
-                Backend::Local(None),
-                FontConfig::default(),
-                window,
-                cx,
-            )
+            Workbench::new(options, backend, FontConfig::default(), window, cx)
         });
         let files = SettingsFiles {
             user: self.user.clone(),
@@ -1791,4 +1796,91 @@ fn the_keys_of_the_explorer_work_in_the_tree_of_a_host(cx: &mut TestAppContext) 
         this.asked()
             .is_some_and(|said| said.contains("This permanently deletes"))
     });
+}
+
+#[gpui_kit::test]
+fn a_clone_on_a_host_is_the_project_and_a_new_workspace_goes_to_the_chosen_host(
+    cx: &mut TestAppContext,
+) {
+    let fixture = Fixture::new("one-project");
+    let origin = "https://example.org/o/tool.git";
+    git(&fixture.repository, &["remote", "add", "origin", origin]);
+    let far = fixture.root.join("far/tool");
+    let (from, to) = (fixture.repository.to_string_lossy(), far.to_string_lossy());
+    git(&fixture.root, &["clone", "-q", &from, &to]);
+    // The same repository under another form of its address.
+    let same = "git@example.org:o/tool";
+    git(&far, &["remote", "set-url", "origin", same]);
+    let projects = Projects::open(Places {
+        registry: fixture.root.join("registry.json"),
+        worktrees: fixture.root.join("workspaces"),
+    })
+    .expect("projects");
+    projects.add(&fixture.repository).expect("add");
+    let backend = Backend::Local(Some(Arc::new(projects)));
+    let (view, cx) = fixture.window_of(backend, cx);
+    open(&view, cx, |this, window, cx| {
+        this.ask_host(None, window, cx);
+    });
+    typed_and_entered(cx, "me@box");
+    open(&view, cx, |this, window, cx| {
+        this.ask_host_project("me@box", window, cx);
+    });
+    typed_and_entered(cx, &far.display().to_string());
+    wait_until(&view, cx, |this| {
+        let remote = this.remotes.first();
+        remote.is_some_and(|remote| this.project_of_remote(remote).is_some())
+    });
+    let repository = view.read_with(cx, |this, _| this.project_paths()[0].clone());
+    let on_host = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            this.preferred_remote(&repository).is_some()
+        })
+    };
+    // Following the workspace that is shown, which is here.
+    assert!(!on_host(cx));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("host-worktree-0-0").is_some());
+
+    // "Run on" goes from the dialog here to that of the host, and back, with the name.
+    let asked = repository.clone();
+    open(&view, cx, |this, window, cx| {
+        this.start_workspace(asked, window, cx);
+    });
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_none()));
+    cx.simulate_input("topic");
+    click(cx, "run-on-1");
+    let typed = cx.read_entity(&view, |this, cx| match &this.hosts.form {
+        Some(super::HostForm::Worktree { name, .. }) => name.read(cx).value().to_string(),
+        _ => String::new(),
+    });
+    assert_eq!(typed, "topic");
+    click(cx, "run-on-0");
+    assert!(view.read_with(cx, |this, _| this.hosts.form.is_none()));
+    cx.simulate_keystrokes("escape");
+
+    // The setting chooses the host where the project is there.
+    for (chosen, expected) in [("ssh:me@box", true), ("ssh:gone", false), ("local", false)] {
+        open(&view, cx, |this, window, cx| {
+            let key = "workspaces.default_host";
+            this.put_setting(key, Some(chosen.into()), window, cx);
+        });
+        assert_eq!(fixture.config().workspaces.default_host, chosen);
+        assert_eq!(on_host(cx), expected, "{chosen}");
+    }
+    open(&view, cx, |this, window, cx| {
+        this.put_setting(
+            "workspaces.default_host",
+            Some("ssh:me@box".into()),
+            window,
+            cx,
+        );
+    });
+    let asked = repository.clone();
+    open(&view, cx, |this, window, cx| {
+        this.start_workspace(asked, window, cx);
+    });
+    assert!(view.read_with(cx, |this, _| {
+        matches!(this.hosts.form, Some(super::HostForm::Worktree { .. }))
+    }));
 }

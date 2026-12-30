@@ -147,6 +147,7 @@ mod guide;
 mod handoff;
 mod hibernate;
 mod hidden_projects;
+mod host_projects;
 mod hosts;
 mod integrations;
 mod issue_command;

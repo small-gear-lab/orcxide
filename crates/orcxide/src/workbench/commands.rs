@@ -50,7 +50,7 @@ impl Workbench {
             Some(first.repository.path.clone())
         });
         if let Some(repository) = repository {
-            self.ask_worktree(repository, window, cx);
+            self.start_workspace(repository, window, cx);
         }
     }
 

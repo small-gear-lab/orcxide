@@ -7029,5 +7029,10 @@
   "Optional": "Opcional",
   "Get to know Orcxide": "Conheça o Orcxide",
   "Reopen any time from Help > Explore Orcxide.": "Reabra quando quiser em Ajuda > Explorar o Orcxide.",
-  "Explore Orcxide": "Explorar o Orcxide"
+  "Explore Orcxide": "Explorar o Orcxide",
+  "Default host for new worktrees": "Host padrão para novos worktrees",
+  "Default host for new worktrees when the project is available there.": "Host padrão para novas worktrees quando o projeto estiver disponível nele.",
+  "Follow active workspace": "Seguir o espaço de trabalho ativo",
+  "Run on": "Executar em",
+  "{} (unavailable)": "{} (indisponível)"
 }

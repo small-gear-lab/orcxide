@@ -48,6 +48,8 @@ pub(super) struct Hosts {
     pub(super) targets: Vec<SshTarget>,
     /// What they told of their worktrees.
     pub(super) listed: Listed,
+    /// The repositories that the projects, here and on hosts, are clones of.
+    pub(super) clones: super::host_projects::Clones,
     pub(super) form: Option<HostForm>,
     /// The connections to the hosts.
     pub(super) links: Links,
@@ -411,8 +413,11 @@ impl Workbench {
             .iter()
             .map(|remote| (remote.clone(), self.reach(&remote.host)))
             .collect();
+        let here = self.project_paths();
         let asked = cx.background_spawn(async move {
-            remotes
+            let mut clones = super::host_projects::Clones::default();
+            clones.read_here(here);
+            let listed = remotes
                 .into_iter()
                 .map(|(remote, reach)| {
                     let git = Over {
@@ -421,14 +426,17 @@ impl Workbench {
                     };
                     let listed = list_with(&git, &remote.repository)
                         .map_err(|error| clean(&error.to_string()));
+                    clones.read_there(&git, &remote);
                     (remote, listed)
                 })
-                .collect()
+                .collect();
+            (listed, clones)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let listed: Listed = asked.await;
+            let (listed, clones): (Listed, _) = asked.await;
             let _ = this.update(cx, |this, cx| {
                 this.hosts.listed = listed;
+                this.hosts.clones = clones;
                 cx.notify();
             });
         })
@@ -468,7 +476,6 @@ impl Workbench {
         if self.hosts.targets.is_empty() && self.remotes.is_empty() {
             return Vec::new();
         }
-        let muted = cx.theme().muted_foreground;
         let mut rows = vec![Self::hosts_heading(cx)];
         rows.extend(
             self.hosts
@@ -477,24 +484,41 @@ impl Workbench {
                 .enumerate()
                 .map(|(number, target)| Self::host_row(number, target, cx)),
         );
+        // Those of a project that is listed here stand under it.
+        let by_project = self.listed_by_project(cx);
         for (number, remote) in self.remotes.iter().enumerate() {
-            rows.push(Self::host_project_row(number, remote, cx));
-            let note = |text: SharedString| {
-                div()
-                    .px_4()
-                    .text_xs()
-                    .text_color(muted)
-                    .child(text)
-                    .into_any_element()
-            };
-            let listed = self.hosts.listed.iter().find(|(asked, _)| asked == remote);
-            match listed.map(|(_, listed)| listed) {
-                None => rows.push(note(tr("Working…").into())),
-                Some(Err(error)) => rows.push(note(error.clone().into())),
-                Some(Ok(worktrees)) => {
-                    for (place, worktree) in worktrees.iter().enumerate() {
-                        rows.push(Self::host_worktree_row(number, place, remote, worktree, cx));
-                    }
+            if by_project && self.project_of_remote(remote).is_some() {
+                continue;
+            }
+            rows.extend(self.remote_rows(number, remote, cx));
+        }
+        rows
+    }
+
+    /// The heading of a repository on a host, and its worktrees.
+    pub(super) fn remote_rows(
+        &self,
+        number: usize,
+        remote: &Remote,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let muted = cx.theme().muted_foreground;
+        let mut rows = vec![Self::host_project_row(number, remote, cx)];
+        let note = |text: SharedString| {
+            div()
+                .px_4()
+                .text_xs()
+                .text_color(muted)
+                .child(text)
+                .into_any_element()
+        };
+        let listed = self.hosts.listed.iter().find(|(asked, _)| asked == remote);
+        match listed.map(|(_, listed)| listed) {
+            None => rows.push(note(tr("Working…").into())),
+            Some(Err(error)) => rows.push(note(error.clone().into())),
+            Some(Ok(worktrees)) => {
+                for (place, worktree) in worktrees.iter().enumerate() {
+                    rows.push(Self::host_worktree_row(number, place, remote, worktree, cx));
                 }
             }
         }

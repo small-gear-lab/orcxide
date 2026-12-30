@@ -6950,5 +6950,10 @@
   "Optional": "Opsiyonel",
   "Get to know Orcxide": "Orcxide'yı tanıyın",
   "Reopen any time from Help > Explore Orcxide.": "Yardım > Orcxide'yı keşfet bölümünden istediğiniz zaman yeniden açın.",
-  "Explore Orcxide": "Orcxide'yı Keşfet"
+  "Explore Orcxide": "Orcxide'yı Keşfet",
+  "Default host for new worktrees": "Yeni worktree'ler için varsayılan sunucu",
+  "Default host for new worktrees when the project is available there.": "Proje orada bulunuyorsa yeni worktree'ler için varsayılan ana makine.",
+  "Follow active workspace": "Etkin çalışma alanını izle",
+  "Run on": "Şurada çalıştır",
+  "{} (unavailable)": "{} (kullanılamıyor)"
 }

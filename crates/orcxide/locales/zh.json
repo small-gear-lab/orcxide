@@ -6923,5 +6923,10 @@
   "Optional": "可选",
   "Get to know Orcxide": "了解 Orcxide",
   "Reopen any time from Help > Explore Orcxide.": "可随时从 帮助 > 探索 Orcxide 重新打开",
-  "Explore Orcxide": "探索 Orcxide"
+  "Explore Orcxide": "探索 Orcxide",
+  "Default host for new worktrees": "新工作树的默认主机",
+  "Default host for new worktrees when the project is available there.": "项目在对应主机上可用时，新工作树的默认主机。",
+  "Follow active workspace": "跟随当前活动工作区",
+  "Run on": "运行于",
+  "{} (unavailable)": "{}（不可用）"
 }

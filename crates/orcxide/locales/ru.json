@@ -7213,5 +7213,10 @@
   "Optional": "Необязательно",
   "Get to know Orcxide": "Знакомство с Orcxide",
   "Reopen any time from Help > Explore Orcxide.": "Открыть снова можно в любой момент: «Справка → Возможности Orcxide».",
-  "Explore Orcxide": "Возможности Orcxide"
+  "Explore Orcxide": "Возможности Orcxide",
+  "Default host for new worktrees": "Сервер по умолчанию для новых рабочих деревьев",
+  "Default host for new worktrees when the project is available there.": "Сервер по умолчанию для новых рабочих деревьев, если проект доступен на нём.",
+  "Follow active workspace": "Как в активном рабочем пространстве",
+  "Run on": "Запустить на",
+  "{} (unavailable)": "{} (недоступно)"
 }

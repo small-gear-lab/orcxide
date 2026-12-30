@@ -333,6 +333,7 @@ impl Workbench {
                 crate::github::accounts::bind(&projects);
                 this.sidebar.projects = projects;
                 this.hide_external_worktrees();
+                this.read_new_clones(window, cx);
                 this.sync_safe_forks(cx);
                 this.check_preflight_of_new_projects(cx);
                 this.read_bots();
@@ -1527,6 +1528,9 @@ impl Workbench {
                 shown_at = shown.then_some(rows.len()).or(shown_at);
                 rows.push(self.workspace_row(entry, group.head, shown, cx));
             }
+            if let Head::Project(number) = group.head {
+                rows.extend(self.host_rows_of_project(number, cx));
+            }
         }
         (rows, shown_at)
     }
@@ -1878,7 +1882,7 @@ impl Workbench {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     // Not also a click on the heading, which folds the project.
                     cx.stop_propagation();
-                    this.ask_worktree(repository.clone(), window, cx);
+                    this.start_workspace(repository.clone(), window, cx);
                 }))
         });
 

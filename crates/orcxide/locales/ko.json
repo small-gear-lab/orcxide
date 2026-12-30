@@ -6923,5 +6923,10 @@
   "Optional": "선택 사항",
   "Get to know Orcxide": "Orcxide에 대해 알아보세요",
   "Reopen any time from Help > Explore Orcxide.": "도움말 > Orcxide 둘러보기에서 언제든지 다시 열 수 있습니다.",
-  "Explore Orcxide": "Orcxide 둘러보기"
+  "Explore Orcxide": "Orcxide 둘러보기",
+  "Default host for new worktrees": "새 워크트리의 기본 호스트",
+  "Default host for new worktrees when the project is available there.": "프로젝트를 사용할 수 있는 경우 새 워크트리의 기본 호스트입니다.",
+  "Follow active workspace": "활성 워크스페이스 따르기",
+  "Run on": "실행 위치",
+  "{} (unavailable)": "{} (사용 불가)"
 }

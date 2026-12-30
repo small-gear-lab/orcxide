@@ -6922,5 +6922,10 @@
   "Optional": "任意",
   "Get to know Orcxide": "Orcxide を知る",
   "Reopen any time from Help > Explore Orcxide.": "ヘルプ > Orcxide を探索 からいつでも再度開けます。",
-  "Explore Orcxide": "Orcxide を探索"
+  "Explore Orcxide": "Orcxide を探索",
+  "Default host for new worktrees": "新しいワークツリーのデフォルトホスト",
+  "Default host for new worktrees when the project is available there.": "プロジェクトが利用可能な場合、新規ワークツリーを作成するデフォルトのホスト。",
+  "Follow active workspace": "アクティブなワークスペースに従う",
+  "Run on": "実行先",
+  "{} (unavailable)": "{} (利用不可)"
 }

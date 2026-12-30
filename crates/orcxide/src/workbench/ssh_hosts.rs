@@ -306,7 +306,7 @@ impl Workbench {
         true
     }
 
-    fn close_host_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn close_host_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.hosts.form = None;
         // A preset that was made or edited there goes with its dialog.
         self.sidebar.preset = None;
@@ -979,6 +979,7 @@ impl Workbench {
         let repository = clean(&remote.repository.display().to_string());
         let mut content = vec![
             dim_text(format!("{} · {repository}", remote.host), cx),
+            div().children(self.run_on_of_remote(remote, cx)),
             div().child(Input::new(name)),
             dim(tr("Start from"), cx),
             div().child(Input::new(start)),

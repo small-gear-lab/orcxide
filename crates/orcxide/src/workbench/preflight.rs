@@ -142,7 +142,7 @@ impl Workbench {
         self.check_preflight(cx);
     }
 
-    fn project_paths(&self) -> Vec<PathBuf> {
+    pub(super) fn project_paths(&self) -> Vec<PathBuf> {
         let projects = self.sidebar.projects.iter();
         projects.map(|p| p.repository.path.clone()).collect()
     }

@@ -157,6 +157,9 @@ pub struct WorkspacesConfig {
     pub places: Vec<PathBuf>,
     /// Delete the branch of a removed worktree even when it is not merged, without asking.
     pub delete_kept_branches: bool,
+    /// Where a new workspace of a project that is also on SSH hosts is made: `local`, or `ssh:` and the name of a
+    /// host; empty to follow the workspace that is shown.
+    pub default_host: String,
 }
 
 impl Default for WorkspacesConfig {
@@ -172,6 +175,7 @@ impl Default for WorkspacesConfig {
             shown_places: Vec::new(),
             places: Vec::new(),
             delete_kept_branches: false,
+            default_host: String::new(),
         }
     }
 }

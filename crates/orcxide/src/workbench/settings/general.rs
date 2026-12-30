@@ -18,9 +18,10 @@ use toml_edit::{Array, InlineTable, Value};
 
 use super::super::Workbench;
 use super::super::dialog::button;
-use super::managed;
+use super::super::host_projects::{LOCAL, SSH};
+use super::{DEFAULT_HOST, managed};
 use crate::config::{Config, OPEN_IN_MAX, OPEN_IN_PRESETS, OpenInApplication, UI_ZOOM};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 const AGENT: &str = "agents.default";
 const ZOOM: &str = "appearance.ui_zoom";
@@ -85,6 +86,54 @@ impl Workbench {
                     let value = value.clone();
                     let _ = workbench.update(cx, |this, cx| {
                         this.put_setting(AGENT, Some(value.into()), window, cx);
+                    });
+                }))
+            })
+        }))
+    }
+
+    /// "Default host for new worktrees": to follow the workspace that is shown, this computer, or a host.
+    pub(super) fn default_host_control(config: &Config, fixed: bool, cx: &Context<Self>) -> Div {
+        let chosen = config.workspaces.default_host.clone();
+        let mut hosts: Vec<String> = (config.ssh_hosts.iter().map(|host| host.label.clone()))
+            .chain(config.remotes.iter().map(|remote| remote.host.clone()))
+            .collect();
+        hosts.sort();
+        hosts.dedup();
+        let automatic = format!("{} · {}", tr("Automatic"), tr("Follow active workspace"));
+        let mut choices = vec![
+            (String::new(), automatic),
+            (LOCAL.to_owned(), tr("This computer").to_owned()),
+        ];
+        choices.extend(hosts.into_iter().map(|host| (format!("{SSH}{host}"), host)));
+        // A host that was removed is still what was chosen.
+        if !choices.iter().any(|(value, _)| *value == chosen) {
+            let gone = chosen.strip_prefix(SSH).unwrap_or(&chosen);
+            choices.push((chosen.clone(), trf("{} (unavailable)", &[gone])));
+        }
+        let name = choices
+            .iter()
+            .find(|(value, _)| *value == chosen)
+            .map_or_default(|(_, name)| name.clone());
+        let button = Button::new("default-host")
+            .debug_selector(|| "default-host".to_owned())
+            .outline()
+            .small()
+            .label(name)
+            .dropdown_caret(true);
+        if fixed {
+            return div().child(button);
+        }
+        let workbench = cx.weak_entity();
+        div().child(button.dropdown_menu(move |menu, _, _| {
+            choices.iter().fold(menu, |menu, (value, name)| {
+                let workbench = workbench.clone();
+                let (value, checked) = (value.clone(), *value == chosen);
+                let item = PopupMenuItem::new(name.clone()).checked(checked);
+                menu.item(item.on_click(move |_, window, cx| {
+                    let value = value.clone();
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.put_setting(DEFAULT_HOST, Some(value.into()), window, cx);
                     });
                 }))
             })
