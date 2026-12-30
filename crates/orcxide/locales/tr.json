@@ -6772,5 +6772,9 @@
   "Matching now": "Şu anda eşleşenler",
   "Checking which workspaces match…": "Hangi çalışma alanlarının eşleştiği denetleniyor…",
   "No workspaces match right now.": "Şu anda eşleşen çalışma alanı yok.",
-  "Pin & keep": "Sabitle ve koru"
+  "Pin & keep": "Sabitle ve koru",
+  "Use worker agents": "İşçi ajanları kullan",
+  "Track tasks and questions": "Görevleri ve soruları takip et",
+  "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Botlar kod işini diğer ajanlara devreder, böylece birkaç görev aynı anda çalışabilir. Kapalıyken işi kendileri yapar.",
+  "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Botlar bunları “Sizi bekliyor” ve “Devam ediyor” altında listeler. Kapalıyken yalnızca sohbette görünürler."
 }

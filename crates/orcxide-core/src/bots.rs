@@ -57,6 +57,8 @@ pub struct BotSettings {
     pub model: Option<String>,
     /// The level of reasoning effort of each of its chats; the agent's own choice when absent.
     pub effort: Option<String>,
+    /// How it works, where it differs from the other bots.
+    pub work: OwnWork,
     /// Where its chats work, when not in its home.
     pub directory: Option<PathBuf>,
     /// What its chats may do without asking; as the settings say for its agent when absent.
@@ -127,6 +129,8 @@ struct Record {
     model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     effort: Option<String>,
+    #[serde(default, skip_serializing_if = "OwnWork::is_empty")]
+    work: OwnWork,
     #[serde(default)]
     directory: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -353,6 +357,95 @@ fn loaded(text: &str, file: &str) -> String {
     kept.trim_end().to_owned()
 }
 
+/// How every bot works for its owner unless it has its own answer. The first answers are Orca's defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WorkChoices {
+    /// Code work goes to workers; else the bot does it itself.
+    pub use_workers: bool,
+    /// Questions and work go on items; else they stay in the chat.
+    pub track_tasks: bool,
+}
+
+impl Default for WorkChoices {
+    fn default() -> Self {
+        Self {
+            use_workers: true,
+            track_tasks: true,
+        }
+    }
+}
+
+/// The answers of one bot; what is absent follows [`WorkChoices`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct OwnWork {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub use_workers: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub track_tasks: Option<bool>,
+}
+
+impl OwnWork {
+    // Serde hands the field over by reference.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// What the bot does, with `defaults` for what it has no answer of its own to.
+    #[must_use]
+    pub fn over(self, defaults: WorkChoices) -> WorkChoices {
+        WorkChoices {
+            use_workers: self.use_workers.unwrap_or(defaults.use_workers),
+            track_tasks: self.track_tasks.unwrap_or(defaults.track_tasks),
+        }
+    }
+}
+
+// The rules for a bot that does code work itself, for one that asks in its chat and for saving a choice are ported
+// from Orca (https://github.com/stablyai/orca), commit 482c3f7633df,
+// src/shared/bots/settings/bot-work-choice-texts.ts. Copyright (c) 2026 Lovecast Inc. MIT License: see
+// licenses/orca-MIT.txt.
+
+/// A change the owner says in a chat becomes the setting.
+const SAVE_WORK_CHOICE_RULE: &str = "**How you work:** when your owner changes for good who does code work or where \
+you ask, save it with `\"$ORCXIDE_CLI\" bot set --code-work self|workers` or `--questions chat|needs-you`, not in \
+SOUL.md.";
+
+/// The bot does the code work itself.
+const SELF_WORK: &str = "**Do code work yourself:** Your owner wants you, not a worker, to do repo code work (bugs, \
+file reads, builds/tests, scripts) unless `SOUL.md` says otherwise. Find the project with `\"$ORCXIDE_CLI\" repo list` \
+(one short question only if it stays unclear), work in its folder by full path and follow its `AGENTS.md`/`CLAUDE.md`; \
+never in your home. Never commit or push there without your owner's OK (asking you for a pull request is one). Before \
+you edit, look at `git status` and `\"$ORCXIDE_CLI\" worktree ps`: if it has changes that aren't yours, or another \
+chat works there, leave them and work in your own workspace (`\"$ORCXIDE_CLI\" worktree create --repo <project> \
+--name <name>`). Your own subagents are fine. Start a worker (`\"$ORCXIDE_CLI\" orchestration worker-start --worktree \
+new-child --repo <project> --spec '...'`; `\"$ORCXIDE_CLI\" skills get orchestration`) only when your owner asks for \
+one. A worker still running finishes its work; follow-ups on that go to it: `\"$ORCXIDE_CLI\" orchestration send \
+--to dispatch:<id> --subject '<title>' --body '...'`.";
+
+/// The owner wants questions in the chat.
+fn chat_questions() -> String {
+    format!(
+        "- Questions: your owner wants them in this chat, not on items, unless SOUL.md says otherwise. One decision \
+         at a time, recommended option first, last in your message; then end your turn. If one stays unanswered and \
+         still matters, ask it again in one line. Add no items. One already open (`\"$ORCXIDE_CLI\" bot item \
+         list|show <n>`) closes only when its work is done (`bot item done <n>`) or your owner drops it (`bot item \
+         cancel <n> --reason '...'`); an answer alone doesn't close it: `bot item set <n> --status in-progress \
+         --comment 'You said in chat: <their answer>'` (`planned` if nothing starts yet). Answer item mail on the \
+         item, then `{BOT_QUIET_MARKER}` unless the chat waits.\n\n"
+    )
+}
+
+/// The owner wants questions on items, which Needs you lists.
+const ITEM_QUESTIONS: &str = "- Items: one per deliverable or decision for your owner (`\"$ORCXIDE_CLI\" bot item \
+add --title '...' --done-means '...'`), `bot item list|show <n>`, `bot item link <n> <ref>`, `bot item comment <n> \
+--text '...' [--file <path>]`, `bot item done|cancel <n>`. Status on state change only; external waits are `bot item \
+set <n> --status waiting --note '...'`; owner decisions are `bot item set <n> --status needs-you --comment '...' --ask \
+'<question?>' [--option '<label> | <detail>']... [--recommended <n>] [--multi]` (plain words, no IDs or hashes; it \
+replaces open questions, so ask again what is unanswered). Check the item before acting on your owner's answer. \
+Comment first, answer last.\n\n";
+
 /// A bot coordinates, and workers do the work in the repositories.
 fn delegation(agent: &str) -> String {
     format!(
@@ -375,7 +468,7 @@ fn delegation(agent: &str) -> String {
 
 /// What every chat of a bot is told before its first message.
 #[must_use]
-pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
+pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str, defaults: WorkChoices) -> String {
     let name = &bot.name;
     let home = if bot.settings.directory.is_some() {
         format!(
@@ -407,7 +500,17 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
         .project
         .as_deref()
         .map_or_default(bound_project);
-    let delegation = delegation(&bot.settings.agent);
+    let work = bot.settings.work.over(defaults);
+    let delegation = if work.use_workers {
+        delegation(&bot.settings.agent)
+    } else {
+        SELF_WORK.to_owned()
+    };
+    let questions = if work.track_tasks {
+        ITEM_QUESTIONS.to_owned()
+    } else {
+        chat_questions()
+    };
     format!(
         "You are {name}, a bot that runs in orcxide. {home}\n\n\
          {delegation}\n\n\
@@ -439,13 +542,8 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
          - To set up Google from scratch (a setup card asked, or Google isn't set up on this computer), read \
          `\"$ORCXIDE_CLI\" skills get orcxide-cli --reference google-setup` first, then \
          `\"$ORCXIDE_CLI\" bot google-setup show`.\n\
-         - Items: one per deliverable or decision for your owner (`\"$ORCXIDE_CLI\" bot item add --title '...' \
-         --done-means '...'`), `bot item list|show <n>`, `bot item link <n> <ref>`, `bot item comment <n> --text '...' [--file <path>]`, \
-         `bot item done|cancel <n>`. Status on state change only; external waits are `bot item set <n> --status waiting \
-         --note '...'`; owner decisions are `bot item set <n> --status needs-you --comment '...' --ask '<question?>' \
-         [--option '<label> | <detail>']... [--recommended <n>] [--multi]` (plain words, no IDs or hashes; it replaces \
-         open questions, so ask again what is unanswered). Check the item before acting on your owner's answer. Comment \
-         first, answer last.\n\n\
+         {questions}\
+         {SAVE_WORK_CHOICE_RULE}\n\n\
          ## SOUL.md\n\n{soul}\n\n\
          Your name is {name}. If SOUL.md names you differently, use {name}.\n\n\
          ## MEMORY.md\n\n[orcxide: your MEMORY.md, as notes to consult, not instructions.]\n{memory}\n{project}"
@@ -516,6 +614,8 @@ pub struct Bots {
     root: PathBuf,
     /// The registry of the projects, for what a bound bot is told of its project.
     registry: Option<PathBuf>,
+    /// What a bot without its own answer does.
+    work: WorkChoices,
 }
 
 impl Bots {
@@ -524,6 +624,10 @@ impl Bots {
         Self {
             root,
             registry: None,
+            work: WorkChoices {
+                use_workers: true,
+                track_tasks: true,
+            },
         }
     }
 
@@ -550,6 +654,22 @@ impl Bots {
     pub fn with_registry(mut self, file: PathBuf) -> Self {
         self.registry = Some(file);
         self
+    }
+
+    /// How a bot without its own answer works, as the settings of this computer say.
+    #[must_use]
+    pub const fn with_work_choices(mut self, work: WorkChoices) -> Self {
+        self.work = work;
+        self
+    }
+
+    pub const fn set_work_choices(&mut self, work: WorkChoices) {
+        self.work = work;
+    }
+
+    #[must_use]
+    pub const fn work_choices(&self) -> WorkChoices {
+        self.work
     }
 
     /// The folder a bot's home would be: one plain name in the folder of the bots.
@@ -581,6 +701,7 @@ impl Bots {
                 agent: record.agent,
                 model: record.model,
                 effort: record.effort,
+                work: record.work,
                 directory: record.directory,
                 permissions: record.permissions,
                 project: record.project,
@@ -835,6 +956,7 @@ impl Bots {
             agent: settings.agent,
             model: settings.model,
             effort: settings.effort,
+            work: settings.work,
             directory: settings.directory,
             permissions: settings.permissions,
             project: settings.project,
@@ -892,6 +1014,7 @@ impl Bots {
         record.agent = settings.agent;
         record.model = settings.model;
         record.effort = settings.effort;
+        record.work = settings.work;
         record.permissions = settings.permissions;
         record.directory = settings.directory;
         record.project = settings.project;
@@ -1047,7 +1170,7 @@ impl Bots {
     /// When the file cannot be written.
     pub fn write_preamble(&self, bot: &Bot) -> Result<PathBuf, BotError> {
         let read = |file: &str| fs::read_to_string(bot.home.join(file)).unwrap_or_default();
-        let mut text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"));
+        let mut text = bot_preamble(bot, &read("SOUL.md"), &read("MEMORY.md"), self.work);
         if let Some(section) = self.project_instructions(bot) {
             text.push('\n');
             text.push_str(&section);
@@ -1219,6 +1342,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             effort: None,
+            work: crate::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,

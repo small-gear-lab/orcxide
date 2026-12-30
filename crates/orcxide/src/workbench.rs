@@ -6,7 +6,7 @@ use crate::i18n::{tr, trf};
 pub use dashboard::bind_keys as bind_dashboard_keys;
 pub use rates::Source as UsageSource;
 pub use rates::keys::file_of_user as usage_keys_file;
-pub use settings::{SettingsFiles, follow_desktop, set_theme};
+pub use settings::{SettingsFiles, follow_desktop, set_theme, write as write_setting};
 pub use shortcuts::{Keys, bind_fixed_keys, bind_keys_with, check_keys};
 pub use sidebar::expanded;
 use std::collections::BTreeMap;

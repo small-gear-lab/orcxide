@@ -6855,5 +6855,9 @@
   "Matching now": "Coinciden ahora",
   "Checking which workspaces match…": "Comprobando qué espacios de trabajo coinciden…",
   "No workspaces match right now.": "Ningún espacio de trabajo coincide ahora.",
-  "Pin & keep": "Fijar y conservar"
+  "Pin & keep": "Fijar y conservar",
+  "Use worker agents": "Usar agentes trabajadores",
+  "Track tasks and questions": "Seguir tareas y preguntas",
+  "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Los bots delegan el trabajo de código a otros agentes, para que se puedan ejecutar varias tareas a la vez. Cuando está desactivado, lo hacen ellos mismos.",
+  "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Los bots las muestran en «Te necesita» y «En curso». Cuando está desactivado, solo aparecen en el chat."
 }

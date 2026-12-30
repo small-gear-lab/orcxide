@@ -6744,5 +6744,9 @@
   "Matching now": "現在の一致",
   "Checking which workspaces match…": "一致するワークスペースを確認中…",
   "No workspaces match right now.": "現在一致するワークスペースはありません。",
-  "Pin & keep": "ピン留めして保持"
+  "Pin & keep": "ピン留めして保持",
+  "Use worker agents": "ワーカー Agent を使う",
+  "Track tasks and questions": "タスクと質問を追跡する",
+  "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "ボットが他の Agent にコーディングを任せ、複数のタスクを並行して進めます。オフの場合はボット自身が作業します。",
+  "Bots list them under Needs you and In progress. When off, they are only in the chat.": "ボットがタスクや質問を「対応が必要」と「進行中」に一覧表示します。オフにすると、チャットにのみ表示されます。"
 }

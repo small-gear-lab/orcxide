@@ -292,6 +292,13 @@ impl Workbench {
         self.bots.enabled = enabled;
     }
 
+    /// What the bots without their own answer do, for the chats that start from now on.
+    pub const fn set_bot_work_choices(&mut self, work: orcxide_core::WorkChoices) {
+        if let Some(store) = &mut self.bots.store {
+            store.set_work_choices(work);
+        }
+    }
+
     pub const fn set_bot_follow_ups(&mut self, queued: bool) {
         self.bots.follow_ups = if queued {
             FollowUps::Queue
@@ -501,6 +508,7 @@ impl Workbench {
                 agent: launch.key.unwrap_or_default(),
                 model: self.sidebar.model.map(str::to_owned),
                 effort: None,
+                work: orcxide_core::OwnWork::default(),
                 directory: None,
                 permissions: self.bots.permissions,
                 project: None,

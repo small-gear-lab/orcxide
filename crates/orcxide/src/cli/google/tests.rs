@@ -25,6 +25,7 @@ pub fn world(
         agent: "claude".to_owned(),
         model: None,
         effort: None,
+        work: orcxide_core::OwnWork::default(),
         directory: None,
         permissions: None,
         project: None,

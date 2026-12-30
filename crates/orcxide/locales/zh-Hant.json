@@ -6745,5 +6745,9 @@
   "Matching now": "目前符合",
   "Checking which workspaces match…": "正在確認哪些工作區符合…",
   "No workspaces match right now.": "目前沒有符合的工作區。",
-  "Pin & keep": "固定並保留"
+  "Pin & keep": "固定並保留",
+  "Use worker agents": "使用工作者代理程式",
+  "Track tasks and questions": "追蹤任務與問題",
+  "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "bots 會將程式碼工作交給其他代理程式，因此可同時執行多項任務。關閉時，bots 會自行處理。",
+  "Bots list them under Needs you and In progress. When off, they are only in the chat.": "bots 會將任務與問題列在「需要你」和「進行中」下。關閉時，只會出現在聊天中。"
 }

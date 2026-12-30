@@ -66,6 +66,7 @@ pub fn import(
         agent,
         model: None,
         effort: None,
+        work: orcxide_core::OwnWork::default(),
         directory: None,
         permissions: None,
         project: None,

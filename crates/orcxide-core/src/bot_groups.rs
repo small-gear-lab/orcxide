@@ -931,6 +931,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             effort: None,
+            work: crate::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,

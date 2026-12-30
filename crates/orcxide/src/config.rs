@@ -572,10 +572,24 @@ impl OrchestrationConfig {
 /// The bots beside the projects.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct BotsConfig {
     pub enabled: bool,
     /// What is written to the chat of a bot while it works waits until it is done; else it reads it at its next step.
     pub queue_follow_ups: bool,
+    /// Bots hand code work to other agents; off, they do it themselves. A bot may have its own answer.
+    pub use_workers: bool,
+    /// Bots list questions and work under Needs you and In progress; off, they are only in the chat.
+    pub track_tasks: bool,
+}
+
+impl BotsConfig {
+    pub const fn work_choices(&self) -> orcxide_core::WorkChoices {
+        orcxide_core::WorkChoices {
+            use_workers: self.use_workers,
+            track_tasks: self.track_tasks,
+        }
+    }
 }
 
 impl Default for BotsConfig {
@@ -583,6 +597,8 @@ impl Default for BotsConfig {
         Self {
             enabled: true,
             queue_follow_ups: false,
+            use_workers: true,
+            track_tasks: true,
         }
     }
 }

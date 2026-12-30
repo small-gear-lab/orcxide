@@ -27,13 +27,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "bot set",
         summary: "Set an existing bot’s default agent, model or reasoning effort",
-        usage: "bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--force] [--json]",
-        flags: "bot agent model effort force",
-        switches: "force",
+        usage: "bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--code-work self|workers|default] [--questions chat|needs-you|default] [--all-bots] [--force] [--json]",
+        flags: "bot agent model effort code-work questions all-bots force",
+        switches: "all-bots force",
         notes: &[
             "Pass --agent, --model, --effort, or a combination. A choice you leave out keeps its current value unless --agent switches to another agent (which clears the old agent’s model and effort) or --model switches to a model that does not support the saved effort (which clears that effort).",
             "Pass --model default to reset the saved model and effort (applying any --effort passed in the same call), or --effort default to clear only the saved effort.",
             "A saved model or effort is replaced or cleared only with --force.",
+            "--code-work and --questions set how the bot works, apart from the flags above; default follows the setting for all bots. --all-bots sets that setting.",
         ],
         run: |call| set(&World::of_user()?, call),
         ..SPEC
@@ -113,6 +114,8 @@ struct World {
     own_chat: Option<String>,
     /// Where an open window is asked.
     window: Option<PathBuf>,
+    /// The settings of the user, for what holds for every bot.
+    settings_file: Option<PathBuf>,
 }
 
 impl World {
@@ -141,6 +144,7 @@ impl World {
             caller: caller.bot,
             own_chat,
             window: crate::requests::socket(),
+            settings_file: Config::user_file(),
             bots,
         })
     }
@@ -191,6 +195,9 @@ const CHATS: usize = 500;
 const CLOSED_AT_ONCE: usize = 100;
 
 fn set(world: &World, call: &Call) -> Result<Reply, Failure> {
+    if call.has("code-work") || call.has("questions") {
+        return set_work(world, call);
+    }
     let (agent, model) = (call.optional("agent"), call.optional("model"));
     let effort = call.optional("effort");
     if agent.is_none() && model.is_none() && effort.is_none() {
@@ -517,6 +524,113 @@ fn forget(world: &World, call: &Call) -> Result<Reply, Failure> {
     })
 }
 
+/// What `--code-work` or `--questions` asks for.
+#[derive(Clone, Copy)]
+enum Answer {
+    Default,
+    Own(bool),
+}
+
+impl Answer {
+    const fn value(self) -> Option<bool> {
+        match self {
+            Self::Default => None,
+            Self::Own(value) => Some(value),
+        }
+    }
+}
+
+/// `--code-work` or `--questions`, when it is given.
+fn work_flag(call: &Call, name: &str, on: &str, off: &str) -> Result<Option<Answer>, Failure> {
+    let Some(said) = call.optional(name) else {
+        return Ok(None);
+    };
+    match said.to_ascii_lowercase().as_str() {
+        said if said == on => Ok(Some(Answer::Own(true))),
+        said if said == off => Ok(Some(Answer::Own(false))),
+        "default" => Ok(Some(Answer::Default)),
+        _ => Err(Failure::argument(
+            "Pass --code-work self, workers or default; --questions chat, needs-you or default.",
+        )),
+    }
+}
+
+/// How one bot works, or with `--all-bots` how every bot without its own answer does.
+fn set_work(world: &World, call: &Call) -> Result<Reply, Failure> {
+    if ["agent", "model", "effort"]
+        .iter()
+        .any(|flag| call.has(flag))
+    {
+        return Err(Failure::argument(
+            "Set --code-work and --questions apart from --agent, --model and --effort.",
+        ));
+    }
+    let workers = work_flag(call, "code-work", "workers", "self")?;
+    let tasks = work_flag(call, "questions", "needs-you", "chat")?;
+    let state = |value: Option<bool>| match value {
+        None => "as the default",
+        Some(true) => "on",
+        Some(false) => "off",
+    };
+    let saved: Vec<String> = [
+        ("Use worker agents", workers),
+        ("Track tasks and questions", tasks),
+    ]
+    .into_iter()
+    .filter_map(|(name, value)| Some(format!("\"{name}\" is {}", state(value?.value()))))
+    .collect();
+    let said = |who: &str| {
+        format!(
+            "Saved for {who}: {}. Chats that start from now on follow; running workers finish and open items stay. If someone asked you for this in chat, tell them in one line what changed.",
+            saved.join(", ")
+        )
+    };
+    if call.has("all-bots") {
+        let reset = |answer| matches!(answer, Some(Answer::Default));
+        if call.has("bot") || reset(workers) || reset(tasks) {
+            return Err(Failure::argument(
+                "--all-bots takes no --bot, and self|workers or chat|needs-you, not default.",
+            ));
+        }
+        let file = world
+            .settings_file
+            .as_deref()
+            .ok_or_else(|| Failure::runtime("HOME is not set"))?;
+        for (key, value) in [("bots.use_workers", workers), ("bots.track_tasks", tasks)] {
+            if let Some(value) = value.and_then(Answer::value) {
+                crate::workbench::write_setting(file, key, Some(value.into()))
+                    .map_err(Failure::runtime)?;
+            }
+        }
+        return Ok(Reply {
+            result: json!({"saved": true}),
+            text: said("every bot without its own answer"),
+        });
+    }
+    let bot = world.bot(call)?;
+    let mut work = bot.settings.work;
+    if let Some(workers) = workers {
+        work.use_workers = workers.value();
+    }
+    if let Some(tasks) = tasks {
+        work.track_tasks = tasks.value();
+    }
+    let settings = BotSettings {
+        work,
+        ..bot.settings.clone()
+    };
+    let unsaved = |error: BotError| Failure::runtime(error.to_string());
+    let updated = world
+        .bots
+        .change(&bot.folder, "", settings)
+        .map_err(unsaved)?;
+    world.bots.refresh_preamble(&updated).map_err(unsaved)?;
+    Ok(Reply {
+        result: json!({"saved": true}),
+        text: said(&updated.name),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -532,6 +646,7 @@ mod tests {
             caller: None,
             own_chat: Some("two".to_owned()),
             window: Some(root.join("window.sock")),
+            settings_file: Some(root.join("config.toml")),
         }
     }
 
@@ -540,6 +655,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: Some("opus".to_owned()),
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,
@@ -557,6 +673,54 @@ mod tests {
         let line = json!({"type": "user", "cwd": home, "sessionId": id,
             "message": {"role": "user", "content": words}});
         fs::write(directory.join(format!("{id}.jsonl")), format!("{line}\n")).expect("session");
+    }
+
+    #[test]
+    fn how_a_bot_works_is_set_for_all_or_for_one() {
+        let root = std::env::temp_dir().join(format!("orcxide-botwork-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let world = world(&root);
+        world.bots.create("triage", settings()).expect("bot");
+        let call = |command, words: &[&str]| test_call(command, &root, words);
+        let ran = |done: Result<Reply, Failure>| done.map(|reply| reply.text);
+        let words = ["--code-work", "self", "--all-bots"];
+        ran(set(&world, &call("bot set", &words))).expect("every bot");
+        let written = fs::read_to_string(root.join("config.toml")).expect("written");
+        assert!(written.contains("use_workers = false"), "{written}");
+        let words = ["--bot", "triage", "--questions", "chat"];
+        let said = ran(set(&world, &call("bot set", &words))).expect("chat");
+        assert!(
+            said.contains("\"Track tasks and questions\" is off"),
+            "{said}"
+        );
+        let kept = world.bots.find("triage").expect("bot");
+        assert_eq!(kept.settings.work.track_tasks, Some(false));
+        let preamble = fs::read_to_string(world.bots.write_preamble(&kept).expect("told"));
+        let preamble = preamble.expect("read");
+        assert!(preamble.contains("Delegate code work"), "{preamble}");
+        assert!(preamble.contains("Add no items"), "{preamble}");
+        assert!(
+            !preamble.contains("--status needs-you --comment"),
+            "{preamble}"
+        );
+        let words = [
+            "--bot",
+            "triage",
+            "--questions",
+            "default",
+            "--code-work",
+            "self",
+        ];
+        ran(set(&world, &call("bot set", &words))).expect("set");
+        let kept = world.bots.find("triage").expect("bot");
+        let preamble = fs::read_to_string(world.bots.write_preamble(&kept).expect("told"));
+        let preamble = preamble.expect("read");
+        assert!(preamble.contains("Do code work yourself"), "{preamble}");
+        assert!(
+            preamble.contains("--status needs-you --comment"),
+            "{preamble}"
+        );
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

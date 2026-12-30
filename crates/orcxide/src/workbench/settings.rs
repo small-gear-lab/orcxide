@@ -855,6 +855,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.bots.queue_follow_ups),
     },
     Setting {
+        key: "bots.use_workers",
+        section: Section::Bots,
+        title: "Use worker agents",
+        said: "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.",
+        control: Control::Switch(|c| c.bots.use_workers),
+    },
+    Setting {
+        key: "bots.track_tasks",
+        section: Section::Bots,
+        title: "Track tasks and questions",
+        said: "Bots list them under Needs you and In progress. When off, they are only in the chat.",
+        control: Control::Switch(|c| c.bots.track_tasks),
+    },
+    Setting {
         key: "agents.default_surface",
         section: Section::Agents,
         title: "Open agents as",
@@ -2731,7 +2745,7 @@ pub(super) fn save_document(file: &Path, document: &DocumentMut) -> Result<(), S
 
 /// Set `key` in the file, or take it out, and leave the rest, comments too, as it was. A file that would not be
 /// read afterwards is not written.
-fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
+pub fn write(file: &Path, key: &str, new: Option<toml_edit::Value>) -> Result<(), String> {
     let mut document = read_document(file)?;
     place(&mut document, &key.split('.').collect::<Vec<_>>(), new)?;
     save_document(file, &document)
@@ -3240,6 +3254,7 @@ impl Workbench {
         self.check_spelling(cx);
         self.set_bots_enabled(config.bots.enabled);
         self.set_bot_follow_ups(config.bots.queue_follow_ups);
+        self.set_bot_work_choices(config.bots.work_choices());
         self.set_external_editor(config.external_editor.clone());
         self.set_open_in(config.open_in_applications.0.clone());
         self.set_workspaces(config.workspaces.clone());

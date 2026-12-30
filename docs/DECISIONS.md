@@ -5982,3 +5982,14 @@ settings, `bot create --offer --effort`). A new chat of its own agent is started
 name one or the model does not offer it. Changing the agent clears it, and so does a model without that level. From
 the command line, what would be replaced or cleared is named and needs `--force`. A bot that has one is not read by an
 older build, which refuses keys it does not know; a bot without one is written as before.
+
+## How bots work: workers and tasks
+
+As Orca's "Use worker agents" and "Track tasks and questions", both on by default: a setting for all bots
+(`[bots] use_workers`, `track_tasks`), an answer of one bot's own with "Reset to default", and `bot set --code-work
+self|workers|default --questions chat|needs-you|default` (`--all-bots` writes the setting). They change what a chat is
+told when it starts, and `bot item set --status needs-you` adds Orca's tip for a bot that should ask in its chat.
+
+Not built: Orca changes these from a chat only on a turn of the owner's own messages (orcxide cannot tell, so any chat
+may), tells open chats from their next message, shows an introduction card and a one-time tip with a link to the
+setting, and adds a line to the guides that `skills get` prints.

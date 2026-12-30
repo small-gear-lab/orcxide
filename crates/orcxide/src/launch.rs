@@ -236,7 +236,9 @@ pub fn bots_of_user() -> Option<Bots> {
     variable("XDG_DATA_HOME")
         .or_else(|| variable("HOME").map(|home| home.join(".local/share")))
         .map(|data| {
-            let bots = Bots::new(data.join("orcxide/bots"));
+            let work = crate::config::Config::load().map(|c| c.bots.work_choices());
+            let bots =
+                Bots::new(data.join("orcxide/bots")).with_work_choices(work.unwrap_or_default());
             match orcxide_core::Places::of_user() {
                 Some(places) => bots.with_registry(places.registry),
                 None => bots,
@@ -673,6 +675,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: None,
             project: Some("/srv/app".into()),

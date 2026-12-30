@@ -307,6 +307,7 @@ impl Workbench {
             agent,
             model: self.sidebar.model.map(str::to_owned),
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: self.bots.permissions,
             project: None,

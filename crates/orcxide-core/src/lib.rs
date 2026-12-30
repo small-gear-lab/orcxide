@@ -172,9 +172,9 @@ pub use bot_tidy::{
 };
 pub use bots::BOT_PURPOSE_MAX_LENGTH;
 pub use bots::{
-    BOT_NAME_MAX_LENGTH, BOT_PREAMBLE, Bot, BotError, BotNotifications, BotSettings, Bots,
-    UNNAMED_BOT_NAME, bot_first_prompt, bot_folder_name, bot_instructions, bot_kickoff,
-    bot_preamble, is_bot_opening, soul_description, starter_soul,
+    BOT_NAME_MAX_LENGTH, BOT_PREAMBLE, Bot, BotError, BotNotifications, BotSettings, Bots, OwnWork,
+    UNNAMED_BOT_NAME, WorkChoices, bot_first_prompt, bot_folder_name, bot_instructions,
+    bot_kickoff, bot_preamble, is_bot_opening, soul_description, starter_soul,
 };
 pub use branch_prefix::{BranchPrefix, branch_prefix_is_invalid, normalize_branch_prefix};
 pub use chat_visuals::{

@@ -145,6 +145,7 @@ mod tests {
                 let settings = orcxide_core::BotSettings {
                     agent: "claude".to_owned(),
                     model: None,
+                    work: orcxide_core::OwnWork::default(),
                     effort: None,
                     directory: None,
                     permissions: None,

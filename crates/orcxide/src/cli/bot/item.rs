@@ -388,10 +388,26 @@ pub(super) fn run(
                 }
             }
             change.reason = change.reason.or(forced_why);
-            items.set(&bot, id, change, caller.chat, at)
+            let asks = change.status == Some(ItemStatus::NeedsYou);
+            items.set(&bot, id, change, caller.chat, at)?;
+            if asks {
+                tip_to_ask_in_the_chat(bots, &bot, out)?;
+            }
+            Ok(())
         }
         [] => Err(usage()),
     }
+}
+
+/// What a bot whose owner wants questions in the chat is told after it asked on an item, in Orca's words.
+const CHAT_TIP: &str = "Posted. Tip: your owner wants questions in the chat, not on items. Ask it there, and set this item back to In progress or close it.";
+
+fn tip_to_ask_in_the_chat(bots: &Bots, folder: &str, out: &mut impl Write) -> Result<(), String> {
+    let in_chat = |b: Bot| !b.settings.work.over(bots.work_choices()).track_tasks;
+    if bots.get(folder).is_ok_and(in_chat) {
+        writeln!(out, "{CHAT_TIP}").map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 /// Refuse to close an item over workers that run for it, as Orca does
@@ -486,6 +502,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,
@@ -594,6 +611,7 @@ mod tests {
             agent: "claude".to_owned(),
             model: None,
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,

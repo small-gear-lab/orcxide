@@ -23,8 +23,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    AGENTS, Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions,
-    STALE_CHOICES, Worn, effort_name, efforts, mascot_outfits, models,
+    AGENTS, Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, OwnWork, Permissions,
+    STALE_CHOICES, WorkChoices, Worn, effort_name, efforts, mascot_outfits, models,
 };
 
 use super::Workbench;
@@ -154,6 +154,17 @@ fn row(
 }
 
 /// A choice of one of a list, with a check at the chosen one.
+/// A row of how the bot works: its selector, that of its reset, its title, the bot's own answer, what holds, and how
+/// to answer.
+type WorkRow = (
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<bool>,
+    bool,
+    fn(&mut OwnWork, Option<bool>),
+);
+
 fn choice(
     id: (&'static str, usize),
     title: impl IntoElement,
@@ -570,6 +581,7 @@ impl Workbench {
                     this.show_page(PageView::Permissions, window, cx);
                 })),
             )
+            .children(Self::work_rows(bot, self.work_defaults(), cx))
             .child(
                 row("bot-active", tr("Active"), None, cx)
                     .child(switch(!bot.settings.paused, cx))
@@ -1018,6 +1030,57 @@ impl Workbench {
             .px_2()
             .child(tr("Project"))
             .child(choose)
+    }
+
+    fn work_defaults(&self) -> WorkChoices {
+        self.bots.shown().map_or_default(Bots::work_choices)
+    }
+
+    /// The bot's own answers to how bots work, each with a way back to the answer for all of them.
+    fn work_rows(bot: &Bot, defaults: WorkChoices, cx: &Context<Self>) -> Vec<Stateful<Div>> {
+        let work = bot.settings.work.over(defaults);
+        let rows: [WorkRow; 2] = [
+            (
+                "bot-use-workers",
+                "bot-use-workers-reset",
+                "Use worker agents",
+                bot.settings.work.use_workers,
+                work.use_workers,
+                |own, value| own.use_workers = value,
+            ),
+            (
+                "bot-track-tasks",
+                "bot-track-tasks-reset",
+                "Track tasks and questions",
+                bot.settings.work.track_tasks,
+                work.track_tasks,
+                |own, value| own.track_tasks = value,
+            ),
+        ];
+        rows.into_iter()
+            .map(|(id, reset_id, title, own, on, set)| {
+                let reset = own.map(|_| {
+                    div()
+                        .id(reset_id)
+                        .debug_selector(move || reset_id.to_owned())
+                        .text_xs()
+                        .underline()
+                        .child(tr("Reset to default"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.set_of_bot(|settings| set(&mut settings.work, None), cx);
+                        }))
+                });
+                let default = own.is_none().then(|| tr("Default").to_owned());
+                row(id, tr(title), default, cx)
+                    .debug_selector(move || id.to_owned())
+                    .children(reset)
+                    .child(switch(on, cx))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_of_bot(|settings| set(&mut settings.work, Some(!on)), cx);
+                    }))
+            })
+            .collect()
     }
 
     fn agent_page(&self, bot: &Bot, cx: &Context<Self>) -> Div {

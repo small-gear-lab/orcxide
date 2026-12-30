@@ -1550,6 +1550,7 @@ fn a_bot_is_named_from_the_field_of_a_chat(cx: &mut TestAppContext) {
         agent: "claude".to_owned(),
         model: None,
         effort: None,
+        work: orcxide_core::OwnWork::default(),
         directory: None,
         permissions: None,
         project: None,

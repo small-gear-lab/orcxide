@@ -347,6 +347,7 @@ impl Workbench {
             agent: launch.key.unwrap_or_default(),
             model: self.sidebar.model.map(str::to_owned),
             effort: None,
+            work: orcxide_core::OwnWork::default(),
             directory: None,
             permissions: None,
             project: None,

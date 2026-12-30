@@ -7035,5 +7035,9 @@
   "Matching now": "Подходят сейчас",
   "Checking which workspaces match…": "Проверка подходящих рабочих пространств…",
   "No workspaces match right now.": "Сейчас подходящих рабочих пространств нет.",
-  "Pin & keep": "Закрепить и сохранить"
+  "Pin & keep": "Закрепить и сохранить",
+  "Use worker agents": "Использовать агентов-исполнителей",
+  "Track tasks and questions": "Отслеживать задачи и вопросы",
+  "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Боты передают работу с кодом другим агентам, чтобы несколько задач могли выполняться одновременно. Если выключено, они делают это сами.",
+  "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Боты показывают их в разделах «Ждёт вас» и «В работе». Если выключено, они отображаются только в чате."
 }
