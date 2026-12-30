@@ -6622,5 +6622,16 @@
   "Equalize terminal splits": "ターミナルの分割を均等化",
   "Share space evenly in a row or column when you split or close a pane.": "ペインを分割または閉じるときに、行または列のスペースを均等に共有します。",
   "Shell arguments": "シェル引数",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] のようなリスト。[] は引数なし。空欄なら -l を付けてログインシェルとして起動します。"
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] のようなリスト。[] は引数なし。空欄なら -l を付けてログインシェルとして起動します。",
+  "Format on save": "保存時にフォーマット",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "手動保存と自動保存時にプロジェクトのフォーマッターを実行します。「設定 → プロジェクト」で設定してください。デフォルトではオフです。",
+  "Rich Markdown spellcheck": "リッチ Markdown のスペルチェック",
+  "Show spelling errors and suggestions in the rich editor.": "リッチエディターでスペルミスと修正候補を表示します。",
+  "Formatter command": "フォーマッターコマンド",
+  "Use this project’s formatter for Format on Save.": "このプロジェクトのフォーマッターを保存時のフォーマットに使用します。",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "ファイルのホスト上のワークスペースルートで、シェルを介さず実行します。標準入力を読み、整形したテキストのみを標準出力に出力してください。パスには ${file} または ${relativeFile} を使います。--write は使用しないでください。空欄にすると無効になります。",
+  "Include globs (one per line)": "対象の glob（1 行に 1 つ）",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "一致するパスのみ整形します。glob の基準はワークスペースルートです。隠しパスは明示してください（例: .github/**/*.yml）。エディターで「保存時にフォーマット」を有効にしてください。",
+  "Use a stdin/stdout formatter command, without --write or -w.": "--write や -w を付けず、標準入出力を使うフォーマッターコマンドを指定してください。",
+  "Configure a formatter command in project settings.": "プロジェクト設定でフォーマッターコマンドを設定してください。"
 }

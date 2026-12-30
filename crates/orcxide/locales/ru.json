@@ -6913,5 +6913,16 @@
   "Equalize terminal splits": "Выровнять разделения терминалов",
   "Share space evenly in a row or column when you split or close a pane.": "Равномерно распределять пространство в строке или столбце при разделении или закрытии панели.",
   "Shell arguments": "Аргументы оболочки",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Список, например [\"-i\"]; [] не передаёт ничего. Если пусто, оболочка запускается как оболочка входа с -l."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Список, например [\"-i\"]; [] не передаёт ничего. Если пусто, оболочка запускается как оболочка входа с -l.",
+  "Format on save": "Форматировать при сохранении",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Запускать форматтер проекта при ручном и автоматическом сохранении. Настройте его в разделе «Настройки → Проекты». По умолчанию выключено.",
+  "Rich Markdown spellcheck": "Проверка орфографии в форматированном Markdown",
+  "Show spelling errors and suggestions in the rich editor.": "Показывать ошибки правописания и подсказки в редакторе форматированного текста.",
+  "Formatter command": "Команда форматирования",
+  "Use this project’s formatter for Format on Save.": "Использовать форматировщик этого проекта при сохранении.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "Запускается в корне рабочего пространства на сервере файла без оболочки. Читайте stdin и выводите в stdout только отформатированный текст. Для путей используйте ${file} или ${relativeFile}. Не используйте --write. Оставьте пустым для отключения.",
+  "Include globs (one per line)": "Включаемые glob-шаблоны (по одному на строку)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Форматируются только совпавшие пути. Шаблоны glob отсчитываются от корня рабочего пространства. Скрытые пути указывайте явно, например .github/**/*.yml. Включите «Форматировать при сохранении» в разделе «Редактор».",
+  "Use a stdin/stdout formatter command, without --write or -w.": "Используйте команду форматирования через stdin/stdout без --write и -w.",
+  "Configure a formatter command in project settings.": "Задайте команду форматирования в настройках проекта."
 }

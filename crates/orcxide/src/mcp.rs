@@ -218,7 +218,7 @@ pub fn configured(roots: &Roots, claude_file: &Path, directory: &Path) -> Vec<Fo
 }
 
 /// The words of a command line, as a shell would split them; an error for what only a shell could do with it.
-fn words(line: &str) -> Result<Vec<String>, String> {
+pub fn words(line: &str) -> Result<Vec<String>, String> {
     let wrong = || tr("Check for unclosed quotes or unsupported shell operators.").to_owned();
     let mut words = Vec::new();
     let mut word: Option<String> = None;

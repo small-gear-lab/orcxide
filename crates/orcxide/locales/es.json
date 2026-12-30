@@ -6733,5 +6733,16 @@
   "Equalize terminal splits": "Igualar las divisiones de terminal",
   "Share space evenly in a row or column when you split or close a pane.": "Comparte el espacio por igual en una fila o columna cuando divides o cierras un panel.",
   "Shell arguments": "Argumentos del shell",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Una lista, como [\"-i\"]; [] no pasa ninguno. Vacío inicia el shell como shell de inicio de sesión con -l."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Una lista, como [\"-i\"]; [] no pasa ninguno. Vacío inicia el shell como shell de inicio de sesión con -l.",
+  "Format on save": "Formatear al guardar",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Ejecuta el formateador del proyecto al guardar manual o automáticamente. Configúralo en Ajustes → Proyectos. Desactivado de forma predeterminada.",
+  "Rich Markdown spellcheck": "Corrector ortográfico de Rich Markdown",
+  "Show spelling errors and suggestions in the rich editor.": "Muestra errores y sugerencias ortográficas en el editor enriquecido.",
+  "Formatter command": "Comando de formateo",
+  "Use this project’s formatter for Format on Save.": "Usa el formateador de este proyecto para formatear al guardar.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "Se ejecuta en la raíz del espacio de trabajo en el host del archivo, sin shell. Lee stdin e imprime solo texto formateado en stdout. Usa ${file} o ${relativeFile} para las rutas. Nunca uses --write. Déjalo vacío para desactivar.",
+  "Include globs (one per line)": "Patrones glob incluidos (uno por línea)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Solo se formatean las rutas coincidentes. Los patrones glob parten de la raíz del espacio de trabajo. Indica las rutas ocultas explícitamente (p. ej., .github/**/*.yml). Activa Formatear al guardar en Editor.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "Usa un comando de formateo por stdin/stdout, sin --write ni -w.",
+  "Configure a formatter command in project settings.": "Configura un comando de formateo en los ajustes del proyecto."
 }

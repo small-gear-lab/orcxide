@@ -6723,5 +6723,16 @@
   "Equalize terminal splits": "Terminal-Teilungen gleichmäßig verteilen",
   "Share space evenly in a row or column when you split or close a pane.": "Platz in einer Zeile oder Spalte beim Teilen oder Schließen eines Bereichs gleichmäßig verteilen.",
   "Shell arguments": "Shell-Argumente",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Eine Liste wie [\"-i\"]; [] übergibt keine. Leer startet die Shell mit -l als Login-Shell."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Eine Liste wie [\"-i\"]; [] übergibt keine. Leer startet die Shell mit -l als Login-Shell.",
+  "Format on save": "Beim Speichern formatieren",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Projektformatierer beim manuellen und automatischen Speichern ausführen. Unter Einstellungen → Projekte festlegen. Standardmäßig deaktiviert.",
+  "Rich Markdown spellcheck": "Rechtschreibprüfung für formatiertes Markdown",
+  "Show spelling errors and suggestions in the rich editor.": "Rechtschreibfehler und Vorschläge im Rich-Text-Editor anzeigen.",
+  "Formatter command": "Formatierungsbefehl",
+  "Use this project’s formatter for Format on Save.": "Den Formatierer dieses Projekts für „Beim Speichern formatieren“ verwenden.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "Ohne Shell im Stammverzeichnis des Arbeitsbereichs auf dem Host der Datei ausführen. stdin lesen und nur formatierten Text auf stdout ausgeben. Für Pfade ${file} oder ${relativeFile} verwenden. Niemals --write verwenden. Zum Deaktivieren leer lassen.",
+  "Include globs (one per line)": "Einzuschließende Glob-Muster (eines pro Zeile)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Nur passende Pfade werden formatiert. Glob-Muster beginnen am Stammverzeichnis des Arbeitsbereichs. Versteckte Pfade explizit angeben (z. B. .github/**/*.yml). Unter „Editor und Diffs“ die Option „Beim Speichern formatieren“ aktivieren.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "Verwenden Sie einen Formatierungsbefehl über stdin/stdout, ohne --write oder -w.",
+  "Configure a formatter command in project settings.": "Legen Sie in den Projekteinstellungen einen Formatierungsbefehl fest."
 }

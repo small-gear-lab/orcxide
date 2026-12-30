@@ -3346,6 +3346,7 @@ fn text_of_a_workspace_is_searched_and_a_match_opened_at_its_line(cx: &mut TestA
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| {
             let format = ["sh", "-c", "echo formatted >> \"$1\"", "format"];
+            workbench.editing.config.format_on_save = true;
             workbench.set_formatters([(String::new(), format.map(str::to_owned).into())].into());
         });
     });
@@ -12050,7 +12051,7 @@ fn a_secret_of_a_project_is_kept_in_the_keyring_and_given_to_its_terminals(
     let (view, cx) = cx.add_window_view(|window, cx| {
         Workbench::new(options, backend, FontConfig::default(), window, cx)
     });
-    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(2400.)));
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3200.)));
     cx.run_until_parked();
     cx.update(|_, cx| {
         view.update(cx, |this, _| {

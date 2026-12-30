@@ -106,6 +106,10 @@ pub struct EditorConfig {
     pub end_of_line: EndOfLine,
     /// A save ends a text that has no line end at its end with one.
     pub insert_final_newline: bool,
+    /// Run the formatter of the project, or that of `formatters`, on what is saved.
+    pub format_on_save: bool,
+    /// Misspelled words are marked where the text of a Markdown preview is edited.
+    pub markdown_spellcheck: bool,
     /// Download the schemas that JSON files name, and the catalog of schemas by the names of files.
     pub remote_json_schemas: bool,
     /// Box the letters that look like common ASCII ones.
@@ -132,6 +136,8 @@ impl Default for EditorConfig {
             guess_file_encoding: true,
             end_of_line: EndOfLine::default(),
             insert_final_newline: false,
+            format_on_save: false,
+            markdown_spellcheck: true,
             remote_json_schemas: true,
             highlight_ambiguous_characters: true,
         }

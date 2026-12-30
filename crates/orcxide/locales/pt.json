@@ -6729,5 +6729,16 @@
   "Equalize terminal splits": "Igualar divisões de terminal",
   "Share space evenly in a row or column when you split or close a pane.": "Compartilha o espaço igualmente em uma linha ou coluna ao dividir ou fechar um painel.",
   "Shell arguments": "Argumentos do shell",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Uma lista, como [\"-i\"]; [] não passa nenhum. Vazio inicia o shell como um shell de login com -l."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Uma lista, como [\"-i\"]; [] não passa nenhum. Vazio inicia o shell como um shell de login com -l.",
+  "Format on save": "Formatar ao salvar",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Executa o formatador do projeto ao salvar manual ou automaticamente. Configure em Configurações → Projetos. Desativado por padrão.",
+  "Rich Markdown spellcheck": "Verificação Ortográfica no Markdown Avançado",
+  "Show spelling errors and suggestions in the rich editor.": "Mostre erros de ortografia e sugestões no editor de texto rico.",
+  "Formatter command": "Comando do formatador",
+  "Use this project’s formatter for Format on Save.": "Usa o formatador deste projeto para formatar ao salvar.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "É executado na raiz do espaço de trabalho, no host do arquivo, sem shell. Leia stdin e imprima apenas texto formatado em stdout. Use ${file} ou ${relativeFile} para caminhos. Nunca use --write. Deixe em branco para desativar.",
+  "Include globs (one per line)": "Globs de inclusão (um por linha)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Apenas caminhos correspondentes são formatados. Globs partem da raiz do espaço de trabalho. Liste caminhos ocultos explicitamente (ex.: .github/**/*.yml). Ative Formatar ao salvar em Editor.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "Use um comando de formatação por stdin/stdout, sem --write nem -w.",
+  "Configure a formatter command in project settings.": "Configure um comando de formatação nas configurações do projeto."
 }

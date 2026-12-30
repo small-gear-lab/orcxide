@@ -6650,5 +6650,16 @@
   "Equalize terminal splits": "Terminal bölmelerini eşitle",
   "Share space evenly in a row or column when you split or close a pane.": "Bir bölmeyi böldüğünüzde veya kapattığınızda alanı bir satır veya sütunda eşit olarak paylaştırır.",
   "Shell arguments": "Kabuk argümanları",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] gibi bir liste; [] hiçbirini geçirmez. Boşsa kabuk -l ile oturum açma kabuğu olarak başlatılır."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] gibi bir liste; [] hiçbirini geçirmez. Boşsa kabuk -l ile oturum açma kabuğu olarak başlatılır.",
+  "Format on save": "Kaydederken biçimlendir",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Elle ve otomatik kaydetmede proje biçimlendiricisini çalıştırın. Ayarlar → Projeler bölümünde ayarlayın. Varsayılan olarak kapalıdır.",
+  "Rich Markdown spellcheck": "Zengin Markdown Yazım Denetimi",
+  "Show spelling errors and suggestions in the rich editor.": "Zengin düzenleyicide yazım hatalarını ve önerilerini gösterin.",
+  "Formatter command": "Biçimlendirici komutu",
+  "Use this project’s formatter for Format on Save.": "Kaydederken biçimlendirmek için bu projenin biçimlendiricisini kullanın.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "Dosyanın ana makinesinde, çalışma alanı kökünde kabuk kullanılmadan çalıştırılır. Komut stdin'i okumalı ve stdout'a yalnızca biçimlendirilmiş metni yazmalıdır. Yollar için ${file} veya ${relativeFile} kullanın. Asla --write kullanmayın. Devre dışı bırakmak için boş bırakın.",
+  "Include globs (one per line)": "Dahil edilecek glob'lar (her satıra bir tane)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Yalnızca eşleşen yollar biçimlendirilir. Glob kalıpları çalışma alanı kökünden başlar. Gizli yolları açıkça listeleyin (ör. .github/**/*.yml). Düzenleyici'de Kaydederken biçimlendir seçeneğini açın.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "--write veya -w olmadan, stdin/stdout kullanan bir biçimlendirici komutu kullanın.",
+  "Configure a formatter command in project settings.": "Proje ayarlarında bir biçimlendirici komutu ayarlayın."
 }

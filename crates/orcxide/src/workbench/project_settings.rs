@@ -24,7 +24,8 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use orcxide_core::{
-    AgentStart, CommandSource, Project, ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun,
+    AgentStart, CommandSource, FORMATTER_INCLUDE, Formatter, Project, ProjectIcon,
+    RepositoryConfig, RepositorySettings, SetupRun,
 };
 
 use super::Workbench;
@@ -54,6 +55,9 @@ pub(super) struct Form {
     pub(super) base: Entity<InputState>,
     pub(super) location: Entity<InputState>,
     pub(super) instructions: Entity<InputState>,
+    /// The formatter of Format on save: its command and the globs of its files, one a line.
+    formatter: Entity<InputState>,
+    globs: Entity<TextareaState>,
     pub(super) setup: Entity<TextareaState>,
     pub(super) archive: Entity<TextareaState>,
     pub(super) setup_run: SetupRun,
@@ -71,6 +75,41 @@ pub(super) struct Form {
     /// The days of the project's own cleanup rules: unchanged and inactive.
     pub(super) days: [Entity<InputState>; 2],
     _days: [Subscription; 2],
+}
+
+fn formatter_title(muted: Hsla, title: &'static str, said: &'static str) -> Div {
+    div()
+        .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+        .child(div().text_color(muted).child(tr(said)))
+}
+
+/// The command of the formatter of a project, and the files it is run on.
+fn formatter_fields(form: &Form, muted: Hsla) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+                .child(formatter_title(muted, "Formatter command", "Use this project’s formatter for Format on Save."))
+                .child(Input::new(&form.formatter))
+                .child(div().text_color(muted).child(tr(
+                    "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.",
+                )))
+                .child(formatter_title(muted,
+                    "Include globs (one per line)",
+                    "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.",
+                ))
+                .child(Textarea::new(&form.globs))
+}
+
+/// The formatter as the fields have it; none without a command.
+fn typed_formatter(form: &Form, cx: &App) -> Option<Formatter> {
+    let command = form.formatter.read(cx).value().trim().to_owned();
+    let typed = form.globs.read(cx).value();
+    let include = typed.lines().map(str::trim).filter(|line| !line.is_empty());
+    (!command.is_empty()).then(|| Formatter {
+        command,
+        include: include.map(str::to_owned).collect(),
+    })
 }
 
 /// The choices of when the setup script runs, as Orca words them.
@@ -215,6 +254,19 @@ impl Workbench {
         let location = settings.location.map(|p| p.display().to_string());
         let location = line(location.unwrap_or_default(), "");
         let instructions = line(settings.instructions.unwrap_or_default(), "docs/bot.md");
+        let kept = settings.formatter.unwrap_or_else(|| Formatter {
+            command: String::new(),
+            include: vec![FORMATTER_INCLUDE.to_owned()],
+        });
+        let formatter = line(
+            kept.command,
+            "npx --no-install prettier --stdin-filepath \"${file}\"",
+        );
+        let globs = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(2, 6)
+                .default_value(kept.include.join("\n"))
+        });
         let mut script = |value: Option<String>| {
             cx.new(|cx| {
                 TextareaState::new(window, cx)
@@ -257,6 +309,8 @@ impl Workbench {
             base,
             location,
             instructions,
+            formatter,
+            globs,
             setup,
             archive,
             setup_run: settings.setup_run,
@@ -342,6 +396,7 @@ impl Workbench {
                 .filter(|location| !location.is_empty())
                 .map(PathBuf::from),
             instructions: Some(text(&form.instructions)).filter(|file| !file.is_empty()),
+            formatter: typed_formatter(&form, cx),
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
@@ -707,6 +762,7 @@ impl Workbench {
                     "A file of this project that the bots bound to it are told. A path from the project root.",
                 ))
                 .child(Input::new(&form.instructions))
+                .child(formatter_fields(form, muted))
                 .child(titled(
                     "Worktree hooks",
                     "Run when creating or archiving worktrees. Local scripts stay on this computer.",

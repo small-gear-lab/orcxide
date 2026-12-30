@@ -7,6 +7,7 @@ use std::io::Write as _;
 use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
+use ignore::overrides::OverrideBuilder;
 use serde::{Deserialize, Serialize};
 
 use crate::details::Details;
@@ -93,6 +94,8 @@ pub struct RepositorySettings {
     pub archive: Option<String>,
     /// A file of the project whose words the chats of a bot bound to it are told; a path from its root.
     pub instructions: Option<String>,
+    /// Run on a file of the project as it is saved, where Format on save is on.
+    pub formatter: Option<Formatter>,
     pub setup_run: SetupRun,
     /// Absent until one is chosen.
     pub command_source: Option<CommandSource>,
@@ -157,6 +160,40 @@ pub struct ProjectGroup {
     pub folder: Option<PathBuf>,
 }
 
+/// The formatter of a project, for Format on save.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Formatter {
+    /// Reads the file from its standard input and writes it formatted; `${file}` and `${relativeFile}` are its paths.
+    pub command: String,
+    /// The files that are formatted, as globs from the root of the workspace.
+    pub include: Vec<String>,
+}
+
+/// What is included until something else is said, as in Orca.
+pub const FORMATTER_INCLUDE: &str = "**/*.{ts,tsx,js,jsx,json,css,scss,html,md,yaml,yml}";
+
+impl Formatter {
+    /// Whether the file at `relative`, from the root of the workspace, is one of those it formats. A hidden file or
+    /// folder is one only of a glob that names a hidden one.
+    #[must_use]
+    pub fn takes(&self, relative: &Path) -> bool {
+        let hidden = relative
+            .components()
+            .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+        let mut globs = OverrideBuilder::new("/");
+        for glob in &self.include {
+            if !hidden || glob.starts_with('.') || glob.contains("/.") {
+                // One that is not a glob takes nothing.
+                let _ = globs.add(&format!("/{}", glob.trim_start_matches('/')));
+            }
+        }
+        globs
+            .build()
+            .is_ok_and(|globs| globs.matched(relative, false).is_whitelist())
+    }
+}
+
 impl RepositorySettings {
     /// Which setup scripts run here.
     #[must_use]
@@ -184,6 +221,7 @@ impl RepositorySettings {
             setup: text(self.setup),
             archive: text(self.archive),
             instructions: text(self.instructions),
+            formatter: self.formatter.filter(|f| !f.command.trim().is_empty()),
             setup_run: self.setup_run,
             command_source: self.command_source,
             env: self
@@ -548,5 +586,26 @@ impl Registry {
         file.write_all(&bytes)?;
         fs::rename(&beside, &self.file)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod formatter_tests {
+    use std::path::Path;
+
+    use super::{FORMATTER_INCLUDE, Formatter};
+
+    #[test]
+    fn the_globs_start_at_the_root_and_hidden_paths_are_named() {
+        let of = |globs: &[&str], path: &str| {
+            let include = globs.iter().map(|g| (*g).to_owned()).collect();
+            let command = String::new();
+            Formatter { command, include }.takes(Path::new(path))
+        };
+        assert!(of(&[FORMATTER_INCLUDE], "a.ts") && of(&[FORMATTER_INCLUDE], "src/deep/b.md"));
+        assert!(!of(&[FORMATTER_INCLUDE], "main.rs"));
+        assert!(of(&["*.rs"], "main.rs") && !of(&["*.rs"], "src/main.rs"));
+        assert!(!of(&[FORMATTER_INCLUDE], ".github/workflows/ci.yml"));
+        assert!(of(&[".github/**/*.yml"], ".github/workflows/ci.yml"));
     }
 }

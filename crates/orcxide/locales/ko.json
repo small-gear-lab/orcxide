@@ -6623,5 +6623,16 @@
   "Equalize terminal splits": "터미널 분할 균등화",
   "Share space evenly in a row or column when you split or close a pane.": "창을 분할하거나 닫을 때 행 또는 열의 공간을 균등하게 공유합니다.",
   "Shell arguments": "셸 인수",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"]와 같은 목록입니다. []는 아무것도 전달하지 않습니다. 비워 두면 -l로 로그인 셸로 시작합니다."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"]와 같은 목록입니다. []는 아무것도 전달하지 않습니다. 비워 두면 -l로 로그인 셸로 시작합니다.",
+  "Format on save": "저장 시 포맷",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "수동 및 자동 저장 시 프로젝트 포맷터를 실행합니다. 설정 → 프로젝트에서 설정하세요. 기본적으로 꺼져 있습니다.",
+  "Rich Markdown spellcheck": "리치 Markdown 맞춤법 검사",
+  "Show spelling errors and suggestions in the rich editor.": "리치 편집기에 맞춤법 오류와 제안을 표시합니다.",
+  "Formatter command": "포맷터 명령",
+  "Use this project’s formatter for Format on Save.": "저장 시 포맷에 이 프로젝트의 포맷터를 사용합니다.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "파일 호스트의 워크스페이스 루트에서 셸 없이 실행합니다. stdin을 읽고 포맷된 텍스트만 stdout으로 출력하세요. 경로에는 ${file} 또는 ${relativeFile}을 사용하세요. --write는 사용하지 마세요. 비워 두면 비활성화됩니다.",
+  "Include globs (one per line)": "포함할 glob (한 줄에 하나씩)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "일치하는 경로만 포맷합니다. glob은 워크스페이스 루트 기준입니다. 숨겨진 경로는 명시하세요(예: .github/**/*.yml). 편집기에서 저장 시 포맷을 켜세요.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "--write 또는 -w 없이 stdin/stdout 포맷터 명령을 사용하세요.",
+  "Configure a formatter command in project settings.": "프로젝트 설정에서 포맷터 명령을 설정하세요."
 }

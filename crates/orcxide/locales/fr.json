@@ -6726,5 +6726,16 @@
   "Equalize terminal splits": "Égaliser les divisions de terminal",
   "Share space evenly in a row or column when you split or close a pane.": "Répartit l’espace uniformément dans une ligne ou une colonne lorsque vous divisez ou fermez un volet.",
   "Shell arguments": "Arguments du shell",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Une liste, comme [\"-i\"] ; [] n’en passe aucun. Vide, le shell démarre comme shell de connexion avec -l."
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Une liste, comme [\"-i\"] ; [] n’en passe aucun. Vide, le shell démarre comme shell de connexion avec -l.",
+  "Format on save": "Formater à l’enregistrement",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "Exécutez le formateur du projet aux enregistrements manuels et automatiques. Configurez-le dans Paramètres → Projets. Désactivé par défaut.",
+  "Rich Markdown spellcheck": "Vérification orthographique du Markdown enrichi",
+  "Show spelling errors and suggestions in the rich editor.": "Affichez les fautes d’orthographe et les suggestions dans l’éditeur enrichi.",
+  "Formatter command": "Commande de formatage",
+  "Use this project’s formatter for Format on Save.": "Utilise le formateur de ce projet pour formater à l’enregistrement.",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "S’exécute à la racine de l’espace de travail sur l’hôte du fichier, sans shell. Lit stdin et n’affiche que le texte formaté sur stdout. Utilisez ${file} ou ${relativeFile} pour les chemins. N’utilisez jamais --write. Laissez vide pour désactiver.",
+  "Include globs (one per line)": "Motifs glob à inclure (un par ligne)",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Seuls les chemins correspondants sont formatés. Les motifs partent de la racine de l’espace de travail. Indiquez les chemins cachés explicitement (ex. .github/**/*.yml). Activez Formater à l’enregistrement dans Éditeur.",
+  "Use a stdin/stdout formatter command, without --write or -w.": "Utilisez une commande de formatage par stdin/stdout, sans --write ni -w.",
+  "Configure a formatter command in project settings.": "Configurez une commande de formatage dans les paramètres du projet."
 }

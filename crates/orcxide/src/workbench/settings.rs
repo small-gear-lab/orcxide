@@ -2146,6 +2146,20 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.editor.insert_final_newline),
     },
     Setting {
+        key: "editor.format_on_save",
+        section: Section::Editor,
+        title: "Format on save",
+        said: "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.",
+        control: Control::Switch(|c| c.editor.format_on_save),
+    },
+    Setting {
+        key: "editor.markdown_spellcheck",
+        section: Section::Editor,
+        title: "Rich Markdown spellcheck",
+        said: "Show spelling errors and suggestions in the rich editor.",
+        control: Control::Switch(|c| c.editor.markdown_spellcheck),
+    },
+    Setting {
         key: "editor.remote_json_schemas",
         section: Section::Editor,
         title: "Download JSON schemas",

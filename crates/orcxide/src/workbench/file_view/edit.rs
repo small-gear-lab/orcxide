@@ -2,8 +2,10 @@
 //! check boxes of its task lists. What is typed goes into the editor of the file, which saves it.
 
 use std::ops::Range;
+use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{EditorState, InputEvent, Textarea, TextareaState};
 use gpui_kit::*;
 
@@ -106,6 +108,10 @@ impl Workbench {
                 this.apply_edit(id, window, cx);
             }
         });
+        if self.editing.config.markdown_spellcheck {
+            let checker = Rc::new(crate::spelling::System) as Rc<dyn SpellChecker>;
+            input.update(cx, |input, cx| input.set_spell_checker(Some(checker), cx));
+        }
         // The cursor where the block was pressed.
         let cursor = offset.saturating_sub(range.start).min(said.len());
         input.update(cx, |input, cx| {

@@ -5778,3 +5778,15 @@ As in Orca, a split or a closed pane gives the panes of a row or a column equal 
 by default), and a shell that is chosen with `terminal.shell` is started with `-l` unless `terminal.shell_args` says
 otherwise; an empty list passes nothing. Orca offers "-l (default)" and "Custom args" with a field of one argument per
 line; orcxide has one field that holds the list as it is written in the file.
+
+## Format on save and spelling in a Markdown preview
+
+As in Orca, formatting is off until `editor.format_on_save` is turned on. Before, a `formatters` command of the
+configuration ran at every save: whoever has one now turns the switch on. A project has its own formatter in its
+settings, with Orca's rules: a command that reads the file on standard input and writes it on standard output, run in
+the root of the workspace without a shell, for the files its globs name. Where a project's formatter does not take a
+file, the command of `formatters` for its kind still does. A formatter is run on this computer only, and Orca's 15
+seconds are not a limit here.
+
+"Rich Markdown spellcheck" marks misspelled words where the text of a Markdown preview is edited, which stands in
+orcxide where Orca has its rich editor.

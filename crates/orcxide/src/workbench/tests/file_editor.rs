@@ -179,6 +179,7 @@ fn autosave_formats_and_what_is_typed_meanwhile_stays(cx: &mut TestAppContext) {
     let format = ["sed", "-i", "$aformatted"];
     cx.update(|_, cx| {
         view.update(cx, |workbench, _| {
+            workbench.editing.config.format_on_save = true;
             workbench.set_formatters([("txt".to_owned(), format.map(str::to_owned).into())].into());
             workbench.set_autosave(true);
         });

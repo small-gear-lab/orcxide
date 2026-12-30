@@ -6623,5 +6623,16 @@
   "Equalize terminal splits": "平均分配終端機窗格大小",
   "Share space evenly in a row or column when you split or close a pane.": "分割或關閉窗格時，平均分配同一列或同一欄的空間。",
   "Shell arguments": "shell 引數",
-  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "清單，例如 [\"-i\"]；[] 表示不傳引數。留空則使用 -l 將 shell 作為登入 shell 啟動。"
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "清單，例如 [\"-i\"]；[] 表示不傳引數。留空則使用 -l 將 shell 作為登入 shell 啟動。",
+  "Format on save": "儲存時格式化",
+  "Run the project formatter on manual and automatic saves. Set it in Settings → Projects. Off by default.": "手動與自動儲存時執行專案格式化工具。請在「設定 → 專案」中設定。預設關閉。",
+  "Rich Markdown spellcheck": "Markdown 拼字檢查（格式化文字）",
+  "Show spelling errors and suggestions in the rich editor.": "在豐富文字編輯器中顯示拼字錯誤與建議。",
+  "Formatter command": "格式化工具指令",
+  "Use this project’s formatter for Format on Save.": "儲存時格式化使用此專案的格式化工具。",
+  "Run in the workspace root on the file’s host without a shell. Read stdin and print only formatted text to stdout. Use ${file} or ${relativeFile} for paths. Never use --write. Leave blank to disable.": "在檔案所在主機的工作區根目錄中執行，不經過 shell。讀取 stdin，且只將格式化後的文字輸出至 stdout。使用 ${file} 或 ${relativeFile} 表示路徑。請勿使用 --write。留空即可停用。",
+  "Include globs (one per line)": "包含的 glob（每行一個）",
+  "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "只格式化符合的路徑。Glob 從工作區根目錄開始比對。隱藏路徑須明確列出（例如 .github/**/*.yml）。請在「編輯器」中啟用「儲存時格式化」。",
+  "Use a stdin/stdout formatter command, without --write or -w.": "請使用透過 stdin/stdout 的格式化指令，不要加 --write 或 -w。",
+  "Configure a formatter command in project settings.": "請在專案設定中設定格式化指令。"
 }
