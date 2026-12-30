@@ -113,6 +113,8 @@ pub struct Live {
     /// The turn was stopped here.
     pub interrupted: bool,
     pub activity: Option<Activity>,
+    /// The turn failed because the agent is not signed in.
+    pub signed_out: bool,
     /// The model that was chosen, or that the agent said it uses; kept from turn to turn, as the two below are.
     pub model: Option<String>,
     pub effort: Option<String>,
@@ -145,6 +147,7 @@ impl Live {
         self.retries.clear();
         self.interrupted = false;
         self.activity = None;
+        self.signed_out = false;
     }
 
     /// Put what the conversation does not say yet after the `messages` that it does.

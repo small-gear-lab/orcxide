@@ -229,6 +229,8 @@ pub struct Core {
     ended: bool,
     /// The agent said that it takes messages.
     pub ready: bool,
+    /// The agent is to be started again before it takes more, so that it reads a new sign-in.
+    stale: bool,
     /// What the agent is to be started again for.
     again: Option<Again>,
     /// What was typed and not sent yet.
@@ -257,6 +259,7 @@ impl Core {
             working: false,
             ended: false,
             ready: false,
+            stale: false,
             again: None,
             line: String::new(),
             pictures: Vec::new(),
@@ -286,6 +289,12 @@ impl Core {
         if now || self.written.is_none_or(|at| at.elapsed() >= WRITTEN_EVERY) {
             self.write_live();
         }
+    }
+
+    /// The turn failed because the agent is not signed in.
+    pub fn signed_out(&mut self) {
+        self.stale = true;
+        self.change(true, |live| live.signed_out = true);
     }
 
     /// Say what the agent does in place of answering, or that it answers again.
@@ -697,6 +706,7 @@ impl Core {
         self.agent = input;
         self.ended = false;
         self.ready = false;
+        self.stale = false;
         self.change(true, Live::clear_turn);
     }
 
@@ -789,7 +799,7 @@ impl Core {
     fn answered(&mut self, told: &str, protocol: &mut dyn Protocol) -> io::Result<()> {
         if let Ok(order) = serde_json::from_str::<Order>(told) {
             return match order {
-                Order::Turn(turn) if self.ended => {
+                Order::Turn(turn) if self.ended || self.stale => {
                     self.again = Some(Again::Turn(turn));
                     Ok(())
                 }
@@ -824,7 +834,7 @@ impl Core {
         if line.is_empty() && pictures.is_empty() {
             return Ok(());
         }
-        if self.ended {
+        if self.ended || self.stale {
             self.again = Some(Again::Typed(line, pictures));
             return Ok(());
         }

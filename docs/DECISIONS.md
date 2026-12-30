@@ -5732,6 +5732,12 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   "Working…", and in a structured chat what its client is told: compaction, or a retry that counts down. Orca folds the
   details of a turn under its line and names the agent it waits for; neither is built.
 
+
+- **A turn that fails for want of a sign-in offers one**, with Orca's one line. The client tells it apart as Orca does
+  (a 401 or Claude's "not logged in", not a refusal or a failing server; `unauthorized` of Codex). "Sign in" runs
+  `claude auth login` or `codex login` in a tab with the chat's account. The line says "Signed in" once the file of the
+  sign-in was written, which is not read; the next message starts the agent again, so that it reads it.
+
 **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.
 

@@ -6794,5 +6794,7 @@
   "Connection problem": "Problème de connexion",
   "Temporary error": "Erreur temporaire",
   "retrying in {}": "nouvelle tentative dans {}",
-  "retrying": "nouvelle tentative"
+  "retrying": "nouvelle tentative",
+  "Signed in. Send again.": "Connecté. Envoyez à nouveau.",
+  "{} isn't signed in.": "{} n’est pas connecté."
 }

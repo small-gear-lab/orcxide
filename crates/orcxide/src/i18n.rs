@@ -497,6 +497,12 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
         "Linked Linear issue: ",
+        // What Claude says of a failed request, looked for in it.
+        "bad gateway",
+        "gateway timeout",
+        "service unavailable",
+        "not logged in",
+        "please run /login",
         // The fields that Linear is asked for.
         "identifier title url state ",
         // How the turn that a structured member of a group chat is given begins.

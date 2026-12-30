@@ -94,6 +94,8 @@ pub struct Claude {
     servers: mcp::Watch,
     /// The attempt of the retry before, which a new run of retries does not come after.
     attempt: Option<u64>,
+    /// A message of this turn said that the sign-in failed.
+    unauthenticated: bool,
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -407,7 +409,11 @@ impl Claude {
                 rate_limit: status == Some(429),
             });
             core.error(&words)?;
+            if signed_out(message, self.unauthenticated) {
+                core.signed_out();
+            }
         }
+        self.unauthenticated = false;
         core.show("\n")?;
         if !self.tells_state {
             self.turn_over(core);
@@ -520,6 +526,36 @@ fn context_of(response: &Value) -> String {
         .map(|part| format!("- {}: {}", text(part, "name"), number(part, "tokens")))
         .collect();
     format!("{total}\n\n{}", parts.join("\n"))
+}
+
+/// Whether the failed turn of `result` asks for a sign-in, as Orca tells it apart from other refusals: Claude names
+/// a refused request and a failing server `authentication_failed` too.
+fn signed_out(result: &Value, unauthenticated: bool) -> bool {
+    let words = text(result, "result").to_ascii_lowercase();
+    if matches!(
+        text(result, "api_error"),
+        "token_revoked" | "api_key_auth_disabled"
+    ) {
+        return true;
+    }
+    let status = result.get("api_error_status").and_then(Value::as_u64);
+    let upstream = [
+        "<html",
+        "<!doctype html",
+        "bad gateway",
+        "gateway timeout",
+        "service unavailable",
+        "overloaded_error",
+    ];
+    if status.is_some_and(|status| status != 401)
+        || upstream.iter().any(|sign| words.contains(sign))
+    {
+        return false;
+    }
+    unauthenticated
+        || status == Some(401)
+        || words.contains("not logged in")
+        || words.contains("please run /login")
 }
 
 /// The request that is retried, for the line that counts down to it.
@@ -777,6 +813,7 @@ impl Protocol for Claude {
                 self.event(core, message.get("event").unwrap_or(&Value::Null))
             }
             "assistant" if !of_child => {
+                self.unauthenticated |= text(message, "error") == "authentication_failed";
                 let content = message
                     .pointer("/message/content")
                     .and_then(Value::as_array);

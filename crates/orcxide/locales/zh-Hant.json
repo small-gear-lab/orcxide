@@ -6691,5 +6691,7 @@
   "Connection problem": "連線問題",
   "Temporary error": "暫時性錯誤",
   "retrying in {}": "{} 後重試",
-  "retrying": "重試中"
+  "retrying": "重試中",
+  "Signed in. Send again.": "已登入。請重新傳送。",
+  "{} isn't signed in.": "{} 尚未登入。"
 }

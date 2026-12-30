@@ -6981,5 +6981,7 @@
   "Connection problem": "Проблема с соединением",
   "Temporary error": "Временная ошибка",
   "retrying in {}": "повтор через {}",
-  "retrying": "повтор"
+  "retrying": "повтор",
+  "Signed in. Send again.": "Вход выполнен. Отправьте снова.",
+  "{} isn't signed in.": "Вход в {} не выполнен."
 }

@@ -98,6 +98,10 @@ while read -r line; do
     *'"subtype":"get_context_usage"'*)
       id=$(printf '%s' "$line" | sed -n 's/.*"request_id":"\([^"]*\)".*/\1/p')
       say "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$id\",\"response\":{\"totalTokens\":40,\"maxTokens\":200,\"categories\":[{\"name\":\"Messages\",\"tokens\":12}]}}}" ;;
+    *'who am i'*)
+      say '{"type":"assistant","parent_tool_use_id":null,"error":"authentication_failed","message":{"content":[{"type":"text","text":"Not logged in · Please run /login"}]}}'
+      say '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login"}'
+      state idle ;;
     *'fail'*)
       say '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"It broke"}' ;;
   esac
@@ -528,6 +532,27 @@ fn an_agent_that_can_not_start_is_tried_again_with_the_next_message() {
     until("the message", || place.read("told").contains("hello"));
     // It never had a conversation to go on with.
     assert!(!place.read("started-with").contains("--resume"));
+    drop(types);
+    talk.join().expect("joined").expect("ended");
+}
+
+#[test]
+fn a_turn_without_a_sign_in_offers_one_and_the_next_starts_the_agent_again() {
+    let place = Place::new("structured-sign-in");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("start", || place.read("told").contains("initialize"));
+    let mut send = |words: &str| {
+        types
+            .write_all(format!("\x1b[200~{words}\x1b[201~\r").as_bytes())
+            .expect("typed");
+    };
+    send("who am i");
+    until("signed out", || place.live().signed_out);
+    assert!(!place.read("started-with").contains("--resume"));
+    // A new process reads the new sign-in.
+    send("hello again");
+    until("again", || place.read("started-with").contains("--resume"));
+    until("cleared", || !place.live().signed_out);
     drop(types);
     talk.join().expect("joined").expect("ended");
 }

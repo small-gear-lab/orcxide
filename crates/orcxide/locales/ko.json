@@ -6691,5 +6691,7 @@
   "Connection problem": "연결 문제",
   "Temporary error": "일시적 오류",
   "retrying in {}": "{} 후 다시 시도",
-  "retrying": "다시 시도 중"
+  "retrying": "다시 시도 중",
+  "Signed in. Send again.": "로그인했습니다. 다시 보내세요.",
+  "{} isn't signed in.": "{}에 로그인되어 있지 않습니다."
 }

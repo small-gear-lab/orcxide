@@ -752,6 +752,10 @@ impl Codex {
                     words
                 };
                 core.error(words)?;
+                let (kind, status) = error_kind(error);
+                if kind == "unauthorized" || status == Some(401) {
+                    core.signed_out();
+                }
                 let rate_limit = error.get("codexErrorInfo").and_then(Value::as_str)
                     == Some("usageLimitExceeded");
                 Some(Outcome::Failure { rate_limit })
@@ -1033,11 +1037,10 @@ impl Protocol for Codex {
     }
 }
 
-/// The request that is retried, from the error that says so.
-fn retry_of(error: &Value) -> Retry {
-    // The kind of error is a word, or an object named by it that may hold the status.
+/// The kind of an error, a word or an object named by it that may hold the HTTP status.
+fn error_kind(error: &Value) -> (&str, Option<u64>) {
     let info = &error["codexErrorInfo"];
-    let (code, status) = info.as_str().map_or_else(
+    info.as_str().map_or_else(
         || {
             let one = info.as_object().and_then(|object| object.iter().next());
             one.map_or(("", None), |(code, held)| {
@@ -1045,7 +1048,12 @@ fn retry_of(error: &Value) -> Retry {
             })
         },
         |code| (code, None),
-    );
+    )
+}
+
+/// The request that is retried, from the error that says so.
+fn retry_of(error: &Value) -> Retry {
+    let (code, status) = error_kind(error);
     let unreached = matches!(
         code,
         "httpConnectionFailed" | "responseStreamConnectionFailed" | "responseStreamDisconnected"

@@ -39,6 +39,7 @@ pub(super) mod queue;
 mod rail;
 mod reply;
 mod rewind;
+mod sign_in;
 mod viewer;
 pub(in crate::workbench) mod visuals;
 mod workers;
@@ -156,6 +157,7 @@ pub(super) struct Chat {
     card: context_card::Card,
     /// What the agent of a structured chat does in place of answering.
     pub(super) activity: Option<Activity>,
+    sign_in: sign_in::SignIn,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
 }
@@ -180,7 +182,8 @@ impl Chat {
     /// chat says; a page to open.
     fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
         self.codex_asks = asks.unwrap_or_default();
-        let (mcp, report, activity) = said?;
+        let (mcp, report, activity, signed_out) = said?;
+        self.sign_in.told(signed_out);
         self.card.report = report;
         self.activity = activity;
         self.tray.told(mcp)
@@ -298,6 +301,7 @@ impl Workbench {
             tray: mcp_tray::Tray::default(),
             card: context_card::Card::default(),
             activity: None,
+            sign_in: sign_in::SignIn::default(),
         });
     }
 
@@ -853,6 +857,7 @@ impl Workbench {
             .track_scroll(&chat.scroll)
             .children(rows)
             .children(Self::chat_activity_bar(chat, cx))
+            .children(Self::chat_sign_in_row(chat, cx))
             .children(
                 chat.messages
                     .is_empty()
@@ -866,6 +871,7 @@ type Said = (
     crate::structured::mcp::Mcp,
     Option<crate::structured::context::Report>,
     Option<Activity>,
+    bool,
 );
 
 /// Add to what was `shown` of a structured chat what its client says beside it.
@@ -874,7 +880,7 @@ fn add_live(shown: &mut orcxide_core::Shown, status: &std::path::Path) -> Option
     live.add_to(&mut shown.messages);
     // What was chosen holds before anything was answered with it.
     shown.model = live.model.or_else(|| shown.model.take());
-    Some((live.mcp, live.context, live.activity))
+    Some((live.mcp, live.context, live.activity, live.signed_out))
 }
 
 /// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.

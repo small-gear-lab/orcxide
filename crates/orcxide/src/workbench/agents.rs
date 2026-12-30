@@ -685,6 +685,7 @@ impl Workbench {
         {
             cx.notify();
         }
+        self.follow_sign_ins(cx);
         self.follow_suggestions(window, cx);
         self.follow_ci(cx);
         self.mark_new_rows(window, cx);

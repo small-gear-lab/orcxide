@@ -6718,5 +6718,7 @@
   "Connection problem": "Bağlantı sorunu",
   "Temporary error": "Geçici hata",
   "retrying in {}": "{} içinde yeniden denenecek",
-  "retrying": "yeniden deneniyor"
+  "retrying": "yeniden deneniyor",
+  "Signed in. Send again.": "Oturum açıldı. Yeniden gönderin.",
+  "{} isn't signed in.": "{} oturum açmamış."
 }

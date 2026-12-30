@@ -6690,5 +6690,7 @@
   "Connection problem": "接続の問題",
   "Temporary error": "一時的なエラー",
   "retrying in {}": "{}後に再試行",
-  "retrying": "再試行中"
+  "retrying": "再試行中",
+  "Signed in. Send again.": "サインインしました。もう一度送信してください。",
+  "{} isn't signed in.": "{}はサインインしていません。"
 }

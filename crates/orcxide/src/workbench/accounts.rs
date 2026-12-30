@@ -310,6 +310,11 @@ impl Workbench {
         }
     }
 
+    /// The directory of the account of `agent` that is called `name`.
+    pub(super) fn account_directory(&self, agent: &str, name: &str) -> Option<PathBuf> {
+        self.account(agent, name).map(|a| a.directory.clone())
+    }
+
     fn account(&self, agent: &str, name: &str) -> Option<&Account> {
         let accounts = self.agents.accounts.iter();
         accounts
@@ -361,14 +366,25 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.sign_in_agent(&account.agent, Some(&account.directory), window, cx);
+    }
+
+    /// Run the sign-in of `agent` in a tab; with the directory of an account, or as the system is set up.
+    pub(super) fn sign_in_agent(
+        &mut self,
+        kind: &str,
+        directory: Option<&Path>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let search = self
             .agent_path
             .clone()
             .or_else(|| std::env::var_os("PATH"))
             .unwrap_or_default();
         let (Some(&(agent, title, login)), Some(variable)) = (
-            PROVIDERS.iter().find(|p| p.0 == account.agent),
-            Account::variable(&account.agent),
+            PROVIDERS.iter().find(|p| p.0 == kind),
+            Account::variable(kind),
         ) else {
             return;
         };
@@ -383,15 +399,16 @@ impl Workbench {
             || std::env::var("SHELL").unwrap_or_else(|_| "sh".to_owned()),
             |(shell, _)| shell.clone(),
         );
-        let mut arguments = vec![
-            format!("{variable}={}", account.directory.display()),
+        let account = directory.map(|directory| format!("{variable}={}", directory.display()));
+        let mut arguments: Vec<String> = account.into_iter().collect();
+        arguments.extend([
             "sh".to_owned(),
             "-c".to_owned(),
             r#"shell=$1; shift; "$@"; exec "$shell""#.to_owned(),
             "orcxide".to_owned(),
             shell,
             program.to_string_lossy().into_owned(),
-        ];
+        ]);
         arguments.extend(login.iter().map(ToString::to_string));
         let options = SpawnOptions {
             environment: Vec::new(),
