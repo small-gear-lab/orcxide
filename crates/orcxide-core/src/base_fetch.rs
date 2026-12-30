@@ -41,6 +41,8 @@ pub enum BaseNotice {
     Local { requested: String, local: String },
     /// The local branch could not be brought up to date, as only part of the history is here.
     Shallow { branch: String },
+    /// The local branch was left as it is, as it has commits of its own.
+    LocalOnly(crate::local_base::Ahead),
 }
 
 impl BaseNotice {
@@ -71,6 +73,10 @@ impl BaseNotice {
             Self::Shallow { branch } => format!(
                 "only part of the history is here, so local \"{branch}\" was not updated; run \"git fetch \
                  --unshallow origin\" to get the rest"
+            ),
+            Self::LocalOnly(ahead) => format!(
+                "local \"{}\" was not updated: commits only on it: {}",
+                ahead.branch, ahead.commits
             ),
             Self::Local { requested, local } => format!(
                 "The remote-tracking ref \"{requested}\" was unavailable, so orcxide used local \"{local}\" \

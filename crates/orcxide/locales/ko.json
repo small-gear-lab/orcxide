@@ -7047,5 +7047,20 @@
   "Keep filters": "필터 유지",
   "Copy as Markdown": "Markdown으로 복사",
   "Copied Markdown": "Markdown 복사됨",
-  "Hide automation-created": "자동화로 생성된 워크스페이스 숨기기"
+  "Hide automation-created": "자동화로 생성된 워크스페이스 숨기기",
+  "{} not updated": "{}이(가) 업데이트되지 않음",
+  "{} synced": "{} 동기화됨",
+  "{} restored": "{} 복원됨",
+  "{} not synced": "{} 동기화되지 않음",
+  "{} not restored": "{} 복원되지 않음",
+  "1 commit only on local {}.": "로컬 {}에만 있는 커밋 1개.",
+  "{} commits only on local {}.": "커밋 {}개가 로컬 {} 브랜치에만 있습니다.",
+  "New branch {} has your 1 commit": "새 브랜치 {}에 내 커밋 1개가 있습니다",
+  "New branch {} has your {} commits": "새 브랜치 {}에 커밋 {}개가 있습니다",
+  "{} now matches {}.": "이제 {} 브랜치가 {} 브랜치와 일치합니다.",
+  "Your commits stay on {}": "커밋이 {}에 유지됩니다",
+  "Local {} changed since this check.": "이 확인 이후 로컬 {} 브랜치가 변경되었습니다.",
+  "{} is checked out now.": "{} 브랜치가 현재 체크아웃되어 있습니다.",
+  "Move 1 commit to a new branch, then match {}": "커밋 1개를 새 브랜치로 옮긴 다음 {}에 맞춥니다",
+  "Move {} commits to a new branch, then match {}": "커밋 {}개를 새 브랜치로 옮긴 다음 {}에 맞춥니다"
 }

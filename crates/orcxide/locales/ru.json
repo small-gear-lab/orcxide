@@ -7337,5 +7337,20 @@
   "Keep filters": "Оставить фильтры",
   "Copy as Markdown": "Копировать как Markdown",
   "Copied Markdown": "Markdown скопирован",
-  "Hide automation-created": "Скрыть созданные автоматизацией"
+  "Hide automation-created": "Скрыть созданные автоматизацией",
+  "{} not updated": "{} не обновлена",
+  "{} synced": "Ветка {} синхронизирована",
+  "{} restored": "Ветка {} восстановлена",
+  "{} not synced": "Не удалось синхронизировать {}",
+  "{} not restored": "Не удалось восстановить {}",
+  "1 commit only on local {}.": "1 коммит только в локальной ветке {}.",
+  "{} commits only on local {}.": "Коммитов только в локальной ветке {}: {}.",
+  "New branch {} has your 1 commit": "В новой ветке {} ваш 1 коммит",
+  "New branch {} has your {} commits": "Ваши коммиты сохранены в новой ветке {}. Всего: {}",
+  "{} now matches {}.": "Теперь {} совпадает с {}.",
+  "Your commits stay on {}": "Ваши коммиты сохранены в ветке {}",
+  "Local {} changed since this check.": "Локальная ветка {} изменилась после проверки.",
+  "{} is checked out now.": "Сейчас выбрана ветка {}.",
+  "Move 1 commit to a new branch, then match {}": "Переместить 1 коммит в новую ветку и выровнять по {}",
+  "Move {} commits to a new branch, then match {}": "Перенести коммиты в новую ветку ({}), затем синхронизировать с {}"
 }

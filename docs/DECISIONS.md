@@ -6303,6 +6303,17 @@ and "Close as duplicate" is done in the page of the issue.
 As in Orca, a new workspace of a shallow clone whose local base cannot be updated says so, and offers to download the
 history (`git fetch --unshallow origin`, in a new tab of the workspace) or to stop updating local bases.
 
+## A local base with commits of its own
+
+As in Orca, when a new workspace starts from `origin` and the local base has commits that `origin` does not, a card
+says how many, with "Sync" and "Stop checking". "Sync" saves them on a new branch (`main-backup`) and moves the base to
+where `origin` has it; "Undo" moves it back, and the backup branch stays. Nothing is moved that has moved since the
+commits were counted, or that is checked out or being rebased, and no hook of the repository runs. It is not asked
+about first, as nothing is lost. Differences from Orca: the move is `git branch -f` after a check of where the branch
+is, not one `git update-ref` transaction, so a commit made to it in the instant between is only held by the reflog;
+Orca's "Check again" after an answer that was lost is not there; and a workspace on an SSH host is told of it without
+"Sync".
+
 ## The preview in the card of a terminal link
 
 As in Orca, the card of a web address that was pressed in a terminal also says where it leads: the preview of the

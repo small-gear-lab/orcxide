@@ -381,10 +381,9 @@ fn before_start(
 ) -> Result<Option<BaseNotice>, Error> {
     let mut notice = base_fetch::before_start(git, repository, name)?;
     // A fetch that failed is what there is to say: the history could not be had then either.
-    if update && update_local_base(git, repository, name) && notice.is_none() {
-        notice = Some(BaseNotice::Shallow {
-            branch: name.to_owned(),
-        });
+    if update {
+        let left = update_local_base(git, repository, name);
+        notice = notice.or(left);
     }
     Ok(notice)
 }
@@ -505,29 +504,33 @@ fn add(
 /// Inc., MIT License: see `licenses/orca-MIT.txt`).
 ///
 /// A branch with local work stays as it is: one with commits of its own, or checked out where something is not
-/// committed. Nothing is said of it, as the new work starts from `origin` either way. Whether it could not be told
-/// that the branch is behind, because only part of the history is here (`local-base-branch-fast-forward.ts`).
-fn update_local_base(git: &dyn Git, repository: &Path, name: &str) -> bool {
+/// committed. What is said of it: that only part of the history is here to tell by
+/// (`local-base-branch-fast-forward.ts`), or that it has commits of its own.
+fn update_local_base(git: &dyn Git, repository: &Path, name: &str) -> Option<BaseNotice> {
     let local = format!("refs/heads/{name}");
     let there = format!("refs/remotes/origin/{name}");
     let behind = ["merge-base", "--is-ancestor", &local, &there];
     if git.run(repository, &behind).is_err() {
         let exists = ["show-ref", "--verify", "--quiet", &local];
         let shallow = ["rev-parse", "--is-shallow-repository"];
-        return git.run(repository, &exists).is_ok()
-            && git
-                .run(repository, &shallow)
-                .is_ok_and(|said| said.trim() == "true");
+        git.run(repository, &exists).ok()?;
+        if git
+            .run(repository, &shallow)
+            .is_ok_and(|said| said.trim() == "true")
+        {
+            return Some(BaseNotice::Shallow {
+                branch: name.to_owned(),
+            });
+        }
+        return crate::local_base::ahead(git, repository, name).map(BaseNotice::LocalOnly);
     }
-    let Ok(worktrees) = list_with(git, repository) else {
-        return false;
-    };
+    let worktrees = list_with(git, repository).ok()?;
     let held = worktrees.iter().find(|w| w.branch.as_deref() == Some(name));
     let Some(held) = held else {
         // Refused by git when the branch is checked out or being rebased after all, or has moved apart.
         let ahead = format!("{there}:{local}");
         let _ = git.run(repository, &["fetch", "--quiet", ".", &ahead]);
-        return false;
+        return None;
     };
     let status = [
         "--no-optional-locks",
@@ -549,7 +552,7 @@ fn update_local_base(git: &dyn Git, repository: &Path, name: &str) -> bool {
         ];
         let _ = git.run(&held.path, &merge);
     }
-    false
+    None
 }
 
 /// Fill a worktree with the files at the root and the given directories.

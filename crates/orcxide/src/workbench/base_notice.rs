@@ -2,10 +2,15 @@
 //   src/renderer/src/store/slices/worktrees/create/stale-base-fetch-copy.ts
 //   src/renderer/src/store/slices/worktrees/create/stale-base-fetch-toast.tsx
 //   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/WorktreeBaseFallbackDialogSurface.tsx
+// for a local base with commits of its own (commit 1cabaf6c6):
+//   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/local-base-ref-local-only-copy.ts
+//   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/local-base-ref-local-only-phases.tsx
 // and, for a history that is only partly here (commit ff0a65441):
 //   src/renderer/src/store/slices/worktrees/create/local-base-ref-refresh-toast.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
+//! A local base with commits of its own has a card too, with "Sync" and "Undo".
+//!
 //! A new workspace that may be behind its base: the card when the base could not be fetched, with "Try again", the
 //! card when only part of the history is here to update the local base by, with "Download", and the dialog when a
 //! local branch had to stand in for the base.
@@ -17,7 +22,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{BaseNotice, Cause, Retried, retry_base};
+use orcxide_core::{
+    Ahead, BaseNotice, Cause, NotMoved, Retried, retry_base, sync_local_base, undo_local_base_sync,
+};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
@@ -41,6 +48,28 @@ enum Said {
     Retrying(BaseNotice),
     Updated(String),
     NotMoved(String),
+    /// The commits of the local base are on `backup`, and the base is where `origin` has it.
+    Synced {
+        ahead: Ahead,
+        backup: String,
+    },
+    Restored {
+        branch: String,
+        backup: String,
+    },
+    /// "Sync" or "Undo" did not move the branch.
+    Refused {
+        title: String,
+        reason: String,
+    },
+}
+
+fn refused(why: &NotMoved, branch: &str) -> String {
+    match why {
+        NotMoved::Changed => trf("Local {} changed since this check.", &[branch]),
+        NotMoved::CheckedOut => trf("{} is checked out now.", &[branch]),
+        NotMoved::Git(said) => said.clone(),
+    }
 }
 
 /// The title, what it means, what `git` said and what to do.
@@ -59,10 +88,50 @@ fn copy(said: &Said) -> Copy {
             )),
         ),
         Said::Told(notice) | Said::Retrying(notice) => failed(notice),
+        Said::Synced { ahead, backup } => {
+            let moved = if ahead.commits == 1 {
+                trf("New branch {} has your 1 commit", &[backup])
+            } else {
+                trf(
+                    "New branch {} has your {} commits",
+                    &[backup, &ahead.commits.to_string()],
+                )
+            };
+            let remote = format!("origin/{}", ahead.branch);
+            (
+                trf("{} synced", &[&ahead.branch]),
+                Some(moved),
+                None,
+                Some(trf("{} now matches {}.", &[&ahead.branch, &remote])),
+            )
+        }
+        Said::Restored { branch, backup } => (
+            trf("{} restored", &[branch]),
+            Some(trf("Your commits stay on {}", &[backup])),
+            None,
+            None,
+        ),
+        Said::Refused { title, reason } => (title.clone(), Some(reason.clone()), None, None),
     }
 }
 
 fn failed(notice: &BaseNotice) -> Copy {
+    if let BaseNotice::LocalOnly(ahead) = notice {
+        let said = if ahead.commits == 1 {
+            trf("1 commit only on local {}.", &[&ahead.branch])
+        } else {
+            trf(
+                "{} commits only on local {}.",
+                &[&ahead.commits.to_string(), &ahead.branch],
+            )
+        };
+        return (
+            trf("{} not updated", &[&ahead.branch]),
+            Some(said),
+            None,
+            None,
+        );
+    }
     if let BaseNotice::Shallow { branch } = notice {
         return (
             trf("Couldn't update local {}", &[branch]),
@@ -191,6 +260,74 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Save the commits of the local base on a new branch and move it to `origin`'s.
+    fn sync_the_base(&self, cx: &Context<Self>) {
+        let Some(card) = &self.sidebar.base_card else {
+            return;
+        };
+        let (Some(worktree), Said::Told(BaseNotice::LocalOnly(ahead))) =
+            (card.worktree.clone(), &card.said)
+        else {
+            return;
+        };
+        let (ahead, at) = (ahead.clone(), worktree.clone());
+        let syncing = cx.background_spawn(async move {
+            let synced = sync_local_base(&at, &ahead);
+            (ahead, synced)
+        });
+        cx.spawn(async move |this, cx| {
+            let (ahead, synced) = syncing.await;
+            let said = match synced {
+                Ok(backup) => Said::Synced { ahead, backup },
+                Err(why) => Said::Refused {
+                    title: trf("{} not synced", &[&ahead.branch]),
+                    reason: refused(&why, &ahead.branch),
+                },
+            };
+            let _ = this.update(cx, |this, cx| this.say_of_base(worktree, said, cx));
+        })
+        .detach();
+    }
+
+    fn undo_the_sync(&self, cx: &Context<Self>) {
+        let Some(card) = &self.sidebar.base_card else {
+            return;
+        };
+        let (Some(worktree), Said::Synced { ahead, backup }) = (card.worktree.clone(), &card.said)
+        else {
+            return;
+        };
+        let (ahead, backup, at) = (ahead.clone(), backup.clone(), worktree.clone());
+        let undoing = cx.background_spawn(async move {
+            let undone = undo_local_base_sync(&at, &ahead);
+            (ahead.branch, undone)
+        });
+        cx.spawn(async move |this, cx| {
+            let (branch, undone) = undoing.await;
+            let said = match undone {
+                Ok(()) => Said::Restored { branch, backup },
+                Err(why) => Said::Refused {
+                    title: trf("{} not restored", &[&branch]),
+                    reason: refused(&why, &branch),
+                },
+            };
+            let _ = this.update(cx, |this, cx| this.say_of_base(worktree, said, cx));
+        })
+        .detach();
+    }
+
+    /// Show `said` of the workspace, unless another has the card by now.
+    fn say_of_base(&mut self, worktree: PathBuf, said: Said, cx: &mut Context<Self>) {
+        let shown = self.sidebar.base_card.as_ref();
+        if shown.is_none_or(|card| card.worktree.as_ref() == Some(&worktree)) {
+            self.sidebar.base_card = Some(BaseCard {
+                worktree: Some(worktree),
+                said,
+            });
+            cx.notify();
+        }
+    }
+
     fn close_base_card(&mut self, cx: &mut Context<Self>) {
         self.sidebar.base_card = None;
         cx.notify();
@@ -202,10 +339,13 @@ impl Workbench {
         said: &Said,
         cx: &Context<Self>,
     ) -> (Option<Div>, Option<Div>) {
-        let Said::Told(BaseNotice::Shallow { branch }) = said else {
-            return (None, None);
+        let branch = match said {
+            Said::Told(BaseNotice::Shallow { branch }) => branch,
+            Said::Told(BaseNotice::LocalOnly(ahead)) => &ahead.branch,
+            _ => return (None, None),
         };
-        let download = in_a_workspace.then(|| {
+        let shallow = matches!(said, Said::Told(BaseNotice::Shallow { .. }));
+        let download = (in_a_workspace && shallow).then(|| {
             div().debug_selector(|| "base-download".to_owned()).child(
                 Button::new("base-download")
                     .small()
@@ -224,6 +364,38 @@ impl Workbench {
                 ),
         );
         (download, Some(stop))
+    }
+
+    /// "Sync" for a local base with commits of its own, and "Undo" once it was. A host is not worked on from here.
+    fn sync_button(card: &BaseCard, cx: &Context<Self>) -> Option<Div> {
+        let (id, button) = match &card.said {
+            Said::Told(BaseNotice::LocalOnly(ahead)) if card.worktree.is_some() => {
+                let remote = format!("origin/{}", ahead.branch);
+                let tip = if ahead.commits == 1 {
+                    trf("Move 1 commit to a new branch, then match {}", &[&remote])
+                } else {
+                    trf(
+                        "Move {} commits to a new branch, then match {}",
+                        &[&ahead.commits.to_string(), &remote],
+                    )
+                };
+                let button = Button::new("base-sync")
+                    .small()
+                    .label(tr("Sync"))
+                    .tooltip(tip)
+                    .on_click(cx.listener(|this, _, _, cx| this.sync_the_base(cx)));
+                ("base-sync", button)
+            }
+            Said::Synced { .. } => {
+                let button = Button::new("base-undo")
+                    .small()
+                    .label(tr("Undo"))
+                    .on_click(cx.listener(|this, _, _, cx| this.undo_the_sync(cx)));
+                ("base-undo", button)
+            }
+            _ => return None,
+        };
+        Some(div().debug_selector(move || id.to_owned()).child(button))
     }
 
     /// The card of a base that could not be fetched, `above` the other cards at the bottom right.
@@ -272,6 +444,7 @@ impl Workbench {
         });
         let (download, stop) = Self::history_buttons(card.worktree.is_some(), &card.said, cx);
         let muted = theme.muted_foreground;
+        let sync = Self::sync_button(card, cx);
         Some(
             div()
                 .debug_selector(|| "stale-base".to_owned())
@@ -303,6 +476,7 @@ impl Workbench {
                         .font_family(theme.mono_font_family.clone())
                         .child(output)
                 }))
+                .children(sync.map(|sync| div().flex().justify_end().child(sync)))
                 .when(next.is_some() || retry.is_some(), |card| {
                     card.child(
                         div()

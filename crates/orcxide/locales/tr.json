@@ -7074,5 +7074,20 @@
   "Keep filters": "Filtreleri koru",
   "Copy as Markdown": "Markdown olarak kopyala",
   "Copied Markdown": "Markdown kopyalandı",
-  "Hide automation-created": "Otomasyonla oluşturulanları gizle"
+  "Hide automation-created": "Otomasyonla oluşturulanları gizle",
+  "{} not updated": "{} güncellenmedi",
+  "{} synced": "{} eşitlendi",
+  "{} restored": "{} geri yüklendi",
+  "{} not synced": "{} eşitlenemedi",
+  "{} not restored": "{} geri yüklenemedi",
+  "1 commit only on local {}.": "Yalnızca yerel {} dalında 1 commit var.",
+  "{} commits only on local {}.": "{} commit yalnızca yerel {} üzerinde.",
+  "New branch {} has your 1 commit": "Yeni {} dalında 1 commit'iniz var",
+  "New branch {} has your {} commits": "Yeni {} branch'i {} commit'inizi içeriyor",
+  "{} now matches {}.": "{} artık {} ile eşleşiyor.",
+  "Your commits stay on {}": "Commit'leriniz {} üzerinde kalıyor",
+  "Local {} changed since this check.": "Yerel {} bu kontrolden sonra değişti.",
+  "{} is checked out now.": "{} şu anda checkout edilmiş durumda.",
+  "Move 1 commit to a new branch, then match {}": "1 commit'i yeni bir dala taşı, sonra {} ile eşitle",
+  "Move {} commits to a new branch, then match {}": "{} commit'i yeni bir branch'e taşı, ardından {} ile eşleştir"
 }

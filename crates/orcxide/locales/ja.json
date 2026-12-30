@@ -7046,5 +7046,20 @@
   "Keep filters": "フィルターを保持する",
   "Copy as Markdown": "Markdown としてコピー",
   "Copied Markdown": "Markdown をコピーしました",
-  "Hide automation-created": "自動化で作成されたワークスペースを非表示"
+  "Hide automation-created": "自動化で作成されたワークスペースを非表示",
+  "{} not updated": "{} は更新されていません",
+  "{} synced": "{} を同期しました",
+  "{} restored": "{} を復元しました",
+  "{} not synced": "{} を同期できませんでした",
+  "{} not restored": "{} を復元できませんでした",
+  "1 commit only on local {}.": "ローカルの {} にだけあるコミットが 1 件あります。",
+  "{} commits only on local {}.": "{} 件のコミットがローカルの {} にのみあります。",
+  "New branch {} has your 1 commit": "新しいブランチ {} にあなたのコミット 1 件があります",
+  "New branch {} has your {} commits": "新しいブランチ {} に {} 件のコミットがあります",
+  "{} now matches {}.": "{} が {} と一致しました。",
+  "Your commits stay on {}": "コミットは {} に残ります",
+  "Local {} changed since this check.": "この確認以降にローカルの {} が変更されました。",
+  "{} is checked out now.": "{} は現在チェックアウトされています。",
+  "Move 1 commit to a new branch, then match {}": "コミット 1 件を新しいブランチに移してから {} に合わせます",
+  "Move {} commits to a new branch, then match {}": "{} 件のコミットを新しいブランチに移動してから、{} に合わせる"
 }

@@ -7150,5 +7150,20 @@
   "Keep filters": "Conserver les filtres",
   "Copy as Markdown": "Copier en Markdown",
   "Copied Markdown": "Markdown copié",
-  "Hide automation-created": "Masquer ceux créés par l'automatisation"
+  "Hide automation-created": "Masquer ceux créés par l'automatisation",
+  "{} not updated": "{} non mis à jour",
+  "{} synced": "{} synchronisée",
+  "{} restored": "{} restaurée",
+  "{} not synced": "{} non synchronisée",
+  "{} not restored": "{} non restaurée",
+  "1 commit only on local {}.": "1 commit uniquement sur {} en local.",
+  "{} commits only on local {}.": "{} commits présents uniquement sur la branche locale {}.",
+  "New branch {} has your 1 commit": "La nouvelle branche {} contient votre 1 commit",
+  "New branch {} has your {} commits": "La nouvelle branche {} contient vos {} commits",
+  "{} now matches {}.": "{} correspond désormais à {}.",
+  "Your commits stay on {}": "Vos commits restent sur {}",
+  "Local {} changed since this check.": "La branche locale {} a changé depuis cette vérification.",
+  "{} is checked out now.": "{} est maintenant extraite.",
+  "Move 1 commit to a new branch, then match {}": "Déplacer 1 commit sur une nouvelle branche, puis s’aligner sur {}",
+  "Move {} commits to a new branch, then match {}": "Déplacer {} commits vers une nouvelle branche, puis s’aligner sur {}"
 }

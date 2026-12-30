@@ -7047,5 +7047,20 @@
   "Keep filters": "保留筛选条件",
   "Copy as Markdown": "复制为 Markdown",
   "Copied Markdown": "已复制 Markdown",
-  "Hide automation-created": "隐藏自动化创建的工作区"
+  "Hide automation-created": "隐藏自动化创建的工作区",
+  "{} not updated": "{} 未更新",
+  "{} synced": "{} 已同步",
+  "{} restored": "{} 已恢复",
+  "{} not synced": "{} 未同步",
+  "{} not restored": "{} 未恢复",
+  "1 commit only on local {}.": "仅本地 {} 上有 1 个提交。",
+  "{} commits only on local {}.": "{} 个提交仅在本地 {} 上。",
+  "New branch {} has your 1 commit": "新分支 {} 包含你的 1 个提交",
+  "New branch {} has your {} commits": "新分支 {} 包含你的 {} 个提交",
+  "{} now matches {}.": "{} 现已与 {} 一致。",
+  "Your commits stay on {}": "你的提交保留在 {} 上",
+  "Local {} changed since this check.": "本地 {} 在此次检查后已更改。",
+  "{} is checked out now.": "{} 现已被检出。",
+  "Move 1 commit to a new branch, then match {}": "将 1 个提交移到新分支，然后与 {} 保持一致",
+  "Move {} commits to a new branch, then match {}": "将 {} 个提交移到新分支，然后与 {} 保持一致"
 }
