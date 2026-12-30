@@ -124,6 +124,16 @@ fn is_structured(chat: &Chat) -> bool {
         && crate::structured::marker(&chat.status_file).exists()
 }
 
+/// Add what the CLI of a structured chat listed beside the other names, such as the prompts of MCP servers.
+fn add_listed_commands(names: &mut Vec<(String, SharedString)>, status_file: &std::path::Path) {
+    let live = crate::structured::Live::read(status_file);
+    for (name, about) in live.map_or_default(|live| live.commands) {
+        if !names.iter().any(|(had, _)| *had == name) {
+            names.push((name, about.into()));
+        }
+    }
+}
+
 /// The commands that the menu of a chat of `agent` offers, with what each is for.
 fn offered_commands(agent: &str, structured: bool) -> Vec<(&'static str, &'static str)> {
     if structured {
@@ -287,6 +297,24 @@ impl Workbench {
         self.chat.as_mut().map(|chat| &mut chat.composer)
     }
 
+    /// The commands of the user and of the agent that come after those of the menu.
+    fn add_more_commands(
+        &self,
+        names: &mut Vec<(String, SharedString)>,
+        agent: &str,
+        structured: bool,
+    ) {
+        let custom = self.command_names(agent);
+        let new: Vec<_> = custom
+            .into_iter()
+            .filter(|(name, _)| !names.iter().any(|(had, _)| had == name))
+            .collect();
+        names.extend(new);
+        if let Some(chat) = self.chat.as_ref().filter(|_| structured) {
+            add_listed_commands(names, &chat.status_file);
+        }
+    }
+
     /// Offer what completes the word before the cursor.
     pub(super) fn suggest(&mut self, window: &Window, cx: &mut Context<Self>) {
         let Some(chat) = &self.chat else {
@@ -350,12 +378,7 @@ impl Workbench {
             }
             names.extend(self.skill_names(&agent));
             if sigil == '/' && start == 0 {
-                let custom = self.command_names(&agent);
-                let new: Vec<_> = custom
-                    .into_iter()
-                    .filter(|(name, _)| !names.iter().any(|(had, _)| had == name))
-                    .collect();
-                names.extend(new);
+                self.add_more_commands(&mut names, &agent, structured);
             }
         }
         let labels: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();

@@ -5757,6 +5757,8 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **A new structured chat begins with the model and effort chosen last** in a chat of the same agent, as in Orca. An
   effort belongs to its model, and `max` and `ultracode` of Claude Code are not carried. Arguments of the agent that name
   a model or an effort win, and the chats of bots are left alone. Unlike Orca, the choice is not kept for each account.
+- **A structured chat of Claude Code offers what its CLI lists when it starts**: its models with their levels of effort,
+  with Ultracode where a model has `xhigh`, and its commands, such as the prompts of MCP servers, in the menu of `/`.
 
 **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.

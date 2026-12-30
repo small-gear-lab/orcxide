@@ -130,6 +130,8 @@ pub struct Live {
     pub mcp: Mcp,
     /// What it reported of its context last.
     pub context: Option<Report>,
+    /// The commands that the agent says it takes, each with what it is for.
+    pub commands: Vec<(String, String)>,
 }
 
 impl Live {

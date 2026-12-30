@@ -25,12 +25,13 @@ use crate::workbench::composer::{AFTER_PASTE, BETWEEN_KEYS, Written};
 use crate::workbench::{Id, Workbench};
 
 /// The levels of effort Claude Code takes.
-pub(in crate::workbench) const EFFORTS: [(&str, &str); 5] = [
+pub(in crate::workbench) const EFFORTS: [(&str, &str); 6] = [
     ("low", "Low"),
     ("medium", "Medium"),
     ("high", "High"),
     ("xhigh", "Extra high"),
     ("max", "Max"),
+    ("ultracode", "Ultracode"),
 ];
 
 // The derives that `actions!` writes are not ours to change.
@@ -305,14 +306,13 @@ impl Workbench {
         })
     }
 
-    /// The controls of a structured chat of Codex, whose app server lists what it offers.
-    fn codex_options(
+    /// The menus of the model and the effort that the agent of a structured chat listed.
+    fn listed_menus(
         row: Div,
-        chat: &Chat,
-        button: impl Fn(&'static str, SharedString) -> Button,
+        live: &crate::structured::Live,
+        button: &impl Fn(&'static str, SharedString) -> Button,
         cx: &Context<Self>,
     ) -> Div {
-        let live = crate::structured::Live::read(&chat.status_file).unwrap_or_default();
         let current = live.model.clone().unwrap_or_default();
         let model = live.models.iter().find(|model| model.id == current);
         let efforts = model.map_or_default(|model| model.efforts.clone());
@@ -340,14 +340,47 @@ impl Workbench {
                 menu
             })
         });
+        row.child(Self::offered_menu(listed, button, cx))
+            .when_some(effort, ParentElement::child)
+    }
+
+    /// The controls of a structured chat of Claude Code, whose CLI listed its models.
+    fn listed_options(
+        row: Div,
+        live: &crate::structured::Live,
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> Div {
+        let fast = live.model.as_deref().is_some_and(|m| m.contains("opus"));
+        let fast = fast.then(|| {
+            button("option-fast", tr("Fast mode").into())
+                .on_click(cx.listener(|this, _, _, cx| this.send_command("/fast".to_owned(), cx)))
+        });
+        let mode = live.mode.as_deref().or(Some("default"));
+        Self::listed_menus(row, live, &button, cx)
+            .when_some(fast, ParentElement::child)
+            .child(Self::mode_menu(&MODES, mode, button, cx))
+    }
+
+    /// The controls of a structured chat of Codex, whose app server lists what it offers.
+    fn codex_options(
+        row: Div,
+        chat: &Chat,
+        button: impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> Div {
+        let live = crate::structured::Live::read(&chat.status_file).unwrap_or_default();
         let mode = if live.plan {
             Some("plan")
         } else {
             live.mode.as_deref()
         };
-        row.child(Self::offered_menu(listed, &button, cx))
-            .when_some(effort, ParentElement::child)
-            .child(Self::mode_menu(&CODEX_MODES, mode, button, cx))
+        Self::listed_menus(row, &live, &button, cx).child(Self::mode_menu(
+            &CODEX_MODES,
+            mode,
+            button,
+            cx,
+        ))
     }
 
     /// The permission modes of a structured chat, the one in use on the button.
@@ -387,7 +420,10 @@ impl Workbench {
     ) -> impl IntoElement {
         let workbench = cx.weak_entity();
         button("option-effort", tr("Effort").into()).dropdown_menu(move |mut menu, _, _| {
-            for (level, name) in EFFORTS {
+            for (level, name) in EFFORTS
+                .into_iter()
+                .filter(|(level, _)| *level != "ultracode")
+            {
                 let workbench = workbench.clone();
                 menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
                     let _ = workbench.update(cx, |this, cx| {
@@ -422,7 +458,12 @@ impl Workbench {
             return Some(row.child(Self::offered_menu(models, button, cx)));
         }
         match chat.kind() {
-            "claude" => {}
+            "claude" => {
+                let live = crate::structured::Live::read(&chat.status_file);
+                if let Some(live) = live.filter(|live| !live.models.is_empty()) {
+                    return Some(Self::listed_options(row, &live, button, cx));
+                }
+            }
             "codex" if crate::structured::marker(&chat.status_file).exists() => {
                 return Some(Self::codex_options(row, chat, button, cx));
             }

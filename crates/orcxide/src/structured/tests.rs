@@ -37,7 +37,7 @@ while read -r line; do
       result Looked.
       state idle ;;
     *'"subtype":"initialize"'*)
-      say '{"type":"control_response","response":{"subtype":"success","request_id":"orcxide-1","response":{}}}' ;;
+      say '{"type":"control_response","response":{"subtype":"success","request_id":"orcxide-1","response":{"models":[{"value":"opus","displayName":"Opus","supportedEffortLevels":["high","xhigh"]}],"commands":[{"name":"mcp__a__b","description":"B"}]}}}' ;;
     *'rm it'*)
       state running
       event '{"type":"message_start","message":{"id":"m1"}}'
@@ -365,6 +365,25 @@ fn a_new_chat_begins_with_the_model_and_effort_chosen_last() {
     types.write_all(b"wait\r").expect("typed");
     until("sent", || place.read("told").contains("wait"));
     assert!(!place.read("told").contains("set_model"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn what_claude_lists_is_kept_and_ultracode_is_turned_on_and_off() {
+    let place = Place::new("structured-listed");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("listed", || !place.live().models.is_empty());
+    let live = place.live();
+    assert_eq!(live.models[0].efforts, ["high", "xhigh", "ultracode"]);
+    assert_eq!(live.commands, [("mcp__a__b".to_owned(), "B".to_owned())]);
+    types.write_all(b"/effort ultracode\r").expect("typed");
+    until("on", || place.live().effort.as_deref() == Some("ultracode"));
+    types.write_all(b"/effort high\r").expect("typed");
+    until("off", || place.live().effort.as_deref() == Some("high"));
+    let told = place.read("told");
+    assert!(told.contains(r#""ultracode":true"#), "{told}");
+    assert!(told.contains(r#""ultracode":false"#), "{told}");
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

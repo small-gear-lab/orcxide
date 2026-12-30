@@ -22,7 +22,7 @@ use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
-use super::live::{Activity, Block, Retry};
+use super::live::{Activity, Block, Model, Retry};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use crate::i18n::{tr, trf};
@@ -44,6 +44,54 @@ pub const FLAGS: [&str; 10] = [
 
 /// Set for the run: it says when a turn runs and when it is at rest.
 pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS", "1");
+
+/// The level of effort that turns Ultracode on.
+const ULTRACODE: &str = "ultracode";
+
+/// Take over the models and commands that Claude Code lists when it starts.
+fn listed(core: &mut Core, response: Option<&Value>) {
+    let rows = |key| {
+        let rows = response.and_then(|response| response.get(key));
+        rows.and_then(Value::as_array).into_iter().flatten()
+    };
+    let models: Vec<Model> = rows("models")
+        .filter(|row| row.get("disabled") != Some(&Value::Bool(true)))
+        .filter(|row| !text(row, "value").is_empty())
+        .map(|row| {
+            let levels = row.get("supportedEffortLevels").and_then(Value::as_array);
+            let mut efforts: Vec<String> = levels
+                .into_iter()
+                .flatten()
+                .filter_map(|level| level.as_str().map(str::to_owned))
+                .collect();
+            if efforts.iter().any(|level| level == "xhigh") {
+                efforts.push(ULTRACODE.to_owned());
+            }
+            let name = text(row, "displayName");
+            let id = text(row, "value").to_owned();
+            Model {
+                name: if name.is_empty() {
+                    id.clone()
+                } else {
+                    name.to_owned()
+                },
+                id,
+                efforts,
+            }
+        })
+        .collect();
+    let commands: Vec<(String, String)> = rows("commands")
+        .filter(|row| !text(row, "name").is_empty())
+        .map(|row| {
+            let name = text(row, "name").trim_start_matches('/');
+            (name.to_owned(), text(row, "description").to_owned())
+        })
+        .collect();
+    core.change(true, |live| {
+        live.models = models;
+        live.commands = commands;
+    });
+}
 
 /// The permission modes of Claude Code.
 const MODES: [&str; 5] = ["default", "acceptEdits", "plan", "auto", BYPASS];
@@ -225,7 +273,15 @@ impl Claude {
 
     fn set_effort(&mut self, core: &mut Core, effort: &str) -> io::Result<()> {
         let sent = Sent::Effort(effort.to_owned());
-        self.set_flags(core, sent, &json!({"effortLevel": effort}))
+        // Ultracode is a setting beside the highest level but one, which is left on unless it is turned off.
+        let flags = if effort == ULTRACODE {
+            json!({"effortLevel": "xhigh", "ultracode": true})
+        } else if core.saved.effort.as_deref() == Some(ULTRACODE) {
+            json!({"effortLevel": effort, "ultracode": false})
+        } else {
+            json!({"effortLevel": effort})
+        };
+        self.set_flags(core, sent, &flags)
     }
 
     /// The mode that Claude Code says it is in.
@@ -450,6 +506,7 @@ impl Claude {
         }
         if sent == Sent::Initialize && text(response, "subtype") != "error" {
             core.ready = true;
+            listed(core, response.get("response"));
         }
         if text(response, "subtype") == "error" {
             let error = text(response, "error");
