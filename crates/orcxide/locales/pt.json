@@ -7187,5 +7187,9 @@
   "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "Um servidor de cada vez, parando se houver falha. O orcxide adiciona ou reutiliza cada entrada de servidor e remove as cópias das configurações de {}. Cada arquivo é copiado antes de ser editado.",
   "That server changed in its agent’s settings. Refresh and try again.": "Esse servidor mudou nas configurações do agente. Atualize e tente de novo.",
   "{} · {} only": "{} · somente {}",
-  "Found {} servers in {}": "Servidores encontrados em {}: {}"
+  "Found {} servers in {}": "Servidores encontrados em {}: {}",
+  "Search servers": "Pesquisar servidores",
+  "No server matches “{}”.": "Nenhum servidor corresponde a “{}”.",
+  "Manage": "Gerenciar",
+  "Issues, pull requests and code search": "Issues, pull requests e pesquisa de código"
 }

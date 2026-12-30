@@ -7081,5 +7081,9 @@
   "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "一次移動一個伺服器，失敗時停止。orcxide 會新增或沿用各伺服器項目，並從 {} 的設定中移除副本。編輯前會先備份每個檔案。",
   "That server changed in its agent’s settings. Refresh and try again.": "該伺服器在其代理程式的設定中已變更。請重新整理後再試。",
   "{} · {} only": "{} · 僅限 {}",
-  "Found {} servers in {}": "在 {} 中找到 {} 個伺服器"
+  "Found {} servers in {}": "在 {} 中找到 {} 個伺服器",
+  "Search servers": "搜尋伺服器",
+  "No server matches “{}”.": "沒有符合「{}」的伺服器。",
+  "Manage": "管理",
+  "Issues, pull requests and code search": "議題、PR 和程式碼搜尋"
 }

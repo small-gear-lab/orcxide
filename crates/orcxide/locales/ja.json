@@ -7080,5 +7080,9 @@
   "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "サーバーを 1 件ずつ移動し、失敗したところで止めます。orcxide は各サーバーの項目を追加または再利用し、{} の設定からコピーを削除します。編集の前に各ファイルをバックアップします。",
   "That server changed in its agent’s settings. Refresh and try again.": "そのサーバーはエージェントの設定で変更されました。更新してやり直してください。",
   "{} · {} only": "{} · {} のみ",
-  "Found {} servers in {}": "{} で {} 個のサーバーが見つかりました"
+  "Found {} servers in {}": "{} で {} 個のサーバーが見つかりました",
+  "Search servers": "サーバーを検索",
+  "No server matches “{}”.": "「{}」に一致するサーバーはありません。",
+  "Manage": "管理",
+  "Issues, pull requests and code search": "Issue、PR、コード検索"
 }

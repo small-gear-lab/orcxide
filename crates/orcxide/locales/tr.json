@@ -7108,5 +7108,9 @@
   "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "Sunucular tek tek taşınır, hata olursa durulur. orcxide her sunucu kaydını ekler veya yeniden kullanır ve kopyaları {} ayarlarından kaldırır. Her dosya düzenlenmeden önce yedeklenir.",
   "That server changed in its agent’s settings. Refresh and try again.": "Bu sunucu ajanının ayarlarında değişti. Yenileyip tekrar deneyin.",
   "{} · {} only": "{} · yalnızca {}",
-  "Found {} servers in {}": "{} içinde {} sunucu bulundu"
+  "Found {} servers in {}": "{} içinde {} sunucu bulundu",
+  "Search servers": "Sunucularda ara",
+  "No server matches “{}”.": "“{}” ile eşleşen sunucu yok.",
+  "Manage": "Yönet",
+  "Issues, pull requests and code search": "Sorunlar, pull request'ler ve kod arama"
 }

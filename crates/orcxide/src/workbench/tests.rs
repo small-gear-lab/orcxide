@@ -8804,6 +8804,32 @@ fn the_settings_of_a_project_are_saved_and_its_removal_names_them(cx: &mut TestA
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// One with several sites asks which first; the list is searched, so that the choice is in sight.
+fn add_the_datadog_of_the_usual_site(
+    view: &Entity<Workbench>,
+    cx: &mut VisualTestContext,
+    user: &std::path::Path,
+) {
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.search_mcp_catalog("datadog", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    click_selector("mcp-add-datadog", cx);
+    cx.run_until_parked();
+    cx.read_entity(view, |workbench, _| {
+        assert_eq!(workbench.agents.mcp_servers.len(), 1);
+    });
+    click_selector("mcp-listed-go", cx);
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(user).expect("written");
+    assert!(
+        written.contains("https://mcp.datadoghq.com/v1/mcp"),
+        "{written}"
+    );
+}
+
 #[gpui_kit::test]
 fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
     cx: &mut TestAppContext,
@@ -8862,14 +8888,9 @@ fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| workbench.open_mcp_form(window, cx));
     });
-    click_selector("mcp-add-datadog", cx);
-    cx.run_until_parked();
-    cx.read_entity(&view, |workbench, cx| {
-        let form = workbench.settings.mcp.form.as_ref().expect("the dialog");
-        assert_eq!(form.name.read(cx).value().as_ref(), "datadog");
-        let pasted = form.pasted.read(cx).value();
-        assert_eq!(pasted.as_ref(), "https://mcp.datadoghq.com/v1/mcp");
-        assert_eq!(workbench.agents.mcp_servers.len(), 1);
+    add_the_datadog_of_the_usual_site(&view, cx, &user);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.open_mcp_form(window, cx));
     });
     // One of an agent is moved only once told, and its file is copied first.
     cx.update(|window, cx| {

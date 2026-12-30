@@ -6367,3 +6367,7 @@ added; here the pasted text is what is added, with fields for its name and for m
 As in Orca, opening the page checks every server that is on, which starts the programs of those that are started. A
 row offers "Sign in" where a sign-in is wanted and "Enter key" where the server refuses and has none, and adding one
 server with a URL starts its sign-in in the browser when it asks for one.
+
+The catalog of "Add a server" is Orca's: GitHub, Linear and the apps that bots are offered, with a search, the sites
+of Datadog and Intercom, the address of a GitLab, and "Manage" on one that is added. GitHub is put in the fields with
+an `Authorization` header, and "Bearer " is put before a token that is typed alone, at its own address only.

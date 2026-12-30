@@ -15,8 +15,9 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::dialog::button;
-use super::mcp_catalog::{APPS, App as Listed, Category};
+use super::mcp_catalog::{Category, GITHUB, listed};
 use super::mcp_servers::chip;
+use crate::bot_apps::{App as Listed, Variable, host_of};
 use crate::bot_tools::Values;
 use crate::i18n::{tr, trf};
 use crate::mcp::{self, McpServer};
@@ -32,6 +33,10 @@ pub(super) struct Form {
     rows: Vec<(Entity<InputState>, Entity<InputState>)>,
     /// Of several servers that a paste names, those that were unchecked.
     left: BTreeSet<String>,
+    search: Entity<InputState>,
+    /// The app of the catalog whose site or host is being chosen, the site, and the field for the host.
+    choosing: Option<(&'static str, Option<&'static str>)>,
+    host: Entity<InputState>,
 }
 
 impl Workbench {
@@ -42,7 +47,13 @@ impl Workbench {
         let category = None;
         // The fields under it follow what it says.
         cx.observe(&pasted, |_, _, cx| cx.notify()).detach();
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Search servers")));
+        let host = cx.new(|cx| InputState::new(window, cx));
+        cx.observe(&search, |_, _, cx| cx.notify()).detach();
         self.settings.mcp.form = Some(Form {
+            search,
+            choosing: None,
+            host,
             name,
             pasted,
             category,
@@ -66,6 +77,16 @@ impl Workbench {
     #[cfg(test)]
     pub(super) fn close_mcp_form_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.close_mcp_form(window, cx);
+    }
+
+    #[cfg(test)]
+    pub(super) fn search_mcp_catalog(&self, text: &str, window: &mut Window, cx: &mut App) {
+        if let Some(form) = &self.settings.mcp.form {
+            let search = form.search.clone();
+            search.update(cx, |search, cx| {
+                search.set_value(text.to_owned(), window, cx);
+            });
+        }
     }
 
     fn close_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -105,6 +126,13 @@ impl Workbench {
                 }
                 values.retain(|old, _| !old.eq_ignore_ascii_case(&name) || server.url.is_none());
                 values.insert(name, value);
+            }
+            // GitHub's token is typed alone; its header wants it behind "Bearer".
+            if server.url.as_deref() == Some(GITHUB.url)
+                && let Some(token) = values.get_mut("Authorization")
+                && !token.trim().contains(char::is_whitespace)
+            {
+                *token = format!("Bearer {}", token.trim());
             }
         }
         let mut names: Vec<String> = self
@@ -302,22 +330,53 @@ impl Workbench {
         div().flex().flex_col().gap_1().children(rows)
     }
 
-    /// Add one of the catalog; one whose address is only the usual one is put in the fields to be looked at.
-    fn add_listed(&mut self, app: &Listed, window: &mut Window, cx: &mut Context<Self>) {
-        if app.fills {
-            if let Some(form) = &self.settings.mcp.form {
-                let (name, pasted) = (form.name.clone(), form.pasted.clone());
-                name.update(cx, |name, cx| name.set_value(app.id, window, cx));
-                pasted.update(cx, |pasted, cx| {
-                    pasted.set_value(app.url, window, cx);
-                    pasted.focus(window, cx);
+    /// Add one of the catalog. GitHub is put in the fields for its token, and one with several sites or hosts is
+    /// asked which first.
+    fn add_listed(&mut self, app: &'static Listed, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &mut self.settings.mcp.form else {
+            return;
+        };
+        if app.id == GITHUB.id {
+            let (name, pasted) = (form.name.clone(), form.pasted.clone());
+            name.update(cx, |name, cx| name.set_value(app.id, window, cx));
+            pasted.update(cx, |pasted, cx| {
+                pasted.set_value(app.url, window, cx);
+                pasted.focus(window, cx);
+            });
+            form.rows.clear();
+            self.add_value_row(window, cx);
+            if let Some((header, _)) = self.settings.mcp.form.as_ref().and_then(|f| f.rows.first())
+            {
+                header.clone().update(cx, |header, cx| {
+                    header.set_value("Authorization", window, cx);
                 });
             }
             return;
         }
+        let value = match app.variable {
+            Variable::None => Some(String::new()),
+            _ if form.choosing.map(|(id, _)| id) != Some(app.id) => {
+                form.choosing = Some((app.id, None));
+                cx.notify();
+                return;
+            }
+            Variable::Sites { .. } => Some(
+                form.choosing
+                    .and_then(|(_, site)| site)
+                    .unwrap_or_default()
+                    .to_owned(),
+            ),
+            Variable::Host { .. } => host_of(&form.host.read(cx).value()),
+        };
+        let Some(value) = value else {
+            let said = trf("Enter a host name, like {}.", &["gitlab.example.com"]);
+            self.settings.mcp.say(said);
+            cx.notify();
+            return;
+        };
         let server = McpServer {
             name: app.id.to_owned(),
-            url: Some(app.url.to_owned()),
+            url: Some(app.url_at(&value)),
             ..McpServer::default()
         };
         if self.add_server(&server, cx) {
@@ -326,16 +385,66 @@ impl Workbench {
         }
     }
 
-    /// The catalog: chips that narrow it, and a row for each server.
-    fn mcp_catalog(&self, chosen: Option<Category>, cx: &Context<Self>) -> Div {
+    /// The choice of the site or host of `app`, and the button that adds it then.
+    fn listed_blank(form: &Form, app: &'static Listed, cx: &Context<Self>) -> Option<Div> {
+        let (id, picked) = form.choosing?;
+        if id != app.id {
+            return None;
+        }
         let muted = cx.theme().muted_foreground;
-        let listed =
-            std::iter::once(None).chain(Category::ALL.into_iter().filter_map(|category| {
-                APPS.iter()
-                    .any(|app| app.category == category)
-                    .then_some(Some(category))
-            }));
-        let chips = listed.enumerate().map(|(at, category)| {
+        let blank = match &app.variable {
+            Variable::None => return None,
+            Variable::Sites { label, sites } => {
+                let choices = sites.iter().enumerate().map(|(at, &(name, place, value))| {
+                    let said = format!("{name} · {}", tr(place));
+                    let on = picked.map_or(at == 0, |picked| picked == value);
+                    chip("mcp-site", at, said, on, cx).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            if let Some(form) = &mut this.settings.mcp.form {
+                                form.choosing = Some((app.id, Some(value)));
+                                cx.notify();
+                            }
+                        },
+                    ))
+                });
+                div()
+                    .child(tr(label))
+                    .child(div().flex().flex_wrap().gap_1().children(choices))
+            }
+            Variable::Host { label, hint, .. } => div()
+                .child(tr(label))
+                .child(Input::new(&form.host).small())
+                .child(div().text_color(muted).child(tr(hint))),
+        };
+        let go = button("mcp-listed-go", tr("Add"), true, cx)
+            .debug_selector(|| "mcp-listed-go".to_owned())
+            .on_click(cx.listener(move |this, _, window, cx| this.add_listed(app, window, cx)));
+        Some(blank.child(div().flex().justify_end().child(go)))
+    }
+
+    /// The server of the settings that is `app`: of its name, or at one of its addresses.
+    fn listed_as(&self, app: &Listed) -> Option<&McpServer> {
+        let bare = |url: &str| url.trim_end_matches('/').to_owned();
+        let usual = bare(&app.url_at(""));
+        self.agents.mcp_servers.iter().find(|server| {
+            server.name == app.id
+                || server
+                    .url
+                    .as_deref()
+                    .is_some_and(|url| bare(url) == usual || app.elsewhere(url).is_some())
+        })
+    }
+
+    /// The catalog: a search, chips that narrow it, and a row for each server.
+    fn mcp_catalog(&self, form: &Form, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let chosen = form.category;
+        let all = std::iter::once(None).chain(Category::ALL.into_iter().filter_map(|category| {
+            listed()
+                .any(|app| Category::of(app) == category)
+                .then_some(Some(category))
+        }));
+        let chips = all.enumerate().map(|(at, category)| {
             let said = tr(category.map_or("All", Category::name)).to_owned();
             chip("mcp-category", at, said, category == chosen, cx).on_click(cx.listener(
                 move |this, _, _, cx| {
@@ -346,54 +455,76 @@ impl Workbench {
                 },
             ))
         });
-        let shown = APPS
-            .iter()
-            .filter(|app| chosen.is_none_or(|category| app.category == category));
-        let rows = shown.map(|app| {
-            let have = self
-                .agents
-                .mcp_servers
-                .iter()
-                .any(|server| server.name == app.id || server.url.as_deref() == Some(app.url));
-            let add = div()
-                .id(SharedString::from(format!("mcp-add-{}", app.id)))
-                .debug_selector(move || format!("mcp-add-{}", app.id))
-                .px_2()
-                .cursor_pointer()
-                .child(tr("Add"))
-                .on_click(cx.listener(move |this, _, window, cx| this.add_listed(app, window, cx)));
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .py_1()
-                .child(
+        let query = form.search.read(cx).value().to_string();
+        let rows: Vec<Div> = listed()
+            .filter(|app| {
+                chosen.is_none_or(|category| Category::of(app) == category)
+                    && app.matches(&query, tr(app.line))
+            })
+            .map(|app| {
+                let have = self.listed_as(app).map(|server| server.name.clone());
+                let act = |said: &'static str, id: String| {
+                    let selector = id.clone();
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(app.name)
-                        .child(div().truncate().text_color(muted).child(tr(app.line))),
-                )
-                .child(if have {
+                        .id(SharedString::from(id))
+                        .debug_selector(move || selector)
+                        .px_2()
+                        .cursor_pointer()
+                        .child(tr(said))
+                };
+                let action = if let Some(name) = have {
                     div()
-                        .text_color(muted)
-                        .child(tr("Added"))
-                        .into_any_element()
+                        .flex()
+                        .gap_2()
+                        .child(div().text_color(muted).child(tr("Added")))
+                        .child(act("Manage", format!("mcp-manage-{}", app.id)).on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.close_mcp_form(window, cx);
+                                this.open_mcp_details(&name, window, cx);
+                            }),
+                        ))
                 } else {
-                    add.into_any_element()
-                })
-        });
+                    div().child(act("Add", format!("mcp-add-{}", app.id)).on_click(
+                        cx.listener(move |this, _, window, cx| this.add_listed(app, window, cx)),
+                    ))
+                };
+                div()
+                    .flex()
+                    .flex_col()
+                    .py_1()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(app.name)
+                                    .child(div().truncate().text_color(muted).child(tr(app.line))),
+                            )
+                            .child(action),
+                    )
+                    .children(Self::listed_blank(form, app, cx))
+            })
+            .collect();
+        let none = rows
+            .is_empty()
+            .then(|| trf("No server matches “{}”.", &[&query]));
         div()
             .flex()
             .flex_col()
             .gap_2()
+            .child(Input::new(&form.search).small())
             .child(div().flex().flex_wrap().gap_1().children(chips))
             .child(
                 div()
                     .id("mcp-catalog")
                     .max_h(px(280.))
                     .overflow_y_scroll()
-                    .children(rows),
+                    .children(rows)
+                    .children(none),
             )
     }
 
@@ -422,7 +553,7 @@ impl Workbench {
                     this.close_mcp_form(window, cx);
                 }
             }))
-            .child(self.mcp_catalog(form.category, cx))
+            .child(self.mcp_catalog(form, cx))
             .child(heading("Custom server"))
             .child(div().text_color(cx.theme().muted_foreground).child(tr(
                 "Paste a server URL, start command or config, or enter the details yourself.",
