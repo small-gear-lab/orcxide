@@ -298,6 +298,86 @@ cat > ROOT/key
     drop(place);
 }
 
+#[gpui_kit::test]
+fn words_typed_where_a_permission_is_asked_refuse_it_and_outlive_a_reload(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-words-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(
+        project.join("s-9.jsonl"),
+        "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"build it\"}}\n",
+    )
+    .expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    // In the place of this program as the client of the chat.
+    let script = r#"#!/bin/sh
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+echo '{"tool_name":"Bash","tool_input":{"command":"make"},"direct":true}' > "$beside.permission"
+stty -echo -icanon
+printf '\033[?2004h'
+printf waiting > "$ORCXIDE_STATUS"
+cat > ROOT/key
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let shows = |selector: &'static str, cx: &mut VisualTestContext| {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            cx.run_until_parked();
+            cx.refresh().expect("drawn");
+            if cx.debug_bounds(selector).is_some() {
+                return;
+            }
+            assert!(Instant::now() < until, "no {selector}");
+            cx.executor().advance_clock(Duration::from_secs(1));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    shows("deny", cx);
+    // The field takes what is typed without being clicked.
+    cx.simulate_input("use ninja");
+    shows("deny-and-send", cx);
+    assert!(cx.debug_bounds("allow").is_none());
+    let words = std::fs::read_dir(root.join("status"))
+        .expect("status")
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .find(|path| path.extension().is_some_and(|e| e == "words"))
+        .expect("kept");
+    let reload = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.reload_instead(window, cx));
+        });
+    };
+    reload(cx);
+    shows("deny-and-send", cx);
+    click_selector("cancel-words", cx);
+    shows("allow", cx);
+    assert!(!words.exists());
+    reload(cx);
+    shows("allow", cx);
+    assert!(cx.debug_bounds("deny-and-send").is_none());
+    click_selector("deny", cx);
+    drop(place);
+}
+
 /// `/mcp` opens the tray of a structured chat, whose buttons order the client; the page of a sign-in that was asked
 /// for is opened.
 #[gpui_kit::test]

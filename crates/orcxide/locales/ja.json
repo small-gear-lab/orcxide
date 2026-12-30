@@ -6731,5 +6731,6 @@
   "Toggle turn details": "ターンの詳細を切り替えます",
   "Stopping…": "停止中…",
   "Waiting for {}…": "{} の応答を待っています…",
-  "Queue a message to run after the stop": "停止後に実行するメッセージをキューに追加"
+  "Queue a message to run after the stop": "停止後に実行するメッセージをキューに追加",
+  "Esc": "Esc"
 }

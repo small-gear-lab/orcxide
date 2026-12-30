@@ -7022,5 +7022,6 @@
   "Toggle turn details": "Показать или скрыть подробности ответа",
   "Stopping…": "Останавливается…",
   "Waiting for {}…": "Ожидание агента {}…",
-  "Queue a message to run after the stop": "Добавить сообщение в очередь для обработки после остановки"
+  "Queue a message to run after the stop": "Добавить сообщение в очередь для обработки после остановки",
+  "Esc": "Esc"
 }

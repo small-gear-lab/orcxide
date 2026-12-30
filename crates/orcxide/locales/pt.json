@@ -6838,5 +6838,6 @@
   "Toggle turn details": "Alternar detalhes do turno",
   "Stopping…": "Parando…",
   "Waiting for {}…": "Aguardando {}…",
-  "Queue a message to run after the stop": "Colocar uma mensagem na fila para executar após a parada"
+  "Queue a message to run after the stop": "Colocar uma mensagem na fila para executar após a parada",
+  "Esc": "Esc"
 }

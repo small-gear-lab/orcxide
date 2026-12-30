@@ -6759,5 +6759,6 @@
   "Toggle turn details": "Tur ayrıntılarını aç/kapat",
   "Stopping…": "Durduruluyor…",
   "Waiting for {}…": "{} bekleniyor…",
-  "Queue a message to run after the stop": "Durduktan sonra işlenecek bir mesajı sıraya alın"
+  "Queue a message to run after the stop": "Durduktan sonra işlenecek bir mesajı sıraya alın",
+  "Esc": "Esc"
 }

@@ -1,6 +1,8 @@
 // What a permission request shows and how its choices are answered in the terminal follow Orca
 // (https://github.com/stablyai/orca), commit 482c3f763:
 //   src/renderer/src/components/native-chat/prompts/NativeChatApprovalCard.tsx
+//   src/renderer/src/components/native-chat/prompts/NativeChatApprovalReplyFooter.tsx (commit ff0a65441)
+//   src/renderer/src/components/native-chat/prompts/use-native-chat-approval-decline-words.ts (commit ff0a65441)
 //   src/shared/native-chat/input/approvals/native-chat-approval-envelope.ts
 //   src/shared/native-chat/input/native-chat-interactive-prompt.ts
 //   src/shared/terminal/input/agent-smart-keys.ts
@@ -10,10 +12,10 @@
 
 use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -120,6 +122,20 @@ pub(in crate::workbench) fn waiting(status_file: &Path) -> Option<String> {
         .flatten()
 }
 
+/// Where the words typed on the card of a structured chat are kept, so that a reload does not lose them.
+fn words_file(status_file: &Path) -> PathBuf {
+    status_file.with_extension("words")
+}
+
+/// The words that were typed on the card of the request `told`.
+fn kept_words(status_file: &Path, told: &str) -> Option<String> {
+    let kept = fs::read(words_file(status_file)).ok()?;
+    let kept: Value = serde_json::from_slice(&kept).ok()?;
+    let same = kept["asked"].as_str() == Some(told);
+    let words = same.then(|| kept["words"].as_str()).flatten();
+    words.map(str::to_owned)
+}
+
 /// The field of a card in which what to do instead is typed, and the watch on it.
 pub(super) struct Instead {
     field: Entity<InputState>,
@@ -161,6 +177,10 @@ impl Workbench {
         let Some(approval) = takes else {
             if let Some(chat) = &mut self.chat {
                 chat.instead = None;
+                // Words for a request that is gone are not for the next one, however alike.
+                if !permission_file(&chat.status_file).exists() {
+                    let _ = fs::remove_file(words_file(&chat.status_file));
+                }
             }
             return;
         };
@@ -178,14 +198,28 @@ impl Workbench {
             trf("Or tell {} what to do instead…", &[agent])
         };
         let pane = chat.pane;
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let kept = kept_words(&chat.status_file, &approval.told);
+        let field = cx.new(|cx| {
+            let field = InputState::new(window, cx).placeholder(placeholder);
+            field.default_value(kept.unwrap_or_default())
+        });
+        // As in Orca, what is typed where the card appeared goes to it, but not the rest of a message being written.
+        let message = &chat.composer.input;
+        let waits = chat.focus.is_focused(window)
+            || message.focus_handle(cx).is_focused(window) && message.read(cx).value().is_empty();
+        if waits {
+            field.focus_handle(cx).focus(window, cx);
+        }
         let watch = cx.subscribe_in(&field, window, move |this, _, event, window, cx| {
             match event {
                 InputEvent::PressEnter { .. } => {
                     this.with_chat(pane, |this| this.decline_with_words(window, cx));
                 }
                 // The buttons follow what is typed.
-                InputEvent::Change => cx.notify(),
+                InputEvent::Change => {
+                    this.with_chat(pane, |this| this.keep_words(cx));
+                    cx.notify();
+                }
                 _ => {}
             }
         });
@@ -195,6 +229,49 @@ impl Workbench {
                 _watch: watch,
             });
         }
+        cx.notify();
+    }
+
+    /// Keep what is typed on the card for its request, and drop it once nothing is.
+    fn keep_words(&self, cx: &App) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let Some((instead, approval)) = chat.instead.as_ref().zip(chat.approval.as_ref()) else {
+            return;
+        };
+        let words = instead.field.read(cx).value();
+        let file = words_file(&chat.status_file);
+        // Losing them over a reload is all that a failure costs.
+        let _ = if words.is_empty() {
+            fs::remove_file(file)
+        } else {
+            let kept = serde_json::json!({"asked": approval.told, "words": words.as_ref()});
+            fs::write(file, kept.to_string())
+        };
+    }
+
+    /// Take back what was typed on the card.
+    fn clear_words(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = self.chat.as_ref().and_then(|c| c.instead.as_ref());
+        if let Some(field) = field.map(|instead| instead.field.clone()) {
+            field.update(cx, |field, cx| field.set_value("", window, cx));
+            self.keep_words(cx);
+        }
+        cx.notify();
+    }
+
+    /// Stands for a reload, after which the card gets its field anew.
+    #[cfg(test)]
+    pub(in crate::workbench) fn reload_instead(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(chat) = &mut self.chat {
+            chat.instead = None;
+        }
+        self.follow_instead(window, cx);
         cx.notify();
     }
 
@@ -222,6 +299,7 @@ impl Workbench {
         let keys = Written::Keys(crate::acp::input::told(&order));
         self.write_to(pane, &kind, vec![(Duration::ZERO, keys)], Kept::Answer, cx);
         if let Some(chat) = &mut self.chat {
+            let _ = fs::remove_file(words_file(&chat.status_file));
             chat.instead = None;
             if let Some(approval) = &mut chat.approval {
                 approval.answered = true;
@@ -377,7 +455,17 @@ impl Workbench {
             .border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .children(approval.map(|approval| Self::asked_for(approval, cx)))
-            .children(instead.map(|(field, _)| Input::new(&field).small()))
+            .children(instead.map(|(field, words)| {
+                div()
+                    // As in Orca, Escape takes back typed words first.
+                    .capture_action(cx.listener(move |this, _: &Escape, window, cx| {
+                        if words {
+                            this.clear_words(window, cx);
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .child(Input::new(&field).small())
+            }))
             .child(buttons)
     }
 
@@ -391,15 +479,10 @@ impl Workbench {
         let send = button("deny-and-send", label.to_owned(), true, cx)
             .debug_selector(|| "deny-and-send".to_owned())
             .on_click(cx.listener(|this, _, window, cx| this.decline_with_words(window, cx)));
-        let cancel = button("cancel-words", tr("Cancel").to_owned(), false, cx).on_click(
-            cx.listener(|this, _, window, cx| {
-                let field = this.chat.as_ref().and_then(|c| c.instead.as_ref());
-                if let Some(field) = field.map(|instead| instead.field.clone()) {
-                    field.update(cx, |field, cx| field.set_value("", window, cx));
-                }
-                cx.notify();
-            }),
-        );
+        let cancel = button("cancel-words", tr("Cancel").to_owned(), false, cx)
+            .debug_selector(|| "cancel-words".to_owned())
+            .child(div().text_xs().opacity(0.7).child(tr("Esc")))
+            .on_click(cx.listener(|this, _, window, cx| this.clear_words(window, cx)));
         div().flex().flex_wrap().gap_2().child(send).child(cancel)
     }
 

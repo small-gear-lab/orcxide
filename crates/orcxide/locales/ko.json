@@ -6732,5 +6732,6 @@
   "Toggle turn details": "턴 세부 정보 전환",
   "Stopping…": "중지하는 중…",
   "Waiting for {}…": "{} 응답 대기 중…",
-  "Queue a message to run after the stop": "중지 후에 실행할 메시지를 대기열에 추가"
+  "Queue a message to run after the stop": "중지 후에 실행할 메시지를 대기열에 추가",
+  "Esc": "Esc"
 }

@@ -6732,5 +6732,6 @@
   "Toggle turn details": "切换回合详情",
   "Stopping…": "正在停止…",
   "Waiting for {}…": "正在等待 {}…",
-  "Queue a message to run after the stop": "将消息加入队列，在停止后运行"
+  "Queue a message to run after the stop": "将消息加入队列，在停止后运行",
+  "Esc": "Esc"
 }
