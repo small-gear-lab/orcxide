@@ -6811,5 +6811,6 @@
   "This chat's agent": "此聊天的智能体",
   "A channel": "频道",
   "Match in session metadata": "会话元数据中有匹配项",
-  "Resume in New Terminal": "在新终端中恢复"
+  "Resume in New Terminal": "在新终端中恢复",
+  "Reveal Artifacts Folder": "显示产物文件夹"
 }

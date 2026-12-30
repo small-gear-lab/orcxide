@@ -7101,5 +7101,6 @@
   "This chat's agent": "Агент этого чата",
   "A channel": "Канал",
   "Match in session metadata": "Совпадение в метаданных сессии",
-  "Resume in New Terminal": "Продолжить в новом терминале"
+  "Resume in New Terminal": "Продолжить в новом терминале",
+  "Reveal Artifacts Folder": "Показать папку артефактов"
 }

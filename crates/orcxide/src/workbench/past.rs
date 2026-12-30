@@ -577,6 +577,25 @@ fn copy_prompt(label: &'static str, session: &Session, last: bool) -> PopupMenuI
     })
 }
 
+/// A file that Antigravity made in a conversation, to show the folder of them: the first by name of those beside its
+/// records, which are in directories of their own.
+fn artifact_of(session: &Session) -> Option<PathBuf> {
+    if session.agent != "antigravity" {
+        return None;
+    }
+    let records = session
+        .file
+        .ancestors()
+        .find(|path| path.ends_with(".system_generated"))?;
+    fs::read_dir(records.parent()?)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        .map(|entry| entry.path())
+        .min()
+}
+
 /// The menu of a session.
 fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
     let Handed {
@@ -627,6 +646,12 @@ fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
         menu = menu.item(
             PopupMenuItem::new(tr("Open Working Directory"))
                 .on_click(move |_, _, cx| cx.open_with_system(&directory)),
+        );
+    }
+    if let Some(artifact) = artifact_of(&session) {
+        menu = menu.item(
+            PopupMenuItem::new(tr("Reveal Artifacts Folder"))
+                .on_click(move |_, _, cx| cx.reveal_path(&artifact)),
         );
     }
     menu = menu.separator();
@@ -1632,5 +1657,37 @@ mod tests {
             "\u{2026}about the Cookie"
         );
         assert_eq!(super::trimmed("A Cookie", &words), "A Cookie");
+    }
+
+    #[test]
+    fn the_folder_of_artifacts_is_shown_by_the_first_file_in_it() {
+        let root = std::env::temp_dir().join(format!("orcxide-artifacts-{}", std::process::id()));
+        let logs = root.join("brain/c1/.system_generated/logs");
+        std::fs::create_dir_all(&logs).expect("directory");
+        let mut session = super::Session {
+            agent: "antigravity",
+            id: "c1".to_owned(),
+            directory: None,
+            title: String::new(),
+            modified: 0,
+            created: 0,
+            file: logs.join("transcript.jsonl"),
+            text: String::new(),
+            preview: String::new(),
+            branch: None,
+            model: None,
+            empty: false,
+        };
+        assert_eq!(super::artifact_of(&session), None);
+        for name in [".hidden", "walkthrough.md", "plan.md"] {
+            std::fs::write(root.join("brain/c1").join(name), "x").expect("write");
+        }
+        assert_eq!(
+            super::artifact_of(&session),
+            Some(root.join("brain/c1/plan.md"))
+        );
+        session.agent = "claude";
+        assert_eq!(super::artifact_of(&session), None);
+        let _ = std::fs::remove_dir_all(root);
     }
 }

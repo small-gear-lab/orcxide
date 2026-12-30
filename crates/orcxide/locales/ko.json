@@ -6811,5 +6811,6 @@
   "This chat's agent": "이 채팅의 에이전트",
   "A channel": "채널",
   "Match in session metadata": "세션 메타데이터 일치",
-  "Resume in New Terminal": "새 터미널에서 재개"
+  "Resume in New Terminal": "새 터미널에서 재개",
+  "Reveal Artifacts Folder": "아티팩트 폴더 열기"
 }

@@ -6094,3 +6094,7 @@ Under a session that a search found, what was said around the first word is show
 ## Where a past session is resumed (ported from Orca)
 
 The menu of a past Claude Code or Codex session offers "Resume in New Chat" and "Resume in New Terminal". A conversation that a chat of this window holds is forked into the terminal, so that the chat keeps its own, as Orca does. Differences: Orca shows these items on the rows its native chat owns and its copy of a queued-prompt confirmation is not needed here, as a chat of orcxide keeps its queue; a click on the row resumes as before.
+
+## The artifacts of a past Antigravity session (ported from Orca)
+
+Its menu offers "Reveal Artifacts Folder" when the conversation has files beside its records, and shows the first of them by name in the file manager.

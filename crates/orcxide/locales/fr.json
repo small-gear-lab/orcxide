@@ -6914,5 +6914,6 @@
   "This chat's agent": "Agent de ce chat",
   "A channel": "Un canal",
   "Match in session metadata": "Correspondance dans les métadonnées de la session",
-  "Resume in New Terminal": "Reprendre dans un nouveau terminal"
+  "Resume in New Terminal": "Reprendre dans un nouveau terminal",
+  "Reveal Artifacts Folder": "Révéler le dossier des artefacts"
 }

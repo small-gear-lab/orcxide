@@ -6838,5 +6838,6 @@
   "This chat's agent": "Bu sohbetin ajanı",
   "A channel": "Bir kanal",
   "Match in session metadata": "Oturum meta verisinde eşleşme",
-  "Resume in New Terminal": "Yeni terminalde sürdür"
+  "Resume in New Terminal": "Yeni terminalde sürdür",
+  "Reveal Artifacts Folder": "Yapıt Klasörünü Göster"
 }

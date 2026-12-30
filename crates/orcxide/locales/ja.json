@@ -6810,5 +6810,6 @@
   "This chat's agent": "このチャットの Agent",
   "A channel": "チャンネル",
   "Match in session metadata": "セッションメタデータ内の一致",
-  "Resume in New Terminal": "新しいターミナルで再開"
+  "Resume in New Terminal": "新しいターミナルで再開",
+  "Reveal Artifacts Folder": "アーティファクトフォルダーを表示"
 }
