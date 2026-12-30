@@ -828,11 +828,13 @@ impl Workbench {
     }
 
     /// What goes on beside the window as long as it is there.
-    fn watch(&self, window: &Window, cx: &Context<Self>) {
+    fn watch(&self, window: &Window, cx: &mut Context<Self>) {
         self.refresh(window, cx);
         Self::ask_before_closing(window, cx);
         Self::watch_usage(window, cx);
         Self::watch_agents(window, cx);
+        cx.observe_keystrokes(|this, _, _, _| this.attention.input())
+            .detach();
         cx.on_app_quit(|this, cx| {
             this.count_all_rest(cx);
             async {}
@@ -1888,8 +1890,15 @@ impl Workbench {
         }))
     }
 
+    /// What the user does in the window says that they are there.
+    fn note_input(root: Div, cx: &Context<Self>) -> Div {
+        root.on_mouse_move(cx.listener(|this, _, _, _| this.attention.input()))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.attention.input()))
+            .on_scroll(cx.listener(|this, _, _, _| this.attention.input()))
+    }
+
     fn view_actions(root: Div, cx: &Context<Self>) -> Div {
-        Self::dictation_actions(root, cx)
+        Self::dictation_actions(Self::note_input(root, cx), cx)
             .on_action(cx.listener(|this, _: &ShowTasks, window, cx| {
                 this.toggle_tasks(window, cx);
             }))

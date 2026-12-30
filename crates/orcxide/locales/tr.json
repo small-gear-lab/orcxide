@@ -6737,5 +6737,9 @@
   "\"{}\" couldn't start.": "\"{}\" başlatılamadı.",
   "\"{}\" ended before it finished.": "\"{}\" tamamlanmadan sona erdi.",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "\"{}\" son 10 dakikada {} çağrıyı reddetti. Beklemiyorsanız duraklatın.",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\" saatlik {} çalıştırma sınırına ulaştı; diğer çağrılar bekliyor. Durdurmak için duraklatın."
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\" saatlik {} çalıştırma sınırına ulaştı; diğer çağrılar bekliyor. Durdurmak için duraklatın.",
+  "Notifications are disabled": "Bildirimler kapalı",
+  "Test notification sent": "Test bildirimi gönderildi",
+  "System did not show the notification": "Sistem bildirimi göstermedi",
+  "Check your desktop notification settings for orcxide.": "Masaüstünüzün orcxide bildirim ayarlarını kontrol edin."
 }

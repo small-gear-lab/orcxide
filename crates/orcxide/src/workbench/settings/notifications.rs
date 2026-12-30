@@ -212,18 +212,30 @@ impl Workbench {
             .child(format!("{volume}%"))
     }
 
-    pub(super) fn test_control(cx: &Context<Self>) -> Div {
-        div().child(
-            Button::new("notification-test")
-                .debug_selector(|| "notification-test".to_owned())
-                .outline()
-                .small()
-                .label(tr("Send test notification"))
-                .on_click(cx.listener(|this, _, window, cx| {
-                    cx.stop_propagation();
-                    this.send_test_notification(window, cx);
-                })),
-        )
+    pub(super) fn test_control(&self, cx: &Context<Self>) -> Div {
+        let tested = self.attention.tested.map(|(said, hint)| {
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr(said))
+                .children(hint.map(|hint| div().child(tr(hint))))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                Button::new("notification-test")
+                    .debug_selector(|| "notification-test".to_owned())
+                    .outline()
+                    .small()
+                    .label(tr("Send test notification"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.send_test_notification(window, cx);
+                    })),
+            )
+            .children(tested)
     }
 }
 

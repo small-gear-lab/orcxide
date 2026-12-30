@@ -40,6 +40,8 @@ use crate::status::{Status, permission_file, question_file};
 
 /// What comes this soon after a notification of the same workspace says nothing more.
 const COOLDOWN: Duration = Duration::from_secs(5);
+/// Without input for this long, the user is not looking, whatever window is focused.
+const AWAY: Duration = Duration::from_secs(180);
 /// How long a bell waits, so that the finished turn of an agent that rang it is told in its place.
 const BELL_GRACE: Duration = Duration::from_millis(250);
 /// As `BELL_GRACE`, where an agent works, whose end is read from what it reports.
@@ -185,6 +187,25 @@ pub(super) struct Attention {
     screen: Option<Awake>,
     burst: Burst,
     pub(super) announced: Announced,
+    /// What became of the last test notification: a heading, and what to do about it.
+    pub(super) tested: Option<(&'static str, Option<&'static str>)>,
+    /// When the window last had input; `None` until it has had any, when the user has just opened it.
+    last_input: Option<Instant>,
+    /// The tabs that are unread only because the user was away from the window that shows them.
+    pub(super) unseen: HashSet<Id>,
+}
+
+impl Attention {
+    /// The user did something in the window.
+    pub(super) fn input(&mut self) {
+        self.last_input = Some(Instant::now());
+    }
+
+    // As `agent-auto-ack-presence.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+    // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    pub(super) fn present(&self) -> bool {
+        self.last_input.is_none_or(|at| at.elapsed() < AWAY)
+    }
 }
 
 /// The program that holds the machine awake; closing its input ends it, also when orcxide dies.
@@ -254,7 +275,10 @@ pub(super) fn notify(
     }
     if !child.wait()?.success() && shown.is_some() {
         // A `notify-send` that knows no actions still shows the notification.
-        ask(&[]).stdout(Stdio::null()).status()?;
+        let ended = ask(&[]).stdout(Stdio::null()).status()?;
+        if !ended.success() {
+            return Err(io::Error::other(ended.to_string()));
+        }
         return Ok(false);
     }
     Ok(clicked)
@@ -583,10 +607,14 @@ impl Workbench {
         ) {
             return;
         }
-        let seen = looking && self.on_screen(at, index);
+        let shown = looking && self.on_screen(at, index);
+        let seen = shown && self.attention.present();
         // Orca keeps quiet for the whole workspace that is shown in the focused window.
         let in_shown = looking && at == self.active;
         let tab = &mut self.workspaces[at].tabs[index];
+        if shown && !seen {
+            self.attention.unseen.insert(tab.id);
+        }
         if !seen {
             tab.unread = true;
             cx.notify();
@@ -661,10 +689,46 @@ impl Workbench {
         .detach();
     }
 
-    pub(super) fn send_test_notification(&mut self, window: &Window, cx: &Context<Self>) {
+    // What is said of it follows `notification-test-delivery.ts` of Orca (https://github.com/stablyai/orca), commit
+    // ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    pub(super) fn send_test_notification(&mut self, window: &Window, cx: &mut Context<Self>) {
+        cx.notify();
+        if !self.notifications.enabled {
+            self.attention.tested = Some(("Notifications are disabled", None));
+            return;
+        }
+        self.attention.tested = None;
         let title = tr("orcxide notifications are on").to_owned();
         let body = tr("This is a test notification from orcxide.").to_owned();
-        self.show_notification(None, title, body, window, cx);
+        let program = self.programs.notify.clone();
+        let quiet = sounds::chosen(&self.notifications) != "system";
+        let (delivered, delivery) = async_channel::bounded(1);
+        thread::spawn(move || {
+            let shown = delivered.clone();
+            let came = notify(&program, &title, &body, quiet, move |_| {
+                let _ = shown.try_send(true);
+            });
+            if let Err(error) = &came {
+                eprintln!("orcxide: {}: {error}", program.display());
+            }
+            let _ = delivered.try_send(came.is_ok());
+        });
+        self.play_sound();
+        cx.spawn_in(window, async move |this, cx| {
+            let delivered = delivery.recv().await.unwrap_or(false);
+            let _ = this.update(cx, |this, cx| {
+                this.attention.tested = Some(if delivered {
+                    ("Test notification sent", None)
+                } else {
+                    (
+                        "System did not show the notification",
+                        Some("Check your desktop notification settings for orcxide."),
+                    )
+                });
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Show it, with its sound; a click on it leads to the tab, and to the pane of its split that is named.
@@ -1474,5 +1538,61 @@ mod tests {
                 assert_eq!(this.workspaces[0].tabs[0].active, other);
             });
         });
+    }
+    #[gpui_kit::test]
+    fn what_comes_while_the_user_is_away_stays_unread_until_they_do_something(
+        cx: &mut TestAppContext,
+    ) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-away-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let status = root.join("a.status");
+        let (view, cx) = workbench(cx);
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let pane = this.workspaces[0].tabs[0].active;
+                this.panes.get_mut(&pane).expect("pane").status_file = Some(status.clone());
+                let before = std::time::Instant::now().checked_sub(super::AWAY);
+                this.attention.last_input = before;
+                for told in ["working", "done"] {
+                    std::fs::write(&status, told).expect("status");
+                    this.read_statuses(window, cx);
+                }
+                assert!(this.workspaces[0].tabs[0].unread);
+                this.attention.input();
+                this.read_statuses(window, cx);
+                assert!(!this.workspaces[0].tabs[0].unread);
+            });
+        });
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[gpui_kit::test]
+    fn a_test_notification_says_whether_it_was_shown(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (view, cx) = workbench(cx);
+        for (program, said) in [
+            ("true", "Test notification sent"),
+            ("false", "System did not show the notification"),
+        ] {
+            cx.update(|window, cx| {
+                view.update(cx, |this, cx| {
+                    this.programs.notify = program.into();
+                    this.send_test_notification(window, cx);
+                });
+            });
+            let started = std::time::Instant::now();
+            loop {
+                cx.run_until_parked();
+                let tested = cx.read_entity(&view, |this, _| this.attention.tested);
+                if tested.is_some_and(|tested| tested.0 == said) {
+                    break;
+                }
+                assert!(started.elapsed().as_secs() < 10, "{tested:?}");
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
     }
 }

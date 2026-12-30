@@ -6,7 +6,7 @@ use crate::remotes::Remote;
 use crate::said::first_request;
 use crate::saved::OnHost;
 use crate::tab_title::tab_title;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
@@ -95,6 +95,32 @@ fn note_seen(file: Option<&Path>) {
     if !looked.exists() {
         let _ = fs::write(looked, "");
     }
+}
+
+/// A bot that ends a turn with only the quiet marker has nothing to tell.
+fn quiet_bot(bots: &[Bot], path: Option<&Path>, status: Status, said: Option<&Said>) -> bool {
+    let home = path.is_some_and(|path| bots.iter().any(|bot| bot.home == path));
+    home && status == Status::Done && said.is_some_and(Said::quiet)
+}
+
+/// What the agent of `tab` is called in a notification.
+fn called(tab: &Tab, typed: Option<&'static str>) -> String {
+    let typed = || typed.map(|id| presence::name_of(id).to_owned());
+    let name = tab.name.clone().or_else(typed);
+    name.unwrap_or_else(|| tr("An agent").to_owned())
+}
+
+fn says_done(file: Option<&Path>) -> bool {
+    file.is_some_and(|f| fs::read_to_string(f).is_ok_and(|t| t.trim() == "done"))
+}
+
+/// Mark read what came while the user was away, now that they see it.
+fn seen_at_last(unseen: &mut HashSet<Id>, tab: &mut Tab, seen: bool) -> bool {
+    let read = seen && unseen.remove(&tab.id);
+    if read {
+        tab.unread = false;
+    }
+    read
 }
 
 impl Workbench {
@@ -727,6 +753,7 @@ impl Workbench {
         // The panes whose agent began to work, or left that.
         let mut edges = Vec::new();
         let looking = window.is_window_active();
+        let present = self.attention.present();
         let active = self.active;
         let quiet_when_focused = self.notifications.suppress_when_focused;
         for (at, workspace) in self.workspaces.iter_mut().enumerate() {
@@ -740,7 +767,10 @@ impl Workbench {
                         self.inbox.limits.insert(agent.clone(), found);
                     }
                 }
-                let seen = looking && at == active && index == workspace.current;
+                let shown = looking && at == active && index == workspace.current;
+                // What is on screen is read once the user is there to read it.
+                let seen = shown && present;
+                changed |= seen_at_last(&mut self.attention.unseen, tab, seen);
                 // A terminal that was looked at is the user's: an automation does not close it.
                 note_seen(tab.status_file.as_deref().filter(|_| seen));
                 let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, &mut edges, cx);
@@ -750,10 +780,7 @@ impl Workbench {
                     let file = file.or_else(|| tab.status_file.as_deref().filter(|_| of_agent));
                     changed |= name_tab(&mut self.inbox.titles, tab, file);
                 }
-                let resting = tab
-                    .status_file
-                    .as_deref()
-                    .is_some_and(|f| fs::read_to_string(f).is_ok_and(|t| t.trim() == "done"));
+                let resting = says_done(tab.status_file.as_deref());
                 tab.idle_since =
                     (!seen && resting).then(|| tab.idle_since.unwrap_or_else(Instant::now));
                 if found == tab.status {
@@ -786,24 +813,23 @@ impl Workbench {
                 if let Some(status) = found {
                     let said = spoke.as_deref().and_then(Said::read);
                     // A bot that ends a turn with only the quiet marker has nothing to tell.
-                    let bot_home = workspace
-                        .path
-                        .as_ref()
-                        .is_some_and(|path| self.bots.list.iter().any(|bot| &bot.home == path));
-                    if bot_home && status == Status::Done && said.as_ref().is_some_and(Said::quiet)
-                    {
+                    if quiet_bot(
+                        &self.bots.list,
+                        workspace.path.as_deref(),
+                        status,
+                        said.as_ref(),
+                    ) {
                         continue;
                     }
                     tab.unread = !seen && !matches!(status, Status::Working | Status::Running);
+                    if shown && !seen && tab.unread {
+                        self.attention.unseen.insert(tab.id);
+                    }
                     // As in Orca, nothing is said of the workspace that is shown in the focused window.
                     if looking && at == active && quiet_when_focused {
                         continue;
                     }
-                    let agent = tab
-                        .name
-                        .clone()
-                        .or_else(|| typed.map(|id| presence::name_of(id).to_owned()))
-                        .unwrap_or_else(|| tr("An agent").to_owned());
+                    let agent = called(tab, typed);
                     let told = spoke.clone().or_else(|| tab.status_file.clone());
                     calls.push((tab.id, agent, workspace.path.clone(), (status, told), said));
                 }
@@ -811,7 +837,7 @@ impl Workbench {
         }
         self.count_work(edges, cx);
         changed |= self.turns_moved(began, rested, ended, window, cx);
-        self.call_all(looking, calls, window, cx);
+        self.call_all(looking, present, calls, window, cx);
         self.watch_codex_servers(Instant::now(), cx);
         self.hibernate(window, cx);
         self.follow_chats(window, cx);
@@ -833,12 +859,13 @@ impl Workbench {
     fn call_all(
         &mut self,
         looking: bool,
+        present: bool,
         calls: Vec<Call>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
         // Before what is new: what was seen or answered since is taken back.
-        self.retire_announced(looking);
+        self.retire_announced(looking && present);
         if !looking && !calls.is_empty() {
             self.mark_tray(cx);
         }

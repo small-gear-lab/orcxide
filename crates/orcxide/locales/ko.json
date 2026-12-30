@@ -6710,5 +6710,9 @@
   "\"{}\" couldn't start.": "\"{}\"을(를) 시작할 수 없었습니다.",
   "\"{}\" ended before it finished.": "\"{}\"이(가) 완료되기 전에 종료되었습니다.",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "\"{}\"이(가) 지난 10분 동안 호출 {}건을 거부했습니다. 예상한 호출이 아니면 일시 중지하세요.",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\"이(가) 시간당 실행 한도 {}회에 도달했습니다. 이후 호출은 대기합니다. 멈추려면 일시 중지하세요."
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\"이(가) 시간당 실행 한도 {}회에 도달했습니다. 이후 호출은 대기합니다. 멈추려면 일시 중지하세요.",
+  "Notifications are disabled": "알림이 꺼져 있습니다",
+  "Test notification sent": "테스트 알림을 보냈습니다",
+  "System did not show the notification": "시스템에서 알림을 표시하지 않았습니다",
+  "Check your desktop notification settings for orcxide.": "데스크톱의 orcxide 알림 설정을 확인하세요."
 }

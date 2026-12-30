@@ -3503,7 +3503,7 @@ impl Workbench {
             Control::AppIcon => Self::app_icon_control(config, fixed, cx),
             Control::Sound => Self::sound_control(config, fixed, cx),
             Control::Volume => self.volume_control(config, fixed, cx),
-            Control::Test => Self::test_control(cx),
+            Control::Test => self.test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
             Control::Encoding => Self::encoding_control(config, fixed, cx),
             Control::Zoom => Self::zoom_control(config, fixed, cx),

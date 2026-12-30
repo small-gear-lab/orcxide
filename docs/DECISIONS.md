@@ -5894,3 +5894,14 @@ default app.
 A bell waits before it is told: a quarter of a second, or a second and a half in a tab whose agent works, since
 orcxide reads what an agent reports once a second. The statuses are read then, and a finished turn that is told takes
 the bell's place.
+
+## Read only while the user is there (ported from Orca)
+
+What an agent came to in the focused window is marked read, and its notification taken back, only with input within
+the last three minutes, as Orca's idle time of the desktop. Wayland tells no program that without a protocol of its
+own, so it is the input of orcxide's windows that counts; a window that was just opened counts as looked at.
+
+## What became of a test notification (ported from Orca)
+
+The settings say under the button what Orca says in a toast: that it was sent, that the system did not show it, or
+that notifications are disabled. orcxide has no toasts.

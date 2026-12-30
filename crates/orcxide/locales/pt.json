@@ -6816,5 +6816,9 @@
   "\"{}\" couldn't start.": "“{}” não pôde ser iniciada.",
   "\"{}\" ended before it finished.": "“{}” terminou antes de ser concluída.",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "“{}” recusou {} chamadas nos últimos 10 minutos. Se você não as espera, pause.",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "“{}” atingiu o limite de {} execuções por hora; outras chamadas aguardam. Para interrompê-las, pause."
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "“{}” atingiu o limite de {} execuções por hora; outras chamadas aguardam. Para interrompê-las, pause.",
+  "Notifications are disabled": "As notificações estão desativadas",
+  "Test notification sent": "Notificação de teste enviada",
+  "System did not show the notification": "O sistema não mostrou a notificação",
+  "Check your desktop notification settings for orcxide.": "Verifique as configurações de notificação da área de trabalho para o orcxide."
 }

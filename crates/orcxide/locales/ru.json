@@ -7000,5 +7000,9 @@
   "\"{}\" couldn't start.": "Не удалось запустить «{}».",
   "\"{}\" ended before it finished.": "«{}» завершилась, не закончив работу.",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "«{}» отклонила вызовов за последние 10 минут: {}. Если вы их не ждёте, приостановите её.",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "«{}» достигла предела запусков в час ({}); остальные вызовы ждут. Чтобы остановить их, приостановите её."
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "«{}» достигла предела запусков в час ({}); остальные вызовы ждут. Чтобы остановить их, приостановите её.",
+  "Notifications are disabled": "Уведомления отключены",
+  "Test notification sent": "Тестовое уведомление отправлено",
+  "System did not show the notification": "Система не показала уведомление",
+  "Check your desktop notification settings for orcxide.": "Проверьте настройки уведомлений рабочего стола для orcxide."
 }

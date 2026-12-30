@@ -6709,5 +6709,9 @@
   "\"{}\" couldn't start.": "「{}」を開始できませんでした。",
   "\"{}\" ended before it finished.": "「{}」は完了する前に終了しました。",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "「{}」は直近 10 分間に {} 件の呼び出しを拒否しました。想定外であれば一時停止してください。",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "「{}」は 1 時間あたり {} 回の実行上限に達しました。以降の呼び出しは待機します。止めるには一時停止してください。"
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "「{}」は 1 時間あたり {} 回の実行上限に達しました。以降の呼び出しは待機します。止めるには一時停止してください。",
+  "Notifications are disabled": "通知は無効です",
+  "Test notification sent": "テスト通知を送信しました",
+  "System did not show the notification": "システムが通知を表示しませんでした",
+  "Check your desktop notification settings for orcxide.": "デスクトップの orcxide の通知設定を確認してください。"
 }

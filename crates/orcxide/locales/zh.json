@@ -6710,5 +6710,9 @@
   "\"{}\" couldn't start.": "“{}”无法启动。",
   "\"{}\" ended before it finished.": "“{}”在完成前就结束了。",
   "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "“{}”在过去 10 分钟内拒绝了 {} 次调用。如果不是预期的，请暂停它。",
-  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "“{}”已达到每小时 {} 次运行上限；更多调用将等待。要停止请暂停它。"
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "“{}”已达到每小时 {} 次运行上限；更多调用将等待。要停止请暂停它。",
+  "Notifications are disabled": "通知已停用",
+  "Test notification sent": "已发送测试通知",
+  "System did not show the notification": "系统未显示通知",
+  "Check your desktop notification settings for orcxide.": "请检查桌面中 orcxide 的通知设置。"
 }
