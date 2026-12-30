@@ -6051,3 +6051,7 @@ The line under the name says "Paused", "Running <automation>" (the terminal of i
 ## "Made by" and "Move to Project" (ported from Orca)
 
 A card of a workspace that is listed under a bot says "Made by <bot>", and its menu has "Move to Project", which keeps the workspace in `<bots>.handed.released.json` so that no bot lists it. Handing it to a bot again undoes that. Nothing is deleted or written over, so it asks nothing.
+
+## The Home Chat tab (ported from Orca)
+
+The tab of a bot's Home Chat is named "Home", leads its group and is drawn before the strip, so it is not scrolled away. A title the user typed still wins. It can be closed, as before.

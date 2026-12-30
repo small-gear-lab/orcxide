@@ -1287,8 +1287,10 @@ impl Workbench {
             .agents
             .name_tabs
             .then(|| self.inbox.titles.get(&tab.id));
+        let home = self.bots.pinned_homes.contains(&tab.id);
         tab.custom_title
             .clone()
+            .or_else(|| home.then(|| tr("Home").to_owned()))
             .or_else(|| tab.chat_name.clone())
             .or_else(|| made.flatten().cloned())
             .or_else(|| tab.name.clone())

@@ -112,6 +112,8 @@ pub(super) struct Roster {
     /// Chats that were started for mail: where each reports, its bot's home and the name it gets once its
     /// conversation is known.
     pub(super) chat_names: Vec<(PathBuf, PathBuf, String)>,
+    /// The tabs that hold a Home Chat: each is "Home", and leads its strip.
+    pub(super) pinned_homes: std::collections::BTreeSet<u64>,
     /// The items of all bots, the last changed first.
     pub(super) items: Vec<orcxide_core::Item>,
     /// The items that a bot asked about since they were first read, to be told of; `None` until then, so that what was
@@ -202,6 +204,7 @@ impl Default for Roster {
             results: HashMap::new(),
             opened_results: std::collections::BTreeSet::new(),
             chat_names: Vec::new(),
+            pinned_homes: std::collections::BTreeSet::new(),
             tidying: None,
             looks: HashMap::new(),
             looking: std::collections::BTreeSet::new(),

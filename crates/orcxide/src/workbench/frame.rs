@@ -649,6 +649,7 @@ impl Workbench {
                 |row| row.pr(px(CLOSE_ROOM)),
             )
             .children(self.bot_banner(cx).filter(|_| first))
+            .children(self.home_pill(group, cx))
             .child(Self::scrolled_strip(
                 id,
                 self.strip(group, first, cx),
@@ -687,6 +688,27 @@ impl Workbench {
             }))
     }
 
+    /// The pill of the Home Chat of a bot, when this group has it.
+    fn home_pill(&self, group: &Group, cx: &Context<Self>) -> Option<Div> {
+        let tabs = &self.workspace().tabs;
+        let (place, id) = group
+            .items
+            .iter()
+            .enumerate()
+            .find_map(|(place, &item)| match item {
+                Item::Terminal(id) if self.bots.pinned_homes.contains(&id) => Some((place, id)),
+                _ => None,
+            })?;
+        let (index, tab) = tabs.iter().enumerate().find(|(_, tab)| tab.id == id)?;
+        let pill = self.tab_pill(index, tab, (group, place), cx);
+        Some(
+            div()
+                .flex_none()
+                .debug_selector(|| "home-tab".to_owned())
+                .child(pill),
+        )
+    }
+
     /// The pills of a group, scrolled to the one that is new or newly chosen.
     fn strip(&self, group: &Group, first: bool, cx: &Context<Self>) -> Stateful<Div> {
         if group.revealed.replace(group.shown) != group.shown
@@ -700,6 +722,8 @@ impl Workbench {
             .iter()
             .enumerate()
             .filter_map(|(place, &item)| match item {
+                // It stands before the strip, where it is not scrolled away.
+                Item::Terminal(id) if self.bots.pinned_homes.contains(&id) => None,
                 Item::Terminal(id) => {
                     let (index, tab) = tabs.iter().enumerate().find(|(_, tab)| tab.id == id)?;
                     let pill = self.tab_pill(index, tab, (group, place), cx);

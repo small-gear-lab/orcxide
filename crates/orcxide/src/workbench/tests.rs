@@ -13233,6 +13233,9 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
     cx.update(|_, cx| view.update(cx, |workbench, _| workbench.follow_home_chats()));
     let kept = orcxide_core::HomeChat::read(&scout.home).expect("kept");
     assert_eq!(kept.session.as_deref(), Some("0a1b2c"));
+    // Its tab is "Home" and stands before the strip.
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("home-tab").is_some());
 
     // Another click shows the same chat.
     press("bot-0", cx);

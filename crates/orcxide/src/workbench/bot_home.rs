@@ -13,7 +13,8 @@ use orcxide_core::{Bot, ChatNotes, HomeChat};
 use super::Workbench;
 use super::bot_items::To;
 use crate::cli::handover::Why;
-use crate::status::{keep_session, session_file};
+use crate::groups::Item;
+use crate::status::{conversation, keep_session, session_file};
 
 impl Workbench {
     /// The tab of the shown home that holds the chat.
@@ -28,6 +29,36 @@ impl Workbench {
                     fs::read_to_string(session_file(file)).is_ok_and(|said| said.trim() == id)
                 })
         })
+    }
+
+    /// Put the tab of each bot's Home Chat at the head of its strip, under the name "Home".
+    // As `pinned-home-tab.ts` and `pinned-home-order.ts` of `src/renderer/src` of Orca
+    // (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+    // licenses/orca-MIT.txt.
+    pub(super) fn pin_homes(&mut self) {
+        let mut pinned = std::collections::BTreeSet::new();
+        for bot in &self.bots.list {
+            let Some(home) = Self::home_of(bot) else {
+                continue;
+            };
+            let workspaces = self.workspaces.iter_mut();
+            for workspace in workspaces.filter(|w| w.path.as_ref() == Some(&bot.home)) {
+                let found = workspace.tabs.iter().find(|tab| {
+                    tab.status_file.as_deref().is_some_and(|file| {
+                        home.tab.as_deref() == Some(file)
+                            || home
+                                .session
+                                .as_deref()
+                                .is_some_and(|id| conversation(file).as_deref() == Some(id))
+                    })
+                });
+                if let Some(id) = found.map(|tab| tab.id) {
+                    workspace.groups.lead(Item::Terminal(id));
+                    pinned.insert(id);
+                }
+            }
+        }
+        self.bots.pinned_homes = pinned;
     }
 
     /// The Home Chat of `bot`, unless it is of another agent than the bot has now, or was deleted.
@@ -53,6 +84,11 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // What opens here is pinned at once, not at the next look.
+        cx.defer_in(window, |this, _, cx| {
+            this.pin_homes();
+            cx.notify();
+        });
         let kept = Self::home_of(bot);
         if let Some(at) = kept.as_ref().and_then(|home| self.home_tab(home)) {
             self.show_tab(at, window, cx);
@@ -215,6 +251,7 @@ impl Workbench {
                 self.keep_home(&bot, &home);
             }
         }
+        self.pin_homes();
     }
 }
 

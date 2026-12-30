@@ -305,6 +305,15 @@ impl Groups {
         }
     }
 
+    /// Put the tab at the head of the group that has it.
+    pub fn lead(&mut self, item: Item) {
+        if let Some(group) = self.of(item).and_then(|id| self.get_mut(id))
+            && let Some(at) = group.items.iter().position(|&one| one == item)
+        {
+            group.items[..=at].rotate_right(1);
+        }
+    }
+
     /// Give the focused group the tab, when no group has it.
     pub fn add(&mut self, item: Item) {
         if self.of(item).is_none()
@@ -455,6 +464,13 @@ mod tests {
 
     const fn t(id: u64) -> Item {
         Item::Terminal(id)
+    }
+
+    #[test]
+    fn a_tab_is_put_at_the_head_of_its_strip() {
+        let mut groups = with(&[1, 2, 3]);
+        groups.lead(t(3));
+        assert_eq!(groups.focused().expect("a group").items, [t(3), t(1), t(2)]);
     }
 
     fn with(items: &[u64]) -> Groups {
