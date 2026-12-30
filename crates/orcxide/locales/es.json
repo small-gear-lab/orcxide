@@ -6930,5 +6930,14 @@
   "Next week": "La próxima semana",
   "in {}h": "en {} h",
   "in {}d": "en {} d",
-  "Woke": "Reactivado"
+  "Woke": "Reactivado",
+  "Use GLM with ZCode": "Usar GLM con ZCode",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "Inicia sesión en ZCode para usar GLM. La clave de cuota solo registra el uso.",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "Inicia sesión desde el navegador o el campo de clave de API enmascarada de ZCode. Ejecuta /model en ZCode para elegir un modelo GLM.",
+  "Z.AI browser sign-in": "Inicio de sesión por navegador de Z.AI",
+  "BigModel browser sign-in": "Inicio de sesión por navegador de BigModel",
+  "ZCode API-key setup": "Configuración de clave de API de ZCode",
+  "Close setup terminal": "Cerrar terminal de configuración",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "Pulsa Enter para iniciar ZCode, luego introduce /login y elige la opción de clave de API para el sitio de tu plan. Introduce la clave en el prompt enmascarado de ZCode.",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "Pulsa Enter para ejecutar el comando de inicio de sesión, luego abre la URL de autorización que imprima ZCode. El inicio de sesión se guarda en el host de ejecución de esta terminal."
 }

@@ -6820,5 +6820,14 @@
   "Next week": "下周",
   "in {}h": "{} 小时后",
   "in {}d": "{} 天后",
-  "Woke": "暂缓结束"
+  "Woke": "暂缓结束",
+  "Use GLM with ZCode": "通过 ZCode 使用 GLM",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "登录 ZCode 以使用 GLM。配额密钥仅用于跟踪用量。",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "通过浏览器或 ZCode 的隐藏 API 密钥输入提示登录。在 ZCode 中运行 /model 选择 GLM 模型。",
+  "Z.AI browser sign-in": "Z.AI 浏览器登录",
+  "BigModel browser sign-in": "BigModel 浏览器登录",
+  "ZCode API-key setup": "ZCode API 密钥设置",
+  "Close setup terminal": "关闭设置终端",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "按 Enter 启动 ZCode，然后输入 /login 并选择套餐站点的 API 密钥选项，在 ZCode 的隐藏输入提示中输入密钥",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "按 Enter 运行登录命令，然后打开 ZCode 输出的授权网址，登录信息保存在此终端的执行主机上"
 }

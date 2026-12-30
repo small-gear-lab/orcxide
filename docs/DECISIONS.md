@@ -6106,3 +6106,7 @@ The menu of a thread offers "Snooze" with Orca's choices and "Pick a time…". A
 ## Hooks that could not be put in or taken out
 
 The message in the window now has "Try again", which puts in or takes out the hooks of this computer again, asks every SSH host again and, when Codex could not be told to trust them, tries that again. A failure to trust the hooks of Codex and a failure on an SSH host are said there too, a host once until "Try again". Differences from Orca: the message is a line of the sidebar, not a card with a title, a cause and the paths of the settings files to copy.
+
+## Signing in to ZCode (ported from Orca)
+
+The open row of ZCode in the settings of agents has "Use GLM with ZCode" with Orca's three ways to sign in. Each opens a shell on this computer with the command typed, so that nothing runs until Enter is pressed. orcxide does not see or keep the key. Verifying a sign-in needs a ZCode installation and a Z.AI or BigModel account.

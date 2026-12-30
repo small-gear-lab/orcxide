@@ -6819,5 +6819,14 @@
   "Next week": "来週",
   "in {}h": "{} 時間後",
   "in {}d": "{} 日後",
-  "Woke": "再開済み"
+  "Woke": "再開済み",
+  "Use GLM with ZCode": "ZCode で GLM を使用する",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "GLM を使うには ZCode にログインしてください。クォータキーは使用量の追跡専用です。",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "ブラウザまたは ZCode の伏せ字の API キー入力でログインしてください。ZCode で /model を実行すると GLM モデルを選べます。",
+  "Z.AI browser sign-in": "Z.AI ブラウザサインイン",
+  "BigModel browser sign-in": "BigModel ブラウザサインイン",
+  "ZCode API-key setup": "ZCode API キー設定",
+  "Close setup terminal": "セットアップターミナルを閉じる",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "Enter を押して ZCode を起動し、/login を入力して、ご利用のプランサイトの API キーオプションを選択します。ZCode のマスクされたプロンプトにキーを入力してください。",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "Enter を押してサインインコマンドを実行し、ZCode が出力した認証 URL を開きます。サインインはこのターミナルの実行ホストに保存されます。"
 }

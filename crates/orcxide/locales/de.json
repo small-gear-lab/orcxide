@@ -6920,5 +6920,14 @@
   "Next week": "Nächste Woche",
   "in {}h": "in {} Std.",
   "in {}d": "in {} T.",
-  "Woke": "Aufgeweckt"
+  "Woke": "Aufgeweckt",
+  "Use GLM with ZCode": "GLM mit ZCode verwenden",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "Bei ZCode anmelden, um GLM zu verwenden. Der Kontingentschlüssel erfasst nur die Nutzung.",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "Über deinen Browser oder die verdeckte API-Schlüssel-Eingabe von ZCode anmelden. /model in ZCode ausführen, um ein GLM-Modell zu wählen.",
+  "Z.AI browser sign-in": "Z.AI-Browser-Anmeldung",
+  "BigModel browser sign-in": "BigModel-Browser-Anmeldung",
+  "ZCode API-key setup": "API-Schlüssel-Einrichtung für ZCode",
+  "Close setup terminal": "Einrichtungsterminal schließen",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "Enter drücken, um ZCode zu starten, dann /login eingeben und die API-Schlüssel-Option für die Tarif-Website auswählen. Den Schlüssel in der verdeckten Eingabeaufforderung von ZCode eingeben.",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "Enter drücken, um den Anmeldebefehl auszuführen, und anschließend die von ZCode ausgegebene Autorisierungs-URL öffnen. Die Anmeldung wird auf dem Host gespeichert, auf dem dieses Terminal ausgeführt wird."
 }

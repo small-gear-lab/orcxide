@@ -6820,5 +6820,14 @@
   "Next week": "다음 주",
   "in {}h": "{}시간 후",
   "in {}d": "{}일 후",
-  "Woke": "깨어남"
+  "Woke": "깨어남",
+  "Use GLM with ZCode": "ZCode로 GLM 사용",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "GLM을 사용하려면 ZCode에 로그인하세요. 할당량 키는 사용량만 추적합니다.",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "브라우저 또는 입력 내용이 가려지는 ZCode의 API 키 입력창에서 로그인하세요. ZCode에서 /model을 실행해 GLM 모델을 선택하세요.",
+  "Z.AI browser sign-in": "Z.AI 브라우저 로그인",
+  "BigModel browser sign-in": "BigModel 브라우저 로그인",
+  "ZCode API-key setup": "ZCode API 키 설정",
+  "Close setup terminal": "설정 터미널 닫기",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "Enter를 눌러 ZCode를 시작한 뒤 /login을 입력하고, 이용 중인 요금제 사이트에 맞는 API 키 옵션을 선택하세요. ZCode에서 입력 내용이 가려지는 프롬프트에 키를 입력하세요.",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "Enter를 눌러 로그인 명령을 실행한 뒤 ZCode가 출력한 인증 URL을 여세요. 로그인 정보는 이 터미널이 실행되는 호스트에 저장됩니다."
 }

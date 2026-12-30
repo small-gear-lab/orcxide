@@ -32,6 +32,7 @@ use super::{managed, switch};
 use crate::config::{AgentSettings, Config, Surface};
 use crate::i18n::{tr, trf};
 use crate::launch::{command_of, permissions_of};
+use crate::terminal_view::TerminalView;
 
 /// Whether the agent has a chat, over its transcripts or over its protocol.
 fn has_chat(id: &str) -> bool {
@@ -79,7 +80,27 @@ impl Field {
 pub(super) struct Open {
     id: &'static str,
     fields: Vec<(Field, Entity<InputState>, Subscription)>,
+    /// The sign-in of `ZCode` in a terminal of this row, and whether it is the one for an API key.
+    sign_in: Option<(bool, Entity<TerminalView>)>,
 }
+
+// Ported from `src/renderer/src/components/settings/agents/launch/ZcodeCliSetupSection.tsx` of Orca
+// (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+// licenses/orca-MIT.txt.
+/// The ways to sign in to `ZCode`: the key of the button, its words and what follows the program in the command.
+const ZCODE_SIGN_INS: [(&str, &str, &[&str]); 3] = [
+    (
+        "zcode-zai",
+        "Z.AI browser sign-in",
+        &["login", "zai", "--no-browser"],
+    ),
+    (
+        "zcode-bigmodel",
+        "BigModel browser sign-in",
+        &["login", "bigmodel", "--no-browser"],
+    ),
+    ("zcode-api-key", "ZCode API-key setup", &[]),
+];
 
 pub(super) struct Page {
     /// Which of the catalog are installed here, as last looked for.
@@ -352,7 +373,11 @@ impl Workbench {
                 (field, input, entered)
             })
             .into();
-        self.settings.agents.open = Some(Open { id, fields });
+        self.settings.agents.open = Some(Open {
+            id,
+            fields,
+            sign_in: None,
+        });
         cx.notify();
     }
 
@@ -539,8 +564,97 @@ impl Workbench {
                     &own,
                     (fixed("model"), fixed("effort")),
                     cx,
-                )),
+                ))
+                .children((agent.id == "zcode").then(|| Self::zcode_setup(open, &own, cx))),
         )
+    }
+
+    /// "Use GLM with ZCode": each way to sign in puts its command into a terminal, where Enter runs it.
+    fn zcode_setup(open: &Open, own: &AgentSettings, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let program = own
+            .command
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .unwrap_or("zcode");
+        let buttons = ZCODE_SIGN_INS.map(|(key, words, rest)| {
+            let command = std::iter::once(program)
+                .chain(rest.iter().copied())
+                .collect::<Vec<_>>()
+                .join(" ");
+            Button::new(key)
+                .xsmall()
+                .label(tr(words))
+                .disabled(open.sign_in.is_some())
+                .debug_selector(move || key.to_owned())
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.sign_in_to_zcode(rest.is_empty(), &command, window, cx);
+                }))
+        });
+        let close = open.sign_in.is_some().then(|| {
+            Button::new("zcode-close")
+                .xsmall()
+                .ghost()
+                .label(tr("Close setup terminal"))
+                .debug_selector(|| "zcode-close".to_owned())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(open) = &mut this.settings.agents.open {
+                        open.sign_in = None;
+                        cx.notify();
+                    }
+                }))
+        });
+        let terminal = open.sign_in.as_ref().map(|(api_key, view)| {
+            let instructions = if *api_key {
+                "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt."
+            } else {
+                "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host."
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(div().text_color(muted).child(tr(instructions)))
+                .child(div().h(px(240.)).child(view.clone()))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr("Use GLM with ZCode")))
+            .child(div().text_color(muted).child(tr(
+                "Sign in to ZCode to use GLM. The quota key only tracks usage.",
+            )))
+            .child(div().text_color(muted).child(tr(
+                "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.",
+            )))
+            .child(div().flex().flex_wrap().gap_2().children(buttons).children(close))
+            .children(terminal)
+    }
+
+    /// Open a shell on this computer with `command` typed and not yet run.
+    fn sign_in_to_zcode(
+        &mut self,
+        api_key: bool,
+        command: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let options = orcxide_terminal::SpawnOptions::default();
+        let (opened, _) = crate::backend::Backend::Local(None).spawn(options, None);
+        let font = self.font.clone();
+        let terminal = self.terminal.clone();
+        let view = cx.new(|cx| {
+            let mut view = TerminalView::new(opened, font.clone(), window, cx);
+            view.configure(font, terminal, cx);
+            view
+        });
+        view.read(cx).send_bytes(command.as_bytes().to_vec());
+        if let Some(open) = &mut self.settings.agents.open {
+            open.sign_in = Some((api_key, view));
+        }
+        cx.notify();
     }
 
     fn agent_row(

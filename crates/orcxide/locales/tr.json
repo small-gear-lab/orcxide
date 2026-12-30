@@ -6847,5 +6847,14 @@
   "Next week": "Gelecek hafta",
   "in {}h": "{} saat sonra",
   "in {}d": "{} gün sonra",
-  "Woke": "Uyandırıldı"
+  "Woke": "Uyandırıldı",
+  "Use GLM with ZCode": "GLM'yi ZCode ile kullanın",
+  "Sign in to ZCode to use GLM. The quota key only tracks usage.": "GLM kullanmak için ZCode'da oturum açın. Kota anahtarı yalnızca kullanımı izler.",
+  "Sign in through your browser or ZCode’s masked API key prompt. Run /model in ZCode to choose a GLM model.": "Tarayıcınızdan veya ZCode'un gizli API anahtarı isteminden oturum açın. GLM modeli seçmek için ZCode'da /model çalıştırın.",
+  "Z.AI browser sign-in": "Tarayıcıdan Z.AI oturumu aç",
+  "BigModel browser sign-in": "Tarayıcıdan BigModel oturumu aç",
+  "ZCode API-key setup": "ZCode API anahtarı kurulumu",
+  "Close setup terminal": "Kurulum terminalini kapat",
+  "Press Enter to start ZCode, then enter /login and choose the API-key option for your plan site. Enter the key in ZCode’s masked prompt.": "ZCode'u başlatmak için Enter'a basın, ardından /login yazıp planınızın sitesine ait API anahtarı seçeneğini seçin. Anahtarı ZCode'un girişinizi gizleyen alanına girin.",
+  "Press Enter to run the sign-in command, then open the authorization URL printed by ZCode. Sign-in is saved on this terminal’s execution host.": "Oturum açma komutunu çalıştırmak için Enter'a basın, ardından ZCode'un gösterdiği yetkilendirme URL'sini açın. Oturum açma bilgisi bu terminalin çalıştığı ana makinede saklanır."
 }
