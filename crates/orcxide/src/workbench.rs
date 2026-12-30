@@ -1252,7 +1252,13 @@ impl Workbench {
     fn local_shell(&self) -> Option<(String, Vec<String>)> {
         Some(self.terminal.shell.trim())
             .filter(|shell| !shell.is_empty())
-            .map(|shell| (shell.to_owned(), Vec::new()))
+            .map(|shell| {
+                let arguments = self.terminal.shell_args.clone();
+                (
+                    shell.to_owned(),
+                    arguments.unwrap_or_else(|| vec!["-l".to_owned()]),
+                )
+            })
             .or_else(|| self.shell.clone())
     }
 
@@ -1450,6 +1456,9 @@ impl Workbench {
         tab.layout.split(tab.active, direction, pane, split);
         tab.active = pane;
         tab.zoomed = false;
+        if self.terminal.equalize_splits {
+            self.equalize_panes(pane, window, cx);
+        }
         self.focus_active(window, cx);
     }
 
@@ -1518,6 +1527,10 @@ impl Workbench {
             }
             tab.layout = layout;
             workspace.tabs.insert(index, tab);
+            if self.terminal.equalize_splits {
+                let beside = self.workspaces[at].tabs[index].active;
+                self.equalize_in(at, beside);
+            }
         } else if index < workspace.current || workspace.current == workspace.tabs.len() {
             workspace.current = workspace.current.saturating_sub(1);
         }

@@ -1970,6 +1970,11 @@ pub struct TerminalConfig {
     pub focus_follows_mouse: bool,
     /// The program of a new terminal; the login shell of the user when empty.
     pub shell: String,
+    /// The arguments `shell` is started with; `-l`, which makes it a login shell, when absent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shell_args: Option<Vec<String>>,
+    /// A split or a closed pane gives the panes of a row or a column equal shares.
+    pub equalize_splits: bool,
     /// Sixel, iTerm2 and kitty pictures in the output are shown.
     pub inline_images: bool,
     /// From 100, thin, to 900, black: the weight of bold text.
@@ -2050,6 +2055,8 @@ impl Default for TerminalConfig {
             hide_mouse_while_typing: false,
             focus_follows_mouse: false,
             shell: String::new(),
+            shell_args: None,
+            equalize_splits: true,
             inline_images: true,
             bold_weight: 700,
             bold_bright_colors: true,

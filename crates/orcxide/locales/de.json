@@ -6719,5 +6719,9 @@
   "{} asked you": "{} hat dich gefragt",
   "Increase reasoning effort": "Denkaufwand erhöhen",
   "Decrease reasoning effort": "Denkaufwand verringern",
-  "Press ESC again to exit settings": "Zum Verlassen der Einstellungen erneut ESC drücken"
+  "Press ESC again to exit settings": "Zum Verlassen der Einstellungen erneut ESC drücken",
+  "Equalize terminal splits": "Terminal-Teilungen gleichmäßig verteilen",
+  "Share space evenly in a row or column when you split or close a pane.": "Platz in einer Zeile oder Spalte beim Teilen oder Schließen eines Bereichs gleichmäßig verteilen.",
+  "Shell arguments": "Shell-Argumente",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Eine Liste wie [\"-i\"]; [] übergibt keine. Leer startet die Shell mit -l als Login-Shell."
 }

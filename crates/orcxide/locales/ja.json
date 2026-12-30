@@ -6618,5 +6618,9 @@
   "{} asked you": "{} から質問があります",
   "Increase reasoning effort": "推論レベルを上げる",
   "Decrease reasoning effort": "推論レベルを下げる",
-  "Press ESC again to exit settings": "もう一度 ESC を押して設定を終了します"
+  "Press ESC again to exit settings": "もう一度 ESC を押して設定を終了します",
+  "Equalize terminal splits": "ターミナルの分割を均等化",
+  "Share space evenly in a row or column when you split or close a pane.": "ペインを分割または閉じるときに、行または列のスペースを均等に共有します。",
+  "Shell arguments": "シェル引数",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] のようなリスト。[] は引数なし。空欄なら -l を付けてログインシェルとして起動します。"
 }

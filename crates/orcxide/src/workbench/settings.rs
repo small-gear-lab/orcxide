@@ -1801,6 +1801,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.terminal.right_click_to_paste),
     },
     Setting {
+        key: "terminal.equalize_splits",
+        section: Section::Terminal,
+        title: "Equalize terminal splits",
+        said: "Share space evenly in a row or column when you split or close a pane.",
+        control: Control::Switch(|c| c.terminal.equalize_splits),
+    },
+    Setting {
         key: "terminal.focus_follows_mouse",
         section: Section::Terminal,
         title: "Focus follows mouse",
@@ -1834,6 +1841,16 @@ const SETTINGS: &[Setting] = &[
         title: "Default shell",
         said: "Default shell for new terminal panes. Empty for your login shell.",
         control: Control::Text(|c| c.terminal.shell.clone()),
+    },
+    Setting {
+        key: "terminal.shell_args",
+        section: Section::Terminal,
+        title: "Shell arguments",
+        said: "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.",
+        control: Control::Text(|c| {
+            let arguments = c.terminal.shell_args.as_ref();
+            arguments.map_or_else(String::new, |of| toml::Value::from(of.clone()).to_string())
+        }),
     },
     Setting {
         key: "shortcut_priority",
@@ -2453,6 +2470,8 @@ impl Setting {
             && (self.key != "agents.hibernate_after_minutes" || config.agents.hibernates())
             && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
             && (!matches!(self.control, Control::Volume) || played)
+            // Of a shell that was chosen, as in Orca.
+            && (self.key != "terminal.shell_args" || !config.terminal.shell.trim().is_empty())
     }
 
     /// Whether a press anywhere on its row changes it.

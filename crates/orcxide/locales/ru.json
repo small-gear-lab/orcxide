@@ -6909,5 +6909,9 @@
   "{} asked you": "{} задал вам вопрос",
   "Increase reasoning effort": "Увеличить глубину рассуждений",
   "Decrease reasoning effort": "Уменьшить глубину рассуждений",
-  "Press ESC again to exit settings": "Нажмите ESC ещё раз для выхода из настроек"
+  "Press ESC again to exit settings": "Нажмите ESC ещё раз для выхода из настроек",
+  "Equalize terminal splits": "Выровнять разделения терминалов",
+  "Share space evenly in a row or column when you split or close a pane.": "Равномерно распределять пространство в строке или столбце при разделении или закрытии панели.",
+  "Shell arguments": "Аргументы оболочки",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Список, например [\"-i\"]; [] не передаёт ничего. Если пусто, оболочка запускается как оболочка входа с -l."
 }

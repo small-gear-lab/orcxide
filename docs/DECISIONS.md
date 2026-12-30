@@ -5771,3 +5771,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 As in Orca: Escape empties the search of the settings when it holds something, and leaves the settings when it does
 not. On the page of the shortcuts, where the key may have been meant for a key that was being recorded, a second one
 within 2.2 seconds is asked for. Orca says so in a toast; orcxide, which has none, says it at the top of the page.
+
+## Terminal splits and shell arguments
+
+As in Orca, a split or a closed pane gives the panes of a row or a column equal shares (`terminal.equalize_splits`, on
+by default), and a shell that is chosen with `terminal.shell` is started with `-l` unless `terminal.shell_args` says
+otherwise; an empty list passes nothing. Orca offers "-l (default)" and "Custom args" with a field of one argument per
+line; orcxide has one field that holds the list as it is written in the file.

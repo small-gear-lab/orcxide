@@ -6619,5 +6619,9 @@
   "{} asked you": "{} 向你提問",
   "Increase reasoning effort": "提高推理強度",
   "Decrease reasoning effort": "降低推理強度",
-  "Press ESC again to exit settings": "再按一次 ESC 離開設定"
+  "Press ESC again to exit settings": "再按一次 ESC 離開設定",
+  "Equalize terminal splits": "平均分配終端機窗格大小",
+  "Share space evenly in a row or column when you split or close a pane.": "分割或關閉窗格時，平均分配同一列或同一欄的空間。",
+  "Shell arguments": "shell 引數",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "清單，例如 [\"-i\"]；[] 表示不傳引數。留空則使用 -l 將 shell 作為登入 shell 啟動。"
 }

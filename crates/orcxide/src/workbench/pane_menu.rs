@@ -138,17 +138,25 @@ impl Workbench {
         }
     }
 
-    fn equalize_panes(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+    /// Give the panes of the tab that holds the pane `id`, in the workspace at `at`, equal shares.
+    pub(super) fn equalize_in(&mut self, at: usize, id: Id) -> bool {
         let mut last = self.last_id;
-        let tabs = &mut self.workspace_mut().tabs;
+        let tabs = &mut self.workspaces[at].tabs;
         let Some(tab) = tabs.iter_mut().find(|tab| tab.layout.panes().contains(&id)) else {
-            return;
+            return false;
         };
         tab.layout = tab.layout.equalized(&mut || {
             last += 1;
             last
         });
         self.last_id = last;
+        true
+    }
+
+    pub(super) fn equalize_panes(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.equalize_in(self.active, id) {
+            return;
+        }
         self.remember();
         self.focus_active(window, cx);
         cx.notify();

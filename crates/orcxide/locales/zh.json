@@ -6619,5 +6619,9 @@
   "{} asked you": "{} 向你提问",
   "Increase reasoning effort": "提高推理强度",
   "Decrease reasoning effort": "降低推理强度",
-  "Press ESC again to exit settings": "再按一次 ESC 退出设置"
+  "Press ESC again to exit settings": "再按一次 ESC 退出设置",
+  "Equalize terminal splits": "均分终端窗格",
+  "Share space evenly in a row or column when you split or close a pane.": "拆分或关闭窗格时，同一行或同一列的窗格会均分空间。",
+  "Shell arguments": "shell 参数",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "列表，例如 [\"-i\"]；[] 表示不传参数。留空则使用 -l 将 shell 作为登录 shell 启动。"
 }

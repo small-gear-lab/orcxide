@@ -6646,5 +6646,9 @@
   "{} asked you": "{} size bir soru sordu",
   "Increase reasoning effort": "Akıl yürütme düzeyini artır",
   "Decrease reasoning effort": "Akıl yürütme düzeyini azalt",
-  "Press ESC again to exit settings": "Ayarlardan çıkmak için ESC tuşuna tekrar basın"
+  "Press ESC again to exit settings": "Ayarlardan çıkmak için ESC tuşuna tekrar basın",
+  "Equalize terminal splits": "Terminal bölmelerini eşitle",
+  "Share space evenly in a row or column when you split or close a pane.": "Bir bölmeyi böldüğünüzde veya kapattığınızda alanı bir satır veya sütunda eşit olarak paylaştırır.",
+  "Shell arguments": "Kabuk argümanları",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "[\"-i\"] gibi bir liste; [] hiçbirini geçirmez. Boşsa kabuk -l ile oturum açma kabuğu olarak başlatılır."
 }

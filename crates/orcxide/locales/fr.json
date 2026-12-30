@@ -6722,5 +6722,9 @@
   "{} asked you": "{} vous a posé une question",
   "Increase reasoning effort": "Augmenter l’effort de raisonnement",
   "Decrease reasoning effort": "Réduire l’effort de raisonnement",
-  "Press ESC again to exit settings": "Appuyez à nouveau sur ESC pour quitter les paramètres"
+  "Press ESC again to exit settings": "Appuyez à nouveau sur ESC pour quitter les paramètres",
+  "Equalize terminal splits": "Égaliser les divisions de terminal",
+  "Share space evenly in a row or column when you split or close a pane.": "Répartit l’espace uniformément dans une ligne ou une colonne lorsque vous divisez ou fermez un volet.",
+  "Shell arguments": "Arguments du shell",
+  "A list, as [\"-i\"]; [] passes none. Empty starts the shell as a login shell with -l.": "Une liste, comme [\"-i\"] ; [] n’en passe aucun. Vide, le shell démarre comme shell de connexion avec -l."
 }

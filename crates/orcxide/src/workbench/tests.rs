@@ -10561,6 +10561,38 @@ fn a_pane_gets_a_title_equal_shares_and_gives_its_conversation(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn a_split_and_a_closed_pane_give_equal_shares(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let resize = |cx: &mut VisualTestContext| {
+        cx.update_entity(&view, |this, _| {
+            let Node::Split { id, .. } = &this.tab().expect("tab").layout else {
+                panic!("no split");
+            };
+            let split = *id;
+            this.resized(split, &[100, 500]);
+        });
+    };
+    let equal = |cx: &mut VisualTestContext, of: usize| {
+        cx.read_entity(&view, |this, _| {
+            let layout = &this.tab().expect("tab").layout;
+            assert!(
+                matches!(layout, Node::Split { sizes, children, .. }
+                    if sizes.is_empty() && children.len() == of),
+                "{layout:?}"
+            );
+        });
+    };
+    cx.simulate_keystrokes("ctrl-shift-d");
+    resize(cx);
+    cx.simulate_keystrokes("ctrl-shift-d");
+    equal(cx, 3);
+    resize(cx);
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    equal(cx, 2);
+}
+
+#[gpui_kit::test]
 fn the_settings_of_ghostty_are_imported_once_agreed(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-import-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -10610,6 +10642,7 @@ fn a_new_terminal_runs_the_chosen_shell_and_the_mouse_can_move_the_keys(cx: &mut
     let (view, cx) = workbench(cx);
     let terminal = crate::config::TerminalConfig {
         shell: "cat".to_owned(),
+        shell_args: Some(Vec::new()),
         focus_follows_mouse: true,
         ..crate::config::TerminalConfig::default()
     };
