@@ -5888,3 +5888,9 @@ default app.
   notice of a look around. What was there when orcxide started is not told.
 - Orca counts refused calls in its cloud, which does not say how many make a burst. Here it is ten in ten minutes, told
   again at most every ten minutes; the cap of an hour is told at most once an hour.
+
+## A bell that comes with a finished turn (ported from Orca)
+
+A bell waits before it is told: a quarter of a second, or a second and a half in a tab whose agent works, since
+orcxide reads what an agent reports once a second. The statuses are read then, and a finished turn that is told takes
+the bell's place.

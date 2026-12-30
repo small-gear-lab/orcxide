@@ -40,6 +40,10 @@ use crate::status::{Status, permission_file, question_file};
 
 /// What comes this soon after a notification of the same workspace says nothing more.
 const COOLDOWN: Duration = Duration::from_secs(5);
+/// How long a bell waits, so that the finished turn of an agent that rang it is told in its place.
+const BELL_GRACE: Duration = Duration::from_millis(250);
+/// As `BELL_GRACE`, where an agent works, whose end is read from what it reports.
+const BELL_GRACE_OF_AGENT: Duration = Duration::from_millis(1500);
 /// The longest names in a title.
 const TITLE: usize = 80;
 
@@ -510,7 +514,16 @@ impl Workbench {
             .burst
             .take(workspace, tab, asks, Instant::now())
         {
-            self.show_notification(Some(tab), title, body, window, cx);
+            // The pane of a split that came to this.
+            let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            let pane = tabs.find(|t| t.id == tab).and_then(|t| {
+                let spoke = |id: &Id| {
+                    let pane = self.panes.get(id);
+                    pane.is_some_and(|pane| pane.status == Some(status))
+                };
+                t.layout.panes().into_iter().find(spoke)
+            });
+            self.show_notification(Some((tab, pane)), title, body, window, cx);
         }
     }
 
@@ -625,14 +638,27 @@ impl Workbench {
             Some(repository) => format!("{repository} · {named_by}"),
             None => named_by,
         };
-        let shown_at = workspace.as_deref();
-        if self
-            .attention
-            .burst
-            .take(shown_at, id, false, Instant::now())
-        {
-            self.show_notification(Some(id), title, body, window, cx);
-        }
+        // As `terminal-bell-completion-arbitration.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+        // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+        let of_agent = self.workspaces[at].tabs[index].status.is_some();
+        let grace = if of_agent {
+            BELL_GRACE_OF_AGENT
+        } else {
+            BELL_GRACE
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(grace).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                // What the agent came to is told first, and then the bell says nothing more.
+                this.read_statuses(window, cx);
+                let shown_at = workspace.as_deref();
+                let now = Instant::now();
+                if this.attention.burst.take(shown_at, id, false, now) {
+                    this.show_notification(Some((id, Some(pane))), title, body, window, cx);
+                }
+            });
+        })
+        .detach();
     }
 
     pub(super) fn send_test_notification(&mut self, window: &Window, cx: &Context<Self>) {
@@ -641,22 +667,24 @@ impl Workbench {
         self.show_notification(None, title, body, window, cx);
     }
 
-    /// Show it, with its sound; a click on it leads to the tab `tab`.
+    /// Show it, with its sound; a click on it leads to the tab, and to the pane of its split that is named.
     pub(super) fn show_notification(
         &mut self,
-        tab: Option<Id>,
+        of: Option<(Id, Option<Id>)>,
         title: String,
         body: String,
         window: &Window,
         cx: &Context<Self>,
     ) {
         let looking = window.is_window_active();
-        let announced = tab.map(|tab| self.announce(tab, looking));
+        let announced = of.map(|(tab, _)| self.announce(tab, looking));
         let click = self.raise(title, body, announced);
-        if let Some(tab) = tab {
+        if let Some((tab, pane)) = of {
             cx.spawn_in(window, async move |this, cx| {
                 if click.recv().await.is_ok() {
-                    let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.show_agent(tab, pane, window, cx);
+                    });
                 }
             })
             .detach();
@@ -780,8 +808,14 @@ impl Workbench {
         }))
     }
 
-    /// Bring the window and the tab `id` to the front, when that tab is still there.
-    fn show_agent(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+    /// Bring the window and the tab `id` to the front, when that tab is still there, and its pane `pane`.
+    fn show_agent(
+        &mut self,
+        id: Id,
+        pane: Option<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let found = self.workspaces.iter().find_map(|workspace| {
             let index = workspace.tabs.iter().position(|tab| tab.id == id)?;
             Some((workspace.path.clone(), index))
@@ -793,6 +827,15 @@ impl Workbench {
         self.palette = None;
         self.show_workspace(path, window, cx);
         self.show_tab(index, window, cx);
+        // As `notification-click-route.ts` of Orca does with the key of the pane.
+        if let Some(pane) = pane
+            && let Some(tab) = self.tab_mut()
+            && tab.id == id
+            && tab.layout.panes().contains(&pane)
+        {
+            tab.active = pane;
+            self.focus_active(window, cx);
+        }
     }
 
     /// The workspaces of this window with unread activity.
@@ -1379,5 +1422,57 @@ mod tests {
             cx.run_until_parked();
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+    #[gpui_kit::test]
+    fn a_finished_turn_is_told_in_place_of_the_bell_that_came_with_it(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-bell-turn-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let said = root.join("said");
+        let notify = root.join("notify");
+        let script = format!("#!/bin/sh\necho \"$5\" >> '{}'\n", said.display());
+        crate::stand_in::write(&notify, &script);
+        let status = root.join("a.status");
+        let (view, cx) = workbench(cx);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.programs.notify = notify.clone();
+                this.notifications.suppress_when_focused = false;
+                let pane = this.workspaces[0].tabs[0].active;
+                this.panes.get_mut(&pane).expect("pane").status_file = Some(status.clone());
+                std::fs::write(&status, "working").expect("status");
+                this.read_statuses(window, cx);
+                // The bell comes before what the agent reports of its end is read.
+                this.rung(pane, window, cx);
+                std::fs::write(&status, "done").expect("status");
+            });
+        });
+        cx.executor().advance_clock(super::BELL_GRACE_OF_AGENT);
+        cx.run_until_parked();
+        let told = told(&said, 1);
+        assert!(told[0].ends_with("finished"), "{told:?}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let text = std::fs::read_to_string(&said).expect("said");
+        assert_eq!(text.lines().count(), 1, "{text}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[gpui_kit::test]
+    fn a_click_leads_to_the_pane_of_a_split_that_called(cx: &mut TestAppContext) {
+        let (view, cx) = workbench(cx);
+        cx.dispatch_action(crate::workbench::SplitRight);
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let tab = &this.workspaces[0].tabs[0];
+                let (id, panes) = (tab.id, tab.layout.panes());
+                let other = *panes
+                    .iter()
+                    .find(|&&pane| pane != tab.active)
+                    .expect("split");
+                this.show_agent(id, Some(other), window, cx);
+                assert_eq!(this.workspaces[0].tabs[0].active, other);
+            });
+        });
     }
 }

@@ -2395,6 +2395,8 @@ fn a_bell_nobody_looks_at_is_told_when_wanted(cx: &mut TestAppContext) {
     wait_for(&view, "rang", cx);
     let started = Instant::now();
     let told = loop {
+        // A bell waits for the turn that may have ended with it.
+        cx.executor().advance_clock(Duration::from_secs(2));
         cx.run_until_parked();
         let told = std::fs::read_to_string(&said).unwrap_or_default();
         if !told.is_empty() {
