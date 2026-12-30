@@ -46,6 +46,8 @@ pub(super) struct Extras {
     pub(super) sign_ins: BTreeMap<String, Status>,
     /// The sign-ins that run, by the name of the tool.
     pub(super) signing: BTreeMap<String, super::bot_tool_sign_in::Signing>,
+    /// The apps that can be added, while they are listed.
+    pub(super) apps: Option<super::bot_apps::Catalog>,
 }
 
 impl Default for Extras {
@@ -61,6 +63,7 @@ impl Default for Extras {
             editing: None,
             sign_ins: BTreeMap::new(),
             signing: BTreeMap::new(),
+            apps: None,
         }
     }
 }

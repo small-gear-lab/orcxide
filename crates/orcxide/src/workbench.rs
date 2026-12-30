@@ -55,6 +55,7 @@ mod automations;
 mod base_notice;
 mod board;
 mod board_settings;
+mod bot_apps;
 mod bot_automations;
 mod bot_cards;
 mod bot_chat_cards;

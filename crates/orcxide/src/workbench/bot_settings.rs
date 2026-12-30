@@ -653,7 +653,7 @@ impl Workbench {
             .child(Self::places_group(cx))
             .child(self.bot_connectors_group(bot, page, cx))
             .child(Self::copy_group(cx))
-            .child(Self::bot_tools_group(bot, page, cx))
+            .child(Self::tools_and_apps(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))
             .child(notifications)
             .child(self.look_group(bot, page, cx))

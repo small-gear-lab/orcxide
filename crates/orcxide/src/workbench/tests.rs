@@ -16965,3 +16965,27 @@ fn google_is_turned_off_for_a_bot_only_once_the_lost_accounts_are_named(cx: &mut
     press("bot-google-forget", cx);
     assert_eq!(google.bot_access(&folder).expect("read"), None);
 }
+
+#[gpui_kit::test]
+fn an_app_of_the_catalog_becomes_a_tool_of_the_bot(cx: &mut TestAppContext) {
+    let (view, cx, root) = in_the_home_of_scout("bot-apps", cx);
+    // The list is below the tools: a tall window has all of it.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(4000.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_bot_settings("scout", window, cx);
+        });
+    });
+    press("add-apps", cx);
+    // One that wants no sign-in: nothing outside is asked.
+    press("apps-coding", cx);
+    press("app-add-context7", cx);
+    let tools = crate::bot_tools::read(&root.join("bots/scout")).expect("kept");
+    assert_eq!(tools[0].name, "context7");
+    assert_eq!(
+        tools[0].url.as_deref(),
+        Some("https://mcp.context7.com/mcp")
+    );
+    assert!(cx.debug_bounds("app-add-context7").is_none(), "it is added");
+    let _ = std::fs::remove_dir_all(&root);
+}

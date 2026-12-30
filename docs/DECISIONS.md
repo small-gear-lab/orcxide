@@ -6110,3 +6110,7 @@ The message in the window now has "Try again", which puts in or takes out the ho
 ## Signing in to ZCode (ported from Orca)
 
 The open row of ZCode in the settings of agents has "Use GLM with ZCode" with Orca's three ways to sign in. Each opens a shell on this computer with the command typed, so that nothing runs until Enter is pressed. orcxide does not see or keep the key. Verifying a sign-in needs a ZCode installation and a Z.AI or BigModel account.
+
+## Add apps (ported from Orca)
+
+The tools of a bot have "Add apps to <bot>": Orca's catalog of the vendors' own MCP servers with its categories, a search, the site of Datadog and Intercom, the host of a self-managed GitLab, and "Add by URL", which leads to the field for a tool. An app is added under its id and, when it wants a sign-in, offered orcxide's sign-in as any tool at a URL is. Differences from Orca: the list is part of the settings of the bot and not a dialog of its own; the connectors (GitHub, Slack, Google and the others), Composio's catalog and Webhooks are not in it; no logos; one that was added is managed in the rows of the tools above. Verifying a sign-in needs an account with the vendor.

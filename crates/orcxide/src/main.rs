@@ -11,6 +11,7 @@ mod assets;
 mod automations;
 mod avatar_generation;
 mod backend;
+mod bot_apps;
 mod bot_hook;
 mod bot_item_notes;
 mod bot_package;
