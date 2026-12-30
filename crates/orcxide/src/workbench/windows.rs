@@ -54,6 +54,8 @@ struct Kept {
 /// What a workbench knows of its window among the others.
 #[derive(Default)]
 pub(super) struct Windows {
+    /// The pane that is being uncovered after a split or a close.
+    pub(super) split_motion: Option<super::split_motion::Motion>,
     pub(super) number: u32,
     kept: Rc<RefCell<Kept>>,
     setup: Option<Setup>,
@@ -463,6 +465,7 @@ impl Workbench {
             kept: this.windows.kept.clone(),
             setup: this.windows.setup.clone(),
             bounds: part.as_ref().map_or_default(|part| part.bounds),
+            split_motion: None,
             bounds_later: None,
         };
         // The connections to the hosts are those of the main window: terminals of hosts share them.

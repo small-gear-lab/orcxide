@@ -225,6 +225,7 @@ mod skills;
 mod source_ai;
 mod space;
 mod sparse_presets;
+mod split_motion;
 mod ssh_hosts;
 mod stats;
 mod switching;
@@ -1464,6 +1465,7 @@ impl Workbench {
         if self.terminal.equalize_splits {
             self.equalize_panes(pane, window, cx);
         }
+        self.move_split(pane, direction, false, 1.0, cx);
         self.focus_active(window, cx);
     }
 
@@ -1525,16 +1527,23 @@ impl Workbench {
             .position(|p| *p == id)
             .unwrap_or(0);
         if let Some(layout) = tab.layout.clone().without(id) {
+            // The neighbor that takes the room of the pane uncovers it from the edge where it closed.
+            let closed = split_motion::place_of(&tab.layout, id);
             if tab.active == id {
                 let panes = layout.panes();
                 tab.active = panes[place.saturating_sub(1).min(panes.len() - 1)];
                 tab.zoomed = false;
             }
             tab.layout = layout;
+            let (beside, zoomed) = (tab.active, tab.zoomed);
             workspace.tabs.insert(index, tab);
             if self.terminal.equalize_splits {
-                let beside = self.workspaces[at].tabs[index].active;
                 self.equalize_in(at, beside);
+            }
+            if let Some((direction, first)) = closed
+                && !zoomed
+            {
+                self.move_split(beside, direction, !first, 0.5, cx);
             }
         } else if index < workspace.current || workspace.current == workspace.tabs.len() {
             workspace.current = workspace.current.saturating_sub(1);
@@ -1727,6 +1736,7 @@ impl Workbench {
         match node {
             Node::Pane(id) => self
                 .pane_frame(*id, cx)
+                .relative()
                 .map(|frame| self.pane_drop(frame, *id, cx))
                 .when(self.dimmed(*id), |pane| {
                     pane.opacity(self.terminal.inactive_pane_opacity.clamp(0.0, 1.0))
@@ -1745,6 +1755,7 @@ impl Workbench {
                             |chat| Some(self.chat_view(chat, cx)),
                         )),
                 )
+                .children(self.split_cover(*id, cx))
                 .into_any_element(),
             Node::Split {
                 id,

@@ -1977,6 +1977,8 @@ pub struct TerminalConfig {
     pub shell_args: Option<Vec<String>>,
     /// A split or a closed pane gives the panes of a row or a column equal shares.
     pub equalize_splits: bool,
+    /// The room a pane gains in a split or when another closes is uncovered.
+    pub animate_splits: bool,
     /// Sixel, iTerm2 and kitty pictures in the output are shown.
     pub inline_images: bool,
     /// From 100, thin, to 900, black: the weight of bold text.
@@ -2059,6 +2061,7 @@ impl Default for TerminalConfig {
             shell: String::new(),
             shell_args: None,
             equalize_splits: true,
+            animate_splits: false,
             inline_images: true,
             bold_weight: 700,
             bold_bright_colors: true,

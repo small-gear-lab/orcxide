@@ -1808,6 +1808,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.terminal.equalize_splits),
     },
     Setting {
+        key: "terminal.animate_splits",
+        section: Section::Terminal,
+        title: "Animate terminal splits",
+        said: "Smoothly resize panes when you split or close a terminal.",
+        control: Control::Switch(|c| c.terminal.animate_splits),
+    },
+    Setting {
         key: "terminal.focus_follows_mouse",
         section: Section::Terminal,
         title: "Focus follows mouse",

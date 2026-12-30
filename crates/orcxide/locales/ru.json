@@ -7024,5 +7024,7 @@
   "Waiting for {}…": "Ожидание агента {}…",
   "Queue a message to run after the stop": "Добавить сообщение в очередь для обработки после остановки",
   "Esc": "Esc",
-  "Ultracode": "Ultracode"
+  "Ultracode": "Ultracode",
+  "Animate terminal splits": "Анимировать разделение терминалов",
+  "Smoothly resize panes when you split or close a terminal.": "Плавно изменять размеры панелей при разделении или закрытии терминала."
 }

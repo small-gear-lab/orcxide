@@ -54,6 +54,7 @@ impl Workbench {
         let tab = &mut self.workspaces[at].tabs[index];
         tab.layout.split(pane, direction, added, split);
         tab.zoomed = false;
+        self.move_split(added, direction, false, 1.0, cx);
         cx.notify();
     }
 

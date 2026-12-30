@@ -6733,5 +6733,7 @@
   "Waiting for {}…": "{} の応答を待っています…",
   "Queue a message to run after the stop": "停止後に実行するメッセージをキューに追加",
   "Esc": "Esc",
-  "Ultracode": "Ultracode"
+  "Ultracode": "Ultracode",
+  "Animate terminal splits": "ターミナルの分割をアニメーション化",
+  "Smoothly resize panes when you split or close a terminal.": "ターミナルを分割または閉じるときにペインのサイズをスムーズに変更します。"
 }

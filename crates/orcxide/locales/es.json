@@ -6844,5 +6844,7 @@
   "Waiting for {}…": "Esperando a {}…",
   "Queue a message to run after the stop": "Pon en cola un mensaje para que se ejecute después de detenerse",
   "Esc": "Esc",
-  "Ultracode": "Ultracode"
+  "Ultracode": "Ultracode",
+  "Animate terminal splits": "Animar las divisiones de terminal",
+  "Smoothly resize panes when you split or close a terminal.": "Cambia el tamaño de los paneles de forma suave cuando divides o cierras un terminal."
 }

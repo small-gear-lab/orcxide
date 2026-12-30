@@ -6761,5 +6761,7 @@
   "Waiting for {}…": "{} bekleniyor…",
   "Queue a message to run after the stop": "Durduktan sonra işlenecek bir mesajı sıraya alın",
   "Esc": "Esc",
-  "Ultracode": "Ultracode"
+  "Ultracode": "Ultracode",
+  "Animate terminal splits": "Terminal bölmelerinde animasyon kullan",
+  "Smoothly resize panes when you split or close a terminal.": "Bir terminali böldüğünüzde veya kapattığınızda bölmeleri yumuşakça yeniden boyutlandırır."
 }

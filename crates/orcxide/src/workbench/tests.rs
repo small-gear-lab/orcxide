@@ -16689,3 +16689,29 @@ fn the_settings_offer_the_ways_to_their_file(cx: &mut TestAppContext) {
         assert!(cx.debug_bounds(link).is_some(), "{link}");
     }
 }
+
+#[gpui_kit::test]
+fn a_split_and_a_closed_pane_move_only_when_asked(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.dispatch_action(super::SplitRight);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("split-cover").is_none());
+
+    cx.update(|_, cx| view.update(cx, |this, _| this.terminal.animate_splits = true));
+    cx.dispatch_action(super::SplitRight);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("split-cover").is_some());
+    // It is over after its 180 ms.
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("split-cover").is_none());
+
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            let id = this.active_pane().expect("a pane");
+            this.close_pane(id, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("split-cover").is_some());
+}

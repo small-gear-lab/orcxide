@@ -6734,5 +6734,7 @@
   "Waiting for {}…": "正在等待 {}…",
   "Queue a message to run after the stop": "將訊息加入佇列，在停止後執行",
   "Esc": "Esc",
-  "Ultracode": "Ultracode"
+  "Ultracode": "Ultracode",
+  "Animate terminal splits": "終端機分割動畫",
+  "Smoothly resize panes when you split or close a terminal.": "分割或關閉終端機時，平順地調整窗格大小。"
 }

@@ -5956,3 +5956,10 @@ neither a key nor a jump host: what they cannot carry needs a name in `~/.ssh/co
   content security policy. It needs that Chromium; without it the preview says "Visualization unavailable".
 - Orca shows a live inert frame. Here it is a picture of the page (at most 4000 px tall) that is scrolled, so hover
   styles, links and selecting its text do not work. "Copy code" is offered beside it, as in Orca.
+
+## Splits that move
+
+As in Orca, `terminal.animate_splits` ("Animate terminal splits", off by default) makes a split or a closed pane take
+180 ms, and nothing moves where motion is reduced. Orca slides the divider and clips a terminal that already has its
+final size. orcxide's panes take their places at once and the room a pane gains is uncovered, from the divider on a
+split and from the closed edge on a close.
