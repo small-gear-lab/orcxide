@@ -16,6 +16,7 @@ use crate::status::{permission_file, question_file, session_file};
 /// Claude Code as far as the client talks to it. It keeps what it was started with and what it was told.
 const CLAUDE: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+[ "$1" = --version ] && { echo '2.1.94 (Claude Code)'; exit 0; }
 printf '%s\n' "$@" > "$here/started-with"
 printf '%s\n' "${ORCXIDE_CHAT-none}" > "$here/chat"
 say() { printf '%s\n' "$1"; }
@@ -202,6 +203,12 @@ fn a_turn_streams_asks_in_the_chat_and_retries() {
     until("start", || place.read("told").contains("initialize"));
     let started = place.read("started-with");
     let words: Vec<&str> = started.lines().collect();
+    assert!(
+        words
+            .windows(2)
+            .any(|w| w == ["--thinking-display", "summarized"]),
+        "{words:?}"
+    );
     assert_eq!(words[..3], ["--model", "opus", "-p"]);
     assert_eq!(words[words.len() - 2], "--session-id");
     let session = words[words.len() - 1].to_owned();
@@ -450,6 +457,7 @@ fn an_agent_that_ends_leaves_nothing_to_be_typed_into() {
 /// An agent that says it takes messages, then ends at "die" while it answers and at "bye" after it answered.
 const ENDS: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+[ "$1" = --version ] && exit 0
 printf '%s ' "$@" >> "$here/started-with"; echo >> "$here/started-with"
 say() { printf '%s\n' "$1"; }
 while read -r line; do
@@ -579,6 +587,15 @@ fn a_request_is_refused_with_what_to_do_instead() {
     until("end of the turn", || says(&status, "done"));
     drop(types);
     talk.join().expect("joined").expect("ended");
+}
+
+#[test]
+fn only_a_claude_that_knows_the_flag_is_asked_for_summaries() {
+    use super::claude::takes_thinking_display;
+    assert!(takes_thinking_display("2.1.94 (Claude Code)"));
+    assert!(takes_thinking_display("3.0.0"));
+    assert!(!takes_thinking_display("2.1.93 (Claude Code)"));
+    assert!(!takes_thinking_display(""));
 }
 
 #[test]

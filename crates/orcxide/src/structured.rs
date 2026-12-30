@@ -19,7 +19,7 @@ mod tests;
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 
 pub use live::{Activity, Live, Retry, Trouble, file as live_file, marker};
 pub use session::{Answered, Order, Room, Turn};
@@ -235,10 +235,20 @@ fn drive_agent(
                     .get(at + 1)
                     .is_some_and(|m| m == "bypassPermissions")
     });
+    // Asked once; a CLI that answers nothing is taken not to know the flag.
+    let version = Command::new(program)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output();
+    let thinks = version
+        .is_ok_and(|said| claude::takes_thinking_display(&String::from_utf8_lossy(&said.stdout)));
     let launch = move |resume: Option<String>| {
         let mut agent = Command::new(program);
         agent.args(arguments);
         agent.args(claude::FLAGS);
+        if thinks {
+            agent.args(claude::THINKING_DISPLAY);
+        }
         agent.env(claude::STATE_EVENTS.0, claude::STATE_EVENTS.1);
         let session = if let Some(id) = resume {
             agent.args(["--resume", &id]);

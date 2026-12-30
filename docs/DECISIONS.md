@@ -5740,6 +5740,8 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **A request can be refused with words**, typed on its card as in Orca: "Deny and send", or "Send and keep planning"
   for a plan. Claude gets them as the reason of the refusal; Codex, which takes none, as its next message. Orca also
   moves typing on the card into the field and keeps the words over a reload; neither is built.
+- **Claude is asked for its thinking as a summary** (`--thinking-display summarized`), as Orca does, when its
+  `--version` says 2.1.94 or later; it is asked once when a chat starts.
 
 **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.

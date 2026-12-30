@@ -574,6 +574,22 @@ fn retry_of(message: &Value) -> Retry {
     }
 }
 
+/// What makes Claude give its thinking as a summary, as Orca asks of a CLI that takes it.
+pub const THINKING_DISPLAY: [&str; 2] = ["--thinking-display", "summarized"];
+
+/// Whether the CLI that says `version` takes [`THINKING_DISPLAY`]: one that does not would not start. Orca asks for it
+/// from 2.1.94 on, and not where the version is not known.
+pub fn takes_thinking_display(version: &str) -> bool {
+    let mut parts = version
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .split('.');
+    let mut next = || parts.next()?.parse::<u64>().ok();
+    let found = (next(), next(), next());
+    matches!(found, (Some(major), Some(minor), Some(patch)) if (major, minor, patch) >= (2, 1, 94))
+}
+
 /// What a retried request says, in Orca's words.
 fn retry_words(message: &Value) -> String {
     let number = |name| message.get(name).and_then(Value::as_u64);
