@@ -7398,5 +7398,11 @@
   "New {} tab": "Создать вкладку {}",
   "no release in the answer": "в ответе нет выпуска",
   "no such agent": "такого агента нет",
-  "no command": "нет команды"
+  "no command": "нет команды",
+  "Stop with Esc": "Остановка клавишей Esc",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "Сколько раз нажать Esc в поле ввода, чтобы остановить агента. Кнопка остановки всегда срабатывает с одного нажатия.",
+  "Press twice": "Два нажатия",
+  "Press once": "Одно нажатие",
+  "Do nothing": "Ничего не делать",
+  "Press Esc again to stop": "Нажмите Esc ещё раз, чтобы остановить"
 }

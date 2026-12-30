@@ -7208,5 +7208,11 @@
   "New {} tab": "Neuen Tab für {} öffnen",
   "no release in the answer": "keine Version in der Antwort",
   "no such agent": "kein solcher Agent",
-  "no command": "kein Befehl"
+  "no command": "kein Befehl",
+  "Stop with Esc": "Mit Esc stoppen",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "Wie oft du im Nachrichtenfeld Esc drücken musst, um den Agenten zu stoppen. Die Stopp-Schaltfläche braucht immer nur einen Klick.",
+  "Press twice": "Zweimal drücken",
+  "Press once": "Einmal drücken",
+  "Do nothing": "Nichts tun",
+  "Press Esc again to stop": "Zum Stoppen erneut Esc drücken"
 }

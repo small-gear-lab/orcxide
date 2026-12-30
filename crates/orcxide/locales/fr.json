@@ -7211,5 +7211,11 @@
   "New {} tab": "Nouvel onglet {}",
   "no release in the answer": "aucune version dans la réponse",
   "no such agent": "agent introuvable",
-  "no command": "aucune commande"
+  "no command": "aucune commande",
+  "Stop with Esc": "Arrêter avec Échap",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "Nombre d'appuis sur Échap dans la zone de message pour arrêter l'agent. Le bouton Arrêter ne demande toujours qu'un clic.",
+  "Press twice": "Deux appuis",
+  "Press once": "Un appui",
+  "Do nothing": "Ne rien faire",
+  "Press Esc again to stop": "Appuyez à nouveau sur Échap pour arrêter"
 }

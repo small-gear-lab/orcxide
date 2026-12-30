@@ -7107,5 +7107,11 @@
   "New {} tab": "新規 {} タブ",
   "no release in the answer": "応答にリリースがありません",
   "no such agent": "そのようなエージェントはありません",
-  "no command": "コマンドがありません"
+  "no command": "コマンドがありません",
+  "Stop with Esc": "Esc で停止",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "メッセージ欄で Esc を何回押すと Agent を停止するかを選びます。停止ボタンは常に 1 回のクリックで停止します。",
+  "Press twice": "2 回押す",
+  "Press once": "1 回押す",
+  "Do nothing": "何もしない",
+  "Press Esc again to stop": "もう一度 Esc を押すと停止します"
 }

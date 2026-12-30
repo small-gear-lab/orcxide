@@ -6394,3 +6394,9 @@ and byte sizes are written as before.
 
 The test that looks for untranslated texts now reads a file as far as its module of tests, not as far as the first
 item that only tests use, so what stands after such an item is checked too.
+
+## Stopping an agent with Esc
+
+As in Orca, Esc in the message box stops a working agent on the second press within two seconds, and a setting
+("Stop with Esc": Press twice, Press once, Do nothing) says otherwise. The Stop button takes one press. The words
+"Press Esc again to stop" stand above the box, where Orca floats a toast.

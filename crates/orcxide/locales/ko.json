@@ -7108,5 +7108,11 @@
   "New {} tab": "새 {} 탭",
   "no release in the answer": "응답에 릴리스가 없습니다",
   "no such agent": "그런 에이전트가 없습니다",
-  "no command": "명령이 없습니다"
+  "no command": "명령이 없습니다",
+  "Stop with Esc": "Esc로 중지",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "메시지 상자에서 Esc를 몇 번 눌러야 에이전트를 중지할지 선택합니다. 중지 버튼은 항상 한 번만 클릭하면 됩니다.",
+  "Press twice": "두 번 누르기",
+  "Press once": "한 번 누르기",
+  "Do nothing": "아무 동작 안 함",
+  "Press Esc again to stop": "중지하려면 Esc를 한 번 더 누르세요"
 }

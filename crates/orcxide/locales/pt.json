@@ -7214,5 +7214,11 @@
   "New {} tab": "Nova aba do {}",
   "no release in the answer": "nenhuma versão na resposta",
   "no such agent": "esse agente não existe",
-  "no command": "nenhum comando"
+  "no command": "nenhum comando",
+  "Stop with Esc": "Parar com Esc",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "Quantas vezes pressionar Esc na caixa de mensagem para parar o agente. O botão Parar sempre precisa de um só clique.",
+  "Press twice": "Pressionar duas vezes",
+  "Press once": "Pressionar uma vez",
+  "Do nothing": "Não fazer nada",
+  "Press Esc again to stop": "Pressione Esc novamente para parar"
 }

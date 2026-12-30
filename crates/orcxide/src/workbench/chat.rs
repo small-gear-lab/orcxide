@@ -484,6 +484,10 @@ impl Workbench {
 
     /// The turn that was told to stop has ended.
     pub(super) fn follow_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A first Escape is for the turn it was pressed in.
+        if let Some(chat) = self.chat.as_mut().filter(|chat| !Self::works(chat)) {
+            chat.composer.escape_armed = None;
+        }
         let ended = |chat: &&mut Chat| chat.stopping.is_some() && !Self::works(chat);
         let Some(chat) = self.chat.as_mut().filter(ended) else {
             return;

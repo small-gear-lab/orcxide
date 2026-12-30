@@ -7108,5 +7108,11 @@
   "New {} tab": "新增 {} 分頁",
   "no release in the answer": "回應中沒有任何版本",
   "no such agent": "沒有這個代理",
-  "no command": "沒有指令"
+  "no command": "沒有指令",
+  "Stop with Esc": "用 Esc 停止",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "在訊息方塊中按幾次 Esc 才會停止代理程式。停止按鈕一律只需按一下。",
+  "Press twice": "按兩次",
+  "Press once": "按一次",
+  "Do nothing": "不執行任何動作",
+  "Press Esc again to stop": "再按一次 Esc 即可停止"
 }

@@ -834,6 +834,17 @@ impl CacheDuration {
     }
 }
 
+/// What Escape in the message box does while the agent works, as Orca's `nativeChatEscapeToStop`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum EscapeStop {
+    /// A second press stops, so that a stray one does not end a long turn.
+    #[default]
+    Confirm,
+    Stop,
+    Ignore,
+}
+
 /// The sizes of the text of the chat.
 pub const CHAT_TEXT_SIZES: (f32, f32) = (12.0, 28.0);
 
@@ -844,6 +855,7 @@ pub const CHAT_TEXT_SIZES: (f32, f32) = (12.0, 28.0);
 #[serde(default, deny_unknown_fields)]
 pub struct ChatConfig {
     pub send_shortcut: SendShortcut,
+    pub escape_to_stop: EscapeStop,
     /// Hold what is written while the agent works until its turn ends.
     pub queue_follow_ups: bool,
     /// Have the agent go on when the usage limit that ended its turn resets.
@@ -904,6 +916,7 @@ impl Default for ChatConfig {
     fn default() -> Self {
         Self {
             send_shortcut: SendShortcut::default(),
+            escape_to_stop: EscapeStop::default(),
             queue_follow_ups: true,
             resume_after_limit: true,
             resume_interrupted: true,

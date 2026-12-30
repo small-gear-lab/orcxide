@@ -3354,3 +3354,49 @@ fn a_heic_picture_is_attached_as_a_jpeg_copy(cx: &mut TestAppContext) {
     // One that cannot be read goes as it is.
     assert_eq!(attached[1], broken);
 }
+
+#[gpui_kit::test]
+fn escape_stops_the_agent_on_the_second_press_as_set(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-escape-stop", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    let escapes = || {
+        let read = std::fs::read(&got).unwrap_or_default();
+        read.split(|b| *b == 27).count() - 1
+    };
+    let armed = |cx: &mut VisualTestContext| {
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("escape-again").is_some()
+    };
+    press(cx, "escape");
+    assert!(armed(cx));
+    // The wait runs out: the next press asks again.
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(!armed(cx));
+    press(cx, "escape");
+    assert!(armed(cx));
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(escapes(), 0);
+    press(cx, "escape");
+    assert!(!armed(cx));
+    pass(cx);
+    let stopped = escapes();
+    assert!(stopped > 0);
+
+    set(&view, cx, |c| {
+        c.escape_to_stop = crate::config::EscapeStop::Ignore;
+    });
+    press(cx, "escape");
+    assert!(!armed(cx));
+    pass(cx);
+    assert_eq!(escapes(), stopped);
+
+    set(&view, cx, |c| {
+        c.escape_to_stop = crate::config::EscapeStop::Stop;
+    });
+    press(cx, "escape");
+    assert!(!armed(cx));
+    pass(cx);
+    assert!(escapes() > stopped);
+}

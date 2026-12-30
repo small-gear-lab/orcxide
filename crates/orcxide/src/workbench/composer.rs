@@ -23,7 +23,7 @@ use orcxide_core::{
 
 use super::Workbench;
 use super::side::Side;
-use crate::config::SendShortcut;
+use crate::config::{EscapeStop, SendShortcut};
 use crate::hidden_characters::{self, Around, Removal};
 use crate::i18n::{tr, trf};
 use crate::pictures;
@@ -174,6 +174,9 @@ pub(super) struct Offer {
     about: SharedString,
 }
 
+/// How long the first Escape waits for the second, as in Orca.
+const ESCAPE_CONFIRM: Duration = Duration::from_secs(2);
+
 /// The field of the chat and what goes with it.
 pub(super) struct Composer {
     pub(super) input: Entity<TextareaState>,
@@ -194,6 +197,8 @@ pub(super) struct Composer {
     /// How many sets of pictures are being made into JPEG ones.
     pub(super) converting: usize,
     pub(super) reply: Option<Reply>,
+    /// Set by a first Escape that asks for a second one, until that wait is over.
+    pub(super) escape_armed: Option<Task<()>>,
     /// Why what was written last was not sent.
     pub(super) not_sent: Option<(&'static str, String)>,
     /// What could be written next; it stands in the empty field.
@@ -301,6 +306,7 @@ impl Composer {
             copying: 0,
             converting: 0,
             reply: None,
+            escape_armed: None,
             not_sent: None,
             suggestion: None,
             hidden: None,
@@ -1226,6 +1232,43 @@ impl Workbench {
             .collect()
     }
 
+    fn escape_again_line(composer: &Composer, working: bool, cx: &Context<Self>) -> Option<Div> {
+        (working && composer.escape_armed.is_some()).then(|| {
+            div()
+                .debug_selector(|| "escape-again".to_owned())
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("Press Esc again to stop"))
+        })
+    }
+
+    /// Escape in the message box of an agent that works: stop it at once, or on the second press, as set.
+    fn escape_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let confirm = match self.prefs.chat.escape_to_stop {
+            EscapeStop::Ignore => return false,
+            EscapeStop::Confirm => true,
+            EscapeStop::Stop => false,
+        };
+        let Some(chat) = self.chat.as_mut().filter(|chat| Self::works(chat)) else {
+            return false;
+        };
+        if confirm && chat.composer.escape_armed.is_none() {
+            let pane = chat.pane;
+            chat.composer.escape_armed = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(ESCAPE_CONFIRM).await;
+                let _ = this.update(cx, |this, cx| {
+                    if let Some(chat) = this.chat.as_mut().filter(|chat| chat.pane == pane) {
+                        chat.composer.escape_armed = None;
+                        cx.notify();
+                    }
+                });
+            }));
+            cx.notify();
+            return true;
+        }
+        chat.composer.escape_armed = None;
+        self.stop_agent(window, cx)
+    }
+
     fn stop_button(stopping: bool, cx: &Context<Self>) -> Button {
         Button::new("stop-agent")
             .debug_selector(|| "stop-agent".to_owned())
@@ -1401,7 +1444,8 @@ impl Workbench {
             }))
             // As in Orca, Escape closes the list of names, and else stops an agent that works.
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
-                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.stop_agent(window, cx) {
+                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.escape_stop(window, cx)
+                {
                     cx.stop_propagation();
                 }
             }))
@@ -1409,6 +1453,7 @@ impl Workbench {
             .children(Self::reply_strip(composer, cx))
             .children(Self::not_sent_line(composer, cx))
             .children(Self::hidden_line(composer, cx))
+            .children(Self::escape_again_line(composer, working, cx))
             .child(
                 div()
                     .flex()

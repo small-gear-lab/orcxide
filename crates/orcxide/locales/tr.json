@@ -7135,5 +7135,11 @@
   "New {} tab": "Yeni {} sekmesi",
   "no release in the answer": "yanıtta sürüm yok",
   "no such agent": "böyle bir ajan yok",
-  "no command": "komut yok"
+  "no command": "komut yok",
+  "Stop with Esc": "Esc ile durdur",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "Ajanı durdurmak için mesaj kutusunda Esc'ye kaç kez basılacağı. Durdur düğmesi her zaman tek tıklamayla çalışır.",
+  "Press twice": "İki kez bas",
+  "Press once": "Bir kez bas",
+  "Do nothing": "Hiçbir şey yapma",
+  "Press Esc again to stop": "Durdurmak için Esc'ye tekrar basın"
 }

@@ -7108,5 +7108,11 @@
   "New {} tab": "新建 {} 标签页",
   "no release in the answer": "响应中没有任何版本",
   "no such agent": "没有这个代理",
-  "no command": "没有命令"
+  "no command": "没有命令",
+  "Stop with Esc": "用 Esc 停止",
+  "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.": "在消息框中按几次 Esc 才会停止智能体。点击一次停止按钮始终会停止。",
+  "Press twice": "按两次",
+  "Press once": "按一次",
+  "Do nothing": "不执行操作",
+  "Press Esc again to stop": "再按一次 Esc 停止"
 }

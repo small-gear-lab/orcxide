@@ -44,8 +44,8 @@ use crate::browser::address::SearchEngine;
 use crate::config::LinkPlacement;
 use crate::config::{
     CacheDuration, ChangesView, ChatWidth, CompareBase, Config, Contrast, CursorStyle,
-    DashboardMode, DictationMode, FloatingTrigger, GroupOrder, IdleStop, KeepAwake, KeyCasing,
-    Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
+    DashboardMode, DictationMode, EscapeStop, FloatingTrigger, GroupOrder, IdleStop, KeepAwake,
+    KeyCasing, Ligatures, Percentage, PrRefresh, PredictiveEcho, PredictiveEchoStyle, PrefixChoice,
     SendShortcut, ShortcutPriority, SidebarAppearance, SuggestionPredictor, Surface, TabOrder,
     ThemeChoice, UnreadBadge, UsageMode,
 };
@@ -316,6 +316,24 @@ const SETTINGS: &[Setting] = &[
                 SendShortcut::Enter => "enter",
                 SendShortcut::ModEnter => "mod-enter",
                 SendShortcut::ShiftEnter => "shift-enter",
+            },
+        ),
+    },
+    Setting {
+        key: "chat.escape_to_stop",
+        section: Section::Chat,
+        title: "Stop with Esc",
+        said: "How many times to press Esc in the message box to stop the agent. The Stop button always takes one click.",
+        control: Control::Named(
+            &[
+                ("confirm", "Press twice"),
+                ("stop", "Press once"),
+                ("ignore", "Do nothing"),
+            ],
+            |c| match c.chat.escape_to_stop {
+                EscapeStop::Confirm => "confirm",
+                EscapeStop::Stop => "stop",
+                EscapeStop::Ignore => "ignore",
             },
         ),
     },
