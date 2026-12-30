@@ -1,5 +1,6 @@
 //! The open pull requests and issues of the repository that is shown.
 
+use super::bot_send::Task;
 use super::dialog::button;
 use super::page::nothing;
 use super::tours::TourTarget;
@@ -673,6 +674,19 @@ impl Workbench {
                     },
                 )),
             )
+            .children(self.can_send_to_bot().then(|| {
+                let task = Task {
+                    url: ticket.url.clone(),
+                    key: Some(ticket.key.clone()),
+                    key_said: tracker == Tracker::Linear,
+                    title: ticket.title.clone(),
+                };
+                button(("ticket-send", index), tr("Send to bot…").into()).on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.ask_send_to_bot(task.clone(), window, cx);
+                    },
+                ))
+            }))
             .child(button(("ticket-move", index), tr("Move").into()).on_click(
                 cx.listener(move |this, _, window, cx| this.offer_states(index, window, cx)),
             ));
@@ -1194,6 +1208,21 @@ impl Workbench {
                         cx.listener(move |this, _, window, cx| this.work_on(index, window, cx)),
                     )
             }))
+            .children(
+                (!matches!(item.kind, Kind::Run) && self.can_send_to_bot()).then(|| {
+                    let task = Task {
+                        url: item.url.clone(),
+                        key: None,
+                        key_said: false,
+                        title: item.title.clone(),
+                    };
+                    button(("task-send", index), tr("Send to bot…")).on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            this.ask_send_to_bot(task.clone(), window, cx);
+                        },
+                    ))
+                }),
+            )
             .children(pull.then(|| {
                 button(("task-feedback", index), tr("Send feedback")).on_click(
                     cx.listener(move |this, _, window, cx| this.send_feedback(index, window, cx)),

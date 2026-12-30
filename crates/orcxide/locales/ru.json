@@ -7090,5 +7090,10 @@
   "Connect an account in Settings › Google.": "Подключите аккаунт в Настройки › Google.",
   "Turn Google off for {}?": "Отключить Google для {}?",
   "Give {} every account?": "Дать {} все аккаунты?",
-  "The choice of accounts is lost: {}.": "Выбор аккаунтов будет потерян: {}."
+  "The choice of accounts is lost: {}.": "Выбор аккаунтов будет потерян: {}.",
+  "Send to bot…": "Отправить боту…",
+  "Send to bot in a new chat": "Отправить боту в новом чате",
+  "What should it do? (optional)": "Что ему сделать? (необязательно)",
+  "Pick a bot.": "Выберите бота.",
+  "Couldn't send this to {}. Try again.": "Не удалось отправить это боту {}. Повторите попытку."
 }

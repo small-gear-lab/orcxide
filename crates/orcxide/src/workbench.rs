@@ -90,6 +90,7 @@ mod bot_select;
 mod bot_tree;
 mod rest_card;
 pub use bot_tree::Work;
+mod bot_send;
 mod bot_settings;
 mod bot_share;
 mod bot_soul;

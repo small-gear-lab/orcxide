@@ -6800,5 +6800,10 @@
   "Connect an account in Settings › Google.": "請在「設定 › Google」中連接帳戶。",
   "Turn Google off for {}?": "要為 {} 關閉 Google 嗎？",
   "Give {} every account?": "要讓 {} 使用所有帳戶嗎？",
-  "The choice of accounts is lost: {}.": "所選帳戶將會遺失：{}。"
+  "The choice of accounts is lost: {}.": "所選帳戶將會遺失：{}。",
+  "Send to bot…": "傳送給機器人…",
+  "Send to bot in a new chat": "在新聊天中傳送給 bot",
+  "What should it do? (optional)": "它該做什麼？（選填）",
+  "Pick a bot.": "請選擇機器人。",
+  "Couldn't send this to {}. Try again.": "無法傳送給 {}。請再試一次。"
 }

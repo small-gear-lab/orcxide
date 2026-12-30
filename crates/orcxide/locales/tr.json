@@ -6827,5 +6827,10 @@
   "Connect an account in Settings › Google.": "Ayarlar › Google bölümünden bir hesap bağlayın.",
   "Turn Google off for {}?": "{} için Google kapatılsın mı?",
   "Give {} every account?": "{} tüm hesapları kullansın mı?",
-  "The choice of accounts is lost: {}.": "Hesap seçimi kaybolur: {}."
+  "The choice of accounts is lost: {}.": "Hesap seçimi kaybolur: {}.",
+  "Send to bot…": "Bota gönder…",
+  "Send to bot in a new chat": "Yeni sohbette bota gönder",
+  "What should it do? (optional)": "Ne yapmalı? (isteğe bağlı)",
+  "Pick a bot.": "Bir bot seçin.",
+  "Couldn't send this to {}. Try again.": "Bu, {} botuna gönderilemedi. Yeniden deneyin."
 }

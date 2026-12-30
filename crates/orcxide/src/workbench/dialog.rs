@@ -206,17 +206,24 @@ impl Workbench {
         }
     }
 
+    /// The title and the button of "Hand to bot", and whether it can be pressed.
+    fn hand_over_titles(&self, path: &Path) -> (SharedString, SharedString, bool) {
+        let name = self.labels_of(path).1;
+        let (confirm, ready) = self.hand_over_button(path);
+        (trf("Hand {} to a bot", &[&name]).into(), confirm, ready)
+    }
+
     /// The path of a repository, or the name and the agent of a new workspace.
     fn question(&self, cx: &Context<Self>) -> Option<(SharedString, AnyElement)> {
         let field = self.sidebar.field.as_ref()?;
         let (title, confirm, project) = Self::titles(field);
         let mut title = SharedString::from(title);
         let mut confirm = SharedString::from(confirm);
-        let mut ready = true;
+        // Which bot takes a task is picked before it is sent.
+        let mut ready =
+            !matches!(field.question, Question::SendToBot(_)) || !self.bots.picked.is_empty();
         if let Question::HandOver(path) = &field.question {
-            let name = self.labels_of(path).1;
-            title = trf("Hand {} to a bot", &[&name]).into();
-            (confirm, ready) = self.hand_over_button(path);
+            (title, confirm, ready) = self.hand_over_titles(path);
         }
         let agents = (project.is_some()
             || matches!(field.question, Question::Bot | Question::Import))
@@ -332,6 +339,7 @@ impl Workbench {
                 (title, action, None)
             }
             Question::HandOver(_) => (tr("Hand to bot"), tr("Hand over"), None),
+            Question::SendToBot(_) => (tr("Send to bot in a new chat"), tr("Send"), None),
             Question::Worktree(repository) => (
                 tr("Create a workspace"),
                 tr("Create"),
@@ -344,6 +352,7 @@ impl Workbench {
     fn above_field(&self, field: &Field, cx: &Context<Self>) -> Option<Div> {
         match &field.question {
             Question::HandOver(path) => Some(self.hand_over_choice(path, cx)),
+            Question::SendToBot(task) => Some(self.send_choice(task, cx)),
             Question::Worktree(_) => self.nest_under(cx),
             Question::ProjectGroup(naming) => Some(div().child(tr(naming.title().1))),
             _ => field.project.as_ref().map(|p| Self::project_kinds(p, cx)),

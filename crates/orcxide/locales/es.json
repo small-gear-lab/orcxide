@@ -6910,5 +6910,10 @@
   "Connect an account in Settings › Google.": "Conecta una cuenta en Ajustes › Google.",
   "Turn Google off for {}?": "¿Desactivar Google para {}?",
   "Give {} every account?": "¿Dar a {} todas las cuentas?",
-  "The choice of accounts is lost: {}.": "Se pierde la selección de cuentas: {}."
+  "The choice of accounts is lost: {}.": "Se pierde la selección de cuentas: {}.",
+  "Send to bot…": "Enviar a un bot…",
+  "Send to bot in a new chat": "Enviar a un bot en un chat nuevo",
+  "What should it do? (optional)": "¿Qué debe hacer? (opcional)",
+  "Pick a bot.": "Elige un bot.",
+  "Couldn't send this to {}. Try again.": "No se pudo enviar esto a {}. Inténtalo de nuevo."
 }

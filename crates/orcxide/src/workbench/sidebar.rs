@@ -59,6 +59,8 @@ pub(super) enum Question {
     ThreadName(u64, u64),
     /// Which bot takes over the workspace at this path, and what it should do with it.
     HandOver(PathBuf),
+    /// Which bot takes this task, and what it should do with it.
+    SendToBot(super::bot_send::Task),
 }
 
 pub(super) struct Field {
@@ -864,6 +866,7 @@ impl Workbench {
                 | Question::Group(_)
                 | Question::ThreadName(..)
                 | Question::HandOver(_)
+                | Question::SendToBot(_)
                 | Question::Import
         ) {
             // After what the field still tells of the key: a change of its text would take the error away.
@@ -879,6 +882,7 @@ impl Workbench {
                     this.answer_thread_name(id, thread, &name, window, cx);
                 }
                 Question::HandOver(path) => this.answer_hand_over(&path, &name, window, cx),
+                Question::SendToBot(task) => this.answer_send_to_bot(&task, &name, window, cx),
                 Question::Import => this.create_import(&name, window, cx),
                 _ => this.create_bot(&name, window, cx),
             });
@@ -892,6 +896,7 @@ impl Workbench {
             | Question::Group(_)
             | Question::ThreadName(..)
             | Question::HandOver(_)
+            | Question::SendToBot(_)
             | Question::Import => {
                 return;
             }

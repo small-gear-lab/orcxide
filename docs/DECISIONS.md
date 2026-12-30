@@ -6063,3 +6063,7 @@ What a bot said has "Reply to <bot>", which puts its name at the head of the fie
 ## Connectors in the settings of a bot (ported from Orca)
 
 "Connectors" turns Google on or off for a bot and chooses its accounts, all or some, as `google bot` does on the command line, with the warning about who can ask the bot. Turning it off, or giving it every account, while a list was chosen names the accounts whose choice is lost and asks first. GitHub stays under "Places to ask it"; the other connectors of Orca (Slack, Linear apps, Composio) are not built.
+
+## "Send to bot…" from tasks (ported from Orca)
+
+The rows of GitHub, GitLab, Linear and Jira have "Send to bot…": pick a bot and, if wanted, say what it should do. A new chat of the bot begins with the link (with Linear, the key before it) and the note. The title of the task is shown in the dialog and never sent, since anyone outside could have written it; a link that is not of the web or names a password, and a key that is not as `ABC-123`, are refused. No workspace is made and the tracker is left alone.

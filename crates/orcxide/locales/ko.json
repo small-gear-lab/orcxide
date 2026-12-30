@@ -6800,5 +6800,10 @@
   "Connect an account in Settings › Google.": "설정 › Google에서 계정을 연결하세요.",
   "Turn Google off for {}?": "{}의 Google을 끌까요?",
   "Give {} every account?": "{}에게 모든 계정을 줄까요?",
-  "The choice of accounts is lost: {}.": "선택한 계정이 사라집니다: {}."
+  "The choice of accounts is lost: {}.": "선택한 계정이 사라집니다: {}.",
+  "Send to bot…": "봇에게 보내기…",
+  "Send to bot in a new chat": "새 채팅에서 봇에게 보내기",
+  "What should it do? (optional)": "무엇을 해야 하나요? (선택)",
+  "Pick a bot.": "봇을 선택하세요.",
+  "Couldn't send this to {}. Try again.": "{}에게 보내지 못했습니다. 다시 시도하세요."
 }
