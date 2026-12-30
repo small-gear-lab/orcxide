@@ -7118,5 +7118,6 @@
   "Used the browser": "ブラウザを使用しました",
   "Using the browser": "ブラウザを使用しています",
   "Used the browser {} times": "ブラウザを {} 回使用",
-  "Using the browser {} times": "ブラウザを {} 回使用中"
+  "Using the browser {} times": "ブラウザを {} 回使用中",
+  "Continue, and the agent first checks whether its last step finished.": "続行すると、Agent はまず最後の手順が完了したかどうかを確認します。"
 }

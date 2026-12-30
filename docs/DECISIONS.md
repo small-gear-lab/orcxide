@@ -6412,3 +6412,9 @@ rule comes, where Orca draws the callout as it grows.
 As in Orca, commands that drive the browser read as "Used the browser", and a run of them has a "Show" button.
 Difference: the button shows the browser of the workspace, not the very page the calls named, and it also stands where
 that browser has since been closed (pressing opens it). A single call that is not folded into a run has no button.
+
+## Continue after a reply that was cut off
+
+As in Orca, the line that says the agent stopped in the middle of a reply has a "Continue" button, which tells the
+agent to check its last step and carry on. Orca's words to the agent name the restart of Orca; here the process of the
+agent ended, so they say only that the reply was cut off.

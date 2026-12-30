@@ -7119,5 +7119,6 @@
   "Used the browser": "已使用瀏覽器",
   "Using the browser": "正在使用瀏覽器",
   "Used the browser {} times": "使用了瀏覽器 {} 次",
-  "Using the browser {} times": "正在使用瀏覽器 {} 次"
+  "Using the browser {} times": "正在使用瀏覽器 {} 次",
+  "Continue, and the agent first checks whether its last step finished.": "繼續後，代理程式會先檢查其上一步是否已完成。"
 }

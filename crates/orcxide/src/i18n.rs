@@ -616,6 +616,8 @@ mod tests {
     const NOT_SHOWN: &[&str] = &[
         // What `gh auth status` prints, which is read for its accounts.
         "Logged in to ",
+        // Typed to an agent whose reply was cut off, in Orca's English.
+        "Your previous reply was cut off partway through.",
         // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
         "Linked Linear issue: ",
         // Typed into a terminal, and shown as the command that it is.

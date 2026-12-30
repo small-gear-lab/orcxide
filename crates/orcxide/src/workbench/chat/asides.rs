@@ -8,8 +8,11 @@
 
 //! The reasoning of the agent, folded, and the lines for what happened to the conversation.
 
+use std::time::Duration;
+
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Aside, Message};
@@ -17,6 +20,8 @@ use orcxide_core::{Aside, Message};
 use super::{Chat, rows};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use crate::workbench::agent_input::Kept;
+use crate::workbench::composer::{AFTER_PASTE, Written};
 
 /// A line across the chat with its label.
 fn divider(index: usize, label: &'static str, cx: &App) -> Div {
@@ -33,7 +38,38 @@ fn divider(index: usize, label: &'static str, cx: &App) -> Div {
         .child(rule())
 }
 
+/// Orca's words to an agent that was cut off, without the name of what restarted:
+/// src/shared/agent-session/lifecycle/stopping/agent-session-restart-continuation.ts at commit 4215ecffe,
+/// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+const CARRY_ON: &str = "Your previous reply was cut off partway through. Before continuing, check whether your most \
+    recent action completed — don't repeat it if it did. Then carry on.";
+
+/// Whether the message at `index` says that the reply was cut off, and nothing was asked or answered since.
+fn continues(chat: &Chat, index: usize) -> bool {
+    let ending = tr(crate::structured::CUT_OFF);
+    let ending = ending.rsplit("{}").next().unwrap_or_default();
+    !ending.is_empty()
+        && chat.messages[index].text.ends_with(ending)
+        && !chat.messages[index + 1..].iter().any(Message::said)
+}
+
 impl Workbench {
+    /// Ask the agent of the chat to go on with the reply that was cut off.
+    fn continue_cut_off(&mut self, cx: &Context<Self>) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let (pane, kind) = (chat.pane, chat.kind().to_owned());
+        if !self.agent_reads(pane, Some(&kind), cx) {
+            return;
+        }
+        let writes = vec![
+            (Duration::ZERO, Written::Paste(CARRY_ON.to_owned())),
+            (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
+        ];
+        self.write_to(pane, &kind, writes, Kept::Nothing, cx);
+    }
+
     pub(super) fn aside_row(
         chat: &Chat,
         index: usize,
@@ -59,6 +95,31 @@ impl Workbench {
             }
             Aside::ContextCleared => divider(index, "Context cleared", cx).into_any_element(),
             Aside::Interrupted => divider(index, "Conversation interrupted", cx).into_any_element(),
+            Aside::Error if continues(chat, index) && !Self::works(chat) => div()
+                .debug_selector(move || format!("aside-{index}"))
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_1()
+                .child(
+                    div()
+                        .text_color(cx.theme().danger)
+                        .child(message.text.clone()),
+                )
+                .child(
+                    div().debug_selector(|| "continue-cut-off".to_owned()).child(
+                        Button::new("continue-cut-off")
+                            .outline()
+                            .xsmall()
+                            .icon(IconName::Play)
+                            .label(tr("Continue"))
+                            .tooltip(tr(
+                                "Continue, and the agent first checks whether its last step finished.",
+                            ))
+                            .on_click(cx.listener(|this, _, _, cx| this.continue_cut_off(cx))),
+                    ),
+                )
+                .into_any_element(),
             Aside::Error | Aside::Warning => div()
                 .debug_selector(move || format!("aside-{index}"))
                 .text_color(if *aside == Aside::Warning {
@@ -154,5 +215,16 @@ impl Workbench {
             }
             cx.notify();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn what_is_said_of_a_cut_off_reply_is_known_in_every_language() {
+        use crate::i18n::tr;
+        let template = tr(crate::structured::CUT_OFF);
+        let ending = template.rsplit("{}").next().unwrap_or_default();
+        assert!(template.contains("{}") && !ending.trim().is_empty());
     }
 }

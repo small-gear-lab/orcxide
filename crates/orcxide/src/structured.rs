@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 pub use live::{Activity, Live, Retry, Trouble, Ultracode, file as live_file, marker};
+pub use session::CUT_OFF;
 pub use session::{Answered, Order, Room, Turn};
 
 use crate::acp::Raw;

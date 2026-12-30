@@ -7146,5 +7146,6 @@
   "Used the browser": "Tarayıcıyı kullandı",
   "Using the browser": "Tarayıcıyı kullanıyor",
   "Used the browser {} times": "Tarayıcı {} kez kullanıldı",
-  "Using the browser {} times": "Tarayıcı {} kez kullanılıyor"
+  "Using the browser {} times": "Tarayıcı {} kez kullanılıyor",
+  "Continue, and the agent first checks whether its last step finished.": "Devam ettiğinizde ajan önce son adımının tamamlanıp tamamlanmadığını kontrol eder."
 }

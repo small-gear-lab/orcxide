@@ -33,6 +33,10 @@ use crate::status::{
     CHAT_VARIABLE, FILE_VARIABLE, keep_session, permission_file, question_file, report,
 };
 
+/// What a chat says of an agent that ended in the middle of a reply; the chat offers to have it go on there.
+pub const CUT_OFF: &str =
+    "{} stopped while this response was in progress. You can continue in this conversation.";
+
 /// The most of a picture that is sent with a message.
 const PICTURE: u64 = 10 * 1024 * 1024;
 
@@ -819,10 +823,7 @@ impl Core {
             return self.show(&format!("\n{}\n", tr("The agent ended.")));
         }
         self.report(&["done", "failed"]);
-        self.error(&trf(
-            "{} stopped while this response was in progress. You can continue in this conversation.",
-            &[name],
-        ))
+        self.error(&trf(CUT_OFF, &[name]))
     }
 
     /// The conversation that a new process of the agent is to go on with. One that never took a message has none.

@@ -7119,5 +7119,6 @@
   "Used the browser": "使用了浏览器",
   "Using the browser": "正在使用浏览器",
   "Used the browser {} times": "使用了浏览器 {} 次",
-  "Using the browser {} times": "正在使用浏览器 {} 次"
+  "Using the browser {} times": "正在使用浏览器 {} 次",
+  "Continue, and the agent first checks whether its last step finished.": "继续后，智能体会先检查其上一步是否已完成"
 }

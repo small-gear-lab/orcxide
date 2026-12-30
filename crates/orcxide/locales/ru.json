@@ -7409,5 +7409,6 @@
   "Used the browser": "Использовал браузер",
   "Using the browser": "Использует браузер",
   "Used the browser {} times": "Браузер использован {} раз(а)",
-  "Using the browser {} times": "Использует браузер {} раз(а)"
+  "Using the browser {} times": "Использует браузер {} раз(а)",
+  "Continue, and the agent first checks whether its last step finished.": "При продолжении агент сначала проверит, завершился ли его последний шаг."
 }
