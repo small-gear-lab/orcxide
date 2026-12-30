@@ -6182,3 +6182,9 @@ then removes it from the agent's file, after copying the file to `<name>.bak`. I
 Orca a repository's `.mcp.json` is never edited. An entry with a setting that orcxide does not keep, or with `${...}`
 in a value, is left to be copied. Not as in Orca, which splices the text, Claude Code's file is written again as a
 whole: the keys keep their order and are indented by two spaces.
+
+After a change the page has "Restart N idle sessions" for the chats in terminals that have nothing at stake, as the
+idle sweep judges it: their agents are started again in their conversations. Not as in Orca, chats over the protocol
+and chats that are at work are not offered. A project's settings list its MCP files ("MCP configs") and add an empty
+`.mcp.json` where there is none; a file that is there is never written over.
+

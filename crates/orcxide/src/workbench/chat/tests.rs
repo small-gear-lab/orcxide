@@ -2445,6 +2445,28 @@ fn a_chat_left_idle_is_stopped_and_the_next_message_starts_it_again(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn an_idle_chat_is_started_again_at_once_when_asked(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-restart", TOOLS, RECORDS, cx);
+    let pane = idle_since(&view, HOUR, cx);
+    let stale = view.update(cx, |workbench, cx| workbench.restartable(cx));
+    assert_eq!(stale, [pane]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.restart_chats(&stale, window, cx);
+        });
+    });
+    starts(&place, &view, pane, 2, cx);
+    let started = std::fs::read_to_string(place.root.join("started")).expect("started");
+    assert!(
+        started
+            .lines()
+            .nth(1)
+            .is_some_and(|l| l.contains("--resume s-9"))
+    );
+    assert!(!cx.read_entity(&view, |w, _| w.rests(pane)));
+}
+
+#[gpui_kit::test]
 fn a_chat_with_something_at_stake_is_not_stopped(cx: &mut TestAppContext) {
     let (place, view, cx) = chat("chat-stake", TOOLS, RECORDS, cx);
     let pane = idle_since(&view, HOUR, cx);

@@ -6939,5 +6939,12 @@
   "{} could not be edited": "{} を編集できませんでした",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "このホストのサーバー項目を追加し、{} の設定から元の項目を削除します。先にファイルをバックアップします。orcxide の外で起動したエージェントでは使えなくなります。",
   "Move {} to orcxide?": "{} を orcxide に移しますか？",
-  "Move to orcxide": "orcxide に移す"
+  "Move to orcxide": "orcxide に移す",
+  "Restart {} idle sessions": "待機中の {} セッションを再起動",
+  "No servers": "サーバーなし",
+  "Could not be read": "読み取れませんでした",
+  "Create empty config": "空の設定を作成",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP の設定がありません。このリポジトリ独自の MCP サーバーを定義するには、空のワークスペース設定を追加してください。",
+  "MCP configs": "MCP 設定",
+  "Claude workspace": "Claude ワークスペース"
 }

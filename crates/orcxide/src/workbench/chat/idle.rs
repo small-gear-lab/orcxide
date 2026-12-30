@@ -408,6 +408,41 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.end_and_resume(pane, true, window, cx)
+    }
+
+    /// The chats whose agent can be ended and started again now with nothing lost.
+    pub(in crate::workbench) fn restartable(&mut self, cx: &App) -> Vec<Id> {
+        let panes = self.workspaces.iter().flat_map(|workspace| &workspace.tabs);
+        let mut panes: Vec<Id> = panes.flat_map(|tab| tab.layout.panes()).collect();
+        panes.retain(|&pane| !self.rests(pane) && self.at_stake(pane, cx).is_none());
+        panes
+    }
+
+    /// Start the agents of `panes` again in their conversations, so that they get what is set now. One that has
+    /// something at stake by now is left running.
+    pub(in crate::workbench) fn restart_chats(
+        &mut self,
+        panes: &[Id],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for &pane in panes {
+            if self.at_stake(pane, cx).is_none() {
+                self.end_and_resume(pane, false, window, cx);
+            }
+        }
+    }
+
+    /// End the agent of the chat of `pane` and go on with its conversation: at once, or with `held` once Return is
+    /// pressed or a message is sent.
+    fn end_and_resume(
+        &mut self,
+        pane: Id,
+        held: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(tab) = self.tab_of_agent(pane) else {
             return false;
         };
@@ -418,17 +453,20 @@ impl Workbench {
             return false;
         };
         let session = session.trim().to_owned();
-        let held = self.panes.get(&pane);
-        let directory = held.and_then(|held| held.view.read(cx).working_directory());
-        let Some((_, options)) = self.resumed_options(&key, &session, &status_file, directory, cx)
+        let shown = self.panes.get(&pane);
+        let directory = shown.and_then(|shown| shown.view.read(cx).working_directory());
+        let Some((_, mut options)) =
+            self.resumed_options(&key, &session, &status_file, directory, cx)
         else {
             return false;
         };
-        let options = Self::held_back(options);
+        if held {
+            options = Self::held_back(options);
+        }
         self.replace_program(pane, options, status_file.clone(), window, cx);
         // Whatever the ending program said on its way out.
         let _ = report(&status_file, &["done".to_owned()]);
-        self.set_resting(pane, Some(session));
+        self.set_resting(pane, held.then_some(session));
         cx.notify();
         true
     }

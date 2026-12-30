@@ -7230,5 +7230,12 @@
   "{} could not be edited": "Не удалось изменить {}",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Добавить запись сервера на этом хосте и удалить копию из настроек {}. Сначала делается копия файла. Агенты, запущенные вне orcxide, больше не получат его.",
   "Move {} to orcxide?": "Переместить {} в orcxide?",
-  "Move to orcxide": "Переместить в orcxide"
+  "Move to orcxide": "Переместить в orcxide",
+  "Restart {} idle sessions": "Перезапустить простаивающие сеансы: {}",
+  "No servers": "Нет серверов",
+  "Could not be read": "Не удалось прочитать",
+  "Create empty config": "Создать пустую конфигурацию",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "Конфигурация MCP не найдена. Добавьте пустую, если этот репозиторий должен задавать свои MCP-серверы.",
+  "MCP configs": "Конфигурации MCP",
+  "Claude workspace": "Рабочая область Claude"
 }

@@ -25,6 +25,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
 
+use super::Id;
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
@@ -54,6 +55,8 @@ pub(super) struct Servers {
     said: Option<SharedString>,
     pub(super) fields: Option<Fields>,
     pub(super) signing: Option<Signing>,
+    /// The idle chats that were started before the last change, for "Restart".
+    stale: Vec<Id>,
 }
 
 impl Servers {
@@ -299,6 +302,7 @@ impl Workbench {
                 self.agents.mcp_servers = config.agents.mcp_servers;
                 self.agents.mcp_home = config.agents.mcp_home;
                 self.settings.mcp.said = None;
+                self.note_stale_chats(cx);
                 true
             }
             Err(error) => {
@@ -306,6 +310,24 @@ impl Workbench {
                 false
             }
         }
+    }
+
+    /// Remember the chats that can be started again to get what was changed.
+    pub(super) fn note_stale_chats(&mut self, cx: &App) {
+        self.settings.mcp.stale = self.restartable(cx);
+    }
+
+    fn restart_idle_button(&self, cx: &Context<Self>) -> Option<Div> {
+        let count = self.settings.mcp.stale.len();
+        let said = (count > 0).then(|| trf("Restart {} idle sessions", &[&count.to_string()]))?;
+        let restart = button("mcp-restart", said, false, cx)
+            .debug_selector(|| "mcp-restart".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| {
+                let panes = std::mem::take(&mut this.settings.mcp.stale);
+                this.restart_chats(&panes, window, cx);
+                cx.notify();
+            }));
+        Some(div().flex().child(restart))
     }
 
     /// Start or reach a server, only when asked to, and say in its row what came of it.
@@ -653,6 +675,7 @@ impl Workbench {
                         .clone()
                         .filter(|_| self.settings.mcp.form.is_none()),
                 )
+                .children(self.restart_idle_button(cx))
                 .child(card(own).children(empty))
                 .children((!theirs.is_empty()).then(|| {
                     div()

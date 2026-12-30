@@ -6967,5 +6967,12 @@
   "{} could not be edited": "{} düzenlenemedi",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Bu makineye sunucu girdisini ekler ve {} ayarlarındaki kopyayı kaldırır. Önce dosya yedeklenir. orcxide dışında başlatılan ajanlarda artık bulunmaz.",
   "Move {} to orcxide?": "{} orcxide’a taşınsın mı?",
-  "Move to orcxide": "orcxide’a taşı"
+  "Move to orcxide": "orcxide’a taşı",
+  "Restart {} idle sessions": "{} boştaki oturumu yeniden başlat",
+  "No servers": "Sunucu yok",
+  "Could not be read": "Okunamadı",
+  "Create empty config": "Boş yapılandırma oluştur",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP yapılandırması yok. Bu deponun kendi MCP sunucularını tanımlaması için boş bir yapılandırma ekleyin.",
+  "MCP configs": "MCP yapılandırmaları",
+  "Claude workspace": "Claude çalışma alanı"
 }

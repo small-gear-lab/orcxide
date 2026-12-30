@@ -6940,5 +6940,12 @@
   "{} could not be edited": "{}을(를) 편집할 수 없습니다",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "이 호스트에 서버 항목을 추가하고 {} 설정에서 사본을 제거합니다. 먼저 파일을 백업합니다. orcxide 밖에서 시작한 에이전트에는 더 이상 없습니다.",
   "Move {} to orcxide?": "{}을(를) orcxide로 옮길까요?",
-  "Move to orcxide": "orcxide로 옮기기"
+  "Move to orcxide": "orcxide로 옮기기",
+  "Restart {} idle sessions": "유휴 세션 {}개 다시 시작",
+  "No servers": "서버 없음",
+  "Could not be read": "읽을 수 없습니다",
+  "Create empty config": "빈 설정 만들기",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP 설정이 없습니다. 이 저장소에서 자체 MCP 서버를 정의하려면 빈 워크스페이스 설정을 추가하세요.",
+  "MCP configs": "MCP 설정",
+  "Claude workspace": "Claude 워크스페이스"
 }

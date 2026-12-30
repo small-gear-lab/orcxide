@@ -148,8 +148,9 @@ impl Workbench {
             return;
         };
         self.settings.mcp.changed(&server.name);
-        if let Err(error) = keep(&home, server, values) {
-            self.settings.mcp.say(error);
+        match keep(&home, server, values) {
+            Ok(()) => self.note_stale_chats(cx),
+            Err(error) => self.settings.mcp.say(error),
         }
         cx.notify();
     }

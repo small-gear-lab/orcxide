@@ -581,6 +581,7 @@ impl Workbench {
                     ))),
             )
             .children(form.map(|form| self.project_fields_of(form, project, cx)))
+            .children(form.map(|_| Self::repository_mcp(&project.repository.path, cx)))
     }
 
     fn agent_waits_choice(chosen: bool, cx: &Context<Self>) -> Checkbox {

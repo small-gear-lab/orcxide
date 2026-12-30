@@ -6940,5 +6940,12 @@
   "{} could not be edited": "无法编辑 {}",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "添加本主机的服务器条目，并从 {} 的设置中删除其副本。会先备份该文件。在 orcxide 之外启动的代理将不再拥有它。",
   "Move {} to orcxide?": "将 {} 移到 orcxide？",
-  "Move to orcxide": "移到 orcxide"
+  "Move to orcxide": "移到 orcxide",
+  "Restart {} idle sessions": "重启 {} 个空闲会话",
+  "No servers": "没有服务器",
+  "Could not be read": "无法读取",
+  "Create empty config": "创建空配置",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "未找到 MCP 配置。如需让此仓库定义自己的 MCP 服务器，请添加一个空的工作区配置。",
+  "MCP configs": "MCP 配置",
+  "Claude workspace": "Claude 工作区"
 }

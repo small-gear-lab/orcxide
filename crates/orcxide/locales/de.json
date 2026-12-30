@@ -7040,5 +7040,12 @@
   "{} could not be edited": "{} konnte nicht bearbeitet werden",
   "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Den Servereintrag dieses Hosts anlegen und die Kopie von {} aus dessen Einstellungen entfernen. Die Datei wird vorher gesichert. Außerhalb von orcxide gestartete Agenten haben ihn nicht mehr.",
   "Move {} to orcxide?": "{} zu orcxide verschieben?",
-  "Move to orcxide": "Zu orcxide verschieben"
+  "Move to orcxide": "Zu orcxide verschieben",
+  "Restart {} idle sessions": "{} inaktive Sitzungen neu starten",
+  "No servers": "Keine Server",
+  "Could not be read": "Konnte nicht gelesen werden",
+  "Create empty config": "Leere Konfiguration anlegen",
+  "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "Keine MCP-Konfiguration gefunden. Lege eine leere Workspace-Konfiguration an, wenn dieses Repository eigene MCP-Server festlegen soll.",
+  "MCP configs": "MCP-Konfigurationen",
+  "Claude workspace": "Claude-Workspace"
 }
