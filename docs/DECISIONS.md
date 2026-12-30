@@ -6013,3 +6013,11 @@ As in Orca, the worktrees a known tool or an added folder makes are shown or hid
 for one project, and "Other locations" for the rest. A listed place is hidden until it is shown, also where the other
 external worktrees are listed, and the notices under a project speak only of the others. A folder that was added is
 known by its path. Unlike Orca, taking a folder off the list is confirmed; nothing is done to what is in it.
+
+## Keeping a fork up to date
+
+As in Orca, a project has "Keep fork up to date": Ask (the default), Safe auto or Off, and "Sync now". A sync only
+fast-forwards the default branch of `origin` from that of `upstream` with a push that is not forced, and moves no local
+branch; Safe auto does it when it is chosen and when the projects are read, at most once in ten minutes. Unlike Orca, a
+project counts as a fork when it has the remotes `origin` and `upstream`: GitHub is not asked for the parent, and no
+saved parent is compared with the remote. Projects on SSH hosts do not have the setting.

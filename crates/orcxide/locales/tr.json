@@ -6792,5 +6792,22 @@
   "orcxide will recognize worktrees beneath this folder.": "orcxide, bu klasörün altındaki worktree'leri tanıyacak.",
   "Enter an absolute path for this host.": "Bu host için mutlak bir yol girin.",
   "This location is already listed.": "Bu konum zaten listelenmiş.",
-  "Remove a custom location before adding another.": "Başka bir tane eklemeden önce özel bir konumu kaldırın."
+  "Remove a custom location before adding another.": "Başka bir tane eklemeden önce özel bir konumu kaldırın.",
+  "Keep fork up to date": "Fork'u Güncel Tut",
+  "Fast-forward the fork’s default branch from upstream unless it has local-only commits or conflicts.": "Fork'un varsayılan branch'inde upstream'de olmayan commit'ler veya çakışmalar yoksa branch'i upstream'deki son duruma fast-forward eder.",
+  "Sync now": "Şimdi Senkronize Et",
+  "Syncing": "Senkronize ediliyor",
+  "Fork updated": "Fork güncellendi",
+  "Fork already up to date": "Fork zaten güncel",
+  "Fork sync skipped": "Fork senkronizasyonu atlandı",
+  "Fork sync failed": "Fork senkronizasyonu başarısız oldu",
+  "origin remote is missing.": "origin remote eksik.",
+  "upstream remote is missing.": "upstream remote eksik.",
+  "upstream default branch could not be resolved.": "upstream varsayılan branch'i çözümlenemedi.",
+  "origin does not have the upstream default branch.": "origin, upstream varsayılan branch'ine sahip değil.",
+  "origin has commits that are not in upstream.": "origin, upstream'de olmayan commit'lere sahip.",
+  "Fast-forwarded {} by 1 commit.": "{} 1 commit ileri alındı (fast-forward).",
+  "Fast-forwarded {} by {} commits.": "{} {} commit ileri alındı (fast-forward).",
+  "{} already matches upstream.": "{} zaten upstream ile eşleşiyor.",
+  "Safe auto": "Güvenli Otomatik"
 }

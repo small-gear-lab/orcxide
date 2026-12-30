@@ -6764,5 +6764,22 @@
   "orcxide will recognize worktrees beneath this folder.": "orcxide はこのフォルダー配下のワークツリーを認識します。",
   "Enter an absolute path for this host.": "このホストの絶対パスを入力してください。",
   "This location is already listed.": "この場所は既に一覧にあります。",
-  "Remove a custom location before adding another.": "別の場所を追加する前にカスタムの場所を削除してください。"
+  "Remove a custom location before adding another.": "別の場所を追加する前にカスタムの場所を削除してください。",
+  "Keep fork up to date": "フォークを最新に保つ",
+  "Fast-forward the fork’s default branch from upstream unless it has local-only commits or conflicts.": "ローカルのみのコミットや競合がなければ、フォークの既定ブランチを upstream から fast-forward します。",
+  "Sync now": "今すぐ同期",
+  "Syncing": "同期中",
+  "Fork updated": "フォークを更新しました",
+  "Fork already up to date": "フォークはすでに最新です",
+  "Fork sync skipped": "フォークの同期をスキップしました",
+  "Fork sync failed": "フォークの同期に失敗しました",
+  "origin remote is missing.": "origin リモートがありません。",
+  "upstream remote is missing.": "upstream リモートがありません。",
+  "upstream default branch could not be resolved.": "upstream のデフォルトブランチを解決できませんでした。",
+  "origin does not have the upstream default branch.": "origin に upstream のデフォルトブランチがありません。",
+  "origin has commits that are not in upstream.": "origin には upstream にないコミットがあります。",
+  "Fast-forwarded {} by 1 commit.": "{} を 1 コミット分 fast-forward しました。",
+  "Fast-forwarded {} by {} commits.": "{} を{}コミット分 fast-forward しました。",
+  "{} already matches upstream.": "{} はすでに upstream と一致しています。",
+  "Safe auto": "安全な自動同期"
 }

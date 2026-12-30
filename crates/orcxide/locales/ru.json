@@ -7055,5 +7055,22 @@
   "orcxide will recognize worktrees beneath this folder.": "orcxide будет распознавать рабочие деревья внутри этой папки.",
   "Enter an absolute path for this host.": "Введите абсолютный путь на этом компьютере.",
   "This location is already listed.": "Это расположение уже добавлено.",
-  "Remove a custom location before adding another.": "Удалите одно из своих расположений перед добавлением нового."
+  "Remove a custom location before adding another.": "Удалите одно из своих расположений перед добавлением нового.",
+  "Keep fork up to date": "Поддерживать форк в актуальном состоянии",
+  "Fast-forward the fork’s default branch from upstream unless it has local-only commits or conflicts.": "Перематывать ветку форка по умолчанию вперёд из исходного репозитория, если в ней нет коммитов, существующих только локально, или конфликтов.",
+  "Sync now": "Синхронизировать сейчас",
+  "Syncing": "Синхронизация",
+  "Fork updated": "Форк обновлён",
+  "Fork already up to date": "Форк уже актуален",
+  "Fork sync skipped": "Синхронизация форка пропущена",
+  "Fork sync failed": "Не удалось синхронизировать форк",
+  "origin remote is missing.": "Удалённый репозиторий origin отсутствует.",
+  "upstream remote is missing.": "Удалённый репозиторий upstream отсутствует.",
+  "upstream default branch could not be resolved.": "Не удалось определить ветку по умолчанию в upstream.",
+  "origin does not have the upstream default branch.": "В origin нет ветки по умолчанию из upstream.",
+  "origin has commits that are not in upstream.": "В origin есть коммиты, которых нет в upstream.",
+  "Fast-forwarded {} by 1 commit.": "Ветка {} перемотана вперёд на 1 коммит.",
+  "Fast-forwarded {} by {} commits.": "Ветка {} перемотана вперёд; добавлено коммитов: {}.",
+  "{} already matches upstream.": "{} уже соответствует исходному репозиторию.",
+  "Safe auto": "Безопасный автоматический"
 }

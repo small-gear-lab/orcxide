@@ -123,6 +123,8 @@ pub(super) struct Prompt {
 pub(super) struct Sidebar {
     /// The waiting message of the chat whose grip was taken hold of.
     pub(super) queue_grip: super::chat::queue::Grip,
+    /// When each fork was last synced.
+    pub(super) fork_syncs: std::collections::BTreeMap<PathBuf, std::time::Instant>,
     /// The required secrets of the project in front that Source Control says can not be had.
     pub(super) missing_secrets: super::project_secrets::Missing,
     /// What is known of the daemon, which the bars at the foot say.
@@ -313,6 +315,7 @@ impl Workbench {
                 this.found_setups(setups, window, cx);
                 this.sidebar.projects = projects;
                 this.hide_external_worktrees();
+                this.sync_safe_forks(cx);
                 this.check_preflight_of_new_projects(cx);
                 this.read_bots();
                 cx.notify();

@@ -97,6 +97,8 @@ pub struct RepositorySettings {
     /// Run on a file of the project as it is saved, where Format on save is on.
     pub formatter: Option<Formatter>,
     pub setup_run: SetupRun,
+    /// Whether the fork it is a clone of is brought up to what it was forked from.
+    pub fork_sync: crate::ForkSyncMode,
     /// Absent until one is chosen.
     pub command_source: Option<CommandSource>,
     /// Given to its terminals, agents and scripts. Not for secrets: they are kept as plain text.
@@ -227,6 +229,7 @@ impl RepositorySettings {
             instructions: text(self.instructions),
             formatter: self.formatter.filter(|f| !f.command.trim().is_empty()),
             setup_run: self.setup_run,
+            fork_sync: self.fork_sync,
             command_source: self.command_source,
             env: self
                 .env

@@ -47,6 +47,7 @@ mod env_vars;
 mod files;
 mod first_work;
 mod folder_workspaces;
+mod fork_sync;
 mod git;
 mod graph;
 mod handoff;
@@ -211,6 +212,7 @@ pub use first_work::{
     branch_name_request, branch_slug, creature_name, humanized, rename_along, rename_branch,
     renameable_branch,
 };
+pub use fork_sync::{ForkBlocked, ForkSync, ForkSyncMode, is_fork, sync_fork};
 pub use git::{Error, Git, LARGEST_SHOWN, Local, as_text, compare_with};
 pub use graph::{
     CURRENT_COLOR, CommitAction, GRAPH_PAGE, Graph, GraphFilter, GraphRef, LANE_COLORS, Lane, Node,

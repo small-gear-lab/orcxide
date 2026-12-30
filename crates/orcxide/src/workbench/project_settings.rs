@@ -15,6 +15,7 @@
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
 //! scripts of this computer.
 
+mod fork;
 mod source_ai;
 
 use std::path::PathBuf;
@@ -25,7 +26,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::*;
 use orcxide_core::{
     AgentStart, CommandSource, FORMATTER_INCLUDE, Formatter, Project, ProjectIcon,
-    RepositoryConfig, RepositorySettings, SetupRun,
+    RepositoryConfig, RepositorySettings, SetupRun, is_fork,
 };
 
 use super::Workbench;
@@ -72,6 +73,8 @@ pub(super) struct Form {
     pub(super) members: MemberCards,
     pub(super) shared: SharedPaths,
     pub(super) agents_ask: bool,
+    /// Offered for a clone of a fork.
+    fork: Option<fork::Card>,
     /// The days of the project's own cleanup rules: unchanged and inactive.
     pub(super) days: [Entity<InputState>; 2],
     _days: [Subscription; 2],
@@ -303,6 +306,7 @@ impl Workbench {
         let config = RepositoryConfig::load(&repository).unwrap_or_default();
         let shared_script = config.setup.is_some() || config.archive.is_some();
         let declared = config.secrets;
+        let fork = is_fork(&repository).then(|| fork::Card::new(settings.fork_sync));
         self.project_form = Some(Form {
             repository,
             name,
@@ -329,6 +333,7 @@ impl Workbench {
             members: MemberCards::default(),
             shared,
             agents_ask: settings.agents_ask,
+            fork,
             days,
             _days: entered,
         });
@@ -390,6 +395,7 @@ impl Workbench {
             Some(kept) if kept.hidden => kept.hidden_at,
             _ => super::now(),
         };
+        let fork_sync = listed.map_or_default(|p| p.repository.settings.fork_sync);
         let settings = RepositorySettings {
             base: Some(text(&form.base)).filter(|base| !base.is_empty()),
             location: Some(text(&form.location))
@@ -400,6 +406,7 @@ impl Workbench {
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
+            fork_sync: form.fork.as_ref().map_or(fork_sync, |card| card.mode),
             command_source: form.source.chosen,
             agent_start: if form.agent_waits {
                 AgentStart::WaitForSetup
@@ -787,6 +794,9 @@ impl Workbench {
             .child(self.appearance_choices(form, &project.repository.name, cx))
             .child(self.members_section(&form.members, project, cx))
             .children(worktrees)
+            .children(
+                (form.fork.as_ref()).map(|card| Self::fork_section(card, &form.repository, cx)),
+            )
             .children(git.then(|| Self::shared_section(&form.shared, project, cx)))
             .children(git.then(|| self.preset_settings(project, cx)))
             .child(Self::env_section(&form.env, cx))

@@ -16852,3 +16852,66 @@ fn a_hidden_project_is_offered_only_where_it_is_chosen(cx: &mut TestAppContext) 
     assert_eq!(offered(Some(&repository), cx), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_fork_kept_up_to_date_is_pushed_when_it_is_chosen(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = super::diff::tests::scratch("forkui");
+    std::fs::create_dir_all(root.join("upstream")).expect("directory");
+    let upstream = root.join("upstream");
+    super::diff::tests::repository(&upstream);
+    git(&root, &["clone", "-q", "--bare", "upstream", "origin.git"]);
+    git(&root, &["clone", "-q", "origin.git", "work"]);
+    let work = root.join("work");
+    git(&work, &["remote", "add", "upstream", "../upstream"]);
+    git(&work, &["config", "core.hooksPath", "/dev/null"]);
+    git(&upstream, &["commit", "-q", "--allow-empty", "-m", "newer"]);
+    let projects = Arc::new(
+        Projects::open(Places {
+            registry: root.join("registry.json"),
+            worktrees: root.join("workspaces"),
+        })
+        .expect("projects"),
+    );
+    let listed = projects.add(&work).expect("add");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.backend = Backend::Local(Some(projects.clone()));
+            workbench.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3200.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            let section = super::settings::Section::Projects;
+            workbench.open_settings_at(section, window, cx);
+            workbench.edit_project(listed.path.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read(|cx| {
+        let workbench = view.read(cx);
+        let listed = workbench.sidebar.projects.len();
+        assert_eq!((listed, workbench.project_form.is_some()), (1, true));
+    });
+    click_selector("fork-safe-auto", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("fork-said").is_some());
+    let head = |repository: &std::path::Path| {
+        let mut git = std::process::Command::new("git");
+        git.current_dir(repository).args(["rev-parse", "main"]);
+        git.output().expect("head").stdout
+    };
+    assert_eq!(head(&root.join("origin.git")), head(&upstream));
+    let kept = projects.list();
+    assert_eq!(
+        kept[0].repository.settings.fork_sync,
+        orcxide_core::ForkSyncMode::SafeAuto
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

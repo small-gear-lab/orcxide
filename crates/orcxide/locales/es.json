@@ -6875,5 +6875,22 @@
   "orcxide will recognize worktrees beneath this folder.": "orcxide reconocerá los worktrees dentro de esta carpeta.",
   "Enter an absolute path for this host.": "Introduce una ruta absoluta para este host.",
   "This location is already listed.": "Esta ubicación ya está en la lista.",
-  "Remove a custom location before adding another.": "Quita una ubicación personalizada antes de añadir otra."
+  "Remove a custom location before adding another.": "Quita una ubicación personalizada antes de añadir otra.",
+  "Keep fork up to date": "Mantener el fork actualizado",
+  "Fast-forward the fork’s default branch from upstream unless it has local-only commits or conflicts.": "Avanza la rama predeterminada del fork desde upstream mediante fast-forward salvo que tenga commits solo locales o conflictos.",
+  "Sync now": "Sincronizar ahora",
+  "Syncing": "Sincronizando",
+  "Fork updated": "Fork actualizado",
+  "Fork already up to date": "El fork ya está actualizado",
+  "Fork sync skipped": "Sincronización del fork omitida",
+  "Fork sync failed": "Falló la sincronización del fork",
+  "origin remote is missing.": "Falta el remoto origin.",
+  "upstream remote is missing.": "Falta el remoto upstream.",
+  "upstream default branch could not be resolved.": "No se pudo resolver la rama predeterminada de upstream.",
+  "origin does not have the upstream default branch.": "origin no tiene la rama predeterminada de upstream.",
+  "origin has commits that are not in upstream.": "origin tiene commits que no están en upstream.",
+  "Fast-forwarded {} by 1 commit.": "{} avanzó 1 commit con fast-forward.",
+  "Fast-forwarded {} by {} commits.": "{} avanzó {} commits con fast-forward.",
+  "{} already matches upstream.": "{} ya coincide con upstream.",
+  "Safe auto": "Automático seguro"
 }

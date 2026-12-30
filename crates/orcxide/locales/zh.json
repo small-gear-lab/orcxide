@@ -6765,5 +6765,22 @@
   "orcxide will recognize worktrees beneath this folder.": "orcxide 会识别此文件夹下的工作树",
   "Enter an absolute path for this host.": "请输入此主机上的绝对路径",
   "This location is already listed.": "此位置已在列表中",
-  "Remove a custom location before adding another.": "请先移除一个自定义位置再添加新位置"
+  "Remove a custom location before adding another.": "请先移除一个自定义位置再添加新位置",
+  "Keep fork up to date": "保持 Fork 最新",
+  "Fast-forward the fork’s default branch from upstream unless it has local-only commits or conflicts.": "从 upstream 快进派生仓库的默认分支，除非有仅本地提交或冲突。",
+  "Sync now": "立即同步",
+  "Syncing": "同步中",
+  "Fork updated": "Fork 已更新",
+  "Fork already up to date": "Fork 已是最新",
+  "Fork sync skipped": "已跳过 Fork 同步",
+  "Fork sync failed": "Fork 同步失败",
+  "origin remote is missing.": "缺少 origin 远程",
+  "upstream remote is missing.": "缺少 upstream 远程",
+  "upstream default branch could not be resolved.": "无法解析 upstream 默认分支",
+  "origin does not have the upstream default branch.": "origin 没有 upstream 默认分支",
+  "origin has commits that are not in upstream.": "origin 有 upstream 中不存在的提交",
+  "Fast-forwarded {} by 1 commit.": "已将 {} 快进 1 个提交",
+  "Fast-forwarded {} by {} commits.": "已将 {} 快进 {} 个提交",
+  "{} already matches upstream.": "{} 已与 upstream 一致",
+  "Safe auto": "安全自动"
 }
