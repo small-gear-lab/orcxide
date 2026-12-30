@@ -283,12 +283,19 @@ impl Workbench {
             .shown()
             .and_then(|store| store.handed().read().ok());
         let handed = handed.unwrap_or_default();
+        let released = self
+            .bots
+            .shown()
+            .and_then(|store| store.handed().released().ok())
+            .unwrap_or_default();
         let trees = self
             .bots
             .list
             .iter()
             .map(|bot| {
-                let of_bot = works.iter().filter(|(folder, _)| *folder == bot.folder);
+                let of_bot = works.iter().filter(|(folder, work)| {
+                    *folder == bot.folder && !released.contains(&work.directory)
+                });
                 let mut of_bot: Vec<Work> = of_bot
                     .map(|(_, work)| Work {
                         creator: work.creator,
@@ -308,6 +315,27 @@ impl Workbench {
         let changed = trees != self.bots.trees;
         self.bots.trees = trees;
         changed
+    }
+
+    /// The bot under which the workspace of `path` is listed.
+    pub(super) fn bot_over(&self, path: &Path) -> Option<&Bot> {
+        let folder = self.bots.trees.iter().find_map(|(folder, chats)| {
+            let mut lines = chats.iter().flat_map(ChatRow::lines);
+            lines
+                .any(|line| line.own && line.directory == path)
+                .then_some(folder)
+        })?;
+        self.bots.list.iter().find(|bot| &bot.folder == folder)
+    }
+
+    /// "Move to Project": the workspace of `path` is its project's again, and no bot's.
+    pub(super) fn move_to_project(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let released = self.bots.shown().map(|store| store.handed().release(path));
+        if let Some(Err(error)) = released {
+            self.sidebar.report(error);
+        }
+        self.read_bot_trees();
+        cx.notify();
     }
 
     /// Whether the list of bots has the workspace of `path` under one of them.

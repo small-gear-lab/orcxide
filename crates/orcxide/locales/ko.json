@@ -6790,5 +6790,7 @@
   "Browser setting ({})": "브라우저 설정 ({})",
   "Running {}": "{} 실행 중",
   "tomorrow {}": "내일 {}",
-  "Idle · next {} · {}": "유휴 · 다음 {} · {}"
+  "Idle · next {} · {}": "유휴 · 다음 {} · {}",
+  "Made by {}": "{}이(가) 만듦",
+  "Move to Project": "프로젝트로 이동"
 }

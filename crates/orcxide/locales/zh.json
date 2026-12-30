@@ -6790,5 +6790,7 @@
   "Browser setting ({})": "浏览器设置（{}）",
   "Running {}": "正在运行 {}",
   "tomorrow {}": "明天 {}",
-  "Idle · next {} · {}": "空闲 · 下次 {} · {}"
+  "Idle · next {} · {}": "空闲 · 下次 {} · {}",
+  "Made by {}": "由 {} 创建",
+  "Move to Project": "移至项目"
 }

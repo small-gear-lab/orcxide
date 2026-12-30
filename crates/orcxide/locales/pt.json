@@ -6896,5 +6896,7 @@
   "Browser setting ({})": "Configuração do navegador ({})",
   "Running {}": "Executando {}",
   "tomorrow {}": "amanhã {}",
-  "Idle · next {} · {}": "Ocioso · próximo {} · {}"
+  "Idle · next {} · {}": "Ocioso · próximo {} · {}",
+  "Made by {}": "Criado por {}",
+  "Move to Project": "Mover para o projeto"
 }

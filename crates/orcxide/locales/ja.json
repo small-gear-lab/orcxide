@@ -6789,5 +6789,7 @@
   "Browser setting ({})": "ブラウザの設定（{}）",
   "Running {}": "{} を実行中",
   "tomorrow {}": "明日 {}",
-  "Idle · next {} · {}": "アイドル · 次回 {} · {}"
+  "Idle · next {} · {}": "アイドル · 次回 {} · {}",
+  "Made by {}": "作成: {}",
+  "Move to Project": "プロジェクトに移動"
 }

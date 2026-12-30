@@ -1,6 +1,6 @@
 //! The workspaces that the owner handed to bots, one bot to a workspace.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::kept;
@@ -31,9 +31,47 @@ impl Handed {
     ///
     /// When the file cannot be read or written.
     pub fn give(&self, workspace: &Path, folder: &str) -> Result<(), String> {
+        self.change_released(|released| {
+            released.remove(workspace);
+        })?;
         let (workspace, folder) = (workspace.to_owned(), folder.to_owned());
         self.change(move |held| {
             held.insert(workspace, folder);
+        })
+    }
+
+    /// The workspaces that were moved out from under their bot, back to their project.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be read.
+    pub fn released(&self) -> Result<BTreeSet<PathBuf>, String> {
+        let file = self.released_file();
+        kept::read(&file).map_err(|error| format!("{}: {error}", file.display()))
+    }
+
+    /// No bot has `workspace` under it any more, however it came to it.
+    ///
+    /// # Errors
+    ///
+    /// When a file cannot be read or written.
+    pub fn release(&self, workspace: &Path) -> Result<(), String> {
+        self.change(|held| {
+            held.remove(workspace);
+        })?;
+        self.change_released(|released| {
+            released.insert(workspace.to_owned());
+        })
+    }
+
+    fn released_file(&self) -> PathBuf {
+        self.file.with_extension("released.json")
+    }
+
+    fn change_released(&self, act: impl FnOnce(&mut BTreeSet<PathBuf>)) -> Result<(), String> {
+        kept::change(&self.released_file(), |released| {
+            act(released);
+            Ok(())
         })
     }
 
@@ -71,6 +109,12 @@ mod tests {
         assert_eq!(handed.read().expect("read")[work], "sage");
         handed.remove_bot("sage").expect("removed");
         assert!(handed.read().expect("read").is_empty());
+        handed.give(work, "scout").expect("given");
+        handed.release(work).expect("released");
+        assert!(handed.read().expect("read").is_empty());
+        assert!(handed.released().expect("read").contains(work));
+        handed.give(work, "scout").expect("given again");
+        assert!(handed.released().expect("read").is_empty());
         let _ = std::fs::remove_dir_all(root);
     }
 }

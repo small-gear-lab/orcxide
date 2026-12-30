@@ -6047,3 +6047,7 @@ the commands of orcxide do; the rest of Orca's references are not brought.
 ## The header of a bot says what it is at (ported from Orca)
 
 The line under the name says "Paused", "Running <automation>" (the terminal of its latest run is working) or "Idle · next <time> · <automation>", in place of the agent, which the settings show. The bound project has a "Project" row that opens the settings; the popover of Orca, with repositories, variables and skills of a project, is not built, as a project here is one folder.
+
+## "Made by" and "Move to Project" (ported from Orca)
+
+A card of a workspace that is listed under a bot says "Made by <bot>", and its menu has "Move to Project", which keeps the workspace in `<bots>.handed.released.json` so that no bot lists it. Handing it to a bot again undoes that. Nothing is deleted or written over, so it asks nothing.

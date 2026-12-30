@@ -752,6 +752,20 @@ impl Workbench {
         {
             badges.push(Self::notes_mark(id, &worktree.path, comment, cx));
         }
+        if let Some(bot) = self
+            .sections()
+            .bots
+            .then(|| self.bot_over(&worktree.path))
+            .flatten()
+        {
+            let selector = format!("made-by-{id}");
+            badges.push(
+                div()
+                    .debug_selector(move || selector)
+                    .child(trf("Made by {}", &[&bot.name]))
+                    .into_any_element(),
+            );
+        }
         if details.is_some_and(|d| d.from_cli) {
             badges.push(
                 Icon::new(IconName::SquareTerminal)

@@ -6817,5 +6817,7 @@
   "Browser setting ({})": "Tarayıcı ayarı ({})",
   "Running {}": "{} çalıştırılıyor",
   "tomorrow {}": "yarın {}",
-  "Idle · next {} · {}": "Boşta · sıradaki: {} · {}"
+  "Idle · next {} · {}": "Boşta · sıradaki: {} · {}",
+  "Made by {}": "Oluşturan: {}",
+  "Move to Project": "Projeye taşı"
 }

@@ -76,7 +76,14 @@ impl Workbench {
             return menu;
         }
         let at = path.to_owned();
-        menu.separator().item(entry(
+        let mut menu = menu.separator();
+        if self.bot_over(path).is_some() {
+            let at = at.clone();
+            menu = menu.item(entry(workbench, "Move to Project", move |this, _, cx| {
+                this.move_to_project(&at, cx);
+            }));
+        }
+        menu.item(entry(
             workbench,
             "Hand to bot…",
             move |this, window, cx| {

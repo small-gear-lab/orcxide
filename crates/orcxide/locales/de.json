@@ -6890,5 +6890,7 @@
   "Browser setting ({})": "Browser-Einstellung ({})",
   "Running {}": "{} läuft",
   "tomorrow {}": "morgen um {}",
-  "Idle · next {} · {}": "Inaktiv · Start: {} · {}"
+  "Idle · next {} · {}": "Inaktiv · Start: {} · {}",
+  "Made by {}": "Erstellt von {}",
+  "Move to Project": "Ins Projekt verschieben"
 }
