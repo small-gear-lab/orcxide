@@ -6090,3 +6090,7 @@ The project list of the editor offers the bots too. For a bot, the workspace and
 ## The line that says why a past session was found (ported from Orca)
 
 Under a session that a search found, what was said around the first word is shown as it was written, with the words marked and "You: " before what the user said; else that the match is in the session's metadata. orcxide keeps no index, so the text comes from reading the history at each search, as before. Not ported: the note that a transcript is gone, which cannot happen here.
+
+## Where a past session is resumed (ported from Orca)
+
+The menu of a past Claude Code or Codex session offers "Resume in New Chat" and "Resume in New Terminal". A conversation that a chat of this window holds is forked into the terminal, so that the chat keeps its own, as Orca does. Differences: Orca shows these items on the rows its native chat owns and its copy of a queued-prompt confirmation is not needed here, as a chat of orcxide keeps its queue; a click on the row resumes as before.

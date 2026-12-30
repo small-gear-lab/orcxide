@@ -6910,5 +6910,6 @@
   "Same as {}": "Wie {}",
   "This chat's agent": "Agent dieses Chats",
   "A channel": "Einen Kanal",
-  "Match in session metadata": "Treffer in den Sitzungsmetadaten"
+  "Match in session metadata": "Treffer in den Sitzungsmetadaten",
+  "Resume in New Terminal": "In neuem Terminal fortsetzen"
 }

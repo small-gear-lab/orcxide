@@ -7100,5 +7100,6 @@
   "Same as {}": "Как у {}",
   "This chat's agent": "Агент этого чата",
   "A channel": "Канал",
-  "Match in session metadata": "Совпадение в метаданных сессии"
+  "Match in session metadata": "Совпадение в метаданных сессии",
+  "Resume in New Terminal": "Продолжить в новом терминале"
 }

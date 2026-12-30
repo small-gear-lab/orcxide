@@ -11,7 +11,7 @@
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::*;
-use orcxide_core::add_resume_arguments;
+use orcxide_core::{Session, add_resume_arguments};
 
 use super::Chat;
 use crate::i18n::{tr, trf};
@@ -140,6 +140,70 @@ impl Workbench {
         }
         self.close_pane(held.pane, window, cx);
         self.toggle_chat(window, cx);
+    }
+
+    /// Whether a structured chat of this window holds the conversation of one of these panes.
+    fn held_by_a_chat(&self, panes: &[Id]) -> bool {
+        panes.iter().any(|&id| {
+            let tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+            let tab = tabs.into_iter().find(|t| t.layout.panes().contains(&id));
+            let of_pane = self.panes.get(&id).and_then(|p| p.status_file.as_ref());
+            of_pane
+                .or_else(|| tab.and_then(|t| t.status_file.as_ref()))
+                .is_some_and(|file| crate::structured::marker(file).exists())
+        })
+    }
+
+    /// Go on with a past conversation of Claude Code or Codex as a chat, or in the agent's own interface. One that a
+    /// chat holds is copied into the terminal, and the chat goes on, as in Orca.
+    pub(in crate::workbench) fn resume_on(
+        &mut self,
+        account: Option<&str>,
+        session: &Session,
+        chat: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let agent = account.map_or_else(
+            || session.agent.to_owned(),
+            |account| format!("{}:{account}", session.agent),
+        );
+        let (agent, thread) = (agent.as_str(), session.id.as_str());
+        let open = self.panes_of_session(session);
+        let directory = session.directory.clone();
+        let launches = self.launches();
+        let found = launches
+            .into_iter()
+            .find(|l| l.key.as_deref() == Some(agent));
+        let Some(mut launch) = found else {
+            self.sidebar.report(trf("{} is not installed", &[agent]));
+            cx.notify();
+            return;
+        };
+        let copied = !chat && self.held_by_a_chat(&open);
+        if chat {
+            if !crate::structured::go_on_in(&mut launch, &self.hook_program, thread, None) {
+                return;
+            }
+        } else if copied {
+            copy_arguments(&mut launch.arguments, agent, thread);
+        } else {
+            add_resume_arguments(&mut launch.arguments, agent, thread);
+        }
+        if let Some(directory) = directory.filter(|d| d.is_dir()) {
+            self.show_holder(&directory, window, cx);
+            launch.directory = Some(directory);
+        }
+        self.start_launch(launch, true, window, cx);
+        if !copied {
+            // Which conversation it goes on with is known before the agent says so.
+            if let Some(file) = self.tab().and_then(|tab| tab.status_file.as_deref()) {
+                let _ = keep_session(file, base(agent), thread);
+            }
+        }
+        if chat {
+            self.toggle_chat(window, cx);
+        }
     }
 
     /// Open a copy of the conversation of the structured chat of the tab `id` in a terminal.

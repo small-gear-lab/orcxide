@@ -6810,5 +6810,6 @@
   "Same as {}": "與 {} 相同",
   "This chat's agent": "此聊天的代理程式",
   "A channel": "頻道",
-  "Match in session metadata": "工作階段後設資料中的相符項目"
+  "Match in session metadata": "工作階段後設資料中的相符項目",
+  "Resume in New Terminal": "在新終端機中恢復"
 }

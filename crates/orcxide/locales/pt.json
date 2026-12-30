@@ -6916,5 +6916,6 @@
   "Same as {}": "Igual a {}",
   "This chat's agent": "Agente deste chat",
   "A channel": "Um canal",
-  "Match in session metadata": "Correspondência nos metadados da sessão"
+  "Match in session metadata": "Correspondência nos metadados da sessão",
+  "Resume in New Terminal": "Retomar em novo terminal"
 }

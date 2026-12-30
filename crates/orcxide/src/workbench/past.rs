@@ -594,6 +594,17 @@ fn row_menu(mut menu: PopupMenu, handed: &Handed) -> PopupMenu {
     if let Some(command) = command {
         menu = menu.item(copy("Copy Resume Command", command));
     }
+    if matches!(session.agent, "claude" | "codex") {
+        for (label, chat) in [
+            ("Resume in New Chat", true),
+            ("Resume in New Terminal", false),
+        ] {
+            let (of, one) = (account.clone(), session.clone());
+            menu = menu.item(entry(&workbench, label, move |this, window, cx| {
+                this.resume_on(of.as_deref(), &one, chat, window, cx);
+            }));
+        }
+    }
     let (of, one) = (account.clone(), session.clone());
     menu = menu.item(entry(
         &workbench,
@@ -1148,7 +1159,7 @@ impl Workbench {
     }
 
     /// The panes whose agent goes on with this session.
-    fn panes_of_session(&self, session: &Session) -> Vec<Id> {
+    pub(super) fn panes_of_session(&self, session: &Session) -> Vec<Id> {
         let holds = |file: Option<&PathBuf>| {
             file.and_then(|file| fs::read_to_string(session_file(file)).ok())
                 .is_some_and(|id| id.trim() == session.id)
