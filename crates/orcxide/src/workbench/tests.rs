@@ -17186,3 +17186,31 @@ fn who_had_projects_before_is_told_once_that_panes_share_the_space(cx: &mut Test
     cx.simulate_keystrokes("ctrl-shift-d");
     assert!(cx.debug_bounds("hint").is_none());
 }
+
+#[gpui_kit::test]
+fn a_tab_moves_to_another_workspace_with_its_program(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-t");
+    let other = std::env::temp_dir().join(format!("orcxide-tab-move-{}", std::process::id()));
+    std::fs::create_dir_all(&other).expect("a directory");
+    let (moved, pane) = cx.read_entity(&view, |workbench, _| {
+        let tab = workbench.tab().expect("a tab");
+        (tab.id, tab.active)
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let item = crate::groups::Item::Terminal(moved);
+            workbench.move_tab_to_workspace(item, other.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, _| {
+        assert_eq!(workbench.workspace().path.as_deref(), Some(other.as_path()));
+        // The tab alone came, without a new shell beside it, and its pane lives.
+        assert_eq!(workbench.workspace().tabs.len(), 1);
+        assert_eq!(workbench.tab().map(|tab| tab.id), Some(moved));
+        assert!(workbench.panes.contains_key(&pane));
+        assert_eq!(workbench.workspaces[0].tabs.len(), 1);
+    });
+    let _ = std::fs::remove_dir_all(&other);
+}

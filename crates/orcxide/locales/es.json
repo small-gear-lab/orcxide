@@ -7072,5 +7072,9 @@
   "Split or close one and the rest adjust.": "Divide o cierra uno y el resto se ajusta.",
   "Jump to top": "Saltar al principio",
   "New agent loader": "Nuevo indicador de agente",
-  "Show moving dots instead of a spinning ring while an agent works.": "Muestra puntos en movimiento en lugar de un anillo giratorio mientras un agente trabaja."
+  "Show moving dots instead of a spinning ring while an agent works.": "Muestra puntos en movimiento en lugar de un anillo giratorio mientras un agente trabaja.",
+  "This tab belongs to its workspace.": "Esta pestaña pertenece a su espacio de trabajo.",
+  "Tabs can only move between workspaces on the same host.": "Las pestañas solo se pueden mover entre espacios de trabajo del mismo host.",
+  "This file is already open in that workspace.": "Este archivo ya está abierto en ese espacio de trabajo.",
+  "Could not move the tab to that workspace.": "No se pudo mover la pestaña a ese espacio de trabajo."
 }

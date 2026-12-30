@@ -6962,5 +6962,9 @@
   "Split or close one and the rest adjust.": "창을 분할하거나 닫으면 orcxide가 해당 행 또는 열 전체의 공간을 균등하게 나눕니다.",
   "Jump to top": "맨 위로 이동",
   "New agent loader": "새 에이전트 로더",
-  "Show moving dots instead of a spinning ring while an agent works.": "에이전트가 작업하는 동안 회전하는 고리 대신 움직이는 점을 표시합니다."
+  "Show moving dots instead of a spinning ring while an agent works.": "에이전트가 작업하는 동안 회전하는 고리 대신 움직이는 점을 표시합니다.",
+  "This tab belongs to its workspace.": "이 탭은 해당 워크스페이스에 속해 있어 옮길 수 없습니다.",
+  "Tabs can only move between workspaces on the same host.": "탭은 같은 호스트의 워크스페이스 간에만 옮길 수 있습니다.",
+  "This file is already open in that workspace.": "이 파일은 해당 워크스페이스에 이미 열려 있습니다.",
+  "Could not move the tab to that workspace.": "탭을 해당 워크스페이스로 옮기지 못했습니다."
 }

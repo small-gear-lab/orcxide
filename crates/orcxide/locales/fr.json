@@ -7065,5 +7065,9 @@
   "Split or close one and the rest adjust.": "Divisez ou fermez : le reste s’ajuste.",
   "Jump to top": "Remonter en haut",
   "New agent loader": "Nouvel indicateur d’agent",
-  "Show moving dots instead of a spinning ring while an agent works.": "Affiche des points animés au lieu d’un anneau qui tourne pendant qu’un agent travaille."
+  "Show moving dots instead of a spinning ring while an agent works.": "Affiche des points animés au lieu d’un anneau qui tourne pendant qu’un agent travaille.",
+  "This tab belongs to its workspace.": "Cet onglet appartient à son espace de travail.",
+  "Tabs can only move between workspaces on the same host.": "Les onglets ne peuvent être déplacés qu’entre des espaces de travail du même hôte.",
+  "This file is already open in that workspace.": "Ce fichier est déjà ouvert dans cet espace de travail.",
+  "Could not move the tab to that workspace.": "Impossible de déplacer l’onglet vers cet espace de travail."
 }

@@ -6962,5 +6962,9 @@
   "Split or close one and the rest adjust.": "拆分或关闭窗格后，其余窗格会自动调整。",
   "Jump to top": "跳转到顶部",
   "New agent loader": "新的智能体加载动画",
-  "Show moving dots instead of a spinning ring while an agent works.": "智能体工作时，用动态圆点代替旋转圆环。"
+  "Show moving dots instead of a spinning ring while an agent works.": "智能体工作时，用动态圆点代替旋转圆环。",
+  "This tab belongs to its workspace.": "此标签页属于其所在的工作区，无法移动。",
+  "Tabs can only move between workspaces on the same host.": "标签页只能在同一主机上的工作区之间移动。",
+  "This file is already open in that workspace.": "此文件已在该工作区中打开。",
+  "Could not move the tab to that workspace.": "无法将标签页移到该工作区。"
 }

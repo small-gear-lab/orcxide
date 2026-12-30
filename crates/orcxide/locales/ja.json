@@ -6961,5 +6961,9 @@
   "Split or close one and the rest adjust.": "分割や閉じる操作で残りも調整されます。",
   "Jump to top": "先頭へジャンプ",
   "New agent loader": "新しい Agent ローダー",
-  "Show moving dots instead of a spinning ring while an agent works.": "Agent の作業中、回転するリングの代わりに動くドットを表示します。"
+  "Show moving dots instead of a spinning ring while an agent works.": "Agent の作業中、回転するリングの代わりに動くドットを表示します。",
+  "This tab belongs to its workspace.": "このタブは元のワークスペースから移動できません。",
+  "Tabs can only move between workspaces on the same host.": "タブを移動できるのは同じホスト上のワークスペース間だけです。",
+  "This file is already open in that workspace.": "このファイルはそのワークスペースですでに開いています。",
+  "Could not move the tab to that workspace.": "タブをそのワークスペースに移動できませんでした。"
 }

@@ -485,6 +485,7 @@ impl Workbench {
                     .border_1()
                     .border_color(cx.theme().primary)
             })
+            .map(|row| Self::takes_tabs(row, path.clone(), cx))
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 this.click_workspace(&path, event.modifiers(), window, cx);
             }))

@@ -243,6 +243,7 @@ mod switching;
 mod tab_card;
 mod tab_color;
 mod tab_groups;
+mod tab_moves;
 mod tab_scroll;
 mod tabs;
 mod tally;

@@ -6962,5 +6962,9 @@
   "Split or close one and the rest adjust.": "分割或關閉窗格後，其餘窗格會自動調整。",
   "Jump to top": "跳到頂部",
   "New agent loader": "新的代理程式載入動畫",
-  "Show moving dots instead of a spinning ring while an agent works.": "代理程式工作時，以動態圓點取代旋轉圓環。"
+  "Show moving dots instead of a spinning ring while an agent works.": "代理程式工作時，以動態圓點取代旋轉圓環。",
+  "This tab belongs to its workspace.": "此分頁屬於其所在的工作區，無法移動。",
+  "Tabs can only move between workspaces on the same host.": "分頁只能在同一主機上的工作區之間移動。",
+  "This file is already open in that workspace.": "此檔案已在該工作區中開啟。",
+  "Could not move the tab to that workspace.": "無法將分頁移到該工作區。"
 }

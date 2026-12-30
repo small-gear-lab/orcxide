@@ -7252,5 +7252,9 @@
   "Split or close one and the rest adjust.": "И после разделения, и после закрытия.",
   "Jump to top": "Перейти в начало",
   "New agent loader": "Новый индикатор агента",
-  "Show moving dots instead of a spinning ring while an agent works.": "Показывает движущиеся точки вместо вращающегося кольца, пока агент работает."
+  "Show moving dots instead of a spinning ring while an agent works.": "Показывает движущиеся точки вместо вращающегося кольца, пока агент работает.",
+  "This tab belongs to its workspace.": "Эта вкладка принадлежит своему рабочему пространству.",
+  "Tabs can only move between workspaces on the same host.": "Вкладки можно перемещать только между рабочими пространствами на одном хосте.",
+  "This file is already open in that workspace.": "Этот файл уже открыт в том рабочем пространстве.",
+  "Could not move the tab to that workspace.": "Не удалось переместить вкладку в это рабочее пространство."
 }

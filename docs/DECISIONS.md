@@ -6228,3 +6228,11 @@ Orca's second measure, the speed of a dragged scrollbar, has nothing to measure.
 "New agent loader" under Experimental draws an agent at work as Orca's braille dots: its twenty steps on a clock of
 12 a second, with the changing dots half lit in between. It takes the place of the mark of a working agent on cards,
 rows and lists. Orca's pulsing dot for marks under 8 px has no counterpart, as orcxide has no such mark for work.
+
+## Moving a tab to another workspace
+
+As in Orca, a tab that is dragged onto a workspace in the sidebar moves there with what runs in it. Tabs of a host over
+SSH and tabs of the workspace of a bot stay where they are, and so does a file that is open in the target already.
+Differences from Orca: the tab is let go on the workspace itself (holding it over a workspace does not switch to it),
+pages of the browser are not moved, and nothing is dragged into a workspace that another window shows. The program
+that runs in a moved tab keeps the directory it was started in.

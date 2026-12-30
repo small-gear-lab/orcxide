@@ -6989,5 +6989,9 @@
   "Split or close one and the rest adjust.": "Bölünce veya kapatınca diğerleri ayarlanır.",
   "Jump to top": "Başa git",
   "New agent loader": "Yeni ajan yükleyicisi",
-  "Show moving dots instead of a spinning ring while an agent works.": "Bir ajan çalışırken dönen halka yerine hareketli noktalar gösterir."
+  "Show moving dots instead of a spinning ring while an agent works.": "Bir ajan çalışırken dönen halka yerine hareketli noktalar gösterir.",
+  "This tab belongs to its workspace.": "Bu sekme kendi çalışma alanına ait.",
+  "Tabs can only move between workspaces on the same host.": "Sekmeler yalnızca aynı ana makinedeki çalışma alanları arasında taşınabilir.",
+  "This file is already open in that workspace.": "Bu dosya o çalışma alanında zaten açık.",
+  "Could not move the tab to that workspace.": "Sekme o çalışma alanına taşınamadı."
 }
