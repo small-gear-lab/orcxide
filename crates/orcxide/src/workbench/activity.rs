@@ -1123,6 +1123,7 @@ impl Workbench {
             .child(self.activity_detail(cx));
         div()
             .id("activity")
+            .map(|page| Self::searched_page(page, cx))
             .track_focus(&self.overlay_focus)
             .size_full()
             .p_2()

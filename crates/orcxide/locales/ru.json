@@ -6940,5 +6940,6 @@
   "This removes the shell command. orcxide itself remains installed.": "Будет удалена символическая ссылка команды оболочки. Сама orcxide останется установленной.",
   "Register": "Зарегистрировать",
   "Linear agent skill": "Навык агента для Linear",
-  "Install the Linear skill for agents to read and update tickets.": "Установите навык Linear, чтобы агенты читали и обновляли задачи."
+  "Install the Linear skill for agents to read and update tickets.": "Установите навык Linear, чтобы агенты читали и обновляли задачи.",
+  "Search this page": "Поиск по этой странице"
 }

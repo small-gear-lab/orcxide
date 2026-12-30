@@ -82,6 +82,11 @@ fn identifier_of_branch(branch: &str) -> Option<String> {
 }
 
 impl Workbench {
+    /// The field that "Search this page" goes to.
+    pub(super) fn linear_search(&self) -> Option<&Entity<InputState>> {
+        self.review.linear.search.as_ref().map(|(input, _)| input)
+    }
+
     /// Whether there is a Linear whose issues are listed.
     pub(super) fn linear_listed(&self) -> bool {
         self.settings.integrations.sources.linear

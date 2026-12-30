@@ -5803,3 +5803,9 @@ in the panel.
 The browser and command-line panels both install `orcxide-cli`, the one skill that teaches the `orcxide` command, where
 Orca has `orca-cli` for both. The Tasks section installs `linear-tickets`. There is no panel for Orca's Computer Use
 skill: orcxide brings no skill of its own for it, and `orcxide-cli` says where its help is.
+
+## Search this page
+
+Ctrl+F on Tasks, Skills, Artifacts, Automations and Activity puts the cursor in the page's search field, under Orca's
+name "Search this page". It acts only while the page has the focus, so the finding of the editor, the browser, a chat
+and the settings keep their own rows.

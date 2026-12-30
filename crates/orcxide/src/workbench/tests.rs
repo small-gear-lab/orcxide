@@ -16642,3 +16642,20 @@ fn the_command_line_is_registered_from_the_settings_and_browser_use_brings_its_s
     assert!(!installed.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn ctrl_f_puts_the_cursor_in_the_search_of_a_page(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.toggle_skills(window, cx));
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("abc");
+    cx.run_until_parked();
+    let typed = cx.read_entity(&view, |workbench, cx| {
+        let search = workbench.skills.search.as_ref().expect("a search");
+        search.0.read(cx).value().to_string()
+    });
+    assert_eq!(typed, "abc");
+}

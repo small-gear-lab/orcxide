@@ -6650,5 +6650,6 @@
   "This removes the shell command. orcxide itself remains installed.": "그러면 쉘 명령 심볼릭 링크가 제거됩니다. orcxide 자체는 설치된 상태로 유지됩니다.",
   "Register": "등록",
   "Linear agent skill": "Linear 에이전트 스킬",
-  "Install the Linear skill for agents to read and update tickets.": "에이전트가 티켓을 읽고 업데이트할 수 있도록 Linear 스킬을 설치합니다."
+  "Install the Linear skill for agents to read and update tickets.": "에이전트가 티켓을 읽고 업데이트할 수 있도록 Linear 스킬을 설치합니다.",
+  "Search this page": "이 페이지 검색"
 }

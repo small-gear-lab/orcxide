@@ -26,6 +26,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::Timestamp;
 
@@ -108,6 +109,12 @@ fn row_menu(
 }
 
 impl Workbench {
+    /// The field that "Search this page" goes to.
+    pub(super) fn automations_search(&self) -> Option<Entity<InputState>> {
+        let search = self.automations.search.as_ref();
+        search.map(|(input, _)| input.clone())
+    }
+
     pub(super) fn toggle_automations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Automations);
         self.cleanup = None;
@@ -370,6 +377,7 @@ impl Workbench {
         let header = (!rows.is_empty()).then(|| self.automations_header(cx));
         let content = div()
             .id("automations")
+            .map(|page| Self::searched_page(page, cx))
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()

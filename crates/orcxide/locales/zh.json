@@ -6650,5 +6650,6 @@
   "This removes the shell command. orcxide itself remains installed.": "这将删除 shell 命令符号链接，orcxide 本身仍保持安装状态",
   "Register": "注册",
   "Linear agent skill": "Linear 智能体技能",
-  "Install the Linear skill for agents to read and update tickets.": "安装 Linear 技能，让智能体读取和更新工单。"
+  "Install the Linear skill for agents to read and update tickets.": "安装 Linear 技能，让智能体读取和更新工单。",
+  "Search this page": "在此页面中搜索"
 }

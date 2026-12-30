@@ -111,6 +111,11 @@ fn key_of_branch(branch: &str, projects: &[(String, String, String)]) -> Option<
 }
 
 impl Workbench {
+    /// The field that "Search this page" goes to.
+    pub(super) fn jira_search(&self) -> Option<&Entity<InputState>> {
+        self.review.jira.search.as_ref().map(|(input, _)| input)
+    }
+
     /// Whether there is a Jira whose issues are listed.
     pub(in crate::workbench) fn jira_listed(&self) -> bool {
         self.settings.integrations.sources.jira

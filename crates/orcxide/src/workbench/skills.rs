@@ -229,6 +229,7 @@ impl Workbench {
             .map(|(at, skill)| self.skill_row(at, skill, cx));
         div()
             .id("skills")
+            .map(|page| Self::searched_page(page, cx))
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()

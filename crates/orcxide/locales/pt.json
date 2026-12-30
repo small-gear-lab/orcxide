@@ -6756,5 +6756,6 @@
   "This removes the shell command. orcxide itself remains installed.": "Isso remove o link simbólico do comando de shell. O orcxide em si permanece instalado.",
   "Register": "Registrar",
   "Linear agent skill": "Skill de agente do Linear",
-  "Install the Linear skill for agents to read and update tickets.": "Instale a skill do Linear para os agentes lerem e atualizarem tickets."
+  "Install the Linear skill for agents to read and update tickets.": "Instale a skill do Linear para os agentes lerem e atualizarem tickets.",
+  "Search this page": "Buscar nesta página"
 }

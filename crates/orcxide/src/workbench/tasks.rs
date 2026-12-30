@@ -151,6 +151,18 @@ pub(super) fn folder_name(directory: &std::path::Path) -> String {
 }
 
 impl Workbench {
+    /// The field that "Search this page" goes to.
+    pub(super) fn tasks_search(&self) -> Option<Entity<InputState>> {
+        let search = if self.linear_listed() {
+            self.linear_search()
+        } else if self.jira_listed() {
+            self.jira_search()
+        } else {
+            self.review.search.as_ref().map(|(input, _)| input)
+        };
+        search.cloned()
+    }
+
     /// Where the trackers are and what they are asked with: the environment, but in a test only what it says, so
     /// that no tracker of whoever runs it is asked.
     pub(super) fn tracker_variables(
@@ -997,6 +1009,7 @@ impl Workbench {
         }
         div()
             .id("tasks")
+            .map(|page| Self::searched_page(page, cx))
             .track_focus(&self.overlay_focus)
             .size_full()
             .flex()

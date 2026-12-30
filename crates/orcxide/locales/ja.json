@@ -6649,5 +6649,6 @@
   "This removes the shell command. orcxide itself remains installed.": "これにより、シェルコマンドのシンボリックリンクが削除されます。 orcxide 自体はインストールされたままです。",
   "Register": "登録",
   "Linear agent skill": "Linear エージェントスキル",
-  "Install the Linear skill for agents to read and update tickets.": "エージェントがチケットを読み書きできるように Linear スキルをインストールします。"
+  "Install the Linear skill for agents to read and update tickets.": "エージェントがチケットを読み書きできるように Linear スキルをインストールします。",
+  "Search this page": "このページを検索"
 }

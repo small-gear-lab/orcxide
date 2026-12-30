@@ -6677,5 +6677,6 @@
   "This removes the shell command. orcxide itself remains installed.": "Bu, kabuk komutu sembolik bağlantısını kaldırır. orcxide'nın kendisi yüklü kalır.",
   "Register": "Kaydet",
   "Linear agent skill": "Linear ajan becerisi",
-  "Install the Linear skill for agents to read and update tickets.": "Ajanların biletleri okuyup güncelleyebilmesi için Linear becerisini yükleyin."
+  "Install the Linear skill for agents to read and update tickets.": "Ajanların biletleri okuyup güncelleyebilmesi için Linear becerisini yükleyin.",
+  "Search this page": "Bu sayfada ara"
 }

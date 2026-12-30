@@ -291,8 +291,8 @@ mod shortcut_names {
         AddReviewNote, AppZoomIn, AppZoomOut, AppZoomReset, CopyContext, FocusWorktreeList,
         MaximizeFloating, MinimizeFloating, MoveTabLeft, MoveTabRight, NewAgentTab,
         NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, OpenPlugins,
-        RenameTab, RenameWorktree, SearchSettings, SendReviewNotes, ShowChecks, ShowPorts,
-        ToggleChangesView, ToggleChildWorkspaces, ToggleFullScreen, ToggleQuickCommands,
+        RenameTab, RenameWorktree, SearchPage, SearchSettings, SendReviewNotes, ShowChecks,
+        ShowPorts, ToggleChangesView, ToggleChildWorkspaces, ToggleFullScreen, ToggleQuickCommands,
         ToggleSleeping, ToggleStatusBar,
     };
     pub(super) use super::super::switching::{
@@ -374,6 +374,7 @@ shortcuts! {
         AppZoomReset, "Reset Size", CONTEXT, ["ctrl-0"];
         MaximizeFloating, "Maximize floating workspace panel", CONTEXT, [];
         MinimizeFloating, "Minimize floating workspace panel", CONTEXT, [];
+        SearchPage, "Search this page", super::page_search::CONTEXT, ["ctrl-f"];
     }
     "Tabs" {
         NewTab, "New terminal tab", CONTEXT, ["ctrl-t"];

@@ -243,6 +243,12 @@ fn moment() -> (i64, i64) {
 }
 
 impl Workbench {
+    /// The field that "Search this page" goes to.
+    pub(super) fn artifacts_search(&self) -> Option<Entity<InputState>> {
+        let search = self.artifacts.listed.search.as_ref();
+        search.map(|(input, _)| input.clone())
+    }
+
     pub(super) fn toggle_artifacts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.toggle_overlay(Overlay::Artifacts);
         self.cleanup = None;
@@ -889,6 +895,7 @@ impl Workbench {
         });
         div()
             .id("artifacts")
+            .map(|page| Self::searched_page(page, cx))
             .debug_selector(|| "artifacts".to_owned())
             .track_focus(&self.overlay_focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {

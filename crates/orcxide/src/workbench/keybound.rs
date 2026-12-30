@@ -39,6 +39,7 @@ mod keys {
             MoveTabRight,
             OpenPlugins,
             RenameWorktree,
+            SearchPage,
             SearchSettings,
             SendReviewNotes,
             ShowChecks,

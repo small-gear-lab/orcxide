@@ -165,6 +165,7 @@ mod new_workspace;
 mod orchestration_settings;
 mod outside;
 mod page;
+mod page_search;
 mod palette;
 mod palette_actions;
 mod palette_filter;
