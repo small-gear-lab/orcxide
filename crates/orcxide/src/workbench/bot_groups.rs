@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{
+    Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, Textarea, TextareaState,
+};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -26,6 +28,7 @@ use orcxide_core::{
     Bot, Group, GroupError, GroupTurn, Message, ReplyMode, chat_window, session_file_of,
 };
 
+use super::bot_field;
 use super::chat::approval;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
@@ -46,7 +49,10 @@ pub(super) struct Room {
     pub(super) id: u64,
     /// The thread of the group that is shown; none for its first room.
     pub(super) thread: Option<u64>,
-    pub(super) input: Option<Entity<InputState>>,
+    pub(super) input: Option<Entity<TextareaState>>,
+    /// The name that is marked among those offered at an "@", and where the list was put away.
+    marked: usize,
+    put_away: Option<usize>,
     /// Why the last post was not sent, or that no bot was asked.
     said: Option<SharedString>,
     scroll: ScrollHandle,
@@ -160,6 +166,11 @@ fn group_said(error: &GroupError) -> String {
         GroupError::NoReplier => tr("Choose a room member under Replies: first.").to_owned(),
         GroupError::Other(said) => said.clone(),
     }
+}
+
+/// The key under which the draft of a room is kept.
+fn room_draft(group: u64, thread: Option<u64>) -> String {
+    format!("group:{group}:{}", thread.unwrap_or_default())
 }
 
 impl Room {
@@ -426,6 +437,7 @@ impl Workbench {
         }
         if self.bots.room.id != id || self.bots.room.input.is_none() {
             self.bots.room = Self::new_room(id, window, cx);
+            self.restore_room_draft(id, window, cx);
         }
         self.overlay = Some(Overlay::Group);
         self.cleanup = None;
@@ -444,6 +456,20 @@ impl Workbench {
         }
         self.follow_groups(window, cx);
         cx.notify();
+    }
+
+    /// Put in the field of a room what was written to it and not sent.
+    fn restore_room_draft(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.read_drafts();
+        let room = self.room(id);
+        let draft = self
+            .bots
+            .drafts
+            .get(&room_draft(id, room.thread))
+            .to_owned();
+        if let Some(input) = room.input.clone() {
+            input.update(cx, |input, cx| input.set_value(draft, window, cx));
+        }
     }
 
     /// Give the room of a window of its own a field in that window.
@@ -471,19 +497,21 @@ impl Workbench {
     /// The room of a group with a field of its own in `window`.
     fn new_room(id: u64, window: &mut Window, cx: &mut Context<Self>) -> Room {
         let placeholder = tr("Message the group, @ to mention a bot");
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
-        cx.subscribe_in(
-            &input,
-            window,
-            move |this, _, event, window, cx| match event {
-                InputEvent::PressEnter { .. } => this.post_to_group(id, window, cx),
-                InputEvent::Change => {
-                    this.room_mut(id).said = None;
-                    cx.notify();
-                }
-                _ => {}
-            },
-        )
+        let input = bot_field::bot_field(placeholder, window, cx);
+        cx.subscribe_in(&input, window, move |this, input, event, window, cx| {
+            if bot_field::sends(event) {
+                this.post_to_group(id, window, cx);
+            } else if matches!(event, InputEvent::Change) {
+                let text = input.read(cx).value().to_string();
+                let room = this.room_mut(id);
+                room.said = None;
+                room.marked = 0;
+                let key = room_draft(room.id, room.thread);
+                this.read_drafts();
+                this.bots.drafts.keep(&key, &text);
+                cx.notify();
+            }
+        })
         .detach();
         let room = Room {
             id,
@@ -515,6 +543,8 @@ impl Workbench {
         {
             Ok(reached) => {
                 input.update(cx, |input, cx| input.set_value("", window, cx));
+                let key = room_draft(self.room(id).id, self.room(id).thread);
+                self.bots.drafts.keep(&key, "");
                 self.room_mut(id).attached.clear();
                 self.room_mut(id).said = reached.is_empty().then(|| {
                     tr("No bot was asked. Mention one with @Name or change Replies.").into()
@@ -632,8 +662,9 @@ impl Workbench {
                 )
         });
         let pasted = cx.weak_entity();
+        let offered = self.mentions_view(id, cx);
         let input = room.input.as_ref().map(|input| {
-            Input::new(input).on_paste(move |item, _, cx| {
+            Textarea::new(input).on_paste(move |item, _, cx| {
                 pasted
                     .update(cx, |this, cx| this.paste_into_group(id, item, cx))
                     .unwrap_or(false)
@@ -655,7 +686,9 @@ impl Workbench {
             .flex_none()
             .gap_1()
             .p_3()
+            .map(|composer| Self::mention_keys(composer, id, cx))
             .children(said.map(|said| div().text_xs().text_color(cx.theme().warning).child(said)))
+            .children(offered)
             .child(div().flex().flex_wrap().gap_1().children(attached))
             .child(
                 div()
@@ -665,6 +698,128 @@ impl Workbench {
                     .child(attach)
                     .child(div().flex_1().min_w_0().children(input)),
             )
+    }
+
+    /// The bots of the group that the "@" being written may name, with where it begins.
+    fn mentions_offered(&self, id: u64, cx: &App) -> Option<(usize, Vec<String>)> {
+        let room = self.room(id);
+        let input = room.input.as_ref()?.read(cx);
+        let value = input.value();
+        let (start, query) = bot_field::mention_at(&value, input.cursor())?;
+        if room.put_away == Some(start) {
+            return None;
+        }
+        let group = self.group(room.id)?;
+        let names: Vec<&str> = group
+            .members
+            .iter()
+            .filter_map(|member| self.bot_in(&member.bot))
+            .map(|bot| bot.name.as_str())
+            .collect();
+        let names = bot_field::offered(&names, query);
+        let names: Vec<String> = names.into_iter().map(str::to_owned).collect();
+        (!names.is_empty()).then_some((start, names))
+    }
+
+    /// Put the name at `at` of those offered in the place of the "@" that is being written.
+    fn take_mention(
+        &self,
+        id: u64,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some((start, names)) = self.mentions_offered(id, cx) else {
+            return false;
+        };
+        let (Some(name), Some(input)) = (names.get(at % names.len()), self.room(id).input.clone())
+        else {
+            return false;
+        };
+        input.update(cx, |input, cx| {
+            let cursor = input.cursor();
+            input.set_selected_range(start..cursor, cx);
+            input.replace(format!("@{name} "), window, cx);
+            input.focus(window, cx);
+        });
+        cx.notify();
+        true
+    }
+
+    /// Move the mark through the names; false when none are offered.
+    fn step_mention(&mut self, id: u64, step: isize, cx: &mut Context<Self>) -> bool {
+        let Some((_, names)) = self.mentions_offered(id, cx) else {
+            return false;
+        };
+        let room = self.room_mut(id);
+        let count = names.len().cast_signed();
+        room.marked = (room.marked.cast_signed() + step)
+            .rem_euclid(count)
+            .cast_unsigned();
+        cx.notify();
+        true
+    }
+
+    /// The keys of the list of names, which the field has no use of while it is shown.
+    fn mention_keys(composer: Div, id: u64, cx: &Context<Self>) -> Div {
+        composer
+            .capture_action(cx.listener(move |this, _: &MoveUp, _, cx| {
+                if this.step_mention(id, -1, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &MoveDown, _, cx| {
+                if this.step_mention(id, 1, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, action: &Enter, window, cx| {
+                let marked = this.room(id).marked;
+                if !action.shift && this.take_mention(id, marked, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &IndentInline, window, cx| {
+                let marked = this.room(id).marked;
+                if this.take_mention(id, marked, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .capture_action(cx.listener(move |this, _: &Escape, _, cx| {
+                if let Some((start, _)) = this.mentions_offered(id, cx) {
+                    this.room_mut(id).put_away = Some(start);
+                    cx.notify();
+                    cx.stop_propagation();
+                }
+            }))
+    }
+
+    fn mentions_view(&self, id: u64, cx: &Context<Self>) -> Option<Div> {
+        let (_, names) = self.mentions_offered(id, cx)?;
+        let marked = self.room(id).marked % names.len();
+        let rows = names.into_iter().enumerate().map(|(at, name)| {
+            div()
+                .id(("group-mention", at))
+                .debug_selector(move || format!("group-mention-{at}"))
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .cursor_pointer()
+                .when(at == marked, |row| row.bg(cx.theme().accent))
+                .child(format!("@{name}"))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.take_mention(id, at, window, cx);
+                }))
+        });
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .border_1()
+                .rounded_md()
+                .border_color(cx.theme().border)
+                .children(rows),
+        )
     }
 
     fn reply_words(&self, reply: &ReplyMode) -> String {
@@ -907,6 +1062,7 @@ impl Workbench {
     ) {
         self.room_mut(id).thread = thread;
         self.room_mut(id).said = None;
+        self.restore_room_draft(id, window, cx);
         self.room(id).scroll.scroll_to_bottom();
         if let Some(input) = self.room(id).input.clone() {
             input.update(cx, |input, cx| input.focus(window, cx));

@@ -64,6 +64,7 @@ mod bot_connector_cards;
 mod bot_connectors;
 mod bot_extras;
 mod bot_faces;
+mod bot_field;
 mod bot_folders;
 mod bot_generate;
 mod bot_github;

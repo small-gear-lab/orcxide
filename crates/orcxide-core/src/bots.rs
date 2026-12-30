@@ -827,6 +827,12 @@ impl Bots {
         Items::new(self.root.with_extension("items.json"))
     }
 
+    /// What was written to a group or an item and not sent, beside the homes.
+    #[must_use]
+    pub fn drafts_file(&self) -> PathBuf {
+        self.root.with_extension("drafts.json")
+    }
+
     /// The group chats of the bots, beside the homes.
     #[must_use]
     pub fn groups(&self) -> Groups {

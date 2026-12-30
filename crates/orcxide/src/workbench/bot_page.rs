@@ -17,7 +17,7 @@ use std::path::Path;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, TextareaState};
 use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
@@ -33,6 +33,7 @@ use orcxide_core::{
 use super::Workbench;
 use super::bot_automations::{Form, Row, automations_of, mark_unheard};
 use super::bot_extras::{self, Extras};
+use super::bot_field;
 use super::bot_github::GitHubPage;
 use super::bot_item_list::ItemList;
 use super::bot_memory::Edit;
@@ -117,7 +118,7 @@ pub(super) struct BotPage {
     pub(super) topics: Vec<Topic>,
     /// The item that is unfolded, what is typed to it and which options are picked, each with its question.
     pub(super) item_open: Option<u64>,
-    pub(super) item_input: Entity<InputState>,
+    pub(super) item_input: Entity<TextareaState>,
     /// What has the keys of the open item.
     pub(super) item_focus: FocusHandle,
     /// What Look around is to look for.
@@ -217,6 +218,20 @@ impl Workbench {
         input
     }
 
+    /// The comment box of the items: what is written in it is kept for the item.
+    fn item_field(window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
+        let input = bot_field::bot_field("", window, cx);
+        cx.subscribe_in(&input, window, |this, _, event, window, cx| {
+            if bot_field::sends(event) {
+                this.send_item_words(window, cx);
+            } else if matches!(event, InputEvent::Change) {
+                this.keep_item_draft(cx);
+            }
+        })
+        .detach();
+        input
+    }
+
     /// What Look around is to look for: kept on Return and when the field is left.
     fn look_focus_field(window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
         let input = cx.new(|cx| {
@@ -245,7 +260,7 @@ impl Workbench {
             input.set_placeholder(tr("Remember something new…"), window, cx);
         });
         let name = Self::enter_input(Self::rename_from_settings, window, cx);
-        let item_input = Self::enter_input(Self::send_item_words, window, cx);
+        let item_input = Self::item_field(window, cx);
         let mascot_color = cx.new(|cx| ColorPickerState::new(window, cx));
         cx.subscribe_in(&mascot_color, window, |this, _, event, window, cx| {
             let ColorPickerEvent::Change(color) = event;

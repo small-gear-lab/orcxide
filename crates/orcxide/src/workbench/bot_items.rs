@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::calendar::{Calendar, CalendarEvent, CalendarState, Date};
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -41,6 +41,11 @@ use crate::github::items::Checks;
 use crate::i18n::{tr, trf};
 use crate::link_facts::{self, Fact, PullState};
 use crate::status::{Status, conversation};
+
+/// The key under which the draft of the comment on an item is kept.
+fn item_draft(number: u64) -> String {
+    format!("item:{number}")
+}
 
 /// Where the keys of an open item act, also from its comment box.
 pub(super) const ITEM_CONTEXT: &str = "(BotItem > Input) || BotItem";
@@ -506,7 +511,7 @@ impl Workbench {
     }
 
     /// What the field of an item says while it is empty.
-    fn say_in(input: &Entity<InputState>, asked: bool, window: &mut Window, cx: &mut App) {
+    fn say_in(input: &Entity<TextareaState>, asked: bool, window: &mut Window, cx: &mut App) {
         let words = if asked {
             tr("Reply or pick an option")
         } else {
@@ -542,7 +547,7 @@ impl Workbench {
                 }
             }
             if sent {
-                input.update(cx, |input, cx| input.set_value("", window, cx));
+                self.clear_item_field(&input, number, window, cx);
             }
             self.follow_items(window, cx);
             cx.notify();
@@ -562,8 +567,40 @@ impl Workbench {
         } else if !words.is_empty()
             && self.answer_item(number, ItemAnswer::Words(words), window, cx)
         {
-            input.update(cx, |input, cx| input.set_value("", window, cx));
+            self.clear_item_field(&input, number, window, cx);
         }
+    }
+
+    /// Empty the field of the item `number`, whose words were sent.
+    fn clear_item_field(
+        &mut self,
+        input: &Entity<TextareaState>,
+        number: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        input.update(cx, |input, cx| input.set_value("", window, cx));
+        self.bots.drafts.keep(&item_draft(number), "");
+    }
+
+    /// Read what was written and not sent, for the fields that keep it.
+    pub(super) fn read_drafts(&mut self) {
+        if let Some(file) = self.bots.shown().map(orcxide_core::Bots::drafts_file) {
+            self.bots.drafts.read(file);
+        }
+    }
+
+    /// Keep what is written of the item that is open.
+    pub(super) fn keep_item_draft(&mut self, cx: &App) {
+        let Some((_, page)) = self.page_here() else {
+            return;
+        };
+        let Some(number) = page.item_open else {
+            return;
+        };
+        let text = page.item_input.read(cx).value().to_string();
+        self.read_drafts();
+        self.bots.drafts.keep(&item_draft(number), &text);
     }
 
     /// The work that is still open for an item: workers that run, waits that will wake the bot, and pull requests
@@ -784,8 +821,12 @@ impl Workbench {
         page.list.files.clear();
         page.list.picking = None;
         let input = page.item_input.clone();
+        let open = page.item_open;
         Self::say_in(&input, asked, window, cx);
-        input.update(cx, |input, cx| input.set_value("", window, cx));
+        self.read_drafts();
+        let draft =
+            open.map_or_default(|number| self.bots.drafts.get(&item_draft(number)).to_owned());
+        input.update(cx, |input, cx| input.set_value(draft, window, cx));
         cx.notify();
     }
 
@@ -1214,9 +1255,15 @@ impl Workbench {
             .children(questions)
             .child(moves)
             .children(snooze)
-            .child(Input::new(&page.item_input).small())
+            .child(Self::comment_box(page))
             .children(chosen)
             .child(actions)
+    }
+
+    fn comment_box(page: &BotPage) -> Div {
+        div()
+            .debug_selector(|| "item-comment-box".to_owned())
+            .child(Textarea::new(&page.item_input).small())
     }
 
     /// One question that waits, with its quick replies.

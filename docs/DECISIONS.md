@@ -6484,3 +6484,12 @@ As in Orca, the right sidebar of a bot's home has "Connectors" after "Home": Goo
 GitHub and the webhooks, with the number of tools that wait to be signed in to on its tab.
 
 - **Not as Orca:** the count is only of tools that are signed out or lost.
+
+## Bots: the fields of groups and items
+
+As in Orca, the message of a group and the comment on an item are fields of several lines that Enter sends and
+Shift+Enter breaks, what is written is kept until it is sent (`bots.drafts.json` beside the homes), and at an "@" in
+a group the names of its bots are offered.
+
+- **Not as Orca:** Orca's fields are the composer of its chat, with its pills and its dictation; these two have
+  neither, and no dictation: what is dictated there goes to the clipboard. A comment still takes no pasted picture.

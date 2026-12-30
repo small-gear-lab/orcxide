@@ -149,6 +149,8 @@ pub(super) struct Roster {
     /// Who replies, as the dialog of a group has it.
     pub(super) reply: orcxide_core::ReplyMode,
     pub(super) room: Room,
+    /// What was written to a group or an item and not sent.
+    pub(super) drafts: super::bot_field::Drafts,
     /// The tidy-up of the bots whose page was read, by folder.
     pub(super) tidies: HashMap<String, orcxide_core::Tidy>,
     /// The bot whose memory is being tidied.
@@ -274,6 +276,7 @@ impl Default for Roster {
             generation: super::bot_generate::Generation::new(),
             reply: orcxide_core::ReplyMode::default(),
             room: Room::default(),
+            drafts: super::bot_field::Drafts::default(),
         }
     }
 }
