@@ -338,23 +338,47 @@ fn checked(call: &Call) -> Result<Start, Failure> {
     })
 }
 
-/// How the model and effort are given to the agent on its command line.
+/// How the model and effort are given to the agent on its command line, for the agents whose model Orca chooses.
+// The flags follow `agent-session-option-catalog-*.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+// Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
 pub fn model_arguments(
     agent: &str,
     model: &str,
     effort: Option<&str>,
 ) -> Result<Vec<String>, Failure> {
+    let flag = match agent {
+        "claude" | "antigravity" => Some("--effort"),
+        "copilot" | "grok" | "muse" => Some("--reasoning-effort"),
+        "omp" => Some("--thinking"),
+        // Codex takes it as a setting; these others have no flag for it.
+        "codex" | "cursor" | "opencode" => None,
+        _ => {
+            return Err(Failure::argument(
+                "--model is supported for claude, codex, antigravity, copilot, cursor, grok, muse, omp and opencode; other agents launch with the model of their own config.",
+            ));
+        }
+    };
+    let mut model = model;
+    // Antigravity runs its default model for a model that names another level than `--effort`.
+    if agent == "antigravity"
+        && let Some(effort) = effort
+        && let Some((family, level)) = model.rsplit_once('-')
+        && ["low", "medium", "high"].contains(&level)
+        && level != effort
+    {
+        model = family;
+    }
     let mut arguments = vec!["--model".to_owned(), model.to_owned()];
-    match (agent, effort) {
-        ("claude", Some(effort)) => arguments.extend(["--effort".to_owned(), effort.to_owned()]),
-        ("codex", Some(effort)) => arguments.extend([
+    match (flag, effort) {
+        (_, None) => {}
+        (Some(flag), Some(effort)) => arguments.extend([flag.to_owned(), effort.to_owned()]),
+        (None, Some(effort)) if agent == "codex" => arguments.extend([
             "-c".to_owned(),
             format!("model_reasoning_effort=\"{effort}\""),
         ]),
-        ("claude" | "codex", None) => {}
-        _ => {
+        (None, Some(_)) => {
             return Err(Failure::argument(
-                "--model is supported for claude and codex; other agents launch with the model of their own config.",
+                "--effort is not supported for this agent; leave it out.",
             ));
         }
     }
@@ -1059,5 +1083,35 @@ mod setup_tests {
         assert_eq!(set_up(&repositories, &repository, Some(false)), Ok(None));
         assert!(!repository.join("done").exists());
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn each_agent_is_given_its_model_and_effort_its_way() {
+        let said = |agent, model, effort| {
+            super::model_arguments(agent, model, effort)
+                .map(|a| a.join(" "))
+                .ok()
+        };
+        assert_eq!(
+            said("grok", "g", Some("high")).as_deref(),
+            Some("--model g --reasoning-effort high")
+        );
+        assert_eq!(
+            said("omp", "a/b", Some("low")).as_deref(),
+            Some("--model a/b --thinking low")
+        );
+        assert_eq!(
+            said("cursor", "auto", None).as_deref(),
+            Some("--model auto")
+        );
+        assert_eq!(said("cursor", "auto", Some("high")), None);
+        assert_eq!(
+            said("antigravity", "gemini-low", Some("high")).as_deref(),
+            Some("--model gemini --effort high")
+        );
+        assert_eq!(said("aider", "m", None), None);
     }
 }

@@ -618,7 +618,7 @@ pub const SPECS: &[Spec] = &[
         switches: "keep-open",
         notes: &[
             "With --spec and no bound Run, a coordinator gets a new Run bound to it, named after the Task title.",
-            "--model is supported for claude and codex; --effort requires --model; neither combines with --terminal.",
+            "--model is supported for claude, codex, antigravity, copilot, cursor, grok, muse, omp and opencode; --effort requires --model; neither combines with --terminal.",
             "Finished workers close on their own unless started with --keep-open.",
         ],
         run: real!(workers::start),
