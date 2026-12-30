@@ -7105,5 +7105,10 @@
   "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "Der Verlauf dieses Repos wurde nur teilweise heruntergeladen. Lade den Rest herunter, damit orcxide {} aktuell halten kann.",
   "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "Der neue Arbeitsbereich ist nicht betroffen. Der Download läuft in einem Terminal und kann bei großen Repos eine Weile dauern. orcxide versucht erneut, {} zu aktualisieren, wenn du das nächste Mal einen Arbeitsbereich erstellst.",
   "Runs {} in a terminal": "Führt {} in einem Terminal aus",
-  "Stop checking {}": "{} nicht mehr prüfen"
+  "Stop checking {}": "{} nicht mehr prüfen",
+  "Add a folder": "Ordner hinzufügen",
+  "Repository root": "Repository-Stammverzeichnis",
+  "Reading folders…": "Ordner werden gelesen…",
+  "Could not read this folder. Type the path instead.": "Dieser Ordner konnte nicht gelesen werden. Stattdessen den Pfad eingeben.",
+  "No folders found.": "Keine Ordner gefunden."
 }

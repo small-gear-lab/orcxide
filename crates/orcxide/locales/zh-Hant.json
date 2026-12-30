@@ -7005,5 +7005,10 @@
   "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "此存放庫的歷史記錄只下載了一部分。下載其餘部分後，orcxide 就能讓 {} 保持最新。",
   "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "新工作區不受影響。下載會在終端機中執行，大型存放庫可能需要一些時間。下次建立工作區時，orcxide 會再次嘗試更新 {}。",
   "Runs {} in a terminal": "在終端機中執行 {}",
-  "Stop checking {}": "停止檢查 {}"
+  "Stop checking {}": "停止檢查 {}",
+  "Add a folder": "新增資料夾",
+  "Repository root": "存放庫根目錄",
+  "Reading folders…": "正在讀取資料夾…",
+  "Could not read this folder. Type the path instead.": "無法讀取此資料夾。請改為輸入路徑。",
+  "No folders found.": "找不到資料夾。"
 }

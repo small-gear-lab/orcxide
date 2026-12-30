@@ -1794,6 +1794,12 @@ fn a_sparse_preset_is_saved_and_checks_out_its_directories(cx: &mut TestAppConte
     };
     ask(cx);
     click("preset-new", cx);
+    // A folder can be chosen from those of the repository, in place of typing it.
+    click("preset-browse", cx);
+    cx.run_until_parked();
+    click("preset-folder-0", cx);
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("preset-folder-0").is_none());
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.fill_preset("Web", "web", window, cx);

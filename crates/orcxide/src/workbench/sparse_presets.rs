@@ -3,6 +3,8 @@
 //   src/renderer/src/components/sparse/SparsePresetInlineEditor.tsx
 //   src/renderer/src/components/sparse/SparseCheckoutPresetDraftForm.tsx
 //   src/renderer/src/components/settings/repository/worktrees/SparsePresetSettingsSection.tsx
+// and the choice of folders (commit ff0a65441):
+//   src/renderer/src/components/sparse/SparseDirectoryPicker.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The presets of sparse checkouts: chosen for a new workspace, and made, edited and deleted there or in the
@@ -32,6 +34,33 @@ pub(super) struct PresetForm {
     name: Entity<InputState>,
     directories: Entity<TextareaState>,
     problem: Option<SharedString>,
+    /// The folders of the repository that are being chosen from.
+    browse: Option<Browse>,
+}
+
+/// One folder of the repository, and the folders in it.
+struct Browse {
+    /// From the root, with no slash at either end; empty for the root.
+    at: String,
+    /// None while they are read.
+    folders: Option<Result<Vec<String>, ()>>,
+}
+
+/// The folders that `git` follows in `at` of the repository.
+fn folders(repository: &Path, at: &str) -> Result<Vec<String>, ()> {
+    let tree = format!("HEAD:{at}");
+    let listed = std::process::Command::new("git")
+        .args(["ls-tree", "-d", "--name-only", "-z", &tree])
+        .current_dir(repository)
+        .output()
+        .map_err(drop)?;
+    if !listed.status.success() {
+        return Err(());
+    }
+    Ok(String::from_utf8_lossy(&listed.stdout)
+        .split_terminator('\0')
+        .map(str::to_owned)
+        .collect())
 }
 
 fn said(problem: PresetProblem) -> String {
@@ -124,8 +153,153 @@ impl Workbench {
             name,
             directories,
             problem: None,
+            browse: None,
         });
         cx.notify();
+    }
+
+    /// List the folders of `at`, to add one of them to the preset.
+    fn browse_folders(&mut self, at: String, window: &Window, cx: &mut Context<Self>) {
+        let Some(form) = &mut self.sidebar.preset else {
+            return;
+        };
+        form.browse = Some(Browse {
+            at: at.clone(),
+            folders: None,
+        });
+        let repository = form.repository.clone();
+        let of = at.clone();
+        let reading = cx.background_spawn(async move { folders(&repository, &of) });
+        cx.spawn_in(window, async move |this, cx| {
+            let read = reading.await;
+            let _ = this.update(cx, |this, cx| {
+                let browse = this.sidebar.preset.as_mut().and_then(|f| f.browse.as_mut());
+                if let Some(browse) = browse.filter(|browse| browse.at == at) {
+                    browse.folders = Some(read);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn add_folder(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(form) = &mut self.sidebar.preset else {
+            return;
+        };
+        form.browse = None;
+        let field = form.directories.clone();
+        let typed = field.read(cx).value().to_string();
+        let typed = typed.trim_end();
+        let lines = if typed.is_empty() {
+            path.to_owned()
+        } else {
+            format!("{typed}\n{path}")
+        };
+        field.update(cx, |input, cx| input.set_value(lines, window, cx));
+        cx.notify();
+    }
+
+    /// "Add a folder", and the folders of the repository while one is chosen.
+    fn folder_picker(&self, form: &PresetForm, cx: &Context<Self>) -> Option<Div> {
+        // The folders of a repository on a host are not read from here.
+        if self.on_host_dialog(&form.repository).is_some() {
+            return None;
+        }
+        let open = button(
+            "preset-browse",
+            tr("Add a folder"),
+            form.browse.is_some(),
+            cx,
+        )
+        .debug_selector(|| "preset-browse".to_owned())
+        .on_click(cx.listener(|this, _, window, cx| {
+            match &mut this.sidebar.preset {
+                Some(form) if form.browse.is_some() => form.browse = None,
+                Some(_) => return this.browse_folders(String::new(), window, cx),
+                None => {}
+            }
+            cx.notify();
+        }));
+        let picker = div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(div().flex().child(open));
+        let Some(browse) = &form.browse else {
+            return Some(picker);
+        };
+        let muted = cx.theme().muted_foreground;
+        let step = |id: usize, label: String, to: String| {
+            link(("preset-trail", id), format!("preset-trail-{id}"), "")
+                .child(label)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.browse_folders(to.clone(), window, cx);
+                }))
+        };
+        let parts: Vec<&str> = browse.at.split('/').filter(|p| !p.is_empty()).collect();
+        let trail = std::iter::once(step(0, tr("Repository root").to_owned(), String::new()))
+            .chain(
+                (0..parts.len())
+                    .map(|at| step(at + 1, format!("› {}", parts[at]), parts[..=at].join("/"))),
+            );
+        let typed = form.directories.read(cx).value().to_string();
+        let said = match &browse.folders {
+            None => Some(tr("Reading folders…")),
+            Some(Err(())) => Some(tr("Could not read this folder. Type the path instead.")),
+            Some(Ok(folders)) => folders.is_empty().then(|| tr("No folders found.")),
+        };
+        let rows = browse.folders.iter().flatten().flatten().enumerate();
+        let rows: Vec<_> = rows
+            .map(|(index, name)| {
+                let path = if browse.at.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{}/{name}", browse.at)
+                };
+                let added = typed.lines().any(|line| line.trim() == path);
+                let (chosen, opened) = (path.clone(), path);
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .id(("preset-folder", index))
+                            .debug_selector(move || format!("preset-folder-{index}"))
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(name.clone())
+                            .when(!added, |row| {
+                                row.cursor_pointer().on_click(cx.listener(
+                                    move |this, _, window, cx| this.add_folder(&chosen, window, cx),
+                                ))
+                            }),
+                    )
+                    .children(added.then(|| div().text_color(muted).child(tr("Added"))))
+                    .child(
+                        link(("preset-open", index), format!("preset-open-{index}"), "›").on_click(
+                            cx.listener(move |this, _, window, cx| {
+                                this.browse_folders(opened.clone(), window, cx);
+                            }),
+                        ),
+                    )
+            })
+            .collect();
+        Some(
+            picker
+                .child(div().flex().flex_wrap().text_color(muted).children(trail))
+                .children(said.map(|said| div().text_color(muted).child(said)))
+                .child(
+                    div()
+                        .id("preset-folders")
+                        .max_h(px(200.))
+                        .overflow_y_scroll()
+                        .children(rows),
+                ),
+        )
     }
 
     /// Save what `change` makes of the presets of a project.
@@ -277,6 +451,7 @@ impl Workbench {
                         .text_color(muted)
                         .child(tr("One repo-relative path on each line.")),
                 )
+                .children(self.folder_picker(form, cx))
                 .child(Textarea::new(&form.directories))
                 .child(div().text_color(muted).child(tr(
                     "Git also keeps files at the repository root and along the parent folders of these directories.",

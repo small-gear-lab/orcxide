@@ -2912,7 +2912,8 @@ terminals.
 - The dialog of a new workspace offers "Full checkout" (preset selected) and the presets, and makes or edits one in
   place; the settings of the project do the same and delete. Directories typed with the name (`name: dirs`) win over
   the preset.
-- Not built: Orca's picker that browses the folders of the repository; the directories are typed.
+- "Add a folder" lists the folders that git follows in the repository, one level at a time, and adds the chosen one as
+  a line; typing stays. Differences from Orca: the list has no search field, and a repository on a host has no list.
 
 ## Emoji on a workspace (#518)
 

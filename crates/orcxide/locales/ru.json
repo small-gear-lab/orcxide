@@ -7295,5 +7295,10 @@
   "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "История этого репозитория загружена лишь частично. Загрузите остальное, чтобы orcxide могла поддерживать {} в актуальном состоянии.",
   "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "На новое рабочее пространство это не влияет. Загрузка выполняется в терминале и для больших репозиториев может занять некоторое время. orcxide снова попробует обновить {} при следующем создании рабочего пространства.",
   "Runs {} in a terminal": "Выполняет {} в терминале",
-  "Stop checking {}": "Больше не проверять {}"
+  "Stop checking {}": "Больше не проверять {}",
+  "Add a folder": "Добавить папку",
+  "Repository root": "Корень репозитория",
+  "Reading folders…": "Чтение папок…",
+  "Could not read this folder. Type the path instead.": "Не удалось прочитать эту папку. Введите путь вручную.",
+  "No folders found.": "Папки не найдены."
 }

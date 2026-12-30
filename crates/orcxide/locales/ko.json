@@ -7005,5 +7005,10 @@
   "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "이 저장소의 기록이 일부만 다운로드되었습니다. 나머지를 다운로드하면 orcxide가 {}을(를) 최신 상태로 유지할 수 있습니다.",
   "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "새 워크스페이스는 영향을 받지 않습니다. 다운로드는 터미널에서 실행되며 큰 저장소는 시간이 걸릴 수 있습니다. 다음에 워크스페이스를 만들 때 orcxide가 {} 업데이트를 다시 시도합니다.",
   "Runs {} in a terminal": "터미널에서 {} 실행",
-  "Stop checking {}": "{} 확인 중지"
+  "Stop checking {}": "{} 확인 중지",
+  "Add a folder": "폴더 추가",
+  "Repository root": "저장소 루트",
+  "Reading folders…": "폴더 읽는 중…",
+  "Could not read this folder. Type the path instead.": "이 폴더를 읽을 수 없습니다. 대신 경로를 입력하세요.",
+  "No folders found.": "폴더를 찾을 수 없습니다."
 }

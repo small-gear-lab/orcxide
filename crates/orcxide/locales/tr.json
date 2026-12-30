@@ -7032,5 +7032,10 @@
   "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "Bu reponun geçmişinin yalnızca bir kısmı indirildi. orcxide'nın {} branch'ini güncel tutabilmesi için kalanını indirin.",
   "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "Yeni çalışma alanınız etkilenmedi. İndirme bir terminalde çalışır ve büyük repolarda biraz zaman alabilir. orcxide, bir sonraki çalışma alanını oluşturduğunuzda {} branch'ini güncellemeyi yeniden dener.",
   "Runs {} in a terminal": "Terminalde {} komutunu çalıştırır",
-  "Stop checking {}": "{} kontrolünü durdur"
+  "Stop checking {}": "{} kontrolünü durdur",
+  "Add a folder": "Klasör ekle",
+  "Repository root": "Repo kökü",
+  "Reading folders…": "Klasörler okunuyor…",
+  "Could not read this folder. Type the path instead.": "Bu klasör okunamadı. Bunun yerine yolu yazın.",
+  "No folders found.": "Klasör bulunamadı."
 }
