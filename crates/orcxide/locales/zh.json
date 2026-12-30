@@ -6935,5 +6935,10 @@
   "Turn all off": "全部关闭",
   "Turn all on": "全部开启",
   "No tools": "没有工具",
-  "Its saved values and sign-in are deleted.": "已保存的值和登录信息将被删除。"
+  "Its saved values and sign-in are deleted.": "已保存的值和登录信息将被删除。",
+  "It has settings that orcxide does not keep. Copy it instead.": "它包含 orcxide 不保存的设置。请改为复制。",
+  "{} could not be edited": "无法编辑 {}",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "添加本主机的服务器条目，并从 {} 的设置中删除其副本。会先备份该文件。在 orcxide 之外启动的代理将不再拥有它。",
+  "Move {} to orcxide?": "将 {} 移到 orcxide？",
+  "Move to orcxide": "移到 orcxide"
 }

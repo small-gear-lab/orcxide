@@ -154,6 +154,18 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Keep the values that a server brought from where it was.
+    pub(super) fn keep_moved(
+        &mut self,
+        server: &McpServer,
+        values: Values,
+        cx: &mut Context<Self>,
+    ) {
+        if !values.is_empty() {
+            self.write_values(server, values, cx);
+        }
+    }
+
     /// Ask before a saved value is replaced or removed.
     fn ask_to_lose(
         &mut self,

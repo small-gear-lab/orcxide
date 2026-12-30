@@ -6962,5 +6962,10 @@
   "Turn all off": "Tümünü kapat",
   "Turn all on": "Tümünü aç",
   "No tools": "Araç yok",
-  "Its saved values and sign-in are deleted.": "Kayıtlı değerleri ve oturumu silinir."
+  "Its saved values and sign-in are deleted.": "Kayıtlı değerleri ve oturumu silinir.",
+  "It has settings that orcxide does not keep. Copy it instead.": "orcxide’ın saklamadığı ayarları var. Bunun yerine kopyalayın.",
+  "{} could not be edited": "{} düzenlenemedi",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Bu makineye sunucu girdisini ekler ve {} ayarlarındaki kopyayı kaldırır. Önce dosya yedeklenir. orcxide dışında başlatılan ajanlarda artık bulunmaz.",
+  "Move {} to orcxide?": "{} orcxide’a taşınsın mı?",
+  "Move to orcxide": "orcxide’a taşı"
 }

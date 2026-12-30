@@ -7225,5 +7225,10 @@
   "Turn all off": "Выключить все",
   "Turn all on": "Включить все",
   "No tools": "Нет инструментов",
-  "Its saved values and sign-in are deleted.": "Сохранённые значения и вход будут удалены."
+  "Its saved values and sign-in are deleted.": "Сохранённые значения и вход будут удалены.",
+  "It has settings that orcxide does not keep. Copy it instead.": "У него есть настройки, которые orcxide не хранит. Скопируйте его.",
+  "{} could not be edited": "Не удалось изменить {}",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Добавить запись сервера на этом хосте и удалить копию из настроек {}. Сначала делается копия файла. Агенты, запущенные вне orcxide, больше не получат его.",
+  "Move {} to orcxide?": "Переместить {} в orcxide?",
+  "Move to orcxide": "Переместить в orcxide"
 }

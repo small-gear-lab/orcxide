@@ -6934,5 +6934,10 @@
   "Turn all off": "すべてオフにする",
   "Turn all on": "すべてオンにする",
   "No tools": "ツールなし",
-  "Its saved values and sign-in are deleted.": "保存した値とサインインは削除されます。"
+  "Its saved values and sign-in are deleted.": "保存した値とサインインは削除されます。",
+  "It has settings that orcxide does not keep. Copy it instead.": "orcxide が保持しない設定があります。代わりにコピーしてください。",
+  "{} could not be edited": "{} を編集できませんでした",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "このホストのサーバー項目を追加し、{} の設定から元の項目を削除します。先にファイルをバックアップします。orcxide の外で起動したエージェントでは使えなくなります。",
+  "Move {} to orcxide?": "{} を orcxide に移しますか？",
+  "Move to orcxide": "orcxide に移す"
 }

@@ -7035,5 +7035,10 @@
   "Turn all off": "Alle deaktivieren",
   "Turn all on": "Alle aktivieren",
   "No tools": "Keine Werkzeuge",
-  "Its saved values and sign-in are deleted.": "Gespeicherte Werte und Anmeldung werden gelöscht."
+  "Its saved values and sign-in are deleted.": "Gespeicherte Werte und Anmeldung werden gelöscht.",
+  "It has settings that orcxide does not keep. Copy it instead.": "Er hat Einstellungen, die orcxide nicht speichert. Kopiere ihn stattdessen.",
+  "{} could not be edited": "{} konnte nicht bearbeitet werden",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "Den Servereintrag dieses Hosts anlegen und die Kopie von {} aus dessen Einstellungen entfernen. Die Datei wird vorher gesichert. Außerhalb von orcxide gestartete Agenten haben ihn nicht mehr.",
+  "Move {} to orcxide?": "{} zu orcxide verschieben?",
+  "Move to orcxide": "Zu orcxide verschieben"
 }

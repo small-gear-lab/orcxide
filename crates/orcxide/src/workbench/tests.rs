@@ -8769,8 +8769,28 @@ fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
         assert_eq!(pasted.as_ref(), "https://mcp.datadoghq.com/v1/mcp");
         assert_eq!(workbench.agents.mcp_servers.len(), 1);
     });
-    // The file of the agent is as it was.
+    // One of an agent is moved only once told, and its file is copied first.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.close_mcp_form_for_test(window, cx);
+            workbench.ask_to_move_server("codex", "theirs", window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asks first");
+    assert!(
+        said.contains(".codex/config.toml") && said.contains("theirs"),
+        "{said}"
+    );
     let kept = std::fs::read_to_string(root.join(".codex/config.toml")).expect("read");
+    assert_eq!(kept, theirs);
+    press("confirm-move-server", cx);
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("name = \"theirs\""), "{written}");
+    let left = std::fs::read_to_string(root.join(".codex/config.toml")).expect("read");
+    assert!(!left.contains("theirs"), "{left}");
+    // The copy of the file is as it was.
+    let kept = std::fs::read_to_string(root.join(".codex/config.toml.bak")).expect("read");
     assert_eq!(kept, theirs);
     let _ = std::fs::remove_dir_all(&root);
 }

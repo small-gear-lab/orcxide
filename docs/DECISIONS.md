@@ -6177,3 +6177,8 @@ for it, in the way of a bot's tools: the values are in `mcp/.orcxide/bot-tools.j
 owner can read, and the tokens in the keyring. An agent is handed `orcxide bot tools serve` for such a server, so that
 neither reaches it. A saved value is never shown; replacing or removing one asks first.
 
+"Move to orcxide" takes a server that Claude Code or Codex has for the user into the settings, values and all, and
+then removes it from the agent's file, after copying the file to `<name>.bak`. It asks first, naming the file. As in
+Orca a repository's `.mcp.json` is never edited. An entry with a setting that orcxide does not keep, or with `${...}`
+in a value, is left to be copied. Not as in Orca, which splices the text, Claude Code's file is written again as a
+whole: the keys keep their order and are indented by two spaces.

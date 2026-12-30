@@ -9,7 +9,7 @@
 //   src/renderer/src/components/settings/mcp-servers/mcp-server-words.ts
 // The check of a connection and its words, at commit 482c3f763:
 //   src/main/mcp-servers/mcp-host-list-health-checks.ts
-// The catalog in "Add a server", at commit ff0a65441:
+// The catalog in "Add a server", and moving a server of an agent here, at commit ff0a65441:
 //   src/renderer/src/components/settings/mcp-servers/McpServersCatalog.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
@@ -34,6 +34,7 @@ use super::settings::{managed, read_document, save_document};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::mcp::{self, Connection, Found, McpServer};
+use crate::mcp_move::{self, Movable};
 
 const KEY: &str = "agents.mcp_servers";
 /// The agents that can be handed servers.
@@ -144,6 +145,15 @@ fn store(file: &Path, name: &str, new: Option<&McpServer>) -> Result<(), String>
         (None, None) => {}
     }
     save_document(file, &document)
+}
+
+/// The `.claude.json` of Claude Code, which it keeps in a configuration directory of its own when it has one.
+fn claude_file(roots: &orcxide_core::Roots) -> PathBuf {
+    if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
+        roots.claude.join(".claude.json")
+    } else {
+        roots.claude.with_file_name(".claude.json")
+    }
 }
 
 /// Who gets it, in words.
@@ -267,12 +277,7 @@ impl Workbench {
         let Some(roots) = &self.session_roots else {
             return Vec::new();
         };
-        // With a configuration directory of its own, Claude Code keeps the file in it.
-        let claude_file = if std::env::var_os("CLAUDE_CONFIG_DIR").is_some() {
-            roots.claude.join(".claude.json")
-        } else {
-            roots.claude.with_file_name(".claude.json")
-        };
+        let claude_file = claude_file(roots);
         mcp::configured(roots, &claude_file, directory)
     }
 
@@ -382,6 +387,11 @@ impl Workbench {
         form.pasted
             .update(cx, |pasted, cx| pasted.focus(window, cx));
         true
+    }
+
+    #[cfg(test)]
+    pub(super) fn close_mcp_form_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_mcp_form(window, cx);
     }
 
     fn close_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -799,7 +809,82 @@ impl Workbench {
         Some(div().flex().flex_col().child(heading).child(list))
     }
 
-    /// One that an agent has configured: it can be copied, and its file is left as it is.
+    /// The server of an agent that the row of `found` stands for, read whole.
+    fn movable(&self, source: &str, name: &str) -> Result<Movable, String> {
+        let roots = self.session_roots.as_ref();
+        let roots = roots.ok_or_else(|| trf("there is no tool {}", &[name]))?;
+        let directory = self.workspace().path.clone().unwrap_or_default();
+        mcp_move::movable(roots, &claude_file(roots), &directory, source, name)
+    }
+
+    /// Ask before a server is taken out of an agent's file, naming the file and what goes from it.
+    pub(super) fn ask_to_move_server(
+        &mut self,
+        source: &'static str,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let moved = match self.movable(source, name) {
+            Ok(moved) => moved,
+            Err(error) => {
+                self.settings.mcp.say(error);
+                cx.notify();
+                return;
+            }
+        };
+        let agent = if moved.agent == "claude" {
+            "Claude Code"
+        } else {
+            "Codex"
+        };
+        let lines = vec![
+            Line::Text(trf(
+                "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.",
+                &[agent],
+            )),
+            Line::Warning(moved.file.display().to_string()),
+            Line::Item(format!("{name} · {}", reached(&moved.server))),
+        ];
+        let title = trf("Move {} to orcxide?", &[name]);
+        let go = Choice::new("confirm-move-server", "Move", true, move |this, _, cx| {
+            this.move_server(&moved, cx);
+        });
+        let ticket = self.next_id();
+        let asked = Confirmation::new(title, lines, vec![go], ticket, cx);
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// Add it first, then take it out of the agent's file, so that a failure never loses it.
+    fn move_server(&mut self, moved: &Movable, cx: &mut Context<Self>) {
+        let server = &moved.server;
+        let had = self
+            .agents
+            .mcp_servers
+            .iter()
+            .find(|one| one.name == server.name);
+        // One that is here already, with the same definition, serves as it is.
+        let same = had.is_some_and(|had| {
+            (&had.command, &had.args, &had.url) == (&server.command, &server.args, &server.url)
+                && self.mcp_values(&server.name) == moved.values
+        });
+        if !same {
+            if !self.add_server(server, cx) {
+                return;
+            }
+            self.keep_moved(server, moved.values.clone(), cx);
+            if self.mcp_values(&server.name) != moved.values {
+                return;
+            }
+        }
+        if let Err(error) = mcp_move::remove_entry(moved) {
+            self.settings.mcp.say(error);
+        }
+        self.read_mcp();
+        cx.notify();
+    }
+
+    /// One that an agent has configured: it can be moved or copied, and its file is left as it is.
     fn found_server_row(&self, at: usize, found: &Found, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let server = found.server.clone();
@@ -821,6 +906,14 @@ impl Workbench {
                     reached(&server)
                 )),
             ))
+            .children(mcp_move::movable_from(found.source).then(|| {
+                let (source, name) = (found.source, found.server.name.clone());
+                word("mcp-move", at, "Move to orcxide").on_click(cx.listener(
+                    move |this, _, window, cx| {
+                        this.ask_to_move_server(source, &name, window, cx);
+                    },
+                ))
+            }))
             .children((!have).then(|| {
                 word("mcp-copy", at, "Copy to orcxide").on_click(cx.listener(
                     move |this, _, _, cx| {

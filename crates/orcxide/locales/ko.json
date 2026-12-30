@@ -6935,5 +6935,10 @@
   "Turn all off": "모두 끄기",
   "Turn all on": "모두 켜기",
   "No tools": "도구 없음",
-  "Its saved values and sign-in are deleted.": "저장된 값과 로그인이 삭제됩니다."
+  "Its saved values and sign-in are deleted.": "저장된 값과 로그인이 삭제됩니다.",
+  "It has settings that orcxide does not keep. Copy it instead.": "orcxide가 보관하지 않는 설정이 있습니다. 대신 복사하세요.",
+  "{} could not be edited": "{}을(를) 편집할 수 없습니다",
+  "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.": "이 호스트에 서버 항목을 추가하고 {} 설정에서 사본을 제거합니다. 먼저 파일을 백업합니다. orcxide 밖에서 시작한 에이전트에는 더 이상 없습니다.",
+  "Move {} to orcxide?": "{}을(를) orcxide로 옮길까요?",
+  "Move to orcxide": "orcxide로 옮기기"
 }
