@@ -695,11 +695,7 @@ impl Workbench {
         }
         let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
         let now = now.map_or(0, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
-        let agent = match chat.kind() {
-            "claude" => "Claude",
-            "codex" => "Codex",
-            other => super::bot_cards::agent_name(other),
-        };
+        let agent = super::bot_cards::agent_name(chat.kind());
         let activity = chat.activity.as_ref();
         let words = progress::activity_line(
             &chat.messages,

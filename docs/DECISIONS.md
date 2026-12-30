@@ -6296,3 +6296,13 @@ workspace, as far as a picture of it goes: it reuses the drawing of the HTML pre
 script and reaches no network, and a press on it does nothing. A browser that cannot be had leaves the text of the page
 set as before. Differences from Orca: Orca shows a live page, which runs its scripts, follows its links and takes a
 find and a zoom; what is named from within a style sheet (fonts, backgrounds) is not loaded here.
+
+## The line over a pane
+
+The pane of an agent is not headed "Terminal": it shows, in the order of Orca's `resolvePaneHeaderTitle`, the name
+the user gave the pane, the name of the conversation, the title made from its prompt, or the name of the agent, with
+the agent beside it where the title does not name it.
+
+Missing from that order: the title of an orchestration task, the name a terminal agent puts in the title of its
+terminal, and the name of a past conversation of the pane. The icon stays that of a terminal, where Orca shows the
+logo of the agent.

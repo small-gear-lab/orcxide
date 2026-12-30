@@ -1,6 +1,9 @@
 //! What is around the panes: the row above the sidebar, the status bar and the tabs.
 //!
-//! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running; no code of it is here.
+//! The arrangement follows Orca (<https://github.com/stablyai/orca>), as seen running. The order in which the line
+//! over a pane takes its words is ported from its `src/shared/agent-status/presentation/pane-header-title.ts` at
+//! commit 16eda7de0; no other code of it is here.
+//! Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -404,15 +407,7 @@ impl Workbench {
 
     /// The line over a pane: what runs in it, and buttons to split it and close it.
     pub(super) fn pane_header(&self, pane: Id, cx: &Context<Self>) -> Stateful<Div> {
-        let title = self
-            .panes
-            .get(&pane)
-            .and_then(|p| {
-                let own = p.title.clone();
-                own.or_else(|| Some(p.view.read(cx).title().to_owned()))
-            })
-            .filter(|title| !title.is_empty())
-            .unwrap_or_else(|| crate::i18n::tr("Terminal").to_owned());
+        let (title, agent) = self.pane_title(pane, cx);
         let renaming = self.renaming.as_ref();
         let renaming = renaming.filter(|r| r.of == Named::Pane(pane));
         let small = |id: (&'static str, u64), icon: IconName| button(id, icon).size_5();
@@ -439,9 +434,18 @@ impl Workbench {
             .text_color(cx.theme().muted_foreground)
             .child(Icon::new(IconName::SquareTerminal).size_3())
             .child(renaming.map_or_else(
-                || div().flex_1().min_w_0().truncate().child(title),
+                || {
+                    let shown = div().min_w_0().truncate().child(title.clone());
+                    shown.debug_selector(move || format!("pane-title-{pane}: {title}"))
+                },
                 |rename| Self::name_field(rename, cx).flex_1(),
             ))
+            // The agent, where the title does not name it already.
+            .children(agent.map(|agent| {
+                let line = div().flex_none().opacity(0.7).child(agent.clone());
+                line.debug_selector(move || format!("pane-agent-{pane}: {agent}"))
+            }))
+            .child(div().flex_1())
             .children(self.picture_chips(pane, cx))
             .children(
                 self.workspace()
@@ -482,6 +486,50 @@ impl Workbench {
                     },
                 )),
             )
+    }
+
+    /// What the line over a pane says: its title and, for the pane of an agent, the agent where the title does not
+    /// name it. In the order of Orca's `resolvePaneHeaderTitle`: the name the user gave, that of the conversation,
+    /// that made of its prompt, and the agent's.
+    fn pane_title(&self, pane: Id, cx: &Context<Self>) -> (String, Option<String>) {
+        let held = self.panes.get(&pane);
+        let tab = self
+            .workspace()
+            .tabs
+            .iter()
+            .find(|tab| tab.layout.panes().contains(&pane));
+        // A name of the whole tab is that of the pane whose agent it speaks for.
+        let tab = tab.filter(|tab| self.agent_pane(tab) == Some(pane));
+        let chat = self.chat_in(pane);
+        let agent = chat
+            .map(|chat| chat.agent.clone())
+            .or_else(|| tab.and_then(Self::chat_agent))
+            .or_else(|| held.and_then(|held| held.recognised.map(str::to_owned)))
+            .map(|agent| {
+                let base = agent
+                    .split_once(':')
+                    .map_or(agent.as_str(), |(base, _)| base);
+                super::bot_cards::agent_name(base).to_owned()
+            });
+        let own = held.and_then(|held| held.title.clone());
+        let title = own.or_else(|| {
+            let Some(agent) = &agent else {
+                return held.map(|held| held.view.read(cx).title().to_owned());
+            };
+            let made = self.agents.name_tabs;
+            let made = tab
+                .filter(|_| made)
+                .and_then(|tab| self.inbox.titles.get(&tab.id));
+            chat.and_then(|chat| chat.named.clone())
+                .or_else(|| tab.and_then(|tab| tab.chat_name.clone()))
+                .or_else(|| made.cloned())
+                .or_else(|| Some(agent.clone()))
+        });
+        let title = title
+            .filter(|title| !title.is_empty())
+            .unwrap_or_else(|| crate::i18n::tr("Terminal").to_owned());
+        let agent = agent.filter(|agent| !agent.eq_ignore_ascii_case(&title));
+        (title, agent)
     }
 
     /// The field a name is typed into; Escape leaves the name as it was.

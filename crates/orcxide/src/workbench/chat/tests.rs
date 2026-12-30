@@ -1432,6 +1432,14 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
         std::thread::sleep(Duration::from_millis(20));
     }
 
+    // The line over the pane of an agent names it, not the terminal.
+    let pane = cx.read_entity(&view, |workbench, _| {
+        workbench.chat.as_ref().expect("chat").pane
+    });
+    cx.refresh().expect("drawn");
+    let named = Box::leak(format!("pane-title-{pane}: Claude").into_boxed_str());
+    assert!(cx.debug_bounds(named).is_some());
+
     // While it works, an agent in a terminal takes no command; a structured chat takes its effort.
     let file = cx.read_entity(&view, |workbench, _| {
         workbench.chat.as_ref().expect("chat").status_file.clone()
