@@ -1467,6 +1467,38 @@ mod tests {
         assert!(!says(&bot, Status::Waiting) && !says(&bot, Status::Failed));
     }
     #[gpui_kit::test]
+    fn a_paused_bot_is_resumed_from_its_chat(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (view, cx, root) = with_bots("paused-banner", cx);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let store = this.bots.store.clone().expect("store");
+                store.create("Scout", settings()).expect("made");
+                this.read_bots();
+                this.change_bot_settings("scout", |settings| settings.paused = true, cx);
+                this.show_workspace(Some(root.join("bots/scout")), window, cx);
+                let bot = this.bots.list[0].clone();
+                this.open_home_chat(&bot, window, cx);
+                let pane = this.active_pane().expect("pane");
+                this.show_chat_of(pane, window, cx);
+                assert!(!this.shown_chats().is_empty(), "no chat");
+            });
+        });
+        let started = std::time::Instant::now();
+        let at = loop {
+            cx.run_until_parked();
+            if let Some(at) = cx.debug_bounds("bot-resume") {
+                break at.center();
+            }
+            assert!(started.elapsed().as_secs() < 10, "no banner");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        cx.simulate_click(at, gpui_kit::Modifiers::default());
+        assert!(!cx.read_entity(&view, |this, _| this.bots.list[0].settings.paused));
+        assert_eq!(cx.debug_bounds("bot-paused"), None);
+    }
+
+    #[gpui_kit::test]
     fn a_muted_bot_has_no_bell_and_no_notice_and_a_click_on_a_notice_opens_its_home(
         cx: &mut TestAppContext,
     ) {

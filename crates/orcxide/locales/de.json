@@ -6817,5 +6817,6 @@
   "Check your desktop notification settings for orcxide.": "Prüfe die Benachrichtigungseinstellungen deines Desktops für orcxide.",
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Dieser Editor braucht für diesen Host einen Alias in der SSH-Konfiguration. Füge deiner lokalen SSH-Konfiguration einen Host-Alias für {}:{} hinzu, verbinde den Workspace neu und versuche es erneut.",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "Die SSH-Host-Konfiguration ist unvollständig. Bearbeite den SSH-Host oder verbinde ihn neu und versuche es erneut.",
-  "Won’t run: needs the {} connector": "Wird nicht ausgeführt: benötigt den {}-Connector"
+  "Won’t run: needs the {} connector": "Wird nicht ausgeführt: benötigt den {}-Connector",
+  "Paused. Nothing runs for you until you turn it back on.": "Pausiert. Nichts läuft für dich, bis du ihn wieder einschaltest."
 }

@@ -6717,5 +6717,6 @@
   "Check your desktop notification settings for orcxide.": "请检查桌面中 orcxide 的通知设置。",
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "此编辑器需要该主机的 SSH 配置别名。请在本地 SSH 配置中为 {}:{} 添加 Host 别名，重新连接工作区后重试。",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH 主机配置不完整。请编辑或重新连接 SSH 主机后重试。",
-  "Won’t run: needs the {} connector": "不会运行：需要 {} 连接器"
+  "Won’t run: needs the {} connector": "不会运行：需要 {} 连接器",
+  "Paused. Nothing runs for you until you turn it back on.": "已暂停。重新开启前不会为你运行任何任务。"
 }

@@ -67,7 +67,7 @@ use std::time::{Duration, SystemTime};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -79,6 +79,7 @@ pub(super) use host::forget;
 use host::{OnHostChat, fetch};
 
 use super::composer::{Composer, Written};
+use super::dialog::button;
 use super::question::Asked;
 use super::{Id, Tab, Workbench};
 use crate::status::{Status, session_file};
@@ -625,6 +626,43 @@ impl Workbench {
         Some(line.child(words))
     }
 
+    // Ported from `src/renderer/src/components/bots/home-chat/BotPausedBanner.tsx` of Orca
+    // (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+    // licenses/orca-MIT.txt.
+    /// Across the top of a paused bot's chat until it is resumed (Orca's `BotPausedBanner`).
+    fn paused_banner(&self, cx: &Context<Self>) -> Option<Div> {
+        let bot = self.bot_here().filter(|bot| bot.settings.paused)?;
+        let folder = bot.folder.clone();
+        let resume = button("bot-resume", tr("Resume"), false, cx)
+            .debug_selector(|| "bot-resume".to_owned())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.change_bot_settings(&folder, |settings| settings.paused = false, cx);
+            }));
+        Some(
+            div()
+                .debug_selector(|| "bot-paused".to_owned())
+                .w_full()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .py_1()
+                .text_xs()
+                .border_b_1()
+                .border_color(cx.theme().warning)
+                .bg(cx.theme().warning.opacity(0.1))
+                .child(
+                    Icon::new(IconName::Pause)
+                        .size_4()
+                        .text_color(cx.theme().warning),
+                )
+                .child(div().flex_1().min_w_0().child(tr(
+                    "Paused. Nothing runs for you until you turn it back on.",
+                )))
+                .child(resume),
+        )
+    }
+
     pub(super) fn chat_view(&self, chat: &Chat, cx: &Context<Self>) -> AnyElement {
         let pane = chat.pane;
         div()
@@ -682,6 +720,7 @@ impl Workbench {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    .children(self.paused_banner(cx))
                     .child(self.show_terminal_row(chat, cx))
                     .children(
                         chat.find
