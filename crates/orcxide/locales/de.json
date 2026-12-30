@@ -6814,5 +6814,7 @@
   "Notifications are disabled": "Benachrichtigungen sind deaktiviert",
   "Test notification sent": "Testbenachrichtigung gesendet",
   "System did not show the notification": "Das System hat die Benachrichtigung nicht angezeigt",
-  "Check your desktop notification settings for orcxide.": "Prüfe die Benachrichtigungseinstellungen deines Desktops für orcxide."
+  "Check your desktop notification settings for orcxide.": "Prüfe die Benachrichtigungseinstellungen deines Desktops für orcxide.",
+  "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Dieser Editor braucht für diesen Host einen Alias in der SSH-Konfiguration. Füge deiner lokalen SSH-Konfiguration einen Host-Alias für {}:{} hinzu, verbinde den Workspace neu und versuche es erneut.",
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "Die SSH-Host-Konfiguration ist unvollständig. Bearbeite den SSH-Host oder verbinde ihn neu und versuche es erneut."
 }

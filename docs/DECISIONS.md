@@ -5912,3 +5912,9 @@ that notifications are disabled. orcxide has no toasts.
   look around or a tidy-up of a bot does, while it runs.
 - Antigravity reports `ask_permission` to its hooks and then grants it by itself when started to skip permissions.
   orcxide says so with a variable of the environment where it chose "Full access", and takes such a report as work.
+
+## Opening a directory of an SSH host in VS Code, Cursor or Zed (ported from Orca)
+
+A right-click on a worktree of a host offers the apps of "Open in" that connect to a host by themselves. VS Code and
+Cursor are given `--remote ssh-remote+[user@]host`, which carries no port, and Zed an `ssh://` address, which carries
+neither a key nor a jump host: what they cannot carry needs a name in `~/.ssh/config`, as in Orca.

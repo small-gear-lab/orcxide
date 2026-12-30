@@ -6714,5 +6714,7 @@
   "Notifications are disabled": "通知已停用",
   "Test notification sent": "已送出測試通知",
   "System did not show the notification": "系統未顯示通知",
-  "Check your desktop notification settings for orcxide.": "請檢查桌面中 orcxide 的通知設定。"
+  "Check your desktop notification settings for orcxide.": "請檢查桌面中 orcxide 的通知設定。",
+  "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "此編輯器需要該主機的 SSH 設定別名。請在本機 SSH 設定中為 {}:{} 新增 Host 別名，重新連線工作區後再試一次。",
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH 主機設定不完整。請編輯或重新連線 SSH 主機後再試一次。"
 }

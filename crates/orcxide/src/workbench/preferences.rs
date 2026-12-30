@@ -258,12 +258,20 @@ impl Workbench {
     }
 
     fn run_outside(&mut self, command: &[String], target: &Path, cx: &mut Context<Self>) {
+        let mut words = command.to_vec();
+        if !words.is_empty() {
+            words.push(target.to_string_lossy().into_owned());
+        }
+        self.run_outside_as(&words, cx);
+    }
+
+    /// Run a program of the desktop with the words as they are.
+    pub(super) fn run_outside_as(&mut self, command: &[String], cx: &mut Context<Self>) {
         let Some((program, arguments)) = command.split_first() else {
             return;
         };
         let started = Command::new(program)
             .args(arguments)
-            .arg(target)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use orcxide_core::{Worktree, find_command, list_with};
 use orcxide_terminal::SpawnOptions;
@@ -15,12 +16,13 @@ use super::Workbench;
 use super::sidebar::small;
 use super::ssh_hosts::{HostDraft, HostForm, HostKey, HostView, Links, Tab};
 use crate::host_hooks;
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::launch::{Launch, terminal_command};
 use crate::layout::Id;
 use crate::relay::{self, Relay};
 use crate::remotes::{Over, Reach, Remote, clean};
 use crate::saved::OnHost;
+use crate::ssh_editor::{self, Refused};
 use crate::ssh_target::SshTarget;
 use crate::status::FILE_VARIABLE;
 use crate::terminal_view::HostFiles;
@@ -475,6 +477,82 @@ impl Workbench {
         rows
     }
 
+    /// The editors of the "Open in" menu that can connect to a host by themselves, for the directory `path` of the
+    /// host named `host`.
+    fn host_editor_menu(
+        workbench: &WeakEntity<Self>,
+        host: &str,
+        path: &Path,
+        mut menu: PopupMenu,
+        cx: &App,
+    ) -> PopupMenu {
+        let Some(this) = workbench.upgrade() else {
+            return menu;
+        };
+        for (label, command) in this.read(cx).host_editors() {
+            let (workbench, host, path) = (workbench.clone(), host.to_owned(), path.to_owned());
+            let label = trf("Open in {}", &[&label]);
+            let item = PopupMenuItem::new(label);
+            menu = menu.item(item.on_click(move |_, _, cx| {
+                let _ = workbench.update(cx, |this, cx| {
+                    this.open_on_host_in(&command, &host, &path, cx);
+                });
+            }));
+        }
+        menu
+    }
+
+    /// The editors that can be given a host, by the name of the menu and the command.
+    pub(super) fn host_editors(&self) -> Vec<(String, String)> {
+        let apps = self.prefs.open_in.iter();
+        apps.filter(|app| ssh_editor::kind(&app.command).is_some())
+            .map(|app| (app.label.clone(), app.command.clone()))
+            .collect()
+    }
+
+    /// Open the directory `path` of the host named `host` with the editor `command`.
+    pub(super) fn open_on_host_in(
+        &mut self,
+        command: &str,
+        host: &str,
+        path: &Path,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(kind) = ssh_editor::kind(command) else {
+            return;
+        };
+        // A host that was not added is a name of the configuration of `ssh`.
+        let target = self.hosts.targets.iter().find(|t| t.label == host);
+        let target = target.cloned().unwrap_or_else(|| SshTarget {
+            label: host.to_owned(),
+            host: host.to_owned(),
+            port: 22,
+            ..SshTarget::default()
+        });
+        match ssh_editor::arguments(kind, &target, &path.to_string_lossy()) {
+            Ok(arguments) => {
+                let mut words: Vec<String> =
+                    command.split_whitespace().map(str::to_owned).collect();
+                words.extend(arguments);
+                self.run_outside_as(&words, cx);
+            }
+            Err(Refused::AliasRequired) => {
+                self.sidebar.report(trf(
+                    "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.",
+                    &[&target.host, &target.port.to_string()],
+                ));
+                cx.notify();
+            }
+            Err(Refused::Invalid) => {
+                self.sidebar.report(
+                    tr("SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.")
+                        .to_owned(),
+                );
+                cx.notify();
+            }
+        }
+    }
+
     /// A worktree on a host: a press opens a shell in it. All but the first, the repository itself, can be removed.
     fn host_worktree_row(
         number: usize,
@@ -501,6 +579,7 @@ impl Workbench {
                     this.open_host_view(remote.clone(), path.clone(), tab, window, cx);
                 }))
         };
+        let (menu_host, menu_path) = (remote.host.clone(), path.clone());
         let files = view("host-worktree-files", IconName::Folder, Tab::Files);
         let changes = view("host-worktree-changes", IconName::GitBranch, Tab::Changes);
         let removal = (place > 0).then(|| {
@@ -532,6 +611,11 @@ impl Workbench {
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.open_on_host(&remote, &path, window, cx);
             }))
+            .context_menu({
+                let workbench = cx.weak_entity();
+                let (host, path) = (menu_host, menu_path);
+                move |menu, _, cx| Self::host_editor_menu(&workbench, &host, &path, menu, cx)
+            })
             .into_any_element()
     }
 }

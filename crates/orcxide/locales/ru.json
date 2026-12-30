@@ -7004,5 +7004,7 @@
   "Notifications are disabled": "Уведомления отключены",
   "Test notification sent": "Тестовое уведомление отправлено",
   "System did not show the notification": "Система не показала уведомление",
-  "Check your desktop notification settings for orcxide.": "Проверьте настройки уведомлений рабочего стола для orcxide."
+  "Check your desktop notification settings for orcxide.": "Проверьте настройки уведомлений рабочего стола для orcxide.",
+  "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Этому редактору нужен псевдоним хоста в конфигурации SSH. Добавьте псевдоним Host для {}:{} в локальную конфигурацию SSH, переподключите рабочее пространство и повторите попытку.",
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "Настройки SSH-хоста неполны. Измените или переподключите SSH-хост и повторите попытку."
 }

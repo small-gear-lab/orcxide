@@ -75,6 +75,7 @@ mod shell_ready;
 mod sounds;
 mod speech;
 mod spelling;
+mod ssh_editor;
 mod ssh_target;
 #[cfg(test)]
 mod stand_in;

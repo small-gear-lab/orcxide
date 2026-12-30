@@ -6713,5 +6713,7 @@
   "Notifications are disabled": "通知は無効です",
   "Test notification sent": "テスト通知を送信しました",
   "System did not show the notification": "システムが通知を表示しませんでした",
-  "Check your desktop notification settings for orcxide.": "デスクトップの orcxide の通知設定を確認してください。"
+  "Check your desktop notification settings for orcxide.": "デスクトップの orcxide の通知設定を確認してください。",
+  "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "このエディターでは、このホストの SSH 設定エイリアスが必要です。ローカルの SSH 設定に {}:{} の Host エイリアスを追加し、ワークスペースを再接続してから再試行してください。",
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH ホストの設定が不完全です。SSH ホストを編集または再接続してから再試行してください。"
 }
