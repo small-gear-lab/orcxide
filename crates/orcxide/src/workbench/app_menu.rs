@@ -148,6 +148,9 @@ impl Workbench {
                     this.show_setup_guide(None, window, cx);
                 },
             ))
+            .item(entry(&help, "Explore Orcxide", |this, window, cx| {
+                this.show_feature_tour(window, cx);
+            }))
             .separator()
             .item(entry(&help, "About Orcxide", |_, window, cx| {
                 let version = crate::updates::CURRENT;

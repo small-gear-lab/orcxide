@@ -141,6 +141,8 @@ pub(super) struct Guide {
     pub(super) setup: super::setup_guide::Guidance,
     pub(super) tours: super::tours::Tours,
     pub(super) tips: super::tips::Tips,
+    /// The page "Explore Orcxide" is on.
+    pub(super) tour_page: super::feature_tour::Page,
 }
 
 impl Workbench {

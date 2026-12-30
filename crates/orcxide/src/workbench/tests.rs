@@ -13,6 +13,7 @@ mod daemon_service;
 mod dashboard;
 mod diagrams;
 mod editing;
+mod feature_tour;
 mod file_editor;
 mod history;
 mod launch_picker;

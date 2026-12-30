@@ -50,7 +50,7 @@ pub(super) struct Integrations {
     file: Option<PathBuf>,
     /// The sources that the Tasks view lists.
     pub(super) sources: TasksConfig,
-    github: Option<Client>,
+    pub(super) github: Option<Client>,
     gitlab: Option<Client>,
     github_budget: Option<Budget>,
     gitlab_budget: Option<Budget>,

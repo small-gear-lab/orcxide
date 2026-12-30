@@ -22,6 +22,8 @@ pub struct Education {
     pub tips_seen: BTreeSet<String>,
     /// The tours that were shown, by their names.
     pub tours_seen: BTreeSet<String>,
+    /// The pages of "Explore Orcxide" that were visited, by their ids.
+    pub feature_tour: BTreeSet<String>,
 }
 
 /// The file of the user.

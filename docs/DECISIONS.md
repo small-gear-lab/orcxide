@@ -6132,3 +6132,14 @@ like a setup script. The token of a bound account is read from `gh auth token` a
 when it cannot be read the call fails instead of using the ambient login. Unlike Orca: a local override is kept in
 orcxide's settings, not in `.orca/issue-command`; an old `gh` is not probed for, it fails like a missing account;
 projects on SSH hosts do not run the command; and the Jira choices are kept per project, not per host.
+
+## "Explore Orcxide"
+
+Help > Explore Orcxide is Orca's tour of the workflows (`src/renderer/src/components/feature-wall` and
+`src/shared/feature-education/explore` at ff0a65441): the same five workflows and their pages, wording, set-up buttons,
+keys (up and down, Ctrl+Enter, Escape) and ticks. A page is ticked once it was seen and what it asks to set up is set
+up; what was seen is kept with the rest of the guidance in `education.json`.
+
+Not as in Orca: there are no animated pictures. They are React scenes of Orca's own screens, not images that could be
+copied, so "Try it out" opens the screen of orcxide that the page is about instead. "Usage" counts as done once seen,
+and the tour is not offered by itself; it is opened from the menu only.

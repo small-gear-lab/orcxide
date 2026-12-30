@@ -202,6 +202,7 @@ impl Workbench {
         match self.overlay {
             Some(Overlay::Guide) => Some(self.guide_view(cx)),
             Some(Overlay::SetupGuide) => Some(self.setup_guide_view(cx)),
+            Some(Overlay::FeatureTour) => Some(self.feature_tour_view(cx)),
             _ => None,
         }
     }

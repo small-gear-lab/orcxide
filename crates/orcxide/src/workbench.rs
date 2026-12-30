@@ -131,6 +131,7 @@ mod editing;
 mod editor_drop;
 mod emoji_field;
 mod explorer;
+mod feature_tour;
 mod file_tabs;
 mod file_view;
 mod finder;
@@ -448,6 +449,8 @@ enum Overlay {
     Guide,
     /// The checklist of what is left to set up.
     SetupGuide,
+    /// "Explore Orcxide".
+    FeatureTour,
     Tasks,
     Automations,
     Browser,
@@ -1882,9 +1885,14 @@ impl Workbench {
             // Without terminals, the file that is left.
             None if terminals.is_none() => self.file_view(cx),
             // The guide is a dialog over the terminals.
-            Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide | Overlay::File) | None => {
-                div().size_full().children(terminals).into_any_element()
-            }
+            Some(
+                Overlay::Chat
+                | Overlay::Guide
+                | Overlay::SetupGuide
+                | Overlay::FeatureTour
+                | Overlay::File,
+            )
+            | None => div().size_full().children(terminals).into_any_element(),
         }
     }
 }

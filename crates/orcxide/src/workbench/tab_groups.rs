@@ -56,6 +56,7 @@ impl Workbench {
                         | Overlay::Chat
                         | Overlay::Guide
                         | Overlay::SetupGuide
+                        | Overlay::FeatureTour
                 )
             )
     }
@@ -86,7 +87,8 @@ impl Workbench {
             Some(Overlay::Diff) => Some(Item::Diff),
             Some(Overlay::Graph) => Some(Item::Graph),
             Some(Overlay::Browser) => Some(Item::Browser),
-            None | Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide) => {
+            None
+            | Some(Overlay::Chat | Overlay::Guide | Overlay::SetupGuide | Overlay::FeatureTour) => {
                 terminal().or_else(file)
             }
             Some(_) => None,
