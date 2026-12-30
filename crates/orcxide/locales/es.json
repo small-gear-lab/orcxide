@@ -7224,5 +7224,6 @@
   "Press twice": "Pulsar dos veces",
   "Press once": "Pulsar una vez",
   "Do nothing": "No hacer nada",
-  "Press Esc again to stop": "Pulsa Esc otra vez para detener"
+  "Press Esc again to stop": "Pulsa Esc otra vez para detener",
+  "{} interrupted": "{} interrumpidas"
 }

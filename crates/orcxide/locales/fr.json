@@ -7217,5 +7217,6 @@
   "Press twice": "Deux appuis",
   "Press once": "Un appui",
   "Do nothing": "Ne rien faire",
-  "Press Esc again to stop": "Appuyez à nouveau sur Échap pour arrêter"
+  "Press Esc again to stop": "Appuyez à nouveau sur Échap pour arrêter",
+  "{} interrupted": "{} interrompu(s)"
 }

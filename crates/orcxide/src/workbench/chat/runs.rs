@@ -166,6 +166,44 @@ pub(super) fn run_from(messages: &[Message], start: usize) -> Option<usize> {
     (end - start >= 2).then_some(end)
 }
 
+/// How many calls of the run from `start` to `end` failed, and how many a stop cut short, which are not counted as
+/// failures. As Orca's `nativeChatToolRunOutcome`: src/shared/native-chat/tools/native-chat-tool-run-outcome.ts at
+/// commit 4215ecffe, Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+fn outcome(messages: &[Message], start: usize, end: usize) -> (usize, usize) {
+    let stopped = messages[end..]
+        .iter()
+        .take_while(|m| !(m.said() && m.from_user))
+        .any(|m| m.aside == Some(orcxide_core::Aside::Interrupted));
+    let mut counts = (0, 0);
+    for call in messages[start..end]
+        .iter()
+        .filter_map(|m| m.call.as_deref())
+    {
+        let cut = stopped
+            && call
+                .output
+                .as_deref()
+                .is_none_or(|said| said.starts_with("[Request interrupted by user"));
+        if cut {
+            counts.1 += 1;
+        } else if call.failed {
+            counts.0 += 1;
+        }
+    }
+    counts
+}
+
+/// The mark of those counts after the sentence of a run; none when all went well.
+fn counted((failed, interrupted): (usize, usize)) -> Option<String> {
+    let marks = [(failed, "{} failed"), (interrupted, "{} interrupted")];
+    let said: Vec<String> = marks
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, words)| trf(words, &[&count.to_string()]))
+        .collect();
+    (!said.is_empty()).then(|| format!("· {}", said.join(tr(", "))))
+}
+
 /// What is shown as one row of the chat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Row {
@@ -310,9 +348,7 @@ impl Workbench {
             && calls
                 .iter()
                 .any(|m| m.call.as_ref().is_some_and(|c| c.output.is_none()));
-        let failed = calls
-            .iter()
-            .any(|m| m.call.as_ref().is_some_and(|c| c.failed));
+        let marks = counted(outcome(&chat.messages, start, end));
         let head = div()
             .id(("run", start))
             .debug_selector(move || format!("run-{start}"))
@@ -322,7 +358,12 @@ impl Workbench {
             .cursor_pointer()
             .child(if open { "▾" } else { "▸" })
             .child(div().min_w_0().truncate().child(sentence(calls, live)))
-            .children(failed.then(|| div().text_color(cx.theme().danger).child("✕")))
+            .children(marks.map(|marks| {
+                div()
+                    .debug_selector(move || format!("run-counts-{start}"))
+                    .flex_none()
+                    .child(marks)
+            }))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
         let members = open.then(|| {
             let rows = (start..end).map(|at| {
@@ -522,6 +563,28 @@ mod tests {
         );
         assert_eq!(run_from(&calls, 0), Some(4));
         assert_eq!(run_from(&calls, 3), None);
+    }
+
+    #[test]
+    fn a_run_counts_what_failed_apart_from_what_a_stop_cut_short() {
+        let none = serde_json::json!({});
+        let mut messages = vec![
+            call("Bash", &none, true),
+            call("Bash", &none, false),
+            call("Bash", &none, false),
+        ];
+        messages[2].call.as_mut().expect("a call").output = None;
+        // Without a stop, a call that has not answered counts as neither.
+        assert_eq!(super::outcome(&messages, 0, 3), (1, 0));
+        let mut stop = call("Bash", &none, false);
+        (stop.call, stop.tool, stop.aside) = (None, false, Some(orcxide_core::Aside::Interrupted));
+        messages.push(stop);
+        assert_eq!(super::outcome(&messages, 0, 3), (1, 1));
+        assert_eq!(
+            super::counted((1, 1)).as_deref(),
+            Some("· 1 failed, 1 interrupted")
+        );
+        assert_eq!(super::counted((0, 0)), None);
     }
 
     #[test]

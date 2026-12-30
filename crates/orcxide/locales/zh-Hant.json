@@ -7114,5 +7114,6 @@
   "Press twice": "按兩次",
   "Press once": "按一次",
   "Do nothing": "不執行任何動作",
-  "Press Esc again to stop": "再按一次 Esc 即可停止"
+  "Press Esc again to stop": "再按一次 Esc 即可停止",
+  "{} interrupted": "{} 已中斷"
 }

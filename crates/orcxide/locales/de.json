@@ -7214,5 +7214,6 @@
   "Press twice": "Zweimal drücken",
   "Press once": "Einmal drücken",
   "Do nothing": "Nichts tun",
-  "Press Esc again to stop": "Zum Stoppen erneut Esc drücken"
+  "Press Esc again to stop": "Zum Stoppen erneut Esc drücken",
+  "{} interrupted": "{} unterbrochen"
 }

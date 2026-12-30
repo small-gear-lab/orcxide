@@ -7404,5 +7404,6 @@
   "Press twice": "Два нажатия",
   "Press once": "Одно нажатие",
   "Do nothing": "Ничего не делать",
-  "Press Esc again to stop": "Нажмите Esc ещё раз, чтобы остановить"
+  "Press Esc again to stop": "Нажмите Esc ещё раз, чтобы остановить",
+  "{} interrupted": "Прервано: {}"
 }

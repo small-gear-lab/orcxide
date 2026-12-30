@@ -7113,5 +7113,6 @@
   "Press twice": "2 回押す",
   "Press once": "1 回押す",
   "Do nothing": "何もしない",
-  "Press Esc again to stop": "もう一度 Esc を押すと停止します"
+  "Press Esc again to stop": "もう一度 Esc を押すと停止します",
+  "{} interrupted": "{} 件中断"
 }

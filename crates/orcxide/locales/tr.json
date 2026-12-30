@@ -7141,5 +7141,6 @@
   "Press twice": "İki kez bas",
   "Press once": "Bir kez bas",
   "Do nothing": "Hiçbir şey yapma",
-  "Press Esc again to stop": "Durdurmak için Esc'ye tekrar basın"
+  "Press Esc again to stop": "Durdurmak için Esc'ye tekrar basın",
+  "{} interrupted": "{} kesintiye uğradı"
 }
