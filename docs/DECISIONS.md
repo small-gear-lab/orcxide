@@ -5635,6 +5635,9 @@ workspace of an SSH host; here only one of this machine can be.
 - **A TIFF picture that is attached or pasted goes as JPEG**, which the agents read. HEIC, which Orca converts as well,
   is left as a file: decoding it takes a library that is not linked.
 
+- **A question card can be folded to a strip** with its first question, as in Orca, which writes nothing to the agent.
+  Escape keeps stopping the turn and does not fold it. Files cannot be attached to an answer yet.
+
 ## Structured chats of Claude Code and Codex (#657)
 
 In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol

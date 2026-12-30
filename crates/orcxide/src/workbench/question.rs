@@ -34,6 +34,8 @@ pub(super) struct Asked {
     _cleaning: Vec<Subscription>,
     /// The answer is on its way: the question is not shown again.
     pub(super) sent: bool,
+    /// Folded away to a strip, so that what it is about can be read.
+    folded: bool,
 }
 
 impl Workbench {
@@ -76,12 +78,37 @@ impl Workbench {
                 _cleaning: cleaning,
                 questions,
                 sent: false,
+                folded: false,
             }
         });
         if let Some(chat) = &mut self.chat {
             chat.asked = asked;
         }
         cx.notify();
+    }
+
+    /// Fold the question away, or open it again. Nothing is told to the agent.
+    fn fold_question(&mut self, cx: &mut Context<Self>) {
+        if let Some(asked) = self.asked_mut() {
+            asked.folded = !asked.folded;
+            cx.notify();
+        }
+    }
+
+    /// The button that folds the question, or opens it.
+    fn fold_button(folded: bool, cx: &Context<Self>) -> Button {
+        let (icon, name) = if folded {
+            (IconName::ChevronUp, tr("Expand"))
+        } else {
+            (IconName::ChevronDown, tr("Collapse"))
+        };
+        Button::new("fold-question")
+            .debug_selector(|| "fold-question".to_owned())
+            .ghost()
+            .xsmall()
+            .icon(icon)
+            .tooltip(name)
+            .on_click(cx.listener(|this, _, _, cx| this.fold_question(cx)))
     }
 
     /// Take the hidden characters out of what is put into the field of an answer, and say it by the field of the
@@ -227,6 +254,55 @@ impl Workbench {
         cx.notify();
     }
 
+    /// One question with its choices and the field for words of the user.
+    fn question_row(asked: &Asked, at: usize, question: &Question, cx: &Context<Self>) -> Div {
+        let choices = question
+            .choices
+            .iter()
+            .enumerate()
+            .map(|(choice, (label, about))| {
+                let chosen = asked.answers[at].chosen.contains(&choice);
+                let icon = if chosen {
+                    IconName::Check
+                } else if question.several {
+                    IconName::Square
+                } else {
+                    IconName::Circle
+                };
+                div()
+                    .id(("answer", at * 100 + choice))
+                    .debug_selector(move || format!("answer-{at}-{choice}"))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .when(chosen, |row| row.bg(cx.theme().accent))
+                    .child(Icon::new(icon).size_3())
+                    .child(label.clone())
+                    .child(div().min_w_0().truncate().opacity(0.6).child(about.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.choose_answer(at, choice, cx);
+                    }))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .when(!question.header.is_empty(), |one| {
+                one.child(div().opacity(0.6).child(question.header.clone()))
+            })
+            .child(
+                div()
+                    .font_weight(FontWeight::BOLD)
+                    .child(question.text.clone()),
+            )
+            .children(choices)
+            .child(Input::new(&asked.others[at]).small())
+    }
+
     /// The questions with their choices, while they wait for an answer.
     pub(super) fn question_view(
         &self,
@@ -236,53 +312,15 @@ impl Workbench {
         if asked.sent {
             return None;
         }
-        let questions = asked.questions.iter().enumerate().map(|(at, question)| {
-            let choices = question
-                .choices
-                .iter()
-                .enumerate()
-                .map(|(choice, (label, about))| {
-                    let chosen = asked.answers[at].chosen.contains(&choice);
-                    let icon = if chosen {
-                        IconName::Check
-                    } else if question.several {
-                        IconName::Square
-                    } else {
-                        IconName::Circle
-                    };
-                    div()
-                        .id(("answer", at * 100 + choice))
-                        .debug_selector(move || format!("answer-{at}-{choice}"))
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .px_2()
-                        .py_0p5()
-                        .rounded_md()
-                        .cursor_pointer()
-                        .when(chosen, |row| row.bg(cx.theme().accent))
-                        .child(Icon::new(icon).size_3())
-                        .child(label.clone())
-                        .child(div().min_w_0().truncate().opacity(0.6).child(about.clone()))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.choose_answer(at, choice, cx);
-                        }))
-                });
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .when(!question.header.is_empty(), |one| {
-                    one.child(div().opacity(0.6).child(question.header.clone()))
-                })
-                .child(
-                    div()
-                        .font_weight(FontWeight::BOLD)
-                        .child(question.text.clone()),
-                )
-                .children(choices)
-                .child(Input::new(&asked.others[at]).small())
-        });
+        let shown = if asked.folded {
+            &[][..]
+        } else {
+            &asked.questions[..]
+        };
+        let questions = shown
+            .iter()
+            .enumerate()
+            .map(|(at, question)| Self::question_row(asked, at, question, cx));
         let written = asked
             .others
             .iter()
@@ -300,6 +338,27 @@ impl Workbench {
                 .label(tr("Cancel"))
                 .on_click(cx.listener(|this, _, _, cx| this.dismiss_question(cx)))
         });
+        // Folded, the first question stands for them all.
+        let first = asked
+            .questions
+            .first()
+            .map(|question| question.text.clone());
+        let head = div()
+            .flex()
+            .items_center()
+            .justify_end()
+            .gap_2()
+            .when(asked.folded, |head| {
+                head.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::BOLD)
+                        .children(first),
+                )
+            })
+            .child(Self::fold_button(asked.folded, cx));
         Some(
             div()
                 .id("question")
@@ -313,18 +372,21 @@ impl Workbench {
                 .rounded_lg()
                 .border_1()
                 .border_color(cx.theme().border)
+                .child(head)
                 .children(questions)
-                .child(
-                    div().flex().justify_end().gap_2().children(dismiss).child(
-                        Button::new("submit-answer")
-                            .debug_selector(|| "submit-answer".to_owned())
-                            .primary()
-                            .small()
-                            .label(tr("Submit"))
-                            .disabled(!written && !is_answered(&asked.answers))
-                            .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
-                    ),
-                ),
+                .when(!asked.folded, |card| {
+                    card.child(
+                        div().flex().justify_end().gap_2().children(dismiss).child(
+                            Button::new("submit-answer")
+                                .debug_selector(|| "submit-answer".to_owned())
+                                .primary()
+                                .small()
+                                .label(tr("Submit"))
+                                .disabled(!written && !is_answered(&asked.answers))
+                                .on_click(cx.listener(|this, _, _, cx| this.submit_answer(cx))),
+                        ),
+                    )
+                }),
         )
     }
 }

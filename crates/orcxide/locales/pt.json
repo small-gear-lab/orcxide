@@ -6808,5 +6808,7 @@
   "Write access: {}": "Acesso de gravação: {}",
   "Chat settings": "Configurações do chat",
   "Text size: {} px": "Tamanho do texto: {} px",
-  "Set by terminal interface.": "Definido pela interface do terminal."
+  "Set by terminal interface.": "Definido pela interface do terminal.",
+  "Expand": "Expandir",
+  "Collapse": "Recolher"
 }

@@ -6812,5 +6812,7 @@
   "Write access: {}": "Acceso de escritura: {}",
   "Chat settings": "Ajustes del chat",
   "Text size: {} px": "Tamaño del texto: {} px",
-  "Set by terminal interface.": "Lo define la interfaz del terminal."
+  "Set by terminal interface.": "Lo define la interfaz del terminal.",
+  "Expand": "Expandir",
+  "Collapse": "Contraer"
 }

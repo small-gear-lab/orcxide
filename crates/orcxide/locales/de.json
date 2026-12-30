@@ -6802,5 +6802,7 @@
   "Write access: {}": "Schreibzugriff: {}",
   "Chat settings": "Chat-Einstellungen",
   "Text size: {} px": "Textgröße: {} px",
-  "Set by terminal interface.": "Von der Terminaloberfläche vorgegeben."
+  "Set by terminal interface.": "Von der Terminaloberfläche vorgegeben.",
+  "Expand": "Ausklappen",
+  "Collapse": "Einklappen"
 }

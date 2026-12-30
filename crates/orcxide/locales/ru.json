@@ -6992,5 +6992,7 @@
   "Write access: {}": "Доступ на запись: {}",
   "Chat settings": "Настройки чата",
   "Text size: {} px": "Размер текста: {} px",
-  "Set by terminal interface.": "Задаётся интерфейсом терминала."
+  "Set by terminal interface.": "Задаётся интерфейсом терминала.",
+  "Expand": "Развернуть",
+  "Collapse": "Свернуть"
 }

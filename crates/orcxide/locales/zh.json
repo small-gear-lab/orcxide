@@ -6702,5 +6702,7 @@
   "Write access: {}": "写入权限：{}",
   "Chat settings": "聊天设置",
   "Text size: {} px": "文字大小：{} px",
-  "Set by terminal interface.": "由终端界面设置。"
+  "Set by terminal interface.": "由终端界面设置。",
+  "Expand": "展开",
+  "Collapse": "收起"
 }

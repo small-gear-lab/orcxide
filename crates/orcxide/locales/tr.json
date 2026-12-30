@@ -6729,5 +6729,7 @@
   "Write access: {}": "Yazma erişimi: {}",
   "Chat settings": "Sohbet ayarları",
   "Text size: {} px": "Metin boyutu: {} px",
-  "Set by terminal interface.": "Terminal arayüzü belirler."
+  "Set by terminal interface.": "Terminal arayüzü belirler.",
+  "Expand": "Genişlet",
+  "Collapse": "Daralt"
 }

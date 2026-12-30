@@ -260,6 +260,12 @@ cat > ROOT/key
         arguments.starts_with("structured claude --run ") && !arguments.contains("--settings"),
         "{arguments}"
     );
+    click_selector("fold-question", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("answer-0-1").is_none());
+    assert!(cx.debug_bounds("submit-answer").is_none());
+    click_selector("fold-question", cx);
+    cx.refresh().expect("drawn");
     click_selector("answer-0-1", cx);
     cx.run_until_parked();
     cx.refresh().expect("drawn");

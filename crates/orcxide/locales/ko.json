@@ -6702,5 +6702,7 @@
   "Write access: {}": "쓰기 접근: {}",
   "Chat settings": "채팅 설정",
   "Text size: {} px": "글자 크기: {} px",
-  "Set by terminal interface.": "터미널 인터페이스에서 정합니다."
+  "Set by terminal interface.": "터미널 인터페이스에서 정합니다.",
+  "Expand": "펼치기",
+  "Collapse": "접기"
 }

@@ -6701,5 +6701,7 @@
   "Write access: {}": "書き込みアクセス: {}",
   "Chat settings": "チャットの設定",
   "Text size: {} px": "文字サイズ: {} px",
-  "Set by terminal interface.": "ターミナルの設定に従います。"
+  "Set by terminal interface.": "ターミナルの設定に従います。",
+  "Expand": "展開",
+  "Collapse": "折りたたむ"
 }
