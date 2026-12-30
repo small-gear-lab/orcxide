@@ -10,7 +10,9 @@ use std::io::{Read as _, Write};
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
-use orcxide_core::{Bot, Bots, Item, ItemChange, ItemQuestion, ItemReply, ItemStatus, Items};
+use orcxide_core::{
+    Bot, Bots, Item, ItemChange, ItemQuestion, ItemReply, ItemStatus, Items, link_pull,
+};
 use serde_json::json;
 
 use crate::automations::Store;
@@ -53,7 +55,7 @@ fn flags(here: &Path, words: &[&str]) -> Result<Vec<(String, String)>, String> {
     let mut found = Vec::new();
     while let Some(word) = words.next() {
         let name = word.strip_prefix("--").ok_or_else(usage)?;
-        if name == "multi" || name == "all" || name == "force" {
+        if name == "multi" || name == "all" || name == "force" || name == "here" {
             found.push((name.to_owned(), String::new()));
             continue;
         }
@@ -139,8 +141,15 @@ fn line(item: &Item) -> String {
     format!("#{}\t{}\t{}", item.number, item.status.name(), item.title)
 }
 
-/// One item with all that happened to it.
-fn shown(item: &Item) -> String {
+/// The number of the event `name`, as `show` prints it.
+fn event_number(name: &str) -> Result<usize, String> {
+    name.trim_start_matches('e')
+        .parse()
+        .map_err(|_| format!("{name:?} is not an event of an item"))
+}
+
+/// One item with what happened to it after its event `after`.
+fn shown(item: &Item, after: usize) -> String {
     let mut text = line(item);
     let parts = [
         ("Description", &item.description),
@@ -164,10 +173,10 @@ fn shown(item: &Item) -> String {
             options.join(" / ")
         );
     }
-    for event in &item.events {
+    for (at_event, event) in item.events.iter().enumerate().skip(after) {
         let who = if event.owner { "owner" } else { "bot" };
         let at = Timestamp::from_second(event.at).map_or_default(|at| at.to_string());
-        text = format!("{text}\n{at} {who}: {}", event.text);
+        text = format!("{text}\ne{} {at} {who}: {}", at_event + 1, event.text);
         for file in &event.files {
             text = format!("{text}\n  File: {}", file.display());
         }
@@ -185,6 +194,39 @@ fn json_of(item: &Item) -> serde_json::Value {
     value
 }
 
+/// How many items a page of `list` has, and at most.
+const PAGE: usize = 50;
+const PAGE_MOST: usize = 100;
+
+/// Where an item stands in the list, the last changed first.
+const fn place(item: &Item) -> (i64, u64) {
+    (item.updated, item.number)
+}
+
+/// Whether two links name the same thing: also a pull request by its URL and as `pr:owner/repo#n`.
+fn same_link(one: &str, other: &str) -> bool {
+    one == other || link_pull(one).is_some_and(|pull| link_pull(other) == Some(pull))
+}
+
+/// The items after the `cursor` of an earlier page, at most `limit`, and the cursor of the next page.
+fn page(
+    mut items: Vec<Item>,
+    cursor: Option<&str>,
+    limit: usize,
+) -> Result<(Vec<Item>, Option<String>), String> {
+    if let Some(cursor) = cursor {
+        let last = cursor
+            .split_once(':')
+            .and_then(|(updated, number)| Some((updated.parse().ok()?, number.parse().ok()?)));
+        let last: (i64, u64) = last.ok_or_else(|| format!("{cursor:?} is not a cursor"))?;
+        items.retain(|item| place(item) < last);
+    }
+    let more = items.len() > limit;
+    items.truncate(limit);
+    let next = items.last().filter(|_| more).map(place);
+    Ok((items, next.map(|(updated, n)| format!("{updated}:{n}"))))
+}
+
 fn list(
     bots: &Bots,
     caller: &Caller,
@@ -195,6 +237,7 @@ fn list(
     let mut bot = caller.bot.clone();
     let mut wanted = None;
     let mut all = false;
+    let (mut link, mut cursor, mut limit, mut of_chat) = (None, None, PAGE, false);
     for (name, value) in options {
         match name.as_str() {
             "bot" => bot = Some(bots.find(value).map_err(|error| error.to_string())?),
@@ -206,6 +249,15 @@ fn list(
                 wanted = Some(named);
             }
             "all" => all = true,
+            "here" => of_chat = true,
+            "link" => link = Some(value.as_str()),
+            "cursor" => cursor = Some(value.as_str()),
+            "limit" => {
+                let wanted = value.parse::<usize>().ok().filter(|n| *n > 0);
+                limit = wanted
+                    .ok_or("--limit takes a number above 0")?
+                    .min(PAGE_MOST);
+            }
             _ => return Err(usage()),
         }
     }
@@ -215,14 +267,22 @@ fn list(
             && wanted
                 .as_ref()
                 .map_or_else(|| all || item.status.open(), |w| w.contains(&item.status))
+            && link.is_none_or(|link| item.links.iter().any(|l| same_link(l, link)))
+            && (!of_chat || item.chat.is_some() && item.chat == caller.chat)
     });
+    let (items, next) = page(items, cursor, limit)?;
     let written = if as_json {
         let list: Vec<_> = items.iter().map(json_of).collect();
-        writeln!(out, "{}", json!(list))
+        let mut page = json!({ "items": list });
+        if let Some(next) = next {
+            page["nextCursor"] = json!(next);
+        }
+        writeln!(out, "{page}")
     } else {
-        items
+        let rows = items
             .iter()
-            .try_for_each(|item| writeln!(out, "{}", line(item)))
+            .try_for_each(|item| writeln!(out, "{}", line(item)));
+        rows.and_then(|()| next.map_or(Ok(()), |next| writeln!(out, "More: --cursor {next}")))
     };
     written.map_err(|error| error.to_string())
 }
@@ -239,15 +299,20 @@ pub(super) fn run(
     let at = Timestamp::now().as_second();
     match words {
         ["list", options @ ..] => list(bots, &caller, &flags(here, options)?, as_json, out),
-        ["show", id] => {
+        ["show", id, options @ ..] => {
             let id = number(id)?;
+            let after = match flags(here, options)?.as_slice() {
+                [] => 0,
+                [(name, event)] if name == "after" => event_number(event)?,
+                _ => return Err(usage()),
+            };
             let all = items.list().map_err(|error| error.to_string())?;
             let item = all.iter().find(|item| item.number == id);
             let item = item.ok_or_else(|| format!("there is no item {id}"))?;
             let written = if as_json {
                 writeln!(out, "{}", json_of(item))
             } else {
-                writeln!(out, "{}", shown(item))
+                writeln!(out, "{}", shown(item, after))
             };
             written.map_err(|error| error.to_string())
         }
@@ -484,6 +549,27 @@ mod tests {
             "#1\tdone\tShip\n"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_list_comes_in_pages_and_links_match_by_the_pull_request() {
+        let item = |number, updated| orcxide_core::Item {
+            number,
+            updated,
+            ..orcxide_core::Item::default()
+        };
+        let items = vec![item(3, 30), item(2, 20), item(1, 10)];
+        let (first, next) = super::page(items.clone(), None, 2).expect("page");
+        assert_eq!(first.iter().map(|i| i.number).collect::<Vec<_>>(), [3, 2]);
+        let (rest, none) = super::page(items.clone(), next.as_deref(), 2).expect("page");
+        assert_eq!(rest.iter().map(|i| i.number).collect::<Vec<_>>(), [1]);
+        assert_eq!(none, None);
+        assert!(super::page(items, Some("x"), 2).is_err());
+        assert!(super::same_link(
+            "https://github.com/o/r/pull/4",
+            "pr:o/r#4"
+        ));
+        assert!(!super::same_link("pr:o/r#4", "pr:o/r#5"));
     }
 
     #[test]

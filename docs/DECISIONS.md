@@ -5750,3 +5750,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 
 - **It is a notification**, "{bot} asked you", under the bot's "Needs permission" switch. A click opens the item; it is
   closed once the item waits no longer. What was already asked when the window opened is not told again.
+
+## Pages and filters of `bot item` (ported from Orca)
+
+- **`list` takes `--here`, `--link`, `--limit` (50, at most 100) and `--cursor`; `show` numbers the events and takes
+  `--after`.** With `--json`, `list` prints `{"items": [...], "nextCursor": ...}` as Orca's does. An event is numbered
+  within its item, not across all items.
+- **Not built:** `--for` and `--chat`, which make or move an item in another chat or for another bot by way of a request.
