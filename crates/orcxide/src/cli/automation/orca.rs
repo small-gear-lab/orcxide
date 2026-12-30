@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use super::{
     Automation, Context, Ended, Outcome, Run, Store, add_for_bot, edit, saved_card, store, watch_pr,
 };
+use crate::automations::waiting;
 use crate::automations::{Cause, ResultsTo, RunsIn, Schedule};
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed, worktree_path};
 use crate::github::Trigger;
@@ -1050,7 +1051,22 @@ fn runs(store: &Store, call: &Call) -> Result<Reply, Failure> {
     let page = if paged { limit.unwrap_or(100) } else { total };
     let shown: Vec<_> = all.into_iter().skip(skip).take(page).collect();
     let next = (paged && skip + shown.len() < total).then(|| (skip + shown.len()).to_string());
-    let records: Vec<Value> = shown.iter().map(|(n, r)| run_record(n, r)).collect();
+    let now = std::time::SystemTime::now();
+    let records: Vec<Value> = shown
+        .iter()
+        .map(|(name, run)| {
+            let mut record = run_record(name, run);
+            if let Some(waiting) = waiting::of(run, now) {
+                record["waiting"] = json!({
+                    "on": waiting.name(),
+                    "since": waiting.since * 1000,
+                    "what": waiting.what,
+                    "detail": waiting.detail(),
+                });
+            }
+            record
+        })
+        .collect();
     let mut text = records
         .iter()
         .map(|r| {
@@ -1064,6 +1080,9 @@ fn runs(store: &Store, call: &Call) -> Result<Reply, Failure> {
                 field("scheduledFor"),
                 field("title")
             );
+            if let Some(detail) = r["waiting"]["detail"].as_str() {
+                let _ = write!(said, "\n{}, {detail}", field("status"));
+            }
             if let Some(error) = r["error"].as_str() {
                 let _ = write!(said, "\nerror: {error}");
             }

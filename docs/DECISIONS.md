@@ -6078,3 +6078,7 @@ Beside the check-back on a wait of three days:
 ## Workers go on after a restart (ported from Orca)
 
 When a restart of the machine or of the daemon takes a terminal and its agent goes on in its conversation in a new one, the Dispatch of a worker follows it there (told apart by the file it reported in), and so does the run of its coordinator. For two minutes after the daemon started, a worker of the daemon before is not reported lost, so that the window has time to bring it back. An agent that is not resumed is reported as before. Not ported: offering the resume of a worker to a person, and typing Orca's continue prompt beside the one orcxide gives an interrupted turn.
+
+## What a run of an automation waits on (ported from Orca)
+
+An open run that stands at a permission prompt or a question, or whose agent has said nothing for ten minutes, says so in `automations runs`, and for an automation of a bot the Home Chat is told once for each wait. Differences: Orca also tells the chat that started a run by hand, which orcxide does not record, and it mails the notice; orcxide types it into the Home Chat as it does results. Work in the background of an agent is not seen, so a long silent tool counts as quiet.

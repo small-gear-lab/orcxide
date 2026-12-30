@@ -7,10 +7,15 @@
 
 //! Telling the owner that a run of a bot could not finish, and that a webhook of one needs a look.
 
+use std::fs;
+use std::path::Path;
+use std::time::SystemTime;
+
 use gpui_kit::{Context, Window};
+use orcxide_core::{ChatResults, HomeChat};
 
 use super::Workbench;
-use crate::automations::{CallState, Ended, HOURLY, Outcome, Run, Store};
+use crate::automations::{CallState, Ended, HOURLY, Outcome, Run, Store, waiting};
 use crate::i18n::trf;
 
 /// How many refused calls of this many seconds make a burst. Orca counts them in its cloud, which does not say when.
@@ -78,6 +83,34 @@ fn news_of(store: &Store, name: &str, runs: &[Run], now: i64) -> Vec<News> {
     news
 }
 
+/// Leave for the Home Chat of the bot at `home` what the runs of its automation `name` wait on, each wait once. A run that is the
+/// Home Chat itself tells itself nothing.
+fn owe_waiting(home: &Path, name: &str, runs: &[Run], now: SystemTime) -> std::io::Result<()> {
+    let Some(chat) = HomeChat::read(home) else {
+        return Ok(());
+    };
+    for run in runs {
+        let Some(waiting) = waiting::of(run, now) else {
+            continue;
+        };
+        let Some(file) = run.status_file.as_deref() else {
+            continue;
+        };
+        if chat.tab.as_deref() == Some(file) {
+            continue;
+        }
+        let told = file.with_extension("told-owner");
+        let key = format!("{} {}", waiting.name(), waiting.since);
+        if fs::read_to_string(&told).is_ok_and(|said| said == key) {
+            continue;
+        }
+        let words = waiting::notice(name, &run.id, &waiting, now);
+        ChatResults::new(home).owe(&format!("waiting:{}", run.id), &words)?;
+        fs::write(told, key)?;
+    }
+    Ok(())
+}
+
 impl Workbench {
     /// Tell what is new of the runs and webhooks of the bots. What is there when they are first read is not told.
     pub(super) fn follow_run_notices(&mut self, window: &Window, cx: &Context<Self>) {
@@ -88,6 +121,21 @@ impl Workbench {
             return;
         };
         let now = jiff::Timestamp::now().as_second();
+        // What a second window reads is told by the first.
+        if !self.is_secondary() {
+            for bot in &self.bots.list {
+                let automations = all.iter().filter(|a| a.directory == bot.home);
+                for automation in automations {
+                    let runs = history.runs.get(&automation.name);
+                    let runs = runs.map_or(&[][..], Vec::as_slice);
+                    if let Err(error) =
+                        owe_waiting(&bot.home, &automation.name, runs, SystemTime::now())
+                    {
+                        eprintln!("orcxide: {}: {error}", bot.home.display());
+                    }
+                }
+            }
+        }
         let mut found = Vec::new();
         for bot in &self.bots.list {
             for automation in all.iter().filter(|a| a.directory == bot.home) {
@@ -122,6 +170,8 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    use orcxide_core::{ChatResults, HomeChat};
+
     use gpui_kit::TestAppContext;
 
     use crate::automations::{CallState, Cause, Ended, Outcome, Run};
@@ -207,5 +257,27 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_wait_of_a_run_is_left_for_the_home_chat_once() {
+        let dir = std::env::temp_dir().join(format!("orcxide-owe-wait-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let file = dir.join("status");
+        std::fs::write(&file, "waiting\n").expect("status");
+        let mut run = Run::new(1, Outcome::Started(1), Cause::Manual);
+        run.status_file = Some(file);
+        let now = std::time::SystemTime::now();
+        let kept = ChatResults::new(&dir);
+        // Without a Home Chat there is no one to tell.
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        assert_eq!(kept.owed(), []);
+        HomeChat::default().write(&dir).expect("home");
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        assert_eq!(kept.owed().len(), 1);
+        kept.take(&format!("waiting:{}", run.id)).expect("taken");
+        super::owe_waiting(&dir, "n", std::slice::from_ref(&run), now).expect("owe");
+        assert_eq!(kept.owed(), []);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

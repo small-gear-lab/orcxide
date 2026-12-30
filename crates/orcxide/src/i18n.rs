@@ -439,7 +439,9 @@ mod tests {
         // The commands of `acp/specs.rs` are typed as they are.
         // What "Copy prompt" puts on the clipboard is for an agent, in Orca's English.
         // The notes on items are told to an agent.
-        const ELSEWHERE: [&str; 17] = [
+        // What a run waits on is printed by the command and typed to the Home Chat, in Orca's English.
+        const ELSEWHERE: [&str; 18] = [
+            "waiting.rs",
             "bot_item_notes.rs",
             "ticket_text.rs",
             "specs.rs",
