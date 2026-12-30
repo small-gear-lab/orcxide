@@ -6809,5 +6809,6 @@
   "Bot · {}": "Bot · {}",
   "Same as {}": "与 {} 相同",
   "This chat's agent": "此聊天的智能体",
-  "A channel": "频道"
+  "A channel": "频道",
+  "Match in session metadata": "会话元数据中有匹配项"
 }

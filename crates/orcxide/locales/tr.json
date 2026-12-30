@@ -6836,5 +6836,6 @@
   "Bot · {}": "Bot · {}",
   "Same as {}": "{} ile aynı",
   "This chat's agent": "Bu sohbetin ajanı",
-  "A channel": "Bir kanal"
+  "A channel": "Bir kanal",
+  "Match in session metadata": "Oturum meta verisinde eşleşme"
 }

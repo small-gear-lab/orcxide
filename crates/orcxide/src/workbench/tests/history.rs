@@ -43,7 +43,7 @@ fn the_filter_finds_words_past_what_the_list_keeps(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let found = cx.read_entity(&view, |this, _| {
         let past = this.past.as_ref().expect("panel");
-        past.full.1.contains("long")
+        past.full.1.contains_key("long")
     });
     assert!(found);
     let _ = fs::remove_dir_all(&root);

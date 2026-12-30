@@ -6086,3 +6086,7 @@ An open run that stands at a permission prompt or a question, or whose agent has
 ## The editor of Automations can aim at a bot (ported from Orca)
 
 The project list of the editor offers the bots too. For a bot, the workspace and session choices give way to "Runs in" and "Send results to", and the agent is the bot's. A channel or a Linear issue is still named on the bot's page; the editor keeps one that was named.
+
+## The line that says why a past session was found (ported from Orca)
+
+Under a session that a search found, what was said around the first word is shown as it was written, with the words marked and "You: " before what the user said; else that the match is in the session's metadata. orcxide keeps no index, so the text comes from reading the history at each search, as before. Not ported: the note that a transcript is gone, which cannot happen here.

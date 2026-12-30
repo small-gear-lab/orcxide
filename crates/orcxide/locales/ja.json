@@ -6808,5 +6808,6 @@
   "Bot · {}": "ボット · {}",
   "Same as {}": "{} と同じ",
   "This chat's agent": "このチャットの Agent",
-  "A channel": "チャンネル"
+  "A channel": "チャンネル",
+  "Match in session metadata": "セッションメタデータ内の一致"
 }

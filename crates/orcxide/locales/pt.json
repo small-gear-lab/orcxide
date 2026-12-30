@@ -6915,5 +6915,6 @@
   "Bot · {}": "Bot · {}",
   "Same as {}": "Igual a {}",
   "This chat's agent": "Agente deste chat",
-  "A channel": "Um canal"
+  "A channel": "Um canal",
+  "Match in session metadata": "Correspondência nos metadados da sessão"
 }

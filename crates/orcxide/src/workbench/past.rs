@@ -26,7 +26,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -200,13 +201,108 @@ pub(super) struct Past {
     scope: Scope,
     view: Shaped,
     /// What the filter was last searched for in the whole of the conversations, and which of them say it.
-    pub(super) full: (String, HashSet<String>),
+    pub(super) full: (String, HashMap<String, Evidence>),
     order: Order,
     /// The one whose details are shown, and these once they are read.
     opened: Option<(PathBuf, Option<Details>)>,
     /// What became of the last deletion.
     said: Option<&'static str>,
     _events: Subscription,
+}
+
+/// What was said in a conversation that the search found.
+#[derive(Debug, Clone)]
+pub(super) struct Evidence {
+    from_user: bool,
+    snippet: String,
+}
+
+/// How many characters stand before the first word that was found, as in Orca.
+const LEAD: usize = 12;
+
+/// Where the words are in `text`, whatever their case, in order and without overlap.
+fn marks(text: &str, words: &[String]) -> Vec<Range<usize>> {
+    let mut found: Vec<Range<usize>> = Vec::new();
+    for (start, _) in text.char_indices() {
+        if found.last().is_some_and(|last| start < last.end) {
+            continue;
+        }
+        let end = words.iter().filter_map(|word| {
+            let mut wanted = word.chars().peekable();
+            for (at, c) in text[start..].char_indices() {
+                for low in c.to_lowercase() {
+                    if wanted.next() != Some(low) {
+                        return None;
+                    }
+                }
+                if wanted.peek().is_none() {
+                    return Some(start + at + c.len_utf8());
+                }
+            }
+            None
+        });
+        if let Some(end) = end.max() {
+            found.push(start..end);
+        }
+    }
+    found
+}
+
+/// The snippet with little before its first word, which is so on the line that is shown; a word is not cut.
+fn trimmed(snippet: &str, words: &[String]) -> String {
+    let Some(first) = marks(snippet, words).first().map(|mark| mark.start) else {
+        return snippet.to_owned();
+    };
+    let before: Vec<(usize, char)> = snippet[..first].char_indices().collect();
+    if before.len() <= LEAD {
+        return snippet.to_owned();
+    }
+    let from = before[before.len() - LEAD - 1].0;
+    let after_space = snippet[from..first]
+        .find(char::is_whitespace)
+        .map_or(from, |space| from + space);
+    format!("\u{2026}{}", snippet[after_space..].trim_start())
+}
+
+/// The line under a session that says why the search found it.
+fn evidence(said: Option<&Evidence>, words: &[String], cx: &App) -> Div {
+    let line = div()
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .line_clamp(2);
+    let Some(said) = said else {
+        return line.child(tr("Match in session metadata"));
+    };
+    let who = if said.from_user {
+        format!("{}: ", tr("You"))
+    } else {
+        String::new()
+    };
+    let text = who.clone() + &trimmed(&said.snippet, words);
+    let mark = HighlightStyle {
+        background_color: Some(cx.theme().accent),
+        font_weight: Some(FontWeight::MEDIUM),
+        ..HighlightStyle::default()
+    };
+    let highlights: Vec<_> = marks(&text[who.len()..], words)
+        .into_iter()
+        .map(|found| (found.start + who.len()..found.end + who.len(), mark))
+        .collect();
+    line.child(StyledText::new(text).with_highlights(highlights))
+}
+
+/// Why the search of `past` found `session`; nothing when no word is searched.
+fn why_found(session: &Session, past: &Past, cx: &App) -> Option<Div> {
+    let query = past.filter.read(cx).value();
+    let wanted: Vec<String> = words(&query)
+        .into_iter()
+        .filter(|(operator, _)| operator.is_none())
+        .map(|(_, word)| word)
+        .collect();
+    (!wanted.is_empty()).then(|| {
+        let found = (past.full.0 == *query).then(|| past.full.1.get(&session.id));
+        evidence(found.flatten(), &wanted, cx)
+    })
 }
 
 /// How long ago `then` was, as Orca says it. Both are seconds since 1970.
@@ -565,7 +661,7 @@ impl Workbench {
                 filter,
                 scope: Scope::default(),
                 view: Shaped::default(),
-                full: <(String, HashSet<String>)>::default(),
+                full: <(String, HashMap<String, Evidence>)>::default(),
                 order: Order::default(),
                 opened: None,
                 said: None,
@@ -616,7 +712,14 @@ impl Workbench {
                 if same(this, cx)
                     && let Some(past) = &mut this.past
                 {
-                    past.full = (query.clone(), found.into_iter().map(|hit| hit.id).collect());
+                    let found = found.into_iter().map(|hit| {
+                        let said = Evidence {
+                            from_user: hit.from_user,
+                            snippet: hit.snippet,
+                        };
+                        (hit.id, said)
+                    });
+                    past.full = (query.clone(), found.collect());
                     cx.notify();
                 }
             });
@@ -782,7 +885,7 @@ impl Workbench {
             .filter(|(project, (_, session))| {
                 fits(session, *project, query)
                     || (past.full.0 == query
-                        && past.full.1.contains(&session.id)
+                        && past.full.1.contains_key(&session.id)
                         && within(session, *project, query))
             })
             .collect()
@@ -1229,6 +1332,7 @@ impl Workbench {
             command,
             refused,
         };
+        let why = why_found(session, past, cx);
         let shown = session.clone();
         let more = div()
             .id(("turns", at))
@@ -1286,6 +1390,7 @@ impl Workbench {
                     .text_color(muted)
                     .child(session.preview.clone()),
             )
+            .children(why)
             .child(more)
             .children(details)
             .on_click(cx.listener(move |this, _, window, cx| {
@@ -1500,5 +1605,21 @@ mod tests {
         assert_eq!(prompt(false).as_deref(), Some("one"));
         assert_eq!(prompt(true).as_deref(), Some("two"));
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn a_snippet_marks_the_words_as_they_were_written() {
+        let words = ["cookie".to_owned(), "é".to_owned()];
+        let text = "Baked a COOKIE, then É and a cookie";
+        let found: Vec<&str> = super::marks(text, &words)
+            .into_iter()
+            .map(|mark| &text[mark])
+            .collect();
+        assert_eq!(found, ["COOKIE", "É", "cookie"]);
+        assert_eq!(
+            super::trimmed("We talked at length about the Cookie", &words),
+            "\u{2026}about the Cookie"
+        );
+        assert_eq!(super::trimmed("A Cookie", &words), "A Cookie");
     }
 }

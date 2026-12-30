@@ -7099,5 +7099,6 @@
   "Bot · {}": "Бот · {}",
   "Same as {}": "Как у {}",
   "This chat's agent": "Агент этого чата",
-  "A channel": "Канал"
+  "A channel": "Канал",
+  "Match in session metadata": "Совпадение в метаданных сессии"
 }
