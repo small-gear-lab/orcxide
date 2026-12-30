@@ -6693,5 +6693,9 @@
   "retrying in {}": "{} 後重試",
   "retrying": "重試中",
   "Signed in. Send again.": "已登入。請重新傳送。",
-  "{} isn't signed in.": "{} 尚未登入。"
+  "{} isn't signed in.": "{} 尚未登入。",
+  "Or tell {} what to change…": "或告訴 {} 要修改什麼…",
+  "Or tell {} what to do instead…": "或告訴 {} 改做什麼…",
+  "Send and keep planning": "傳送並繼續規劃",
+  "Deny and send": "拒絕並傳送"
 }

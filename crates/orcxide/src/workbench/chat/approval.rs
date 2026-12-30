@@ -8,11 +8,13 @@
 
 //! The permission request of the agent of a chat: what it wants to run or change, and the choices of its prompt.
 
-use crate::workbench::agent_input::ANSWER_NOT_SENT;
+use crate::workbench::agent_input::{ANSWER_NOT_SENT, Kept};
 use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::ToolCall;
@@ -23,6 +25,7 @@ use super::tools::change_card;
 use crate::i18n::{tr, trf};
 use crate::status::{Status, permission_file};
 use crate::workbench::Workbench;
+use crate::workbench::composer::Written;
 use crate::workbench::dialog::button;
 
 /// The most of an input that is shown, in characters.
@@ -114,6 +117,12 @@ pub(in crate::workbench) fn waiting(status_file: &Path) -> Option<String> {
         .flatten()
 }
 
+/// The field of a card in which what to do instead is typed, and the watch on it.
+pub(super) struct Instead {
+    field: Entity<InputState>,
+    _watch: Subscription,
+}
+
 /// What answers the card of a request.
 pub(in crate::workbench) type Answer =
     std::rc::Rc<dyn Fn(&mut Workbench, Option<Choice>, &mut Window, &mut Context<Workbench>)>;
@@ -129,6 +138,94 @@ impl Workbench {
             chat.approval = told.and_then(read);
             cx.notify();
         }
+    }
+
+    /// Give the card of a structured chat its field, while the request takes words.
+    pub(in crate::workbench) fn follow_instead(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(chat) = &self.chat else {
+            return;
+        };
+        let takes = chat.approval.as_ref().filter(|approval| {
+            approval.direct
+                && approval.page.is_none()
+                && !approval.answered
+                && crate::structured::marker(&chat.status_file).exists()
+        });
+        let Some(approval) = takes else {
+            if let Some(chat) = &mut self.chat {
+                chat.instead = None;
+            }
+            return;
+        };
+        if chat.instead.is_some() {
+            return;
+        }
+        let agent = if chat.kind() == "codex" {
+            "Codex"
+        } else {
+            "Claude"
+        };
+        let placeholder = if approval.plan.is_some() {
+            trf("Or tell {} what to change…", &[agent])
+        } else {
+            trf("Or tell {} what to do instead…", &[agent])
+        };
+        let pane = chat.pane;
+        let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+        let watch = cx.subscribe_in(&field, window, move |this, _, event, window, cx| {
+            match event {
+                InputEvent::PressEnter { .. } => {
+                    this.with_chat(pane, |this| this.decline_with_words(window, cx));
+                }
+                // The buttons follow what is typed.
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            }
+        });
+        if let Some(chat) = &mut self.chat {
+            chat.instead = Some(Instead {
+                field,
+                _watch: watch,
+            });
+        }
+        cx.notify();
+    }
+
+    /// Refuse the request with what was typed on its card, unless it asks for something else by now.
+    fn decline_with_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = self.chat.as_ref().filter(|c| Self::asks_permission(c)) else {
+            return;
+        };
+        let words = chat.instead.as_ref().map(|i| i.field.read(cx).value());
+        let words = words.unwrap_or_default().trim().to_owned();
+        if words.is_empty() {
+            return;
+        }
+        if waiting(&chat.status_file) != chat.approval.as_ref().map(|a| a.told.clone()) {
+            self.read_approval(cx);
+            return;
+        }
+        let (pane, kind) = (chat.pane, chat.kind().to_owned());
+        if !self.agent_reads(pane, Some(&kind), cx) {
+            self.say_not_sent(pane, ANSWER_NOT_SENT, cx);
+            return;
+        }
+        let order = crate::structured::Order::Decline(words);
+        let order = serde_json::to_string(&order).unwrap_or_default();
+        let keys = Written::Keys(crate::acp::input::told(&order));
+        self.write_to(pane, &kind, vec![(Duration::ZERO, keys)], Kept::Answer, cx);
+        if let Some(chat) = &mut self.chat {
+            chat.instead = None;
+            if let Some(approval) = &mut chat.approval {
+                approval.answered = true;
+            }
+        }
+        self.focus_active(window, cx);
+        cx.notify();
     }
 
     /// Whether the agent of the chat shows its permission prompt. Of Codex, only what its hook told is known.
@@ -187,7 +284,11 @@ impl Workbench {
             Some(choice) => this.answer_permission(choice, cx),
             None => this.leave_chat(window, cx),
         });
-        Some(Self::approval_card(approval, "", &answer, cx))
+        let typed = chat.instead.as_ref().map(|instead| {
+            let words = !instead.field.read(cx).value().trim().is_empty();
+            (instead.field.clone(), words)
+        });
+        Some(Self::approval_card(approval, "", typed, &answer, cx))
     }
 
     /// The card of a request. `answer` is given what is chosen, or nothing for "Answer in terminal". `of` tells the
@@ -195,6 +296,7 @@ impl Workbench {
     pub(in crate::workbench) fn approval_card(
         approval: Option<&Approval>,
         of: &str,
+        instead: Option<(Entity<InputState>, bool)>,
         answer: &Answer,
         cx: &Context<Self>,
     ) -> Div {
@@ -220,42 +322,47 @@ impl Workbench {
         let plan = approval.is_some_and(|a| a.plan.is_some());
         // The digits of the terminal's own prompt for a plan do more than allow it.
         let in_terminal = plan && !approval.is_some_and(|a| a.direct);
-        let buttons = div()
-            .flex()
-            .flex_wrap()
-            .gap_2()
-            .when(!in_terminal, |row| {
-                let label = if page {
-                    tr("Open sign-in page")
-                } else {
-                    tr("Allow")
-                };
-                row.child(choose("allow", label, true, Some(Choice::Allow)))
-            })
-            .when(approval.is_some_and(|a| a.always), |row| {
-                let choice = Some(Choice::Always);
-                row.child(choose("allow-always", tr("Always allow"), false, choice))
-            })
-            .when(in_terminal, |row| {
-                row.child(choose(
-                    "answer-in-terminal",
-                    tr("Answer in terminal"),
-                    true,
-                    None,
+        let typed = instead.as_ref().is_some_and(|(_, words)| *words);
+        let buttons = if typed {
+            Self::instead_buttons(plan, cx)
+        } else {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .when(!in_terminal, |row| {
+                    let label = if page {
+                        tr("Open sign-in page")
+                    } else {
+                        tr("Allow")
+                    };
+                    row.child(choose("allow", label, true, Some(Choice::Allow)))
+                })
+                .when(approval.is_some_and(|a| a.always), |row| {
+                    let choice = Some(Choice::Always);
+                    row.child(choose("allow-always", tr("Always allow"), false, choice))
+                })
+                .when(in_terminal, |row| {
+                    row.child(choose(
+                        "answer-in-terminal",
+                        tr("Answer in terminal"),
+                        true,
+                        None,
+                    ))
+                })
+                .child(choose(
+                    "deny",
+                    if plan {
+                        tr("Keep planning")
+                    } else if page {
+                        tr("Decline")
+                    } else {
+                        tr("Deny")
+                    },
+                    false,
+                    Some(Choice::Deny),
                 ))
-            })
-            .child(choose(
-                "deny",
-                if plan {
-                    tr("Keep planning")
-                } else if page {
-                    tr("Decline")
-                } else {
-                    tr("Deny")
-                },
-                false,
-                Some(Choice::Deny),
-            ));
+        };
         div()
             .debug_selector(|| "permission".to_owned())
             .flex()
@@ -267,7 +374,30 @@ impl Workbench {
             .border_color(cx.theme().border)
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .children(approval.map(|approval| Self::asked_for(approval, cx)))
+            .children(instead.map(|(field, _)| Input::new(&field).small()))
             .child(buttons)
+    }
+
+    /// With words typed, the card only sends them or takes them back.
+    fn instead_buttons(plan: bool, cx: &Context<Self>) -> Div {
+        let label = if plan {
+            tr("Send and keep planning")
+        } else {
+            tr("Deny and send")
+        };
+        let send = button("deny-and-send", label.to_owned(), true, cx)
+            .debug_selector(|| "deny-and-send".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.decline_with_words(window, cx)));
+        let cancel = button("cancel-words", tr("Cancel").to_owned(), false, cx).on_click(
+            cx.listener(|this, _, window, cx| {
+                let field = this.chat.as_ref().and_then(|c| c.instead.as_ref());
+                if let Some(field) = field.map(|instead| instead.field.clone()) {
+                    field.update(cx, |field, cx| field.set_value("", window, cx));
+                }
+                cx.notify();
+            }),
+        );
+        div().flex().flex_wrap().gap_2().child(send).child(cancel)
     }
 
     /// The change, the plan or the command.

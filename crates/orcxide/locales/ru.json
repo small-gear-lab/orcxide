@@ -6983,5 +6983,9 @@
   "retrying in {}": "повтор через {}",
   "retrying": "повтор",
   "Signed in. Send again.": "Вход выполнен. Отправьте снова.",
-  "{} isn't signed in.": "Вход в {} не выполнен."
+  "{} isn't signed in.": "Вход в {} не выполнен.",
+  "Or tell {} what to change…": "Или напишите {}, что изменить…",
+  "Or tell {} what to do instead…": "Или напишите {}, что сделать вместо этого…",
+  "Send and keep planning": "Отправить и продолжить планирование",
+  "Deny and send": "Отклонить и отправить"
 }

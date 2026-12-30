@@ -6693,5 +6693,9 @@
   "retrying in {}": "{} 후 다시 시도",
   "retrying": "다시 시도 중",
   "Signed in. Send again.": "로그인했습니다. 다시 보내세요.",
-  "{} isn't signed in.": "{}에 로그인되어 있지 않습니다."
+  "{} isn't signed in.": "{}에 로그인되어 있지 않습니다.",
+  "Or tell {} what to change…": "또는 {}에게 무엇을 바꿀지 알려 주세요…",
+  "Or tell {} what to do instead…": "또는 {}에게 대신 할 일을 알려 주세요…",
+  "Send and keep planning": "보내고 계획 계속",
+  "Deny and send": "거부하고 보내기"
 }

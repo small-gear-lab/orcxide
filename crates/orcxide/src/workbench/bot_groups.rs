@@ -1171,7 +1171,8 @@ impl Workbench {
                         Some(choice) => this.answer_member(id, &chat, &told, choice, cx),
                         None => this.open_member_chat(id, &folder, Some(&chat), window, cx),
                     });
-                let card = Self::approval_card(Some(&request), &format!("-{index}"), &answer, cx);
+                let card =
+                    Self::approval_card(Some(&request), &format!("-{index}"), None, &answer, cx);
                 Some(
                     div()
                         .flex()

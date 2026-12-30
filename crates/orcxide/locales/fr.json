@@ -6796,5 +6796,9 @@
   "retrying in {}": "nouvelle tentative dans {}",
   "retrying": "nouvelle tentative",
   "Signed in. Send again.": "Connecté. Envoyez à nouveau.",
-  "{} isn't signed in.": "{} n’est pas connecté."
+  "{} isn't signed in.": "{} n’est pas connecté.",
+  "Or tell {} what to change…": "Ou dites à {} ce qu’il faut changer…",
+  "Or tell {} what to do instead…": "Ou dites à {} quoi faire à la place…",
+  "Send and keep planning": "Envoyer et continuer à planifier",
+  "Deny and send": "Refuser et envoyer"
 }

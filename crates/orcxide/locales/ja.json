@@ -6692,5 +6692,9 @@
   "retrying in {}": "{}後に再試行",
   "retrying": "再試行中",
   "Signed in. Send again.": "サインインしました。もう一度送信してください。",
-  "{} isn't signed in.": "{}はサインインしていません。"
+  "{} isn't signed in.": "{}はサインインしていません。",
+  "Or tell {} what to change…": "または、{}に変更点を伝える…",
+  "Or tell {} what to do instead…": "または、代わりにすることを{}に伝える…",
+  "Send and keep planning": "送信して計画を続ける",
+  "Deny and send": "拒否して送信"
 }

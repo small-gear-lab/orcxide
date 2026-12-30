@@ -976,7 +976,7 @@ impl Protocol for Codex {
         match order {
             Order::Mcp(order) => self.order_server(core, order),
             // Its app server has nothing that stops one of them; the others are taken before.
-            Order::StopTask(_) | Order::Turn(_) | Order::Dismiss => Ok(()),
+            Order::StopTask(_) | Order::Turn(_) | Order::Dismiss | Order::Decline(_) => Ok(()),
         }
     }
 
@@ -989,6 +989,11 @@ impl Protocol for Codex {
 
     fn answer(&mut self, core: &mut Core, asked: Asked, reply: Reply) -> io::Result<()> {
         let id = &asked.id["id"];
+        // Codex takes no words with a refusal: they are its next message.
+        let instead = match &reply {
+            Reply::DenyWith(words) => Some(words.clone()),
+            _ => None,
+        };
         if asked.id["kind"] == "form" {
             return match form::answer(&asked.ask, &reply) {
                 Ok((action, content)) => {
@@ -1018,7 +1023,11 @@ impl Protocol for Codex {
                 _ => "decline",
             }}),
         };
-        Self::respond(core, id, &result)
+        Self::respond(core, id, &result)?;
+        if let Some(words) = instead {
+            self.send(core, words, Vec::new())?;
+        }
+        Ok(())
     }
 
     fn heard(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {

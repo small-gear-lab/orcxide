@@ -558,6 +558,30 @@ fn a_turn_without_a_sign_in_offers_one_and_the_next_starts_the_agent_again() {
 }
 
 #[test]
+fn a_request_is_refused_with_what_to_do_instead() {
+    let place = Place::new("structured-instead");
+    let status = place.status();
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("start", || place.read("told").contains("initialize"));
+    types
+        .write_all(b"\x1b[200~rm it\x1b[201~\r")
+        .expect("typed");
+    until("asked", || {
+        permission_file(&status).exists() && says(&status, "waiting")
+    });
+    let order = serde_json::to_string(&Order::Decline("keep it".to_owned())).expect("order");
+    types.write_all(&told(&order)).expect("typed");
+    until("answered", || {
+        place.read("told").contains(r#""message":"keep it""#)
+    });
+    assert!(place.read("told").contains(r#""behavior":"deny""#));
+    std::fs::write(place.0.join("go"), "go\n").expect("go");
+    until("end of the turn", || says(&status, "done"));
+    drop(types);
+    talk.join().expect("joined").expect("ended");
+}
+
+#[test]
 fn a_form_of_a_server_is_asked_until_it_is_filled_in() {
     let place = Place::new("structured-form");
     let status = place.status();

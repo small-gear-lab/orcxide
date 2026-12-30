@@ -712,7 +712,7 @@ impl Protocol for Claude {
                 self.control(core, Sent::StopTask, &request)
             }
             // These are taken before.
-            Order::Turn(_) | Order::Dismiss => Ok(()),
+            Order::Turn(_) | Order::Dismiss | Order::Decline(_) => Ok(()),
         }
     }
 
@@ -769,6 +769,9 @@ impl Protocol for Claude {
                 "updatedInput": answers_of(input, &answers),
                 "toolUseID": tool_use,
             }),
+            Reply::DenyWith(words) => {
+                json!({"behavior": "deny", "message": words, "toolUseID": tool_use})
+            }
             Reply::Deny => {
                 let message = if tool == "ExitPlanMode" {
                     "The user asked you to keep planning. Revise the plan and call ExitPlanMode again."

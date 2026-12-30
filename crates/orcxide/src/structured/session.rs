@@ -116,6 +116,8 @@ pub enum Reply {
     Allow,
     Always,
     Deny,
+    /// Refused, with what the agent is to do instead.
+    DenyWith(String),
     Answers(Vec<Answered>),
 }
 
@@ -130,6 +132,8 @@ pub enum Order {
     Turn(Turn),
     /// Turn down the question or the form that stands first.
     Dismiss,
+    /// Turn down the request that stands first, saying what is to be done instead.
+    Decline(String),
 }
 
 /// What was given to a chat whose agent had ended, which starts it again.
@@ -806,6 +810,7 @@ impl Core {
                 _ if self.ended => Ok(()),
                 Order::Turn(turn) => self.take_turn(&turn, protocol),
                 Order::Dismiss => self.dismiss(protocol),
+                Order::Decline(words) => self.decline(words, protocol),
                 order => protocol.order(self, order),
             };
         }
@@ -823,6 +828,18 @@ impl Core {
         }
         if let Some(asked) = self.take_asked()? {
             protocol.answer(self, asked, Reply::Answers(answers))?;
+        }
+        Ok(())
+    }
+
+    fn decline(&mut self, words: String, protocol: &mut dyn Protocol) -> io::Result<()> {
+        let approval = self.asked.front();
+        if !approval.is_some_and(|asked| matches!(asked.ask, Ask::Approval { .. })) {
+            return Ok(());
+        }
+        if let Some(asked) = self.take_asked()? {
+            self.show(&format!("\n> {words}\n"))?;
+            protocol.answer(self, asked, Reply::DenyWith(words))?;
         }
         Ok(())
     }

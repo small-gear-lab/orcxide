@@ -106,6 +106,8 @@ pub(super) struct Chat {
     pub(super) asked: Option<Asked>,
     /// What the agent asks permission for, as its hook told it.
     approval: Option<approval::Approval>,
+    /// The field in which what to do instead is typed on the card of a request.
+    instead: Option<approval::Instead>,
     scroll: ScrollHandle,
     /// Whether the end is kept in sight; a reader who goes up keeps their place.
     following: bool,
@@ -272,6 +274,7 @@ impl Workbench {
             codex_asks: Vec::new(),
             asked: None,
             approval: None,
+            instead: None,
             scroll: ScrollHandle::new(),
             following: true,
             rail: rail::Rail::default(),
