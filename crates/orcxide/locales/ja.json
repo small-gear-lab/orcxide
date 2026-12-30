@@ -6721,5 +6721,8 @@
   "Couldn’t turn on live status for {}": "{} のライブステータスをオンにできませんでした",
   "Couldn’t remove CLI hooks for {}": "{} の CLI フックを削除できませんでした",
   "Context cleared": "コンテキストをクリアしました",
-  "Preview is available when this code block finishes.": "このコードブロックが完了するとプレビューを利用できます。"
+  "Preview is available when this code block finishes.": "このコードブロックが完了するとプレビューを利用できます。",
+  "{} has several pages, so it attached as a file instead of one JPEG.": "{} は複数ページあるため、1 枚の JPEG ではなくファイルとして添付しました。",
+  "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "{} を JPEG に変換できなかったため、ファイルとして添付しました。画像が破損している可能性があります。",
+  "Converting to JPEG…": "JPEG に変換中…"
 }

@@ -10,6 +10,8 @@
 //! The files that pasted pictures are saved in. None of them is removed here: a message that was sent, a document or
 //! a program may still name one.
 
+pub mod convert;
+
 use std::fs;
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -62,16 +64,6 @@ fn name(format: ImageFormat) -> String {
     )
 }
 
-/// A TIFF picture as a JPEG one, which the agents read; nothing for bytes that are none.
-pub fn jpeg_of_tiff(bytes: &[u8]) -> Option<Vec<u8>> {
-    let picture = image::load_from_memory_with_format(bytes, image::ImageFormat::Tiff).ok()?;
-    let mut jpeg = io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(picture.to_rgb8())
-        .write_to(&mut jpeg, image::ImageFormat::Jpeg)
-        .ok()?;
-    Some(jpeg.into_inner())
-}
-
 /// Save the picture in a new file of `directory`, which is made when it is missing. A file that is private is read by
 /// its owner only; the others are as any file the user writes.
 pub fn save(directory: &Path, picture: &Image, private: bool) -> io::Result<PathBuf> {
@@ -94,17 +86,6 @@ pub fn save(directory: &Path, picture: &Image, private: bool) -> io::Result<Path
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_tiff_picture_becomes_a_jpeg_one() {
-        let mut tiff = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::new_rgba8(2, 2)
-            .write_to(&mut tiff, image::ImageFormat::Tiff)
-            .expect("encoded");
-        let jpeg = super::jpeg_of_tiff(tiff.get_ref()).expect("converted");
-        assert!(jpeg.starts_with(&[0xff, 0xd8]));
-        assert_eq!(super::jpeg_of_tiff(b"not one"), None);
-    }
-
     use gpui_kit::{Image, ImageFormat};
 
     use super::{MAX_BYTES, save};

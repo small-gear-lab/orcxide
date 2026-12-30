@@ -27,11 +27,26 @@ use crate::config::SendShortcut;
 use crate::hidden_characters::{self, Around, Removal};
 use crate::i18n::{tr, trf};
 use crate::pictures;
+use crate::pictures::convert::Refused;
 use crate::workbench::chat::commands::{self, Held, Typed};
 use crate::workbench::chat::host::{commands_there, files_there, skills_there};
 use crate::workbench::chat::{
     Chat, DecreaseReasoningEffort, EFFORTS, IncreaseReasoningEffort, Reply,
 };
+
+/// A file, and the JPEG copy of it, or why it has none.
+pub(super) type Converted = (PathBuf, Result<Vec<u8>, Refused>);
+
+/// The JPEG copies of the pictures at `paths`, which takes a while: for the background.
+pub(super) fn converted_pictures(paths: Vec<PathBuf>) -> Vec<Converted> {
+    paths
+        .into_iter()
+        .map(|path| {
+            let jpeg = pictures::convert::jpeg_of_file(&path);
+            (path, jpeg)
+        })
+        .collect()
+}
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +191,8 @@ pub(super) struct Composer {
     pub(super) attached: Vec<PathBuf>,
     /// How many sets of files are being copied to the host of the agent.
     pub(super) copying: usize,
+    /// How many sets of pictures are being made into JPEG ones.
+    pub(super) converting: usize,
     pub(super) reply: Option<Reply>,
     /// Why what was written last was not sent.
     pub(super) not_sent: Option<(&'static str, String)>,
@@ -282,6 +299,7 @@ impl Composer {
             listing: false,
             attached: Vec::new(),
             copying: 0,
+            converting: 0,
             reply: None,
             not_sent: None,
             suggestion: None,
@@ -762,16 +780,52 @@ impl Workbench {
         true
     }
 
-    /// Attach these files to the next message.
+    /// Attach these files to the next message. A picture that the agents cannot read goes as a JPEG copy of it.
     pub(super) fn attach(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        let (converted, plain): (Vec<PathBuf>, Vec<PathBuf>) = paths
+            .iter()
+            .cloned()
+            .partition(|path| pictures::convert::convertible(path));
+        self.attach_as_they_are(&plain, cx);
+        if converted.is_empty() {
+            return;
+        }
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
+        let pane = chat.pane;
+        // A full picture takes a while to decode: what is sent meanwhile would leave it behind.
+        chat.composer.converting += 1;
+        let converting = cx.background_spawn(async move { converted_pictures(converted) });
+        cx.spawn(async move |this, cx| {
+            let converted = converting.await;
+            let _ = this.update(cx, |this, cx| {
+                let mut chats = this.chat.iter_mut().chain(&mut this.care.beside);
+                let Some(chat) = chats.find(|chat| chat.pane == pane) else {
+                    return;
+                };
+                chat.composer.converting = chat.composer.converting.saturating_sub(1);
+                this.with_chat(pane, |this| {
+                    let paths = this.keep_converted(converted, cx);
+                    this.attach_as_they_are(&paths, cx);
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn attach_as_they_are(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
+        if paths.is_empty() {
+            return;
+        }
         let host = self.chat.as_ref().and_then(|chat| chat.host.as_ref());
         if let Some(files) = host.map(|host| host.files.clone()) {
             self.attach_on_host(files, paths.to_vec(), cx);
             return;
         }
         for path in paths {
-            let converted = self.as_jpeg(path, cx);
-            let path = converted.as_ref().unwrap_or(path);
             if pasted_path(path).is_none() {
                 self.sidebar.report(trf(
                     "{} cannot be attached",
@@ -784,6 +838,46 @@ impl Workbench {
             }
         }
         cx.notify();
+    }
+
+    /// Keep the JPEG copies, and say which files could not be made into one; those go as they are.
+    pub(super) fn keep_converted(&mut self, converted: Vec<Converted>, cx: &App) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        let (mut pages, mut failed) = (Vec::new(), Vec::new());
+        for (path, jpeg) in converted {
+            match jpeg {
+                Ok(jpeg) => {
+                    let image = Image::from_bytes(ImageFormat::Jpeg, jpeg);
+                    paths.push(self.keep_image(&image, cx).unwrap_or(path));
+                }
+                Err(refused) => {
+                    let name = path.file_name().unwrap_or(path.as_os_str());
+                    let named = name.to_string_lossy().into_owned();
+                    match refused {
+                        Refused::Pages => pages.push(named),
+                        Refused::Failed => failed.push(named),
+                    }
+                    paths.push(path);
+                }
+            }
+        }
+        let mut notice = Vec::new();
+        if !pages.is_empty() {
+            notice.push(trf(
+                "{} has several pages, so it attached as a file instead of one JPEG.",
+                &[&pages.join(", ")],
+            ));
+        }
+        if !failed.is_empty() {
+            notice.push(trf(
+                "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.",
+                &[&failed.join(", ")],
+            ));
+        }
+        if !notice.is_empty() {
+            self.sidebar.report(notice.join(" "));
+        }
+        paths
     }
 
     /// Ask the desktop for files to attach.
@@ -813,18 +907,6 @@ impl Workbench {
         .detach();
     }
 
-    /// The JPEG that a TIFF file is attached as, as in Orca; nothing for another file.
-    fn as_jpeg(&mut self, path: &std::path::Path, cx: &App) -> Option<PathBuf> {
-        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-        if !matches!(extension.as_str(), "tif" | "tiff") {
-            return None;
-        }
-        let large = std::fs::metadata(path).ok()?.len() > pictures::MAX_BYTES as u64;
-        let bytes = (!large).then(|| std::fs::read(path).ok()).flatten()?;
-        let jpeg = pictures::jpeg_of_tiff(&bytes)?;
-        self.keep_image(&Image::from_bytes(ImageFormat::Jpeg, jpeg), cx)
-    }
-
     /// Keep a pasted picture in a file of its own, which the agent can read.
     fn keep_image(&mut self, image: &Image, cx: &App) -> Option<PathBuf> {
         // Without a place for the data of the user, it goes with what else is kept while the computer runs.
@@ -849,7 +931,7 @@ impl Workbench {
             match entry {
                 ClipboardEntry::Image(image) => {
                     let jpeg = (image.format == ImageFormat::Tiff)
-                        .then(|| pictures::jpeg_of_tiff(&image.bytes))
+                        .then(|| pictures::convert::jpeg_of(&image.bytes).ok())
                         .flatten()
                         .map(|jpeg| Image::from_bytes(ImageFormat::Jpeg, jpeg));
                     paths.extend(self.keep_image(jpeg.as_ref().unwrap_or(image), cx));
@@ -980,8 +1062,12 @@ impl Workbench {
         if self.held_by_rewind(cx) {
             return;
         }
-        // What is still being copied would be left behind.
-        let Some(chat) = self.chat.as_ref().filter(|c| c.composer.copying == 0) else {
+        // What is still being copied or converted would be left behind.
+        let Some(chat) = self
+            .chat
+            .as_ref()
+            .filter(|c| c.composer.copying == 0 && c.composer.converting == 0)
+        else {
             return;
         };
         let value = chat.composer.input.read(cx).value();
@@ -1244,6 +1330,16 @@ impl Workbench {
         })
     }
 
+    /// What is done with the files before they can be sent.
+    fn at_work(composer: &Composer, cx: &Context<Self>) -> Vec<Div> {
+        let color = cx.theme().muted_foreground;
+        let said = |words| div().text_color(color).child(tr(words));
+        let converting = (composer.converting > 0)
+            .then(|| said("Converting to JPEG…").debug_selector(|| "converting".to_owned()));
+        let copying = (composer.copying > 0).then(|| said("Copying to the host…"));
+        converting.into_iter().chain(copying).collect()
+    }
+
     /// The list of names, the attached files and the field with its buttons.
     pub(super) fn composer_view(composer: &Composer, working: bool, cx: &Context<Self>) -> Div {
         // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
@@ -1312,11 +1408,7 @@ impl Workbench {
                     .flex_wrap()
                     .gap_1()
                     .children(Self::attached_view(composer, cx))
-                    .children((composer.copying > 0).then(|| {
-                        div()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr("Copying to the host…"))
-                    })),
+                    .children(Self::at_work(composer, cx)),
             )
             .child(
                 div()

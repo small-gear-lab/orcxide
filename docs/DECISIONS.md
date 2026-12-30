@@ -5632,8 +5632,11 @@ workspace of an SSH host; here only one of this machine can be.
   cursor until its first or last line.
 
 - **The size of the text of a chat and its width are changed from the chat** too, by the button that Orca has there.
-- **A TIFF picture that is attached or pasted goes as JPEG**, which the agents read. HEIC, which Orca converts as well,
-  is left as a file: decoding it takes a library that is not linked.
+- **A HEIC, HEIF or TIFF picture that is attached goes as a JPEG copy**, which the agents read, converted as Orca
+  converts it: at most 2000 px on the long edge and 3.75 MiB, on white, Display P3 turned into sRGB. A TIFF of several
+  pages, or a picture that cannot be read, goes as it is and that is said. HEIC is decoded by `heic-rs` (pure Rust,
+  MIT or Apache-2.0); Orca uses libheif. The decoder is young: a photo that it cannot read goes as a file. Orca gives up
+  after 60 seconds, which is not done here. HEVC is under patents in some places.
 
 - **A question card can be folded to a strip** with its first question, as in Orca, which writes nothing to the agent.
   Escape keeps stopping the turn and does not fold it. Files cannot be attached to an answer yet.

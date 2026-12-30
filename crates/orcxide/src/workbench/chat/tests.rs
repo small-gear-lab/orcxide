@@ -3093,3 +3093,43 @@ fn formulas_are_set_and_a_page_in_a_block_can_be_previewed(cx: &mut TestAppConte
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("html-page-3298534883328").is_none());
 }
+
+#[gpui_kit::test]
+fn a_heic_picture_is_attached_as_a_jpeg_copy(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-heic", "", "cat", cx);
+    let heic = heic_rs::encode(
+        &heic_rs::Image {
+            data: [10u8, 120, 200].repeat(64 * 64),
+            width: 64,
+            height: 64,
+            layout: heic_rs::PixelLayout::Rgb8,
+        },
+        &heic_rs::EncodeOptions::lossy(90),
+    )
+    .expect("encoded");
+    let photo = place.root.join("photo.HEIC");
+    let broken = place.root.join("broken.heic");
+    std::fs::write(&photo, heic).expect("write");
+    std::fs::write(&broken, b"not one").expect("write");
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.attach(&[photo.clone(), broken.clone()], cx);
+        });
+    });
+    let attached = |cx: &mut VisualTestContext| {
+        view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref().expect("chat");
+            chat.composer.attached.clone()
+        })
+    };
+    super::until(cx, "converted", |cx| attached(cx).len() == 2);
+    let attached = attached(cx);
+    assert_eq!(attached[0].extension().expect("named"), "jpg");
+    assert!(
+        std::fs::read(&attached[0])
+            .expect("kept")
+            .starts_with(&[0xff, 0xd8])
+    );
+    // One that cannot be read goes as it is.
+    assert_eq!(attached[1], broken);
+}

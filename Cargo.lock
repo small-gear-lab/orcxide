@@ -3829,6 +3829,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "heic-rs"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "545f30bc5ab60c8736ec3acaa706f9c54115098af0875a61be083473132b1edd"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5742,6 +5751,7 @@ dependencies = [
  "gpui-kit",
  "gpui_platform_linux",
  "gstreamer",
+ "heic-rs",
  "hmac",
  "image",
  "jiff 1.1.1",

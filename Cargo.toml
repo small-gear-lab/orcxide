@@ -41,6 +41,9 @@ rust-i18n-support = { path = "vendor/rust-i18n-support" }
 
 # Pictures are decoded and drawn by these, many times slower without optimization: a page of mascots, each a picture
 # with a sheet of clothes in it, took a test more than five minutes (see "Slow tests" in docs/DECISIONS.md).
+[profile.dev.package.heic-rs]
+opt-level = 3
+
 [profile.dev.package.resvg]
 opt-level = 2
 

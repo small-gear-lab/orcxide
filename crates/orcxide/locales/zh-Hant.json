@@ -6722,5 +6722,8 @@
   "Couldn’t turn on live status for {}": "無法為 {} 開啟即時狀態",
   "Couldn’t remove CLI hooks for {}": "無法移除 {} 的 CLI hooks",
   "Context cleared": "上下文已清除",
-  "Preview is available when this code block finishes.": "此程式碼區塊完成後即可預覽。"
+  "Preview is available when this code block finishes.": "此程式碼區塊完成後即可預覽。",
+  "{} has several pages, so it attached as a file instead of one JPEG.": "{} 有多頁，因此已附加原始檔案，未轉成單張 JPEG。",
+  "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "無法將 {} 轉換為 JPEG，已改為附加原始檔案。圖片可能已損壞。",
+  "Converting to JPEG…": "正在轉換為 JPEG…"
 }

@@ -6722,5 +6722,8 @@
   "Couldn’t turn on live status for {}": "{}의 실시간 상태를 켤 수 없습니다",
   "Couldn’t remove CLI hooks for {}": "{}의 CLI 훅을 제거할 수 없습니다",
   "Context cleared": "컨텍스트 지워짐",
-  "Preview is available when this code block finishes.": "이 코드 블록이 완성되면 미리보기를 사용할 수 있습니다."
+  "Preview is available when this code block finishes.": "이 코드 블록이 완성되면 미리보기를 사용할 수 있습니다.",
+  "{} has several pages, so it attached as a file instead of one JPEG.": "{}에 여러 페이지가 있어 단일 JPEG 대신 파일로 첨부했습니다.",
+  "Couldn't convert {} to JPEG, so it attached as a file. The image may be damaged.": "{}을(를) JPEG로 변환하지 못해 파일로 첨부했습니다. 이미지가 손상되었을 수 있습니다.",
+  "Converting to JPEG…": "JPEG로 변환 중…"
 }
