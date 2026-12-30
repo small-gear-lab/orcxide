@@ -423,6 +423,9 @@ impl Claude {
             }
             return Ok(());
         }
+        if sent == Sent::Initialize && text(response, "subtype") != "error" {
+            core.ready = true;
+        }
         if text(response, "subtype") == "error" {
             let error = text(response, "error");
             return match sent {

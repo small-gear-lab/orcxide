@@ -437,6 +437,95 @@ fn an_agent_that_ends_leaves_nothing_to_be_typed_into() {
     assert!(!screen.lock().expect("lock").is_empty());
 }
 
+/// An agent that says it takes messages, then ends at "die" while it answers and at "bye" after it answered.
+const ENDS: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+printf '%s ' "$@" >> "$here/started-with"; echo >> "$here/started-with"
+say() { printf '%s\n' "$1"; }
+while read -r line; do
+  printf '%s\n' "$line" >> "$here/told"
+  case "$line" in
+    *'"subtype":"initialize"'*)
+      say '{"type":"control_response","response":{"subtype":"success","request_id":"orcxide-1","response":{}}}' ;;
+    *'die'*)
+      say '{"type":"system","subtype":"session_state_changed","state":"running"}'
+      exit 1 ;;
+    *'"type":"user"'*)
+      say '{"type":"system","subtype":"session_state_changed","state":"running"}'
+      say '{"type":"result","subtype":"success","is_error":false,"result":"ok"}'
+      say '{"type":"system","subtype":"session_state_changed","state":"idle"}'
+      case "$line" in *'bye'*) exit 0 ;; esac ;;
+  esac
+done
+"#;
+
+#[test]
+fn an_agent_that_ended_is_started_again_by_the_next_message() {
+    let place = Place::new("structured-again");
+    crate::stand_in::write(place.0.join("claude"), ENDS);
+    let (talk, mut types, screen) = place.talk(place.start(), &[]);
+    let shown = || String::from_utf8_lossy(&screen.lock().expect("lock")).into_owned();
+    let starts = || place.read("started-with").lines().count();
+    until("start", || place.read("told").contains("initialize"));
+    let mut send = |words: &str| {
+        types
+            .write_all(format!("\x1b[200~{words}\x1b[201~\r").as_bytes())
+            .expect("typed");
+    };
+    // It ends while it answers: what was said stays, and it says that one can go on.
+    send("die");
+    until("error", || !place.live().errors.is_empty());
+    assert!(
+        place.live().errors[0].contains("stopped while this response was in progress"),
+        "{:?}",
+        place.live().errors
+    );
+    assert_eq!(starts(), 1);
+    // The next message goes to a new process, which goes on with the conversation.
+    send("bye");
+    until("the answer", || place.read("told").contains("bye"));
+    until("the end", || shown().contains("The agent ended."));
+    assert_eq!(starts(), 2);
+    let said = place.read("started-with");
+    let (first, second) = said.split_once('\n').expect("two");
+    let id = first
+        .split(' ')
+        .skip_while(|w| *w != "--session-id")
+        .nth(1)
+        .expect("an id");
+    assert!(second.contains(&format!("--resume {id} ")), "{said}");
+    assert!(place.live().errors.is_empty(), "{:?}", place.live().errors);
+    // One that ended between turns is started again without a word of failure.
+    send("more");
+    until("a third", || place.read("told").contains("more"));
+    assert_eq!(starts(), 3);
+    drop(types);
+    talk.join().expect("joined").expect("ended");
+}
+
+#[test]
+fn an_agent_that_can_not_start_is_tried_again_with_the_next_message() {
+    let place = Place::new("structured-no-start");
+    crate::stand_in::write(place.0.join("claude"), "#!/bin/sh\nexit 3\n");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("words", || !place.live().errors.is_empty());
+    let said = place.live().errors[0].clone();
+    assert!(
+        said.contains("Claude stopped before it finished starting.")
+            && said.contains("Send your message to try again."),
+        "{said}"
+    );
+    crate::stand_in::write(place.0.join("claude"), ENDS);
+    types
+        .write_all(b"\x1b[200~hello\x1b[201~\r")
+        .expect("typed");
+    until("the message", || place.read("told").contains("hello"));
+    // It never had a conversation to go on with.
+    assert!(!place.read("started-with").contains("--resume"));
+    drop(types);
+    talk.join().expect("joined").expect("ended");
+}
+
 #[test]
 fn a_form_of_a_server_is_asked_until_it_is_filled_in() {
     let place = Place::new("structured-form");

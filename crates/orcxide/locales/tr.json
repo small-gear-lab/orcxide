@@ -6699,5 +6699,9 @@
   "Run /compact when it's done.": "İşi bitince /compact çalıştırın.",
   "The agent is still working.": "Ajan hâlâ çalışıyor.",
   "Wait for pending work and messages to finish before using this command.": "Bu komutu kullanmadan önce bekleyen iş ve iletilerin bitmesini bekleyin.",
-  "Remove attachments before using a chat-session command.": "Sohbet komutu kullanmadan önce ekleri kaldırın."
+  "Remove attachments before using a chat-session command.": "Sohbet komutu kullanmadan önce ekleri kaldırın.",
+  "Send your message to try again.": "Yeniden denemek için mesajınızı gönderin.",
+  "{} stopped before it finished starting.": "{}, başlatma tamamlanmadan durdu.",
+  "{} stopped while this response was in progress. You can continue in this conversation.": "{}, bu yanıt sürerken durdu. Bu konuşmada devam edebilirsiniz.",
+  "{} couldn't start.": "{} başlatılamadı."
 }

@@ -420,6 +420,7 @@ impl Codex {
             .and_then(Value::as_str)
             .unwrap_or_default();
         core.session(id)?;
+        core.ready = true;
         self.thread = Some(id.to_owned());
         text(result, "model").clone_into(&mut self.model);
         let mode = core

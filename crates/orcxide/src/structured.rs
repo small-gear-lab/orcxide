@@ -196,7 +196,7 @@ fn new_id() -> io::Result<String> {
         .to_owned())
 }
 
-/// Drive the agent of `command` until it ends.
+/// Drive the agent of `command` until the chat is closed.
 fn drive_agent(
     mut start: Start,
     command: &[String],
@@ -206,21 +206,26 @@ fn drive_agent(
     let (program, arguments) = command
         .split_first()
         .ok_or_else(|| io::Error::other("no command"))?;
-    let mut agent = Command::new(program);
+    // Each is for the first process alone.
+    let (mut prompt, mut fork) = (start.prompt.take(), start.fork.take());
     if start.agent == "codex" {
         let mut kept = codex::arguments(arguments);
         let flags = codex::mode_of(arguments);
-        let mut protocol = codex::Codex::new(start.resume.clone(), flags, start.prompt.take());
         // The preamble of a bot goes over the protocol, as Orca gives it through the session.
-        if let Some(text) = preamble_of(&start) {
+        let preamble = preamble_of(&start);
+        if preamble.is_some() {
             codex::without_preamble_setting(&mut kept, orcxide_core::BOT_PREAMBLE);
-            protocol.instructions = Some(text);
         }
-        agent.args(kept);
-        protocol.fork = start.fork.take();
-        return talk(start, agent, protocol, typed, screen);
+        let launch = move |resume| {
+            let mut protocol = codex::Codex::new(resume, flags, prompt.take());
+            protocol.instructions.clone_from(&preamble);
+            protocol.fork = fork.take();
+            let mut agent = Command::new(program);
+            agent.args(&kept);
+            Ok((agent, protocol))
+        };
+        return talk(start, launch, typed, screen);
     }
-    agent.args(arguments);
     // Full access, as its own flags ask for it.
     let full_access = arguments.iter().enumerate().any(|(at, argument)| {
         argument == "--dangerously-skip-permissions"
@@ -230,18 +235,22 @@ fn drive_agent(
                     .get(at + 1)
                     .is_some_and(|m| m == "bypassPermissions")
     });
-    agent.args(claude::FLAGS);
-    agent.env(claude::STATE_EVENTS.0, claude::STATE_EVENTS.1);
-    let session = if let Some(id) = &start.resume {
-        agent.args(["--resume", id]);
-        id.clone()
-    } else {
-        let id = new_id()?;
-        agent.args(["--session-id", &id]);
-        id
+    let launch = move |resume: Option<String>| {
+        let mut agent = Command::new(program);
+        agent.args(arguments);
+        agent.args(claude::FLAGS);
+        agent.env(claude::STATE_EVENTS.0, claude::STATE_EVENTS.1);
+        let session = if let Some(id) = resume {
+            agent.args(["--resume", &id]);
+            id
+        } else {
+            let id = new_id()?;
+            agent.args(["--session-id", &id]);
+            id
+        };
+        Ok((agent, Claude::new(session, full_access, prompt.take())))
     };
-    let protocol = Claude::new(session, full_access, start.prompt.take());
-    talk(start, agent, protocol, typed, screen)
+    talk(start, launch, typed, screen)
 }
 
 /// What the bot that the agent is, is told at its start.

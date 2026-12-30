@@ -6,7 +6,7 @@ use std::fs;
 use std::io::{self, BufRead as _, BufReader, Read, Write};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -131,6 +131,13 @@ pub enum Order {
     Dismiss,
 }
 
+/// What was given to a chat whose agent had ended, which starts it again.
+enum Again {
+    /// A line and the pictures with it.
+    Typed(String, Vec<PathBuf>),
+    Turn(Turn),
+}
+
 /// The protocol of one agent.
 pub trait Protocol {
     /// Say what is said first.
@@ -219,6 +226,10 @@ pub struct Core {
     pub working: bool,
     /// The conversation is over. What is typed goes nowhere, and above all not to the shell that would follow.
     ended: bool,
+    /// The agent said that it takes messages.
+    pub ready: bool,
+    /// What the agent is to be started again for.
+    again: Option<Again>,
     /// What was typed and not sent yet.
     line: String,
     pictures: Vec<PathBuf>,
@@ -244,6 +255,8 @@ impl Core {
             asked: VecDeque::new(),
             working: false,
             ended: false,
+            ready: false,
+            again: None,
             line: String::new(),
             pictures: Vec::new(),
             session: None,
@@ -618,7 +631,7 @@ impl Core {
         Ok(())
     }
 
-    /// The conversation can not go on.
+    /// The agent can not go on; the next message starts it again, as in Orca.
     pub fn over(&mut self, words: &str) -> io::Result<()> {
         if self.ended {
             return Ok(());
@@ -627,7 +640,56 @@ impl Core {
         self.working = false;
         self.forget_asked();
         self.report(&["done", "failed"]);
-        self.error(words)
+        let again = tr("Send your message to try again.");
+        self.error(&format!("{words} {again}"))
+    }
+
+    /// What the agent is called in what is said of it.
+    fn agent_name(&self) -> &'static str {
+        if self.start.agent == "codex" {
+            "Codex"
+        } else {
+            "Claude"
+        }
+    }
+
+    /// The process of the agent ended.
+    fn gone(&mut self) -> io::Result<()> {
+        if self.ended {
+            return Ok(());
+        }
+        let name = self.agent_name();
+        if !self.ready {
+            return self.over(&trf("{} stopped before it finished starting.", &[name]));
+        }
+        self.ended = true;
+        self.forget_asked();
+        if !std::mem::take(&mut self.working) {
+            // Nothing was lost: it is started again without a word.
+            return self.show(&format!("\n{}\n", tr("The agent ended.")));
+        }
+        self.report(&["done", "failed"]);
+        self.error(&trf(
+            "{} stopped while this response was in progress. You can continue in this conversation.",
+            &[name],
+        ))
+    }
+
+    /// The conversation that a new process of the agent is to go on with. One that never took a message has none.
+    fn to_go_on_with(&self) -> Option<String> {
+        let had = self.start.resume.is_some() || self.ready && self.kept;
+        self.session
+            .clone()
+            .filter(|_| had)
+            .or_else(|| self.start.resume.clone())
+    }
+
+    /// A new process of the agent takes `input`.
+    fn started_again(&mut self, input: Box<dyn Write>) {
+        self.agent = input;
+        self.ended = false;
+        self.ready = false;
+        self.change(true, Live::clear_turn);
     }
 
     /// The pictures and the words of a message, as blocks of a request. Both protocols take these two.
@@ -719,6 +781,10 @@ impl Core {
     fn answered(&mut self, told: &str, protocol: &mut dyn Protocol) -> io::Result<()> {
         if let Ok(order) = serde_json::from_str::<Order>(told) {
             return match order {
+                Order::Turn(turn) if self.ended => {
+                    self.again = Some(Again::Turn(turn));
+                    Ok(())
+                }
                 _ if self.ended => Ok(()),
                 Order::Turn(turn) => self.take_turn(&turn, protocol),
                 Order::Dismiss => self.dismiss(protocol),
@@ -751,7 +817,8 @@ impl Core {
             return Ok(());
         }
         if self.ended {
-            return self.error(tr("The agent ended."));
+            self.again = Some(Again::Typed(line, pictures));
+            return Ok(());
         }
         if line == "/clear" {
             self.cleared();
@@ -771,23 +838,23 @@ impl Core {
 
 enum Event {
     Typed(Vec<Input>),
-    Agent(Value),
-    Gone,
+    /// What the process of this number said.
+    Agent(usize, Value),
+    Gone(usize),
 }
 
-/// Talk with the agent that `command` starts until it ends or the input closes; the code it ended with.
-pub fn talk(
-    start: Start,
+/// Start the agent as the `number`th process of the chat, and pass on what it says.
+fn start_agent(
     mut command: Command,
-    mut protocol: impl Protocol,
-    mut typed: impl Read + Send + 'static,
-    screen: Box<dyn Write>,
-) -> io::Result<i32> {
+    status: Option<&Path>,
+    number: usize,
+    events: &mpsc::Sender<Event>,
+) -> io::Result<(Child, ChildStdin)> {
     let program = command.get_program().to_string_lossy().into_owned();
     let mut child = command
         // The hooks of the agent are to report nothing: this program says how the conversation goes.
         .env_remove(FILE_VARIABLE)
-        .envs(start.status.as_ref().map(|file| (CHAT_VARIABLE, file)))
+        .envs(status.map(|file| (CHAT_VARIABLE, file)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -795,19 +862,98 @@ pub fn talk(
     let (Some(input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
         return Err(io::Error::other("no pipes"));
     };
-    let (events, heard) = mpsc::channel();
     let from_agent = events.clone();
     thread::spawn(move || {
         for line in BufReader::new(output).split(b'\n').map_while(Result::ok) {
             // What is no message of the protocol is passed over.
             if let Ok(message) = serde_json::from_slice(&line)
-                && from_agent.send(Event::Agent(message)).is_err()
+                && from_agent.send(Event::Agent(number, message)).is_err()
             {
                 return;
             }
         }
-        let _ = from_agent.send(Event::Gone);
+        let _ = from_agent.send(Event::Gone(number));
     });
+    Ok((child, input))
+}
+
+/// The processes of the agent, one after the other.
+struct Agent<L, P> {
+    /// The command and the protocol that go on with a conversation, or start one with what was asked at first.
+    launch: L,
+    protocol: P,
+    child: Option<Child>,
+    number: usize,
+    events: mpsc::Sender<Event>,
+}
+
+impl<L: FnMut(Option<String>) -> io::Result<(Command, P)>, P: Protocol> Agent<L, P> {
+    /// Start a process and say what is said first. One that can not be started ends the chat until the next message.
+    fn begin(&mut self, core: &mut Core, command: Command) -> io::Result<()> {
+        self.number += 1;
+        let status = core.start.status.clone();
+        match start_agent(command, status.as_deref(), self.number, &self.events) {
+            Ok((child, input)) => {
+                self.child = Some(child);
+                core.started_again(Box::new(input));
+                // An agent that ended at once takes nothing; that it ended is said when it is heard.
+                match self.protocol.begin(core) {
+                    Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error),
+                    _ => Ok(()),
+                }
+            }
+            Err(error) => {
+                let name = core.agent_name();
+                let why = trf("{} couldn't start.", &[name]);
+                core.over(&format!("{why} {error}."))
+            }
+        }
+    }
+
+    /// End the process that there is, and give the code it ended with.
+    fn end(&mut self, core: &mut Core, kill: bool) -> io::Result<i32> {
+        // Its input closes, at which an agent ends.
+        core.agent = Box::new(io::sink());
+        let Some(mut child) = self.child.take() else {
+            return Ok(1);
+        };
+        if kill {
+            let _ = child.kill();
+        }
+        Ok(child.wait()?.code().unwrap_or(1))
+    }
+
+    /// Start the agent again for what was given while there was none.
+    fn again(&mut self, core: &mut Core, again: Again) -> io::Result<()> {
+        // One that could not start a conversation may still run.
+        self.end(core, true)?;
+        let (command, protocol) = (self.launch)(core.to_go_on_with())?;
+        self.protocol = protocol;
+        self.begin(core, command)?;
+        if core.ended {
+            return Ok(());
+        }
+        match again {
+            Again::Typed(line, pictures) => {
+                core.line = line;
+                core.pictures = pictures;
+                core.entered(&mut self.protocol)
+            }
+            Again::Turn(turn) => core.take_turn(&turn, &mut self.protocol),
+        }
+    }
+}
+
+/// Talk with the agent that `launch` gives until the input closes; the code its last process ended with.
+pub fn talk<P: Protocol>(
+    start: Start,
+    mut launch: impl FnMut(Option<String>) -> io::Result<(Command, P)>,
+    mut typed: impl Read + Send + 'static,
+    screen: Box<dyn Write>,
+) -> io::Result<i32> {
+    let (command, protocol) = launch(start.resume.clone())?;
+    let (events, heard) = mpsc::channel();
+    let typed_events = events.clone();
     thread::spawn(move || {
         let mut reader = Reader::default();
         let mut buffer = [0; 8 * 1024];
@@ -817,7 +963,7 @@ pub fn talk(
                 Ok(read) => reader.feed(&buffer[..read]),
             };
             let end = found.last() == Some(&Input::End);
-            if events.send(Event::Typed(found)).is_err() || end {
+            if typed_events.send(Event::Typed(found)).is_err() || end {
                 return;
             }
         }
@@ -827,23 +973,26 @@ pub fn talk(
         fs::write(live::marker(status), "")?;
         let _ = fs::remove_file(live::file(status));
     }
-    let mut core = Core::new(start, Box::new(input), screen);
+    let mut core = Core::new(start, Box::new(io::sink()), screen);
     core.go_on();
     if let Some(turn) = &core.start.turn {
         core.saved.room = Some(turn.room);
     }
+    let mut agent = Agent {
+        launch,
+        protocol,
+        child: None,
+        number: 0,
+        events,
+    };
     let talked = (|| {
-        // An agent that ended at once takes nothing; that it ended is said below.
-        match protocol.begin(&mut core) {
-            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => return Err(error),
-            _ => {}
-        }
-        if !core.working {
+        agent.begin(&mut core, command)?;
+        if !core.working && !core.ended {
             core.report(&["done"]);
         }
         loop {
             if !core.ended {
-                protocol.tick(&mut core)?;
+                agent.protocol.tick(&mut core)?;
             }
             let event = match heard.recv_timeout(WRITTEN_EVERY) {
                 Ok(event) => event,
@@ -859,23 +1008,24 @@ pub fn talk(
                         if input == Input::End {
                             return Ok(());
                         }
-                        core.typed(input, &mut protocol)?;
+                        core.typed(input, &mut agent.protocol)?;
+                        if let Some(again) = core.again.take() {
+                            agent.again(&mut core, again)?;
+                        }
                     }
                 }
-                Event::Agent(message) => protocol.heard(&mut core, &message)?,
-                // What is typed from now on goes nowhere, so that it can still be read.
-                Event::Gone => core.over(tr("The agent ended."))?,
+                Event::Agent(number, message) if number == agent.number => {
+                    agent.protocol.heard(&mut core, &message)?;
+                }
+                // What is typed from now on starts it again.
+                Event::Gone(number) if number == agent.number => core.gone()?,
+                Event::Agent(..) | Event::Gone(_) => {}
             }
         }
     })();
     core.write_live();
-    // Its input closes, at which an agent ends.
-    drop(core);
-    if talked.is_err() {
-        let _ = child.kill();
-    }
-    let status = child.wait()?;
-    talked.map(|()| status.code().unwrap_or(1))
+    let ended = agent.end(&mut core, talked.is_err());
+    talked.and(ended)
 }
 
 fn picture_type(path: &Path) -> Option<&'static str> {

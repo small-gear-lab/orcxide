@@ -6962,5 +6962,9 @@
   "Run /compact when it's done.": "Выполните /compact, когда он закончит.",
   "The agent is still working.": "Агент всё ещё работает.",
   "Wait for pending work and messages to finish before using this command.": "Дождитесь завершения работы и сообщений, прежде чем использовать эту команду.",
-  "Remove attachments before using a chat-session command.": "Уберите вложения перед использованием команды чата."
+  "Remove attachments before using a chat-session command.": "Уберите вложения перед использованием команды чата.",
+  "Send your message to try again.": "Отправьте сообщение, чтобы повторить попытку.",
+  "{} stopped before it finished starting.": "{} остановился, не завершив запуск.",
+  "{} stopped while this response was in progress. You can continue in this conversation.": "{} остановился во время этого ответа. Можно продолжить в этой беседе.",
+  "{} couldn't start.": "Не удалось запустить {}."
 }

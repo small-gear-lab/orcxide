@@ -6775,5 +6775,9 @@
   "Run /compact when it's done.": "Lancez /compact quand il aura terminé.",
   "The agent is still working.": "L’agent travaille encore.",
   "Wait for pending work and messages to finish before using this command.": "Attendez la fin des travaux et messages en attente avant d’utiliser cette commande.",
-  "Remove attachments before using a chat-session command.": "Retirez les pièces jointes avant d’utiliser une commande de chat."
+  "Remove attachments before using a chat-session command.": "Retirez les pièces jointes avant d’utiliser une commande de chat.",
+  "Send your message to try again.": "Envoyez votre message pour réessayer.",
+  "{} stopped before it finished starting.": "{} s’est arrêté avant la fin de son démarrage.",
+  "{} stopped while this response was in progress. You can continue in this conversation.": "{} s’est arrêté pendant cette réponse. Vous pouvez continuer dans cette conversation.",
+  "{} couldn't start.": "{} n’a pas pu démarrer."
 }

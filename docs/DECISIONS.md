@@ -5721,7 +5721,13 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   Claude Code are refused as Orca refuses them. Any other word goes to the agent, as in Orca: its "not available in
   chat sessions" is reached by no name that is outside its menu. Orca opens a picker for a bare `/model` or `/effort`;
   orcxide writes the command and a space, and lists the choices under the field.
-- **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
+- 
+- **An agent that ended is started again by the next message**, as in Orca: the client stays, and a new process goes on
+  with the conversation (`--resume`, or `thread/resume`); one that never took a message starts anew. Its words are Orca's:
+  that it stopped while it answered, before it finished starting, or that it could not start. A process that ends
+  between turns lost nothing and is only named in the terminal. Nothing is started before a message asks for it.
+
+**Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.
 
 ## Who is told of an agent (ported from Orca)

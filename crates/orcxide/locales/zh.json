@@ -6672,5 +6672,9 @@
   "Run /compact when it's done.": "完成后再运行 /compact。",
   "The agent is still working.": "代理仍在工作。",
   "Wait for pending work and messages to finish before using this command.": "请等待进行中的工作和消息完成后再使用此命令。",
-  "Remove attachments before using a chat-session command.": "使用聊天命令前请先移除附件。"
+  "Remove attachments before using a chat-session command.": "使用聊天命令前请先移除附件。",
+  "Send your message to try again.": "发送消息即可重试。",
+  "{} stopped before it finished starting.": "{} 在启动完成前已停止。",
+  "{} stopped while this response was in progress. You can continue in this conversation.": "{} 在回复进行中停止了。你可以在此对话中继续。",
+  "{} couldn't start.": "{} 无法启动。"
 }
