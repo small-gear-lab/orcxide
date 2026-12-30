@@ -3,11 +3,9 @@
 //   src/main/mcp-servers/agent-configs/agent-mcp-config-removal.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! "Move to orcxide": a server that Claude Code or Codex has for the user is read whole, values and all, and then
-//! taken out of the agent's file, which is copied beside itself first. A file of a repository is never edited, as it
-//! is shared, and neither is an entry that says more than orcxide can keep.
+//! "Move to orcxide": the copies that Claude Code and Codex have of a server for the user are taken out of their
+//! files, each of which is copied beside itself first. A file of a repository is never edited, as it is shared.
 
-use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write as _;
@@ -17,111 +15,32 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use toml_edit::DocumentMut;
 
-use crate::bot_tools::Values;
 use crate::i18n::{tr, trf};
-use crate::mcp::McpServer;
-use orcxide_core::Roots;
+use crate::mcp_agents::{Dialect, Discovered, Source, read_entry};
 
-/// A server of an agent that can be moved.
+/// A copy of a server in the file of an agent, as it was read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Movable {
     /// The file that holds it.
     pub file: PathBuf,
     /// The agent whose file it is.
     pub agent: &'static str,
-    pub server: McpServer,
-    /// The values of its variables or headers.
-    pub values: Values,
+    /// The key of the entry.
+    pub key: String,
     /// The keys down to the table of servers in the file.
     at: Vec<String>,
     /// The entry as it was read, so that one that was changed since is left alone.
     entry: Value,
 }
 
-/// Whether a server from `source` can be moved: one in a file of the user, not of a repository.
-pub fn movable_from(source: &str) -> bool {
-    matches!(source, "claude" | "claude-project" | "codex")
+/// Whether the copies that `agent` keeps are taken out: of the agents that are given the servers of orcxide. Any
+/// other one would lose a server that works.
+pub fn reached(agent: &str) -> bool {
+    matches!(agent, "claude" | "codex")
 }
 
-fn unsupported() -> String {
-    tr("It has settings that orcxide does not keep. Copy it instead.").to_owned()
-}
-
-/// The names and words of `value`, when it is a table of words.
-fn words_of(value: Option<&Value>) -> Result<BTreeMap<String, String>, String> {
-    let Some(value) = value else {
-        return Ok(BTreeMap::new());
-    };
-    let table = value.as_object().ok_or_else(unsupported)?;
-    table
-        .iter()
-        .map(|(name, value)| match value.as_str() {
-            // Claude Code puts a variable in such a place; orcxide would hand the words as they are.
-            Some(value) if !value.contains("${") => Ok((name.clone(), value.to_owned())),
-            _ => Err(unsupported()),
-        })
-        .collect()
-}
-
-fn list_of(value: Option<&Value>) -> Result<Vec<String>, String> {
-    let Some(value) = value else {
-        return Ok(Vec::new());
-    };
-    let list = value.as_array().ok_or_else(unsupported)?;
-    list.iter()
-        .map(|word| {
-            let word = word.as_str().filter(|word| !word.contains("${"));
-            word.map(str::to_owned).ok_or_else(unsupported)
-        })
-        .collect()
-}
-
-/// The server and the kept values that `entry` of `agent` says.
-fn read_entry(agent: &str, name: &str, entry: &Value) -> Result<(McpServer, Values), String> {
-    let table = entry.as_object().ok_or_else(unsupported)?;
-    let known: &[&str] = if agent == "claude" {
-        &["type", "command", "args", "env", "url", "headers"]
-    } else {
-        &["command", "args", "env", "env_vars", "url", "http_headers"]
-    };
-    if table.keys().any(|key| !known.contains(&key.as_str())) {
-        return Err(unsupported());
-    }
-    let text = |key: &str| {
-        table
-            .get(key)
-            .map_or(Ok(None), |value| match value.as_str() {
-                Some(value) if !value.contains("${") => Ok(Some(value.to_owned())),
-                _ => Err(unsupported()),
-            })
-    };
-    // The older kind of server at an address is not one that orcxide speaks to.
-    if text("type")?.is_some_and(|kind| !["stdio", "http"].contains(&kind.as_str())) {
-        return Err(unsupported());
-    }
-    let (command, url) = (text("command")?, text("url")?);
-    let headers = if agent == "claude" {
-        "headers"
-    } else {
-        "http_headers"
-    };
-    let values = words_of(table.get(if url.is_some() { headers } else { "env" }))?;
-    let mut env_vars = list_of(table.get("env_vars"))?;
-    if command.is_some() {
-        env_vars.extend(values.keys().cloned());
-        env_vars.sort();
-        env_vars.dedup();
-    }
-    let server = McpServer {
-        name: name.to_owned(),
-        command,
-        args: list_of(table.get("args"))?,
-        url,
-        env_vars,
-        ..McpServer::default()
-    };
-    server.check()?;
-    Ok((server, values))
+fn changed() -> String {
+    tr("That server changed in its agent’s settings. Refresh and try again.").to_owned()
 }
 
 fn read_text(file: &Path) -> Result<String, String> {
@@ -146,52 +65,36 @@ fn entry_at<'a>(whole: &'a Value, at: &[String], name: &str) -> Option<&'a Value
     servers.get(name)
 }
 
-/// The server `name` that stands in the files of `source`, for the workspace at `directory`.
-pub fn movable(
-    roots: &Roots,
-    claude_file: &Path,
-    directory: &Path,
-    source: &str,
-    name: &str,
-) -> Result<Movable, String> {
-    let project = directory.to_string_lossy().into_owned();
-    let (agent, file, at) = match source {
-        "claude" => (
-            "claude",
-            claude_file.to_owned(),
-            vec!["mcpServers".to_owned()],
-        ),
-        "claude-project" => (
-            "claude",
-            claude_file.to_owned(),
-            vec!["projects".to_owned(), project, "mcpServers".to_owned()],
-        ),
-        "codex" => (
-            "codex",
-            roots.codex.join("config.toml"),
-            vec!["mcp_servers".to_owned()],
-        ),
-        _ => return Err(unsupported()),
+/// The copy of `found` that stands at `source`, when it is still what was listed.
+pub fn movable(found: &Discovered, source: &Source) -> Result<Movable, String> {
+    let whole = parsed(&source.file, &read_text(&source.file)?)?;
+    let entry = entry_at(&whole, &source.at, &source.key).ok_or_else(changed)?;
+    let dialect = if source.agent == "codex" {
+        Dialect::Codex
+    } else {
+        Dialect::Json
     };
-    let whole = parsed(&file, &read_text(&file)?)?;
-    let entry = entry_at(&whole, &at, name).ok_or_else(|| trf("there is no tool {}", &[name]))?;
-    let (mut server, values) = read_entry(agent, name, entry)?;
-    if source == "claude-project" {
-        server.directories = vec![directory.to_owned()];
+    let same = read_entry(&source.key, entry, dialect).is_some_and(|(server, values)| {
+        let listed = &found.server;
+        (&server.command, &server.args, &server.url) == (&listed.command, &listed.args, &listed.url)
+            && server.env_vars == listed.env_vars
+            && values == found.values
+    });
+    if !same {
+        return Err(changed());
     }
     Ok(Movable {
-        file,
-        agent,
-        server,
-        values,
+        file: source.file.clone(),
+        agent: source.agent,
+        key: source.key.clone(),
+        at: source.at.clone(),
         entry: entry.clone(),
-        at,
     })
 }
 
 /// The file without the entry, with all else as it was.
 fn without(moved: &Movable, text: &str) -> Result<String, String> {
-    let name = &moved.server.name;
+    let name = &moved.key;
     let failed = || {
         trf(
             "{} could not be edited",
@@ -239,24 +142,26 @@ fn write_private(file: &Path, text: &str, mode: u32) -> std::io::Result<()> {
     open.write_all(text.as_bytes())
 }
 
-/// Take the moved server out of the agent's file, after copying the file to `<name>.bak` beside it. A file whose
-/// entry changed since it was read is left as it is.
-pub fn remove_entry(moved: &Movable) -> Result<(), String> {
+/// Take the copies out of the one file that holds them all, after copying the file to `<name>.bak` beside it. A
+/// file where an entry changed since it was read is left as it is.
+pub fn remove_entries(moved: &[Movable]) -> Result<(), String> {
+    let Some(first) = moved.first() else {
+        return Ok(());
+    };
+    let shown = first.file.display().to_string();
+    let edit_failed = || trf("{} could not be edited", &[&shown]);
     // A link is followed, so that it stays one.
-    let file = fs::canonicalize(&moved.file)
-        .map_err(|error| format!("{}: {error}", moved.file.display()))?;
+    let file = fs::canonicalize(&first.file).map_err(|error| format!("{shown}: {error}"))?;
     let failed = |error: std::io::Error| format!("{}: {error}", file.display());
     let text = read_text(&file)?;
-    let whole = parsed(&moved.file, &text)?;
-    let same =
-        entry_at(&whole, &moved.at, &moved.server.name).is_some_and(|entry| *entry == moved.entry);
-    if !same {
-        return Err(trf(
-            "{} could not be edited",
-            &[&moved.file.display().to_string()],
-        ));
+    let mut written = text.clone();
+    for one in moved {
+        let whole = parsed(&one.file, &written)?;
+        if entry_at(&whole, &one.at, &one.key).is_none_or(|entry| *entry != one.entry) {
+            return Err(edit_failed());
+        }
+        written = without(one, &written)?;
     }
-    let written = without(moved, &text)?;
     let mode = fs::metadata(&file).map_err(failed)?.permissions().mode() & 0o777;
     write_private(&beside(&file, ".bak"), &text, mode).map_err(failed)?;
     let new = beside(&file, ".orcxide-new");
@@ -264,10 +169,7 @@ pub fn remove_entry(moved: &Movable) -> Result<(), String> {
     // The agent may have written it meanwhile; what it wrote is not undone.
     if read_text(&file)? != text {
         let _ = fs::remove_file(&new);
-        return Err(trf(
-            "{} could not be edited",
-            &[&moved.file.display().to_string()],
-        ));
+        return Err(edit_failed());
     }
     fs::rename(&new, &file).map_err(failed)
 }
@@ -275,58 +177,64 @@ pub fn remove_entry(moved: &Movable) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mcp_agents::{Places, discover};
+    use orcxide_core::Roots;
 
     #[test]
-    fn an_entry_is_read_whole_and_taken_out_with_the_rest_left_and_copied() {
+    fn copies_are_taken_out_of_their_files_with_the_rest_left_and_copied() {
         let root = std::env::temp_dir().join(format!("orcxide-mcpmove-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(root.join(".codex")).expect("directory");
-        let mut roots = Roots::under(&root);
-        roots.codex = root.join(".codex");
+        let roots = Roots::under(&root);
+        fs::create_dir_all(&roots.codex).expect("directory");
         let claude = root.join(".claude.json");
-        let project = root.join("repo");
-        let text = format!(
-            r#"{{"z": 1, "mcpServers": {{"a": {{"type": "http", "url": "https://h/mcp", "headers": {{"X-Key": "v"}}}},
-            "odd": {{"command": "run", "timeout": 5}}, "var": {{"command": "run", "env": {{"K": "${{K}}"}}}}}},
-            "projects": {{"{}": {{"mcpServers": {{"p": {{"command": "run", "env": {{"K": "v"}}}}}}}}}}}}"#,
-            project.display()
-        );
-        fs::write(&claude, &text).expect("write");
+        let text = r#"{"z": 1, "mcpServers": {"a": {"type": "http", "url": "https://h/mcp", "headers": {"X-Key": "v"}},
+            "odd": {"command": "run", "cwd": "/x"}},
+            "projects": {"/work/repo": {"mcpServers": {
+                "a": {"type": "http", "url": "https://h/mcp", "headers": {"X-Key": "v"}}}}}}"#;
+        fs::write(&claude, text).expect("write");
         let codex = "# mine\nmodel = \"m\"\n\n[mcp_servers.c]\ncommand = \"run\"\nargs = [\"x\"]\n";
         fs::write(roots.codex.join("config.toml"), codex).expect("write");
-        let read = |source, name| movable(&roots, &claude, &project, source, name);
-        assert!(read("claude", "odd").is_err(), "a setting that is not kept");
-        assert!(read("claude", "var").is_err(), "a variable in a value");
-        assert!(read("project", "a").is_err(), "a shared file");
+        let places = Places {
+            roots: &roots,
+            claude_file: claude.clone(),
+            config_home: None,
+        };
+        let found = discover(&places);
+        let named = |name: &str| found.iter().find(|f| f.server.name == name);
+        assert!(named("odd").is_none(), "a setting that is not kept");
 
-        let a = read("claude", "a").expect("movable");
-        assert_eq!(a.values["X-Key"], "v");
-        remove_entry(&a).expect("removed");
+        let a = named("a").expect("listed");
+        assert_eq!((a.sources.len(), a.values["X-Key"].as_str()), (2, "v"));
+        let copies: Vec<Movable> = a
+            .sources
+            .iter()
+            .map(|source| movable(a, source).expect("movable"))
+            .collect();
+        remove_entries(&copies).expect("removed");
         let left: Value = parsed(&claude, &read_text(&claude).expect("read")).expect("valid");
         assert!(left["mcpServers"]["a"].is_null() && left["mcpServers"]["odd"].is_object());
+        assert!(left["projects"]["/work/repo"]["mcpServers"]["a"].is_null());
         assert_eq!(left["z"], 1);
+        // One copy of the file as it was, whatever number of entries went.
         assert_eq!(
             read_text(&root.join(".claude.json.bak")).expect("copy"),
             text
         );
-        assert!(remove_entry(&a).is_err(), "gone already");
+        assert!(remove_entries(&copies).is_err(), "gone already");
 
-        let p = read("claude-project", "p").expect("movable");
-        assert_eq!(p.server.directories, std::slice::from_ref(&project));
-        assert_eq!(p.server.env_vars, ["K"]);
-        remove_entry(&p).expect("removed");
-
-        let c = read("codex", "c").expect("movable");
+        let c = named("c").expect("listed");
+        let copy = movable(c, &c.sources[0]).expect("movable");
         // Changed since it was read.
         let changed = codex.replace("\"x\"", "\"y\"");
         fs::write(roots.codex.join("config.toml"), &changed).expect("write");
-        assert!(remove_entry(&c).is_err());
+        assert!(remove_entries(std::slice::from_ref(&copy)).is_err());
+        assert!(movable(c, &c.sources[0]).is_err());
         assert_eq!(
             read_text(&roots.codex.join("config.toml")).expect("read"),
             changed
         );
         fs::write(roots.codex.join("config.toml"), codex).expect("write");
-        remove_entry(&c).expect("removed");
+        remove_entries(&[copy]).expect("removed");
         let left = read_text(&roots.codex.join("config.toml")).expect("read");
         assert!(
             left.contains("# mine") && left.contains("model = \"m\""),

@@ -56,6 +56,7 @@ mod look;
 mod lsp;
 mod marketplace;
 mod mcp;
+mod mcp_agents;
 mod mcp_bridge;
 mod mcp_move;
 mod opencode;

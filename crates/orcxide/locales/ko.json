@@ -7075,5 +7075,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "서버 URL, 시작 명령 또는 구성을 붙여넣거나 세부 정보를 직접 입력하세요.",
   "Check a server to add.": "추가할 서버를 선택하세요.",
   "Add {} servers": "서버 {}개 추가",
-  "Enter key": "키 입력"
+  "Enter key": "키 입력",
+  "Move all to orcxide": "모두 orcxide로 이동",
+  "Move {} servers to orcxide?": "서버 {}개를 orcxide로 이동할까요?",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "서버를 하나씩 이동하며 실패하면 멈춥니다. orcxide가 각 서버 항목을 추가하거나 다시 사용하고 {} 설정에서 사본을 제거합니다. 편집하기 전에 각 파일을 백업합니다.",
+  "That server changed in its agent’s settings. Refresh and try again.": "이 서버가 에이전트 설정에서 변경되었습니다. 새로 고친 후 다시 시도하세요.",
+  "{} · {} only": "{} · {}에서만",
+  "Found {} servers in {}": "{}에서 서버 {}개를 찾았습니다"
 }

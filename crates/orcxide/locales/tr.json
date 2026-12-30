@@ -7102,5 +7102,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "Bir sunucu URL'si, başlatma komutu veya yapılandırma yapıştırın ya da ayrıntıları kendiniz girin.",
   "Check a server to add.": "Eklemek için bir sunucu işaretleyin.",
   "Add {} servers": "{} sunucu ekle",
-  "Enter key": "Anahtarı gir"
+  "Enter key": "Anahtarı gir",
+  "Move all to orcxide": "Tümünü orcxide'a taşı",
+  "Move {} servers to orcxide?": "{} sunucu orcxide'a taşınsın mı?",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "Sunucular tek tek taşınır, hata olursa durulur. orcxide her sunucu kaydını ekler veya yeniden kullanır ve kopyaları {} ayarlarından kaldırır. Her dosya düzenlenmeden önce yedeklenir.",
+  "That server changed in its agent’s settings. Refresh and try again.": "Bu sunucu ajanının ayarlarında değişti. Yenileyip tekrar deneyin.",
+  "{} · {} only": "{} · yalnızca {}",
+  "Found {} servers in {}": "{} içinde {} sunucu bulundu"
 }

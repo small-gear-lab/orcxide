@@ -8875,7 +8875,13 @@ fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {
             workbench.close_mcp_form_for_test(window, cx);
-            workbench.ask_to_move_server("codex", "theirs", window, cx);
+            let found = &workbench.settings.mcp.found;
+            let theirs: Vec<_> = found
+                .iter()
+                .filter(|f| f.server.name == "theirs")
+                .cloned()
+                .collect();
+            workbench.ask_to_move_servers(theirs, window, cx);
         });
     });
     cx.run_until_parked();

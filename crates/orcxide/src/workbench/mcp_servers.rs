@@ -36,8 +36,9 @@ use crate::bot_tool_oauth::Status;
 use crate::bot_tools;
 use crate::config::Config;
 use crate::i18n::{tr, trf};
-use crate::mcp::{self, Connection, Found, McpServer};
-use crate::mcp_move::{self, Movable};
+use crate::mcp::{self, Connection, McpServer};
+use crate::mcp_agents::{self, Discovered};
+use crate::mcp_move;
 
 const KEY: &str = "agents.mcp_servers";
 /// The agents that can be handed servers.
@@ -45,8 +46,8 @@ const AGENTS: [&str; 2] = ["claude", "codex"];
 
 #[derive(Default)]
 pub(super) struct Servers {
-    /// What the agents have configured, as it was last read.
-    pub(super) found: Vec<Found>,
+    /// What the agents have configured for the user, as it was last read.
+    pub(super) found: Vec<Discovered>,
     pub(super) form: Option<Form>,
     /// The one whose agents and workspaces are shown.
     opened: Option<String>,
@@ -293,8 +294,16 @@ fn word(id: &'static str, at: usize, said: &'static str) -> Stateful<Div> {
 impl Workbench {
     /// Read what the agents have configured, for the workspace that is shown.
     pub(super) fn read_mcp(&mut self) {
-        let directory = self.workspace().path.clone().unwrap_or_default();
-        self.settings.mcp.found = self.agent_servers(&directory);
+        let Some(roots) = &self.session_roots else {
+            return;
+        };
+        let config = std::env::var_os("XDG_CONFIG_HOME").filter(|_| !cfg!(test));
+        let places = mcp_agents::Places {
+            roots,
+            claude_file: claude_file(roots),
+            config_home: config.map(PathBuf::from),
+        };
+        self.settings.mcp.found = mcp_agents::discover(&places);
     }
 
     /// The page is shown: read what the agents have, and check the servers of orcxide, as Orca does.
@@ -569,12 +578,7 @@ impl Workbench {
                 )
                 .children(self.restart_idle_button(cx))
                 .child(card(own).children(empty))
-                .children((!theirs.is_empty()).then(|| {
-                    div()
-                        .pt_2()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(tr("In your agents"))
-                }))
+                .children((!theirs.is_empty()).then(|| self.found_heading(cx)))
                 .children((!theirs.is_empty()).then(|| card(theirs))),
         )
     }
@@ -782,55 +786,113 @@ impl Workbench {
         Some(div().flex().flex_col().child(heading).child(list))
     }
 
-    /// The server of an agent that the row of `found` stands for, read whole.
-    fn movable(&self, source: &str, name: &str) -> Result<Movable, String> {
-        let roots = self.session_roots.as_ref();
-        let roots = roots.ok_or_else(|| trf("there is no tool {}", &[name]))?;
-        let directory = self.workspace().path.clone().unwrap_or_default();
-        mcp_move::movable(roots, &claude_file(roots), &directory, source, name)
+    /// The server as orcxide would keep it: on for the folders its copies were limited to and for the agents whose
+    /// copies were on. `None` when one of those folders is no repository that is listed, so that it stays with its
+    /// agent.
+    fn taken_in(&self, found: &Discovered) -> Option<McpServer> {
+        let mut server = found.server.clone();
+        let places = self.mcp_places();
+        let projects = found.projects();
+        if !projects
+            .iter()
+            .all(|project| places.iter().any(|(place, _)| place == project))
+        {
+            return None;
+        }
+        server.directories = projects;
+        let on: Vec<&str> = AGENTS
+            .into_iter()
+            .filter(|agent| !found.off_for(agent))
+            .collect();
+        server.off = on.is_empty();
+        if on.len() == 1 {
+            server.agents = on.into_iter().map(str::to_owned).collect();
+        }
+        Some(server)
     }
 
-    /// Ask before a server is taken out of an agent's file, naming the file and what goes from it.
-    pub(super) fn ask_to_move_server(
+    /// Whether Move would take anything out: a server is moved only out of the agents that get those of orcxide.
+    fn moves(found: &Discovered) -> bool {
+        found
+            .sources
+            .iter()
+            .any(|source| mcp_move::reached(source.agent))
+    }
+
+    /// Ask before servers are taken out of the agents' files, naming the files and what goes from them.
+    pub(super) fn ask_to_move_servers(
         &mut self,
-        source: &'static str,
-        name: &str,
+        moved: Vec<Discovered>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let moved = match self.movable(source, name) {
-            Ok(moved) => moved,
-            Err(error) => {
-                self.settings.mcp.say(error);
-                cx.notify();
-                return;
-            }
-        };
-        let agent = if moved.agent == "claude" {
-            "Claude Code"
+        let taken = moved.iter().flat_map(|found| &found.sources);
+        let taken: Vec<&mcp_agents::Source> =
+            taken.filter(|s| mcp_move::reached(s.agent)).collect();
+        let mut agents: Vec<&str> = taken.iter().map(|s| agent_label(s.agent)).collect();
+        agents.sort_unstable();
+        agents.dedup();
+        let agents = agents.join(", ");
+        let mut files: Vec<String> = taken.iter().map(|s| s.file.display().to_string()).collect();
+        files.sort();
+        files.dedup();
+        let (title, said) = if let [one] = &moved[..] {
+            (
+                trf("Move {} to orcxide?", &[&one.server.name]),
+                trf(
+                    "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.",
+                    &[&agents],
+                ),
+            )
         } else {
-            "Codex"
+            (
+                trf("Move {} servers to orcxide?", &[&moved.len().to_string()]),
+                trf(
+                    "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.",
+                    &[&agents],
+                ),
+            )
         };
-        let lines = vec![
-            Line::Text(trf(
-                "Add this host’s server entry, and remove {}’s copy from its settings. The file is backed up first. Agents started outside orcxide no longer have it.",
-                &[agent],
-            )),
-            Line::Warning(moved.file.display().to_string()),
-            Line::Item(format!("{name} · {}", reached(&moved.server))),
-        ];
-        let title = trf("Move {} to orcxide?", &[name]);
+        let mut lines = vec![Line::Text(said)];
+        lines.extend(files.into_iter().map(Line::Warning));
+        lines.extend(moved.iter().map(|found| {
+            let server = &found.server;
+            Line::Item(format!("{} · {}", server.name, reached(server)))
+        }));
         let go = Choice::new("confirm-move-server", "Move", true, move |this, _, cx| {
-            this.move_server(&moved, cx);
+            for found in &moved {
+                if !this.take_in_server(found, true, cx) {
+                    break;
+                }
+            }
+            this.read_mcp();
+            cx.notify();
         });
         let ticket = self.next_id();
         let asked = Confirmation::new(title, lines, vec![go], ticket, cx);
         self.ask_confirmation(asked, window, cx);
     }
 
-    /// Add it first, then take it out of the agent's file, so that a failure never loses it.
-    fn move_server(&mut self, moved: &Movable, cx: &mut Context<Self>) {
-        let server = &moved.server;
+    /// Add one of the agents to the servers of orcxide, with its values; with `moving`, take it out of the agents'
+    /// files then, so that a failure never loses it. Says whether it is done.
+    fn take_in_server(&mut self, found: &Discovered, moving: bool, cx: &mut Context<Self>) -> bool {
+        let Some(server) = self.taken_in(found) else {
+            return false;
+        };
+        // Read the copies before anything is changed.
+        let copies: Result<Vec<mcp_move::Movable>, String> = found
+            .sources
+            .iter()
+            .filter(|source| moving && mcp_move::reached(source.agent))
+            .map(|source| mcp_move::movable(found, source))
+            .collect();
+        let mut copies = match copies {
+            Ok(copies) => copies,
+            Err(error) => {
+                self.settings.mcp.say(error);
+                return false;
+            }
+        };
         let had = self
             .agents
             .mcp_servers
@@ -839,64 +901,174 @@ impl Workbench {
         // One that is here already, with the same definition, serves as it is.
         let same = had.is_some_and(|had| {
             (&had.command, &had.args, &had.url) == (&server.command, &server.args, &server.url)
-                && self.mcp_values(&server.name) == moved.values
+                && self.mcp_values(&server.name) == found.values
         });
         if !same {
-            if !self.add_server(server, cx) {
-                return;
+            if !self.add_server(&server, cx) {
+                return false;
             }
-            self.keep_moved(server, moved.values.clone(), cx);
-            if self.mcp_values(&server.name) != moved.values {
-                return;
+            self.keep_moved(&server, found.values.clone(), cx);
+            if self.mcp_values(&server.name) != found.values {
+                return false;
             }
         }
-        if let Err(error) = mcp_move::remove_entry(moved) {
-            self.settings.mcp.say(error);
+        while let Some(file) = copies.first().map(|copy| copy.file.clone()) {
+            let (here, rest) = copies.into_iter().partition(|copy| copy.file == file);
+            copies = rest;
+            let here: Vec<mcp_move::Movable> = here;
+            if let Err(error) = mcp_move::remove_entries(&here) {
+                self.settings.mcp.say(error);
+                return false;
+            }
         }
-        self.read_mcp();
-        cx.notify();
+        true
     }
 
-    /// One that an agent has configured: it can be moved or copied, and its file is left as it is.
-    fn found_server_row(&self, at: usize, found: &Found, cx: &Context<Self>) -> Div {
+    /// One that agents have configured: it can be moved or copied, and its files can be opened.
+    fn found_server_row(&self, at: usize, found: &Discovered, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
-        let server = found.server.clone();
         let have = self
             .agents
             .mcp_servers
             .iter()
-            .any(|s| s.name == server.name);
+            .any(|s| s.name == found.server.name);
+        let agents = found.agents().into_iter().map(agent_label);
+        let agents = agents.collect::<Vec<_>>().join(", ");
+        let projects: Vec<String> = found
+            .projects()
+            .iter()
+            .map(|p| {
+                p.file_name()
+                    .unwrap_or(p.as_os_str())
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        let line = if projects.is_empty() {
+            agents
+        } else {
+            trf("{} · {} only", &[&agents, &projects.join(", ")])
+        };
+        let movable = self.taken_in(found).is_some();
+        let moves = Self::moves(found);
+        let (to_move, to_copy) = (found.clone(), found.clone());
+        let mut files: Vec<PathBuf> = found.sources.iter().map(|s| s.file.clone()).collect();
+        files.dedup();
+        let opens = files.into_iter().enumerate().map(|(number, file)| {
+            let name = file.file_name().unwrap_or_default().to_string_lossy();
+            let said = format!("{} {name}", tr("Open"));
+            div()
+                .id(("mcp-open", at * 100 + number))
+                .px_1()
+                .cursor_pointer()
+                .child(said)
+                .on_click(move |_, _, cx| cx.open_with_system(&file))
+        });
         div()
             .flex()
             .items_center()
             .gap_3()
             .px_4()
             .py_2()
-            .child(div().flex_1().min_w_0().child(server.name.clone()).child(
-                div().truncate().text_color(muted).child(format!(
-                    "{} · {}",
-                    found.source,
-                    reached(&server)
-                )),
-            ))
-            .children(mcp_move::movable_from(found.source).then(|| {
-                let (source, name) = (found.source, found.server.name.clone());
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(found.server.name.clone())
+                    .child(
+                        div()
+                            .truncate()
+                            .text_color(muted)
+                            .child(reached(&found.server)),
+                    )
+                    .child(div().truncate().text_color(muted).child(line)),
+            )
+            .children((movable && moves).then(|| {
                 word("mcp-move", at, "Move to orcxide").on_click(cx.listener(
                     move |this, _, window, cx| {
-                        this.ask_to_move_server(source, &name, window, cx);
+                        this.ask_to_move_servers(vec![to_move.clone()], window, cx);
                     },
                 ))
             }))
-            .children((!have).then(|| {
+            .children((movable && !have).then(|| {
                 word("mcp-copy", at, "Copy to orcxide").on_click(cx.listener(
                     move |this, _, _, cx| {
-                        let mut copied = server.clone();
-                        // What can hold a key stays where it is.
-                        copied.url = copied.url.as_deref().map(mcp::without_secrets);
-                        this.add_server(&copied, cx);
+                        this.take_in_server(&to_copy, false, cx);
+                        cx.notify();
                     },
                 ))
             }))
+            .children(opens)
+    }
+
+    /// What heads the servers of the agents: how many there are, "Refresh" and "Move all".
+    fn found_heading(&self, cx: &Context<Self>) -> Div {
+        let found = &self.settings.mcp.found;
+        let mut agents: Vec<&str> = found
+            .iter()
+            .flat_map(Discovered::agents)
+            .map(agent_label)
+            .collect();
+        agents.sort_unstable();
+        agents.dedup();
+        let summary = trf(
+            "Found {} servers in {}",
+            &[&found.len().to_string(), &agents.join(", ")],
+        );
+        let movable: Vec<Discovered> = found
+            .iter()
+            .filter(|one| Self::moves(one) && self.taken_in(one).is_some())
+            .cloned()
+            .collect();
+        let all = (movable.len() > 1).then(|| {
+            word("mcp-move-all", 0, "Move all to orcxide").on_click(cx.listener(
+                move |this, _, window, cx| {
+                    this.ask_to_move_servers(movable.clone(), window, cx);
+                },
+            ))
+        });
+        let refresh =
+            word("mcp-refresh", 0, "Refresh").on_click(cx.listener(|this, _, window, cx| {
+                this.open_mcp_page(window, cx);
+                cx.notify();
+            }));
+        div()
+            .pt_2()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .flex_1()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(tr("In your agents")),
+                    )
+                    .child(div().text_color(cx.theme().muted_foreground).child(summary)),
+            )
+            .children(all)
+            .child(refresh)
+    }
+}
+
+/// The name of an agent as it is said.
+fn agent_label(agent: &str) -> &str {
+    match agent {
+        "claude" => "Claude Code",
+        "codex" => "Codex",
+        "opencode" => "OpenCode",
+        "gemini" => "Gemini CLI",
+        "copilot" => "GitHub Copilot",
+        "pi" => "Pi",
+        "grok" => "Grok",
+        "cursor" => "Cursor",
+        "droid" => "Droid",
+        "amp" => "Amp",
+        "antigravity" => "Antigravity",
+        "muse" => "Muse",
+        "zcode" => "ZCode",
+        other => other,
     }
 }
 

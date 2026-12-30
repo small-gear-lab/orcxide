@@ -7074,5 +7074,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "サーバーの URL、起動コマンド、または設定を貼り付けるか、詳細を自分で入力してください。",
   "Check a server to add.": "追加するサーバーにチェックを入れてください。",
   "Add {} servers": "{} 個のサーバーを追加",
-  "Enter key": "キーを入力"
+  "Enter key": "キーを入力",
+  "Move all to orcxide": "すべて orcxide に移動",
+  "Move {} servers to orcxide?": "{} 件のサーバーを orcxide に移動しますか？",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "サーバーを 1 件ずつ移動し、失敗したところで止めます。orcxide は各サーバーの項目を追加または再利用し、{} の設定からコピーを削除します。編集の前に各ファイルをバックアップします。",
+  "That server changed in its agent’s settings. Refresh and try again.": "そのサーバーはエージェントの設定で変更されました。更新してやり直してください。",
+  "{} · {} only": "{} · {} のみ",
+  "Found {} servers in {}": "{} で {} 個のサーバーが見つかりました"
 }

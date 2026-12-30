@@ -7365,5 +7365,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "Вставьте URL сервера, команду запуска или конфигурацию либо введите данные вручную.",
   "Check a server to add.": "Отметьте сервер, чтобы добавить его.",
   "Add {} servers": "Добавить серверы ({})",
-  "Enter key": "Ввести ключ"
+  "Enter key": "Ввести ключ",
+  "Move all to orcxide": "Переместить все в orcxide",
+  "Move {} servers to orcxide?": "Переместить серверы ({}) в orcxide?",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "Серверы перемещаются по одному, при ошибке перемещение останавливается. orcxide добавляет или повторно использует каждую запись сервера и удаляет копии из настроек {}. Перед изменением каждого файла создаётся его копия.",
+  "That server changed in its agent’s settings. Refresh and try again.": "Этот сервер изменился в настройках агента. Обновите и повторите попытку.",
+  "{} · {} only": "{} · только {}",
+  "Found {} servers in {}": "Найдено серверов в {}: {}"
 }

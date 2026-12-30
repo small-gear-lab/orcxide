@@ -6224,11 +6224,13 @@ for it, in the way of a bot's tools: the values are in `mcp/.orcxide/bot-tools.j
 owner can read, and the tokens in the keyring. An agent is handed `orcxide bot tools serve` for such a server, so that
 neither reaches it. A saved value is never shown; replacing or removing one asks first.
 
-"Move to orcxide" takes a server that Claude Code or Codex has for the user into the settings, values and all, and
-then removes it from the agent's file, after copying the file to `<name>.bak`. It asks first, naming the file. As in
-Orca a repository's `.mcp.json` is never edited. An entry with a setting that orcxide does not keep, or with `${...}`
-in a value, is left to be copied. Not as in Orca, which splices the text, Claude Code's file is written again as a
-whole: the keys keep their order and are indented by two spaces.
+"In your agents" lists, as Orca does, the servers that each agent keeps in its own files for the user (Claude Code,
+Codex, OpenCode, Gemini CLI, Copilot, Pi, Grok, Cursor, Droid, Amp, Antigravity, Muse, ZCode), one row for each name
+and definition; an entry that orcxide could not run as its agent does is not listed. "Move to orcxide" and "Move all"
+add the server, values and all, and then remove it from the files of Claude Code and Codex, the agents that are given
+it again, after copying each file to `<name>.bak`. They ask first, naming the files. Copies of other agents stay, and
+their servers can only be copied. A repository's `.mcp.json` is listed with the project. Not as in Orca, which splices
+the text, Claude Code's file is written again as a whole: the keys keep their order and are indented by two spaces.
 
 After a change the page has "Restart N idle sessions" for the chats in terminals that have nothing at stake, as the
 idle sweep judges it: their agents are started again in their conversations. Not as in Orca, chats over the protocol

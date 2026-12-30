@@ -7075,5 +7075,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "粘贴服务器 URL、启动命令或配置，也可以自己填写详细信息",
   "Check a server to add.": "勾选要添加的服务器",
   "Add {} servers": "添加 {} 个服务器",
-  "Enter key": "输入密钥"
+  "Enter key": "输入密钥",
+  "Move all to orcxide": "全部移到 orcxide",
+  "Move {} servers to orcxide?": "要将 {} 个服务器移到 orcxide 吗？",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "一次移动一个服务器，失败时停止。orcxide 会添加或沿用各服务器条目，并从 {} 的设置中移除副本。编辑前会先备份每个文件。",
+  "That server changed in its agent’s settings. Refresh and try again.": "该服务器在其代理的设置中已更改。请刷新后重试。",
+  "{} · {} only": "{} · 仅限 {}",
+  "Found {} servers in {}": "在 {} 中找到 {} 个服务器"
 }

@@ -7178,5 +7178,11 @@
   "Paste a server URL, start command or config, or enter the details yourself.": "Collez l'URL d'un serveur, une commande de démarrage ou une configuration, ou saisissez les détails vous-même.",
   "Check a server to add.": "Cochez un serveur à ajouter.",
   "Add {} servers": "Ajouter {} serveurs",
-  "Enter key": "Saisir la clé"
+  "Enter key": "Saisir la clé",
+  "Move all to orcxide": "Tout déplacer vers orcxide",
+  "Move {} servers to orcxide?": "Déplacer {} serveurs vers orcxide ?",
+  "Move one server at a time, stopping on failure. orcxide adds or reuses each server entry and removes the copies from the settings of {}. It backs up each file before editing it.": "Un serveur à la fois, avec arrêt en cas d’échec. orcxide ajoute ou réutilise chaque entrée de serveur et retire les copies des réglages de {}. Chaque fichier est sauvegardé avant d’être modifié.",
+  "That server changed in its agent’s settings. Refresh and try again.": "Ce serveur a changé dans les réglages de son agent. Actualisez et réessayez.",
+  "{} · {} only": "{} · {} uniquement",
+  "Found {} servers in {}": "{} serveurs trouvés dans {}"
 }
