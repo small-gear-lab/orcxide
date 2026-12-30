@@ -7361,5 +7361,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "Вход будет удалён; войдите заново для нового адреса. {}",
   "All but {}": "Все, кроме {}",
   "No workspaces": "Нет рабочих пространств",
-  "Workspaces added later": "Рабочие пространства, добавленные позже"
+  "Workspaces added later": "Рабочие пространства, добавленные позже",
+  "Paste a server URL, start command or config, or enter the details yourself.": "Вставьте URL сервера, команду запуска или конфигурацию либо введите данные вручную.",
+  "Check a server to add.": "Отметьте сервер, чтобы добавить его.",
+  "Add {} servers": "Добавить серверы ({})"
 }

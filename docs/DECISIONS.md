@@ -1594,7 +1594,7 @@ and the date and the usage examples.
 
 The servers of the screen are `[[agents.mcp_servers]]`, handed to Claude Code and Codex on their command line (D10).
 What an agent has configured is listed and can be copied; the file of the agent is not changed, so there is no
-"Move". Of pasted variables only the names are kept. Not there of Orca's screen: the catalog, sign-in, saved keys,
+"Move". Values that a paste gives are kept as described under "Editing a server". Not there of Orca's screen: the catalog, sign-in, saved keys,
 the check of a connection, servers of plugins, the management of the files of the agents, and other agents than these
 two. An entry cannot be turned off for both agents; it is removed.
 
@@ -6356,3 +6356,8 @@ Which workspaces get a server is chosen by repository and folder, not by worktre
 in Orca. `directories` are the only ones that get it, `except_directories` those that do not get one that every new one
 gets, and `only_directories` means that even an empty `directories` is the whole choice. A linked worktree counts as
 the repository that its `.git` file names. An older entry that names a worktree still holds for what is under it.
+
+A paste in "Add a server" is read as that of a bot's tools: a URL, a start command, a `claude mcp add` or
+`codex mcp add` line or a config, several of them at once, with the values of their headers and variables. The values
+go beside the settings, never into them. Orca's editor shows a row for each field of the one server before it is
+added; here the pasted text is what is added, with fields for its name and for more headers or variables.

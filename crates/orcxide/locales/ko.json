@@ -7071,5 +7071,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "로그인 정보가 삭제됩니다. 새 주소에는 다시 로그인하세요. {}",
   "All but {}": "{} 제외 전체",
   "No workspaces": "워크스페이스 없음",
-  "Workspaces added later": "나중에 추가하는 워크스페이스"
+  "Workspaces added later": "나중에 추가하는 워크스페이스",
+  "Paste a server URL, start command or config, or enter the details yourself.": "서버 URL, 시작 명령 또는 구성을 붙여넣거나 세부 정보를 직접 입력하세요.",
+  "Check a server to add.": "추가할 서버를 선택하세요.",
+  "Add {} servers": "서버 {}개 추가"
 }

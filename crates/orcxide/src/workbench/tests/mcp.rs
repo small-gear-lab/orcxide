@@ -105,3 +105,42 @@ fn a_server_is_renamed_and_edited_but_its_saved_values_stay_where_they_were_give
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_paste_of_several_servers_adds_them_with_the_values_it_gave(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcppaste-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let user = files.user.clone();
+    let paste = r#"{"mcpServers":{
+        "web":{"url":"https://host.invalid/mcp","headers":{"Authorization":"Bearer hidden"}},
+        "tool":{"command":"run","env":{"TOKEN":"hidden"}}}}"#;
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            workbench.open_mcp_form(window, cx);
+            let form = workbench.settings.mcp.form.as_ref().expect("the dialog");
+            let pasted = form.pasted.clone();
+            pasted.update(cx, |input, cx| input.set_value(paste, window, cx));
+            workbench.save_mcp_form(window, cx);
+            assert!(workbench.settings.mcp.form.is_none());
+            assert_eq!(
+                workbench.mcp_values("web")["Authorization"],
+                "Bearer hidden"
+            );
+            assert_eq!(workbench.mcp_values("tool")["TOKEN"], "hidden");
+        });
+    });
+    // The values are kept beside the settings, not in them.
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(
+        written.contains("web") && written.contains("tool"),
+        "{written}"
+    );
+    assert!(!written.contains("hidden"), "{written}");
+    let _ = std::fs::remove_dir_all(&root);
+}

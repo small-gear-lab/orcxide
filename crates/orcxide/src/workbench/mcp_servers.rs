@@ -20,7 +20,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, value};
@@ -29,7 +28,7 @@ use super::Id;
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
-use super::mcp_catalog::{APPS, App as Listed, Category};
+use super::mcp_add::Form;
 use super::mcp_keys::{Fields, Signing};
 use super::mcp_launch::Launch;
 use super::settings::{managed, read_document, save_document};
@@ -79,14 +78,6 @@ impl Servers {
             self.opened = Some(new.to_owned());
         }
     }
-}
-
-/// The dialog that adds a server.
-pub(super) struct Form {
-    pub(super) name: Entity<InputState>,
-    pub(super) pasted: Entity<TextareaState>,
-    /// The group of the catalog that is listed; all of them without one.
-    category: Option<Category>,
 }
 
 fn list_of(document: &mut DocumentMut) -> Result<&mut ArrayOfTables, String> {
@@ -269,7 +260,7 @@ pub(super) fn status(server: &McpServer, found: Option<Connection>) -> String {
     }
 }
 
-fn chip(id: &'static str, at: usize, said: String, on: bool, cx: &App) -> Stateful<Div> {
+pub(super) fn chip(id: &'static str, at: usize, said: String, on: bool, cx: &App) -> Stateful<Div> {
     div()
         .id((id, at))
         .debug_selector(move || format!("{id}-{at}"))
@@ -415,7 +406,7 @@ impl Workbench {
     }
 
     /// Add one, under a name that is not taken.
-    fn add_server(&mut self, server: &McpServer, cx: &mut Context<Self>) -> bool {
+    pub(super) fn add_server(&mut self, server: &McpServer, cx: &mut Context<Self>) -> bool {
         let taken = self
             .agents
             .mcp_servers
@@ -435,157 +426,6 @@ impl Workbench {
             return false;
         }
         self.put_server(&server.name, Some(server), cx)
-    }
-
-    pub(super) fn open_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = cx.new(|cx| InputState::new(window, cx));
-        let pasted = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
-        self.settings.mcp.said = None;
-        let category = None;
-        self.settings.mcp.form = Some(Form {
-            name,
-            pasted,
-            category,
-        });
-        self.focus_mcp_form(window, cx);
-        cx.notify();
-    }
-
-    /// Give the keys to the dialog, when it is open.
-    pub(super) fn focus_mcp_form(&self, window: &mut Window, cx: &mut App) -> bool {
-        let Some(form) = &self.settings.mcp.form else {
-            return false;
-        };
-        form.pasted
-            .update(cx, |pasted, cx| pasted.focus(window, cx));
-        true
-    }
-
-    #[cfg(test)]
-    pub(super) fn close_mcp_form_for_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_mcp_form(window, cx);
-    }
-
-    fn close_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings.mcp.form = None;
-        self.settings.mcp.said = None;
-        self.focus_active(window, cx);
-        cx.notify();
-    }
-
-    pub(super) fn save_mcp_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(form) = &self.settings.mcp.form else {
-            return;
-        };
-        let name = form.name.read(cx).value().trim().to_owned();
-        match mcp::pasted(&form.pasted.read(cx).value()) {
-            Ok(mut server) => {
-                if !name.is_empty() {
-                    server.name = name;
-                }
-                if self.add_server(&server, cx) {
-                    self.close_mcp_form(window, cx);
-                }
-            }
-            Err(error) => {
-                self.settings.mcp.said = Some(error.into());
-                cx.notify();
-            }
-        }
-    }
-
-    /// Add one of the catalog; one whose address is only the usual one is put in the fields to be looked at.
-    fn add_listed(&mut self, app: &Listed, window: &mut Window, cx: &mut Context<Self>) {
-        if app.fills {
-            if let Some(form) = &self.settings.mcp.form {
-                let (name, pasted) = (form.name.clone(), form.pasted.clone());
-                name.update(cx, |name, cx| name.set_value(app.id, window, cx));
-                pasted.update(cx, |pasted, cx| {
-                    pasted.set_value(app.url, window, cx);
-                    pasted.focus(window, cx);
-                });
-            }
-            return;
-        }
-        let server = McpServer {
-            name: app.id.to_owned(),
-            url: Some(app.url.to_owned()),
-            ..McpServer::default()
-        };
-        if self.add_server(&server, cx) {
-            self.close_mcp_form(window, cx);
-        }
-    }
-
-    /// The catalog: chips that narrow it, and a row for each server.
-    fn mcp_catalog(&self, chosen: Option<Category>, cx: &Context<Self>) -> Div {
-        let muted = cx.theme().muted_foreground;
-        let listed =
-            std::iter::once(None).chain(Category::ALL.into_iter().filter_map(|category| {
-                APPS.iter()
-                    .any(|app| app.category == category)
-                    .then_some(Some(category))
-            }));
-        let chips = listed.enumerate().map(|(at, category)| {
-            let said = tr(category.map_or("All", Category::name)).to_owned();
-            chip("mcp-category", at, said, category == chosen, cx).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    if let Some(form) = &mut this.settings.mcp.form {
-                        form.category = category;
-                        cx.notify();
-                    }
-                },
-            ))
-        });
-        let shown = APPS
-            .iter()
-            .filter(|app| chosen.is_none_or(|category| app.category == category));
-        let rows = shown.map(|app| {
-            let have = self
-                .agents
-                .mcp_servers
-                .iter()
-                .any(|server| server.name == app.id || server.url.as_deref() == Some(app.url));
-            let add = div()
-                .id(SharedString::from(format!("mcp-add-{}", app.id)))
-                .debug_selector(move || format!("mcp-add-{}", app.id))
-                .px_2()
-                .cursor_pointer()
-                .child(tr("Add"))
-                .on_click(cx.listener(move |this, _, window, cx| this.add_listed(app, window, cx)));
-            div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .py_1()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(app.name)
-                        .child(div().truncate().text_color(muted).child(tr(app.line))),
-                )
-                .child(if have {
-                    div()
-                        .text_color(muted)
-                        .child(tr("Added"))
-                        .into_any_element()
-                } else {
-                    add.into_any_element()
-                })
-        });
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(div().flex().flex_wrap().gap_1().children(chips))
-            .child(
-                div()
-                    .id("mcp-catalog")
-                    .max_h(px(280.))
-                    .overflow_y_scroll()
-                    .children(rows),
-            )
     }
 
     pub(super) fn ask_to_remove_server(
@@ -619,47 +459,6 @@ impl Workbench {
         );
         let asked = Confirmation::new(title, lines, vec![remove], 0, cx);
         self.ask_confirmation(asked, window, cx);
-    }
-
-    /// The title of the dialog, and its content.
-    pub(super) fn mcp_form_view(&self, cx: &Context<Self>) -> Option<(&'static str, AnyElement)> {
-        let form = self.settings.mcp.form.as_ref()?;
-        let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    this.close_mcp_form(window, cx);
-                }
-            }))
-            .child(self.mcp_catalog(form.category, cx))
-            .child(heading("Custom server"))
-            .child(div().text_color(cx.theme().muted_foreground).child(tr(
-                "Paste a server URL, start command or config. Saved keys and sign-ins aren’t copied.",
-            )))
-            .child(heading("Name"))
-            .child(Input::new(&form.name))
-            .child(heading("Server URL, start command or config"))
-            .child(Textarea::new(&form.pasted))
-            .children(self.settings.mcp.said.clone())
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap_2()
-                    .child(button("mcp-cancel", tr("Cancel"), false, cx).on_click(
-                        cx.listener(|this, _, window, cx| this.close_mcp_form(window, cx)),
-                    ))
-                    .child(
-                        button("mcp-save", tr("Add"), true, cx).on_click(cx.listener(
-                            |this, _, window, cx| this.save_mcp_form(window, cx),
-                        )),
-                    ),
-            );
-        Some((tr("Add a server"), body.into_any_element()))
     }
 
     /// The section of the settings: the servers that have `sought`.

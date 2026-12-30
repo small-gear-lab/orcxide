@@ -7181,5 +7181,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "Se elimina su inicio de sesión; vuelve a iniciar sesión para la nueva dirección. {}",
   "All but {}": "Todos excepto {}",
   "No workspaces": "Ningún espacio de trabajo",
-  "Workspaces added later": "Espacios de trabajo agregados más adelante"
+  "Workspaces added later": "Espacios de trabajo agregados más adelante",
+  "Paste a server URL, start command or config, or enter the details yourself.": "Pega una URL de servidor, un comando de inicio o una configuración, o introduce los detalles tú mismo.",
+  "Check a server to add.": "Marca un servidor para agregarlo.",
+  "Add {} servers": "Agregar selección ({})"
 }

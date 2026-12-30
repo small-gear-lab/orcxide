@@ -7098,5 +7098,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "Oturum bilgisi silinir; yeni adres için yeniden oturum açın. {}",
   "All but {}": "{} dışındakilerin tümü",
   "No workspaces": "Çalışma alanı yok",
-  "Workspaces added later": "Sonradan eklenen çalışma alanları"
+  "Workspaces added later": "Sonradan eklenen çalışma alanları",
+  "Paste a server URL, start command or config, or enter the details yourself.": "Bir sunucu URL'si, başlatma komutu veya yapılandırma yapıştırın ya da ayrıntıları kendiniz girin.",
+  "Check a server to add.": "Eklemek için bir sunucu işaretleyin.",
+  "Add {} servers": "{} sunucu ekle"
 }

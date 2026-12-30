@@ -7071,5 +7071,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "登录信息将被删除；请为新地址重新登录。{}",
   "All but {}": "除 {} 外的所有工作区",
   "No workspaces": "无工作区",
-  "Workspaces added later": "之后添加的工作区"
+  "Workspaces added later": "之后添加的工作区",
+  "Paste a server URL, start command or config, or enter the details yourself.": "粘贴服务器 URL、启动命令或配置，也可以自己填写详细信息",
+  "Check a server to add.": "勾选要添加的服务器",
+  "Add {} servers": "添加 {} 个服务器"
 }

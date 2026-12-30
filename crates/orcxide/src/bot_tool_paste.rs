@@ -33,6 +33,12 @@ pub struct Added {
     pub variables: Vec<String>,
 }
 
+/// The servers that `source` names, each with whether it chose the name and the values it gave.
+pub fn servers(source: &str) -> Result<Vec<(McpServer, bool, bot_tools::Values)>, String> {
+    let pasted = parse(source)?.into_iter();
+    Ok(pasted.map(|p| (p.server, p.named, p.values)).collect())
+}
+
 /// Give the bot with this `home` the tools that `source` describes; all of them or none. `name` is for a single one.
 /// The values of variables are kept only with `keep`.
 pub fn add(

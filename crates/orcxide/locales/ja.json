@@ -7070,5 +7070,8 @@
   "Its sign-in is deleted; sign in again for the new address. {}": "サインイン情報は削除されます。新しいアドレスには改めてサインインしてください。{}",
   "All but {}": "{} 以外のすべて",
   "No workspaces": "ワークスペースなし",
-  "Workspaces added later": "今後追加されるワークスペース"
+  "Workspaces added later": "今後追加されるワークスペース",
+  "Paste a server URL, start command or config, or enter the details yourself.": "サーバーの URL、起動コマンド、または設定を貼り付けるか、詳細を自分で入力してください。",
+  "Check a server to add.": "追加するサーバーにチェックを入れてください。",
+  "Add {} servers": "{} 個のサーバーを追加"
 }

@@ -351,54 +351,6 @@ pub fn words(line: &str) -> Result<Vec<String>, String> {
     Ok(words)
 }
 
-/// A server from what was pasted: its URL, the command that starts it, or its entry of a configuration file. Of
-/// variables only the names are taken. An entry under `mcpServers` brings its name.
-pub fn pasted(text: &str) -> Result<McpServer, String> {
-    let text = text.trim();
-    if text.is_empty() {
-        return Err(tr("Server URL, start command or config").to_owned());
-    }
-    if text.starts_with('{') {
-        let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
-        let entries = value.get("mcpServers").map_or_else(
-            || {
-                let mut one = serde_json::Map::new();
-                one.insert(String::new(), value.clone());
-                Value::Object(one)
-            },
-            Clone::clone,
-        );
-        let mut all = Vec::new();
-        found("", &entries, &mut all);
-        return match <[Found; 1]>::try_from(all) {
-            Ok([one]) if one.server.command.is_some() != one.server.url.is_some() => Ok(one.server),
-            _ => Err(tr("Paste one server, with a command or a URL").to_owned()),
-        };
-    }
-    if text.starts_with("http://") || text.starts_with("https://") {
-        return Ok(McpServer {
-            url: Some(text.to_owned()),
-            ..McpServer::default()
-        });
-    }
-    let mut words = words(text)?.into_iter().peekable();
-    let mut env_vars = Vec::new();
-    while let Some((name, _)) = words.peek().and_then(|word| word.split_once('=')) {
-        env_vars.push(name.to_owned());
-        words.next();
-    }
-    Ok(McpServer {
-        command: Some(
-            words
-                .next()
-                .ok_or_else(|| tr("Server URL, start command or config").to_owned())?,
-        ),
-        args: words.collect(),
-        env_vars,
-        ..McpServer::default()
-    })
-}
-
 /// A URL without what can hold a secret.
 pub fn without_secrets(url: &str) -> String {
     let url = url.split(['?', '#']).next().unwrap_or_default();
@@ -809,23 +761,12 @@ mod tests {
     }
 
     #[test]
-    fn what_is_pasted_becomes_a_server() {
-        let command =
-            pasted("TOKEN=secret npx -y 'a server' \\\n --port \"1 2\"").expect("command");
-        assert_eq!(command.command.as_deref(), Some("npx"));
-        assert_eq!(command.args, ["-y", "a server", "--port", "1 2"]);
-        assert_eq!(command.env_vars, ["TOKEN"]);
-        assert!(!format!("{command:?}").contains("secret"));
-        for wrong in ["a | b", "a 'b", "a $(b)", "a; b", "{}", "  "] {
-            assert!(pasted(wrong).is_err(), "{wrong}");
+    fn a_command_line_is_split_and_what_only_a_shell_could_do_is_refused() {
+        let line = words("npx -y 'a server' \\\n --port \"1 2\"").expect("words");
+        assert_eq!(line, ["npx", "-y", "a server", "--port", "1 2"]);
+        for wrong in ["a | b", "a 'b", "a $(b)", "a; b"] {
+            assert!(words(wrong).is_err(), "{wrong}");
         }
-        assert_eq!(
-            pasted("https://host/mcp").expect("url").url.as_deref(),
-            Some("https://host/mcp")
-        );
-        let entry = pasted(r#"{"mcpServers":{"web":{"command":"run","env":{"K":"secret"}}}}"#)
-            .expect("entry");
-        assert_eq!((entry.name.as_str(), entry.env_vars.len()), ("web", 1));
     }
 
     #[test]
