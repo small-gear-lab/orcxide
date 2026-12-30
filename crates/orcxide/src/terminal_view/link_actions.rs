@@ -31,6 +31,8 @@ pub(super) struct LinkActions {
     destination: Destination,
     rows: Vec<Row>,
     copied: bool,
+    /// What the page or the issue says of itself, when it could be asked for.
+    preview: Option<AnyView>,
 }
 
 /// One thing that can be done with the link.
@@ -179,8 +181,23 @@ impl TerminalView {
             rows: rows(&found.destination, self.web_links),
             destination: found.destination,
             copied: false,
+            preview: None,
         });
+        if let Some(Destination::Address(address)) = self.actions.as_ref().map(|c| &c.destination) {
+            cx.emit(PaneEvent::LinkShown(address.clone()));
+        }
         cx.notify();
+    }
+
+    /// Say under the actions of the link where it leads, while the card of `address` is still the one that is open.
+    pub fn set_link_preview(&mut self, address: &str, preview: AnyView, cx: &mut Context<Self>) {
+        let card = self.actions.as_mut().filter(
+            |card| matches!(&card.destination, Destination::Address(shown) if shown == address),
+        );
+        if let Some(card) = card {
+            card.preview = Some(preview);
+            cx.notify();
+        }
     }
 
     fn run_link_row(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -308,7 +325,8 @@ impl TerminalView {
                 cx.notify();
             }))
             .child(head)
-            .children(rows);
+            .children(rows)
+            .children(card.preview.clone());
         Some(deferred(
             anchored()
                 .position(point(card.at.x, card.at.y - px(8.0)))

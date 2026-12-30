@@ -1732,6 +1732,7 @@ impl Workbench {
             PaneEvent::OpenLinkIn { url, in_app } => {
                 self.open_link_in(url, in_app, window, cx);
             }
+            PaneEvent::LinkShown(address) => self.preview_terminal_link(id, &address, cx),
             PaneEvent::LinkSettings => {
                 self.open_settings_at(settings::Section::Browser, window, cx);
             }

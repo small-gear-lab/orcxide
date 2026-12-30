@@ -532,6 +532,26 @@ impl Workbench {
     }
 
     /// The messages as they are shown: runs of calls folded, and after each turn what it changed.
+    /// Say in the card of a link that was pressed in the terminal of `pane` where it leads, as Orca's does.
+    pub(super) fn preview_terminal_link(&self, pane: Id, address: &str, cx: &mut Context<Self>) {
+        let Some(view) = self.panes.get(&pane).map(|held| held.view.clone()) else {
+            return;
+        };
+        if !self.prefs.chat.link_previews {
+            return;
+        }
+        let asking = link_card::Asking {
+            gh: self.gh_program.clone(),
+            // Issues are asked for in the directory of the workspace, which is not one of a host.
+            project: self.workspace().path.clone().filter(|path| path.is_dir()),
+        };
+        if let Some(card) = link_card::LinkCard::of(address, &asking, cx) {
+            view.update(cx, |view, cx| {
+                view.set_link_preview(address, card.into(), cx);
+            });
+        }
+    }
+
     /// Where the cards of the links of `chat` ask GitHub; not in the directory of an agent on a host.
     fn link_asking(&self, chat: &Chat) -> link_card::Asking {
         let directory = chat.composer.directory().filter(|_| chat.host.is_none());

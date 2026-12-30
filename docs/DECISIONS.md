@@ -6264,3 +6264,9 @@ and "Close as duplicate" is done in the page of the issue.
 
 As in Orca, a new workspace of a shallow clone whose local base cannot be updated says so, and offers to download the
 history (`git fetch --unshallow origin`, in a new tab of the workspace) or to stop updating local bases.
+
+## The preview in the card of a terminal link
+
+As in Orca, the card of a web address that was pressed in a terminal also says where it leads: the preview of the
+page, or the issue or pull request of GitHub, as the cards of chat messages do, and under the same setting ("Link
+previews").

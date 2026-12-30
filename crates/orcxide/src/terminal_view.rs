@@ -131,6 +131,8 @@ pub enum PaneEvent {
     },
     /// The settings of the links were asked for.
     LinkSettings,
+    /// The card of the actions of a web address was opened.
+    LinkShown(String),
     /// The menu of the pane asked for one of these.
     Split(Direction),
     Close,
