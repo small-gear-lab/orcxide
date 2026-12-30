@@ -481,10 +481,12 @@ impl Workbench {
     }
 
     /// Where else than here it can be asked.
-    fn places_group(cx: &Context<Self>) -> Div {
+    pub(super) fn places_group(cx: &Context<Self>) -> Div {
         group(Some("Places to ask it"), cx).child(
             row("bot-settings-github", "GitHub", None, cx).on_click(cx.listener(
                 |this, _, window, cx| {
+                    // The page of GitHub is in the panel of the bot.
+                    this.side = Some(Side::BotHome);
                     this.show_page(PageView::GitHub, window, cx);
                 },
             )),
@@ -492,7 +494,12 @@ impl Workbench {
     }
 
     /// What it may use of the accounts here.
-    fn bot_connectors_group(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+    pub(super) fn bot_connectors_group(
+        &self,
+        bot: &Bot,
+        page: &BotPage,
+        cx: &Context<Self>,
+    ) -> Div {
         let watching = self
             .bots
             .store

@@ -686,7 +686,10 @@ impl Workbench {
                     // What was said or made outside of the window, as by an agent, is read in too.
                     if tick.is_multiple_of(REREAD) {
                         this.refresh(window, cx);
-                        if matches!(this.side, Some(Side::BotHome | Side::BotChats)) {
+                        if matches!(
+                            this.side,
+                            Some(Side::BotHome | Side::BotChats | Side::BotConnectors)
+                        ) {
                             this.read_bot_page(cx);
                         }
                     }

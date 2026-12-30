@@ -97,6 +97,40 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
+    /// The Connectors tab of the right sidebar: the accounts, apps and places of the bot (Orca's
+    /// `BotConnectorsPanel`).
+    pub(super) fn bot_connectors_panel(&self, cx: &Context<Self>) -> AnyElement {
+        let Some((bot, page)) = self.page_here() else {
+            return div().into_any_element();
+        };
+        let problem = page.problem.clone().map(|said| {
+            div()
+                .px_2()
+                .text_xs()
+                .text_color(cx.theme().danger)
+                .child(said)
+        });
+        let content = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .px_3()
+            .pt_2()
+            .pb_4()
+            .children(problem)
+            .child(self.bot_connectors_group(bot, page, cx))
+            .child(Self::tools_and_apps(bot, page, cx))
+            .child(Self::places_group(cx))
+            .children(Self::webhooks_card(bot, page, cx));
+        div()
+            .id("bot-connectors-panel")
+            .debug_selector(|| "bot-connectors-panel".to_owned())
+            .size_full()
+            .overflow_y_scroll()
+            .child(content)
+            .into_any_element()
+    }
+
     /// "Connectors" in the settings of a bot.
     pub(super) fn connectors_group(
         google: Option<&GoogleOfBot>,

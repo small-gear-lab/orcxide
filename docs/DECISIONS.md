@@ -6477,3 +6477,10 @@ and one that was asked for and only says that shows "Nothing to report".
   edited or removed leaves its old prompts looking like the owner's. Only `NO_REPLY` on a line of its own is taken
   out.
 - Not verified: the chats of a real agent over days.
+
+## Bots: the Connectors page of the right sidebar
+
+As in Orca, the right sidebar of a bot's home has "Connectors" after "Home": Google, the tools and apps of the bot,
+GitHub and the webhooks, with the number of tools that wait to be signed in to on its tab.
+
+- **Not as Orca:** the count is only of tools that are signed out or lost.

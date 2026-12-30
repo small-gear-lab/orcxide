@@ -3,6 +3,7 @@
 mod agent_settings;
 mod agent_updates;
 mod board;
+mod bot_parity;
 mod bot_runs;
 mod bot_work;
 mod browser_import;

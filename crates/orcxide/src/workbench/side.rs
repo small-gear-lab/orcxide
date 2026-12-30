@@ -19,13 +19,17 @@ pub(super) enum Side {
     /// The page of the bot whose home is shown, and its chats.
     BotHome,
     BotChats,
+    /// What the bot whose home is shown is connected to.
+    BotConnectors,
 }
 
 impl Workbench {
     /// What the right sidebar shows here: the page of a bot is only in its home, the files are elsewhere.
     pub(super) fn shown_side(&self) -> Option<Side> {
         match self.side? {
-            Side::BotHome | Side::BotChats if self.bot_here().is_none() => Some(Side::Files),
+            Side::BotHome | Side::BotChats | Side::BotConnectors if self.bot_here().is_none() => {
+                Some(Side::Files)
+            }
             side => Some(side),
         }
     }
@@ -74,6 +78,11 @@ impl Workbench {
                 true
             }
             Some(Side::BotHome | Side::BotChats) => self.open_bot_page(window, cx),
+            Some(Side::BotConnectors) => {
+                let found = self.open_bot_page(window, cx);
+                self.read_bot_google();
+                found
+            }
             None => true,
         };
         if !found {
@@ -108,6 +117,7 @@ impl Workbench {
             Side::Ports => self.ports_panel(cx),
             Side::BotHome => self.bot_home_panel(cx).into_any_element(),
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
+            Side::BotConnectors => self.bot_connectors_panel(cx),
         };
         let beside = self.kept.view.side_bar == BarPosition::Side;
         let content = div().flex_1().min_h_0().min_w_0().child(content);

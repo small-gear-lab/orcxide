@@ -50,6 +50,14 @@ pub(super) struct Extras {
     pub(super) apps: Option<super::bot_apps::Catalog>,
 }
 
+impl Extras {
+    /// How many tools wait for their owner to sign in.
+    pub(super) fn needing_sign_in(&self) -> usize {
+        let owed = |status: &&Status| matches!(status, Status::SignedOut | Status::Lost);
+        self.sign_ins.values().filter(owed).count()
+    }
+}
+
 impl Default for Extras {
     fn default() -> Self {
         Self {

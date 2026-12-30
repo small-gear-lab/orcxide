@@ -127,10 +127,16 @@ impl Workbench {
     /// The tabs that there are here, in their order.
     fn side_tabs(&self) -> Vec<Tab> {
         let bot = self.bot_here().is_some();
-        // Orca's order; the two pages are only in the home of a bot.
+        // Orca's order; the pages of a bot are only in its home.
         let all = [
             tab("side-files", IconName::Files, Side::Files, "Explorer"),
             tab("side-home", IconName::House, Side::BotHome, "Home"),
+            tab(
+                "side-connectors",
+                IconName::Cable,
+                Side::BotConnectors,
+                "Connectors",
+            ),
             tab(
                 "side-chats",
                 IconName::MessagesSquare,
@@ -154,7 +160,10 @@ impl Workbench {
         ];
         let here: Vec<Tab> = all
             .into_iter()
-            .filter(|tab| bot || !matches!(tab.side, Side::BotHome | Side::BotChats))
+            .filter(|tab| {
+                let of_bot = [Side::BotHome, Side::BotChats, Side::BotConnectors];
+                bot || !of_bot.contains(&tab.side)
+            })
             .collect();
         let ids: Vec<&str> = here.iter().map(|tab| tab.id).collect();
         let order = if bot {
@@ -254,9 +263,16 @@ impl Workbench {
         menu
     }
 
+    /// How many of the bot's connectors wait for their owner: tools to sign in to.
+    fn connectors_needing_owner(&self) -> usize {
+        self.page_here()
+            .map_or(0, |(_, page)| page.extras.needing_sign_in())
+    }
+
     /// The tabs, in a row or in a column.
     pub(super) fn side_bar(&self, side: Side, cx: &Context<Self>) -> Div {
         let beside = self.kept.view.side_bar == BarPosition::Side;
+        let owed = self.connectors_needing_owner();
         let tabs = self.side_tabs().into_iter().map(|tab| {
             let Tab {
                 id,
@@ -280,6 +296,21 @@ impl Workbench {
                     tab.text_color(cx.theme().muted_foreground)
                 })
                 .child(Icon::new(icon).size_4())
+                .when(wanted == Side::BotConnectors && owed > 0, |tab| {
+                    tab.relative().child(
+                        div()
+                            .debug_selector(|| "side-connectors-count".to_owned())
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .px_1()
+                            .rounded_full()
+                            .text_size(px(9.))
+                            .bg(cx.theme().warning)
+                            .text_color(cx.theme().warning_foreground)
+                            .child(owed.to_string()),
+                    )
+                })
                 .tooltip(move |window, cx| Tooltip::new(tr(name)).build(window, cx))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if this.shown_side() != Some(wanted) {
