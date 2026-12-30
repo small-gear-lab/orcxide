@@ -52,7 +52,7 @@ pub(super) const PAGE: usize = 200;
 
 /// A picture that can be drawn.
 #[derive(Debug, Clone)]
-pub(super) enum Ready {
+pub(in crate::workbench) enum Ready {
     Held(Arc<Image>),
     File(PathBuf),
 }

@@ -95,8 +95,19 @@ fn size_of(ready: &Ready) -> Pair {
 /// Where a picture is: the message, and its place among those of the message.
 pub(super) type Place = (usize, usize);
 
-/// The pictures of the conversation that can be drawn, in their order.
+/// The place of a picture that is shown large by itself: one that waits to be sent, or a diagram.
+const ALONE: Place = (usize::MAX, 0);
+
+/// The pictures of the conversation that can be drawn, in their order; one that stands by itself has no others.
 fn gallery(chat: &Chat) -> Vec<(Place, Ready)> {
+    if chat.enlarged == Some(ALONE) {
+        return chat
+            .alone
+            .clone()
+            .map(|ready| (ALONE, ready))
+            .into_iter()
+            .collect();
+    }
     chat.pictures
         .iter()
         .enumerate()
@@ -132,6 +143,22 @@ impl Workbench {
         if let Some(chat) = &mut self.chat {
             chat.show_large(place);
             // The keys that go through the pictures are not for the field.
+            chat.focus.focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Show large a picture that is not one of the conversation's.
+    pub(in crate::workbench) fn enlarge_alone(
+        &mut self,
+        ready: Ready,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(chat) = &mut self.chat {
+            chat.alone = Some(ready);
+            chat.enlarged = Some(ALONE);
+            chat.show_large(ALONE);
             chat.focus.focus(window, cx);
             cx.notify();
         }

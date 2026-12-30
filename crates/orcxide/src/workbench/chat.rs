@@ -51,7 +51,7 @@ pub(in crate::workbench) mod visuals;
 mod workers;
 pub(super) use reply::Reply;
 mod fold;
-mod rows;
+pub(in crate::workbench) mod rows;
 mod runs;
 mod started;
 mod subagents;
@@ -128,6 +128,8 @@ pub(super) struct Chat {
     linked: Vec<Option<String>>,
     /// The picture that is enlarged over the chat.
     enlarged: Option<viewer::Place>,
+    /// The picture that is large by itself.
+    alone: Option<rows::Ready>,
     /// How the enlarged picture is looked at.
     looking: viewer::Looking,
     /// The workers that the agent of the chat started.
@@ -300,6 +302,7 @@ impl Workbench {
             selected: None,
             linked: Vec::new(),
             enlarged: None,
+            alone: None,
             looking: viewer::Looking::default(),
             workers: workers::Docked::default(),
             opened: HashSet::new(),

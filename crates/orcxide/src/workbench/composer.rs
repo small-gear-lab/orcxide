@@ -30,6 +30,7 @@ use crate::pictures;
 use crate::pictures::convert::Refused;
 use crate::workbench::chat::commands::{self, Held, Typed};
 use crate::workbench::chat::host::{commands_there, files_there, skills_there};
+use crate::workbench::chat::rows::Ready;
 use crate::workbench::chat::{
     Chat, DecreaseReasoningEffort, EFFORTS, IncreaseReasoningEffort, Reply,
 };
@@ -1202,11 +1203,25 @@ impl Workbench {
             .enumerate()
             .map(|(at, path)| {
                 let name = path.file_name().unwrap_or(path.as_os_str());
-                let icon = if is_image(path) {
-                    IconName::Image
-                } else {
-                    IconName::File
-                };
+                // A picture shows itself, and is pressed to be seen large.
+                let pictured = is_image(path);
+                let thumbnail = pictured.then(|| {
+                    let shown = path.clone();
+                    div()
+                        .id(("attached-picture", at))
+                        .debug_selector(move || format!("attached-picture-{at}"))
+                        .cursor_pointer()
+                        .py_1()
+                        .child(
+                            img(shown.clone())
+                                .size_10()
+                                .rounded_sm()
+                                .object_fit(ObjectFit::Cover),
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.enlarge_alone(Ready::File(shown.clone()), window, cx);
+                        }))
+                });
                 div()
                     .flex()
                     .items_center()
@@ -1214,7 +1229,8 @@ impl Workbench {
                     .px_2()
                     .rounded_md()
                     .bg(cx.theme().muted)
-                    .child(Icon::new(icon).size_3())
+                    .children((!pictured).then(|| Icon::new(IconName::File).size_3()))
+                    .children(thumbnail)
                     .child(name.to_string_lossy().into_owned())
                     .child(
                         div()

@@ -6425,3 +6425,7 @@ As in Orca, an answer given on the card of a permission request stays in the con
 …", "You denied …", with what was typed instead), which opens to the command. It is kept beside the status of the pane,
 in the runtime directory, so it lasts as long as that does. Differences: an answer given in the terminal is not
 recorded, and Orca also records who else answered.
+
+## Thumbnails of attached pictures
+
+As in Orca, a picture that waits to be sent shows itself in its chip, and a press shows it large.

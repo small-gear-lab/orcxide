@@ -3350,6 +3350,15 @@ fn a_heic_picture_is_attached_as_a_jpeg_copy(cx: &mut TestAppContext) {
         })
     };
     super::until(cx, "converted", |cx| attached(cx).len() == 2);
+    cx.refresh().expect("drawn");
+    // Each shows itself, and is pressed to be seen large.
+    click_selector("attached-picture-0", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("enlarged-picture").is_some());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("enlarged-picture").is_none());
     let attached = attached(cx);
     assert_eq!(attached[0].extension().expect("named"), "jpg");
     assert!(
