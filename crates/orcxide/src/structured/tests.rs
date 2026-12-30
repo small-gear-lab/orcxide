@@ -234,6 +234,12 @@ fn a_turn_streams_asks_in_the_chat_and_retries() {
     assert!(answer.contains(r#""destination":"session""#), "{answer}");
     assert!(!permission_file(&status).exists());
 
+    let Some(super::Activity::Retrying(retried)) = place.live().activity else {
+        panic!("{:?}", place.live().activity);
+    };
+    assert_eq!(retried.kind, super::Trouble::ServerBusy);
+    assert_eq!((retried.attempt, retried.most), (Some(1), Some(9)));
+    assert!(retried.at_ms.is_some());
     std::fs::write(place.0.join("go"), "go\n").expect("go");
     until("end of the turn", || says(&status, "done"));
     drop(types);

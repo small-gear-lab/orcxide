@@ -6966,5 +6966,20 @@
   "Send your message to try again.": "Отправьте сообщение, чтобы повторить попытку.",
   "{} stopped before it finished starting.": "{} остановился, не завершив запуск.",
   "{} stopped while this response was in progress. You can continue in this conversation.": "{} остановился во время этого ответа. Можно продолжить в этой беседе.",
-  "{} couldn't start.": "Не удалось запустить {}."
+  "{} couldn't start.": "Не удалось запустить {}.",
+  "{}s": "{} с",
+  "{}m {}s": "{} мин {} с",
+  "{}h {}m {}s": "{} ч {} мин {} с",
+  "Working for {}": "Работает {}",
+  "Worked for {}": "Работал {}",
+  "Interrupted after {}": "Прервано через {}",
+  "Failed after {}": "Сбой через {}",
+  "Compacting context…": "Сжатие контекста…",
+  "Thinking": "Размышляет",
+  "Rate limited": "Превышен лимит запросов",
+  "Server busy": "Сервер занят",
+  "Connection problem": "Проблема с соединением",
+  "Temporary error": "Временная ошибка",
+  "retrying in {}": "повтор через {}",
+  "retrying": "повтор"
 }

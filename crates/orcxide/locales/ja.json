@@ -6675,5 +6675,20 @@
   "Send your message to try again.": "メッセージを送信すると再試行します。",
   "{} stopped before it finished starting.": "{}は起動が完了する前に停止しました。",
   "{} stopped while this response was in progress. You can continue in this conversation.": "応答中に{}が停止しました。この会話で続けられます。",
-  "{} couldn't start.": "{}を起動できませんでした。"
+  "{} couldn't start.": "{}を起動できませんでした。",
+  "{}s": "{}秒",
+  "{}m {}s": "{}分{}秒",
+  "{}h {}m {}s": "{}時間{}分{}秒",
+  "Working for {}": "{}作業中",
+  "Worked for {}": "{}作業しました",
+  "Interrupted after {}": "{}後に中断",
+  "Failed after {}": "{}後に失敗",
+  "Compacting context…": "コンテキストを圧縮中…",
+  "Thinking": "考え中",
+  "Rate limited": "レート制限中",
+  "Server busy": "サーバーが混雑しています",
+  "Connection problem": "接続の問題",
+  "Temporary error": "一時的なエラー",
+  "retrying in {}": "{}後に再試行",
+  "retrying": "再試行中"
 }

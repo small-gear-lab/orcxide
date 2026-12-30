@@ -277,6 +277,63 @@ cat > ROOT/key
 /// `/mcp` opens the tray of a structured chat, whose buttons order the client; the page of a sign-in that was asked
 /// for is opened.
 #[gpui_kit::test]
+fn a_structured_chat_says_how_long_it_works_and_what_it_does(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-progress-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("claude/projects/p");
+    std::fs::create_dir_all(&project).expect("directory");
+    std::fs::write(
+        project.join("s-9.jsonl"),
+        "{\"type\":\"user\",\"timestamp\":\"2026-01-01T00:00:00.000Z\",\"message\":{\"role\":\"user\",\"content\":\"which one\"}}\n",
+    )
+    .expect("write");
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    // In the place of this program as the client of the chat.
+    let script = r#"#!/bin/sh
+echo "$*" > ROOT/arguments
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+echo '{"activity":"Compacting"}' > "$beside.live"
+printf working > "$ORCXIDE_STATUS"
+stty -echo -icanon
+printf '\033[?2004h'
+cat > ROOT/key
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        if cx.debug_bounds("activity-line").is_some() && cx.debug_bounds("turn-line-0").is_some() {
+            break;
+        }
+        assert!(Instant::now() < until, "no progress lines");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let activity = view.update(cx, |w, _| w.chat.as_ref().and_then(|chat| chat.activity));
+    assert_eq!(activity, Some(crate::structured::Activity::Compacting));
+    drop(place);
+}
+
+#[gpui_kit::test]
 fn the_servers_of_a_structured_chat_are_listed_and_signed_in_to(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-chat-mcp-{}", std::process::id()));

@@ -16,6 +16,7 @@ use orcxide_core::{Bots, with_context, without_context};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::live::Activity;
 use super::live::{self, Live};
 use super::mcp;
 use crate::acp::input::{Input, Reader};
@@ -284,6 +285,13 @@ impl Core {
         self.unwritten = true;
         if now || self.written.is_none_or(|at| at.elapsed() >= WRITTEN_EVERY) {
             self.write_live();
+        }
+    }
+
+    /// Say what the agent does in place of answering, or that it answers again.
+    pub fn doing(&mut self, activity: Option<Activity>) {
+        if self.live.activity != activity {
+            self.change(true, |live| live.activity = activity);
         }
     }
 

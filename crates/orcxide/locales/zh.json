@@ -6676,5 +6676,20 @@
   "Send your message to try again.": "发送消息即可重试。",
   "{} stopped before it finished starting.": "{} 在启动完成前已停止。",
   "{} stopped while this response was in progress. You can continue in this conversation.": "{} 在回复进行中停止了。你可以在此对话中继续。",
-  "{} couldn't start.": "{} 无法启动。"
+  "{} couldn't start.": "{} 无法启动。",
+  "{}s": "{} 秒",
+  "{}m {}s": "{} 分 {} 秒",
+  "{}h {}m {}s": "{} 小时 {} 分 {} 秒",
+  "Working for {}": "已工作 {}",
+  "Worked for {}": "工作了 {}",
+  "Interrupted after {}": "{}后中断",
+  "Failed after {}": "{}后失败",
+  "Compacting context…": "正在压缩上下文…",
+  "Thinking": "思考中",
+  "Rate limited": "请求受限",
+  "Server busy": "服务器繁忙",
+  "Connection problem": "连接问题",
+  "Temporary error": "临时错误",
+  "retrying in {}": "{}后重试",
+  "retrying": "正在重试"
 }

@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
+use super::live::{Activity, Retry};
 use super::live::{Block, Model};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
@@ -661,6 +662,7 @@ impl Codex {
     }
 
     fn delta(&mut self, core: &mut Core, params: &Value, thought: bool) -> io::Result<()> {
+        core.doing(None);
         let item = text(params, "itemId").to_owned();
         let said = text(params, "delta");
         let known = self.blocks.get(&item).copied();
@@ -687,6 +689,9 @@ impl Codex {
 
     fn item(&mut self, core: &mut Core, item: &Value, done: bool) -> io::Result<()> {
         let kind = text(item, "type");
+        if kind == "contextCompaction" {
+            core.doing((!done).then_some(Activity::Compacting));
+        }
         if done {
             if kind == "agentMessage" && !text(item, "text").is_empty() {
                 text(item, "text").clone_into(&mut core.last);
@@ -727,6 +732,7 @@ impl Codex {
     }
 
     fn turn_completed(&mut self, core: &mut Core, turn: &Value) -> io::Result<()> {
+        core.doing(None);
         self.turn = None;
         self.starting = false;
         self.stopping = false;
@@ -799,6 +805,7 @@ impl Codex {
                 let error = params.get("error").unwrap_or(&Value::Null);
                 let words = text(error, "message").to_owned();
                 core.show(&format!("\n{words}\n"))?;
+                core.doing(Some(Activity::Retrying(retry_of(error))));
                 // One row for the turn, which says the last of the retries.
                 core.change(true, |live| {
                     let new_run = live.retries.is_empty();
@@ -1023,5 +1030,34 @@ impl Protocol for Codex {
                 .map_or(Ok(()), |id| self.responded(core, id, message)),
             (None, None) => Ok(()),
         }
+    }
+}
+
+/// The request that is retried, from the error that says so.
+fn retry_of(error: &Value) -> Retry {
+    // The kind of error is a word, or an object named by it that may hold the status.
+    let info = &error["codexErrorInfo"];
+    let (code, status) = info.as_str().map_or_else(
+        || {
+            let one = info.as_object().and_then(|object| object.iter().next());
+            one.map_or(("", None), |(code, held)| {
+                (code.as_str(), held["httpStatusCode"].as_u64())
+            })
+        },
+        |code| (code, None),
+    );
+    let unreached = matches!(
+        code,
+        "httpConnectionFailed" | "responseStreamConnectionFailed" | "responseStreamDisconnected"
+    );
+    // `Reconnecting... 2/5` says which try it is.
+    let tries = text(error, "message")
+        .rsplit_once(' ')
+        .and_then(|(_, ratio)| ratio.split_once('/'))
+        .and_then(|(attempt, most)| Some((attempt.parse().ok()?, most.parse().ok()?)));
+    Retry {
+        attempt: tries.map(|(attempt, _)| attempt),
+        most: tries.map(|(_, most)| most),
+        ..Retry::of(status, code, unreached)
     }
 }

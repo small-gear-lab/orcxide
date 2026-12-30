@@ -34,6 +34,7 @@ pub(super) use panes::shows_as_chat;
 mod paths;
 mod place;
 mod predict;
+mod progress;
 pub(super) mod queue;
 mod rail;
 mod reply;
@@ -78,6 +79,7 @@ use super::composer::{Composer, Written};
 use super::question::Asked;
 use super::{Id, Tab, Workbench};
 use crate::status::{Status, session_file};
+use crate::structured::Activity;
 
 /// Between the two presses of Escape that stop `OpenCode`.
 const SECOND_ESCAPE: Duration = Duration::from_millis(100);
@@ -152,6 +154,8 @@ pub(super) struct Chat {
     tray: mcp_tray::Tray,
     /// What the agent of a structured chat reports of its context.
     card: context_card::Card,
+    /// What the agent of a structured chat does in place of answering.
+    pub(super) activity: Option<Activity>,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
 }
@@ -176,8 +180,9 @@ impl Chat {
     /// chat says; a page to open.
     fn take_said(&mut self, said: Option<Said>, asks: Option<Vec<Question>>) -> Option<String> {
         self.codex_asks = asks.unwrap_or_default();
-        let (mcp, report) = said?;
+        let (mcp, report, activity) = said?;
         self.card.report = report;
+        self.activity = activity;
         self.tray.told(mcp)
     }
 
@@ -292,6 +297,7 @@ impl Workbench {
             ci: ci::Watch::default(),
             tray: mcp_tray::Tray::default(),
             card: context_card::Card::default(),
+            activity: None,
         });
     }
 
@@ -505,6 +511,7 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let working = Self::works(chat);
+        let now = progress::now();
         let one = |index: usize| {
             let message = &chat.messages[index];
             // What a setup card told the bot: the card itself shows the answer.
@@ -547,6 +554,7 @@ impl Workbench {
                 })
                 .child(row)
                 .children(Self::branch_actions(chat, index, cx))
+                .children(Self::turn_bar(chat, index, working, now, cx))
                 .into_any_element()
         };
         runs::rows(&chat.messages, working)
@@ -575,6 +583,37 @@ impl Workbench {
                 div().child(mark).child(drawn).into_any_element()
             })
             .collect()
+    }
+
+    /// The line under a message that says how long its turn took.
+    fn turn_bar(
+        chat: &Chat,
+        index: usize,
+        working: bool,
+        now: i64,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let words = progress::turn_line(&chat.messages, index, working, now)?;
+        let line = div()
+            .debug_selector(move || format!("turn-line-{index}"))
+            .text_sm()
+            .text_color(cx.theme().muted_foreground);
+        Some(line.child(words))
+    }
+
+    /// The line at the end of a chat whose agent works and asks for nothing.
+    fn chat_activity_bar(chat: &Chat, cx: &Context<Self>) -> Option<Div> {
+        if !Self::works(chat) || chat.waits_for_answer() {
+            return None;
+        }
+        let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        let now = now.map_or(0, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
+        let words = progress::activity_line(&chat.messages, chat.activity.as_ref(), now);
+        let line = div()
+            .debug_selector(|| "activity-line".to_owned())
+            .text_sm()
+            .text_color(cx.theme().muted_foreground);
+        Some(line.child(words))
     }
 
     pub(super) fn chat_view(&self, chat: &Chat, cx: &Context<Self>) -> AnyElement {
@@ -813,6 +852,7 @@ impl Workbench {
             .overflow_y_scroll()
             .track_scroll(&chat.scroll)
             .children(rows)
+            .children(Self::chat_activity_bar(chat, cx))
             .children(
                 chat.messages
                     .is_empty()
@@ -825,6 +865,7 @@ impl Workbench {
 type Said = (
     crate::structured::mcp::Mcp,
     Option<crate::structured::context::Report>,
+    Option<Activity>,
 );
 
 /// Add to what was `shown` of a structured chat what its client says beside it.
@@ -833,7 +874,7 @@ fn add_live(shown: &mut orcxide_core::Shown, status: &std::path::Path) -> Option
     live.add_to(&mut shown.messages);
     // What was chosen holds before anything was answered with it.
     shown.model = live.model.or_else(|| shown.model.take());
-    Some((live.mcp, live.context))
+    Some((live.mcp, live.context, live.activity))
 }
 
 /// Whether `file` is named after the conversation of the tab that reports in `status`, which `/clear` changes.

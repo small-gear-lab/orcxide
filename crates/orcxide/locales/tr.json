@@ -6703,5 +6703,20 @@
   "Send your message to try again.": "Yeniden denemek için mesajınızı gönderin.",
   "{} stopped before it finished starting.": "{}, başlatma tamamlanmadan durdu.",
   "{} stopped while this response was in progress. You can continue in this conversation.": "{}, bu yanıt sürerken durdu. Bu konuşmada devam edebilirsiniz.",
-  "{} couldn't start.": "{} başlatılamadı."
+  "{} couldn't start.": "{} başlatılamadı.",
+  "{}s": "{} sn",
+  "{}m {}s": "{} dk {} sn",
+  "{}h {}m {}s": "{} sa {} dk {} sn",
+  "Working for {}": "{} süredir çalışıyor",
+  "Worked for {}": "{} çalıştı",
+  "Interrupted after {}": "{} sonra kesildi",
+  "Failed after {}": "{} sonra başarısız oldu",
+  "Compacting context…": "Bağlam sıkıştırılıyor…",
+  "Thinking": "Düşünüyor",
+  "Rate limited": "Hız sınırına takıldı",
+  "Server busy": "Sunucu meşgul",
+  "Connection problem": "Bağlantı sorunu",
+  "Temporary error": "Geçici hata",
+  "retrying in {}": "{} içinde yeniden denenecek",
+  "retrying": "yeniden deneniyor"
 }

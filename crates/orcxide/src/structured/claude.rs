@@ -16,13 +16,13 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
 use super::context::Report;
 use super::form;
-use super::live::Block;
+use super::live::{Activity, Block, Retry};
 use super::mcp;
 use super::session::{Answered, Ask, Asked, Core, Order, Protocol, Reply, servers_note};
 use crate::i18n::{tr, trf};
@@ -330,7 +330,15 @@ impl Claude {
 
     fn system(&mut self, core: &mut Core, message: &Value) -> io::Result<()> {
         match text(message, "subtype") {
-            "status" => self.in_mode(core, text(message, "permissionMode")),
+            "status" => {
+                if text(message, "status") == "compacting" {
+                    core.doing(Some(Activity::Compacting));
+                } else {
+                    core.doing(None);
+                }
+                self.in_mode(core, text(message, "permissionMode"));
+            }
+            "compact_boundary" => core.doing(None),
             "init" => {
                 self.in_mode(core, text(message, "permissionMode"));
                 let id = text(message, "session_id");
@@ -354,6 +362,7 @@ impl Claude {
                     .is_none_or(|(next, last)| next <= last);
                 self.attempt = attempt;
                 core.change(true, |live| live.retrying(words.clone(), new_run));
+                core.doing(Some(Activity::Retrying(retry_of(message))));
                 core.show(&format!("\n{words}\n"))?;
             }
             _ => {}
@@ -365,6 +374,7 @@ impl Claude {
         if !core.working {
             return;
         }
+        core.doing(None);
         let outcome = if std::mem::take(&mut self.stopped) {
             core.change(true, |live| live.interrupted = true);
             Some(Outcome::Cancellation)
@@ -510,6 +520,22 @@ fn context_of(response: &Value) -> String {
         .map(|part| format!("- {}: {}", text(part, "name"), number(part, "tokens")))
         .collect();
     format!("{total}\n\n{}", parts.join("\n"))
+}
+
+/// The request that is retried, for the line that counts down to it.
+fn retry_of(message: &Value) -> Retry {
+    let number = |name| message.get(name).and_then(Value::as_u64);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    let after = message.get("retry_delay_ms").and_then(Value::as_f64);
+    let after = after.and_then(|after| Duration::try_from_secs_f64(after / 1000.0).ok());
+    Retry {
+        attempt: number("attempt"),
+        most: number("max_retries"),
+        at_ms: after.and_then(|after| u64::try_from((now + after).as_millis()).ok()),
+        ..Retry::of(number("error_status"), text(message, "error"), false)
+    }
 }
 
 /// What a retried request says, in Orca's words.
@@ -747,6 +773,7 @@ impl Protocol for Claude {
                 self.responded(core, message.get("response").unwrap_or(&Value::Null))
             }
             "stream_event" if !of_child => {
+                core.doing(None);
                 self.event(core, message.get("event").unwrap_or(&Value::Null))
             }
             "assistant" if !of_child => {

@@ -677,6 +677,14 @@ impl Workbench {
             self.with_chat(pane, |this| this.read_question(window, cx));
         }
         self.read_chat(window, cx);
+        // The clock of a turn and the countdown of a retry move though nothing was written.
+        let counts = self.shown_chats().into_iter();
+        if counts
+            .filter_map(|pane| self.chat_in(pane))
+            .any(Self::works)
+        {
+            cx.notify();
+        }
         self.follow_suggestions(window, cx);
         self.follow_ci(cx);
         self.mark_new_rows(window, cx);

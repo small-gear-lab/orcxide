@@ -40,6 +40,64 @@ pub struct Model {
     pub efforts: Vec<String>,
 }
 
+/// Why a request of the agent is retried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Trouble {
+    RateLimited,
+    ServerBusy,
+    Connection,
+    Temporary,
+}
+
+/// A request that is retried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Retry {
+    pub kind: Trouble,
+    pub attempt: Option<u64>,
+    pub most: Option<u64>,
+    /// When the next try is made, in milliseconds since 1970.
+    pub at_ms: Option<u64>,
+    /// The HTTP status that was answered.
+    pub status: Option<u64>,
+}
+
+impl Retry {
+    /// Tell the kind of trouble from what the agent says of it, as Orca does.
+    pub fn of(status: Option<u64>, code: &str, unreached: bool) -> Self {
+        let code = code.to_ascii_lowercase().replace(['-', '_'], "");
+        let kind = if status == Some(429)
+            || matches!(
+                code.as_str(),
+                "ratelimit" | "ratelimitexceeded" | "toomanyrequests"
+            ) {
+            Trouble::RateLimited
+        } else if matches!(status, Some(503 | 529))
+            || status.is_none() && matches!(code.as_str(), "overloaded" | "serveroverloaded")
+        {
+            Trouble::ServerBusy
+        } else if status.is_none() && unreached {
+            Trouble::Connection
+        } else {
+            Trouble::Temporary
+        };
+        Self {
+            kind,
+            attempt: None,
+            most: None,
+            at_ms: None,
+            status,
+        }
+    }
+}
+
+/// What the agent does in place of answering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Activity {
+    Retrying(Retry),
+    /// Its history is being summarized.
+    Compacting,
+}
+
 /// What the conversation that the agent writes down does not say.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -54,6 +112,7 @@ pub struct Live {
     pub retries: Vec<String>,
     /// The turn was stopped here.
     pub interrupted: bool,
+    pub activity: Option<Activity>,
     /// The model that was chosen, or that the agent said it uses; kept from turn to turn, as the two below are.
     pub model: Option<String>,
     pub effort: Option<String>,
@@ -85,6 +144,7 @@ impl Live {
         self.note = None;
         self.retries.clear();
         self.interrupted = false;
+        self.activity = None;
     }
 
     /// Put what the conversation does not say yet after the `messages` that it does.

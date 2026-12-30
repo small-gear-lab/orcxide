@@ -5726,6 +5726,11 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   with the conversation (`--resume`, or `thread/resume`); one that never took a message starts anew. Its words are Orca's:
   that it stopped while it answered, before it finished starting, or that it could not start. A process that ends
   between turns lost nothing and is only named in the terminal. Nothing is started before a message asks for it.
+- **How long a turn takes is said under its message**, in every chat, with Orca's words: "Working for" while it runs,
+  then "Worked for", "Interrupted after" or "Failed after". The times are those of the records, from the message to the
+  last record of its turn. While the agent works and asks for nothing, a line at the end of the chat says "Thinking" or
+  "Working…", and in a structured chat what its client is told: compaction, or a retry that counts down. Orca folds the
+  details of a turn under its line and names the agent it waits for; neither is built.
 
 **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.

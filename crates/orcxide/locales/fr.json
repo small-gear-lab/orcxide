@@ -6779,5 +6779,20 @@
   "Send your message to try again.": "Envoyez votre message pour réessayer.",
   "{} stopped before it finished starting.": "{} s’est arrêté avant la fin de son démarrage.",
   "{} stopped while this response was in progress. You can continue in this conversation.": "{} s’est arrêté pendant cette réponse. Vous pouvez continuer dans cette conversation.",
-  "{} couldn't start.": "{} n’a pas pu démarrer."
+  "{} couldn't start.": "{} n’a pas pu démarrer.",
+  "{}s": "{} s",
+  "{}m {}s": "{} min {} s",
+  "{}h {}m {}s": "{} h {} min {} s",
+  "Working for {}": "En cours depuis {}",
+  "Worked for {}": "Travail de {}",
+  "Interrupted after {}": "Interrompu après {}",
+  "Failed after {}": "Échec après {}",
+  "Compacting context…": "Compactage du contexte…",
+  "Thinking": "Réflexion",
+  "Rate limited": "Limite de débit atteinte",
+  "Server busy": "Serveur occupé",
+  "Connection problem": "Problème de connexion",
+  "Temporary error": "Erreur temporaire",
+  "retrying in {}": "nouvelle tentative dans {}",
+  "retrying": "nouvelle tentative"
 }
