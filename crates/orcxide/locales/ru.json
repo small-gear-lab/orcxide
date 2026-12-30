@@ -6988,5 +6988,6 @@
   "Or tell {} what to do instead…": "Или напишите {}, что сделать вместо этого…",
   "Send and keep planning": "Отправить и продолжить планирование",
   "Deny and send": "Отклонить и отправить",
-  "Codex switched models: {} → {}.": "Codex сменил модель: {} → {}."
+  "Codex switched models: {} → {}.": "Codex сменил модель: {} → {}.",
+  "Write access: {}": "Доступ на запись: {}"
 }

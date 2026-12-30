@@ -6804,5 +6804,6 @@
   "Or tell {} what to do instead…": "Ou diga ao {} o que fazer em vez disso…",
   "Send and keep planning": "Enviar e continuar planejando",
   "Deny and send": "Negar e enviar",
-  "Codex switched models: {} → {}.": "O Codex mudou de modelo: {} → {}."
+  "Codex switched models: {} → {}.": "O Codex mudou de modelo: {} → {}.",
+  "Write access: {}": "Acesso de gravação: {}"
 }

@@ -59,6 +59,8 @@ pub(in crate::workbench) struct Approval {
     call: ToolCall,
     /// The command, or else what the call is about.
     detail: String,
+    /// Why a change of files is asked for, and what it would open.
+    note: String,
     /// It can be allowed from now on.
     always: bool,
     /// The plan that is to be approved.
@@ -101,6 +103,7 @@ pub(in crate::workbench) fn read(told: String) -> Option<Approval> {
         page,
         tool: tool.to_owned(),
         detail: cut(&detail),
+        note: cut(input["description"].as_str().unwrap_or_default()),
         plan,
         call,
         always: request["always"] == true,
@@ -415,6 +418,10 @@ impl Workbench {
             .when(approval.call.files.is_empty(), |detail| {
                 detail.child(text.clone())
             })
+            .when(
+                !approval.call.files.is_empty() && !approval.note.is_empty(),
+                |detail| detail.child(approval.note.clone()),
+            )
             .children(
                 changes
                     .enumerate()
@@ -446,6 +453,16 @@ mod tests {
         let input = json!({"file_path": "a.rs", "old_string": "a", "new_string": "b"});
         let approval = asked("Edit", &input);
         assert_eq!(approval.call.files[0].counts(), (1, 1));
+    }
+
+    #[test]
+    fn a_change_of_files_of_codex_is_shown_with_what_it_opens() {
+        let patch = "*** Update File: a\n@@ -1 +1 @@\n-x\n+y\n*** Add File: b\n+new\n";
+        let input = json!({"command": patch, "description": "Write access: /w"});
+        let approval = asked("apply_patch", &input);
+        assert_eq!(approval.call.files.len(), 2);
+        assert_eq!(approval.call.files[0].counts(), (1, 1));
+        assert_eq!(approval.note, "Write access: /w");
     }
 
     #[test]

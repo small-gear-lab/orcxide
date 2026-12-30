@@ -16,6 +16,7 @@
 //! rollout, which the chat view reads.
 
 use std::collections::{HashMap, VecDeque};
+use std::fmt::Write as _;
 use std::io;
 use std::path::PathBuf;
 use std::time::Instant;
@@ -197,7 +198,7 @@ pub struct Codex {
     /// The place in the live blocks of each item that is coming.
     blocks: HashMap<String, usize>,
     /// The files of each change that was begun, which its request for approval does not name.
-    changes: HashMap<String, String>,
+    changes: HashMap<String, Vec<Value>>,
     prompt: Option<String>,
     /// What the thread is told beside its configuration: the preamble of a bot.
     pub instructions: Option<String>,
@@ -597,11 +598,9 @@ impl Codex {
                 "decision",
                 Ask::Approval {
                     tool: "apply_patch".to_owned(),
-                    input: json!({
-                        "file_path": self.changes.get(item),
-                        "description": text(params, "reason"),
-                    }),
-                    always: true,
+                    input: change_asked(self.changes.get(item), params),
+                    // Orca does not offer it for the whole session where that would give write access to a folder.
+                    always: text(params, "grantRoot").is_empty(),
                 },
             ),
             "item/tool/requestUserInput" => {
@@ -719,7 +718,11 @@ impl Codex {
                     .collect();
                 let paths = paths.join(", ");
                 core.show(&format!("\n• apply_patch {paths}\n"))?;
-                self.changes.insert(text(item, "id").to_owned(), paths);
+                let changes = item.get("changes").and_then(Value::as_array);
+                self.changes.insert(
+                    text(item, "id").to_owned(),
+                    changes.cloned().unwrap_or_default(),
+                );
                 Ok(())
             }
             "mcpToolCall" => core.show(&format!(
@@ -1083,6 +1086,30 @@ fn notice_of(live: &Live, method: &str, params: &Value) -> Option<String> {
             }
         }
     }
+}
+
+/// What the card of a file change is given: the changes as a patch, which is shown as a diff, and why they are asked
+/// for and what they would open for writing.
+fn change_asked(changes: Option<&Vec<Value>>, params: &Value) -> Value {
+    let mut patch = String::new();
+    for change in changes.into_iter().flatten() {
+        let (file, diff) = (text(change, "path"), text(change, "diff"));
+        // A change of a whole file comes as its content, one of a part as the hunks of a diff.
+        let (head, sign) = match change.pointer("/kind/type").and_then(Value::as_str) {
+            Some("add") => ("Add", "+"),
+            Some("delete") => ("Delete", "-"),
+            _ => ("Update", ""),
+        };
+        let _ = writeln!(patch, "*** {head} File: {file}");
+        for line in diff.lines() {
+            let _ = writeln!(patch, "{sign}{line}");
+        }
+    }
+    let root = text(params, "grantRoot");
+    let root = (!root.is_empty()).then(|| trf("Write access: {}", &[root]));
+    let reason = Some(text(params, "reason").to_owned()).filter(|reason| !reason.is_empty());
+    let why: Vec<String> = reason.into_iter().chain(root).collect();
+    json!({"command": patch, "description": why.join("\n")})
 }
 
 /// The kind of an error, a word or an object named by it that may hold the HTTP status.
