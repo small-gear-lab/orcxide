@@ -5767,7 +5767,7 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **How long a turn takes is said under its message**, in every chat, with Orca's words: "Working for" while it runs,
   then "Worked for", "Interrupted after" or "Failed after". The times are those of the records, from the message to the
   last record of its turn. While the agent works and asks for nothing, a line at the end of the chat says what Orca's
-  says: "Waiting for {agent}…" while nothing has come of the prompt, then "Thinking", and in a structured chat what its
+  says: "Waiting for {agent}…" while nothing has come of the prompt, then "Thinking for" and how long since the last step ended ("Thinking" while a call runs), and in a structured chat what its
   client is told (compaction, or a retry that counts down) or, once it was told to stop, "Stopping…". Until that turn
   ends the stop button is off and the field says "Queue a message to run after the stop". Orca's "Sending to {agent}…"
   needs to know whether a message was delivered, which is not kept.

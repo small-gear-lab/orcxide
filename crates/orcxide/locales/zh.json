@@ -6989,5 +6989,6 @@
   "unknown author": "作者不详",
   "Edit reviewers: {}": "编辑评审人：{}",
   "Assigned to {}": "分配给 {}",
-  "Assign issue": "分配议题"
+  "Assign issue": "分配议题",
+  "Thinking for {}": "已思考 {}"
 }

@@ -7092,5 +7092,6 @@
   "unknown author": "auteur inconnu",
   "Edit reviewers: {}": "Modifier les reviewers : {}",
   "Assigned to {}": "Assigné à {}",
-  "Assign issue": "Assigner le ticket"
+  "Assign issue": "Assigner le ticket",
+  "Thinking for {}": "Réflexion depuis {}"
 }

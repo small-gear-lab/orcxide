@@ -6988,5 +6988,6 @@
   "unknown author": "作成者不明",
   "Edit reviewers: {}": "レビュアーを編集: {}",
   "Assigned to {}": "{} に割り当て済み",
-  "Assign issue": "Issue の割り当て"
+  "Assign issue": "Issue の割り当て",
+  "Thinking for {}": "{} 思考中"
 }

@@ -7089,5 +7089,6 @@
   "unknown author": "unbekannter Autor",
   "Edit reviewers: {}": "Prüfer bearbeiten: {}",
   "Assigned to {}": "{} zugewiesen",
-  "Assign issue": "Issue zuweisen"
+  "Assign issue": "Issue zuweisen",
+  "Thinking for {}": "Denkt seit {} nach"
 }

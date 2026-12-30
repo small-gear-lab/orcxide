@@ -89,7 +89,19 @@ pub(super) fn activity_line(
         None if messages.last().is_some_and(|message| message.from_user) => {
             trf("Waiting for {}…", &[agent])
         }
-        None => tr("Thinking").to_owned(),
+        None => quiet_line(messages.last(), now_ms),
+    }
+}
+
+/// What is said while nothing but the agent goes on: how long it has thought since the last step ended.
+fn quiet_line(last: Option<&Message>, now_ms: u64) -> String {
+    let running = last
+        .and_then(|message| message.call.as_ref())
+        .is_some_and(|call| call.output.is_none());
+    let now = i64::try_from(now_ms / 1000).unwrap_or(i64::MAX);
+    match last.and_then(|message| message.at) {
+        Some(at) if !running && now > at => trf("Thinking for {}", &[&duration(now - at)]),
+        _ => tr("Thinking").to_owned(),
     }
 }
 
@@ -170,6 +182,14 @@ mod tests {
         assert_eq!(line(&asked, false), "Waiting for Claude…");
         assert_eq!(line(&answered, false), "Thinking");
         assert_eq!(line(&asked, true), "Stopping…");
+    }
+
+    #[test]
+    fn a_quiet_agent_has_thought_since_the_last_step() {
+        let messages = [said(false, 100, None)];
+        let line = |messages: &[Message]| activity_line(messages, None, "Claude", false, 165_000);
+        assert_eq!(line(&messages), "Thinking for 1m 5s");
+        assert_eq!(line(&[]), "Thinking");
     }
 
     #[test]

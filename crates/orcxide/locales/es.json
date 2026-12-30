@@ -7099,5 +7099,6 @@
   "unknown author": "autor desconocido",
   "Edit reviewers: {}": "Editar revisores: {}",
   "Assigned to {}": "Asignado a {}",
-  "Assign issue": "Asignar issue"
+  "Assign issue": "Asignar issue",
+  "Thinking for {}": "Pensando desde hace {}"
 }
