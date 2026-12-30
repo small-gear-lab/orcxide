@@ -178,7 +178,12 @@ impl Workbench {
             ticket: 0,
         });
         let team = project.map(|project| project.team);
-        self.read_options(team.filter(|team| !team.is_empty()), None, window, cx);
+        // One of Jira starts in the default project of the repository that is shown.
+        let place = match tracker {
+            Tracker::Linear => team.filter(|team| !team.is_empty()),
+            Tracker::Jira => self.jira_project().map(|(_, key)| key),
+        };
+        self.read_options(place, None, window, cx);
     }
 
     /// Ask what can be chosen in a team or project.

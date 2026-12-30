@@ -148,6 +148,7 @@ mod hibernate;
 mod hidden_projects;
 mod hosts;
 mod integrations;
+mod issue_command;
 mod item_edit;
 mod jira_copy;
 mod jump;
@@ -1460,8 +1461,20 @@ impl Workbench {
         if self.terminal_elsewhere() || self.nothing_here() {
             return;
         }
-        let (shell, beside) = (self.new_shell(), self.active_pane());
-        let pane = self.open_pane(shell, beside, window, cx);
+        let shell = self.new_shell();
+        self.split_with(shell, direction, window, cx);
+    }
+
+    /// [`Self::split`], with what runs in the new pane.
+    fn split_with(
+        &mut self,
+        options: SpawnOptions,
+        direction: Direction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let beside = self.active_pane();
+        let pane = self.open_pane(options, beside, window, cx);
         let split = self.next_id();
         let Some(tab) = self.tab_mut() else {
             return;

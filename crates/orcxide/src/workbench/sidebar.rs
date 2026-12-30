@@ -123,6 +123,8 @@ pub(super) struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// The issue a workspace that is being made is for, until its command is run.
+    pub(super) issue: Option<super::issue_command::Issue>,
     /// The waiting message of the chat whose grip was taken hold of.
     pub(super) queue_grip: super::chat::queue::Grip,
     /// When each fork was last synced.
@@ -328,6 +330,7 @@ impl Workbench {
             let (projects, setups) = listing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.found_setups(setups, window, cx);
+                crate::github::accounts::bind(&projects);
                 this.sidebar.projects = projects;
                 this.hide_external_worktrees();
                 this.sync_safe_forks(cx);
@@ -774,10 +777,11 @@ impl Workbench {
                 },
                 parent,
                 comment,
-                links: link.into_iter().collect(),
+                links: link.clone().into_iter().collect(),
                 status: status.unwrap_or_default(),
                 ..Details::default()
             };
+            this.note_issue(&path, link.as_ref());
             this.describe_new(path.clone(), details, window, cx);
             match created {
                 Some(repository) => {
@@ -1020,6 +1024,8 @@ impl Workbench {
             window,
             cx,
             move |this, hooks, window, cx| {
+                let issue = this.sidebar.issue.take_if(|issue| issue.is_at(&made));
+                let commands = hooks.as_ref().ok().filter(|_| issue.is_some()).cloned();
                 match hooks {
                     Ok(mut hooks) if setup == Some(false) => {
                         // Skipped: the default tabs without a command still open.
@@ -1039,7 +1045,7 @@ impl Workbench {
                             let waits = hooks.agent_waits_for_setup && hooks.setup.is_some();
                             this.sidebar.prompt = Some(Prompt {
                                 agent: agent.take_if(|_| waits).map(Box::new),
-                                repository,
+                                repository: repository.clone(),
                                 path,
                                 hooks,
                                 purpose: Purpose::Start,
@@ -1056,6 +1062,9 @@ impl Workbench {
                     this.start_agent(agent, window, cx);
                 }
                 this.sidebar.after_setup = None;
+                if let (Some(issue), Some(hooks)) = (issue, commands) {
+                    this.run_issue_command(&repository, issue, &hooks, window, cx);
+                }
                 // What could not be done when its task folder was made.
                 if let Some(warning) = this.task_folder(&made).and_then(|f| f.warning.clone()) {
                     this.sidebar.problem = Some(warning.into());

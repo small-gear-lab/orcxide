@@ -52,6 +52,16 @@ pub(in crate::workbench) struct Kept {
     pub(in crate::workbench) columns: BTreeMap<String, Vec<String>>,
     /// The columns of the list that were chosen, by what Orca calls them; none as long as nothing was.
     pub(in crate::workbench) shown: Option<Vec<String>>,
+    /// What was chosen while a repository with a default project of its own was shown, by its path.
+    pub(in crate::workbench) picks: BTreeMap<String, Pick>,
+}
+
+/// A project chosen over the default of a repository. It stands as long as the default does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(in crate::workbench) struct Pick {
+    /// The default it was chosen over.
+    of: (String, String),
+    project: Option<(String, String)>,
 }
 
 /// The favourites and whether some were left out, or what went wrong.
@@ -82,7 +92,7 @@ pub(in crate::workbench) struct Jira {
     /// The statuses that the view had, without a narrowing by status.
     pub(in crate::workbench) statuses: Vec<String>,
     /// The id, key and name of each project.
-    projects: Vec<(String, String, String)>,
+    pub(in crate::workbench) projects: Vec<(String, String, String)>,
     /// The favourite that is applied: its name and JQL.
     pub(in crate::workbench) favourite: Option<Favourite>,
     /// The favourites as they were read, while their list is open.
@@ -128,6 +138,41 @@ impl Workbench {
         jira.linked || jira.favourite.is_some() || !jira.kept.search.is_empty()
     }
 
+    /// The repository shown in Tasks and its default project of Jira, when it has one.
+    fn jira_default(&self) -> Option<(String, (String, String))> {
+        let shown = self.sidebar.repository_of(self.tasks.repository.as_ref())?;
+        let mut projects = self.sidebar.projects.iter();
+        let project = projects.find(|p| p.repository.path == shown)?;
+        let default = project.repository.settings.jira_project.clone()?;
+        let key = shown.display().to_string();
+        Some((key, (default.id, default.key)))
+    }
+
+    /// The project whose issues are listed, as its id and key: what was chosen, or else the default of the
+    /// repository shown. None lists all.
+    pub(in crate::workbench) fn jira_project(&self) -> Option<(String, String)> {
+        let kept = &self.review.jira.kept;
+        let Some((repository, default)) = self.jira_default() else {
+            return kept.project.clone();
+        };
+        match kept.picks.get(&repository) {
+            Some(pick) if pick.of == default => pick.project.clone(),
+            _ => Some(default),
+        }
+    }
+
+    /// Keep the project that was chosen in Tasks.
+    pub(in crate::workbench) fn keep_jira_project(&mut self, project: Option<(String, String)>) {
+        let default = self.jira_default();
+        let kept = &mut self.review.jira.kept;
+        match default {
+            Some((repository, of)) => {
+                kept.picks.insert(repository, Pick { of, project });
+            }
+            None => kept.project = project,
+        }
+    }
+
     /// The query of what is shown.
     fn jira_query(&self) -> Query {
         let jira = &self.review.jira;
@@ -161,7 +206,7 @@ impl Workbench {
             search,
             statuses: kept.statuses.clone(),
             current_sprint: kept.current_sprint,
-            project: kept.project.clone(),
+            project: self.jira_project(),
             projects: jira
                 .projects
                 .iter()
@@ -477,7 +522,7 @@ impl Workbench {
     }
 
     fn jira_project_menu(&self, cx: &Context<Self>) -> impl IntoElement {
-        let chosen = self.review.jira.kept.project.clone();
+        let chosen = self.jira_project();
         let projects = self.review.jira.projects.clone();
         let label = chosen.as_ref().map_or_else(
             || tr("All Jira projects").to_owned(),
@@ -495,7 +540,7 @@ impl Workbench {
                         .checked(to == chosen)
                         .on_click(move |_, window, cx| {
                             let _ = workbench.update(cx, |this, cx| {
-                                this.review.jira.kept.project.clone_from(&to);
+                                this.keep_jira_project(to.clone());
                                 this.jira_changed(window, cx);
                             });
                         })
@@ -545,7 +590,7 @@ impl Workbench {
         let workbench = cx.weak_entity();
         let preset: Preset = self.review.preset;
         let sprint = jira.kept.current_sprint;
-        let project = jira.kept.project.clone();
+        let project = self.jira_project();
         Button::new("jira-status")
             .debug_selector(|| "jira-status".to_owned())
             .label(label)

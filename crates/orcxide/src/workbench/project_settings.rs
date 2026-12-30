@@ -17,6 +17,7 @@
 
 mod browser_profile;
 mod fork;
+mod integrations;
 mod source_ai;
 
 use std::path::PathBuf;
@@ -26,8 +27,8 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::*;
 use orcxide_core::{
-    AgentStart, CommandSource, FORMATTER_INCLUDE, Formatter, Project, ProjectIcon,
-    RepositoryConfig, RepositorySettings, SetupRun, is_fork,
+    AgentStart, CommandSource, FORMATTER_INCLUDE, Formatter, GithubAccount, JiraDefault, Project,
+    ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun, is_fork,
 };
 
 use super::Workbench;
@@ -48,6 +49,13 @@ struct SourceFields {
     advanced: bool,
     /// The `orca.yaml` of the primary checkout brings a setup or an archive script.
     shared_script: bool,
+}
+
+/// The command of the project for workspaces of an issue.
+pub(super) struct IssueFields {
+    command: Entity<TextareaState>,
+    /// The `orca.yaml` of the primary checkout has one.
+    shared: bool,
 }
 
 /// The fields of the project that is edited.
@@ -75,6 +83,10 @@ pub(super) struct Form {
     pub(super) shared: SharedPaths,
     pub(super) agents_ask: bool,
     browser_profile: Option<String>,
+    issue: IssueFields,
+    jira: Option<JiraDefault>,
+    github: Option<GithubAccount>,
+    logins: integrations::Logins,
     /// Offered for a clone of a fork.
     fork: Option<fork::Card>,
     /// The days of the project's own cleanup rules: unchanged and inactive.
@@ -196,6 +208,9 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
     let members = settings.members.iter().map(|m| m.name.as_str());
     let members: Vec<&str> = members.collect();
     let members = (!members.is_empty()).then(|| members.join(", "));
+    let jira = settings.jira_project.as_ref().map(|p| p.key.clone());
+    let account = settings.github_account.as_ref();
+    let account = account.map(|a| format!("{} @ {}", a.user, a.host));
     let run = SETUP_RUNS.iter().find(|r| r.0 == settings.setup_run);
     let run = run.filter(|_| settings.setup_run != SetupRun::default());
     [
@@ -204,6 +219,12 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
         ("Bot instructions file", settings.instructions.clone()),
         ("Setup script", settings.setup.clone()),
         ("Archive script", settings.archive.clone()),
+        (
+            "Custom GitHub issue command",
+            settings.issue_command.clone(),
+        ),
+        ("Default Jira project", jira),
+        ("GitHub account", account),
         (
             "Command source",
             settings
@@ -236,6 +257,35 @@ pub(super) fn set(settings: &RepositorySettings) -> Vec<String> {
 }
 
 impl Workbench {
+    /// The fields of the days of the project's own cleanup rules.
+    fn project_days(
+        &self,
+        repository: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> ([Entity<InputState>; 2], [Subscription; 2]) {
+        let repository = repository.to_path_buf();
+        let rules = self.cleanup_rules();
+        let own = rules.repositories.get(&repository);
+        let unchanged = own.and_then(|o| o.unchanged_days);
+        let now = [
+            unchanged.unwrap_or(rules.unchanged_days),
+            rules.of(&repository).1,
+        ];
+        let days = now
+            .map(|days| cx.new(|cx| InputState::new(window, cx).default_value(days.to_string())));
+        let entered = [(0, "unchanged_days"), (1, "idle_days")].map(|(at, key)| {
+            let repository = repository.clone();
+            cx.subscribe_in(&days[at], window, move |this, input, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                    let typed = input.read(cx).value().to_string();
+                    this.enter_project_days(&repository, key, &typed, window, cx);
+                }
+            })
+        });
+        (days, entered)
+    }
+
     pub(super) fn edit_project(
         &mut self,
         repository: PathBuf,
@@ -281,25 +331,12 @@ impl Workbench {
         };
         let setup = script(settings.setup);
         let archive = script(settings.archive);
-        let env = EnvRows::new(&settings.env, window, cx);
-        let rules = self.cleanup_rules();
-        let own = rules.repositories.get(&repository);
-        let unchanged = own.and_then(|o| o.unchanged_days);
-        let now = [
-            unchanged.unwrap_or(rules.unchanged_days),
-            rules.of(&repository).1,
-        ];
-        let days = now
-            .map(|days| cx.new(|cx| InputState::new(window, cx).default_value(days.to_string())));
-        let entered = [(0, "unchanged_days"), (1, "idle_days")].map(|(at, key)| {
-            let repository = repository.clone();
-            cx.subscribe_in(&days[at], window, move |this, input, event, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
-                    let typed = input.read(cx).value().to_string();
-                    this.enter_project_days(&repository, key, &typed, window, cx);
-                }
-            })
+        let issue_command = script(settings.issue_command);
+        issue_command.update(cx, |input, cx| {
+            input.set_placeholder("Complete {{artifact_url}}", window, cx);
         });
+        let env = EnvRows::new(&settings.env, window, cx);
+        let (days, entered) = self.project_days(&repository, window, cx);
         let picker = IconPicker::new(settings.icon.as_ref(), window, cx);
         let recipes = self.recipe_fields(Some(&repository), window, cx);
         self.keep_recipe_fields(recipes);
@@ -307,6 +344,7 @@ impl Workbench {
         let edited = repository.clone();
         let config = RepositoryConfig::load(&repository).unwrap_or_default();
         let shared_script = config.setup.is_some() || config.archive.is_some();
+        let shared_issue_command = config.issue_command.is_some();
         let declared = config.secrets;
         self.project_form = Some(Form {
             repository,
@@ -335,12 +373,20 @@ impl Workbench {
             shared,
             agents_ask: settings.agents_ask,
             browser_profile: settings.browser_profile,
+            issue: IssueFields {
+                command: issue_command,
+                shared: shared_issue_command,
+            },
+            jira: settings.jira_project,
+            github: settings.github_account,
+            logins: integrations::Logins::default(),
             fork: is_fork(&edited).then(|| fork::Card::new(settings.fork_sync)),
             days,
             _days: entered,
         });
         let members = self.listed(&edited).map_or_default(listed_members);
         self.member_cards(&members, window, cx);
+        self.read_project_services(window, cx);
         cx.notify();
     }
 
@@ -407,6 +453,9 @@ impl Workbench {
             formatter: typed_formatter(&form, cx),
             setup: script(&form.setup),
             archive: script(&form.archive),
+            issue_command: script(&form.issue.command),
+            jira_project: form.jira,
+            github_account: form.github,
             setup_run: form.setup_run,
             browser_profile: form.browser_profile,
             fork_sync: form.fork.as_ref().map_or(fork_sync, |card| card.mode),
@@ -784,6 +833,7 @@ impl Workbench {
                 .child(titled("Archive script", "Run before a worktree is removed."))
                 .child(Textarea::new(&form.archive))
                 .child(Self::command_source_section(form, project, cx))
+                .child(Self::issue_command_section(form, cx))
         });
         div()
             .flex()
@@ -797,7 +847,7 @@ impl Workbench {
             .child(self.appearance_choices(form, &project.repository.name, cx))
             .child(self.members_section(&form.members, project, cx))
             .children(worktrees)
-            .child(self.browser_profile_section(form, cx))
+            .child(self.service_sections(form, git, cx))
             .children(
                 (form.fork.as_ref()).map(|card| Self::fork_section(card, &form.repository, cx)),
             )

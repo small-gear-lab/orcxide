@@ -211,6 +211,8 @@ fn agent_hook(agent: &str, event: &str) -> ExitCode {
 /// A command of the command line, instead of the window.
 fn command(words: &[String]) -> ExitCode {
     let mut out = std::io::stdout().lock();
+    // A project can be bound to a login of gh, which its calls from here use as those of the window do.
+    github::accounts::read_with(|| cli::repositories().map_or_default(|r| r.list()));
     let done = std::env::current_dir()
         .map_err(|error| error.to_string())
         .and_then(|here| cli::run(words, &here, &mut out));

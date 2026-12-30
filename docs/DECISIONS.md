@@ -6115,3 +6115,13 @@ The open row of ZCode in the settings of agents has "Use GLM with ZCode" with Or
 ## Add apps (ported from Orca)
 
 The tools of a bot have "Add apps to <bot>": Orca's catalog of the vendors' own MCP servers with its categories, a search, the site of Datadog and Intercom, the host of a self-managed GitLab, and "Add by URL", which leads to the field for a tool. An app is added under its id and, when it wants a sign-in, offered orcxide's sign-in as any tool at a URL is. Differences from Orca: the list is part of the settings of the bot and not a dialog of its own; the connectors (GitHub, Slack, Google and the others), Composio's catalog and Webhooks are not in it; no logos; one that was added is managed in the rows of the tools above. Verifying a sign-in needs an account with the vendor.
+
+## Issue command, Jira project and GitHub account of a project
+
+As in Orca, a project can have a command for new workspaces of a GitHub issue (`issueCommand` in `orca.yaml`, or
+"Custom GitHub issue command" in its settings), a "Default Jira project", and a "GitHub account" that its `gh` calls are
+signed in with. The command runs in a split once the workspace's agent was started; a shared one is asked about first,
+like a setup script. The token of a bound account is read from `gh auth token` and passed to `gh` in its environment;
+when it cannot be read the call fails instead of using the ambient login. Unlike Orca: a local override is kept in
+orcxide's settings, not in `.orca/issue-command`; an old `gh` is not probed for, it fails like a missing account;
+projects on SSH hosts do not run the command; and the Jira choices are kept per project, not per host.

@@ -968,7 +968,7 @@ mod tests {
 esac"#,
         )
         .expect("script");
-        let glab = Gh::new(
+        let glab = Gh::glab(
             &["sh".to_owned(), root.join("glab").display().to_string()],
             root.clone(),
         );

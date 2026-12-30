@@ -3,6 +3,7 @@
 //! Only the address of what happened is handed on. Titles and texts are written by whoever can open an issue, and
 //! are not put into a prompt.
 
+pub mod accounts;
 pub mod branch;
 pub mod check_log;
 pub mod contents;
@@ -46,6 +47,8 @@ pub struct Gh {
     pub repository: Option<String>,
     /// When a program that still runs is killed; never without one.
     deadline: Option<Instant>,
+    /// Signed in as the login bound to the project it is run at; not so for `glab`.
+    signs_in: bool,
 }
 
 impl Gh {
@@ -55,6 +58,15 @@ impl Gh {
             directory,
             repository: None,
             deadline: None,
+            signs_in: true,
+        }
+    }
+
+    /// `glab`, run at a repository.
+    pub fn glab(program: &[String], directory: PathBuf) -> Self {
+        Self {
+            signs_in: false,
+            ..Self::new(program, directory)
         }
     }
 
@@ -82,6 +94,7 @@ impl Gh {
             directory: self.directory.clone(),
             repository: self.repository.clone(),
             deadline: Instant::now().checked_add(limit),
+            signs_in: self.signs_in,
         }
     }
 
@@ -104,7 +117,11 @@ impl Gh {
     pub fn run_bytes(&self, arguments: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
         let (program, before) = self.program.split_first().ok_or("gh")?;
         let failed = |error: std::io::Error| format!("{program}: {error}");
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        if self.signs_in {
+            accounts::apply(&mut command, &self.program, &self.directory)?;
+        }
+        let mut child = command
             .args(before)
             .args(arguments)
             .current_dir(&self.directory)

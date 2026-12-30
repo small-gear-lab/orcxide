@@ -30,6 +30,8 @@ pub struct RepositoryConfig {
     /// `setupAgentStartupPolicy: wait-for-setup`.
     pub agent_waits_for_setup: bool,
     pub archive: Option<String>,
+    /// `issueCommand`: run in a new workspace made for an issue.
+    pub issue_command: Option<String>,
     /// Stop and start again what `setup` made for a worktree.
     pub suspend: Option<String>,
     pub resume: Option<String>,
@@ -157,6 +159,7 @@ impl RepositoryConfig {
             archive: text(scripts.and_then(|s| s.get("archive"))),
             suspend: text(scripts.and_then(|s| s.get("suspend"))),
             resume: text(scripts.and_then(|s| s.get("resume"))),
+            issue_command: text(root.get("issueCommand")),
             tabs,
             shared_directories,
         })

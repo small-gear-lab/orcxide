@@ -402,6 +402,10 @@ impl Projects {
         // settings alone does not.
         let brought = hooks.complete(&self.registry().settings(repository));
         hooks.trusted = !brought || self.trusted().accepts(repository, &hooks.commands());
+        if let Some(command) = &hooks.issue_command {
+            let consent = Hooks::issue_consent(command);
+            hooks.issue_trusted |= self.trusted().accepts(repository, &consent);
+        }
         Ok(hooks)
     }
 

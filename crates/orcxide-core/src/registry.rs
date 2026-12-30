@@ -97,6 +97,12 @@ pub struct RepositorySettings {
     /// Run on a file of the project as it is saved, where Format on save is on.
     pub formatter: Option<Formatter>,
     pub setup_run: SetupRun,
+    /// Entered into a new workspace made for an issue, in place of `issueCommand` of `orca.yaml`.
+    pub issue_command: Option<String>,
+    /// The Jira project its issues are listed and made in unless another is chosen.
+    pub jira_project: Option<JiraDefault>,
+    /// The login of `gh` that its GitHub calls use; the one `gh` has active when absent.
+    pub github_account: Option<GithubAccount>,
     /// The browser profile of its new tabs; the one of the Browser settings when absent.
     pub browser_profile: Option<String>,
     /// Whether the fork it is a clone of is brought up to what it was forked from.
@@ -129,6 +135,34 @@ pub struct RepositorySettings {
     pub outside: Box<OutsideWorktrees>,
     /// The other repositories and folders of a project that has several.
     pub members: Vec<ProjectMember>,
+}
+
+/// A project of Jira, as it is kept for a project here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JiraDefault {
+    pub id: String,
+    pub key: String,
+    pub name: String,
+}
+
+/// A login of `gh`: its host and the name of the account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct GithubAccount {
+    pub host: String,
+    pub user: String,
+}
+
+impl GithubAccount {
+    /// The host in small letters, as `gh --hostname` takes it; none for what is no login.
+    fn tidied(self) -> Option<Self> {
+        let host = self.host.trim().to_lowercase();
+        let user = self.user.trim().to_owned();
+        let in_host = |c: char| c.is_ascii_alphanumeric() || ".-:".contains(c);
+        let hosted =
+            host.starts_with(|c: char| c.is_ascii_alphanumeric()) && host.chars().all(in_host);
+        let named = !user.is_empty() && !user.contains(|c: char| c.is_whitespace() || c == '\0');
+        (hosted && named && !user.starts_with('-')).then_some(Self { host, user })
+    }
 }
 
 /// What the user said about the worktrees of a project that were made outside orcxide.
@@ -233,6 +267,9 @@ impl RepositorySettings {
             setup_run: self.setup_run,
             fork_sync: self.fork_sync,
             browser_profile: text(self.browser_profile),
+            issue_command: text(self.issue_command),
+            jira_project: self.jira_project.filter(|p| !p.key.is_empty()),
+            github_account: self.github_account.and_then(GithubAccount::tidied),
             command_source: self.command_source,
             env: self
                 .env

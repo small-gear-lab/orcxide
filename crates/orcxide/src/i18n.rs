@@ -499,6 +499,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // What `gh auth status` prints, which is read for its accounts.
+        "Logged in to ",
         // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
         "Linked Linear issue: ",
         // How a warning of Codex begins that is not shown.

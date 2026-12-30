@@ -202,7 +202,7 @@ impl Workbench {
     }
 
     pub(super) fn glab_at(&self, directory: PathBuf) -> Gh {
-        Gh::new(&self.glab_program, directory)
+        Gh::glab(&self.glab_program, directory)
     }
 
     /// Show the item at `target` in place of the list.

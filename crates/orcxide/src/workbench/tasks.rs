@@ -758,6 +758,7 @@ impl Workbench {
                         if let Ok(path) = result {
                             this.overlay = None;
                             if let Some(link) = link {
+                                this.note_issue(&path, Some(&link));
                                 this.note_link(path.clone(), link, window, cx);
                             }
                             let draft = draft.unwrap_or_default();

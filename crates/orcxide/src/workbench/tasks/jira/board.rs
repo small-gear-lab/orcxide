@@ -94,8 +94,8 @@ fn ordered(mut sections: Vec<Section>, order: &[String]) -> Vec<Section> {
 impl Workbench {
     /// The project whose board the issues that are shown are of: the chosen one, or the one they all are of.
     fn jira_project_shown(&self) -> Option<String> {
-        if let Some((_, key)) = &self.review.jira.kept.project {
-            return Some(key.clone());
+        if let Some((_, key)) = self.jira_project() {
+            return Some(key);
         }
         let mut projects = self
             .tasks

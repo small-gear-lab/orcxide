@@ -30,6 +30,12 @@ pub struct Hooks {
     pub agent_waits_for_setup: bool,
     /// The user accepted exactly these commands.
     pub trusted: bool,
+    /// Run in a new workspace made for an issue. It is asked about on its own, only then.
+    #[serde(default)]
+    pub issue_command: Option<String>,
+    /// The user wrote it, or accepted it as `orca.yaml` has it.
+    #[serde(default)]
+    pub issue_trusted: bool,
 }
 
 impl Hooks {
@@ -52,6 +58,12 @@ impl Hooks {
             }
         }
         all.join("\n")
+    }
+
+    /// What is accepted for the issue command of `orca.yaml`.
+    #[must_use]
+    pub fn issue_consent(command: &str) -> String {
+        format!("# issue command\n{command}")
     }
 
     /// The script of `step`, from the `orca.yaml` of the primary checkout.
@@ -82,6 +94,11 @@ impl Hooks {
         self.setup = chosen(self.setup.take(), settings.setup.as_deref(), setup);
         self.archive = chosen(self.archive.take(), settings.archive.as_deref(), archive);
         self.agent_waits_for_setup |= settings.agent_start == AgentStart::WaitForSetup;
+        let local = settings.issue_command.as_deref();
+        if let Some(local) = local.filter(|command| !command.trim().is_empty()) {
+            self.issue_command = Some(local.to_owned());
+            self.issue_trusted = true;
+        }
         brought
     }
 
@@ -103,6 +120,8 @@ impl Hooks {
             suspend: primary.suspend,
             resume: primary.resume,
             trusted: false,
+            issue_command: primary.issue_command,
+            issue_trusted: false,
         }
     }
 }
