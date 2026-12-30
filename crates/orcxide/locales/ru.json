@@ -7244,5 +7244,8 @@
   "What do you want to work on?": "Над чем будете работать?",
   "Last workspace": "Последняя рабочая область",
   "Start in": "Где начать",
-  "New workspace": "Новое рабочее пространство"
+  "New workspace": "Новое рабочее пространство",
+  "Terminal clipboard write blocked": "Запись из терминала в буфер обмена заблокирована",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Разрешите запись из TUI в буфер обмена в настройках терминала, чтобы копировать из SSH, Zellij, tmux, Neovim, fzf или Grok.",
+  "Open Setting": "Открыть настройку"
 }

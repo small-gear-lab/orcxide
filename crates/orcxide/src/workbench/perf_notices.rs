@@ -154,6 +154,7 @@ pub(super) struct Found {
 
 #[derive(Default)]
 pub(super) struct Notices {
+    pub(super) hints: super::hints::Hints,
     ledger: Ledger,
     file: Option<PathBuf>,
     pub(super) shown: Option<Notice>,

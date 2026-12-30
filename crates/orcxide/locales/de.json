@@ -7054,5 +7054,8 @@
   "What do you want to work on?": "Woran möchtest du arbeiten?",
   "Last workspace": "Letzter Workspace",
   "Start in": "Starten in",
-  "New workspace": "Neuer Arbeitsbereich"
+  "New workspace": "Neuer Arbeitsbereich",
+  "Terminal clipboard write blocked": "Terminal-Schreibzugriff auf die Zwischenablage blockiert",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Schreibzugriffe von TUI-Programmen auf die Zwischenablage in den Terminal-Einstellungen aktivieren, um aus SSH, Zellij, tmux, Neovim, fzf oder Grok zu kopieren.",
+  "Open Setting": "Einstellung öffnen"
 }

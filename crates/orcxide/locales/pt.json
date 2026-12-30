@@ -7060,5 +7060,8 @@
   "What do you want to work on?": "No que você quer trabalhar?",
   "Last workspace": "Último workspace",
   "Start in": "Começar em",
-  "New workspace": "Novo espaço de trabalho"
+  "New workspace": "Novo espaço de trabalho",
+  "Terminal clipboard write blocked": "Gravação na área de transferência do terminal bloqueada",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Ative as gravações de área de transferência do TUI nas configurações do Terminal para copiar do SSH, Zellij, tmux, Neovim, fzf, ou Grok.",
+  "Open Setting": "Abrir Configuração"
 }

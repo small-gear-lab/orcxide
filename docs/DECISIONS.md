@@ -6200,3 +6200,10 @@ chosen while workspaces are listed, as in Orca, and the default agent is started
 Not as in Orca: the start page offers no other agent, model, branch or attachment, and the setting "New chats start
 in" is not there (the choice is made on the page). There is no snoozing, no plain terminals or closed threads in the
 list, no reviews on the rows and no choice of the parts of a row beyond that of the threads.
+
+## The notice of a blocked clipboard write
+
+When a program asks to write the clipboard with OSC 52 while "Allow clipboard writes (OSC 52)" is off, a card says so
+once a session, for 12 seconds, as Orca's toast does. "Open Setting" opens the Terminal settings with the search filled
+with the name of the setting, where Orca clears the search and scrolls to the row. Orca's second toast, of a copy that
+could not be confirmed, has no counterpart: the clipboard of GPUI reports no failure.

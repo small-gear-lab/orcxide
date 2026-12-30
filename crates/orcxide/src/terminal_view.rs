@@ -95,6 +95,8 @@ pub enum PaneEvent {
     Bell,
     /// The user pressed Enter in it.
     Entered,
+    /// The program asked to write the clipboard, which the settings forbid.
+    CopyBlocked,
     /// The output showed the address of a pull request.
     PullLink(PullLink),
     /// The program told its state through the terminal.
@@ -308,6 +310,8 @@ impl TerminalView {
             Event::Copy(text) => {
                 if self.settings.allow_osc52 {
                     cx.write_to_clipboard(ClipboardItem::new_string(text));
+                } else {
+                    cx.emit(PaneEvent::CopyBlocked);
                 }
             }
             Event::Bell => cx.emit(PaneEvent::Bell),

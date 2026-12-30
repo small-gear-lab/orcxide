@@ -17137,3 +17137,28 @@ fn a_header_of_an_mcp_server_is_kept_away_from_the_agents_and_goes_only_once_agr
     assert_eq!(crate::bot_tools::read(&home).expect("read"), []);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_blocked_clipboard_write_is_said_once_and_leaves_by_itself(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let pane = cx.read_entity(&view, |workbench, _| {
+        workbench.panes[&workbench.active_pane().expect("a pane")]
+            .view
+            .clone()
+    });
+    let ask = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            pane.update(cx, |_, cx| {
+                cx.emit(crate::terminal_view::PaneEvent::CopyBlocked);
+            });
+        });
+        cx.run_until_parked();
+    };
+    ask(cx);
+    assert!(cx.debug_bounds("hint").is_some());
+    cx.executor().advance_clock(Duration::from_secs(13));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("hint").is_none());
+    ask(cx);
+    assert!(cx.debug_bounds("hint").is_none());
+}

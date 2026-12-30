@@ -6954,5 +6954,8 @@
   "What do you want to work on?": "你想处理什么？",
   "Last workspace": "上次的工作区",
   "Start in": "开始位置",
-  "New workspace": "新工作区"
+  "New workspace": "新工作区",
+  "Terminal clipboard write blocked": "终端剪贴板写入被阻止",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "在终端设置中启用 TUI 剪贴板写入，以从 SSH、Zellij、tmux、Neovim、fzf 或 Grok 进行复制",
+  "Open Setting": "打开设置"
 }

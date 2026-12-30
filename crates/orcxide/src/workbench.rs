@@ -147,6 +147,7 @@ mod guide;
 mod handoff;
 mod hibernate;
 mod hidden_projects;
+mod hints;
 mod host_projects;
 mod hosts;
 mod integrations;
@@ -1705,6 +1706,7 @@ impl Workbench {
             PaneEvent::Restart => self.restart_pane(id, window, cx),
             PaneEvent::Bell => self.rung(id, window, cx),
             PaneEvent::Entered => self.owner_entered(id, cx),
+            PaneEvent::CopyBlocked => self.clipboard_write_blocked(cx),
             PaneEvent::PullLink(link) => self.pull_link_shown(id, link, window, cx),
             PaneEvent::AddToChat(selected) => {
                 if let Some(pane) = self.panes.get(&id) {

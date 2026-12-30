@@ -6954,5 +6954,8 @@
   "What do you want to work on?": "무엇을 작업할까요?",
   "Last workspace": "마지막 워크스페이스",
   "Start in": "시작 위치",
-  "New workspace": "새 워크스페이스"
+  "New workspace": "새 워크스페이스",
+  "Terminal clipboard write blocked": "터미널 클립보드 쓰기가 차단되었습니다.",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "SSH, Zellij, tmux, Neovim, fzf 또는 Grok에서 복사하려면 터미널 설정에서 TUI 클립보드 쓰기를 활성화하세요.",
+  "Open Setting": "설정 열기"
 }

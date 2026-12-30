@@ -7057,5 +7057,8 @@
   "What do you want to work on?": "Sur quoi voulez-vous travailler ?",
   "Last workspace": "Dernier espace de travail",
   "Start in": "Démarrer dans",
-  "New workspace": "Nouvel espace de travail"
+  "New workspace": "Nouvel espace de travail",
+  "Terminal clipboard write blocked": "Écriture du presse-papiers du terminal bloquée",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Activez l'écriture du presse-papiers par les TUI dans les paramètres du terminal pour copier depuis SSH, Zellij, tmux, Neovim, fzf ou Grok.",
+  "Open Setting": "Ouvrir le paramètre"
 }

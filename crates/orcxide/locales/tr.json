@@ -6981,5 +6981,8 @@
   "What do you want to work on?": "Ne üzerinde çalışmak istiyorsunuz?",
   "Last workspace": "Son çalışma alanı",
   "Start in": "Başlangıç yeri",
-  "New workspace": "Yeni çalışma alanı"
+  "New workspace": "Yeni çalışma alanı",
+  "Terminal clipboard write blocked": "Terminal pano yazması engellendi",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "SSH, Zellij, tmux, Neovim, fzf veya Grok'tan kopyalamak için Terminal ayarlarında TUI pano yazmalarını etkinleştirin.",
+  "Open Setting": "Ayara Git"
 }

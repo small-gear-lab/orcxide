@@ -6953,5 +6953,8 @@
   "What do you want to work on?": "何に取り組みますか？",
   "Last workspace": "直前のワークスペース",
   "Start in": "開始場所",
-  "New workspace": "新規ワークスペース"
+  "New workspace": "新規ワークスペース",
+  "Terminal clipboard write blocked": "ターミナルのクリップボードへの書き込みがブロックされました",
+  "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "SSH、Zellij、tmux、Neovim、fzf、または Grok からコピーするには、ターミナル設定で「クリップボードへの書き込みを許可（OSC 52）」をオンにしてください。",
+  "Open Setting": "設定を開く"
 }
