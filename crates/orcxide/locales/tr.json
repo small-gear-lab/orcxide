@@ -6809,5 +6809,10 @@
   "Fast-forwarded {} by 1 commit.": "{} 1 commit ileri alındı (fast-forward).",
   "Fast-forwarded {} by {} commits.": "{} {} commit ileri alındı (fast-forward).",
   "{} already matches upstream.": "{} zaten upstream ile eşleşiyor.",
-  "Safe auto": "Güvenli Otomatik"
+  "Safe auto": "Güvenli Otomatik",
+  "Browser profile": "Tarayıcı profili",
+  "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "Ajan sekmeleri dahil yeni sekmeler bu profili kullanır. Oturumları paylaşmak için projelerde aynı profili kullanın.",
+  "Profile for new tabs": "Yeni sekmelerin profili",
+  "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "Bu proje için seçilen profil silindi. Yeni sekmeler artık Tarayıcı ayarını kullanıyor.",
+  "Browser setting ({})": "Tarayıcı ayarı ({})"
 }

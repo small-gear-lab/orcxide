@@ -6021,3 +6021,8 @@ fast-forwards the default branch of `origin` from that of `upstream` with a push
 branch; Safe auto does it when it is chosen and when the projects are read, at most once in ten minutes. Unlike Orca, a
 project counts as a fork when it has the remotes `origin` and `upstream`: GitHub is not asked for the parent, and no
 saved parent is compared with the remote. Projects on SSH hosts do not have the setting.
+
+## Browser profile of a project
+
+As in Orca, a project can name the browser profile of its new tabs; it follows the Browser setting otherwise, and also
+once the named profile was deleted. The floating terminal and workspaces on SSH hosts follow the Browser setting.

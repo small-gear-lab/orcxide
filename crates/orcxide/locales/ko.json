@@ -6782,5 +6782,10 @@
   "Fast-forwarded {} by 1 commit.": "{} 브랜치를 1개 커밋만큼 fast-forward 했습니다.",
   "Fast-forwarded {} by {} commits.": "{} 브랜치를 커밋 {}개만큼 fast-forward 했습니다.",
   "{} already matches upstream.": "{} 브랜치가 이미 upstream과 일치합니다.",
-  "Safe auto": "안전 자동"
+  "Safe auto": "안전 자동",
+  "Browser profile": "브라우저 프로필",
+  "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "에이전트 탭을 포함한 새 탭에서 이 프로필을 사용합니다. 여러 프로젝트에서 같은 프로필을 사용하면 로그인 정보를 공유합니다.",
+  "Profile for new tabs": "새 탭의 프로필",
+  "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "이 프로젝트에 선택한 프로필이 삭제되어 새 탭은 브라우저 설정을 따릅니다.",
+  "Browser setting ({})": "브라우저 설정 ({})"
 }

@@ -15,6 +15,7 @@
 //! The settings of each project: the name it is shown by, where its new worktrees start and are made, and the
 //! scripts of this computer.
 
+mod browser_profile;
 mod fork;
 mod source_ai;
 
@@ -73,6 +74,7 @@ pub(super) struct Form {
     pub(super) members: MemberCards,
     pub(super) shared: SharedPaths,
     pub(super) agents_ask: bool,
+    browser_profile: Option<String>,
     /// Offered for a clone of a fork.
     fork: Option<fork::Card>,
     /// The days of the project's own cleanup rules: unchanged and inactive.
@@ -306,7 +308,6 @@ impl Workbench {
         let config = RepositoryConfig::load(&repository).unwrap_or_default();
         let shared_script = config.setup.is_some() || config.archive.is_some();
         let declared = config.secrets;
-        let fork = is_fork(&repository).then(|| fork::Card::new(settings.fork_sync));
         self.project_form = Some(Form {
             repository,
             name,
@@ -333,7 +334,8 @@ impl Workbench {
             members: MemberCards::default(),
             shared,
             agents_ask: settings.agents_ask,
-            fork,
+            browser_profile: settings.browser_profile,
+            fork: is_fork(&edited).then(|| fork::Card::new(settings.fork_sync)),
             days,
             _days: entered,
         });
@@ -406,6 +408,7 @@ impl Workbench {
             setup: script(&form.setup),
             archive: script(&form.archive),
             setup_run: form.setup_run,
+            browser_profile: form.browser_profile,
             fork_sync: form.fork.as_ref().map_or(fork_sync, |card| card.mode),
             command_source: form.source.chosen,
             agent_start: if form.agent_waits {
@@ -794,6 +797,7 @@ impl Workbench {
             .child(self.appearance_choices(form, &project.repository.name, cx))
             .child(self.members_section(&form.members, project, cx))
             .children(worktrees)
+            .child(self.browser_profile_section(form, cx))
             .children(
                 (form.fork.as_ref()).map(|card| Self::fork_section(card, &form.repository, cx)),
             )

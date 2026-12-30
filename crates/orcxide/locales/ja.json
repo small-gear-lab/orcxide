@@ -6781,5 +6781,10 @@
   "Fast-forwarded {} by 1 commit.": "{} を 1 コミット分 fast-forward しました。",
   "Fast-forwarded {} by {} commits.": "{} を{}コミット分 fast-forward しました。",
   "{} already matches upstream.": "{} はすでに upstream と一致しています。",
-  "Safe auto": "安全な自動同期"
+  "Safe auto": "安全な自動同期",
+  "Browser profile": "ブラウザプロファイル",
+  "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "Agent が開くタブを含め、新規タブはこのプロファイルを使います。プロジェクト間で同じプロファイルを使うと、ログインを共有できます。",
+  "Profile for new tabs": "新規タブのプロファイル",
+  "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "このプロジェクト用に選択したプロファイルが削除されたため、新規タブはブラウザの設定に従います。",
+  "Browser setting ({})": "ブラウザの設定（{}）"
 }

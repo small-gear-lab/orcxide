@@ -6888,5 +6888,10 @@
   "Fast-forwarded {} by 1 commit.": "Fast-forward de {} em 1 commit.",
   "Fast-forwarded {} by {} commits.": "Fast-forward de {} em {} commits.",
   "{} already matches upstream.": "{} já corresponde ao upstream.",
-  "Safe auto": "Automático Seguro"
+  "Safe auto": "Automático Seguro",
+  "Browser profile": "Perfil do navegador",
+  "New tabs, including agent tabs, use this profile. Use the same profile across projects to share logins.": "Novas abas, incluindo as de agentes, usam este perfil. Use o mesmo perfil entre projetos para compartilhar logins.",
+  "Profile for new tabs": "Perfil para novas abas",
+  "The profile picked for this project was deleted, so new tabs follow the Browser setting.": "O perfil escolhido para este projeto foi excluído, então as novas abas seguem a configuração do navegador.",
+  "Browser setting ({})": "Configuração do navegador ({})"
 }

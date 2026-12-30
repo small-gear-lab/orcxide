@@ -188,13 +188,25 @@ impl Browser {
 
 impl Workbench {
     /// The profile that new tabs are of, as the settings say.
-    pub(super) fn usual_profile(&self) -> String {
+    pub(in crate::workbench) fn usual_profile(&self) -> String {
         self.used_profile()
             .map_or_else(|| DEFAULT.to_owned(), |profile| profile.id)
     }
 
+    /// The profile that new tabs of the workspace of `key` are of: its project's, where that one is still there.
+    pub(in crate::workbench) fn profile_of(&self, key: &str) -> String {
+        let project = self.sidebar.projects.iter().find(|project| {
+            let mut worktrees = project.worktrees.iter();
+            worktrees.any(|w| tabs::key(Some(&w.path)) == key)
+        });
+        project
+            .and_then(|project| project.repository.settings.browser_profile.clone())
+            .filter(|id| self.profile_list().iter().any(|p| p.id == *id))
+            .unwrap_or_else(|| self.usual_profile())
+    }
+
     /// The profiles there are, the default first.
-    pub(super) fn profile_list(&self) -> Vec<Profile> {
+    pub(in crate::workbench) fn profile_list(&self) -> Vec<Profile> {
         let roots = self.profile_roots_shown();
         roots.map_or_else(Vec::new, |(root, old)| profiles::list(&root, &old))
     }
@@ -211,7 +223,7 @@ impl Workbench {
         });
         Slot {
             host: spot.through().map(str::to_owned),
-            profile: front.unwrap_or_else(|| self.usual_profile()),
+            profile: front.unwrap_or_else(|| self.profile_of(&spot.key)),
         }
     }
 

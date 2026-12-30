@@ -16908,6 +16908,18 @@ fn a_fork_kept_up_to_date_is_pushed_when_it_is_chosen(cx: &mut TestAppContext) {
         git.output().expect("head").stdout
     };
     assert_eq!(head(&root.join("origin.git")), head(&upstream));
+    // A profile of the project is that of its new tabs, only while it is there.
+    for (chosen, of_tabs) in [(Some("gone"), "default"), (None, "default")] {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let chosen = chosen.map(str::to_owned);
+                workbench.choose_project_profile(&listed.path, chosen, window, cx);
+            });
+        });
+        cx.run_until_parked();
+        let key = crate::browser::tabs::key(Some(&listed.path));
+        assert_eq!(cx.read(|cx| view.read(cx).profile_of(&key)), of_tabs);
+    }
     let kept = projects.list();
     assert_eq!(
         kept[0].repository.settings.fork_sync,

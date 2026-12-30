@@ -97,6 +97,8 @@ pub struct RepositorySettings {
     /// Run on a file of the project as it is saved, where Format on save is on.
     pub formatter: Option<Formatter>,
     pub setup_run: SetupRun,
+    /// The browser profile of its new tabs; the one of the Browser settings when absent.
+    pub browser_profile: Option<String>,
     /// Whether the fork it is a clone of is brought up to what it was forked from.
     pub fork_sync: crate::ForkSyncMode,
     /// Absent until one is chosen.
@@ -230,6 +232,7 @@ impl RepositorySettings {
             formatter: self.formatter.filter(|f| !f.command.trim().is_empty()),
             setup_run: self.setup_run,
             fork_sync: self.fork_sync,
+            browser_profile: text(self.browser_profile),
             command_source: self.command_source,
             env: self
                 .env

@@ -1741,7 +1741,7 @@ impl Workbench {
             Ask::ShowTab(id) => self.browser.slot_holding(id),
             Ask::NewTab => Some(slots::Slot {
                 host: spot.through().map(str::to_owned),
-                profile: self.usual_profile(),
+                profile: self.profile_of(&spot.key),
             }),
             _ => None,
         };
