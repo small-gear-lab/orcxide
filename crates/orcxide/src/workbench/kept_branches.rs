@@ -450,6 +450,7 @@ impl Workbench {
             self.notice_card(cx),
             self.kept_branch_card(cx),
             self.saved_commits_card(cx),
+            self.resorted_card(cx),
             self.agent_update_card(under, cx),
             self.cleared_toast(cx),
             self.upgrade_toast(cx),

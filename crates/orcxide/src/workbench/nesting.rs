@@ -238,7 +238,7 @@ impl Workbench {
                         "Open Parent Worktree",
                         move |this, window, cx| {
                             this.show_workspace(Some(parent.clone()), window, cx);
-                            this.reveal_current(cx);
+                            this.reveal_current(window, cx);
                         },
                     ));
                 }

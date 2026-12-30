@@ -7037,5 +7037,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "不在任何分支上、将保留到新分支的提交：{}",
   "Worktree deleted, commits saved": "工作树已删除，提交已保存",
   "Its unpushed commits are on this new branch.": "其未推送的提交已保存在这个新分支上。",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "工作区已删除，但无法将其提交保留到分支；请用以下命令恢复：{}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "工作区已删除，但无法将其提交保留到分支；请用以下命令恢复：{}",
+  "Sort changed to Manual": "排序更改为手动",
+  "Back to {}": "返回{}",
+  "Manual keeps workspaces where you drop them.": "使用“手动”排序时，工作区会留在你拖放的位置",
+  "Reveal hidden workspace?": "显示隐藏的工作区？",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "当前工作区已在侧边栏中隐藏，将其显示只会调整导致其隐藏的筛选条件",
+  "Adjust & reveal": "调整并显示",
+  "Keep filters": "保留筛选条件",
+  "Hide automation-created": "隐藏自动化创建的工作区"
 }

@@ -815,7 +815,10 @@ that one alone asks to accept it. There is no rectangle of selection.
 "Hide popped-out workspaces" is among the filters of the main window. "Reveal current" is on the rail, above the board's
 button, while the list of workspaces is in front, as in Orca with its rail on (#633); a page such as Tasks or Settings
 takes it away with the list. It
-unfolds the group of the shown workspace and scrolls to it; filters that leave it out are cleared. For the home of a bot
+unfolds the group of the shown workspace and scrolls to it; when filters leave it out, it asks first ("Adjust &
+reveal" or "Keep filters", as Orca), and lifts only the filters that hide it. A workspace row can be dragged in any
+order: a drop while sorted otherwise makes the order manual, starting from what was seen, and a card offers "Back to"
+the former sort for eight seconds. For the home of a bot
 it only unfolds the section of the bots, without scrolling in it or lighting the row, and for a workspace of a hidden
 project it opens "Hidden projects" rather than showing the project unasked. Orca's button also
 says why it is off in cases that do not arise here.
@@ -1524,9 +1527,9 @@ sections of their own below.
   pinned workspaces have a group of their own at the top, and what is arranged by hand is dragged.
 - "Recent" is when something last happened in a workspace: a terminal was opened by the user or an agent said
   something. Looking at a workspace does not move it.
-- A workspace is sleeping while no terminal is open in it. "Hide automation-created" and the filters for hosts and
-  other devices are not there: automations make no worktrees here, and the workspaces on SSH hosts are listed
-  apart.
+- A workspace is sleeping while no terminal is open in it. "Hide automation-created" leaves out
+  the workspaces that a run of an automation made (`from_automation`, kept since it is there: earlier ones are not
+  marked). The filters for hosts and other devices are not there: the workspaces on SSH hosts are listed apart.
 
 ## What a workspace card says (#390)
 
@@ -1535,8 +1538,8 @@ sections of their own below.
 - The issue or the pull request that a workspace was made for is kept with what the user says about it. The pull
   request of a branch is asked of `gh`, at most every two minutes for a repository with a remote, and only while the
   cards show it or the list is grouped by it; without `gh` the cards say nothing. The primary checkout has none.
-- "Automation" and "Host" are not under "Show properties": automations make no worktrees here, and the workspaces on
-  SSH hosts are listed apart. The notes are shown as their text, and the line of processes and size, which Orca has
+- "Host" is not under "Show properties": the workspaces on SSH hosts are listed apart. "Automation" marks a
+  workspace that a run made. The notes are shown as their text, and the line of processes and size, which Orca has
   elsewhere, stays on the detailed card.
 
 ## The list to jump with (#390)

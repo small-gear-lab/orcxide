@@ -7064,5 +7064,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "Hiçbir dalda olmayan, yeni bir dalda tutulacak commit'ler: {}",
   "Worktree deleted, commits saved": "Worktree silindi, commit'ler kaydedildi",
   "Its unpushed commits are on this new branch.": "Push edilmemiş commit'leri bu yeni branch'te bulunuyor.",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "çalışma alanı silindi ama commit'leri bir dalda tutulamadı; şununla kurtarın: {}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "çalışma alanı silindi ama commit'leri bir dalda tutulamadı; şununla kurtarın: {}",
+  "Sort changed to Manual": "Sıralama Manuel olarak değiştirildi",
+  "Back to {}": "{} sayfasına dön",
+  "Manual keeps workspaces where you drop them.": "Manuel sıralama, çalışma alanlarını bıraktığınız yerde tutar.",
+  "Reveal hidden workspace?": "Gizli çalışma alanı gösterilsin mi?",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "Etkin çalışma alanı kenar çubuğunda gizli. Bu işlem yalnızca onu gizleyen filtreleri ayarlar.",
+  "Adjust & reveal": "Ayarla ve göster",
+  "Keep filters": "Filtreleri koru",
+  "Hide automation-created": "Otomasyonla oluşturulanları gizle"
 }

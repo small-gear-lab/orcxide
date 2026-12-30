@@ -106,17 +106,19 @@ pub(super) enum Filter {
     ExceptDefaultBranch,
     HideDefaultBranch,
     HideCliCreated,
+    HideAutomationCreated,
     HideDetachedHead,
     /// Those that another window has; only the main window offers it.
     HidePoppedOut,
 }
 
 impl Filter {
-    pub(super) const ALL: [Self; 6] = [
+    pub(super) const ALL: [Self; 7] = [
         Self::HideSleeping,
         Self::ExceptDefaultBranch,
         Self::HideDefaultBranch,
         Self::HideCliCreated,
+        Self::HideAutomationCreated,
         Self::HideDetachedHead,
         Self::HidePoppedOut,
     ];
@@ -127,6 +129,7 @@ impl Filter {
             Self::ExceptDefaultBranch => "Except default branch",
             Self::HideDefaultBranch => "Hide default branch",
             Self::HideCliCreated => "Hide CLI-created",
+            Self::HideAutomationCreated => "Hide automation-created",
             Self::HideDetachedHead => "Hide detached HEAD",
             Self::HidePoppedOut => "Hide popped-out workspaces",
         }
@@ -327,6 +330,8 @@ fn listed(
     let detached = worktree.branch.is_none() && !worktree.bare;
     let kind = (filters.get(Filter::HideDefaultBranch) && primary)
         || (filters.get(Filter::HideCliCreated) && details.is_some_and(|d| d.from_cli))
+        || (filters.get(Filter::HideAutomationCreated)
+            && details.is_some_and(|d| d.from_automation))
         || (filters.get(Filter::HideDetachedHead) && detached);
     let swept = filters.get(Filter::HideSleeping)
         && facts.sleeping

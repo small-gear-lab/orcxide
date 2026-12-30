@@ -384,9 +384,19 @@ fn popped_out_workspaces_are_hidden_and_the_shown_one_is_revealed(cx: &mut TestA
     assert!(cx.debug_bounds("reveal-current").is_none());
     cx.dispatch_action(super::super::ShowSettings);
     cx.run_until_parked();
+    // Asked first: "Keep filters" leaves them.
     click_selector("reveal-current", cx);
     cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!listed(cx).contains(&one));
+    click_selector("reveal-current", cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     assert!(listed(cx).contains(&one));
+    // Only the filter that hid it is lifted: the popped-out one stays hidden.
+    assert!(!listed(cx).contains(&two));
     assert!(
         cx.debug_bounds("workspace-0-1").is_some() || cx.debug_bounds("workspace-0-2").is_some()
     );

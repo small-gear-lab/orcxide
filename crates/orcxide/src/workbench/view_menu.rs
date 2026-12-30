@@ -22,6 +22,9 @@ use super::card::{Cards, Layout, Property};
 use super::listing::{Arrangement, Filter, GroupBy, ProjectOrder, SortBy, moved, moved_together};
 use crate::i18n::{tr, trf};
 
+/// How long the card that says that the sort changed stays, as in Orca.
+const RESORTED_SAID: std::time::Duration = std::time::Duration::from_secs(8);
+
 /// A workspace, or else a repository, that is dragged to another place in the list.
 #[derive(Clone)]
 pub(super) struct Row {
@@ -280,6 +283,7 @@ impl Workbench {
 
     /// Sort the list so. What is dragged by hand starts from what was seen.
     pub(super) fn sort_by(&mut self, sort_by: SortBy, cx: &mut Context<Self>) {
+        self.sidebar.resorted = None;
         let seen = (sort_by == SortBy::Manual && self.kept.view.list.workspaces.is_empty())
             .then(|| self.listed_workspaces(cx));
         self.arrange_window(
@@ -355,6 +359,27 @@ impl Workbench {
         } else {
             self.listed_workspaces(cx)
         };
+        // Dragged while sorted otherwise: the order becomes the user's own, from what was seen.
+        let previous = self.kept.view.list.sort_by;
+        let resorts = !row.project && previous != SortBy::Manual && row.path != target;
+        if resorts {
+            let seen = shown.clone();
+            self.arrange_window(
+                |view| {
+                    let mut order = seen;
+                    let old = std::mem::take(&mut view.list.workspaces);
+                    for path in old {
+                        if !order.contains(&path) {
+                            order.push(path);
+                        }
+                    }
+                    view.list.workspaces = order;
+                    view.list.sort_by = SortBy::Manual;
+                },
+                cx,
+            );
+            self.say_resorted(previous, cx);
+        }
         // A picked row takes the other picked ones with it.
         let picked = self.picked_workspaces(cx);
         let together = !row.project && picked.contains(&row.path);
@@ -375,16 +400,92 @@ impl Workbench {
         );
     }
 
+    /// Say that a drop made the order the user's own, with the way back, for a while.
+    fn say_resorted(&mut self, previous: SortBy, cx: &Context<Self>) {
+        let turn = self.next_id();
+        self.sidebar.resorted = Some((previous, turn));
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESORTED_SAID).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.sidebar.resorted.is_some_and(|(_, said)| said == turn) {
+                    this.sidebar.resorted = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The card that says that the sort changed to Manual.
+    pub(super) fn resorted_card(&self, cx: &Context<Self>) -> Option<Div> {
+        let (previous, _) = self.sidebar.resorted?;
+        if self.kept.view.list.sort_by != SortBy::Manual {
+            return None;
+        }
+        let theme = cx.theme();
+        let back = Button::new("resorted-back")
+            .outline()
+            .small()
+            .label(trf("Back to {}", &[tr(previous.name())]))
+            .on_click(cx.listener(move |this, _, _, cx| this.sort_by(previous, cx)));
+        let close = Button::new("resorted-close")
+            .ghost()
+            .xsmall()
+            .icon(IconName::X)
+            .tooltip(tr("Close"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sidebar.resorted = None;
+                cx.notify();
+            }));
+        let heading = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::BOLD)
+                    .child(tr("Sort changed to Manual")),
+            )
+            .child(close);
+        Some(
+            div()
+                .debug_selector(|| "resorted".to_owned())
+                .absolute()
+                .left_4()
+                .bottom(px(180.))
+                .w(px(320.))
+                .occlude()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_2()
+                .p_3()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .text_sm()
+                .shadow_md()
+                .child(heading.w_full())
+                .child(tr("Manual keeps workspaces where you drop them."))
+                .child(
+                    div()
+                        .debug_selector(|| "resorted-back".to_owned())
+                        .child(back),
+                ),
+        )
+    }
+
     /// The row of a workspace can be dragged onto another to be nested under it, to the columns of the board, and to
-    /// another place in the list while that is sorted by hand.
+    /// another place in the list.
     pub(super) fn draggable_workspace(
-        &self,
         row: Stateful<Div>,
         path: &Path,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let manual = self.kept.view.list.sort_by == SortBy::Manual;
-        draggable(row, path, false, manual, cx)
+        draggable(row, path, false, true, cx)
             .relative()
             .child(Self::nesting_zone(path, cx))
     }

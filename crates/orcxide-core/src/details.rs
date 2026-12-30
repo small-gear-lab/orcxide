@@ -61,6 +61,8 @@ impl Origin {
     }
 }
 
+// Each is a fact of its own.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Details {
@@ -74,6 +76,9 @@ pub struct Details {
     pub muted: bool,
     /// It was made from the command line.
     pub from_cli: bool,
+    /// A run of an automation made it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub from_automation: bool,
     /// The issues and reviews it is about, the one it was made for first. `link` is what an older list said.
     #[serde(alias = "link", deserialize_with = "one_or_many")]
     pub links: Vec<Link>,

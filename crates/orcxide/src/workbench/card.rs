@@ -108,10 +108,11 @@ pub(super) enum Property {
     Notes,
     Ports,
     Agents,
+    Automation,
 }
 
 impl Property {
-    pub(super) const ALL: [Self; 7] = [
+    pub(super) const ALL: [Self; 8] = [
         Self::Issue,
         Self::Linear,
         Self::Jira,
@@ -119,6 +120,7 @@ impl Property {
         Self::Notes,
         Self::Ports,
         Self::Agents,
+        Self::Automation,
     ];
 
     pub(super) const fn name(self) -> &'static str {
@@ -130,6 +132,7 @@ impl Property {
             Self::Notes => "Notes",
             Self::Ports => "Ports",
             Self::Agents => "Agent activity",
+            Self::Automation => "Automation",
         }
     }
 }
@@ -419,7 +422,7 @@ impl Workbench {
             .ml(px(14.0_f32.mul_add(depth, 8.)));
         let project = &self.sidebar.projects[entry.project];
         let path = &project.worktrees[entry.place].path;
-        self.draggable_workspace(row, path, cx)
+        Self::draggable_workspace(row, path, cx)
             .context_menu(Self::row_menu(path.clone(), cx))
             .into_any_element()
     }
@@ -769,6 +772,9 @@ impl Workbench {
                     .child(avatar_of(bot, px(14.)).text_size(px(9.)))
                     .into_any_element(),
             );
+        }
+        if cards.shows(Property::Automation) && details.is_some_and(|d| d.from_automation) {
+            badges.push(Icon::new(IconName::Clock).xsmall().into_any_element());
         }
         if details.is_some_and(|d| d.from_cli) {
             badges.push(

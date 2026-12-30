@@ -123,6 +123,8 @@ pub(super) struct Prompt {
 
 #[derive(Default)]
 pub(super) struct Sidebar {
+    /// How the list was sorted before a drop made the order the user's own, and which drop that was.
+    pub(super) resorted: Option<(super::listing::SortBy, u64)>,
     /// The issue a workspace that is being made is for, until its command is run.
     pub(super) issue: Option<super::issue_command::Issue>,
     /// The waiting message of the chat whose grip was taken hold of.

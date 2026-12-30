@@ -6,6 +6,9 @@
 
 //! The button that brings the workspace that is in front into view in the sidebar.
 
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::tooltip::Tooltip;
@@ -13,8 +16,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::Workbench;
+use super::confirm::{Choice, Confirmation, Line};
 use super::frame::button as rail_button;
-use super::listing::lineage_key;
+use super::listing::{Filter, lineage_key};
 use crate::i18n::tr;
 
 impl Workbench {
@@ -36,11 +40,11 @@ impl Workbench {
                 };
                 Tooltip::new(said).build(window, cx)
             })
-            .on_click(cx.listener(|this, _, _, cx| this.reveal_current(cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.reveal_current(window, cx)))
     }
 
-    /// Unfold what holds the row of the shown workspace and scroll to it. What leaves it out of the list is lifted.
-    pub(super) fn reveal_current(&mut self, cx: &mut Context<Self>) {
+    /// Unfold what holds the row of the shown workspace and scroll to it, asking first when filters leave it out.
+    pub(super) fn reveal_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.workspace().path.clone() else {
             return;
         };
@@ -62,7 +66,85 @@ impl Workbench {
             cx.notify();
             return;
         }
+        // Filters are only lifted once the user agrees, as in Orca.
         if !self.listed_workspaces(cx).contains(&path) {
+            self.ask_reveal(path, window, cx);
+            return;
+        }
+        self.unfold_to(&path, cx);
+    }
+
+    fn ask_reveal(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let reveal = Choice::new(
+            "adjust-reveal",
+            "Adjust & reveal",
+            false,
+            move |this, _, cx| {
+                // Another workspace in front means the question was about one that is no longer meant.
+                if this.workspace().path.as_ref() != Some(&path) {
+                    return;
+                }
+                this.lift_filters_hiding(&path, cx);
+                this.unfold_to(&path, cx);
+            },
+        );
+        let ticket = self.next_id();
+        let lines = vec![Line::Text(
+            tr("The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.")
+                .to_owned(),
+        )];
+        let asked = Confirmation::new(
+            tr("Reveal hidden workspace?").to_owned(),
+            lines,
+            vec![reveal],
+            ticket,
+            cx,
+        )
+        .cancel_named("Keep filters")
+        .answer_first();
+        self.ask_confirmation(asked, window, cx);
+    }
+
+    /// Turn off the filters that leave the workspace at `path` out, and only those.
+    fn lift_filters_hiding(&mut self, path: &PathBuf, cx: &mut Context<Self>) {
+        let filters = self.kept.view.list.filters.clone();
+        let repository = self.project_of_workspace(path);
+        let listed_with = |this: &mut Self, on: BTreeSet<Filter>, cx: &mut Context<Self>| {
+            this.kept.view.list.filters.on = on;
+            this.listed_workspaces(cx).contains(path)
+        };
+        // Each is tried alone, with the one that widens "Hide sleeping" as it is.
+        self.kept.view.list.filters.projects.clear();
+        let widens = filters.on.contains(&Filter::ExceptDefaultBranch);
+        let hiding: Vec<Filter> = filters
+            .on
+            .iter()
+            .copied()
+            .filter(|&filter| filter != Filter::ExceptDefaultBranch)
+            .filter(|&filter| {
+                let mut alone = BTreeSet::from([filter]);
+                if widens {
+                    alone.insert(Filter::ExceptDefaultBranch);
+                }
+                !listed_with(self, alone, cx)
+            })
+            .collect();
+        self.kept.view.list.filters = filters;
+        self.arrange_window(
+            |view| {
+                let filters = &mut view.list.filters;
+                filters.on.retain(|filter| !hiding.contains(filter));
+                if let Some(repository) = repository
+                    && !filters.projects.is_empty()
+                    && !filters.projects.contains(&repository)
+                {
+                    filters.projects.push(repository);
+                }
+            },
+            cx,
+        );
+        // What no single filter explains: the whole lot goes, so that it is shown.
+        if !self.listed_workspaces(cx).contains(path) {
             self.arrange_window(
                 |view| {
                     view.list.filters.on.clear();
@@ -71,6 +153,15 @@ impl Workbench {
                 cx,
             );
         }
+    }
+
+    fn project_of_workspace(&self, path: &PathBuf) -> Option<PathBuf> {
+        let mut projects = self.sidebar.projects.iter();
+        let project = projects.find(|p| p.worktrees.iter().any(|w| &w.path == path))?;
+        Some(project.repository.path.clone())
+    }
+
+    fn unfold_to(&mut self, path: &PathBuf, cx: &mut Context<Self>) {
         let projects = &self.sidebar.projects;
         let mut folded: Vec<String> = self
             .groups(cx)
@@ -79,12 +170,12 @@ impl Workbench {
                 group
                     .entries
                     .iter()
-                    .any(|e| projects[e.project].worktrees[e.place].path == path)
+                    .any(|e| &projects[e.project].worktrees[e.place].path == path)
             })
             .map(|group| group.head.key(projects))
             .collect();
         // Those it is nested under are unfolded with its group.
-        let mut above = self.parent_of(&path);
+        let mut above = self.parent_of(path);
         while let Some(parent) = above {
             let key = lineage_key(&parent);
             if folded.contains(&key) {

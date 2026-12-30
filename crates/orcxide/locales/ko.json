@@ -7037,5 +7037,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "어떤 브랜치에도 없는 커밋(새 브랜치에 보관됨): {}",
   "Worktree deleted, commits saved": "워크트리 삭제됨, 커밋 저장됨",
   "Its unpushed commits are on this new branch.": "푸시하지 않은 커밋이 이 새 브랜치에 있습니다.",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "작업 공간은 삭제되었지만 커밋을 브랜치에 보관하지 못했습니다. 다음으로 복구하세요: {}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "작업 공간은 삭제되었지만 커밋을 브랜치에 보관하지 못했습니다. 다음으로 복구하세요: {}",
+  "Sort changed to Manual": "정렬이 수동으로 변경됨",
+  "Back to {}": "{}(으)로 돌아가기",
+  "Manual keeps workspaces where you drop them.": "수동 정렬은 워크스페이스를 드롭한 위치에 유지합니다.",
+  "Reveal hidden workspace?": "숨겨진 워크스페이스를 표시하시겠습니까?",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "활성 워크스페이스는 사이드바에 숨겨져 있습니다. 이를 표시하면 이를 숨기는 필터만 조정됩니다.",
+  "Adjust & reveal": "조정 후 표시",
+  "Keep filters": "필터 유지",
+  "Hide automation-created": "자동화로 생성된 워크스페이스 숨기기"
 }

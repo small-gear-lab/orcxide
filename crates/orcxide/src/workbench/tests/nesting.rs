@@ -151,7 +151,7 @@ fn children_fold_under_their_parent_and_a_picked_parent_takes_a_child(cx: &mut T
     cx.update(|window, cx| {
         view.update(cx, |this, cx| {
             this.show_workspace(Some(scratch.worktree("mid")), window, cx);
-            this.reveal_current(cx);
+            this.reveal_current(window, cx);
         });
     });
     cx.run_until_parked();

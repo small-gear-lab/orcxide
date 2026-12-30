@@ -7036,5 +7036,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "どのブランチにもないコミット (新しいブランチに残します): {}",
   "Worktree deleted, commits saved": "ワークツリーを削除し、コミットを保存しました",
   "Its unpushed commits are on this new branch.": "未プッシュのコミットはこの新しいブランチに保存されています。",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "ワークスペースは削除されましたが、コミットをブランチに残せませんでした。次で復元してください: {}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "ワークスペースは削除されましたが、コミットをブランチに残せませんでした。次で復元してください: {}",
+  "Sort changed to Manual": "並べ替えが手動に変更されました",
+  "Back to {}": "{}に戻る",
+  "Manual keeps workspaces where you drop them.": "手動では、ドロップした場所にワークスペースが保持されます。",
+  "Reveal hidden workspace?": "非表示のワークスペースを表示しますか？",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "アクティブなワークスペースはサイドバーで非表示になっています。表示すると、このワークスペースを非表示にしているフィルターのみが調整されます。",
+  "Adjust & reveal": "調整して表示",
+  "Keep filters": "フィルターを保持する",
+  "Hide automation-created": "自動化で作成されたワークスペースを非表示"
 }

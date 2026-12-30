@@ -155,6 +155,18 @@ fn make(
     };
     let path = repositories.change(change)?;
     made.workspace = Some(path.clone());
+    // For "Hide automation-created" and the mark on its card; a run goes on without them.
+    let details = orcxide_core::Details {
+        from_automation: true,
+        ..orcxide_core::Details::default()
+    };
+    let change = Change::Details {
+        path: path.clone(),
+        details,
+    };
+    if let Err(error) = repositories.change(change) {
+        super::complain(&error);
+    }
     let setup = automation.options.setup;
     let hooks = match repositories.hooks(repository.clone(), path.clone()) {
         Ok(hooks) => hooks,

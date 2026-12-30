@@ -7327,5 +7327,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "Коммиты вне веток, которые сохранятся в новой ветке: {}",
   "Worktree deleted, commits saved": "Рабочее дерево удалено, коммиты сохранены",
   "Its unpushed commits are on this new branch.": "Неотправленные коммиты сохранены в этой новой ветке.",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "рабочее пространство удалено, но сохранить его коммиты в ветке не удалось; восстановите их командой: {}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "рабочее пространство удалено, но сохранить его коммиты в ветке не удалось; восстановите их командой: {}",
+  "Sort changed to Manual": "Включена ручная сортировка",
+  "Back to {}": "Вернуться к «{}»",
+  "Manual keeps workspaces where you drop them.": "В ручном режиме рабочие пространства остаются там, куда вы их перетащили.",
+  "Reveal hidden workspace?": "Показать скрытое рабочее пространство?",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "Активное рабочее пространство скрыто в боковой панели. Будут изменены только фильтры, которые его скрывают.",
+  "Adjust & reveal": "Настроить и показать",
+  "Keep filters": "Оставить фильтры",
+  "Hide automation-created": "Скрыть созданные автоматизацией"
 }

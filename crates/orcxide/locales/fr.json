@@ -7140,5 +7140,13 @@
   "Commits on no branch, which are kept on a new branch: {}": "Commits sur aucune branche, conservés sur une nouvelle branche : {}",
   "Worktree deleted, commits saved": "Worktree supprimé, commits enregistrés",
   "Its unpushed commits are on this new branch.": "Ses commits non poussés se trouvent sur cette nouvelle branche.",
-  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "l’espace de travail a été supprimé, mais ses commits n’ont pas pu être conservés sur une branche ; récupérez-les avec : {}"
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "l’espace de travail a été supprimé, mais ses commits n’ont pas pu être conservés sur une branche ; récupérez-les avec : {}",
+  "Sort changed to Manual": "Tri modifié en Manuel",
+  "Back to {}": "Retour à {}",
+  "Manual keeps workspaces where you drop them.": "Manuel conserve les espaces de travail là où vous les déposez.",
+  "Reveal hidden workspace?": "Révéler l'espace de travail caché ?",
+  "The active workspace is hidden in the sidebar. Revealing it will adjust only the filters hiding it.": "L'espace de travail actif est masqué dans la barre latérale. Le révéler ajustera uniquement les filtres qui le cachent.",
+  "Adjust & reveal": "Ajuster et afficher",
+  "Keep filters": "Conserver les filtres",
+  "Hide automation-created": "Masquer ceux créés par l'automatisation"
 }
