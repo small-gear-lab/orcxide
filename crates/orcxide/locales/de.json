@@ -7223,5 +7223,10 @@
   "Continue, and the agent first checks whether its last step finished.": "Beim Fortfahren prüft der Agent zuerst, ob sein letzter Schritt abgeschlossen wurde.",
   "You allowed {}": "Du hast {} erlaubt",
   "You allowed {} for this session": "Du hast {} für diese Sitzung erlaubt",
-  "You denied {}": "Du hast {} abgelehnt"
+  "You denied {}": "Du hast {} abgelehnt",
+  "Start voice input": "Diktat starten",
+  "Stop dictation": "Diktat stoppen",
+  "{} to send": "{} zum Senden",
+  "{} to steer": "{} zum Lenken",
+  "{} to queue": "{} zum Einreihen"
 }

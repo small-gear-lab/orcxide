@@ -7413,5 +7413,10 @@
   "Continue, and the agent first checks whether its last step finished.": "При продолжении агент сначала проверит, завершился ли его последний шаг.",
   "You allowed {}": "Вы разрешили {}",
   "You allowed {} for this session": "Вы разрешили {} на этот сеанс",
-  "You denied {}": "Вы отклонили {}"
+  "You denied {}": "Вы отклонили {}",
+  "Start voice input": "Начать диктовку",
+  "Stop dictation": "Остановить диктовку",
+  "{} to send": "{} — отправить",
+  "{} to steer": "{} — направить",
+  "{} to queue": "{} — в очередь"
 }

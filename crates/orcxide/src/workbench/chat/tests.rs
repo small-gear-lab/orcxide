@@ -3455,3 +3455,22 @@ fn a_mermaid_block_of_a_reply_is_drawn_and_enlarged(cx: &mut TestAppContext) {
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("enlarged-picture").is_some());
 }
+
+#[gpui_kit::test]
+fn the_send_button_sends_what_is_written(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-send-button", TOOLS, BUSY, cx);
+    wait_for(&view, "taking", cx);
+    let got = place.root.join("bin/claude.got");
+    cx.refresh().expect("drawn");
+    // While the agent works and nothing is written, Stop stands there.
+    assert!(cx.debug_bounds("stop-agent").is_some());
+    assert!(cx.debug_bounds("send-message").is_none());
+    set(&view, cx, |c| c.queue_follow_ups = false);
+    cx.simulate_input("by the button");
+    cx.refresh().expect("drawn");
+    click_selector("send-message", cx);
+    pass(cx);
+    let sent = std::fs::read_to_string(&got).unwrap_or_default();
+    assert!(sent.contains("by the button"), "{sent}");
+    assert_eq!(super::chat_typed(&view, cx), "");
+}

@@ -844,6 +844,7 @@ impl Workbench {
                         &chat.composer,
                         Self::works(chat),
                         chat.stopping.is_some(),
+                        self.composer_controls(),
                         cx,
                     ))
                     .children(self.chat_place(chat, cx)),

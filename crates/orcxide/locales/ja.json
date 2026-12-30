@@ -7122,5 +7122,10 @@
   "Continue, and the agent first checks whether its last step finished.": "続行すると、Agent はまず最後の手順が完了したかどうかを確認します。",
   "You allowed {}": "{} を許可しました",
   "You allowed {} for this session": "このセッションで {} を許可しました",
-  "You denied {}": "{} を拒否しました"
+  "You denied {}": "{} を拒否しました",
+  "Start voice input": "ディクテーションを開始",
+  "Stop dictation": "ディクテーションを停止",
+  "{} to send": "{} で送信",
+  "{} to steer": "{} で介入",
+  "{} to queue": "{} でキューに追加"
 }

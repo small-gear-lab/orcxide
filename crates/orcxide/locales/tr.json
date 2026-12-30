@@ -7150,5 +7150,10 @@
   "Continue, and the agent first checks whether its last step finished.": "Devam ettiğinizde ajan önce son adımının tamamlanıp tamamlanmadığını kontrol eder.",
   "You allowed {}": "{} için izin verdiniz",
   "You allowed {} for this session": "Bu oturum için {} izni verdiniz",
-  "You denied {}": "{} isteğini reddettiniz"
+  "You denied {}": "{} isteğini reddettiniz",
+  "Start voice input": "Sesli yazmayı başlat",
+  "Stop dictation": "Sesli yazmayı durdur",
+  "{} to send": "Göndermek için {}",
+  "{} to steer": "Yönlendirmek için {}",
+  "{} to queue": "Sıraya eklemek için {}"
 }

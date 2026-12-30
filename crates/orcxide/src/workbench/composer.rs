@@ -13,7 +13,9 @@ use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
     Enter, Escape, IndentInline, InputEvent, MoveDown, MoveRight, MoveUp, Textarea, TextareaState,
 };
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -175,6 +177,17 @@ pub(super) struct Offer {
     about: SharedString,
 }
 
+/// What the buttons of the message box follow, of what is not the box's own.
+#[derive(Clone, Copy)]
+pub(super) struct Controls {
+    pub(super) send_shortcut: SendShortcut,
+    pub(super) queues: bool,
+    /// Whether it is heard now; absent without voice dictation.
+    pub(super) dictation: Option<bool>,
+    /// Dictation records while its button is held.
+    pub(super) holds: bool,
+}
+
 /// How long the first Escape waits for the second, as in Orca.
 const ESCAPE_CONFIRM: Duration = Duration::from_secs(2);
 
@@ -200,6 +213,8 @@ pub(super) struct Composer {
     pub(super) reply: Option<Reply>,
     /// Set by a first Escape that asks for a second one, until that wait is over.
     pub(super) escape_armed: Option<Task<()>>,
+    /// Ctrl is held, so that the button says what Enter would do with it.
+    control_held: bool,
     /// Why what was written last was not sent.
     pub(super) not_sent: Option<(&'static str, String)>,
     /// What could be written next; it stands in the empty field.
@@ -308,6 +323,7 @@ impl Composer {
             converting: 0,
             reply: None,
             escape_armed: None,
+            control_held: false,
             not_sent: None,
             suggestion: None,
             hidden: None,
@@ -1285,6 +1301,99 @@ impl Workbench {
         self.stop_agent(window, cx)
     }
 
+    /// Send, which says what it does with the turn that runs: as Orca's, whose words these are.
+    fn send_button(
+        composer: &Composer,
+        working: bool,
+        controls: Controls,
+        cx: &Context<Self>,
+    ) -> Div {
+        let empty =
+            composer.attached.is_empty() && composer.input.read(cx).value().trim().is_empty();
+        let send = match controls.send_shortcut {
+            SendShortcut::Enter => None,
+            SendShortcut::ModEnter => Some("Ctrl+Enter"),
+            SendShortcut::ShiftEnter => Some("Shift+Enter"),
+        };
+        let other = if controls.send_shortcut == SendShortcut::ModEnter {
+            "Ctrl+Alt+Enter"
+        } else {
+            "Ctrl+Enter"
+        };
+        // The other way of sending steers where follow-ups wait, and waits where they steer.
+        let ways = if controls.queues {
+            ("{} to steer", "Steer")
+        } else {
+            ("{} to queue", "Queue")
+        };
+        let reversed = working.then_some(ways);
+        let mut hints: Vec<String> = send
+            .map(|keys| trf("{} to send", &[keys]))
+            .into_iter()
+            .collect();
+        hints.extend(reversed.map(|(hint, _)| trf(hint, &[other])));
+        let hint = if hints.is_empty() {
+            tr("Send").to_owned()
+        } else {
+            hints.join(" · ")
+        };
+        let previewed = reversed.filter(|_| composer.control_held && !empty);
+        div().debug_selector(|| "send-message".to_owned()).child(
+            Button::new("send-message")
+                .primary()
+                .small()
+                .icon(IconName::ArrowUp)
+                .when_some(previewed, |button, (_, label)| button.label(tr(label)))
+                .disabled(empty)
+                .tooltip(hint)
+                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                    if event.modifiers().control {
+                        this.send_the_other_way(window, cx);
+                    } else {
+                        this.say(false, window, cx);
+                    }
+                })),
+        )
+    }
+
+    /// The microphone: a press toggles dictation, or records while it is held where that is chosen.
+    fn dictation_button(listening: bool, holds: bool, cx: &Context<Self>) -> Div {
+        let label = if listening {
+            "Stop dictation"
+        } else {
+            "Start voice input"
+        };
+        div()
+            .debug_selector(|| "dictate".to_owned())
+            .when(holds, |mic| {
+                mic.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.toggle_dictation(window, cx)),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.release_dictation(window, cx)),
+                )
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.release_dictation(window, cx)),
+                )
+            })
+            .child(
+                Button::new("dictate")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Mic)
+                    .selected(listening)
+                    .tooltip(tr(label))
+                    .when(!holds, |button| {
+                        button.on_click(cx.listener(|this, _, window, cx| {
+                            this.click_dictation(window, cx);
+                        }))
+                    }),
+            )
+    }
+
     fn stop_button(stopping: bool, cx: &Context<Self>) -> Button {
         Button::new("stop-agent")
             .debug_selector(|| "stop-agent".to_owned())
@@ -1401,11 +1510,12 @@ impl Workbench {
         converting.into_iter().chain(copying).collect()
     }
 
-    /// The list of names, the attached files and the field with its buttons.
-    pub(super) fn composer_view(
+    /// The field, with its buttons at its right.
+    fn field_row(
         composer: &Composer,
         working: bool,
         stopping: bool,
+        controls: Controls,
         cx: &Context<Self>,
     ) -> Div {
         // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
@@ -1413,11 +1523,64 @@ impl Workbench {
             && composer.attached.is_empty()
             && composer.input.read(cx).value().trim().is_empty();
         let pasted = cx.weak_entity();
+
+        div()
+            .flex()
+            .items_end()
+            .gap_1()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Textarea::new(&composer.input).on_paste(move |item, _, cx| {
+                        pasted
+                            .update(cx, |this, cx| this.paste_attachments(item, cx))
+                            .unwrap_or(false)
+                    })),
+            )
+            .children(Self::suggestion_key(composer, cx))
+            .child(
+                Button::new("attach")
+                    .debug_selector(|| "attach".to_owned())
+                    .ghost()
+                    .small()
+                    .icon(IconName::Paperclip)
+                    .tooltip(tr("Attach files"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.browse_attachments(window, cx);
+                    })),
+            )
+            .children(
+                controls
+                    .dictation
+                    .map(|listening| Self::dictation_button(listening, controls.holds, cx)),
+            )
+            .child(if stops {
+                Self::stop_button(stopping, cx).into_any_element()
+            } else {
+                Self::send_button(composer, working, controls, cx).into_any_element()
+            })
+    }
+
+    /// The list of names, the attached files and the field with its buttons.
+    pub(super) fn composer_view(
+        composer: &Composer,
+        working: bool,
+        stopping: bool,
+        controls: Controls,
+        cx: &Context<Self>,
+    ) -> Div {
         div()
             .flex_none()
             .flex()
             .flex_col()
             .gap_1()
+            .on_modifiers_changed(cx.listener(|this, held: &ModifiersChangedEvent, _, cx| {
+                if let Some(composer) = this.composer_mut() {
+                    composer.control_held = held.modifiers.control;
+                    cx.notify();
+                }
+            }))
             .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
                 if this.step_offer(-1, cx) || this.recall(true, window, cx) {
                     cx.stop_propagation();
@@ -1478,34 +1641,6 @@ impl Workbench {
                     .children(Self::attached_view(composer, cx))
                     .children(Self::at_work(composer, cx)),
             )
-            .child(
-                div()
-                    .flex()
-                    .items_end()
-                    .gap_1()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(Textarea::new(&composer.input).on_paste(move |item, _, cx| {
-                                pasted
-                                    .update(cx, |this, cx| this.paste_attachments(item, cx))
-                                    .unwrap_or(false)
-                            })),
-                    )
-                    .children(Self::suggestion_key(composer, cx))
-                    .child(
-                        Button::new("attach")
-                            .debug_selector(|| "attach".to_owned())
-                            .ghost()
-                            .small()
-                            .icon(IconName::Paperclip)
-                            .tooltip(tr("Attach files"))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.browse_attachments(window, cx);
-                            })),
-                    )
-                    .children(stops.then(|| Self::stop_button(stopping, cx))),
-            )
+            .child(Self::field_row(composer, working, stopping, controls, cx))
     }
 }

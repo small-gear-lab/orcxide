@@ -6438,3 +6438,9 @@ of a Markdown file; without that program the block says what is wrong above its 
 ## Quick commands in the menu of a chat
 
 As in Orca, the menu of a chat has the saved commands of its project, each run in a new tab, and adding one.
+
+## Send and voice buttons of the message box
+
+As in Orca, the message box has a Send button, in whose place Stop stands while the agent works and nothing is written,
+and a microphone where voice dictation is on. While Ctrl is held over a draft of a working agent, Send says "Steer" or
+"Queue", and a press does that.

@@ -10,6 +10,7 @@
 
 //! Voice dictation: speech from the microphone into the terminal or the message that is being written.
 
+use super::composer::Controls;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -128,6 +129,27 @@ impl Workbench {
             Phase::Listening { .. } => self.finish_dictation(window, cx),
             Phase::Transcribing => {}
             Phase::Idle | Phase::Said(..) => self.start_dictation(cx),
+        }
+    }
+
+    /// The button of a message box, where dictation is not one that is held.
+    pub(super) fn click_dictation(&mut self, window: &Window, cx: &mut Context<Self>) {
+        match self.dictation.phase {
+            Phase::Listening { .. } => self.finish_dictation(window, cx),
+            Phase::Transcribing => {}
+            Phase::Idle | Phase::Said(..) => self.start_dictation(cx),
+        }
+    }
+
+    pub(super) fn composer_controls(&self) -> Controls {
+        let config = &self.dictation.config;
+        Controls {
+            send_shortcut: self.prefs.chat.send_shortcut,
+            queues: self.prefs.chat.queue_follow_ups,
+            dictation: config
+                .enabled
+                .then_some(matches!(self.dictation.phase, Phase::Listening { .. })),
+            holds: config.mode == DictationMode::Hold,
         }
     }
 

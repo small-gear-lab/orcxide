@@ -7123,5 +7123,10 @@
   "Continue, and the agent first checks whether its last step finished.": "继续后，智能体会先检查其上一步是否已完成",
   "You allowed {}": "你已允许 {}",
   "You allowed {} for this session": "你已在本次会话中允许 {}",
-  "You denied {}": "你已拒绝 {}"
+  "You denied {}": "你已拒绝 {}",
+  "Start voice input": "开始语音输入",
+  "Stop dictation": "停止听写",
+  "{} to send": "{} 发送",
+  "{} to steer": "{} 引导",
+  "{} to queue": "{} 加入队列"
 }

@@ -7123,5 +7123,10 @@
   "Continue, and the agent first checks whether its last step finished.": "계속하면 에이전트가 먼저 마지막 단계가 완료되었는지 확인합니다.",
   "You allowed {}": "{}을(를) 허용했습니다",
   "You allowed {} for this session": "이 세션에서 {}을(를) 허용했습니다",
-  "You denied {}": "{}을(를) 거부했습니다"
+  "You denied {}": "{}을(를) 거부했습니다",
+  "Start voice input": "받아쓰기 시작",
+  "Stop dictation": "받아쓰기 중지",
+  "{} to send": "{}로 보내기",
+  "{} to steer": "{}로 방향 지시",
+  "{} to queue": "{}로 대기열에 추가"
 }
