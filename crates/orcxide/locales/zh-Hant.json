@@ -6736,5 +6736,7 @@
   "Esc": "Esc",
   "Ultracode": "Ultracode",
   "Animate terminal splits": "終端機分割動畫",
-  "Smoothly resize panes when you split or close a terminal.": "分割或關閉終端機時，平順地調整窗格大小。"
+  "Smoothly resize panes when you split or close a terminal.": "分割或關閉終端機時，平順地調整窗格大小。",
+  "Tiling window manager mode": "平鋪式視窗管理員模式",
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "隱藏最小化和最大化按鈕，並將分頁移到頂端。請使用視窗管理員移動 orcxide 或調整大小。"
 }

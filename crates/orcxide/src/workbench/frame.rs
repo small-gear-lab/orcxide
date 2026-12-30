@@ -17,9 +17,9 @@ use super::side::Side;
 use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
-use super::{Overlay, ShowActivity, ShowSettings, Tab, Workbench};
+use super::{Overlay, ShowActivity, ShowSettings, Tab, Workbench, tray_icon};
 use crate::groups::{Group, Item};
-use crate::layout::{Direction, Id};
+use crate::layout::{Direction, Id, Node};
 
 /// A square button with an icon.
 pub(super) fn button(id: impl Into<ElementId>, icon: IconName) -> Stateful<Div> {
@@ -49,13 +49,83 @@ pub(super) fn pill() -> Div {
 }
 
 /// The title bar of the window, where the compositor draws none (GNOME): it moves the window, and has the buttons
-/// that close, maximize and minimize it.
-pub(super) fn title_bar(decorations: Decorations, named: bool) -> Option<TitleBar> {
-    matches!(decorations, Decorations::Client { .. })
+/// that close, maximize and minimize it. With a tiling window manager there is none.
+pub(super) fn title_bar(decorations: Decorations, named: bool, tiling: bool) -> Option<TitleBar> {
+    (!tiling && matches!(decorations, Decorations::Client { .. }))
         .then(|| TitleBar::new().children(named.then_some("orcxide")))
 }
 
+/// The room the close button of a window without a title bar takes from what lies under it.
+pub(super) const CLOSE_ROOM: f32 = 34.;
+
+/// The group whose strip reaches the upper right corner.
+fn top_right(node: &Node) -> Option<Id> {
+    match node {
+        Node::Pane(id) => Some(*id),
+        Node::Split {
+            direction,
+            children,
+            ..
+        } => match direction {
+            Direction::Right => children.last().and_then(top_right),
+            Direction::Down => children.first().and_then(top_right),
+        },
+    }
+}
+
 impl Workbench {
+    /// Whether the window goes without a title bar and draws its own close button.
+    pub(super) const fn chromeless(&self) -> bool {
+        self.prefs.tiling
+    }
+
+    /// Ask the compositor for no decorations of its own, or for them again, as the setting has changed.
+    pub(super) fn follow_chrome(&mut self, window: &Window) {
+        if self.prefs.asked_bare != self.chromeless() {
+            self.prefs.asked_bare = self.chromeless();
+            window.request_decorations(if self.prefs.asked_bare {
+                WindowDecorations::Client
+            } else {
+                WindowDecorations::Server
+            });
+        }
+    }
+
+    /// The title bar, where the window draws one.
+    pub(super) fn title_bar(&self, window: &Window, cx: &Context<Self>) -> Option<TitleBar> {
+        let named = !self.prefs.hidden.app_name;
+        title_bar(window.window_decorations(), named, self.chromeless()).map(|bar| {
+            bar.on_close_window(cx.listener(|this, _, window, cx| this.close_pressed(window, cx)))
+        })
+    }
+
+    /// What closing the window from the program does: to the tray, or away once nothing would be lost.
+    pub(super) fn close_pressed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tray.leaving = tray_icon::Leaving::No;
+        if !self.close_to_tray(window, cx) && self.may_close_window(window, cx) {
+            window.remove_window();
+        }
+    }
+
+    /// The only window control of the tiling mode, at the upper right.
+    pub(super) fn window_close(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        self.chromeless().then(|| {
+            button("window-close", IconName::Close)
+                .debug_selector(|| "window-close".to_owned())
+                .absolute()
+                .top(px(7.))
+                .right(px(8.))
+                .hover(|close| {
+                    close
+                        .bg(cx.theme().danger)
+                        .text_color(cx.theme().danger_foreground)
+                })
+                .tooltip(|window, cx| Tooltip::new(crate::i18n::tr("Close")).build(window, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.close_pressed(window, cx)))
+                .into_any_element()
+        })
+    }
+
     /// The menu of help, as at the foot of Orca's sidebar.
     fn help_link(label: &'static str, url: &'static str) -> PopupMenuItem {
         PopupMenuItem::new(crate::i18n::tr(label)).on_click(move |_, _, cx| cx.open_url(url))
@@ -153,12 +223,17 @@ impl Workbench {
                             | Overlay::Artifacts
                     )
                 ) {
-                    let page = card.bg(cx.theme().background);
+                    let page = card
+                        .bg(cx.theme().background)
+                        .when(self.chromeless(), |page| page.pt(px(CLOSE_ROOM)));
                     return body.child(page.child(self.middle(shown, cx)));
                 }
                 // The settings are a page of their own, with their sections at the left.
                 if self.overlay == Some(Overlay::Settings) {
-                    let page = card.bg(cx.theme().background).child(self.middle(shown, cx));
+                    let page = card
+                        .bg(cx.theme().background)
+                        .when(self.chromeless(), |page| page.pt(px(CLOSE_ROOM)))
+                        .child(self.middle(shown, cx));
                     let nav = Self::on_settings_escape(self.settings_nav(cx), cx);
                     return body.child(nav).child(page);
                 }
@@ -566,6 +641,13 @@ impl Workbench {
             .text_sm()
             .border_b_1()
             .border_color(cx.theme().border)
+            .when(
+                self.chromeless()
+                    && self.shown_side().is_none()
+                    && top_right(self.workspace().groups.layout())
+                        .is_some_and(|corner| !self.split_shown() || corner == id),
+                |row| row.pr(px(CLOSE_ROOM)),
+            )
             .children(self.bot_banner(cx).filter(|_| first))
             .child(Self::scrolled_strip(
                 id,
@@ -665,7 +747,8 @@ mod tests {
         let client = gpui_kit::Decorations::Client {
             tiling: gpui_kit::Tiling::default(),
         };
-        assert!(super::title_bar(client, true).is_some());
-        assert!(super::title_bar(gpui_kit::Decorations::Server, true).is_none());
+        assert!(super::title_bar(client, true, false).is_some());
+        assert!(super::title_bar(client, true, true).is_none());
+        assert!(super::title_bar(gpui_kit::Decorations::Server, true, false).is_none());
     }
 }

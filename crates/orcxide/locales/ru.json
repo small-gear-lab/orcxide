@@ -7026,5 +7026,7 @@
   "Esc": "Esc",
   "Ultracode": "Ultracode",
   "Animate terminal splits": "Анимировать разделение терминалов",
-  "Smoothly resize panes when you split or close a terminal.": "Плавно изменять размеры панелей при разделении или закрытии терминала."
+  "Smoothly resize panes when you split or close a terminal.": "Плавно изменять размеры панелей при разделении или закрытии терминала.",
+  "Tiling window manager mode": "Режим тайлингового оконного менеджера",
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Скрыть кнопки сворачивания и разворачивания и перенести вкладки наверх. Для перемещения orcxide и изменения размера используйте оконный менеджер."
 }

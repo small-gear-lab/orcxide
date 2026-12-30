@@ -1114,6 +1114,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.show_titlebar_app_name),
     },
     Setting {
+        key: "appearance.tiling_window_mode",
+        section: Section::Appearance,
+        title: "Tiling window manager mode",
+        said: "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.",
+        control: Control::Switch(|c| c.appearance.tiling_window_mode),
+    },
+    Setting {
         key: "appearance.sidebar_appearance",
         section: Section::Appearance,
         title: "Sidebar appearance",

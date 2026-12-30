@@ -6763,5 +6763,7 @@
   "Esc": "Esc",
   "Ultracode": "Ultracode",
   "Animate terminal splits": "Terminal bölmelerinde animasyon kullan",
-  "Smoothly resize panes when you split or close a terminal.": "Bir terminali böldüğünüzde veya kapattığınızda bölmeleri yumuşakça yeniden boyutlandırır."
+  "Smoothly resize panes when you split or close a terminal.": "Bir terminali böldüğünüzde veya kapattığınızda bölmeleri yumuşakça yeniden boyutlandırır.",
+  "Tiling window manager mode": "Döşemeli pencere yöneticisi modu",
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Küçültme ve büyütme düğmelerini gizleyip sekmeleri üste taşıyın. orcxide'yı taşımak veya boyutlandırmak için pencere yöneticinizi kullanın."
 }

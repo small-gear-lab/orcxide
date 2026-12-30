@@ -68,6 +68,10 @@ pub(super) struct Prefs {
     /// The name of this computer.
     pub(super) computer: String,
     pub(super) keep_pinned_in_lists: bool,
+    /// Orca's "Tiling window manager mode".
+    pub(super) tiling: bool,
+    /// The window was asked to draw no decorations of the compositor.
+    pub(super) asked_bare: bool,
     /// The color and the strength of the tint of the left sidebar; none for the usual one.
     pub(super) tint: Option<(Rgb, f32)>,
     pub(super) board: BoardConfig,
@@ -165,6 +169,7 @@ impl Workbench {
         self.prefs.chat = config.chat.clone();
         self.prefs.computer = crate::config::computer_name(&config.machine_name);
         self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
+        self.prefs.tiling = config.appearance.tiling_window_mode;
         self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;
         self.set_localhost_labels(config.browser.localhost_worktree_labels);

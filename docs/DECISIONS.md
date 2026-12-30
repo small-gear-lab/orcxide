@@ -5963,3 +5963,10 @@ As in Orca, `terminal.animate_splits` ("Animate terminal splits", off by default
 180 ms, and nothing moves where motion is reduced. Orca slides the divider and clips a terminal that already has its
 final size. orcxide's panes take their places at once and the room a pane gains is uncovered, from the divider on a
 split and from the closed edge on a close.
+
+## Tiling window manager mode
+
+As in Orca, `appearance.tiling_window_mode` (off by default) takes the minimize and maximize controls away: there is
+no title bar, the tabs are at the top, and a close button lies at the upper right. The window asks the compositor to
+draw no decorations of its own. It applies at once; Orca, whose frame is fixed when its window is made, asks for a
+restart.

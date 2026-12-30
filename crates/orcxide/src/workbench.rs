@@ -1978,6 +1978,7 @@ impl Workbench {
 
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_chrome(window);
         self.sync_groups();
         self.tip_advance(window, cx);
         self.tour_advance();
@@ -2053,20 +2054,9 @@ impl Render for Workbench {
             .map(|root| Self::on_keybound(root, cx))
             .map(|root| Self::on_quit(root, cx))
             .flex_col()
-            .children(
-                frame::title_bar(window.window_decorations(), !self.prefs.hidden.app_name).map(
-                    |bar| {
-                        bar.on_close_window(cx.listener(|this, _, window, cx| {
-                            this.tray.leaving = tray_icon::Leaving::No;
-                            if !this.close_to_tray(window, cx) && this.may_close_window(window, cx)
-                            {
-                                window.remove_window();
-                            }
-                        }))
-                    },
-                ),
-            )
+            .children(self.title_bar(window, cx))
             .child(self.body(shown, window, cx))
+            .children(self.window_close(cx))
             .children(self.foot(cx))
             .children(self.pet_overlay(window, cx))
             .children(self.floating_layer(window, cx))

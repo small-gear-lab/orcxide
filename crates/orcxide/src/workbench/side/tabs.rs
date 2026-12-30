@@ -312,6 +312,14 @@ impl Workbench {
                 bar.flex_col().w(px(BESIDE)).pt_1p5().border_l_1()
             })
             .when(!beside, |bar| bar.h_9().mt_1p5().px_2().border_b_1())
+            // The close button of a window without a title bar lies over the end of this bar.
+            .when(self.chromeless(), |bar| {
+                if beside {
+                    bar.pt(px(super::super::frame::CLOSE_ROOM))
+                } else {
+                    bar.pr(px(super::super::frame::CLOSE_ROOM))
+                }
+            })
             .children(tabs)
             .child(room)
     }

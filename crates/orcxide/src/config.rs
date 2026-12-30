@@ -319,6 +319,8 @@ pub struct AppearanceConfig {
     pub show_status_bar: bool,
     /// Orca's "Show Titlebar App Name".
     pub show_titlebar_app_name: bool,
+    /// Orca's "Tiling window manager mode": no title bar, only a button that closes the window.
+    pub tiling_window_mode: bool,
     /// Whether the left sidebar has a tint of its own.
     pub sidebar_appearance: SidebarAppearance,
     /// The color that is mixed into the background of a tinted sidebar, as `#rrggbb`.
@@ -352,6 +354,7 @@ impl Default for AppearanceConfig {
             app_rail_auto_hide: false,
             show_status_bar: true,
             show_titlebar_app_name: true,
+            tiling_window_mode: false,
             sidebar_appearance: SidebarAppearance::default(),
             sidebar_tint_color: SIDEBAR_TINT.0.to_owned(),
             sidebar_tint_strength: SIDEBAR_TINT.1,

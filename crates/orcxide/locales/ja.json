@@ -6735,5 +6735,7 @@
   "Esc": "Esc",
   "Ultracode": "Ultracode",
   "Animate terminal splits": "ターミナルの分割をアニメーション化",
-  "Smoothly resize panes when you split or close a terminal.": "ターミナルを分割または閉じるときにペインのサイズをスムーズに変更します。"
+  "Smoothly resize panes when you split or close a terminal.": "ターミナルを分割または閉じるときにペインのサイズをスムーズに変更します。",
+  "Tiling window manager mode": "タイル型ウィンドウマネージャーモード",
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "最小化・最大化ボタンを隠し、タブを上端に移します。orcxide の移動やサイズ変更にはウィンドウマネージャーを使います。"
 }

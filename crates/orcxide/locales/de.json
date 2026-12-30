@@ -6836,5 +6836,7 @@
   "Esc": "Esc",
   "Ultracode": "Ultracode",
   "Animate terminal splits": "Terminal-Teilungen animieren",
-  "Smoothly resize panes when you split or close a terminal.": "Größe von Bereichen beim Teilen oder Schließen eines Terminals flüssig ändern."
+  "Smoothly resize panes when you split or close a terminal.": "Größe von Bereichen beim Teilen oder Schließen eines Terminals flüssig ändern.",
+  "Tiling window manager mode": "Modus für Tiling-Fenstermanager",
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Schaltflächen zum Minimieren und Maximieren ausblenden und Tabs nach oben verschieben. Verwende deinen Fenstermanager, um orcxide zu verschieben oder die Größe zu ändern."
 }

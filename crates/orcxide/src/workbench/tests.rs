@@ -16715,3 +16715,21 @@ fn a_split_and_a_closed_pane_move_only_when_asked(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("split-cover").is_some());
 }
+
+#[gpui_kit::test]
+fn a_tiling_window_manager_leaves_only_a_close_button(cx: &mut TestAppContext) {
+    use crate::config::Config;
+
+    let (view, cx) = workbench(cx);
+    assert!(cx.debug_bounds("window-close").is_none());
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let mut config = Config::default();
+            config.appearance.tiling_window_mode = true;
+            this.set_general(&config);
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("window-close").is_some());
+}
