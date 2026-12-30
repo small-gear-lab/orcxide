@@ -708,6 +708,7 @@ pub fn remove_with(
     let branch = worktrees[at].branch.clone();
     if how.delete_branch
         && let Some(name) = &branch
+        && crate::kept_branch::protection(git, repository, name).is_none()
         // `-d`, never `-D`: commits are not thrown away here.
         && git.run(repository, &["branch", "-d", "--", name]).is_ok()
     {

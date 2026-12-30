@@ -222,6 +222,7 @@ pub use hooks::{Hooks, Step, Trust, brought_setup, environment, run as run_scrip
 pub use huge::{CHANGES_LIMIT, cap, huge_folders, ignore_folder};
 pub use kept_branch::{
     Refusal as BranchRefusal, commits_only_in, force_delete_branch, kept_branch,
+    protection as branch_protection,
 };
 pub use large_diff::{LargeDiff, MAX_DIFF_CHARACTERS, MAX_DIFF_LINES, large_diff, patch_header};
 pub use limits::{Limit, claude_limits, codex_limits};

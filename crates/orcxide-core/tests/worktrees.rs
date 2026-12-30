@@ -168,6 +168,44 @@ fn a_kept_branch_says_what_it_alone_holds_and_goes_only_where_it_was() {
 }
 
 #[test]
+fn a_default_branch_stays_when_its_workspace_goes_and_cannot_be_forced() {
+    let scratch = Scratch::new("default-branch");
+    let repository = scratch.repository();
+    let how = Removal {
+        delete_branch: true,
+        ..Removal::default()
+    };
+    let remote_head = "refs/remotes/origin/HEAD";
+    git(&repository, &["remote", "add", "origin", "."]);
+    git(
+        &repository,
+        &["update-ref", "refs/remotes/origin/develop", "main"],
+    );
+    let cases: [(&str, &[&str]); 3] = [
+        ("master", &[]),
+        ("trunk", &["config", "init.defaultBranch", "trunk"]),
+        (
+            "develop",
+            &["symbolic-ref", remote_head, "refs/remotes/origin/develop"],
+        ),
+    ];
+    for (branch, setup) in cases {
+        if !setup.is_empty() {
+            git(&repository, setup);
+        }
+        let made = create(&repository, &named(branch), &scratch.root()).expect("create");
+        // It holds nothing of its own, so only its being a default keeps it.
+        remove(&repository, &made.path, how).expect("remove");
+        let head = kept_branch(&repository, branch).expect(branch);
+        assert_eq!(
+            force_delete_branch(&repository, branch, &head),
+            Err(BranchRefusal::Protected)
+        );
+        assert_eq!(kept_branch(&repository, branch), Some(head));
+    }
+}
+
+#[test]
 fn a_repository_is_added_once_from_any_of_its_worktrees() {
     let scratch = Scratch::new("add");
     let repository = scratch.repository();

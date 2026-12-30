@@ -18,7 +18,9 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::{BranchRefusal, commits_only_in, force_delete_branch, kept_branch};
+use orcxide_core::{
+    BranchRefusal, Local, branch_protection, commits_only_in, force_delete_branch, kept_branch,
+};
 
 use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line, listed};
@@ -34,6 +36,8 @@ pub(super) struct Kept {
     pub(super) head: String,
     /// The commits that are on no other branch.
     pub(super) lost: Vec<String>,
+    /// Why it is not offered for deletion, or why deleting it will be refused.
+    pub(super) protection: Option<BranchRefusal>,
 }
 
 #[derive(Default)]
@@ -50,6 +54,10 @@ fn reason(refusal: &BranchRefusal) -> String {
     match refusal {
         BranchRefusal::CheckedOut => tr("Checked out in another worktree.").to_owned(),
         BranchRefusal::Moved => tr("Changed since the workspace was deleted.").to_owned(),
+        BranchRefusal::Protected => tr("This branch is protected.").to_owned(),
+        BranchRefusal::Unverified => {
+            tr("Could not verify the default branch. Review it in Git.").to_owned()
+        }
         BranchRefusal::Failed(said) => trf("Unexpected error. {}", &[said]),
     }
 }
@@ -75,10 +83,11 @@ impl Workbench {
                 return None;
             }
             let lost = commits_only_in(&repository, &branch).unwrap_or_default();
-            Some((head, lost))
+            let protection = branch_protection(&Local, &repository, &branch);
+            Some((head, lost, protection))
         });
         cx.spawn_in(window, async move |this, cx| {
-            let Some((head, lost)) = looking.await else {
+            let Some((head, lost, protection)) = looking.await else {
                 return;
             };
             let _ = this.update(cx, |this, cx| {
@@ -90,6 +99,7 @@ impl Workbench {
                     branch,
                     head,
                     lost,
+                    protection,
                 });
                 this.sidebar.kept.review = None;
                 cx.notify();
@@ -273,6 +283,16 @@ impl Workbench {
             .text_xs()
             .truncate()
             .child(first.branch.clone());
+        // A default branch is kept: nothing is offered.
+        if first.protection == Some(BranchRefusal::Protected) {
+            return div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_2()
+                .child(tr("This branch is protected."))
+                .child(branch);
+        }
         let delete = Button::new("kept-force-delete")
             .danger()
             .small()
@@ -302,7 +322,11 @@ impl Workbench {
             .flex_col()
             .items_start()
             .gap_2()
-            .child(tr("Git couldn't safely delete it."))
+            .child(if first.protection.is_some() {
+                tr("orcxide couldn’t verify the default branch.")
+            } else {
+                tr("Git couldn't safely delete it.")
+            })
             .child(branch)
             .child(
                 div()

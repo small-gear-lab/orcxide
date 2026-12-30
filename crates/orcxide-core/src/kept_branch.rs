@@ -1,6 +1,7 @@
 // The order of the steps of a force delete and what refuses it follow Orca (https://github.com/stablyai/orca),
-// commit 544803b9c:
+// commits 544803b9c and ff0a65441:
 //   src/main/git/worktrees/removal/worktree-branch-removal.ts
+//   src/main/git/worktrees/removal/verified-merged-branch-guard.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A branch that was kept when its worktree was removed, because it is not merged, and deleting it after all.
@@ -16,6 +17,10 @@ pub enum Refusal {
     CheckedOut,
     /// It is not where it was when it was kept.
     Moved,
+    /// It is a default branch, which is kept.
+    Protected,
+    /// Whether it is a default branch could not be told.
+    Unverified,
     /// What `git` said.
     Failed(String),
 }
@@ -34,6 +39,57 @@ fn checked_out(git: &dyn Git, repository: &Path, branch: &str) -> Result<bool, E
 
 fn full(branch: &str) -> String {
     format!("refs/heads/{branch}")
+}
+
+/// What keeps `branch` from being deleted: `Protected` when it is `main`, `master`, `init.defaultBranch`, what the
+/// main checkout has, or the default of a remote; `Unverified` when `git` could not say.
+#[must_use]
+pub fn protection(git: &dyn Git, repository: &Path, branch: &str) -> Option<Refusal> {
+    if branch.eq_ignore_ascii_case("main") || branch.eq_ignore_ascii_case("master") {
+        return Some(Refusal::Protected);
+    }
+    match is_a_default(git, repository, branch) {
+        Ok(true) => Some(Refusal::Protected),
+        Ok(false) => None,
+        Err(_) => Some(Refusal::Unverified),
+    }
+}
+
+fn is_a_default(git: &dyn Git, repository: &Path, branch: &str) -> Result<bool, Error> {
+    let same = |said: &str, expected: &str| said.trim().eq_ignore_ascii_case(expected);
+    let configured = git.run(
+        repository,
+        &["config", "--get", "--default", "", "init.defaultBranch"],
+    )?;
+    if same(&configured, branch) {
+        return Ok(true);
+    }
+    // The first of the list is the main checkout, also when this is another or the repository is bare.
+    let worktrees = list_with(git, repository)?;
+    let main = worktrees.first().and_then(|w| w.branch.as_deref());
+    if main.is_some_and(|main| main.eq_ignore_ascii_case(branch)) {
+        return Ok(true);
+    }
+    let remotes = git.run(repository, &["remote"])?;
+    // `origin` also when it is not configured: its refs may still be there.
+    for remote in remotes.lines().chain(["origin"]) {
+        let prefix = format!("refs/remotes/{remote}/");
+        // Also one that points at a ref that is gone. With `--quiet` a ref that is no symbolic one, or none, is said
+        // by failing without a word.
+        let asked = git.run(
+            repository,
+            &["symbolic-ref", "--quiet", &format!("{prefix}HEAD")],
+        );
+        let head = match asked {
+            Ok(head) => head,
+            Err(Error::Git(said)) if said.is_empty() => continue,
+            Err(error) => return Err(error),
+        };
+        if same(&head, &format!("{prefix}{branch}")) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The commit of `branch`, when it is still there and no worktree has it: it was kept.
@@ -85,6 +141,9 @@ pub fn force_delete_branch(repository: &Path, branch: &str, head: &str) -> Resul
     }
     if checked_out(&Local, repository, branch)? {
         return Err(Refusal::CheckedOut);
+    }
+    if let Some(refusal) = protection(&Local, repository, branch) {
+        return Err(refusal);
     }
     let name = full(branch);
     // Compare and delete: a branch that moved since the question stays. `--no-deref` never deletes another ref
