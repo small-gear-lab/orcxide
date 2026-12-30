@@ -7064,5 +7064,12 @@
   "Move 1 commit to a new branch, then match {}": "将 1 个提交移到新分支，然后与 {} 保持一致",
   "Move {} commits to a new branch, then match {}": "将 {} 个提交移到新分支，然后与 {} 保持一致",
   "Move to Workspace…": "移至工作区…",
-  "Move Tab to Workspace": "将标签页移至工作区"
+  "Move Tab to Workspace": "将标签页移至工作区",
+  "Connection": "连接",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "这些参数包含特殊字符或换行，无法在此直接编辑",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "凭据的目标地址已更改。请重新输入已保存的值，或删除对应的行",
+  "Its sign-in is deleted; sign in again for the new address. {}": "登录信息将被删除；请为新地址重新登录。{}",
+  "All but {}": "除 {} 外的所有工作区",
+  "No workspaces": "无工作区",
+  "Workspaces added later": "之后添加的工作区"
 }

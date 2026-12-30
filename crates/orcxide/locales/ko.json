@@ -7064,5 +7064,12 @@
   "Move 1 commit to a new branch, then match {}": "커밋 1개를 새 브랜치로 옮긴 다음 {}에 맞춥니다",
   "Move {} commits to a new branch, then match {}": "커밋 {}개를 새 브랜치로 옮긴 다음 {}에 맞춥니다",
   "Move to Workspace…": "워크스페이스로 이동…",
-  "Move Tab to Workspace": "탭을 워크스페이스로 이동"
+  "Move Tab to Workspace": "탭을 워크스페이스로 이동",
+  "Connection": "연결",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "이 인수에는 특수 문자나 줄 바꿈이 포함되어 있어 인라인으로 편집할 수 없습니다.",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "자격 증명 대상이 바뀌었습니다. 저장된 값을 다시 입력하거나 해당 행을 삭제하세요.",
+  "Its sign-in is deleted; sign in again for the new address. {}": "로그인 정보가 삭제됩니다. 새 주소에는 다시 로그인하세요. {}",
+  "All but {}": "{} 제외 전체",
+  "No workspaces": "워크스페이스 없음",
+  "Workspaces added later": "나중에 추가하는 워크스페이스"
 }

@@ -40,9 +40,16 @@ pub struct McpServer {
     /// The agents that get it. When empty, `claude` and `codex`: those that the servers of the settings can be given to.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<String>,
-    /// The workspaces that get it, with all that is under them; every one when empty.
+    /// The only repositories and folders that get it, each with its worktrees and all that is under it. When empty,
+    /// every one gets it, those added later too, unless `only_directories` says otherwise.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub directories: Vec<PathBuf>,
+    /// Of every repository and folder, those that do not get it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub except_directories: Vec<PathBuf>,
+    /// Only those of `directories`, even when there are none.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub only_directories: bool,
     /// Given to no agent, and kept.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub off: bool,
@@ -72,7 +79,8 @@ impl McpServer {
         {
             return Err(format!("{}: {agent:?} cannot be given servers", self.name));
         }
-        if self.directories.iter().any(|d| !d.is_absolute()) {
+        let mut directories = self.directories.iter().chain(&self.except_directories);
+        if directories.any(|d| !d.is_absolute()) {
             return Err(format!("{}: directories are absolute paths", self.name));
         }
         Ok(())
@@ -89,9 +97,92 @@ impl McpServer {
     }
 
     pub fn is_in(&self, directory: Option<&Path>) -> bool {
-        self.directories.is_empty()
-            || directory.is_some_and(|d| self.directories.iter().any(|one| d.starts_with(one)))
+        let within = |list: &[PathBuf]| {
+            !list.is_empty()
+                && directory.is_some_and(|directory| {
+                    let repository = repository_of(directory);
+                    list.iter()
+                        .any(|one| directory.starts_with(one) || repository.as_ref() == Some(one))
+                })
+        };
+        if self.takes_later() {
+            !within(&self.except_directories)
+        } else {
+            within(&self.directories)
+        }
     }
+
+    // `isMcpWorkspaceOn` and what changes it follow Orca (https://github.com/stablyai/orca), commit a89d54042:
+    // `mcp-server-workspace-choice.ts`. Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
+    /// Whether a repository or folder that is added later gets it.
+    pub const fn takes_later(&self) -> bool {
+        self.directories.is_empty() && !self.only_directories
+    }
+
+    /// Whether the repository or folder at `place` is checked for it.
+    pub fn takes(&self, place: &Path) -> bool {
+        let has = |list: &[PathBuf]| list.iter().any(|one| one == place);
+        has(&self.directories) || (self.takes_later() && !has(&self.except_directories))
+    }
+
+    /// Keep one way of writing a choice: what only repeats what is said of those added later is left out.
+    fn choose(&mut self, later: bool, mut on: Vec<PathBuf>, mut off: Vec<PathBuf>) {
+        on.dedup();
+        off.dedup();
+        self.only_directories = !later && on.is_empty();
+        self.directories = if later { Vec::new() } else { on };
+        self.except_directories = if later { off } else { Vec::new() };
+    }
+
+    /// `place` checked or not; every other one keeps what it had.
+    pub fn with_place(&self, place: &Path, on: bool) -> Self {
+        let other = |list: &[PathBuf]| -> Vec<PathBuf> {
+            list.iter().filter(|one| *one != place).cloned().collect()
+        };
+        let (mut taking, mut leaving) = (other(&self.directories), other(&self.except_directories));
+        if on {
+            taking.push(place.to_owned());
+        } else {
+            leaving.push(place.to_owned());
+        }
+        let mut changed = self.clone();
+        changed.choose(self.takes_later(), taking, leaving);
+        changed
+    }
+
+    /// "Workspaces added later" turned on or off; the `known` ones keep their state.
+    pub fn with_later(&self, known: &[PathBuf], later: bool) -> Self {
+        // Those chosen that are not listed are kept.
+        let (mut on, mut off): (Vec<PathBuf>, Vec<PathBuf>) =
+            known.iter().cloned().partition(|place| self.takes(place));
+        let unlisted = |list: &[PathBuf]| -> Vec<PathBuf> {
+            list.iter()
+                .filter(|one| !known.contains(one))
+                .cloned()
+                .collect()
+        };
+        on.extend(unlisted(&self.directories));
+        off.extend(unlisted(&self.except_directories));
+        let mut changed = self.clone();
+        changed.choose(later, on, off);
+        changed
+    }
+}
+
+/// The primary checkout of the repository that `directory` is in, as its files say.
+fn repository_of(directory: &Path) -> Option<PathBuf> {
+    let checkout = directory.ancestors().find(|d| d.join(".git").exists())?;
+    let git = checkout.join(".git");
+    if git.is_dir() {
+        return Some(checkout.to_owned());
+    }
+    // A linked worktree names its directory in the repository, which names the common one.
+    let text = fs::read_to_string(git).ok()?;
+    let own = checkout.join(text.strip_prefix("gitdir:")?.trim());
+    let common = fs::read_to_string(own.join("commondir")).ok()?;
+    let common = fs::canonicalize(own.join(common.trim())).ok()?;
+    common.parent().map(Path::to_owned)
 }
 
 /// The arguments that give `agent`, started in `directory`, the servers that are chosen for it.
@@ -656,6 +747,37 @@ mod tests {
         assert!(codex.contains(&"mcp_servers.codex-only.env_vars=[\"TOKEN\"]".to_owned()));
         assert_eq!(arguments("gemini", &servers, None), Vec::<String>::new());
         assert_eq!(arguments("claude", &[], None), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_choice_of_repositories_holds_for_their_worktrees_and_for_those_added_later() {
+        let root = std::env::temp_dir().join(format!("orcxide-mcpwt-{}", std::process::id()));
+        let repository = root.join("app");
+        let own = repository.join(".git/worktrees/one");
+        fs::create_dir_all(&own).expect("directories");
+        fs::write(own.join("commondir"), "../..\n").expect("write");
+        let worktree = root.join("one");
+        fs::create_dir_all(&worktree).expect("directory");
+        let link = format!("gitdir: {}\n", own.display());
+        fs::write(worktree.join(".git"), link).expect("write");
+        let repository = fs::canonicalize(&repository).expect("there");
+        let worktree = fs::canonicalize(&worktree).expect("there");
+
+        let other = Path::new("/work/other");
+        let all = McpServer::default();
+        let but = all.with_place(&repository, false);
+        assert!(but.takes_later() && !but.takes(&repository));
+        assert!(!but.is_in(Some(&worktree)) && but.is_in(Some(other)));
+        let known = [repository.clone(), other.to_owned()];
+        // Turned off for those to come, the others stay as they are.
+        let only = but.with_later(&known, false);
+        assert!(only.is_in(Some(other)) && !only.is_in(Some(Path::new("/work/new"))));
+        let only = only.with_place(&repository, true).with_place(other, false);
+        assert!(only.is_in(Some(&worktree)) && !only.is_in(Some(other)));
+        let none = only.with_place(&repository, false);
+        assert!(!none.takes_later() && !none.is_in(Some(&worktree)) && !none.is_in(None));
+        assert_eq!(none.with_later(&known, true).except_directories, known);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

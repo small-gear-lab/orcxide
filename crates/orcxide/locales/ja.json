@@ -7063,5 +7063,12 @@
   "Move 1 commit to a new branch, then match {}": "コミット 1 件を新しいブランチに移してから {} に合わせます",
   "Move {} commits to a new branch, then match {}": "{} 件のコミットを新しいブランチに移動してから、{} に合わせる",
   "Move to Workspace…": "ワークスペースへ移動…",
-  "Move Tab to Workspace": "タブをワークスペースへ移動"
+  "Move Tab to Workspace": "タブをワークスペースへ移動",
+  "Connection": "接続方法",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "これらの引数には特殊文字または改行が含まれているため、インラインで編集できません。",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "認証情報の対象が変わりました。保存した値を入力し直すか、その行を削除してください。",
+  "Its sign-in is deleted; sign in again for the new address. {}": "サインイン情報は削除されます。新しいアドレスには改めてサインインしてください。{}",
+  "All but {}": "{} 以外のすべて",
+  "No workspaces": "ワークスペースなし",
+  "Workspaces added later": "今後追加されるワークスペース"
 }

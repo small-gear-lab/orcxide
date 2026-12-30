@@ -68,7 +68,7 @@ fn named(server: &McpServer, name: &str) -> bool {
 }
 
 impl Workbench {
-    fn mcp_home(&self) -> Option<PathBuf> {
+    pub(super) fn mcp_home(&self) -> Option<PathBuf> {
         home(&self.settings_files()?.user)
     }
 
@@ -109,6 +109,43 @@ impl Workbench {
             secrets: self.prefs.keyring.0.clone(),
             ..Store::of_user(&self.mcp_home()?)
         })
+    }
+
+    /// Move what is kept from `old` to `new`, as its name or definition changes. A sign-in is for one address.
+    pub(super) fn carry_mcp(
+        &self,
+        old: &McpServer,
+        new: &McpServer,
+        cx: &Context<Self>,
+    ) -> Result<(), String> {
+        let (Some(home), Some(store)) = (self.mcp_home(), self.mcp_store()) else {
+            return Ok(());
+        };
+        if !bot_tools::read(&home)?
+            .iter()
+            .any(|one| one.name == old.name)
+        {
+            return Ok(());
+        }
+        let values = bot_tools::values(&home, &old.name)?;
+        let signed = bot_tools::sign_ins(&home).contains_key(&old.name);
+        bot_tools::change(&home, &old.name, new.clone(), values, &[])?;
+        let (from, to) = (old.name.clone(), new.name.clone());
+        let same = old.url == new.url;
+        if signed && (from != to || !same) {
+            cx.background_spawn(async move {
+                let done = if same {
+                    store.rename(&from, &to)
+                } else {
+                    store.forget(&from)
+                };
+                if let Err(error) = done {
+                    eprintln!("orcxide: the sign-in of {from}: {error}");
+                }
+            })
+            .detach();
+        }
+        Ok(())
     }
 
     /// Forget what is kept for a server that is removed, and end its sign-in.

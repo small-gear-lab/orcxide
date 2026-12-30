@@ -6345,3 +6345,14 @@ logo of the agent.
 As in Orca: a Stop hook that sends the agent back to work is one quiet line, "Hook: …", with the longer words on a
 click, and a warning of Claude Code in a structured chat says what a hook blocked or stopped without the copy of the
 prompt. A hook that only fails stays out of the chat, as in Orca's structured chats.
+
+## Editing a server, and where it is on
+
+"View details" of a server of orcxide edits its name, and its command and arguments or its URL, as Orca's page does.
+Saved headers, variables and a sign-in go with a new name. They never go to another destination: with saved values,
+another command or another host is refused until they are removed, and a new URL ends a sign-in after a question.
+
+Which workspaces get a server is chosen by repository and folder, not by worktree, with "Workspaces added later", as
+in Orca. `directories` are the only ones that get it, `except_directories` those that do not get one that every new one
+gets, and `only_directories` means that even an empty `directories` is the whole choice. A linked worktree counts as
+the repository that its `.git` file names. An older entry that names a worktree still holds for what is under it.

@@ -7091,5 +7091,12 @@
   "Move 1 commit to a new branch, then match {}": "1 commit'i yeni bir dala taşı, sonra {} ile eşitle",
   "Move {} commits to a new branch, then match {}": "{} commit'i yeni bir branch'e taşı, ardından {} ile eşleştir",
   "Move to Workspace…": "Çalışma Alanına Taşı…",
-  "Move Tab to Workspace": "Sekmeyi Çalışma Alanına Taşı"
+  "Move Tab to Workspace": "Sekmeyi Çalışma Alanına Taşı",
+  "Connection": "Bağlantı",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "Bu bağımsız değişkenler özel karakterler veya satır sonları içerdiğinden satır içinde düzenlenemez.",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "Kimlik bilgilerinin hedefi değişti. Kayıtlı değerleri yeniden girin veya satırlarını kaldırın.",
+  "Its sign-in is deleted; sign in again for the new address. {}": "Oturum bilgisi silinir; yeni adres için yeniden oturum açın. {}",
+  "All but {}": "{} dışındakilerin tümü",
+  "No workspaces": "Çalışma alanı yok",
+  "Workspaces added later": "Sonradan eklenen çalışma alanları"
 }

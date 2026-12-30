@@ -7354,5 +7354,12 @@
   "Move 1 commit to a new branch, then match {}": "Переместить 1 коммит в новую ветку и выровнять по {}",
   "Move {} commits to a new branch, then match {}": "Перенести коммиты в новую ветку ({}), затем синхронизировать с {}",
   "Move to Workspace…": "Переместить в рабочее пространство…",
-  "Move Tab to Workspace": "Переместить вкладку в рабочее пространство"
+  "Move Tab to Workspace": "Переместить вкладку в рабочее пространство",
+  "Connection": "Подключение",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "В аргументах есть специальные символы или переносы строк. Изменить их прямо здесь нельзя.",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "Адрес для учётных данных изменился. Введите сохранённые значения заново или удалите их строки.",
+  "Its sign-in is deleted; sign in again for the new address. {}": "Вход будет удалён; войдите заново для нового адреса. {}",
+  "All but {}": "Все, кроме {}",
+  "No workspaces": "Нет рабочих пространств",
+  "Workspaces added later": "Рабочие пространства, добавленные позже"
 }

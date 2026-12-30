@@ -7164,5 +7164,12 @@
   "Move 1 commit to a new branch, then match {}": "1 Commit auf einen neuen Branch verschieben, dann an {} angleichen",
   "Move {} commits to a new branch, then match {}": "{} Commits in einen neuen Branch verschieben, dann an {} angleichen",
   "Move to Workspace…": "In Arbeitsbereich verschieben…",
-  "Move Tab to Workspace": "Tab in Arbeitsbereich verschieben"
+  "Move Tab to Workspace": "Tab in Arbeitsbereich verschieben",
+  "Connection": "Verbindung",
+  "These arguments contain special characters or line breaks and can’t be edited inline.": "Diese Argumente enthalten Sonderzeichen oder Zeilenumbrüche und können nicht direkt bearbeitet werden.",
+  "The credential destination changed. Re-enter saved values or remove their rows.": "Das Ziel der Zugangsdaten hat sich geändert. Gib die gespeicherten Werte erneut ein oder entferne ihre Zeilen.",
+  "Its sign-in is deleted; sign in again for the new address. {}": "Die Anmeldung wird gelöscht; melde dich für die neue Adresse erneut an. {}",
+  "All but {}": "Alle außer {}",
+  "No workspaces": "Keine Arbeitsbereiche",
+  "Workspaces added later": "Später hinzugefügte Arbeitsbereiche"
 }

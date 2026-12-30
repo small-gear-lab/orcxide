@@ -18,6 +18,7 @@ mod file_editor;
 mod history;
 mod launch_picker;
 mod linked_work;
+mod mcp;
 mod media;
 mod nesting;
 mod passwords;

@@ -166,6 +166,7 @@ mod linked_work;
 mod listing;
 mod mcp_catalog;
 mod mcp_keys;
+mod mcp_launch;
 mod mcp_repo;
 mod mcp_servers;
 mod name_search;

@@ -31,6 +31,7 @@ use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::mcp_catalog::{APPS, App as Listed, Category};
 use super::mcp_keys::{Fields, Signing};
+use super::mcp_launch::Launch;
 use super::settings::{managed, read_document, save_document};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
@@ -52,8 +53,9 @@ pub(super) struct Servers {
     checked: BTreeMap<String, Option<Connection>>,
     /// The tools that each told when it was last checked.
     tools: BTreeMap<String, Vec<String>>,
-    said: Option<SharedString>,
+    pub(super) said: Option<SharedString>,
     pub(super) fields: Option<Fields>,
+    pub(super) launch: Option<Launch>,
     pub(super) signing: Option<Signing>,
     /// The idle chats that were started before the last change, for "Restart".
     stale: Vec<Id>,
@@ -69,6 +71,13 @@ impl Servers {
         self.checked.remove(name);
         self.tools.remove(name);
         self.said = None;
+    }
+
+    /// The details that were open stay open under the new name.
+    pub(super) fn renamed(&mut self, old: &str, new: &str) {
+        if self.opened.as_deref() == Some(old) {
+            self.opened = Some(new.to_owned());
+        }
     }
 }
 
@@ -121,6 +130,16 @@ fn fill(table: &mut Table, server: &McpServer) {
     let directories = server.directories.iter().map(|d| d.to_string_lossy());
     let directories: Vec<String> = directories.map(Into::into).collect();
     put("directories", list(&directories));
+    let except = server
+        .except_directories
+        .iter()
+        .map(|d| d.to_string_lossy());
+    let except: Vec<String> = except.map(Into::into).collect();
+    put("except_directories", list(&except));
+    put(
+        "only_directories",
+        server.only_directories.then(|| value(true)),
+    );
     put("off", server.off.then(|| value(true)));
 }
 
@@ -168,26 +187,34 @@ fn whose(chosen: &[String], all: &'static str) -> String {
     }
 }
 
-/// `all` with `one` taken out or put in; empty when that is every one of them. The last one stays.
-fn toggled<T: Clone + PartialEq>(chosen: &[T], all: &[T], one: &T) -> Vec<T> {
-    let has = |value: &T| chosen.is_empty() || chosen.contains(value);
-    let next: Vec<T> = all
-        .iter()
-        .filter(|value| {
-            if *value == one {
-                !has(value)
-            } else {
-                has(value)
-            }
-        })
-        .cloned()
-        .collect();
-    if next.is_empty() {
-        chosen.to_vec()
-    } else if next.len() == all.len() {
-        Vec::new()
+/// Which repositories and folders get it, in words.
+fn workspaces_of(server: &McpServer, places: &[(PathBuf, String)]) -> String {
+    let named = |taken: bool| -> Vec<&str> {
+        places
+            .iter()
+            .filter(|(place, _)| server.takes(place) == taken)
+            .map(|(_, name)| name.as_str())
+            .collect()
+    };
+    if server.takes_later() {
+        let off = named(false);
+        if off.is_empty() {
+            tr("All workspaces").to_owned()
+        } else {
+            trf("All but {}", &[&off.join(", ")])
+        }
     } else {
-        next
+        // One that was chosen and left the list is named by its path.
+        let left = server.directories.iter();
+        let left = left.filter(|d| !places.iter().any(|(place, _)| place == *d));
+        let left: Vec<String> = left.map(|d| d.display().to_string()).collect();
+        let mut on = named(true);
+        on.extend(left.iter().map(String::as_str));
+        if on.is_empty() {
+            tr("No workspaces").to_owned()
+        } else {
+            trf("Only {}", &[&on.join(", ")])
+        }
     }
 }
 
@@ -285,7 +312,12 @@ impl Workbench {
     }
 
     /// Change one server in the file and in what is started from now on. Says whether it is done.
-    fn put_server(&mut self, name: &str, new: Option<&McpServer>, cx: &mut Context<Self>) -> bool {
+    pub(super) fn put_server(
+        &mut self,
+        name: &str,
+        new: Option<&McpServer>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         cx.notify();
         self.settings.mcp.changed(name);
         let Some(files) = self.settings_files() else {
@@ -361,6 +393,24 @@ impl Workbench {
             });
         })
         .detach();
+        cx.notify();
+    }
+
+    /// Show the details of the server named `name`.
+    pub(super) fn open_mcp_details(
+        &mut self,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings.mcp.said = None;
+        self.settings.mcp.opened = Some(name.to_owned());
+        self.settings.mcp.fields = Some(Self::mcp_fields(name, window, cx));
+        self.settings.mcp.launch = Some(Self::mcp_launch(name, window, cx));
+        let server = self.agents.mcp_servers.iter().find(|s| s.name == name);
+        if let Some(server) = server.cloned() {
+            self.fill_launch(&server, window, cx);
+        }
         cx.notify();
     }
 
@@ -690,11 +740,6 @@ impl Workbench {
     fn own_server_row(&self, at: usize, server: &McpServer, cx: &Context<Self>) -> Div {
         let muted = cx.theme().muted_foreground;
         let opened = self.settings.mcp.opened.as_ref() == Some(&server.name);
-        let workspaces: Vec<String> = server
-            .directories
-            .iter()
-            .map(|d| d.display().to_string())
-            .collect();
         let (shown, removed) = (server.name.clone(), server.name.clone());
         let checked = server.clone();
         let found = self.settings.mcp.checked.get(&server.name).map(|found| {
@@ -722,7 +767,7 @@ impl Workbench {
                             .child(div().truncate().text_color(muted).child(format!(
                                 "{} · {}",
                                 agents_of(server),
-                                whose(&workspaces, "All workspaces")
+                                workspaces_of(server, &self.mcp_places())
                             ))),
                     )
                     .children(found)
@@ -736,11 +781,12 @@ impl Workbench {
                     .child(
                         word("mcp-details", at, "View details").on_click(cx.listener(
                             move |this, _, window, cx| {
-                                let open = this.settings.mcp.opened.as_ref() != Some(&shown);
-                                this.settings.mcp.opened = open.then(|| shown.clone());
-                                this.settings.mcp.fields =
-                                    open.then(|| Self::mcp_fields(&shown, window, cx));
-                                cx.notify();
+                                if this.settings.mcp.opened.as_ref() == Some(&shown) {
+                                    this.settings.mcp.opened = None;
+                                    cx.notify();
+                                } else {
+                                    this.open_mcp_details(&shown, window, cx);
+                                }
                             },
                         )),
                     )
@@ -751,6 +797,28 @@ impl Workbench {
                     ))),
             )
             .children(opened.then(|| self.server_choices(server, cx)))
+    }
+
+    /// The repositories and folders that can be chosen, with their names: a choice holds for every worktree of a
+    /// repository, so none of those is listed.
+    fn mcp_places(&self) -> Vec<(PathBuf, String)> {
+        let projects = self.sidebar.projects.iter();
+        projects
+            .flat_map(|project| {
+                let own = (
+                    project.repository.path.clone(),
+                    project.repository.name.clone(),
+                );
+                let links = project.worktrees.iter().skip(1);
+                let links = links
+                    .filter(|_| project.repository.folder)
+                    .map(|workspace| {
+                        let name = workspace.path.file_name().unwrap_or_default();
+                        (workspace.path.clone(), name.to_string_lossy().into_owned())
+                    });
+                std::iter::once(own).chain(links)
+            })
+            .collect()
     }
 
     /// Which agents get it, and in which workspaces.
@@ -774,34 +842,34 @@ impl Workbench {
         let turn = word("mcp-turn", 0, said).on_click(cx.listener(move |this, _, _, cx| {
             this.put_server(&all.name, Some(&all), cx);
         }));
-        // Every workspace of the list, and those that were chosen and left it.
-        let mut places: Vec<PathBuf> = self
-            .sidebar
-            .projects
-            .iter()
-            .flat_map(|project| project.worktrees.iter().map(|w| w.path.clone()))
-            .collect();
-        let left = server.directories.iter().filter(|d| !places.contains(d));
-        let left: Vec<PathBuf> = left.cloned().collect();
-        places.extend(left);
-        let workspace_chips = places.iter().enumerate().map(|(at, place)| {
-            let (changed, place, places) = (server.clone(), place.clone(), places.clone());
-            let on = server.directories.is_empty() || server.directories.contains(&place);
-            let name = place.file_name().map_or_else(
-                || place.display().to_string(),
-                |name| name.to_string_lossy().into_owned(),
-            );
+        // Every repository and folder of the list, and those that were chosen and left it.
+        let mut places = self.mcp_places();
+        for left in server.directories.iter().chain(&server.except_directories) {
+            if !places.iter().any(|(place, _)| place == left) {
+                places.push((left.clone(), left.display().to_string()));
+            }
+        }
+        let known: Vec<PathBuf> = places.iter().map(|(place, _)| place.clone()).collect();
+        let workspace_chips = places.into_iter().enumerate().map(|(at, (place, name))| {
+            let on = server.takes(&place);
+            let changed = server.with_place(&place, !on);
             chip("mcp-workspace", at, name, on, cx).on_click(cx.listener(move |this, _, _, cx| {
-                let mut server = changed.clone();
-                server.directories = toggled(&server.directories, &places, &place);
-                this.put_server(&server.name.clone(), Some(&server), cx);
+                this.put_server(&changed.name, Some(&changed), cx);
             }))
         });
+        let later = server.takes_later();
+        let changed = server.with_later(&known, !later);
+        let said = tr("Workspaces added later").to_owned();
+        let later_chip =
+            chip("mcp-later", 0, said, later, cx).on_click(cx.listener(move |this, _, _, cx| {
+                this.put_server(&changed.name, Some(&changed), cx);
+            }));
         let heading = |text: &'static str| div().font_weight(FontWeight::MEDIUM).child(tr(text));
         div()
             .flex()
             .flex_col()
             .gap_1()
+            .children(self.mcp_launch_group(server, cx))
             .child(
                 div()
                     .flex()
@@ -811,7 +879,14 @@ impl Workbench {
             )
             .child(div().flex().flex_wrap().gap_1().children(agent_chips))
             .child(heading("Workspaces"))
-            .child(div().flex().flex_wrap().gap_1().children(workspace_chips))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .children(workspace_chips)
+                    .child(later_chip),
+            )
             .children(self.keys_of(server, cx))
             .children(self.tools_of(server, cx))
     }
@@ -952,7 +1027,7 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, McpServer, store, switched, toggled};
+    use super::{Config, McpServer, store, switched};
 
     #[test]
     fn agents_are_switched_one_by_one_down_to_none() {
@@ -963,14 +1038,6 @@ mod tests {
         assert!(none.off && !none.is_for("codex") && !none.is_for("claude"));
         assert_eq!(switched(&none, "claude").agents, ["claude"]);
         assert_eq!(switched(&codex, "claude"), all);
-    }
-
-    #[test]
-    fn a_choice_is_toggled_and_all_of_them_is_written_as_nothing() {
-        let all = [1, 2, 3];
-        assert_eq!(toggled(&[], &all, &2), [1, 3]);
-        assert_eq!(toggled(&[1, 3], &all, &2), Vec::<i32>::new());
-        assert_eq!(toggled(&[1], &all, &1), [1]);
     }
 
     #[test]

@@ -319,10 +319,11 @@ fn give_project(launch: &mut Launch, project: &Path) {
         .environment
         .push((BOUND_PROJECT_VARIABLE.to_owned(), path));
     for server in &mut launch.mcp_servers {
-        if server.is_in(Some(project)) {
-            // It works for this project wherever its chat is.
-            server.directories.clear();
-        }
+        // It works for this project wherever its chat is, and one that the project does not get stays away.
+        let has = server.is_in(Some(project));
+        server.directories.clear();
+        server.except_directories.clear();
+        server.only_directories = !has;
     }
 }
 
@@ -716,6 +717,8 @@ mod tests {
             env_vars: Vec::new(),
             agents: Vec::new(),
             directories: vec![directory.into()],
+            except_directories: Vec::new(),
+            only_directories: false,
             off: false,
         };
         let mut launch = super::Launch {
