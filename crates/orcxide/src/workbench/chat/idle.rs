@@ -571,6 +571,10 @@ impl Workbench {
     }
 
     fn send_compaction(&mut self, pane: Id, cx: &Context<Self>) {
+        // A structured chat takes commands during a turn, where this one is not to go.
+        if self.chat_in(pane).is_some_and(Self::works) {
+            return;
+        }
         if let Some(chat) = self.chat_mut(pane) {
             chat.compacted_at.push(seconds_now());
         }

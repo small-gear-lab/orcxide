@@ -160,11 +160,21 @@ impl Workbench {
             && self.agent_reads(chat.pane, Some(chat.kind()), cx)
     }
 
+    /// Whether the model, the effort and the like can be chosen now. A structured chat takes them during a turn too,
+    /// as in Orca; an agent in a terminal only when it is idle.
+    fn takes_options(&self, chat: &Chat, cx: &App) -> bool {
+        if !crate::structured::marker(&chat.status_file).exists() {
+            return self.idle(chat, cx);
+        }
+        Status::read(&chat.status_file) != Some(Status::Waiting)
+            && self.agent_reads(chat.pane, Some(chat.kind()), cx)
+    }
+
     /// The pane of the chat and its agent, when that takes a command now.
     fn commanded(&self, cx: &App) -> Option<(Id, String)> {
         self.chat
             .as_ref()
-            .filter(|chat| self.idle(chat, cx))
+            .filter(|chat| self.takes_options(chat, cx))
             .map(|chat| (chat.pane, chat.kind().to_owned()))
     }
 
@@ -183,7 +193,11 @@ impl Workbench {
     /// Take the effort of the agent of the chat one level up or down, as far as it can be told now. `false` when it can
     /// not, so that the key keeps what it does in the field.
     pub(in crate::workbench) fn step_effort(&mut self, up: bool, cx: &Context<Self>) -> bool {
-        let Some(chat) = self.chat.as_ref().filter(|chat| self.idle(chat, cx)) else {
+        let Some(chat) = self
+            .chat
+            .as_ref()
+            .filter(|chat| self.takes_options(chat, cx))
+        else {
             return false;
         };
         // The list of names that the composer offers has the arrows.
@@ -519,7 +533,7 @@ impl Workbench {
 
     /// The controls of the agent of the chat.
     pub(super) fn agent_options(&self, chat: &Chat, cx: &Context<Self>) -> Option<Div> {
-        let idle = self.idle(chat, cx);
+        let idle = self.takes_options(chat, cx);
         let button = |id: &'static str, label: SharedString| {
             Button::new(id)
                 .debug_selector(move || id.to_owned())

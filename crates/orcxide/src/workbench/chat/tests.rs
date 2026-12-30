@@ -1431,6 +1431,29 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
         cx.run_until_parked();
         std::thread::sleep(Duration::from_millis(20));
     }
+
+    // While it works, an agent in a terminal takes no command; a structured chat takes its effort.
+    let file = cx.read_entity(&view, |workbench, _| {
+        workbench.chat.as_ref().expect("chat").status_file.clone()
+    });
+    std::fs::write(&file, "working").expect("status");
+    let stepped = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.step_effort(true, cx)))
+    };
+    assert!(!stepped(cx));
+    std::fs::write(crate::structured::marker(&file), "").expect("marker");
+    assert!(stepped(cx));
+    let started = Instant::now();
+    while !heard().contains("/effort high") {
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "heard {:?}",
+            heard()
+        );
+        cx.executor().advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[gpui_kit::test]

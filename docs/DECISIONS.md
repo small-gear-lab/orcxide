@@ -3670,6 +3670,8 @@ A model picked in a structured chat that does not take the chosen effort runs it
 the agent names no default (Claude Code names none), as in Orca. In a chat of a terminal, the effort is not known
 after a switch of the model. A step of the effort goes through the levels of the model that runs; Ultracode is not a
 level to step to.
+A structured chat takes a choice of model, effort, permission mode and the rest while it works, as in Orca; an agent
+in a terminal only when it is idle, since the command would go into its turn.
 
 
 ## Rewind and fork in the chat
