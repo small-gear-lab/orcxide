@@ -28,6 +28,7 @@ use crate::i18n::tr;
 use crate::layout::Id;
 use crate::pages::{self, What};
 use crate::workbench::Workbench;
+use crate::workbench::chat::rows::Ready;
 
 const NAME: &str = "mermaid-diagram";
 /// So many diagrams of one preview are drawn at once: each is a browser of its own.
@@ -47,7 +48,7 @@ pub(super) fn program(cx: &App) -> OsString {
 
 /// A diagram as `mmdc` drew it: the bytes of a PNG.
 #[derive(Clone)]
-pub(super) struct Picture {
+pub(in crate::workbench) struct Picture {
     pub(super) image: Arc<Image>,
     size: (f32, f32),
 }
@@ -61,11 +62,11 @@ enum State {
 
 /// The diagrams of one preview, by their source.
 #[derive(Clone, Default)]
-pub(super) struct Drawn(Arc<Mutex<HashMap<String, State>>>);
+pub(in crate::workbench) struct Drawn(Arc<Mutex<HashMap<String, State>>>);
 
 impl Drawn {
     /// Let those that could not be drawn be tried again.
-    pub(super) fn forget_failed(&self) {
+    pub(in crate::workbench) fn forget_failed(&self) {
         self.states()
             .retain(|_, state| !matches!(state, State::Failed(_)));
     }
@@ -134,10 +135,11 @@ struct Block {
     start: usize,
 }
 
-pub(super) struct Diagrams {
-    pub(super) view: WeakEntity<Workbench>,
-    pub(super) id: Id,
-    pub(super) drawn: Drawn,
+pub(in crate::workbench) struct Diagrams {
+    pub(in crate::workbench) view: WeakEntity<Workbench>,
+    /// The file whose preview it is in; none in a chat.
+    pub(in crate::workbench) id: Option<Id>,
+    pub(in crate::workbench) drawn: Drawn,
 }
 
 impl Diagrams {
@@ -248,7 +250,12 @@ impl MarkdownPlugin for Diagrams {
             let picture = picture.clone();
             move |window: &mut Window, cx: &mut App| {
                 let _ = view.update(cx, |this, cx| {
-                    this.show_drawn_diagram(id, &picture, window, cx);
+                    if let Some(id) = id {
+                        this.show_drawn_diagram(id, &picture, window, cx);
+                    } else {
+                        let ready = Ready::Held(picture.image.clone());
+                        this.enlarge_alone(ready, window, cx);
+                    }
                 });
             }
         };

@@ -1523,7 +1523,7 @@ impl Workbench {
             })
             .plugin(diagrams::Diagrams {
                 view: this,
-                id,
+                id: Some(id),
                 drawn: reading.diagrams.clone(),
             })
             .plugin(front_matter::Block {

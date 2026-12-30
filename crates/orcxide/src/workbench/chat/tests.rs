@@ -3415,3 +3415,43 @@ fn escape_stops_the_agent_on_the_second_press_as_set(cx: &mut TestAppContext) {
     pass(cx);
     assert!(escapes() > stopped);
 }
+
+#[gpui_kit::test]
+fn a_mermaid_block_of_a_reply_is_drawn_and_enlarged(cx: &mut TestAppContext) {
+    let said = [
+        serde_json::json!({"type": "user", "message": {"role": "user", "content": "draw"}}),
+        serde_json::json!({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": "```mermaid\ngraph TD\n  A-->B\n```"},
+        ]}}),
+    ]
+    .map(|record| format!("{record}\n"))
+    .concat();
+    let (place, _view, cx) = chat("chat-mermaid", &said, "cat", cx);
+    // A stand-in for `mmdc` that draws a picture of 2 by 2.
+    let program = place.root.join("bin/mmdc");
+    crate::stand_in::write(
+        &program,
+        "#!/bin/sh\nbase64 -d > \"$4\" <<X\niVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==\nX\n",
+    );
+    cx.update(|_, cx| {
+        cx.set_global(crate::workbench::file_view::diagrams::Mmdc(
+            program.into_os_string(),
+        ));
+        // It was drawn once already, by whatever the search path holds.
+        let chats = cx.global::<crate::workbench::chat::rows::ChatDiagrams>();
+        chats.drawn.forget_failed();
+    });
+    let begun = Instant::now();
+    loop {
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        if cx.debug_bounds("markdown-diagram").is_some() {
+            break;
+        }
+        assert!(begun.elapsed() < Duration::from_secs(30), "no diagram");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    click_selector("markdown-diagram", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("enlarged-picture").is_some());
+}

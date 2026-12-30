@@ -43,7 +43,7 @@ use super::insight;
 use super::math::chat_math;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
-use crate::workbench::file_view::math;
+use crate::workbench::file_view::{diagrams, math};
 use gpui_kit::component::tooltip::Tooltip;
 
 /// How many messages are shown at first, and how many more each load adds.
@@ -124,6 +124,14 @@ fn time(index: usize, at: i64) -> Option<impl IntoElement> {
 
 /// The size of the text of the code blocks of the chat, as the settings say.
 pub(in crate::workbench) struct CodeSize(pub(in crate::workbench) f32);
+
+/// What draws the `mermaid` blocks of the chats.
+pub(in crate::workbench) struct ChatDiagrams {
+    pub view: WeakEntity<Workbench>,
+    pub drawn: diagrams::Drawn,
+}
+
+impl Global for ChatDiagrams {}
 
 impl Global for CodeSize {}
 
@@ -207,8 +215,16 @@ impl RenderOnce for Words {
             code.overflow.x = Some(Overflow::Scroll);
             code = code.whitespace_nowrap();
         }
+        let mut extensions = math::extensions().plugin(insight::Callouts);
+        if let Some(chats) = cx.try_global::<ChatDiagrams>() {
+            extensions = extensions.plugin(diagrams::Diagrams {
+                view: chats.view.clone(),
+                id: None,
+                drawn: chats.drawn.clone(),
+            });
+        }
         let view = TextView::new(&state)
-            .markdown_extensions(math::extensions().plugin(insight::Callouts))
+            .markdown_extensions(extensions)
             .style(TextViewStyle::default().code_block(code))
             .selectable(true)
             .code_block_actions(move |block, _, cx| {

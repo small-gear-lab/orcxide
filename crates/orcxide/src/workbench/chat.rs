@@ -63,6 +63,7 @@ use crate::config::ChatWidth;
 use crate::i18n::tr;
 use crate::terminal_view::DraggedFile;
 use crate::workbench::agent_input::Kept;
+use crate::workbench::file_view::diagrams;
 use orcxide_core::custom_commands;
 use orcxide_core::quoted_reply;
 use std::collections::HashSet;
@@ -278,6 +279,12 @@ impl Workbench {
             composer
                 .input
                 .update(cx, |input, cx| input.set_value(draft, window, cx));
+        }
+        if !cx.has_global::<rows::ChatDiagrams>() {
+            cx.set_global(rows::ChatDiagrams {
+                view: cx.weak_entity(),
+                drawn: diagrams::Drawn::default(),
+            });
         }
         let receipts = receipts::read(&of.status_file);
         self.chat = Some(Chat {
