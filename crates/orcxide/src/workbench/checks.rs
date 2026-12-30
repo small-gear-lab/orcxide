@@ -246,6 +246,16 @@ impl Workbench {
         .detach();
     }
 
+    /// Send a write that was made in the panel, asked about where it has to be.
+    pub(super) fn ask_checks_write(
+        &mut self,
+        write: Write,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.ask_write(write, self.checks.directory.clone(), window, cx);
+    }
+
     /// Ask about resolving a conversation, or opening it again.
     fn ask_resolve(
         &mut self,

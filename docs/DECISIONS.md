@@ -2558,8 +2558,11 @@ The panel also acts on a pull request of GitHub (#642), each time asked first wi
 - A new pull request of a branch with commits that are not pushed is "Push & Create": the branch is pushed (never
   forced) and then the pull request is made. The same holds for the form of the tasks and of the other forges.
 
-Not built from Orca: sending comments to an agent, reactions from the panel, and these actions for GitLab and the other
-hosts in the panel (a merge request of GitLab has them on its page).
+The comments of the panel have their reactions and take new ones, those on the lines and those on the whole, sent at
+once as on the page of an item. A comment of GitLab or of another host has none.
+
+Not built from Orca: sending comments to an agent, and these actions for GitLab and the other hosts in the panel (a
+merge request of GitLab has them on its page).
 
 As in Orca, a comment that was hidden on GitHub (spam, outdated, off topic and so on) is one line that says by whom it
 is and why, and opens to it: on the page of an item, on the lines of its changes and in the Checks panel. It counts as

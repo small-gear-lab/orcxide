@@ -359,23 +359,44 @@ fn offered(gh: &Gh, target: &Target, detail: &mut Detail) {
         .filter(|subject| !subject.is_empty())
         .map(|subject| format!("ids[]={subject}"))
         .collect();
+    for answer in asked_of(gh, target, &subjects) {
+        detail.reactions.extend(reactions(&answer));
+        let hidden = hidden_of(&answer);
+        for entry in &mut detail.entries {
+            if let Some(reason) = hidden.get(&entry.subject) {
+                entry.hidden = Some(reason.clone());
+            }
+        }
+    }
+}
+
+/// What GitHub answers on the reactions of `subjects`, each written as a variable of the question.
+fn asked_of(gh: &Gh, target: &Target, subjects: &[String]) -> Vec<Value> {
     let query = format!("query={REACTIONS_QUERY}");
     // The most one question takes is 100.
-    for subjects in subjects.chunks(100) {
+    let answers = subjects.chunks(100).filter_map(|subjects| {
         let mut asked = vec!["api", "--hostname", &target.host, "graphql", "-f", &query];
         for subject in subjects {
             asked.extend(["-f", subject]);
         }
-        if let Ok(answer) = gh.json(&asked) {
-            detail.reactions.extend(reactions(&answer));
-            let hidden = hidden_of(&answer);
-            for entry in &mut detail.entries {
-                if let Some(reason) = hidden.get(&entry.subject) {
-                    entry.hidden = Some(reason.clone());
-                }
-            }
-        }
-    }
+        gh.json(&asked).ok()
+    });
+    answers.collect()
+}
+
+/// The reactions to the texts of `entries`, by what GitHub knows them by. What is not told is only not offered.
+pub(super) fn reactions_of(
+    gh: &Gh,
+    target: &Target,
+    entries: &[Entry],
+) -> HashMap<String, Vec<Reaction>> {
+    let subjects: Vec<String> = entries
+        .iter()
+        .filter(|entry| !entry.subject.is_empty())
+        .map(|entry| format!("ids[]={}", entry.subject))
+        .collect();
+    let answers = asked_of(gh, target, &subjects);
+    answers.iter().flat_map(reactions).collect()
 }
 
 const REACTIONS_QUERY: &str = "query($ids: [ID!]!) { nodes(ids: $ids) { ... on Reactable { id \
@@ -415,7 +436,7 @@ pub(super) fn reason(node: &Value) -> String {
     said.unwrap_or("unknown").to_owned()
 }
 
-fn reactions(answer: &Value) -> HashMap<String, Vec<Reaction>> {
+pub(super) fn reactions(answer: &Value) -> HashMap<String, Vec<Reaction>> {
     list(&answer["data"]["nodes"])
         .filter_map(|node| {
             let given = list(&node["reactionGroups"]).filter_map(|group| {

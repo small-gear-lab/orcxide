@@ -317,6 +317,7 @@ pub fn read(place: &Place, linked: Option<&str>) -> Result<Option<Pull>, String>
         checks: Vec::new(),
         threads: Vec::new(),
         comments: Vec::new(),
+        reactions: std::collections::HashMap::new(),
         problems: Vec::new(),
     };
     match place.checks(&found) {

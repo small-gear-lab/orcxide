@@ -256,7 +256,8 @@ impl Workbench {
     ) -> Option<Div> {
         let target = self.review.open.as_ref()?.target.clone();
         let given = detail.reactions.get(subject).cloned().unwrap_or_default();
-        reaction_row(index, subject, target, &given, cx.weak_entity(), cx)
+        let send = Send::ToItem;
+        reaction_row(index, subject, target, &given, send, cx.weak_entity(), cx)
     }
 
     /// Start to write a comment on a line of the change.
@@ -344,11 +345,34 @@ fn emoji_of(content: &str) -> &'static str {
 }
 
 /// The reactions to a text with the menu that gives one; none for a text GitHub gave no name to.
+/// Where a reaction is given from, which says what is read again once it was.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Send {
+    ToItem,
+    ToChecks,
+}
+
+impl Send {
+    fn write(
+        self,
+        workbench: &mut Workbench,
+        write: Write,
+        window: &mut Window,
+        cx: &mut Context<Workbench>,
+    ) {
+        match self {
+            Self::ToItem => workbench.ask_item_write(write, window, cx),
+            Self::ToChecks => workbench.ask_checks_write(write, window, cx),
+        }
+    }
+}
+
 pub(super) fn reaction_row(
     index: usize,
     subject: &str,
     target: Target,
     given: &[Reaction],
+    send: Send,
     workbench: WeakEntity<Workbench>,
     cx: &App,
 ) -> Option<Div> {
@@ -377,7 +401,7 @@ pub(super) fn reaction_row(
         .debug_selector(move || format!("reaction-{index}-{at}"))
         .on_click(move |_, window, cx| {
             let _ = workbench.update(cx, |this, cx| {
-                this.ask_item_write(write.clone(), window, cx);
+                send.write(this, write.clone(), window, cx);
             });
         })
     });
@@ -395,7 +419,7 @@ pub(super) fn reaction_row(
                 let item = PopupMenuItem::new(emoji).checked(had);
                 menu.item(item.on_click(move |_, window, cx| {
                     let _ = workbench.update(cx, |this, cx| {
-                        this.ask_item_write(write.clone(), window, cx);
+                        send.write(this, write.clone(), window, cx);
                     });
                 }))
             })

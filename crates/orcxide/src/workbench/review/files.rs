@@ -404,6 +404,7 @@ impl Workbench {
                             &entry.subject,
                             target.clone(),
                             given,
+                            crate::workbench::item_edit::Send::ToItem,
                             reacting.clone(),
                             cx,
                         );

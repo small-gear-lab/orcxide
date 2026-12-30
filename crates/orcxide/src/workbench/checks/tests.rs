@@ -775,3 +775,33 @@ fn a_conversation_of_a_merge_request_is_read_and_resolved_in_the_panel(cx: &mut 
     view.read_with(cx, |this, _| assert!(this.confirmation.is_none()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_reaction_is_given_to_a_comment_of_a_thread(cx: &mut TestAppContext) {
+    let root = scratch("thread-reactions");
+    std::fs::write(root.join("made"), "").expect("write");
+    let (view, cx) = shown_at(cx, &root.join("repository"));
+    let gh = root.join("gh").to_string_lossy().into_owned();
+    let script = root.join("gh-reactions").to_string_lossy().into_owned();
+    let log = root.join("reacted").to_string_lossy().into_owned();
+    let threads = r#"{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[{"id":"T1","isResolved":false,"path":"a","line":1,"comments":{"nodes":[{"id":"C_1","databaseId":1,"author":{"login":"ann"},"body":"x","reactionGroups":[{"content":"HEART","viewerHasReacted":false,"reactors":{"totalCount":1}}]}]}}]}}}}}"#;
+    let answers = format!(
+        "case \"$*\" in\n*addReaction*) echo \"$*\" >> '{log}'; echo '{{}}';;\n*reviewThreads*) cat <<'EOF'\n{threads}\nEOF\n;;\n*) exec sh '{gh}' \"$@\";;\nesac\n"
+    );
+    std::fs::write(&script, answers).expect("write");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script];
+            workbench.toggle_side(Side::Checks, window, cx);
+        });
+    });
+    wait(cx, "shown", |cx| {
+        cx.debug_bounds("reaction-30000-0").is_some()
+    });
+    click("reaction-30000-0", cx);
+    wait(cx, "reacted", |_| root.join("reacted").exists());
+    let said = std::fs::read_to_string(root.join("reacted")).expect("the call");
+    assert!(said.contains("subjectId=C_1"), "{said}");
+    assert!(said.contains("content=HEART"), "{said}");
+    let _ = std::fs::remove_dir_all(&root);
+}

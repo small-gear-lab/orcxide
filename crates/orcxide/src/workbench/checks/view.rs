@@ -33,6 +33,7 @@ use crate::github::write::Write;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::dialog::button;
+use crate::workbench::item_edit::{Send, reaction_row};
 use crate::workbench::page::nothing;
 use crate::workbench::web_picture::{Signed, document, github_avatar, untrusted};
 use crate::workbench::write::Field;
@@ -895,6 +896,19 @@ impl Workbench {
     }
 
     /// A comment on the pull request as a whole.
+    /// The reactions to one comment of the panel. `index` tells it from the others of the panel.
+    fn panel_reactions(
+        index: usize,
+        pull: &Pull,
+        subject: &str,
+        cx: &Context<Self>,
+    ) -> Option<Div> {
+        let given = pull.reactions.get(subject).map_or(&[][..], Vec::as_slice);
+        let target = pull.target.clone();
+        let workbench = cx.weak_entity();
+        reaction_row(index, subject, target, given, Send::ToChecks, workbench, cx)
+    }
+
     pub(super) fn said_shown(
         &self,
         pull: &Pull,
@@ -938,6 +952,12 @@ impl Workbench {
                             untrusted(("checks-comment", index), &said.body).into_any_element()
                         }),
                 )
+                .children(Self::panel_reactions(
+                    20_000 + index,
+                    pull,
+                    &said.subject,
+                    cx,
+                ))
         };
         let Some(reason) = &said.hidden else {
             return whole();
@@ -1081,6 +1101,12 @@ impl Workbench {
                             )),
                     )
                     .child(untrusted(id, body))
+                    .children(Self::panel_reactions(
+                        30_000 + index * 1_000 + one,
+                        pull,
+                        thread.subjects.get(one).map_or("", String::as_str),
+                        cx,
+                    ))
             };
             let Some(reason) = thread.hidden.get(&one) else {
                 return whole();

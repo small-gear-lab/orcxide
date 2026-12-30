@@ -10,10 +10,11 @@
 
 use orcxide_core::merge_preview::{self, Conflicts};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::hosted::Provider;
-use super::item::{self, Entry, Target, clean};
+use super::item::{self, Entry, Reaction, Target, clean};
 use super::merge_request;
 use super::merge_state::{self, Standing};
 use super::stack;
@@ -25,13 +26,14 @@ const THREADS: &str = "query($owner: String!, $repo: String!, $pr: Int!, $cursor
      reviewThreads(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { \
      id isResolved isOutdated path line originalLine startLine originalStartLine \
      comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { \
-     databaseId createdAt url author { __typename login } body isMinimized minimizedReason } } } } } } }";
+     id databaseId createdAt url author { __typename login } body isMinimized minimizedReason \
+     reactionGroups { content viewerHasReacted reactors { totalCount } } } } } } } } }";
 
 /// The further comments of one thread.
 const REPLIES: &str = "query($thread: ID!, $cursor: String) { node(id: $thread) { \
      ... on PullRequestReviewThread { comments(first: 100, after: $cursor) { \
-     pageInfo { hasNextPage endCursor } nodes { databaseId createdAt url author { __typename login } body isMinimized \
-     minimizedReason } } } } }";
+     pageInfo { hasNextPage endCursor } nodes { id databaseId createdAt url author { __typename login } body \
+     isMinimized minimizedReason reactionGroups { content viewerHasReacted reactors { totalCount } } } } } } }";
 
 /// What the repository says about merging into a branch.
 const MERGING: &str = "query($owner: String!, $repo: String!, $branch: String!, $qualified: String!) { \
@@ -77,6 +79,8 @@ pub struct Thread {
     pub comments: Vec<(String, String)>,
     /// The page of each of `comments`; empty where the forge is not asked for them.
     pub urls: Vec<String>,
+    /// What a reaction to each of `comments` is given to; empty where the forge takes none.
+    pub subjects: Vec<String>,
     /// Why those of `comments` that are hidden on GitHub were hidden, by their place in it.
     pub hidden: BTreeMap<usize, String>,
     /// The logins among them that the forge calls bots.
@@ -115,6 +119,8 @@ pub struct Pull {
     pub threads: Vec<Thread>,
     /// What was said about it as a whole.
     pub comments: Vec<Entry>,
+    /// The reactions to the comments of the threads and of the whole, by what each is given to.
+    pub reactions: HashMap<String, Vec<Reaction>>,
     /// What could not be read.
     pub problems: Vec<String>,
 }
@@ -203,6 +209,17 @@ pub(super) fn check(value: &Value, target: &Target) -> Check {
     }
 }
 
+/// The reactions to the comments of the threads of an answer, of all threads or of one.
+fn reactions_in(answer: &Value) -> HashMap<String, Vec<Reaction>> {
+    let data = &answer["data"];
+    let threads = list(&data["repository"]["pullRequest"]["reviewThreads"]["nodes"]);
+    let nodes: Vec<&Value> = threads
+        .chain(std::iter::once(&data["node"]))
+        .flat_map(|thread| list(&thread["comments"]["nodes"]))
+        .collect();
+    item::reactions(&serde_json::json!({"data": {"nodes": nodes}}))
+}
+
 fn thread(value: &Value) -> Option<Thread> {
     let comments: Vec<&Value> = list(&value["comments"]["nodes"]).collect();
     // A line that a later commit moved away is named as it was made, start and end alike.
@@ -233,6 +250,7 @@ fn thread(value: &Value) -> Option<Thread> {
         when: line(&comments.first()?["createdAt"]),
         last: line(&comments.last()?["createdAt"]),
         urls: comments.iter().map(|said| line(&said["url"])).collect(),
+        subjects: comments.iter().map(|said| line(&said["id"])).collect(),
         comments: comments
             .iter()
             .map(|said| {
@@ -421,6 +439,7 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
         checks,
         threads: Vec::new(),
         comments: detail.entries,
+        reactions: HashMap::new(),
         problems: Vec::new(),
         target,
     };
@@ -445,7 +464,9 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
     }
     pull.comments.retain(|said| !said.body.trim().is_empty());
     pull.comments.sort_by(|a, b| a.when.cmp(&b.when));
+    pull.reactions = item::reactions_of(gh, &pull.target, &pull.comments);
     let target = &pull.target;
+    let found_reactions = RefCell::new(HashMap::new());
     let answer = every_thread(target, |query, variables| {
         let query = format!("query={query}");
         let variables: Vec<(&str, String)> = variables
@@ -457,8 +478,13 @@ pub fn read(gh: &Gh, linked: Option<&str>) -> Result<Option<Pull>, String> {
             // Only the number is not text.
             arguments.extend([if *name == "pr" { "-F" } else { "-f" }, variable]);
         }
-        gh.json(&arguments)
+        let answer = gh.json(&arguments);
+        if let Ok(answer) = &answer {
+            found_reactions.borrow_mut().extend(reactions_in(answer));
+        }
+        answer
     });
+    pull.reactions.extend(found_reactions.into_inner());
     match answer {
         Ok((found, cut)) => {
             pull.threads = found;
@@ -537,6 +563,19 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_reactions_of_thread_comments_are_read_from_both_questions() {
+        let said = |id: &str| {
+            serde_json::json!({"comments": {"nodes": [{"id": id, "reactionGroups": [
+                {"content": "HEART", "viewerHasReacted": true, "reactors": {"totalCount": 2}}]}]}})
+        };
+        let all = serde_json::json!({"data": {"repository": {"pullRequest": {"reviewThreads": {
+            "nodes": [said("C_1")]}}}}});
+        let one = serde_json::json!({"data": {"node": said("C_2")}});
+        assert!(reactions_in(&all).contains_key("C_1"));
+        assert_eq!(reactions_in(&one)["C_2"][0].count, 2);
+    }
 
     #[test]
     fn checks_and_threads_are_read_from_the_answers_of_github() {

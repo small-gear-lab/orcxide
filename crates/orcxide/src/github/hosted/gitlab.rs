@@ -106,6 +106,7 @@ pub(super) fn conversations(
             .as_u64()
             .or_else(|| position["old_line"].as_u64());
         threads.push(Thread {
+            subjects: Vec::new(),
             id: id.to_owned(),
             resolved: resolvable.iter().all(|n| n["resolved"] == true),
             outdated: false,
