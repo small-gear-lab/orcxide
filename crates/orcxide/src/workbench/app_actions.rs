@@ -6,12 +6,14 @@
 //! Actions for new tabs of each kind, the floating terminal and the window as a whole.
 
 use gpui_kit::*;
+use orcxide_core::AGENTS;
 
 use super::keybound::{
     AppZoomIn, AppZoomOut, AppZoomReset, MaximizeFloating, MinimizeFloating, NewAgentTab,
     NewBrowserSplitRight, NewBrowserTab, NewMarkdownTab, OpenMarkdownTab, RenameTab,
     ToggleFullScreen, ToggleStatusBar,
 };
+use super::shortcuts::NewTabOfAgent;
 use super::{Overlay, Workbench};
 use crate::config::{Config, UI_ZOOM};
 use crate::groups::{Item, Side};
@@ -24,6 +26,15 @@ impl Workbench {
             let launches = this.launches().into_iter();
             let mut launches = launches;
             if let Some(launch) = launches.find(|launch| Some(&launch.name) == chosen.as_ref()) {
+                this.start_agent(launch, window, cx);
+            }
+        }))
+        .on_action(cx.listener(|this, of: &NewTabOfAgent, window, cx| {
+            let Some(agent) = AGENTS.get(of.0) else {
+                return;
+            };
+            let mut launches = this.launches().into_iter();
+            if let Some(launch) = launches.find(|launch| launch.id == Some(agent.id)) {
                 this.start_agent(launch, window, cx);
             }
         }))

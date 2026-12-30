@@ -13,8 +13,10 @@
 
 use std::any::TypeId;
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
 use gpui_kit::*;
+use orcxide_core::AGENTS;
 use serde::{Deserialize, Serialize};
 
 use super::double_tap::Tapped;
@@ -69,11 +71,39 @@ pub(super) struct Shortcut {
     usual: &'static [&'static str],
 }
 
+/// A new tab with the agent at this place of [`AGENTS`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Action)]
+#[action(namespace = workbench, no_json)]
+pub(super) struct NewTabOfAgent(pub(super) usize);
+
+/// Before the agent's id in the name of its shortcut.
+const AGENT_TAB: &str = "NewAgentTab-";
+
+fn agent_of(name: &str) -> Option<usize> {
+    let id = name.strip_prefix(AGENT_TAB)?;
+    AGENTS.iter().position(|agent| agent.id == id)
+}
+
+/// What can be bound, in the order of the list, with the keys each has unless told otherwise: those written here,
+/// then "New <agent> tab" for each agent, which has no key of its own, as in Orca.
+pub(super) static SHORTCUTS: LazyLock<Vec<Shortcut>> = LazyLock::new(|| {
+    // Made once, so that a row of an agent is like the others: its words live as long as the program.
+    let kept = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    let agents = AGENTS.iter().map(|agent| Shortcut {
+        name: kept(format!("{AGENT_TAB}{}", agent.id)),
+        title: kept(format!("New {} tab", agent.name)),
+        group: "Agents",
+        context: CONTEXT,
+        usual: &[],
+    });
+    let listed = LISTED.iter().map(|shortcut| Shortcut { ..*shortcut });
+    listed.chain(agents).collect()
+});
+
 /// One binding for each key of an action.
 macro_rules! shortcuts {
     ($($group:literal {$($action:ident, $title:literal, $context:expr, [$($key:expr),*];)+})+) => {
-        /// What can be bound, in the order of the list, with the keys each has unless told otherwise.
-        pub(super) const SHORTCUTS: &[Shortcut] = &[$($(Shortcut {
+        const LISTED: &[Shortcut] = &[$($(Shortcut {
             name: stringify!($action),
             title: $title,
             group: $group,
@@ -82,6 +112,9 @@ macro_rules! shortcuts {
         }),+),+];
 
         fn binding(name: &str, key: &str, cx: &App) -> Option<KeyBinding> {
+            if let Some(at) = agent_of(name) {
+                return load(key, Box::new(NewTabOfAgent(at)), CONTEXT, cx);
+            }
             $($(
                 if name == stringify!($action) {
                     use shortcut_names::$action;
@@ -93,6 +126,9 @@ macro_rules! shortcuts {
 
         /// The action of a name, to do it without its key.
         pub(super) fn action_of(name: &str) -> Option<Box<dyn Action>> {
+            if let Some(at) = agent_of(name) {
+                return Some(Box::new(NewTabOfAgent(at)));
+            }
             $($(
                 if name == stringify!($action) {
                     use shortcut_names::$action;
@@ -109,6 +145,7 @@ macro_rules! shortcuts {
                 $($(TypeId::of::<$action>(),)+)+
                 TypeId::of::<PreviousRecentBack>(),
                 TypeId::of::<DismissSwitcher>(),
+                TypeId::of::<NewTabOfAgent>(),
             ]
         }
     };
@@ -949,9 +986,24 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn each_agent_has_a_row_without_a_key(cx: &gpui_kit::TestAppContext) {
+        let read: BTreeMap<String, Keys> =
+            toml::from_str("NewAgentTab-claude = \"ctrl-alt-c\"").expect("read");
+        assert_eq!(check_keys(&read), Ok(()));
+        assert!(
+            SHORTCUTS
+                .iter()
+                .any(|s| s.title == "New Claude tab" && s.usual.is_empty())
+        );
+        cx.update(|cx| {
+            assert!(!bindings("NewAgentTab-claude", "ctrl-alt-c", cx).is_empty());
+        });
+    }
+
+    #[gpui_kit::test]
     fn every_name_has_its_action(cx: &gpui_kit::TestAppContext) {
         cx.update(|cx| {
-            for shortcut in SHORTCUTS {
+            for shortcut in SHORTCUTS.iter() {
                 for key in shortcut.usual {
                     let name = shortcut.name;
                     assert!(!bindings(name, key, cx).is_empty(), "{name} {key}");

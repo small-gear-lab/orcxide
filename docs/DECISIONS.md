@@ -5809,3 +5809,9 @@ skill: orcxide brings no skill of its own for it, and `orcxide-cli` says where i
 Ctrl+F on Tasks, Skills, Artifacts, Automations and Activity puts the cursor in the page's search field, under Orca's
 name "Search this page". It acts only while the page has the focus, so the finding of the editor, the browser, a chat
 and the settings keep their own rows.
+
+## A shortcut for a new tab of each agent
+
+The Shortcuts list ends with Orca's group "Agents": "New <agent> tab" for every agent orcxide knows, none with a key.
+In the settings file each is `NewAgentTab-<id>`. The key does nothing where the agent is not installed. As in Orca, the
+titles are not translated.
