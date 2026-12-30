@@ -6959,5 +6959,7 @@
   "Open Setting": "設定を開く",
   "Panes now share space equally": "ペインが均等なサイズになりました",
   "Split or close one and the rest adjust.": "分割や閉じる操作で残りも調整されます。",
-  "Jump to top": "先頭へジャンプ"
+  "Jump to top": "先頭へジャンプ",
+  "New agent loader": "新しい Agent ローダー",
+  "Show moving dots instead of a spinning ring while an agent works.": "Agent の作業中、回転するリングの代わりに動くドットを表示します。"
 }

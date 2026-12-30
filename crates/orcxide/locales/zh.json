@@ -6960,5 +6960,7 @@
   "Open Setting": "打开设置",
   "Panes now share space equally": "窗格现在均分空间",
   "Split or close one and the rest adjust.": "拆分或关闭窗格后，其余窗格会自动调整。",
-  "Jump to top": "跳转到顶部"
+  "Jump to top": "跳转到顶部",
+  "New agent loader": "新的智能体加载动画",
+  "Show moving dots instead of a spinning ring while an agent works.": "智能体工作时，用动态圆点代替旋转圆环。"
 }

@@ -6987,5 +6987,7 @@
   "Open Setting": "Ayara Git",
   "Panes now share space equally": "Bölmeler artık eşit boyutta",
   "Split or close one and the rest adjust.": "Bölünce veya kapatınca diğerleri ayarlanır.",
-  "Jump to top": "Başa git"
+  "Jump to top": "Başa git",
+  "New agent loader": "Yeni ajan yükleyicisi",
+  "Show moving dots instead of a spinning ring while an agent works.": "Bir ajan çalışırken dönen halka yerine hareketli noktalar gösterir."
 }

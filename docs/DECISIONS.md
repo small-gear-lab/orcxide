@@ -6219,3 +6219,9 @@ a new profile is told nothing. The card has no drawing of a pane.
 As in Orca, a hard scroll upward in a long list of workspaces offers "Jump to top" over it, for 2.6 seconds after the
 last such scroll, with Orca's limits. Only the wheel and the touchpad are read: the list has no scrollbar to drag, so
 Orca's second measure, the speed of a dragged scrollbar, has nothing to measure.
+
+## The new agent loader
+
+"New agent loader" under Experimental draws an agent at work as Orca's braille dots: its twenty steps on a clock of
+12 a second, with the changing dots half lit in between. It takes the place of the mark of a working agent on cards,
+rows and lists. Orca's pulsing dot for marks under 8 px has no counterpart, as orcxide has no such mark for work.

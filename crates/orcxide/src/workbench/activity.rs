@@ -902,7 +902,7 @@ impl Workbench {
             })
             .when(entry.unread, |row| row.font_weight(FontWeight::BOLD))
             .child(pick)
-            .child(crate::look::status_icon(entry.status, cx))
+            .child(crate::look::status_mark(entry.status, cx))
             .child(tr(said(entry.status)))
             .child(div().truncate().child(entry.name))
             .child(div().opacity(0.7).child(place))
@@ -1029,7 +1029,7 @@ impl Workbench {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(crate::look::status_icon(entry.status, cx))
+                    .child(crate::look::status_mark(entry.status, cx))
                     .child(
                         div()
                             .font_weight(FontWeight::BOLD)

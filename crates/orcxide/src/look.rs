@@ -12,9 +12,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeConfig};
 use gpui_kit::{
-    AnyElement, App, Bounds, Element, ElementId, Font, FontFallbacks, Global, GlobalElementId,
-    Hsla, InspectorElementId, IntoElement, LayoutId, ParentElement as _, Pixels, Rgba,
-    SharedString, Styled as _, Window, div, px, rgb,
+    Animation, AnimationExt as _, AnyElement, App, Bounds, Element, ElementId, Font, FontFallbacks,
+    Global, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, ParentElement as _,
+    Pixels, Rgba, SharedString, Styled as _, Window, div, px, rgb,
 };
 
 use crate::config::AppearanceConfig;
@@ -416,6 +416,71 @@ pub fn git_color(status: char, cx: &App) -> Hsla {
 }
 
 /// The picture of what an agent is doing.
+/// The setting "New agent loader", for what draws an agent at work.
+struct DotsLoader(bool);
+
+impl gpui_kit::Global for DotsLoader {}
+
+pub fn set_dots_loader(cx: &mut App, on: bool) {
+    cx.set_global(DotsLoader(on));
+}
+
+/// The frames of the loader, a braille cell each: bit n is dot n+1, 1-3 down the left column and 4-6 down the right.
+const BRAILLE: [u8; 10] = [0x0b, 0x19, 0x39, 0x38, 0x3c, 0x34, 0x26, 0x27, 0x07, 0x0f];
+/// Ten cells and the ten steps between them, on a clock of 12 a second.
+const LOADER_CYCLE: std::time::Duration = std::time::Duration::from_millis(1667);
+
+/// The dots of one of the twenty steps: how strongly each of the six is lit. A step between two cells lights the
+/// dots that change by half.
+pub fn loader_dots(step: usize) -> [f32; 6] {
+    let now = BRAILLE[step / 2 % BRAILLE.len()];
+    let next = BRAILLE[(step / 2 + 1) % BRAILLE.len()];
+    std::array::from_fn(|dot| {
+        let lit = |cell: u8| cell & (1 << dot) != 0;
+        match (step.is_multiple_of(2), lit(now), lit(next)) {
+            (true, on, _) => f32::from(u8::from(on)),
+            (false, true, true) => 1.,
+            (false, false, false) => 0.,
+            (false, ..) => 0.5,
+        }
+    })
+}
+
+/// The mark of a status, moving for an agent at work when "New agent loader" is on.
+pub fn status_mark(status: Status, cx: &App) -> AnyElement {
+    let dots = status == Status::Working && cx.try_global::<DotsLoader>().is_some_and(|on| on.0);
+    if !dots {
+        return status_icon(status, cx).into_any_element();
+    }
+    let color = git_color('M', cx);
+    div()
+        .size_3()
+        .flex_none()
+        .relative()
+        .with_animation(
+            "agent-loader",
+            Animation::new(LOADER_CYCLE).repeat(),
+            move |cell, at| {
+                #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                let step = (at * 20.) as usize % 20;
+                (0..6u8)
+                    .zip(loader_dots(step))
+                    .fold(cell, |cell, (dot, lit)| {
+                        cell.child(
+                            div()
+                                .absolute()
+                                .left(px(if dot < 3 { 3. } else { 7. }))
+                                .top(px(f32::from(dot % 3).mul_add(3.3, 1.7)))
+                                .size(px(2.))
+                                .rounded_full()
+                                .bg(color.opacity(lit)),
+                        )
+                    })
+            },
+        )
+        .into_any_element()
+}
+
 pub fn status_icon(status: Status, cx: &App) -> Icon {
     let (icon, color) = match status {
         Status::Running => (IconName::Circle, cx.theme().muted_foreground),
@@ -429,6 +494,13 @@ pub fn status_icon(status: Status, cx: &App) -> Icon {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_loader_steps_through_braille_cells_and_the_halves_between() {
+        // The first cell is ⠋, and the step to ⠙ half lights the two dots that change.
+        assert_eq!(super::loader_dots(0), [1., 1., 0., 1., 0., 0.]);
+        assert_eq!(super::loader_dots(1), [1., 0.5, 0., 1., 0.5, 0.]);
+        assert_eq!(super::loader_dots(19), super::loader_dots(39));
+    }
     #[gpui_kit::test]
     fn the_code_is_drawn_in_its_own_theme_and_the_app_keeps_its_own(cx: &gpui_kit::TestAppContext) {
         use gpui_kit::component::{ActiveTheme as _, Theme};

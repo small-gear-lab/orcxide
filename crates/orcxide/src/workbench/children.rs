@@ -189,7 +189,7 @@ impl Workbench {
                     .border_color(cx.theme().border)
                     .text_xs()
                     .cursor_pointer()
-                    .child(crate::look::status_icon(child.status, cx))
+                    .child(crate::look::status_mark(child.status, cx))
                     .child(div().min_w_0().truncate().child(child.title.clone()))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();

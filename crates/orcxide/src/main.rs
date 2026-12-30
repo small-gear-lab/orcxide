@@ -669,6 +669,7 @@ fn apply(
     workbench.set_dashboard(config.dashboard, cx);
     workbench.set_workspaces(config.workspaces);
     look::set_interface(cx, &config.appearance);
+    look::set_dots_loader(cx, config.appearance.new_agent_loader);
     workbench.set_formatters(config.formatters);
     workbench.set_autosave(config.autosave);
     workbench.set_editing(config.editor, window, cx);

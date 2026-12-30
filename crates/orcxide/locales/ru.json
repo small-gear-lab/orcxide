@@ -7250,5 +7250,7 @@
   "Open Setting": "Открыть настройку",
   "Panes now share space equally": "Панели теперь одного размера",
   "Split or close one and the rest adjust.": "И после разделения, и после закрытия.",
-  "Jump to top": "Перейти в начало"
+  "Jump to top": "Перейти в начало",
+  "New agent loader": "Новый индикатор агента",
+  "Show moving dots instead of a spinning ring while an agent works.": "Показывает движущиеся точки вместо вращающегося кольца, пока агент работает."
 }

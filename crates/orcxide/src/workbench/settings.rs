@@ -695,6 +695,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.unified_sidebar),
     },
     Setting {
+        key: "appearance.new_agent_loader",
+        section: Section::Experimental,
+        title: "New agent loader",
+        said: "Show moving dots instead of a spinning ring while an agent works.",
+        control: Control::Switch(|c| c.appearance.new_agent_loader),
+    },
+    Setting {
         key: "agents.hibernate",
         section: Section::Experimental,
         title: "Put idle agents to sleep",
@@ -3304,6 +3311,7 @@ impl Workbench {
         self.set_floating(config.floating.clone());
         self.set_dashboard(config.dashboard, cx);
         crate::look::set_interface(cx, &config.appearance);
+        crate::look::set_dots_loader(cx, config.appearance.new_agent_loader);
         self.set_usage(config.usage);
         self.set_usage_accounts(&config.usage_accounts);
         self.set_usage_history(config.usage_history);

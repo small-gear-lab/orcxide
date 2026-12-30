@@ -627,7 +627,7 @@ impl Workbench {
             Some(Status::Done) => row
                 .unread
                 .then(|| div().size_2().rounded_full().bg(cx.theme().primary)),
-            Some(status) => Some(div().child(crate::look::status_icon(status, cx))),
+            Some(status) => Some(div().child(crate::look::status_mark(status, cx))),
         };
         div()
             .flex()

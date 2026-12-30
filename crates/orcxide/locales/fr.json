@@ -7063,5 +7063,7 @@
   "Open Setting": "Ouvrir le paramètre",
   "Panes now share space equally": "Les volets sont désormais égaux",
   "Split or close one and the rest adjust.": "Divisez ou fermez : le reste s’ajuste.",
-  "Jump to top": "Remonter en haut"
+  "Jump to top": "Remonter en haut",
+  "New agent loader": "Nouvel indicateur d’agent",
+  "Show moving dots instead of a spinning ring while an agent works.": "Affiche des points animés au lieu d’un anneau qui tourne pendant qu’un agent travaille."
 }

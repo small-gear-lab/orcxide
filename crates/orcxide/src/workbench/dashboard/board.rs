@@ -607,7 +607,7 @@ impl AgentBoard {
                     .children(
                         card.ask
                             .is_none()
-                            .then(|| crate::look::status_icon(card.status, cx)),
+                            .then(|| crate::look::status_mark(card.status, cx)),
                     ),
             )
             .child(div().text_xs().text_color(muted).child(card.agent.clone()))

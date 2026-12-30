@@ -931,7 +931,7 @@ impl Workbench {
                     .debug_selector(move || selector)
                     .flex_none()
                     .size_3p5()
-                    .child(crate::look::status_icon(state, cx))
+                    .child(crate::look::status_mark(state, cx))
             }))
             .children(age.map(|age| div().flex_none().text_color(muted).child(age)))
             .children(fold)

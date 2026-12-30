@@ -489,7 +489,7 @@ impl Workbench {
                 this.click_workspace(&path, event.modifiers(), window, cx);
             }))
             .children((children > 0).then(|| self.lineage_toggle(id, &worktree.path, children, cx)))
-            .children(status.map(|status| crate::look::status_icon(status, cx)))
+            .children(status.map(|status| crate::look::status_mark(status, cx)))
             .children(pinned.then(|| Icon::new(IconName::Pin).size_3().text_color(muted)))
             .child(
                 div()
@@ -867,7 +867,7 @@ impl Workbench {
                 .cursor_pointer()
                 .children(
                     tab.status
-                        .map(|status| crate::look::status_icon(status, cx)),
+                        .map(|status| crate::look::status_mark(status, cx)),
                 )
                 .child(
                     div()

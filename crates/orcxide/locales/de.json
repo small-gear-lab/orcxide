@@ -7060,5 +7060,7 @@
   "Open Setting": "Einstellung öffnen",
   "Panes now share space equally": "Bereiche sind jetzt gleich groß",
   "Split or close one and the rest adjust.": "Auch nach dem Teilen oder Schließen.",
-  "Jump to top": "Nach oben springen"
+  "Jump to top": "Nach oben springen",
+  "New agent loader": "Neue Agent-Ladeanzeige",
+  "Show moving dots instead of a spinning ring while an agent works.": "Zeigt bewegte Punkte statt eines drehenden Rings, während ein Agent arbeitet."
 }

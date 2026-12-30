@@ -349,6 +349,8 @@ pub struct AppearanceConfig {
     pub pet: bool,
     /// Orca's experimental "Unified sidebar".
     pub unified_sidebar: bool,
+    /// Show moving dots instead of the mark of an agent at work.
+    pub new_agent_loader: bool,
     /// Show pinned worktrees in the other groups of the list as well as among the pinned.
     pub keep_pinned_in_lists: bool,
 }
@@ -377,6 +379,7 @@ impl Default for AppearanceConfig {
             app_icon_file: String::new(),
             pet: false,
             unified_sidebar: false,
+            new_agent_loader: false,
             keep_pinned_in_lists: false,
         }
     }

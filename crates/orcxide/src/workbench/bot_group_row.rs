@@ -103,7 +103,7 @@ fn corner(key: &str, status: Status, cx: &App) -> Div {
         .bottom(px(-4.))
         .rounded_full()
         .bg(cx.theme().sidebar)
-        .child(crate::look::status_icon(status, cx))
+        .child(crate::look::status_mark(status, cx))
 }
 
 /// What stands at the end of a row: how many chats wait for the owner, else how long ago something was said.

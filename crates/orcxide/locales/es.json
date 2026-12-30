@@ -7070,5 +7070,7 @@
   "Open Setting": "Abrir ajuste",
   "Panes now share space equally": "Los paneles ahora miden lo mismo",
   "Split or close one and the rest adjust.": "Divide o cierra uno y el resto se ajusta.",
-  "Jump to top": "Saltar al principio"
+  "Jump to top": "Saltar al principio",
+  "New agent loader": "Nuevo indicador de agente",
+  "Show moving dots instead of a spinning ring while an agent works.": "Muestra puntos en movimiento en lugar de un anillo giratorio mientras un agente trabaja."
 }

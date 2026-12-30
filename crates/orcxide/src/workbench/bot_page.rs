@@ -853,7 +853,7 @@ impl Workbench {
                             .bg(cx.theme().primary)
                             .tooltip(|window, cx| Tooltip::new(tr("Unread")).build(window, cx))
                     }))
-                    .children(chat.status.map(|s| crate::look::status_icon(s, cx)))
+                    .children(chat.status.map(|s| crate::look::status_mark(s, cx)))
                     .children(
                         age.map(|age| div().flex_none().text_xs().text_color(muted).child(age)),
                     ),
