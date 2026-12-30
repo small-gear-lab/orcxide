@@ -5750,6 +5750,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   a switch of the model. A plan that is being written streams like a reply.
 - **A file change that Codex asks to make is shown as its diff**, with why it is asked and, where it would give write
   access to a folder, which; it is then not offered for the whole session, as in Orca.
+- **A new structured chat begins with the model and effort chosen last** in a chat of the same agent, as in Orca. An
+  effort belongs to its model, and `max` and `ultracode` of Claude Code are not carried. Arguments of the agent that name
+  a model or an effort win, and the chats of bots are left alone. Unlike Orca, the choice is not kept for each account.
 
 **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.

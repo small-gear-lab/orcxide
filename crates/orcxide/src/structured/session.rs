@@ -1,6 +1,7 @@
 //! What the structured chats of all agents share: the terminal that the client runs in, where the window types and
 //! reads what happens, the state that is reported as hooks report it, and what waits for the user.
 
+use std::collections::BTreeMap;
 use std::collections::VecDeque;
 use std::fs;
 use std::io::{self, BufRead as _, BufReader, Read, Write};
@@ -47,6 +48,27 @@ pub struct Saved {
     pub room: Option<Room>,
 }
 
+/// What was last chosen in a chat of an agent, which its next new chats begin with, as in Orca. An effort belongs to
+/// the model that it was chosen for.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Picks {
+    model: Option<String>,
+    efforts: BTreeMap<String, String>,
+}
+
+/// No conversation id begins with a dot.
+fn picks_of(records: &Path, agent: &str) -> PathBuf {
+    records.join(agent).join(".picks.json")
+}
+
+fn picks(records: &Path, agent: &str) -> Picks {
+    fs::read(picks_of(records, agent))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
 /// A thread of a group chat, or its first room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Room {
@@ -75,6 +97,8 @@ pub struct Start {
     pub directory: PathBuf,
     /// Where it is kept which conversations are structured chats.
     pub records: PathBuf,
+    /// The launch says which model or effort the agent runs with, so that what was chosen before is left out.
+    pub own_model: bool,
     /// The file that the state is reported in.
     pub status: Option<PathBuf>,
     /// The bots, for what the agent is told beside the words of the user, as the hooks of a terminal chat do.
@@ -347,6 +371,13 @@ impl Core {
     /// was set to is kept.
     fn go_on(&mut self) {
         let Some(id) = self.start.resume.as_deref() else {
+            // Not the chat of a bot, which has its own.
+            if !self.start.own_model && self.start.bot.is_none() {
+                let mut chosen = picks(&self.start.records, &self.start.agent);
+                let model = chosen.model;
+                self.saved.effort = model.as_ref().and_then(|m| chosen.efforts.remove(m));
+                self.saved.model = model;
+            }
             return;
         };
         self.kept = true;
@@ -368,6 +399,31 @@ impl Core {
             live.effort = saved.effort.or_else(|| live.effort.take());
             live.mode = saved.mode.or_else(|| live.mode.take());
         });
+    }
+
+    /// Keep the `model`, or the `effort` of the model that runs, that the user chose for the next new chats.
+    pub fn pick(&self, model: Option<&str>, effort: Option<&str>) {
+        let (records, agent) = (&self.start.records, &self.start.agent);
+        let mut chosen = picks(records, agent);
+        if let Some(model) = model {
+            chosen.model = Some(model.to_owned());
+        }
+        // Claude Code keeps these to one session, so that one costly chat does not set the level of every later one.
+        let kept = effort.filter(|e| agent != "claude" || !["max", "ultracode"].contains(e));
+        let running = self.saved.model.as_ref().or(self.live.model.as_ref());
+        if let (Some(effort), Some(running)) = (kept, running) {
+            chosen.model = Some(running.clone());
+            chosen.efforts.insert(running.clone(), effort.to_owned());
+        }
+        let path = picks_of(records, agent);
+        let made = path.parent().map_or(Ok(()), |directory| {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(directory)
+        });
+        // What cannot be written only leaves the next chat with the agent's own default.
+        let _ = made.and_then(|()| fs::write(path, serde_json::to_vec(&chosen)?));
     }
 
     /// What is shown of the conversation beside what the agent writes down.

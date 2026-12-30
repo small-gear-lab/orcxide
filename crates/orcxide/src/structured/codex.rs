@@ -927,9 +927,11 @@ impl Protocol for Codex {
     fn command(&mut self, core: &mut Core, name: &str, rest: &str) -> io::Result<bool> {
         match (name, rest) {
             ("model", model) if !model.is_empty() => {
+                core.pick(Some(model), None);
                 core.set(|saved| saved.model = Some(model.to_owned()));
             }
             ("effort", effort) if !effort.is_empty() => {
+                core.pick(None, Some(effort));
                 core.set(|saved| saved.effort = Some(effort.to_owned()));
             }
             ("permissions", mode) if MODES.contains(&mode) => {

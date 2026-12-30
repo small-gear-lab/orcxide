@@ -96,6 +96,8 @@ pub struct Claude {
     attempt: Option<u64>,
     /// A message of this turn said that the sign-in failed.
     unauthenticated: bool,
+    /// What the user chose that the agent did not answer yet.
+    chosen: Vec<String>,
 }
 
 fn text<'a>(value: &'a Value, name: &str) -> &'a str {
@@ -202,6 +204,13 @@ impl Claude {
     fn set_mode(&mut self, core: &mut Core, mode: &str) -> io::Result<()> {
         let request = json!({"subtype": "set_permission_mode", "mode": mode});
         self.control(core, Sent::Mode(mode.to_owned()), &request)
+    }
+
+    /// Whether the user chose `value`, which the agent has now taken: what a conversation is gone on with was set to
+    /// is no choice.
+    fn chose(&mut self, value: &str) -> bool {
+        let at = self.chosen.iter().position(|chosen| chosen == value);
+        at.map(|at| self.chosen.remove(at)).is_some()
     }
 
     fn set_model(&mut self, core: &mut Core, model: &str) -> io::Result<()> {
@@ -456,8 +465,18 @@ impl Claude {
             };
         }
         match sent {
-            Sent::Model(model) => core.set(|saved| saved.model = Some(model)),
-            Sent::Effort(effort) => core.set(|saved| saved.effort = Some(effort)),
+            Sent::Model(model) => {
+                if self.chose(&model) {
+                    core.pick(Some(&model), None);
+                }
+                core.set(|saved| saved.model = Some(model));
+            }
+            Sent::Effort(effort) => {
+                if self.chose(&effort) {
+                    core.pick(None, Some(&effort));
+                }
+                core.set(|saved| saved.effort = Some(effort));
+            }
             Sent::Mode(mode) => {
                 self.full_access = mode == BYPASS;
                 self.in_mode(core, &mode);
@@ -686,8 +705,14 @@ impl Protocol for Claude {
 
     fn command(&mut self, core: &mut Core, name: &str, rest: &str) -> io::Result<bool> {
         match (name, rest) {
-            ("model", model) if !model.is_empty() => self.set_model(core, model)?,
-            ("effort", effort) if !effort.is_empty() => self.set_effort(core, effort)?,
+            ("model", model) if !model.is_empty() => {
+                self.chosen.push(model.to_owned());
+                self.set_model(core, model)?;
+            }
+            ("effort", effort) if !effort.is_empty() => {
+                self.chosen.push(effort.to_owned());
+                self.set_effort(core, effort)?;
+            }
             ("fast", "") => {
                 let fast = !self.fast;
                 self.set_flags(core, Sent::Fast(fast), &json!({"fastMode": fast}))?;

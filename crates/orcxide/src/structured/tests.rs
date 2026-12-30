@@ -340,6 +340,36 @@ fn a_conversation_that_is_gone_on_with_is_found_at_once() {
 }
 
 #[test]
+fn a_new_chat_begins_with_the_model_and_effort_chosen_last() {
+    let place = Place::new("structured-picks");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    types
+        .write_all(b"/model opus\r/effort high\r/model nope\r")
+        .expect("typed");
+    until("choices", || {
+        place.read("told").contains("nope") && place.live().effort.as_deref() == Some("high")
+    });
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+    std::fs::remove_file(place.0.join("told")).expect("removed");
+
+    let (talk, types, _) = place.talk(place.start(), &[]);
+    until("set", || place.live().effort.as_deref() == Some("high"));
+    assert_eq!(place.live().model.as_deref(), Some("opus"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+    std::fs::remove_file(place.0.join("told")).expect("removed");
+
+    // A launch that names a model keeps it.
+    let (talk, mut types, _) = place.talk(place.start(), &["--model", "haiku"]);
+    types.write_all(b"wait\r").expect("typed");
+    until("sent", || place.read("told").contains("wait"));
+    assert!(!place.read("told").contains("set_model"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
 fn what_is_chosen_is_kept_and_a_plan_is_built_in_the_mode_before_it() {
     let place = Place::new("structured-options");
     let status = place.status();

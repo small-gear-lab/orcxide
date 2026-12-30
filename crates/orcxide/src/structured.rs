@@ -197,6 +197,16 @@ fn new_id() -> io::Result<String> {
 }
 
 /// Drive the agent of `command` until the chat is closed.
+/// Whether the arguments of an agent name the model or the effort that it runs with.
+fn names_model(arguments: &[String]) -> bool {
+    arguments.iter().any(|argument| {
+        let flags = ["--model", "-m", "--effort"];
+        flags.contains(&argument.split('=').next().unwrap_or_default())
+            || argument.starts_with("model=")
+            || argument.starts_with("model_reasoning_effort=")
+    })
+}
+
 fn drive_agent(
     mut start: Start,
     command: &[String],
@@ -206,6 +216,7 @@ fn drive_agent(
     let (program, arguments) = command
         .split_first()
         .ok_or_else(|| io::Error::other("no command"))?;
+    start.own_model = names_model(arguments);
     // Each is for the first process alone.
     let (mut prompt, mut fork) = (start.prompt.take(), start.fork.take());
     if start.agent == "codex" {
