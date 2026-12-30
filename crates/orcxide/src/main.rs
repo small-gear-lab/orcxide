@@ -12,6 +12,7 @@ mod automations;
 mod avatar_generation;
 mod backend;
 mod bot_hook;
+mod bot_item_notes;
 mod bot_package;
 mod bot_template;
 mod bot_tool_agents;

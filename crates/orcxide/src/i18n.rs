@@ -438,7 +438,9 @@ mod tests {
         // What the bridge of a tool says, it says to the agent.
         // The commands of `acp/specs.rs` are typed as they are.
         // What "Copy prompt" puts on the clipboard is for an agent, in Orca's English.
-        const ELSEWHERE: [&str; 16] = [
+        // The notes on items are told to an agent.
+        const ELSEWHERE: [&str; 17] = [
+            "bot_item_notes.rs",
             "ticket_text.rs",
             "specs.rs",
             "avatar_generation.rs",
@@ -505,6 +507,9 @@ mod tests {
         "service unavailable",
         "not logged in",
         "please run /login",
+        // Written on an item that a usage limit holds, as data of the item, in Orca's English.
+        "It goes on ",
+        "Usage resets ",
         // The fields that Linear is asked for.
         "identifier title url state ",
         // How the turn that a structured member of a group chat is given begins.

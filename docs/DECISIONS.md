@@ -6067,3 +6067,10 @@ What a bot said has "Reply to <bot>", which puts its name at the head of the fie
 ## "Send to bot…" from tasks (ported from Orca)
 
 The rows of GitHub, GitLab, Linear and Jira have "Send to bot…": pick a bot and, if wanted, say what it should do. A new chat of the bot begins with the link (with Linear, the key before it) and the note. The title of the task is shown in the dialog and never sent, since anyone outside could have written it; a link that is not of the web or names a password, and a key that is not as `ABC-123`, are refused. No workspace is made and the tracker is left alone.
+
+## Items are not left alone (ported from Orca)
+
+Beside the check-back on a wait of three days:
+
+- A turn of a chat is told of its items: those In progress with no live worker and nothing to wake the bot (once per time they became so), those under Needs you (when they changed), and every fifth turn that a person starts, to put an unanswered question on an item, or to ask it again when the bot asks in chat. The notes go with the message, as the results of automations do, so no turn starts for them. What a chat was told is kept beside its status file.
+- While every live worker of an item is stopped by a usage limit of its agent, the item is Waiting and says until when; it goes back In progress when one goes on. Only workers in terminals of this window are looked at.

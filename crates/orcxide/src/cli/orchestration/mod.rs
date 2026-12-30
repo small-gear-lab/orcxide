@@ -105,6 +105,25 @@ pub fn workers_of(store: &Store, folder: &str) -> Vec<(String, &'static str, Opt
         .collect()
 }
 
+/// The status file of each worker among `links` that has not ended.
+pub fn live_worker_files(store: &Store, links: &[String]) -> Vec<Option<PathBuf>> {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return Vec::new();
+    };
+    let linked = |id: &str| {
+        links
+            .iter()
+            .any(|link| orcxide_core::link_dispatch(link) == id)
+    };
+    let live = state.dispatches.iter();
+    let live = live.filter(|d| linked(&d.id) && d.is_active());
+    live.map(|d| {
+        let file = d.worker.as_ref()?.status_file.as_deref()?;
+        Some(PathBuf::from(file))
+    })
+    .collect()
+}
+
 /// The titles of the workers among `links` that have not ended.
 pub fn running_workers(store: &Store, links: &[String]) -> Vec<String> {
     let Ok(state) = store.read::<state::State>(world::FILE) else {

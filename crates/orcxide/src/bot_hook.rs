@@ -7,7 +7,7 @@ use std::path::Path;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Addressed, Bot, Bots, ChatResults, HomeChat, mention_context, mentions, result_preamble,
+    Addressed, Bot, Bots, ChatResults, HomeChat, Item, mention_context, mentions, result_preamble,
     soul_description,
 };
 use serde_json::Value;
@@ -27,8 +27,39 @@ pub fn context(bots: &Bots, folder: &str, status: &Path, input: &str) -> Option<
         return None;
     }
     let bot = bots.get(folder).ok()?;
+    let items = field("prompt")
+        .filter(|_| !cleared)
+        .and_then(|prompt| item_notes(bots, &bot, status, prompt));
+    let results = home_results(&bot, status, field("session_id"), cleared);
+    let said: Vec<String> = [results, items].into_iter().flatten().collect();
+    (!said.is_empty()).then(|| said.join("\n\n"))
+}
+
+/// What the turn is told of the items of its chat.
+fn item_notes(bots: &Bots, bot: &Bot, status: &Path, prompt: &str) -> Option<String> {
+    let all = bots.items().list().ok()?;
+    let own: Vec<Item> = all.into_iter().filter(|i| i.bot == bot.folder).collect();
+    if own.is_empty() {
+        return None;
+    }
+    let questions = if bot.settings.work.over(bots.work_choices()).track_tasks {
+        crate::bot_item_notes::Questions::NeedsYou
+    } else {
+        crate::bot_item_notes::Questions::Chat
+    };
+    let now = Timestamp::now().as_second();
+    crate::bot_item_notes::notes(&own, status, prompt, questions, now, |item| {
+        // With nothing to ask, an item is not called idle.
+        crate::cli::automation::store().map_or(true, |store| {
+            !crate::cli::running_workers(&store, &item.links).is_empty()
+                || !crate::link_facts::active_waits(&store, &item.links).is_empty()
+        })
+    })
+}
+
+/// The notes of the automation results that arrived, for the Home Chat; `/clear` drops them.
+fn home_results(bot: &Bot, status: &Path, session: Option<&str>, cleared: bool) -> Option<String> {
     let home = HomeChat::read(&bot.home)?;
-    let session = field("session_id");
     if home.tab.as_deref() != Some(status)
         && (session.is_none() || home.session.as_deref() != session)
     {

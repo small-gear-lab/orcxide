@@ -112,6 +112,21 @@ fn newly_asks(before: &[orcxide_core::Item], item: &orcxide_core::Item) -> bool 
         })
 }
 
+/// What an item waits on while a usage limit holds its workers.
+fn limit_words(at: i64, goes_on: bool) -> String {
+    let when = jiff::Timestamp::from_second(at).map_or_default(|at| {
+        jiff::tz::TimeZone::system()
+            .to_datetime(at)
+            .strftime("%b %-d, %H:%M")
+            .to_string()
+    });
+    if goes_on {
+        format!("It goes on {when}")
+    } else {
+        format!("Usage resets {when}")
+    }
+}
+
 impl Workbench {
     /// Tell the owner of what a bot has newly asked, under its "Needs permission" switch, and take back what was
     /// told of an item that no longer waits for them.
@@ -233,6 +248,7 @@ impl Workbench {
         }
         self.tell_questions(window, cx);
         self.check_back_on_waits();
+        self.wait_out_limits();
         self.read_facts(cx);
         self.find_chats_of_made_items();
         let owed: Vec<(u64, String, Option<PathBuf>)> = self
@@ -245,6 +261,54 @@ impl Workbench {
         for (number, folder, chat) in owed {
             self.give_owed(number, &folder, chat.as_ref(), window, cx);
         }
+    }
+
+    /// Put an item whose every live worker stopped at a usage limit on Waiting, and take it back In progress once
+    /// one goes on.
+    fn wait_out_limits(&mut self) {
+        if self.is_secondary() {
+            return;
+        }
+        let (Some(store), Some(work)) = (self.bots.shown(), self.bots.automations.as_ref()) else {
+            return;
+        };
+        let now = jiff::Timestamp::now().as_second();
+        let items = self.bots.items.iter();
+        let items = items.filter(|i| {
+            i.status == ItemStatus::InProgress || (i.limit_wait && i.status == ItemStatus::Waiting)
+        });
+        let mut moves: Vec<(u64, Option<String>)> = Vec::new();
+        for item in items {
+            let workers = crate::cli::live_worker_files(work, &item.links);
+            // When each stopped worker is to go on; none as soon as one is not stopped.
+            let stops: Option<Vec<(i64, bool)>> = workers
+                .iter()
+                .map(|file| {
+                    let pane = self.panes.iter().find(|(_, pane)| {
+                        file.is_some() && pane.status_file.as_ref() == file.as_ref()
+                    })?;
+                    self.limit_stop(*pane.0).filter(|&(at, _)| at > now)
+                })
+                .collect();
+            let wait = stops
+                .and_then(|stops| stops.into_iter().min())
+                .map(|(at, goes_on)| limit_words(at, goes_on));
+            let moving = wait.as_ref().map_or(item.limit_wait, |wait| {
+                item.status == ItemStatus::InProgress || &item.wait != wait
+            });
+            if moving {
+                moves.push((item.number, wait));
+            }
+        }
+        if moves.is_empty() {
+            return;
+        }
+        for (number, wait) in moves {
+            if let Err(error) = store.items().usage_limit_wait(number, wait.as_deref(), now) {
+                self.sidebar.report(error);
+            }
+        }
+        self.read_items();
     }
 
     /// Give the items that were made for another chat the file that chat reports in, once it is there, and leave what

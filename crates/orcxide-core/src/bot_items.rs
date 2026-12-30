@@ -124,6 +124,9 @@ pub struct Item {
     pub status: ItemStatus,
     /// What it waits on.
     pub wait: String,
+    /// It waits because a usage limit stopped its workers, and goes back by itself.
+    #[serde(default)]
+    pub limit_wait: bool,
     /// Those of the last time the owner was asked.
     pub questions: Vec<ItemQuestion>,
     pub links: Vec<String>,
@@ -152,7 +155,11 @@ impl Item {
     // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
     #[must_use]
     pub fn check_back_due(&self, now: i64) -> bool {
-        if self.status != ItemStatus::Waiting || self.snoozed(now) || self.assigned_owner {
+        if self.status != ItemStatus::Waiting
+            || self.limit_wait
+            || self.snoozed(now)
+            || self.assigned_owner
+        {
             return false;
         }
         let Some(since) = self.events.iter().rposition(|e| e.text.starts_with("→ ")) else {
@@ -631,6 +638,8 @@ impl Items {
                 ));
             }
             item.chat = chat.or_else(|| item.chat.take());
+            // What the bot says of the item takes the place of what orcxide put it in.
+            item.limit_wait &= change.status.is_none();
             change.apply(item, at)
         })
     }
@@ -697,6 +706,42 @@ impl Items {
                 "Item #{number} \"{}\": {said} [orcxide: If work on it is still running, stop it.]",
                 item.title
             ));
+            Ok(())
+        })
+    }
+
+    /// Put an item whose workers a usage limit stopped on `wait`, or, with none, back In progress when it was put
+    /// there so. Whether it moved.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such item, or the file cannot be written.
+    // As `bot-item-usage-limit-wait.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c)
+    // 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    pub fn usage_limit_wait(&self, number: u64, wait: Option<&str>, at: i64) -> Result<(), String> {
+        self.one(number, |item| {
+            match wait {
+                Some(wait)
+                    if item.status == ItemStatus::InProgress
+                        || (item.limit_wait && item.wait != wait) =>
+                {
+                    item.status = ItemStatus::Waiting;
+                    wait.clone_into(&mut item.wait);
+                    item.limit_wait = true;
+                    item.note(
+                        at,
+                        false,
+                        format!("→ {}: {wait}", ItemStatus::Waiting.name()),
+                    );
+                }
+                None if item.limit_wait && item.status == ItemStatus::Waiting => {
+                    item.status = ItemStatus::InProgress;
+                    item.wait.clear();
+                    item.limit_wait = false;
+                    item.note(at, false, format!("→ {}", ItemStatus::InProgress.name()));
+                }
+                _ => {}
+            }
             Ok(())
         })
     }
@@ -1370,5 +1415,36 @@ mod tests {
             assert_eq!(super::link_pull(link), None, "{link}");
         }
         assert_eq!(super::link_dispatch("dispatch:ctx_1"), "ctx_1");
+    }
+
+    #[test]
+    fn a_usage_limit_makes_an_item_wait_and_takes_it_back() {
+        let items = items("limit-wait");
+        let title = ItemChange {
+            title: Some("Ship".to_owned()),
+            ..ItemChange::default()
+        };
+        let number = items.add("scout", title, None, 1).expect("added");
+        let item = || items.list().expect("read").remove(0);
+        items
+            .usage_limit_wait(number, Some("It goes on"), 2)
+            .expect("moved");
+        // Only an item that is In progress is moved.
+        assert_eq!(item().status, ItemStatus::Planned);
+        let working = ItemChange {
+            status: Some(ItemStatus::InProgress),
+            ..ItemChange::default()
+        };
+        items.set("scout", number, working, None, 3).expect("set");
+        items
+            .usage_limit_wait(number, Some("It goes on"), 4)
+            .expect("moved");
+        assert_eq!(
+            (item().status, item().wait.as_str()),
+            (ItemStatus::Waiting, "It goes on")
+        );
+        assert!(!item().check_back_due(CHECK_BACK_AFTER * 2));
+        items.usage_limit_wait(number, None, 5).expect("back");
+        assert_eq!(item().status, ItemStatus::InProgress);
     }
 }
