@@ -93,8 +93,67 @@ pub struct Bridge<A: Write, S: Write> {
     reply: String,
     /// The id and the choices of the setting that chooses the model, when there is one.
     model_option: Option<String>,
+    /// The mode and the level of effort that the agent offers to set.
+    selects: Vec<Select>,
     /// The calls of Droid that are subagents.
     tasks: BTreeSet<String>,
+}
+
+/// A setting of the agent that is chosen from a list.
+struct Select {
+    /// `mode` or `effort`: the command of the chat that sets it.
+    name: &'static str,
+    /// The id of its configuration option; `None` for the modes of the protocol, which have a request of their own.
+    option: Option<String>,
+    current: Option<String>,
+    choices: Vec<(String, String)>,
+}
+
+/// The settings among the configuration options and the modes of `result`.
+fn selects_of(result: &Value) -> Vec<Select> {
+    let text =
+        |value: &Value, name: &str| value.get(name).and_then(Value::as_str).map(str::to_owned);
+    let listed = |value: &Value, list: &str, id: &str| {
+        let rows = value
+            .get(list)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten();
+        rows.filter_map(|row| {
+            let id = text(row, id)?;
+            let name = text(row, "name").unwrap_or_else(|| id.clone());
+            Some((id, name))
+        })
+        .collect::<Vec<_>>()
+    };
+    let options = result.get("configOptions").and_then(Value::as_array);
+    let mut selects: Vec<Select> = Vec::new();
+    for option in options.into_iter().flatten() {
+        let kind = text(option, "category").or_else(|| text(option, "id"));
+        let name = match kind.as_deref() {
+            Some("mode") => "mode",
+            Some("thought_level" | "effort") => "effort",
+            _ => continue,
+        };
+        selects.push(Select {
+            name,
+            option: text(option, "id"),
+            current: text(option, "currentValue"),
+            choices: listed(option, "options", "value"),
+        });
+    }
+    if let Some(modes) = result.get("modes")
+        && !selects.iter().any(|select| select.name == "mode")
+    {
+        selects.push(Select {
+            name: "mode",
+            option: None,
+            current: text(modes, "currentModeId"),
+            choices: listed(modes, "availableModes", "id"),
+        });
+    }
+    selects.retain(|select| !select.choices.is_empty());
+    selects
 }
 
 fn now() -> u64 {
@@ -187,6 +246,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
             replaying: false,
             reply: String::new(),
             model_option: None,
+            selects: Vec::new(),
             tasks: BTreeSet::new(),
         }
     }
@@ -333,6 +393,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
     fn ready(&mut self, result: &Value) -> io::Result<()> {
         let options = result.get("configOptions").and_then(Value::as_array);
         self.models(result, options.map_or(&[][..], Vec::as_slice));
+        self.settings(result);
         let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
         self.show(&format!("{words}\n"))?;
         self.report("done");
@@ -380,8 +441,8 @@ impl<A: Write, S: Write> Bridge<A, S> {
         if let Some(status) = &self.start.status
             && !offered.is_empty()
         {
-            let kept = json!({"model": current, "models": offered});
-            let _ = fs::write(choices(status), kept.to_string());
+            note(status, "model", json!(current));
+            note(status, "models", json!(offered));
         }
     }
 
@@ -391,12 +452,8 @@ impl<A: Write, S: Write> Bridge<A, S> {
             return Ok(());
         };
         self.keep(json!({"type": "model", "id": model}));
-        if let Some(status) = &self.start.status
-            && let Ok(text) = fs::read_to_string(choices(status))
-            && let Ok(mut kept) = serde_json::from_str::<Value>(&text)
-        {
-            kept["model"] = model.into();
-            let _ = fs::write(choices(status), kept.to_string());
+        if let Some(status) = &self.start.status {
+            note(status, "model", json!(model));
         }
         match self.model_option.clone() {
             Some(option) => self.ask(
@@ -410,6 +467,60 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 &json!({"sessionId": session, "modelId": model}),
             ),
         }
+    }
+
+    /// Take over the settings that `result` lists, where it lists any, and put them in the menu of the chat.
+    fn settings(&mut self, result: &Value) {
+        let listed = selects_of(result);
+        if listed.is_empty() {
+            return;
+        }
+        self.selects = listed;
+        self.note_settings();
+    }
+
+    fn note_settings(&self) {
+        let Some(status) = &self.start.status else {
+            return;
+        };
+        for select in &self.selects {
+            let choices: Vec<Value> = select
+                .choices
+                .iter()
+                .map(|(id, name)| json!({"id": id, "name": name}))
+                .collect();
+            let kept = json!({"current": select.current, "choices": choices});
+            note(status, select.name, kept);
+        }
+    }
+
+    /// Set the setting `name` to `value`; false when the agent does not offer that, so that the line is its own.
+    fn choose_setting(&mut self, name: &str, value: &str) -> io::Result<bool> {
+        let Some(session) = self.session.clone() else {
+            return Ok(false);
+        };
+        let offered = |select: &&mut Select| {
+            select.name == name && select.choices.iter().any(|(id, _)| id == value)
+        };
+        let Some(select) = self.selects.iter_mut().find(offered) else {
+            return Ok(false);
+        };
+        select.current = Some(value.to_owned());
+        let option = select.option.clone();
+        self.note_settings();
+        match option {
+            Some(option) => self.ask(
+                Asked::Model,
+                "session/set_config_option",
+                &json!({"sessionId": session, "configId": option, "value": value}),
+            ),
+            None => self.ask(
+                Asked::Model,
+                "session/set_mode",
+                &json!({"sessionId": session, "modeId": value}),
+            ),
+        }?;
+        Ok(true)
     }
 
     fn send_next(&mut self) -> io::Result<()> {
@@ -517,6 +628,14 @@ impl<A: Write, S: Write> Bridge<A, S> {
         }
         if let Some(model) = line.strip_prefix("/model ") {
             return self.choose_model(model.trim());
+        }
+        for name in ["mode", "effort"] {
+            let command = format!("/{name} ");
+            if let Some(value) = line.strip_prefix(&command)
+                && self.choose_setting(name, value.trim())?
+            {
+                return Ok(());
+            }
         }
         self.queue.push_back((line, pictures));
         self.send_next()
@@ -660,6 +779,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 if let Some(options) = options {
                     self.models(&Value::Null, options);
                 }
+                self.settings(result);
                 self.send_next()
             }
             Asked::Prompt => {
@@ -760,6 +880,21 @@ impl<A: Write, S: Write> Bridge<A, S> {
             Some("config_option_update") => {
                 if let Some(options) = update.get("configOptions").and_then(Value::as_array) {
                     self.models(&Value::Null, options);
+                }
+                self.settings(update);
+            }
+            Some("current_mode_update") => {
+                let now = update.get("currentModeId").and_then(Value::as_str);
+                if let Some(select) = self.selects.iter_mut().find(|s| s.name == "mode") {
+                    select.current = now.map(str::to_owned);
+                    self.note_settings();
+                }
+            }
+            Some("available_commands_update") => {
+                let rows = update.get("availableCommands").and_then(Value::as_array);
+                let commands: Vec<Value> = rows.into_iter().flatten().cloned().collect();
+                if let Some(status) = &self.start.status {
+                    note(status, "commands", json!(commands));
                 }
             }
             _ => self.subagent(subagents::of_grok(update)),
@@ -900,7 +1035,31 @@ pub fn marker(status: &Path) -> PathBuf {
     status.with_extension("acp")
 }
 
-/// The file beside `status` with the models that the agent offers.
+/// Keep `value` under `key` in what the menus of the chat beside `status` offer.
+fn note(status: &Path, key: &str, value: Value) {
+    let file = choices(status);
+    let kept = fs::read_to_string(&file).ok();
+    let mut kept: Value = kept
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}));
+    kept[key] = value;
+    let _ = fs::write(file, kept.to_string());
+}
+
+/// The commands that the agent of the chat beside `status` says it takes, each with what it is for.
+pub fn commands(status: &Path) -> Vec<(String, String)> {
+    let kept = fs::read_to_string(choices(status)).ok();
+    let kept: Option<Value> = kept.and_then(|text| serde_json::from_str(&text).ok());
+    let rows = kept.as_ref().and_then(|kept| kept["commands"].as_array());
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    rows.into_iter()
+        .flatten()
+        .map(|row| (text(&row["name"]), text(&row["description"])))
+        .filter(|(name, _)| !name.is_empty())
+        .collect()
+}
+
+/// The file beside `status` with the models and settings that the agent offers.
 pub fn choices(status: &Path) -> PathBuf {
     status.with_extension("acp-models")
 }

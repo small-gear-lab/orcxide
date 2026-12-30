@@ -22,7 +22,7 @@ use std::thread;
 
 use orcxide_core::{AGENTS, Permissions, add_resume_arguments};
 
-pub use bridge::{choices, marker};
+pub use bridge::{choices, commands, marker};
 pub use specs::spec_of;
 
 use crate::config::{AgentsConfig, Config, Surface};

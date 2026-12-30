@@ -281,10 +281,56 @@ impl Workbench {
         .detach();
     }
 
+    /// The controls of a chat over the Agent Client Protocol, of what its agent lists.
+    fn acp_options(
+        row: Div,
+        chat: &Chat,
+        models: Vec<(String, String)>,
+        button: &impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> Div {
+        let row = row.child(Self::offered_menu(models, button, cx));
+        let settings = [
+            ("mode", "Mode", "option-mode"),
+            ("effort", "Effort", "option-effort"),
+        ];
+        settings.into_iter().fold(row, |row, (name, title, id)| {
+            let file = &chat.status_file;
+            row.children(Self::setting_menu(file, name, title, id, button, cx))
+        })
+    }
+
+    /// The menu of a setting that an agent driven over the protocol offers, the value in use on its button.
+    fn setting_menu(
+        status_file: &std::path::Path,
+        name: &'static str,
+        title: &'static str,
+        id: &'static str,
+        button: &impl Fn(&'static str, SharedString) -> Button,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let (current, offered) = offered_setting(status_file, name)?;
+        let named = offered.iter().find(|(id, _)| Some(id) == current.as_ref());
+        let label = named.map_or_else(|| tr(title).into(), |(_, name)| name.clone().into());
+        let workbench = cx.weak_entity();
+        let menu = button(id, label).dropdown_menu(move |mut menu, _, _| {
+            for (value, label) in &offered {
+                let (workbench, value) = (workbench.clone(), value.clone());
+                menu = menu.item(PopupMenuItem::new(label.clone()).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.send_command(format!("/{name} {value}"), cx);
+                    });
+                }));
+            }
+            menu
+        });
+        Some(menu.into_any_element())
+    }
+
     /// The menu of the models that an agent driven over the protocol offers.
     fn offered_menu(
         offered: Vec<(String, String)>,
-        button: impl Fn(&'static str, SharedString) -> Button,
+        button: &impl Fn(&'static str, SharedString) -> Button,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let (current, offered) = (offered.first().cloned(), offered.into_iter().skip(1));
@@ -455,7 +501,7 @@ impl Workbench {
             .gap_1()
             .flex_1();
         if let Some(models) = offered(&chat.status_file) {
-            return Some(row.child(Self::offered_menu(models, button, cx)));
+            return Some(Self::acp_options(row, chat, models, &button, cx));
         }
         match chat.kind() {
             "claude" => {
@@ -541,6 +587,19 @@ impl Workbench {
 
 /// What an agent that is driven over the protocol offers to choose from: the model in use first, then each model with
 /// its name.
+/// The value in use, and each choice with its name.
+type Offered = (Option<String>, Vec<(String, String)>);
+
+/// The value in use and the choices of the setting `name` that an agent over the protocol offers.
+fn offered_setting(status_file: &std::path::Path, name: &str) -> Option<Offered> {
+    let kept = std::fs::read_to_string(crate::acp::choices(status_file)).ok()?;
+    let kept: serde_json::Value = serde_json::from_str(&kept).ok()?;
+    let text = |value: &serde_json::Value| value.as_str().map(str::to_owned);
+    let choices = kept[name]["choices"].as_array()?.iter();
+    let choices = choices.filter_map(|c| Some((text(&c["id"])?, text(&c["name"])?)));
+    Some((text(&kept[name]["current"]), choices.collect()))
+}
+
 fn offered(status_file: &std::path::Path) -> Option<Vec<(String, String)>> {
     let kept = std::fs::read_to_string(crate::acp::choices(status_file)).ok()?;
     let kept: serde_json::Value = serde_json::from_str(&kept).ok()?;

@@ -313,6 +313,13 @@ impl Workbench {
         if let Some(chat) = self.chat.as_ref().filter(|_| structured) {
             add_listed_commands(names, &chat.status_file);
         }
+        if let Some(chat) = &self.chat {
+            for (name, about) in crate::acp::commands(&chat.status_file) {
+                if !names.iter().any(|(had, _)| *had == name) {
+                    names.push((name, about.into()));
+                }
+            }
+        }
     }
 
     /// Offer what completes the word before the cursor.

@@ -25,7 +25,10 @@ while read -r line; do
     *'"method":"initialize"'*)
       say "\"id\":$id,\"result\":{\"protocolVersion\":1,\"agentCapabilities\":{\"loadSession\":true}}" ;;
     *'"method":"session/new"'*)
-      say "\"id\":$id,\"result\":{\"sessionId\":\"s-1\",\"models\":{\"currentModelId\":\"m1\",\"availableModels\":[{\"modelId\":\"m1\",\"name\":\"One\"},{\"modelId\":\"m2\",\"name\":\"Two\"}]}}" ;;
+      say "\"id\":$id,\"result\":{\"sessionId\":\"s-1\",\"models\":{\"currentModelId\":\"m1\",\"availableModels\":[{\"modelId\":\"m1\",\"name\":\"One\"},{\"modelId\":\"m2\",\"name\":\"Two\"}]},\"modes\":{\"currentModeId\":\"ask\",\"availableModes\":[{\"id\":\"ask\",\"name\":\"Ask\"},{\"id\":\"code\",\"name\":\"Code\"}]}}"
+      update '{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"web","description":"Search"}]}' ;;
+    *'"method":"session/set_mode"'*)
+      say "\"id\":$id,\"result\":{}" ;;
     *'"method":"session/load"'*)
       chunk user_message_chunk "rm it"
       say "\"id\":$id,\"result\":{}" ;;
@@ -132,6 +135,14 @@ fn a_turn_is_recorded_asks_in_the_chat_and_is_stopped_with_escape() {
     assert_eq!(Path::new(&named), record);
     let models = std::fs::read_to_string(choices(&status)).expect("models");
     assert!(models.contains(r#""model":"m1""#), "{models}");
+    until("commands", || {
+        crate::acp::commands(&status) == [("web".to_owned(), "Search".to_owned())]
+    });
+    types.write_all(b"/mode code\r").expect("typed");
+    until("mode", || {
+        let kept = std::fs::read_to_string(choices(&status)).unwrap_or_default();
+        kept.contains(r#""current":"code""#)
+    });
 
     types.write_all(b"rm it\r").expect("typed");
     until("question", || says(&status, "waiting"));

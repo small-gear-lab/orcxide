@@ -5638,6 +5638,9 @@ workspace of an SSH host; here only one of this machine can be.
 - **A question card can be folded to a strip** with its first question, as in Orca, which writes nothing to the agent.
   Escape keeps stopping the turn and does not fold it. Files cannot be attached to an answer yet.
 
+- **A chat over the Agent Client Protocol offers the modes and levels of effort that the agent lists** (its
+  configuration options, else its modes) beside its models, and its commands in the menu of `/`, as in Orca.
+
 ## Structured chats of Claude Code and Codex (#657)
 
 In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol
