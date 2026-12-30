@@ -6839,5 +6839,13 @@
   "A channel": "Bir kanal",
   "Match in session metadata": "Oturum meta verisinde eşleşme",
   "Resume in New Terminal": "Yeni terminalde sürdür",
-  "Reveal Artifacts Folder": "Yapıt Klasörünü Göster"
+  "Reveal Artifacts Folder": "Yapıt Klasörünü Göster",
+  "Wake thread": "İleti dizisini uyandır",
+  "Pick a time…": "Saat seçin…",
+  "Woke from snooze": "Ertelemeden uyandırıldı",
+  "{} hours": "{} saat",
+  "Next week": "Gelecek hafta",
+  "in {}h": "{} saat sonra",
+  "in {}d": "{} gün sonra",
+  "Woke": "Uyandırıldı"
 }

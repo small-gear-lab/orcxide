@@ -16,12 +16,16 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan as _};
 use serde::{Deserialize, Serialize};
 
-use super::{Row, Workbench};
-use crate::i18n::tr;
+use super::{Row, Snooze, Workbench};
+use crate::i18n::{tr, trf};
 use crate::status::Status;
 use crate::workbench::bot_cards::agent_name;
+use crate::workbench::bot_items::{Picking, Snoozed};
 use crate::workbench::project_icon::mark;
 use crate::workbench::sections::Section;
 use crate::workbench::sidebar::{badge, small};
@@ -108,6 +112,49 @@ fn said(row: &Row) -> &'static str {
     }
 }
 
+/// When a snoozed thread is back, so that it does not read as an age; in Orca's words.
+pub(super) fn wakes_in(until: u64, now: u64) -> String {
+    if until <= now {
+        return tr("now").to_owned();
+    }
+    let minutes = (until / 60_000).saturating_sub(now / 60_000).max(1);
+    if minutes < 60 {
+        trf("in {}m", &[&minutes.to_string()])
+    } else if minutes < 24 * 60 {
+        trf("in {}h", &[&minutes.div_ceil(60).to_string()])
+    } else {
+        trf("in {}d", &[&minutes.div_ceil(24 * 60).to_string()])
+    }
+}
+
+/// The choices of a snooze with when each ends, the soonest first, in milliseconds since 1970.
+fn snooze_choices(now: DateTime, zone: &TimeZone) -> Vec<(String, u64)> {
+    let millis = |at: DateTime| {
+        let at = zone.to_timestamp(at).ok()?.as_millisecond();
+        u64::try_from(at).ok()
+    };
+    let morning = |days: i64| {
+        let day = now.date().saturating_add(days.days());
+        millis(day.at(9, 0, 0, 0))
+    };
+    let after = |minutes: i64| millis(now.saturating_add(minutes.minutes()));
+    // On a Sunday, Monday is tomorrow.
+    let monday = 7 - i64::from(now.weekday().to_monday_zero_offset());
+    let mut choices = vec![
+        (tr("15 minutes").to_owned(), after(15)),
+        (tr("1 hour").to_owned(), after(60)),
+        (trf("{} hours", &["3"]), after(180)),
+        (tr("Tomorrow").to_owned(), morning(1)),
+    ];
+    if monday > 1 {
+        choices.push((tr("Next week").to_owned(), morning(monday)));
+    }
+    choices
+        .into_iter()
+        .filter_map(|(label, until)| Some((label, until?)))
+        .collect()
+}
+
 /// What a row says when the pointer rests on it.
 fn tip_of(row: &Row, place: &Place, agent: &str) -> String {
     let state = said(row);
@@ -126,19 +173,45 @@ fn thread_menu(
     menu: PopupMenu,
     workbench: &WeakEntity<Workbench>,
     key: &str,
-    done: bool,
+    (done, snoozed): (bool, bool),
+    window: &mut Window,
+    cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    let (toggled, deleted) = (key.to_owned(), key.to_owned());
+    let (toggled, deleted, woken) = (key.to_owned(), key.to_owned(), key.to_owned());
     let label = if done {
         "Reopen thread"
     } else {
         "Move to Done"
     };
-    menu.item(entry(workbench, label, move |this, _, cx| {
+    let menu = menu.item(entry(workbench, label, move |this, _, cx| {
         this.set_thread_done(&toggled, !done, cx);
-    }))
-    .separator()
-    .item(entry(
+    }));
+    let menu = if snoozed {
+        menu.item(entry(workbench, "Wake thread", move |this, _, cx| {
+            this.snooze_thread(&woken, None, cx);
+        }))
+    } else {
+        let (workbench, key) = (workbench.clone(), key.to_owned());
+        menu.submenu(tr("Snooze"), window, cx, move |mut menu, _, _| {
+            let zone = TimeZone::system();
+            let now = zone.to_datetime(Timestamp::now());
+            for (label, until) in snooze_choices(now, &zone) {
+                let (workbench, key) = (workbench.clone(), key.clone());
+                menu = menu.item(PopupMenuItem::new(label).on_click(move |_, _, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.snooze_thread(&key, Some(until), cx);
+                    });
+                }));
+            }
+            let key = key.clone();
+            menu.separator().item(entry(
+                &workbench,
+                "Pick a time…",
+                move |this, window, cx| this.pick_thread_time(&key, window, cx),
+            ))
+        })
+    };
+    menu.separator().item(entry(
         workbench,
         "Delete thread",
         move |this, window, cx| {
@@ -381,6 +454,45 @@ impl Workbench {
                         cx.notify();
                     }))
             });
+        let snoozed = &self.kept.threads.snoozed;
+        let snoozed_shown = self.kept.threads.snoozed_shown;
+        let snoozed_header = (!snoozed.is_empty()).then(|| {
+            let icon = if snoozed_shown {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronRight
+            };
+            div()
+                .id("threads-snoozed")
+                .debug_selector(|| "threads-snoozed".to_owned())
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_1()
+                .px_3()
+                .h_7()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .cursor_pointer()
+                .child(tr("Snoozed"))
+                .child(snoozed.len().to_string())
+                .child(div().flex_1())
+                .child(Icon::new(icon).size_3p5())
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.kept.threads.snoozed_shown = !this.kept.threads.snoozed_shown;
+                    cx.notify();
+                }))
+        });
+        let snoozed: Vec<_> = snoozed
+            .iter()
+            .enumerate()
+            .filter(|_| snoozed_shown)
+            // Numbered after the others, so that no two rows share an id.
+            .map(|(number, row)| {
+                let number = number + self.kept.threads.open.len() + done.len();
+                self.thread_row(number, row, cx)
+            })
+            .collect();
         let rows = self.kept.threads.open.iter().enumerate();
         div()
             .id("threads-list")
@@ -391,6 +503,8 @@ impl Workbench {
             .pl_1()
             .overflow_y_scroll()
             .children(rows.map(|(number, row)| self.thread_row(number, row, cx)))
+            .children(snoozed_header)
+            .children(snoozed)
             .child(header)
             .when(shown, |list| {
                 let rows = done.iter().enumerate();
@@ -458,11 +572,28 @@ impl Workbench {
         if !row.kept {
             return element.into_any_element();
         }
-        let (key, done) = (row.key.clone(), row.done);
+        let (key, state) = (
+            row.key.clone(),
+            (row.done, matches!(row.snooze, Snooze::Until(_))),
+        );
         let workbench = cx.weak_entity();
-        element
-            .context_menu(move |menu, _, _| thread_menu(menu, &workbench, &key, done))
-            .into_any_element()
+        let element = element.context_menu(move |menu, window, cx| {
+            thread_menu(menu, &workbench, &key, state, window, cx)
+        });
+        match &self.kept.threads.picking {
+            Some((picked, picking)) if *picked == row.key => div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .child(element)
+                .child(div().px_3().child(Self::time_picker(
+                    &Snoozed::Thread(picked.clone()),
+                    picking,
+                    cx,
+                )))
+                .into_any_element(),
+            _ => element.into_any_element(),
+        }
     }
 
     fn badge_of_project(&self, number: usize) -> Option<Div> {
@@ -609,5 +740,36 @@ impl Workbench {
                 (title, Some(path))
             }))
             .collect()
+    }
+}
+
+impl Workbench {
+    /// Show a calendar and a time under the row of a thread, to snooze it until then.
+    fn pick_thread_time(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let picking = Picking::new(window, cx);
+        self.kept.threads.picking = Some((key.to_owned(), picking));
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod snooze_tests {
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
+
+    use super::{snooze_choices, wakes_in};
+
+    #[test]
+    fn the_choices_are_orcas_and_the_wake_reads_ahead() {
+        let choices = |day| {
+            let now = date(2026, 12, day).at(10, 0, 0, 0);
+            snooze_choices(now, &TimeZone::UTC).len()
+        };
+        // A Wednesday offers next week too; on a Sunday that is tomorrow.
+        assert_eq!((choices(30), choices(27)), (5, 4));
+        assert_eq!(wakes_in(3 * 60_000, 0), "in 3m");
+        assert_eq!(wakes_in(150 * 60_000, 0), "in 3h");
+        assert_eq!(wakes_in(25 * 3_600_000, 0), "in 2d");
+        assert_eq!(wakes_in(0, 1), "now");
     }
 }

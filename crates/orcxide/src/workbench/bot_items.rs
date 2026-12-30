@@ -69,6 +69,32 @@ pub(super) struct Picking {
     _events: Subscription,
 }
 
+/// What a time is picked for.
+#[derive(Debug, Clone)]
+pub(super) enum Snoozed {
+    Item(u64),
+    Thread(String),
+}
+
+impl Picking {
+    /// Tomorrow at nine, to be changed.
+    pub(super) fn new(window: &mut Window, cx: &mut Context<Workbench>) -> Self {
+        let today = TimeZone::system().to_datetime(Timestamp::now()).date();
+        let tomorrow = today.saturating_add(1.day());
+        let calendar = cx.new(|cx| {
+            let mut calendar = CalendarState::new(window, cx);
+            calendar.set_date(Date::Single(Some(tomorrow)), window, cx);
+            calendar
+        });
+        let events = cx.subscribe(&calendar, |_, _, _: &CalendarEvent, cx| cx.notify());
+        Self {
+            calendar,
+            minutes: 9 * 60,
+            _events: events,
+        }
+    }
+}
+
 pub(super) fn status_name(status: ItemStatus) -> &'static str {
     match status {
         ItemStatus::Planned => tr("Planned"),
@@ -729,22 +755,19 @@ impl Workbench {
 
     /// Show a calendar and a time, to snooze until then.
     fn choose_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let today = TimeZone::system().to_datetime(Timestamp::now()).date();
-        let tomorrow = today.saturating_add(1.day());
-        let calendar = cx.new(|cx| {
-            let mut calendar = CalendarState::new(window, cx);
-            calendar.set_date(Date::Single(Some(tomorrow)), window, cx);
-            calendar
-        });
-        let events = cx.subscribe(&calendar, |_, _, _: &CalendarEvent, cx| cx.notify());
+        let picking = Picking::new(window, cx);
         if let Some(page) = self.page_mut() {
-            page.list.picking = Some(Picking {
-                calendar,
-                minutes: 9 * 60,
-                _events: events,
-            });
+            page.list.picking = Some(picking);
         }
         cx.notify();
+    }
+
+    /// The time that is being picked for `of`.
+    fn picking_of(&mut self, of: &Snoozed) -> Option<&mut Picking> {
+        match of {
+            Snoozed::Item(_) => self.page_mut().and_then(|p| p.list.picking.as_mut()),
+            Snoozed::Thread(key) => self.kept.threads.picking_of(key),
+        }
     }
 
     pub(super) fn toggle_item(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
@@ -837,19 +860,19 @@ impl Workbench {
                 .flex_col()
                 .gap_1()
                 .child(row)
-                .child(Self::time_picker(number, picking, cx)),
+                .child(Self::time_picker(&Snoozed::Item(number), picking, cx)),
             None => row,
         }
     }
 
     /// A calendar, a time of day in quarter hours, and the button that snoozes until then.
-    fn time_picker(number: u64, picking: &Picking, cx: &Context<Self>) -> Div {
+    pub(super) fn time_picker(of: &Snoozed, picking: &Picking, cx: &Context<Self>) -> Div {
         let step = |key: &'static str, words: &'static str, by: i64, cx: &Context<Self>| {
+            let of = of.clone();
             button(key, words, false, cx)
                 .debug_selector(move || key.to_owned())
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    let picking = this.page_mut().and_then(|p| p.list.picking.as_mut());
-                    if let Some(picking) = picking {
+                    if let Some(picking) = this.picking_of(&of) {
                         picking.minutes = (picking.minutes + by).rem_euclid(24 * 60);
                         cx.notify();
                     }
@@ -864,11 +887,19 @@ impl Workbench {
             _ => None,
         };
         let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+        let target = of.clone();
         let set = button("snooze-until", tr("Snooze"), true, cx)
             .debug_selector(|| "snooze-until".to_owned())
             .on_click(cx.listener(move |this, _, _, cx| {
-                if let Some(until) = until {
-                    this.snooze_item(number, Some(until), cx);
+                let Some(until) = until else {
+                    return;
+                };
+                match &target {
+                    Snoozed::Item(number) => this.snooze_item(*number, Some(until), cx),
+                    Snoozed::Thread(key) => {
+                        let until = u64::try_from(until).unwrap_or(0) * 1000;
+                        this.snooze_thread(key, Some(until), cx);
+                    }
                 }
             }));
         div()

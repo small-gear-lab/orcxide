@@ -7102,5 +7102,13 @@
   "A channel": "Канал",
   "Match in session metadata": "Совпадение в метаданных сессии",
   "Resume in New Terminal": "Продолжить в новом терминале",
-  "Reveal Artifacts Folder": "Показать папку артефактов"
+  "Reveal Artifacts Folder": "Показать папку артефактов",
+  "Wake thread": "Вернуть обсуждение",
+  "Pick a time…": "Выбрать время…",
+  "Woke from snooze": "Возвращено из отсрочки",
+  "{} hours": "{} часа",
+  "Next week": "На следующей неделе",
+  "in {}h": "через {} ч",
+  "in {}d": "через {} дн.",
+  "Woke": "Обсуждение возвращено"
 }

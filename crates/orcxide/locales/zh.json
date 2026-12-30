@@ -6812,5 +6812,13 @@
   "A channel": "频道",
   "Match in session metadata": "会话元数据中有匹配项",
   "Resume in New Terminal": "在新终端中恢复",
-  "Reveal Artifacts Folder": "显示产物文件夹"
+  "Reveal Artifacts Folder": "显示产物文件夹",
+  "Wake thread": "取消暂缓",
+  "Pick a time…": "选择时间…",
+  "Woke from snooze": "暂缓已结束",
+  "{} hours": "{} 小时",
+  "Next week": "下周",
+  "in {}h": "{} 小时后",
+  "in {}d": "{} 天后",
+  "Woke": "暂缓结束"
 }

@@ -93,7 +93,8 @@ fn a_thread_is_started_moved_to_done_reopened_and_deleted(cx: &mut TestAppContex
     assert!(kept.contains("\"c-1\""), "{kept}");
 
     menu_of("thread-0", "down", cx);
-    cx.simulate_keystrokes("down");
+    // Past "Snooze".
+    cx.simulate_keystrokes("down down");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let said = cx
@@ -108,7 +109,8 @@ fn a_thread_is_started_moved_to_done_reopened_and_deleted(cx: &mut TestAppContex
     assert_eq!(cx.read_entity(&view, |this, _| counts(this)), (1, 0));
 
     menu_of("thread-0", "down", cx);
-    cx.simulate_keystrokes("down");
+    // Past "Snooze".
+    cx.simulate_keystrokes("down down");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.refresh().expect("drawn");
@@ -138,7 +140,8 @@ fn a_thread_whose_terminal_is_closed_stays_until_it_is_deleted(cx: &mut TestAppC
         this.kept.threads.open.iter().any(|row| row.pane.is_none())
     });
     menu_of("thread-0", "down", cx);
-    cx.simulate_keystrokes("down");
+    // Past "Snooze".
+    cx.simulate_keystrokes("down down");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let said = cx

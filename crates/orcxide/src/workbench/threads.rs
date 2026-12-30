@@ -17,6 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use gpui_kit::*;
 use orcxide_core::{SavedThread, SeenThread, Session, Threads, session_cache, sessions};
 
+use super::bot_items::Picking;
 use super::confirm::{Choice, Confirmation, Line};
 use super::{Tab, Workbench};
 use crate::i18n::{tr, trf};
@@ -41,9 +42,21 @@ pub(super) struct ThreadList {
     done: Vec<Row>,
     /// The rows under "Done" are shown.
     done_shown: bool,
+    snoozed: Vec<Row>,
+    snoozed_shown: bool,
+    /// The thread whose time of waking is being picked.
+    picking: Option<(String, Picking)>,
 }
 
 impl ThreadList {
+    /// The time that is being picked for the thread `key`.
+    pub(super) fn picking_of(&mut self, key: &str) -> Option<&mut Picking> {
+        self.picking
+            .as_mut()
+            .filter(|(picked, _)| picked == key)
+            .map(|(_, picking)| picking)
+    }
+
     /// The list kept beside `file`, the arrangement of the window.
     pub(super) fn beside(file: &Path) -> (Self, Option<String>) {
         let kept = file.with_file_name("threads.json");
@@ -63,6 +76,34 @@ impl ThreadList {
     }
 }
 
+/// What a row says of a snooze.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Snooze {
+    #[default]
+    No,
+    /// In milliseconds since 1970.
+    Until(u64),
+    /// It came back, and was not looked at since.
+    Woke,
+}
+
+impl Snooze {
+    const fn of(saved: &SavedThread) -> Self {
+        match saved.snoozed_until {
+            0 if saved.woke => Self::Woke,
+            0 => Self::No,
+            until => Self::Until(until),
+        }
+    }
+
+    const fn until(self) -> Option<u64> {
+        match self {
+            Self::Until(until) => Some(until),
+            _ => None,
+        }
+    }
+}
+
 /// A thread as it is listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Row {
@@ -78,8 +119,9 @@ pub(super) struct Row {
     done: bool,
     /// It is in the book, so that it can be moved to Done and deleted.
     kept: bool,
-    /// How long ago, as last drawn.
+    /// How long ago, as last drawn; for a snoozed one, how long until it is back.
     ago: String,
+    snooze: Snooze,
 }
 
 /// A conversation that a terminal of some window shows.
@@ -212,6 +254,7 @@ impl Workbench {
         if self.is_secondary() || !self.sections().threads {
             self.kept.threads.open.clear();
             self.kept.threads.done.clear();
+            self.kept.threads.snoozed.clear();
             return;
         }
         let now = millis(SystemTime::now());
@@ -238,6 +281,7 @@ impl Workbench {
             }
             let seen = live.seen;
             let done = saved.as_ref().is_some_and(SavedThread::done);
+            let snooze = saved.as_ref().map_or_default(Snooze::of);
             let (title, at) = saved.map_or_else(
                 || (seen.title.clone(), seen.at.unwrap_or(now)),
                 |s| (s.title, s.at),
@@ -254,6 +298,7 @@ impl Workbench {
                 done,
                 kept,
                 ago: String::new(),
+                snooze,
             });
         }
         let listed: HashSet<PathBuf> = self.sidebar.worktree_paths().into_iter().collect();
@@ -262,6 +307,7 @@ impl Workbench {
                 continue;
             }
             rows.push(Row {
+                snooze: Snooze::of(&saved),
                 done: saved.done(),
                 key: saved.key,
                 workspace: saved.workspace,
@@ -277,12 +323,25 @@ impl Workbench {
         }
         rows.sort_by_key(|row| std::cmp::Reverse(row.at));
         for row in &mut rows {
-            row.ago = view::ago(row.at, now);
+            row.ago = match row.snooze {
+                Snooze::Woke => tr("Woke").to_owned(),
+                Snooze::Until(until) if until > now => view::wakes_in(until, now),
+                _ => view::ago(row.at, now),
+            };
         }
+        let (mut snoozed, rows): (Vec<Row>, Vec<Row>) = rows
+            .into_iter()
+            .partition(|row| row.snooze.until().is_some_and(|until| until > now));
+        // The soonest to be back first.
+        snoozed.sort_by_key(|row| row.snooze.until());
         let (done, open): (Vec<Row>, Vec<Row>) = rows.into_iter().partition(|row| row.done);
-        if open != self.kept.threads.open || done != self.kept.threads.done {
+        if open != self.kept.threads.open
+            || done != self.kept.threads.done
+            || snoozed != self.kept.threads.snoozed
+        {
             self.kept.threads.open = open;
             self.kept.threads.done = done;
+            self.kept.threads.snoozed = snoozed;
             cx.notify();
         }
         self.write_threads();
@@ -302,6 +361,7 @@ impl Workbench {
             .open
             .iter()
             .chain(&self.kept.threads.done)
+            .chain(&self.kept.threads.snoozed)
             .find(|row| row.key == key)
     }
 
@@ -316,6 +376,59 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Keep the notifications of a thread quiet until `until`, or end that without one.
+    pub(super) fn snooze_thread(&mut self, key: &str, until: Option<u64>, cx: &mut Context<Self>) {
+        self.kept
+            .threads
+            .book
+            .snooze(key, until, millis(SystemTime::now()));
+        self.kept.threads.picking = None;
+        self.write_threads();
+        self.note_threads(cx);
+        cx.notify();
+    }
+
+    /// Whether the thread of the tab `id` is snoozed, so that what it says is kept quiet. What it asks, and a
+    /// failure, end the snooze instead, as in Orca.
+    pub(super) fn thread_keeps_quiet(&mut self, id: Id, urgent: bool) -> bool {
+        let now = millis(SystemTime::now());
+        let mut tabs = self.workspaces.iter().flat_map(|w| &w.tabs);
+        let file = tabs
+            .find(|tab| tab.id == id)
+            .and_then(|tab| tab.status_file.as_deref());
+        let book = &mut self.kept.threads.book;
+        let Some(key) = file.and_then(|file| {
+            book.snoozed_in(&file.display().to_string(), now)
+                .map(str::to_owned)
+        }) else {
+            return false;
+        };
+        if urgent {
+            book.snooze(&key, None, now);
+            self.write_threads();
+        }
+        !urgent
+    }
+
+    /// Tell of the threads whose snooze is over.
+    pub(super) fn follow_snoozes(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.is_secondary() {
+            return;
+        }
+        let due = self.kept.threads.book.wake_due(millis(SystemTime::now()));
+        if due.is_empty() {
+            return;
+        }
+        self.write_threads();
+        self.note_threads(cx);
+        if self.notifications.enabled {
+            for thread in due {
+                let title = tr("Woke from snooze").to_owned();
+                self.show_notification(None, title, thread.title, window, cx);
+            }
+        }
+    }
+
     /// Show the terminal of a thread, or continue one that was closed.
     pub(super) fn open_agent_thread(
         &mut self,
@@ -326,6 +439,8 @@ impl Workbench {
         let Some(row) = self.thread(key).cloned() else {
             return;
         };
+        self.kept.threads.book.looked_at(key);
+        self.write_threads();
         if let Some(pane) = row.pane {
             self.show_thread_pane(row.workspace, pane, window, cx);
         } else {

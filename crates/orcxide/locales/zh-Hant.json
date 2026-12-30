@@ -6812,5 +6812,13 @@
   "A channel": "頻道",
   "Match in session metadata": "工作階段後設資料中的相符項目",
   "Resume in New Terminal": "在新終端機中恢復",
-  "Reveal Artifacts Folder": "顯示成品資料夾"
+  "Reveal Artifacts Folder": "顯示成品資料夾",
+  "Wake thread": "取消延後",
+  "Pick a time…": "選擇時間…",
+  "Woke from snooze": "延後已結束",
+  "{} hours": "{} 小時",
+  "Next week": "下週",
+  "in {}h": "{} 小時後",
+  "in {}d": "{} 天後",
+  "Woke": "延後已結束"
 }

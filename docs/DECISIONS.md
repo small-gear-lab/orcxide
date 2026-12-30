@@ -6098,3 +6098,7 @@ The menu of a past Claude Code or Codex session offers "Resume in New Chat" and 
 ## The artifacts of a past Antigravity session (ported from Orca)
 
 Its menu offers "Reveal Artifacts Folder" when the conversation has files beside its records, and shows the first of them by name in the file manager.
+
+## Snoozing the notifications of a thread (ported from Orca)
+
+The menu of a thread offers "Snooze" with Orca's choices and "Pick a time…". A snoozed thread is listed under "Snoozed" with when it is back, and a turn of it that ends well, or its bell, notifies nothing. What it asks, a failed turn and a message that is sent to it end the snooze. When the time comes the thread is back in the list and a notification says so. A thread that came back says "Woke" until it is opened. Differences: Orca follows requests of workers and of sub-agents one by one, which orcxide does not; a snooze is not shared with a paired phone; a second window does not know of it.

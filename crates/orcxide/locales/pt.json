@@ -6918,5 +6918,13 @@
   "A channel": "Um canal",
   "Match in session metadata": "Correspondência nos metadados da sessão",
   "Resume in New Terminal": "Retomar em novo terminal",
-  "Reveal Artifacts Folder": "Mostrar Pasta de Artefatos"
+  "Reveal Artifacts Folder": "Mostrar Pasta de Artefatos",
+  "Wake thread": "Reativar conversa",
+  "Pick a time…": "Escolher um horário…",
+  "Woke from snooze": "Fim do adiamento",
+  "{} hours": "{} horas",
+  "Next week": "Próxima semana",
+  "in {}h": "em {} h",
+  "in {}d": "em {} d",
+  "Woke": "Reativada"
 }

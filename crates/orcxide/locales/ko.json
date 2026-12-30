@@ -6812,5 +6812,13 @@
   "A channel": "채널",
   "Match in session metadata": "세션 메타데이터 일치",
   "Resume in New Terminal": "새 터미널에서 재개",
-  "Reveal Artifacts Folder": "아티팩트 폴더 열기"
+  "Reveal Artifacts Folder": "아티팩트 폴더 열기",
+  "Wake thread": "스레드 깨우기",
+  "Pick a time…": "시간 선택…",
+  "Woke from snooze": "다시 알림 종료",
+  "{} hours": "{}시간",
+  "Next week": "다음 주",
+  "in {}h": "{}시간 후",
+  "in {}d": "{}일 후",
+  "Woke": "깨어남"
 }

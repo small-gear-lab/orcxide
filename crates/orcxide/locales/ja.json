@@ -6811,5 +6811,13 @@
   "A channel": "チャンネル",
   "Match in session metadata": "セッションメタデータ内の一致",
   "Resume in New Terminal": "新しいターミナルで再開",
-  "Reveal Artifacts Folder": "アーティファクトフォルダーを表示"
+  "Reveal Artifacts Folder": "アーティファクトフォルダーを表示",
+  "Wake thread": "スヌーズを解除",
+  "Pick a time…": "時刻を選択…",
+  "Woke from snooze": "スヌーズから再開",
+  "{} hours": "{} 時間",
+  "Next week": "来週",
+  "in {}h": "{} 時間後",
+  "in {}d": "{} 日後",
+  "Woke": "再開済み"
 }

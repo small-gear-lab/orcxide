@@ -163,3 +163,33 @@ fn the_threads_are_read_as_they_were_written_and_by_their_owner_alone() {
     assert!(Threads::load(&file).is_err());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_snooze_ends_with_its_time_or_with_a_message() {
+    let mut threads = Threads::default();
+    let mut seen = SeenThread {
+        workspace: "/w".into(),
+        agent: "claude".to_owned(),
+        pane: "/status/1".to_owned(),
+        session: Some("s".to_owned()),
+        turn: Some(10),
+        ..SeenThread::default()
+    };
+    let key = seen.key();
+    threads.observe(&seen, 20).expect("kept");
+    threads.snooze(&key, Some(100), 30);
+    assert_eq!(threads.snoozed_in("/status/1", 50), Some(key.as_str()));
+    assert_eq!(threads.observe(&seen, 40).expect("kept").snoozed_until, 100);
+    assert_eq!(threads.wake_due(99).len(), 0);
+    assert_eq!(threads.wake_due(100).len(), 1);
+    assert!(
+        threads
+            .get(&key)
+            .is_some_and(|row| row.woke && row.snoozed_until == 0)
+    );
+    threads.looked_at(&key);
+    assert!(!threads.get(&key).expect("kept").woke);
+    threads.snooze(&key, Some(500), 200);
+    seen.turn = Some(300);
+    assert_eq!(threads.observe(&seen, 300).expect("kept").snoozed_until, 0);
+}

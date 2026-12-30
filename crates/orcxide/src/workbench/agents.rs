@@ -676,6 +676,7 @@ impl Workbench {
                         this.follow_items(window, cx);
                         if tick % REREAD == 1 {
                             this.follow_run_notices(window, cx);
+                            this.follow_snoozes(window, cx);
                         }
                         this.follow_groups(window, cx);
                         if tick % TIDY_EVERY_TICKS == 1 {

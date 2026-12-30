@@ -52,6 +52,11 @@ pub struct SavedThread {
     pub reopened_at: u64,
     /// Its agent runs, or what it said was not read: it is not moved to Done by itself.
     pub protected: bool,
+    /// Until when its notifications are kept quiet, and since when; 0 when they are not.
+    pub snoozed_until: u64,
+    pub snoozed_at: u64,
+    /// It came back from a snooze, and was not looked at since.
+    pub woke: bool,
 }
 
 /// A conversation as a terminal that is open shows it now.
@@ -164,6 +169,8 @@ fn merged(
     let prior = prior.as_ref();
     let turn = seen.turn.unwrap_or(0);
     let new_turn = prior.is_some_and(|prior| turn > 0 && turn > prior.since());
+    // A message that is sent to it ends a snooze.
+    let snooze = prior.filter(|p| p.snoozed_until > 0 && turn <= p.snoozed_at);
     let kept = prior.filter(|_| !new_turn);
     let seen_at = seen.at.or_else(|| prior.map(|p| p.at)).unwrap_or(now);
     let at = seen_at
@@ -202,6 +209,9 @@ fn merged(
             prior.map_or(0, |p| p.reopened_at)
         },
         protected: seen.protected,
+        snoozed_until: snooze.map_or(0, |p| p.snoozed_until),
+        snoozed_at: snooze.map_or(0, |p| p.snoozed_at),
+        woke: kept.is_some_and(|p| p.woke),
     }
     .settled(now)
 }
@@ -353,6 +363,52 @@ impl Threads {
         };
         row.reopened_at = if done { 0 } else { row.completion_at };
         self.keep(row);
+    }
+
+    /// Keep the notifications of a thread quiet until `until`, or end that without one.
+    pub fn snooze(&mut self, key: &str, until: Option<u64>, now: u64) {
+        let Some(mut row) = self.get(key).cloned() else {
+            return;
+        };
+        row.snoozed_until = until.unwrap_or(0);
+        row.snoozed_at = until.map_or(0, |_| now);
+        row.woke = false;
+        self.keep(row);
+    }
+
+    /// The thread of the terminal that reports in `pane`, when its snooze is not over at `now`.
+    #[must_use]
+    pub fn snoozed_in(&self, pane: &str, now: u64) -> Option<&str> {
+        self.rows
+            .values()
+            .find(|row| row.pane == pane && row.snoozed_until > now && !row.deleted())
+            .map(|row| row.key.as_str())
+    }
+
+    /// Those whose snooze is over at `now`, which are marked as back.
+    pub fn wake_due(&mut self, now: u64) -> Vec<SavedThread> {
+        let due: Vec<SavedThread> = self
+            .rows
+            .values()
+            .filter(|row| row.snoozed_until > 0 && row.snoozed_until <= now && !row.deleted())
+            .map(|row| SavedThread {
+                snoozed_until: 0,
+                snoozed_at: 0,
+                woke: true,
+                ..row.clone()
+            })
+            .collect();
+        for row in &due {
+            self.keep(row.clone());
+        }
+        due
+    }
+
+    /// A thread that came back was looked at.
+    pub fn looked_at(&mut self, key: &str) {
+        if let Some(row) = self.get(key).filter(|row| row.woke).cloned() {
+            self.keep(SavedThread { woke: false, ..row });
+        }
     }
 
     /// Take a thread from the list. One whose terminal was `open` leaves a mark, so that what is still heard of it

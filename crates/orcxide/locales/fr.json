@@ -6915,5 +6915,13 @@
   "A channel": "Un canal",
   "Match in session metadata": "Correspondance dans les métadonnées de la session",
   "Resume in New Terminal": "Reprendre dans un nouveau terminal",
-  "Reveal Artifacts Folder": "Révéler le dossier des artefacts"
+  "Reveal Artifacts Folder": "Révéler le dossier des artefacts",
+  "Wake thread": "Réveiller le fil",
+  "Pick a time…": "Choisir une heure…",
+  "Woke from snooze": "Fin de la mise en veille",
+  "{} hours": "{} heures",
+  "Next week": "La semaine prochaine",
+  "in {}h": "dans {} h",
+  "in {}d": "dans {} j",
+  "Woke": "Réveillé"
 }

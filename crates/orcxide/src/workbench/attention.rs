@@ -523,6 +523,11 @@ impl Workbench {
                 (None, name) => name,
             },
         );
+        // A snoozed thread is quiet about a turn that ends well.
+        let urgent = status != Status::Done || matches!(ending, Some(Outcome::Failure { .. }));
+        if self.thread_keeps_quiet(tab, urgent) {
+            return;
+        }
         let title = format!("{} - {agent} {state}", cut(&place, TITLE));
         let limit = matches!(ending, Some(Outcome::Failure { .. }))
             .then(|| self.limit_reached(tab, agent, ending))
@@ -629,7 +634,8 @@ impl Workbench {
         if !looking {
             self.tray_waits(cx);
         }
-        let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
+        let snoozed = self.thread_keeps_quiet(id, false);
+        let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell || snoozed;
         let shown = in_shown && self.notifications.suppress_when_focused;
         // The mute of a bot or of a group holds its bells too, as Orca's mute of their workspace does.
         let of_muted = workspace.as_deref().is_some_and(|path| {
