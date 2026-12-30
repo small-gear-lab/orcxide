@@ -300,7 +300,9 @@ impl Keeper {
         critical: bool,
     ) -> Vec<String> {
         // Without a browser there is nothing to unload.
-        let Ok(pages) = Session::connect(profile).and_then(|mut session| session.pages()) else {
+        let listed = Session::connect(profile)
+            .and_then(|mut session| Ok((session.pages()?, session.docked_tools()?)));
+        let Ok((pages, docked)) = listed else {
             self.schedules.remove(profile);
             self.guards.retain(|(of, _), _| of != profile);
             return Vec::new();
@@ -318,6 +320,7 @@ impl Keeper {
         let inspected = |id: &str| {
             let tools = format!("/devtools/page/{id}");
             pages.iter().any(|page| page.url.ends_with(&tools))
+                || docked.iter().any(|(of, _)| of == id)
         };
         let mut done = Vec::new();
         for group in schedule.due(now, &pages, policy, critical) {

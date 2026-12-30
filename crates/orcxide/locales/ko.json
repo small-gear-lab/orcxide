@@ -7025,5 +7025,10 @@
   "Replace (Enter)": "바꾸기 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "모두 바꾸기 (Ctrl+Alt+Enter)",
   "Toggle Replace": "바꾸기 설정/해제",
-  "Hook: {}": "훅: {}"
+  "Hook: {}": "훅: {}",
+  "DevTools": "DevTools",
+  "Dock to right": "오른쪽에 도킹",
+  "Dock to bottom": "아래쪽에 도킹",
+  "Close DevTools": "DevTools 닫기",
+  "Open in a tab": "탭에서 열기"
 }

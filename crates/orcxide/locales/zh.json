@@ -7025,5 +7025,10 @@
   "Replace (Enter)": "替换 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "全部替换 (Ctrl+Alt+Enter)",
   "Toggle Replace": "切换替换",
-  "Hook: {}": "钩子：{}"
+  "Hook: {}": "钩子：{}",
+  "DevTools": "DevTools",
+  "Dock to right": "停靠到右侧",
+  "Dock to bottom": "停靠到底部",
+  "Close DevTools": "关闭 DevTools",
+  "Open in a tab": "在标签页中打开"
 }

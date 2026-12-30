@@ -1,10 +1,12 @@
 //! The page that moves in the view: which tab is streamed, and what of it is shown.
 
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 
 use gpui_kit::*;
+use serde_json::Value;
 
 use super::Ask;
 use crate::browser::live::{Live, Said, Told};
@@ -17,6 +19,7 @@ struct Stream {
     tab: String,
     profile: PathBuf,
     id: u64,
+    room: Option<(u32, u32)>,
 }
 
 pub(super) struct Page {
@@ -48,6 +51,82 @@ impl Default for Page {
 }
 
 impl Page {
+    /// Where what the streams of this page say goes.
+    pub(super) fn told(&self) -> async_channel::Receiver<Told> {
+        self.events.1.clone()
+    }
+
+    /// Stream the tab `tab`, in the `room` of docked developer tools or as the window shows pages.
+    fn follow(
+        &mut self,
+        profile: &Path,
+        tab: &str,
+        open: Arc<AtomicUsize>,
+        room: Option<(u32, u32)>,
+    ) {
+        self.started += 1;
+        let id = self.started;
+        let live = Live::start(profile, tab, id, open, self.events.0.clone(), room);
+        self.stream = Some(Stream {
+            live,
+            tab: tab.to_owned(),
+            profile: profile.to_owned(),
+            id,
+            room,
+        });
+    }
+
+    /// Stream `tools`, the developer tools of the tab that is shown, in `room`.
+    pub(super) fn dock(
+        &mut self,
+        profile: &Path,
+        tools: &str,
+        open: Arc<AtomicUsize>,
+        room: (u32, u32),
+    ) {
+        let streamed = self.stream.as_mut();
+        match streamed.filter(|stream| stream.tab == tools && stream.profile == profile) {
+            Some(stream) if stream.room != Some(room) => {
+                stream.room = Some(room);
+                stream.live.room(room);
+            }
+            Some(_) => {}
+            None => self.follow(profile, tools, open, Some(room)),
+        }
+    }
+
+    pub(super) fn stop(&mut self) {
+        self.stream = None;
+    }
+
+    pub(super) fn input(&self, method: &'static str, params: Value) {
+        if let Some(stream) = &self.stream {
+            stream.live.input(method, params);
+        }
+    }
+
+    /// Take what a stream says of its picture. Whether it is over, and of which tab.
+    pub(super) fn take(&mut self, told: Told, window: &mut Window, cx: &mut App) -> Option<String> {
+        if (self.stream.as_ref()).is_none_or(|stream| stream.id != told.stream) {
+            return None;
+        }
+        match told.said {
+            Said::Picture(pixels) => {
+                let image = Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]));
+                if let Some((_, old)) = self.frame.replace((told.tab, image)) {
+                    cx.drop_image(old, Some(window));
+                }
+                self.unseen.set(true);
+                None
+            }
+            Said::Closed | Said::Lost => {
+                self.stream = None;
+                Some(told.tab)
+            }
+            _ => None,
+        }
+    }
+
     /// The tab whose frames come.
     pub(super) fn streamed(&self) -> Option<String> {
         let shows = |stream: &&Stream| {
@@ -126,21 +205,9 @@ impl Workbench {
         {
             return;
         }
-        self.browser.live.started += 1;
-        let id = self.browser.live.started;
-        let live = Live::start(
-            profile,
-            tab,
-            id,
-            self.browser.listening.open.clone(),
-            self.browser.live.events.0.clone(),
-        );
-        self.browser.live.stream = Some(Stream {
-            live,
-            tab: tab.clone(),
-            profile: profile.clone(),
-            id,
-        });
+        let open = self.browser.listening.open.clone();
+        let (profile, tab) = (profile.clone(), tab.clone());
+        self.browser.live.follow(&profile, &tab, open, None);
     }
 
     /// The room of the page follows that of the window, without anything being asked of the page.

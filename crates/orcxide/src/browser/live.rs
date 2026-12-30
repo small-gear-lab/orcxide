@@ -64,6 +64,10 @@ pub enum Said {
 enum Command {
     Drawn,
     Resized,
+    /// The room of docked developer tools has changed.
+    Room((u32, u32)),
+    /// Something that is typed or pointed at, for the page to be told.
+    Input(&'static str, Value),
 }
 
 /// The stream of a tab, for as long as this is kept.
@@ -73,13 +77,15 @@ pub struct Live {
 
 impl Live {
     /// Follow the tab `tab` of the browser of `profile`, telling `events` what it shows. `open` counts the dialogs
-    /// that are open, behind which a page answers nothing.
+    /// that are open, behind which a page answers nothing. The page is shown as the window shows pages, or, for docked
+    /// developer tools, in the `room` given.
     pub fn start(
         profile: &Path,
         tab: &str,
         stream: u64,
         open: Arc<AtomicUsize>,
         events: async_channel::Sender<Told>,
+        room: Option<(u32, u32)>,
     ) -> Self {
         let (commands, told) = channel();
         let profile = profile.to_owned();
@@ -90,7 +96,7 @@ impl Live {
                 tab: tab.clone(),
                 events,
             };
-            if follow(&profile, &tab, open, &said, &told).is_err() {
+            if follow(&profile, &tab, open, room, &said, &told).is_err() {
                 said.say(Said::Lost);
             }
         });
@@ -106,6 +112,16 @@ impl Live {
     /// The room of the page has changed, as was kept for [`view::apply_to`].
     pub fn resized(&self) {
         let _ = self.commands.send(Command::Resized);
+    }
+
+    /// The room of docked developer tools is now `size`.
+    pub fn room(&self, size: (u32, u32)) {
+        let _ = self.commands.send(Command::Room(size));
+    }
+
+    /// Tell the page of a key, the mouse or a text.
+    pub fn input(&self, method: &'static str, params: Value) {
+        let _ = self.commands.send(Command::Input(method, params));
     }
 }
 
@@ -131,6 +147,8 @@ impl Telling {
 struct Stream {
     session: Session,
     profile: PathBuf,
+    /// The room of docked developer tools; none for a tab.
+    room: Option<(u32, u32)>,
     /// The size of the page as the browser gives it with its frames, once one has come.
     size: Option<(String, String)>,
     /// The frames that the browser was not yet told were taken. It sends few more than these.
@@ -160,7 +178,15 @@ impl Stream {
     /// Give the page its size and have it send what it shows.
     fn cast(&mut self, tab: &str) -> Result<(), String> {
         self.session.send("Page.stopScreencast", &json!({}))?;
-        let size = view::apply_to(&mut self.session, &self.profile, tab)?.unwrap_or(USUAL);
+        let size = if let Some((width, height)) = self.room {
+            self.session.resize(width, height, 100, None)?;
+            if let Some(view) = view::kept(&self.profile) {
+                self.session.color_scheme(view.scheme)?;
+            }
+            (width, height)
+        } else {
+            view::apply_to(&mut self.session, &self.profile, tab)?.unwrap_or(USUAL)
+        };
         self.applied = Instant::now();
         self.apply_at = None;
         self.size = None;
@@ -358,6 +384,7 @@ fn follow(
     profile: &Path,
     tab: &str,
     open: Arc<AtomicUsize>,
+    room: Option<(u32, u32)>,
     to: &Telling,
     commands: &Receiver<Command>,
 ) -> Result<(), String> {
@@ -370,6 +397,7 @@ fn follow(
     let mut stream = Stream {
         session,
         profile: profile.to_owned(),
+        room,
         size: None,
         unacked: Vec::new(),
         waiting: None,
@@ -397,6 +425,15 @@ fn follow(
                 stream.apply_at = Some(Instant::now() + RESIZED);
                 continue;
             }
+            Ok(Command::Room(size)) => {
+                stream.room = Some(size);
+                stream.apply_at = Some(Instant::now() + RESIZED);
+                continue;
+            }
+            Ok(Command::Input(method, params)) => {
+                stream.session.send(method, &params)?;
+                continue;
+            }
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 // The page stops sending for nobody; the connection closes after it.
@@ -407,7 +444,8 @@ fn follow(
         if !stream.step(tab, to)? {
             return Ok(());
         }
-        let busy = stream.shown.is_some() || stream.ack_at.is_some();
+        // Docked developer tools are typed into through here.
+        let busy = stream.shown.is_some() || stream.ack_at.is_some() || stream.room.is_some();
         let tick = if busy { BUSY_TICK } else { IDLE_TICK };
         stream.session.timeout(tick)?;
         let said: Value = match stream.session.socket.read() {
@@ -527,7 +565,7 @@ mod tests {
                 "params": { "targetId": "tab" } }));
         });
         let (events, told) = async_channel::unbounded();
-        let live = Live::start(&profile, "tab", 7, Arc::default(), events);
+        let live = Live::start(&profile, "tab", 7, Arc::default(), events, None);
         assert!(picture(&told) > 150);
         assert!(told.is_empty(), "the second waits");
         live.drawn();
@@ -572,7 +610,7 @@ mod tests {
             assert_eq!(history["method"], "Page.getNavigationHistory");
         });
         let (events, told) = async_channel::unbounded();
-        let live = Live::start(&profile, "tab", 1, Arc::default(), events);
+        let live = Live::start(&profile, "tab", 1, Arc::default(), events, None);
         picture(&told);
         live.drawn();
         picture(&told);

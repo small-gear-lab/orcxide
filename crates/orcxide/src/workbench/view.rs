@@ -63,6 +63,11 @@ pub(super) struct View {
     pub(super) graph_filters: std::collections::BTreeMap<std::path::PathBuf, Vec<String>>,
     /// Where those tabs are.
     pub(super) side_bar: super::side::BarPosition,
+    /// Docked developer tools of the browser are at the right of the page, not under it.
+    pub(super) devtools_right: bool,
+    /// The percent of the pane that they take, under the page and at its right.
+    pub(super) devtools_bottom: u8,
+    pub(super) devtools_side: u8,
     /// Sections of the sidebar that were hidden.
     pub(super) hidden_sections: BTreeSet<Section>,
     /// The threads of the agents are listed in the sidebar; off until asked for, as in Orca.
@@ -106,6 +111,9 @@ impl Default for View {
             side_bot_order: Vec::new(),
             graph_filters: std::collections::BTreeMap::new(),
             side_bar: super::side::BarPosition::default(),
+            devtools_right: false,
+            devtools_bottom: 40,
+            devtools_side: 45,
             hidden_sections: BTreeSet::new(),
             show_threads: false,
             threads_folded: false,

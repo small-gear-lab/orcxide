@@ -7052,5 +7052,10 @@
   "Replace (Enter)": "Değiştir (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "Tümünü değiştir (Ctrl+Alt+Enter)",
   "Toggle Replace": "Değiştirmeyi aç/kapat",
-  "Hook: {}": "Kanca: {}"
+  "Hook: {}": "Kanca: {}",
+  "DevTools": "DevTools",
+  "Dock to right": "Sağa sabitle",
+  "Dock to bottom": "Alta sabitle",
+  "Close DevTools": "DevTools'u kapat",
+  "Open in a tab": "Sekmede aç"
 }

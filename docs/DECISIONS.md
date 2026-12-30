@@ -2759,8 +2759,15 @@ command.
   suggestions and the items of extensions are not there. "Paste as Plain Text" does what "Paste" does: what is pasted
   is plain text here already.
 - "Save Image" writes what the page loaded and lists it with the downloads.
-- The developer tools are the front end that the browser serves itself, opened in a tab of the view that speaks to the
-  browser's port. Orca docks them beside the page; that is not there.
+- The developer tools are the front end that the browser serves itself, which speaks to the browser's port. As in
+  Orca they are docked to their tab, under the page or at its right, with the divider dragged between 15% and 85% of
+  the pane (40% under, 45% at the right at first). Orca puts the view of Chromium in the pane; the browser here has no
+  window, so the tools are a page of their own that no list of tabs has, streamed as the page is, and what is typed and
+  pointed at is sent to them. They are closed with their tab, and Ctrl+W in them closes them.
+- "Open in separate window" of Orca is "Open in a tab" here, for want of a window. A browser that the settings give a
+  window has the tools in a tab, as before: a page behind in a window draws nothing to stream.
+- What is copied in the tools stays in the clipboard of the browser, which is not that of the desktop; the pointer
+  keeps its shape over them; and the zoom and find keys of the view act on the page.
 
 ## Web links of terminals (#502)
 

@@ -22,6 +22,7 @@ use super::floating::FLOATING;
 use super::tours::TourTarget;
 use super::{Overlay, Workbench};
 mod context;
+mod devtools;
 mod downloads;
 mod external;
 mod failure;
@@ -260,6 +261,8 @@ pub(super) struct Browser {
     passwords: passwords::Page,
     /// The frames of the page that is seen.
     live: live::Page,
+    /// The developer tools that are docked to tabs.
+    tools: devtools::Tools,
     /// Waits for the chooser of files of the desktop, while one is open for a page.
     choosing: Option<Task<()>>,
 }
@@ -586,6 +589,7 @@ struct Shown {
     found: Option<(u64, u64)>,
     menu: Option<Under>,
     image: Option<Vec<u8>>,
+    tools: Option<(String, String)>,
 }
 
 /// The pages of before the restart of a browser that is not looked at, as it has them again.
@@ -764,6 +768,8 @@ struct Came {
     menu: Option<Under>,
     /// A picture to be put on the clipboard.
     image: Option<Vec<u8>>,
+    /// The developer tools that were docked, as `(tab, tools)`.
+    tools: Option<(String, String)>,
 }
 
 /// The appearance of the window.
@@ -1147,6 +1153,7 @@ fn ask(
         found: came.found,
         menu: came.menu.take(),
         image: came.image.take(),
+        tools: came.tools.take(),
         zoom,
         own_zoom,
         picture,
@@ -1443,6 +1450,7 @@ impl Workbench {
         self.browser.visits.history = history::kept();
         self.listen_for_dialogs(window, cx);
         self.listen_for_frames(window, cx);
+        self.listen_for_tools(window, cx);
         self.listen_for_downloads(window, cx);
         self.listen_for_passwords(window, cx);
         self.browser.fields = Some(Fields {
@@ -1972,6 +1980,9 @@ impl Workbench {
         if let Some(under) = shown.menu {
             self.show_page_menu(under, cx);
         }
+        if let Some((tab, tools)) = shown.tools {
+            self.browser.tools.open.insert(tab, tools);
+        }
         if let Some(image) = shown.image {
             self.copy_page_image(image, cx);
         }
@@ -2132,37 +2143,41 @@ impl Workbench {
             .child(Input::new(&fields.typed))
             // What lies over the page is beside it, not in it: the page takes every key pressed in it.
             .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_col()
-                    .child(self.browser.gate.as_ref().map_or_else(
-                        || self.browser_page(&fields.page, status, cx),
-                        |gate| Self::route_gate(gate, cx),
-                    ))
-                    .children(self.browser.scrollbars())
-                    .children(self.new_tab_page(cx))
-                    .children(self.failure_view(cx))
-                    .children(self.import_hint(cx))
-                    .children(self.password_dropdown(cx))
-                    .children(self.password_offer(cx))
-                    .children(
-                        self.browser
-                            .grabbed
-                            .as_ref()
-                            .map(|grabbed| Self::grab_menu(grabbed, cx)),
-                    )
-                    .children(self.annotations_over_page(cx))
-                    .children(self.picked_bar(cx))
-                    .children(self.markup_bar(cx))
-                    .children(self.find_bar(cx))
-                    .children(self.suggestion_list(cx))
-                    .children(self.history_view(cx))
-                    .children(self.profile_dialog(cx))
-                    // What is typed into a dialog is not typed into the page.
-                    .children(self.dialog_view(cx)),
+                self.with_tools(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_h_0()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(self.browser.gate.as_ref().map_or_else(
+                            || self.browser_page(&fields.page, status, cx),
+                            |gate| Self::route_gate(gate, cx),
+                        ))
+                        .children(self.browser.scrollbars())
+                        .children(self.new_tab_page(cx))
+                        .children(self.failure_view(cx))
+                        .children(self.import_hint(cx))
+                        .children(self.password_dropdown(cx))
+                        .children(self.password_offer(cx))
+                        .children(
+                            self.browser
+                                .grabbed
+                                .as_ref()
+                                .map(|grabbed| Self::grab_menu(grabbed, cx)),
+                        )
+                        .children(self.annotations_over_page(cx))
+                        .children(self.picked_bar(cx))
+                        .children(self.markup_bar(cx))
+                        .children(self.find_bar(cx))
+                        .children(self.suggestion_list(cx))
+                        .children(self.history_view(cx))
+                        .children(self.profile_dialog(cx))
+                        // What is typed into a dialog is not typed into the page.
+                        .children(self.dialog_view(cx)),
+                    cx,
+                ),
             )
             .into_any_element()
     }

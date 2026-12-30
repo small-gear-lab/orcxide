@@ -2030,6 +2030,7 @@ impl Render for Workbench {
         self.tour_advance();
         self.follow_board_preview(window, cx);
         self.sync_live();
+        self.sync_tools(cx);
         self.name_picture_folders(cx);
         let shown = self.tab().map(|tab| self.terminals(tab, cx));
         Self::tab_actions(Self::view_actions(div(), cx), cx)

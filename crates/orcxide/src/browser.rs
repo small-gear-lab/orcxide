@@ -182,6 +182,24 @@ pub struct BrowserTab {
     pub opener: Option<String>,
 }
 
+/// What the browser is told to press a key and release it.
+pub fn key_events(key: &Key) -> [Value; 2] {
+    let mut down = json!({ "key": key.name, "windowsVirtualKeyCode": key.code,
+        "modifiers": key.modifiers });
+    let mut up = down.clone();
+    // A key that types nothing is "raw": Chromium does not wait for what it types.
+    down["type"] = json!(if key.text.is_some() {
+        "keyDown"
+    } else {
+        "rawKeyDown"
+    });
+    if let Some(text) = &key.text {
+        down["text"] = json!(text);
+    }
+    up["type"] = json!("keyUp");
+    [down, up]
+}
+
 /// A connection to the browser.
 pub struct Session {
     socket: WebSocket<TcpStream>,
@@ -195,6 +213,8 @@ pub struct Session {
     open: Arc<AtomicUsize>,
     /// Who speaks is an agent: the tabs that it uses are left loaded.
     agent: bool,
+    /// The developer tools that were docked when the tabs were listed last, as `(tab, tools)`.
+    docked: Vec<(String, String)>,
 }
 
 impl Session {
@@ -218,6 +238,7 @@ impl Session {
             workspace: None,
             open: Arc::default(),
             agent: false,
+            docked: Vec::new(),
         })
     }
 
@@ -354,11 +375,11 @@ impl Session {
         let targets = self.of_browser("Target.getTargets", &json!({}));
         let said = |value: &Value| value.as_str().unwrap_or_default().to_owned();
         let unloaded = memory::unloaded(&self.profile);
-        Ok(targets?["targetInfos"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|target| target["type"] == "page")
+        let targets = targets?;
+        let targets = targets["targetInfos"].as_array().into_iter().flatten();
+        self.docked = targets.clone().filter_map(context::docked).collect();
+        Ok(targets
+            .filter(|target| target["type"] == "page" && context::docked(target).is_none())
             .map(|target| {
                 let id = said(&target["targetId"]);
                 // The browser lists what ended the process of an unloaded one.
@@ -456,6 +477,7 @@ impl Session {
             profiles::close(&self.profile);
             return Ok(());
         }
+        self.close_tools(id)?;
         self.call("Target.closeTarget", &json!({ "targetId": id }))
             .map(drop)
     }
@@ -468,6 +490,7 @@ impl Session {
         }
         let shown = self.shown();
         self.page = None;
+        self.close_tools(id)?;
         self.call("Target.closeTarget", &json!({ "targetId": id }))?;
         let deadline = Instant::now() + PATIENCE;
         let pages = loop {
@@ -1049,23 +1072,10 @@ impl Session {
 
     /// Press and release a key.
     pub fn key(&mut self, key: &Key) -> Result<(), String> {
-        let mut event = json!({ "key": key.name, "windowsVirtualKeyCode": key.code,
-            "modifiers": key.modifiers });
-        // A key that types nothing is "raw": Chromium does not wait for what it types.
-        event["type"] = json!(if key.text.is_some() {
-            "keyDown"
-        } else {
-            "rawKeyDown"
-        });
-        if let Some(text) = &key.text {
-            event["text"] = json!(text);
+        for event in key_events(key) {
+            self.call("Input.dispatchKeyEvent", &event)?;
         }
-        self.call("Input.dispatchKeyEvent", &event)?;
-        event["type"] = json!("keyUp");
-        if let Some(fields) = event.as_object_mut() {
-            fields.remove("text");
-        }
-        self.call("Input.dispatchKeyEvent", &event).map(drop)
+        Ok(())
     }
 
     /// Mark what is `sought` in the page and go `by` occurrences on: which one is marked, from 1, and how many

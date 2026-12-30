@@ -7024,5 +7024,10 @@
   "Replace (Enter)": "置換 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "すべて置換 (Ctrl+Alt+Enter)",
   "Toggle Replace": "置換の切り替え",
-  "Hook: {}": "フック: {}"
+  "Hook: {}": "フック: {}",
+  "DevTools": "DevTools",
+  "Dock to right": "右側にドッキング",
+  "Dock to bottom": "下部にドッキング",
+  "Close DevTools": "DevTools を閉じる",
+  "Open in a tab": "タブで開く"
 }

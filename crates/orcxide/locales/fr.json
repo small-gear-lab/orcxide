@@ -7128,5 +7128,10 @@
   "Replace (Enter)": "Remplacer (Entrée)",
   "Replace All (Ctrl+Alt+Enter)": "Tout remplacer (Ctrl+Alt+Entrée)",
   "Toggle Replace": "Activer/désactiver le remplacement",
-  "Hook: {}": "Hook : {}"
+  "Hook: {}": "Hook : {}",
+  "DevTools": "DevTools",
+  "Dock to right": "Ancrer à droite",
+  "Dock to bottom": "Ancrer en bas",
+  "Close DevTools": "Fermer les DevTools",
+  "Open in a tab": "Ouvrir dans un onglet"
 }

@@ -26,6 +26,10 @@ pub(super) enum Wanted {
     SaveImage(String),
     CopyImage(String),
     Inspect,
+    /// Close the developer tools that are docked to a tab.
+    CloseTools(String),
+    /// Move the developer tools from the dock to a tab of their own.
+    ToolsInTab,
 }
 
 /// The menu that is shown, where it was asked for.
@@ -202,6 +206,15 @@ pub(super) fn carry_out(
         }
         Wanted::CopyImage(url) => came.image = Some(page.image(&url)?),
         Wanted::Inspect => {
+            came.tools = page.dock_tools()?;
+            // In a tab, where they cannot be docked.
+            if came.tools.is_none() {
+                super::make_ready(page, at)?;
+                at.listening.to(page, at.profile);
+            }
+        }
+        Wanted::CloseTools(tab) => page.close_tools(&tab)?,
+        Wanted::ToolsInTab => {
             page.inspect()?;
             super::make_ready(page, at)?;
             at.listening.to(page, at.profile);

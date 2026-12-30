@@ -7315,5 +7315,10 @@
   "Replace (Enter)": "Заменить (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "Заменить все (Ctrl+Alt+Enter)",
   "Toggle Replace": "Переключить замену",
-  "Hook: {}": "Хук: {}"
+  "Hook: {}": "Хук: {}",
+  "DevTools": "Инструменты разработчика",
+  "Dock to right": "Закрепить справа",
+  "Dock to bottom": "Закрепить снизу",
+  "Close DevTools": "Закрыть инструменты разработчика",
+  "Open in a tab": "Открыть во вкладке"
 }
