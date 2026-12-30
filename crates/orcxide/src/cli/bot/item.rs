@@ -167,7 +167,9 @@ fn event_number(name: &str) -> Result<usize, String> {
 
 /// One item with what happened to it after its event `after`.
 fn shown(item: &Item, after: usize) -> String {
-    let mut text = line(item);
+    // The title becomes the words of the link, so it can hold no bracket that would end them.
+    let words = item.title.replace(['[', ']'], "");
+    let mut text = format!("{}\nLink as: [{words}](item:{})", line(item), item.number);
     let parts = [
         ("Description", &item.description),
         ("Done means", &item.done_means),

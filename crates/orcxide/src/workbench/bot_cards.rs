@@ -772,6 +772,27 @@ impl Workbench {
     }
 
     /// Show an item of the bot whose chat this is.
+    /// Open the item that a chat links, in the home of its bot.
+    pub(super) fn open_linked_item(
+        &mut self,
+        number: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let home = self
+            .bots
+            .items
+            .iter()
+            .find(|item| item.number == number)
+            .and_then(|item| self.bots.list.iter().find(|bot| bot.folder == item.bot))
+            .map(|bot| bot.home.clone());
+        if let Some(home) = home {
+            self.in_home(&home, window, cx, |this, window, cx| {
+                this.open_asked_item(number, window, cx);
+            });
+        }
+    }
+
     pub(super) fn open_asked_item(
         &mut self,
         number: u64,

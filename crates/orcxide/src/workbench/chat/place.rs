@@ -134,6 +134,10 @@ impl Workbench {
                     this.open_link_on_host(&address, window, cx);
                     return;
                 }
+                if let Some(number) = item_link(&address) {
+                    this.open_linked_item(number, window, cx);
+                    return;
+                }
                 match super::paths::followed(&address, directory) {
                     Some(file) => {
                         this.view_file_at(&file.path, file.line, file.column, window, cx);
@@ -221,5 +225,23 @@ impl Workbench {
             .children(self.prompt_rail(chat, cx))
             .children(jump)
             .children(Self::selection_button(chat, cx))
+    }
+}
+
+/// The number of the item that `[words](item:<n>)` links.
+// As Orca's item links (`src/shared/agent-session/agent-session-attachments.ts` of
+// https://github.com/stablyai/orca at commit ff0a65441). Copyright (c) 2026 Lovecast Inc., MIT License: see
+// licenses/orca-MIT.txt.
+fn item_link(address: &str) -> Option<u64> {
+    address.strip_prefix("item:")?.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_link_to_an_item_names_its_number() {
+        assert_eq!(super::item_link("item:12"), Some(12));
+        assert_eq!(super::item_link("item:x"), None);
+        assert_eq!(super::item_link("items.md"), None);
     }
 }

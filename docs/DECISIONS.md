@@ -6036,3 +6036,10 @@ it was made for, and the window gives it the file that chat reports in once its 
 before that is owed to that conversation. A later comment of the bot that made it goes to the item's chat as its
 request, and is refused once that chat is closed. `reassign --chat` and `list --chat` follow. Orca's
 `--expected-version` and `--everyone` are not built.
+
+## Links to items, and the guides of a bot (ported from Orca)
+
+`[words](item:<n>)` in a chat opens the item on its bot's page, `bot item show` prints the `Link as:` line, and the
+preamble teaches both. It also says how repeating automations are made and how a line of memory is removed, and names
+the `automations`, `items` and `google` references of the `orcxide-cli` guide. These are Orca's guides cut down to what
+the commands of orcxide do; the rest of Orca's references are not brought.
