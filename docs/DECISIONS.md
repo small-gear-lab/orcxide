@@ -5815,3 +5815,10 @@ and the settings keep their own rows.
 The Shortcuts list ends with Orca's group "Agents": "New <agent> tab" for every agent orcxide knows, none with a key.
 In the settings file each is `NewAgentTab-<id>`. The key does nothing where the agent is not installed. As in Orca, the
 titles are not translated.
+
+## The ways to the settings file
+
+The links under every section of the settings open the file here, with the default app of the desktop, or show it in
+the file manager, which are Orca's "Open with default app" and "Reveal in file manager". The shortcuts are kept in the
+same file, so the Shortcuts section needs no second set. Orca's "Open in VS Code" and "Open in Cursor" are left to the
+default app.

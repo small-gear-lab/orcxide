@@ -3303,17 +3303,68 @@ impl Workbench {
             .collect()
     }
 
-    fn edit_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(files) = self.settings.files.clone() else {
-            return;
-        };
+    /// The settings file of the user, which holds the shortcuts too; made when it is not there.
+    fn settings_file(&self) -> Option<PathBuf> {
+        let files = self.settings.files.clone()?;
         if !files.user.exists()
             && let Some(directory) = files.user.parent()
         {
             // Opening a file that is not there shows an error instead of an editor.
             let _ = fs::create_dir_all(directory).and_then(|()| fs::write(&files.user, ""));
         }
-        self.view_file(&files.user, window, cx);
+        Some(files.user)
+    }
+
+    fn edit_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(file) = self.settings_file() {
+            self.view_file(&file, window, cx);
+        }
+    }
+
+    /// The ways to the file, under every section.
+    fn settings_file_links(cx: &Context<Self>) -> Div {
+        type Press = fn(&mut Workbench, &mut Window, &mut Context<Workbench>);
+        let links: [(&'static str, &'static str, Press); 3] = [
+            (
+                "settings-file",
+                "Edit the file (read at the next start)",
+                |this, window, cx| {
+                    this.edit_settings(window, cx);
+                },
+            ),
+            (
+                "settings-file-open",
+                "Open with default app",
+                |this, _, cx| {
+                    if let Some(file) = this.settings_file() {
+                        cx.open_with_system(&file);
+                    }
+                },
+            ),
+            (
+                "settings-file-reveal",
+                "Reveal in file manager",
+                |this, _, cx| {
+                    if let Some(file) = this.settings_file() {
+                        cx.reveal_path(&file);
+                    }
+                },
+            ),
+        ];
+        let muted = cx.theme().muted_foreground;
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_4()
+            .text_color(muted)
+            .children(links.map(|(id, label, press)| {
+                div()
+                    .id(id)
+                    .debug_selector(move || id.to_owned())
+                    .cursor_pointer()
+                    .child(tr(label))
+                    .on_click(cx.listener(move |this, _, window, cx| press(this, window, cx)))
+            }))
     }
 
     fn sought(&self, cx: &Context<Self>) -> String {
@@ -3857,16 +3908,7 @@ impl Workbench {
                             .then(|| self.colors_card(&config, &sought, cx))
                             .flatten(),
                     )
-                    .child(
-                        div()
-                            .id("settings-file")
-                            .cursor_pointer()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(tr("Edit the file (read at the next start)"))
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.edit_settings(window, cx)),
-                            ),
-                    ),
+                    .child(Self::settings_file_links(cx)),
             )
             .into_any_element()
     }

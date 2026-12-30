@@ -16659,3 +16659,31 @@ fn ctrl_f_puts_the_cursor_in_the_search_of_a_page(cx: &mut TestAppContext) {
     });
     assert_eq!(typed, "abc");
 }
+
+#[gpui_kit::test]
+fn the_settings_offer_the_ways_to_their_file(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(3200.)));
+    let root = std::env::temp_dir().join(format!("orcxide-settings-links-{}", std::process::id()));
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+        });
+    });
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.open_settings_at(super::settings::Section::General, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    for link in [
+        "settings-file",
+        "settings-file-open",
+        "settings-file-reveal",
+    ] {
+        assert!(cx.debug_bounds(link).is_some(), "{link}");
+    }
+}

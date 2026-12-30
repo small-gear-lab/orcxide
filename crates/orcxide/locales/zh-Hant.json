@@ -6651,5 +6651,6 @@
   "Register": "註冊",
   "Linear agent skill": "Linear 代理技能",
   "Install the Linear skill for agents to read and update tickets.": "安裝 Linear 技能，讓代理讀取和更新工單。",
-  "Search this page": "搜尋此頁面"
+  "Search this page": "搜尋此頁面",
+  "Reveal in file manager": "在檔案管理員中顯示"
 }

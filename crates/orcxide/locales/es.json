@@ -6761,5 +6761,6 @@
   "Register": "Registrar",
   "Linear agent skill": "Skill de agente de Linear",
   "Install the Linear skill for agents to read and update tickets.": "Instala la skill de Linear para que los agentes lean y actualicen tickets.",
-  "Search this page": "Buscar en esta página"
+  "Search this page": "Buscar en esta página",
+  "Reveal in file manager": "Mostrar en el administrador de archivos"
 }

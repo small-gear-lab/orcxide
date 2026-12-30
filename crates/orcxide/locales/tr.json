@@ -6678,5 +6678,6 @@
   "Register": "Kaydet",
   "Linear agent skill": "Linear ajan becerisi",
   "Install the Linear skill for agents to read and update tickets.": "Ajanların biletleri okuyup güncelleyebilmesi için Linear becerisini yükleyin.",
-  "Search this page": "Bu sayfada ara"
+  "Search this page": "Bu sayfada ara",
+  "Reveal in file manager": "Dosya Yöneticisinde Göster"
 }

@@ -6650,5 +6650,6 @@
   "Register": "登録",
   "Linear agent skill": "Linear エージェントスキル",
   "Install the Linear skill for agents to read and update tickets.": "エージェントがチケットを読み書きできるように Linear スキルをインストールします。",
-  "Search this page": "このページを検索"
+  "Search this page": "このページを検索",
+  "Reveal in file manager": "ファイルマネージャーで表示"
 }
