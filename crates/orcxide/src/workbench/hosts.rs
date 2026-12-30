@@ -40,6 +40,10 @@ pub(super) type Listed = Vec<(Remote, Result<Vec<Worktree>, String>)>;
 pub(super) struct Hosts {
     /// The agents whose files of this computer could not be changed, until the window has said so.
     pub(super) hook_failures: Arc<Mutex<Vec<String>>>,
+    /// What was already said of the hooks of hosts, so that another try does not say it again.
+    pub(super) hooks_said: BTreeSet<String>,
+    /// The Codex home whose hooks could not be trusted.
+    pub(super) untrusted: Option<PathBuf>,
     /// The SSH hosts that were added.
     pub(super) targets: Vec<SshTarget>,
     /// What they told of their worktrees.
@@ -310,6 +314,23 @@ impl Workbench {
         }
     }
 
+    /// Say in the window, once, what could not be done with the hooks of the agents of `host`.
+    pub(super) fn host_hooks_failed(&mut self, host: &str, on: bool, error: &str) {
+        eprintln!("orcxide: hooks on {host}: {error}");
+        let what = format!("{host}: {error}");
+        if !self.hosts.hooks_said.insert(what.clone()) {
+            return;
+        }
+        let said = if on {
+            trf("Couldn’t turn on live status for {}", &[&what])
+        } else {
+            trf("Couldn’t remove CLI hooks for {}", &[&what])
+        };
+        if let Ok(mut failures) = self.hosts.hook_failures.lock() {
+            failures.push(said);
+        }
+    }
+
     /// Give the agents of `host` their hooks, or take them out, as the settings say now.
     pub(super) fn hook_host(&mut self, host: String, cx: &Context<Self>) -> Option<Task<()>> {
         // Only where the window also changes the files of the agents of this machine.
@@ -334,14 +355,14 @@ impl Workbench {
             let _ = this.update(cx, |this, _| match made {
                 Ok(installed) => {
                     for error in installed.failed {
-                        eprintln!("orcxide: hooks on {host}: {error}");
+                        this.host_hooks_failed(&host, on, &error);
                     }
                     if let Some(last) = this.hosts.hooked.get_mut(&host) {
                         last.done = true;
                         last.missing = installed.missing;
                     }
                 }
-                Err(error) => eprintln!("orcxide: hooks on {host}: {error}"),
+                Err(error) => this.host_hooks_failed(&host, on, &error),
             });
         }))
     }

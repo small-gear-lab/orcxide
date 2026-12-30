@@ -195,6 +195,8 @@ pub(super) struct Sidebar {
     pub(super) model: Option<&'static str>,
     /// What went wrong last.
     pub(super) problem: Option<SharedString>,
+    /// The message about hooks that can be tried again, for as long as it is the one that is shown.
+    hooks_problem: Option<SharedString>,
     /// A change is being made.
     busy: bool,
     /// A removal that was refused and can be forced: the repository, the worktree and whether without the archive
@@ -229,6 +231,17 @@ impl Sidebar {
     /// Say what went wrong.
     pub(super) fn report(&mut self, problem: String) {
         self.problem = Some(problem.into());
+    }
+
+    /// What went wrong with the hooks of agents, which can be tried again.
+    pub(super) fn report_hooks(&mut self, problem: String) {
+        self.report(problem);
+        self.hooks_problem.clone_from(&self.problem);
+    }
+
+    /// Whether what is shown can be tried again.
+    pub(super) fn retries_hooks(&self) -> bool {
+        self.problem.is_some() && self.problem == self.hooks_problem
     }
 
     /// What went wrong last.
@@ -1671,11 +1684,22 @@ impl Workbench {
             .sidebar
             .busy
             .then(|| div().px_2().child(tr("Working…")).into_any_element());
-        let problem = self
-            .sidebar
-            .problem
-            .clone()
-            .map(|problem| div().px_2().child(problem).into_any_element());
+        let problem = self.sidebar.problem.clone().map(|problem| {
+            let again = self.sidebar.retries_hooks().then(|| {
+                div()
+                    .id("hooks-again")
+                    .debug_selector(|| "hooks-again".to_owned())
+                    .cursor_pointer()
+                    .underline()
+                    .child(tr("Try again"))
+                    .on_click(cx.listener(|this, _, _, cx| this.retry_hooks(cx)))
+            });
+            div()
+                .px_2()
+                .child(problem)
+                .children(again)
+                .into_any_element()
+        });
         let refused = self
             .sidebar
             .refused

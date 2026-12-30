@@ -571,7 +571,7 @@ impl Workbench {
     }
 
     /// Have the hooks of orcxide run by the Codex that is about to start.
-    pub(super) fn trust_hooks(&self, launch: &Launch) {
+    pub(super) fn trust_hooks(&mut self, launch: &Launch) {
         let Some(places) = &self.hook_places else {
             return;
         };
@@ -580,10 +580,8 @@ impl Workbench {
             return;
         }
         let home = crate::agent_trust::codex_home(places, &launch.environment);
-        // The run is given its hooks on the command line then.
-        if let Err(error) = crate::agent_trust::trust_codex_hooks(places, &home) {
-            eprintln!("orcxide: Codex hooks: {error}");
-        }
+        // When this fails, the run is given its hooks on the command line.
+        self.trust_codex(home);
     }
 
     /// Give an agent that starts in the home of `bot` what the bot is.

@@ -6,6 +6,8 @@
 //! Hooks go to the agents that are installed when they are put in. An agent that was not found then is given its
 //! hooks when it is started, on this machine or on an SSH host, and the start waits for that.
 
+use std::path::PathBuf;
+
 use gpui_kit::{Context, Window};
 use orcxide_core::AGENTS;
 
@@ -39,13 +41,38 @@ impl Workbench {
             Err(_) => return,
         };
         if !failed.is_empty() {
-            self.sidebar.report(failed.join("\n"));
+            self.sidebar.report_hooks(failed.join("\n"));
             cx.notify();
         }
     }
 
+    /// Have what could not be done with the hooks done again (Orca's "Try again").
+    pub(super) fn retry_hooks(&mut self, cx: &mut Context<Self>) {
+        self.sidebar.problem = None;
+        // Every host is asked again, and says again what fails.
+        self.hosts.hooked.clear();
+        self.hosts.hooks_said.clear();
+        self.install_hooks();
+        if let Some(home) = self.hosts.untrusted.take() {
+            self.trust_codex(home);
+        }
+        cx.notify();
+    }
+
+    /// Trust the hooks of orcxide in the Codex home `home`, and say when that cannot be done.
+    pub(super) fn trust_codex(&mut self, home: PathBuf) {
+        let Some(places) = &self.hook_places else {
+            return;
+        };
+        if let Err(error) = crate::agent_trust::trust_codex_hooks(places, &home) {
+            eprintln!("orcxide: Codex hooks: {error}");
+            self.hooks_failed("codex", &error);
+            self.hosts.untrusted = Some(home);
+        }
+    }
+
     fn hooks_failed(&mut self, agent: &str, error: &str) {
-        self.sidebar.report(trf(
+        self.sidebar.report_hooks(trf(
             "Couldn’t turn on live status for {}",
             &[&format!("{agent}: {error}")],
         ));

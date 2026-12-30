@@ -1520,6 +1520,17 @@ mod tests {
                 this.say_hook_failures(cx);
                 assert_eq!(this.sidebar.problem(), Some("claude: read only"));
                 assert!(failures.lock().expect("lock").is_empty());
+                assert!(this.sidebar.retries_hooks());
+                this.retry_hooks(cx);
+                assert_eq!(this.sidebar.problem(), None);
+                // A host says once what failed, until it is tried again.
+                this.host_hooks_failed("box", true, "codex: read only");
+                this.host_hooks_failed("box", true, "codex: read only");
+                assert_eq!(failures.lock().expect("lock").len(), 1);
+                this.say_hook_failures(cx);
+                assert!(this.sidebar.retries_hooks());
+                this.sidebar.report("something else".to_owned());
+                assert!(!this.sidebar.retries_hooks());
             });
         });
     }

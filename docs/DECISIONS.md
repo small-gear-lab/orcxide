@@ -6102,3 +6102,7 @@ Its menu offers "Reveal Artifacts Folder" when the conversation has files beside
 ## Snoozing the notifications of a thread (ported from Orca)
 
 The menu of a thread offers "Snooze" with Orca's choices and "Pick a time…". A snoozed thread is listed under "Snoozed" with when it is back, and a turn of it that ends well, or its bell, notifies nothing. What it asks, a failed turn and a message that is sent to it end the snooze. When the time comes the thread is back in the list and a notification says so. A thread that came back says "Woke" until it is opened. Differences: Orca follows requests of workers and of sub-agents one by one, which orcxide does not; a snooze is not shared with a paired phone; a second window does not know of it.
+
+## Hooks that could not be put in or taken out
+
+The message in the window now has "Try again", which puts in or takes out the hooks of this computer again, asks every SSH host again and, when Codex could not be told to trust them, tries that again. A failure to trust the hooks of Codex and a failure on an SSH host are said there too, a host once until "Try again". Differences from Orca: the message is a line of the sidebar, not a card with a title, a cause and the paths of the settings files to copy.
