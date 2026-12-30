@@ -11,6 +11,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
@@ -166,9 +167,18 @@ impl Workbench {
         let search = self.hook_search_path();
         let on = self.agents.status_hooks;
         let disabled = self.agents.disabled.clone();
+        let failures = Arc::clone(&self.hosts.hook_failures);
         std::thread::spawn(move || {
-            for error in crate::agent_hooks::install(&places, &search, on, &disabled) {
-                eprintln!("orcxide: hooks: {error}");
+            let failed = crate::agent_hooks::install(&places, &search, on, &disabled);
+            let said = failed.into_iter().map(|error| {
+                if on {
+                    trf("Couldn’t turn on live status for {}", &[&error])
+                } else {
+                    trf("Couldn’t remove CLI hooks for {}", &[&error])
+                }
+            });
+            if let Ok(mut failures) = failures.lock() {
+                failures.extend(said);
             }
         });
     }
@@ -657,6 +667,7 @@ impl Workbench {
                     this.follow_limits(window, cx);
                     this.follow_cache(cx);
                     this.follow_souls(window, cx);
+                    this.say_hook_failures(cx);
                     this.follow_home_chats();
                     this.follow_runs(cx);
                     this.follow_results(window, cx);

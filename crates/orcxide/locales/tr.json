@@ -6745,5 +6745,7 @@
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Bu düzenleyici, bu ana makine için bir SSH yapılandırma takma adı gerektiriyor. Yerel SSH yapılandırmanıza {}:{} için bir Host takma adı ekleyin, çalışma alanını yeniden bağlayın ve tekrar deneyin.",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH ana makine yapılandırması eksik. SSH ana makinesini düzenleyin veya yeniden bağlayın ve tekrar deneyin.",
   "Won’t run: needs the {} connector": "Çalışmayacak: {} bağlayıcısı gerekiyor",
-  "Paused. Nothing runs for you until you turn it back on.": "Duraklatıldı. Yeniden açana kadar sizin için hiçbir şey çalışmaz."
+  "Paused. Nothing runs for you until you turn it back on.": "Duraklatıldı. Yeniden açana kadar sizin için hiçbir şey çalışmaz.",
+  "Couldn’t turn on live status for {}": "{} için canlı durum açılamadı",
+  "Couldn’t remove CLI hooks for {}": "{} için CLI kancaları kaldırılamadı"
 }

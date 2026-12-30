@@ -6717,5 +6717,7 @@
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "このエディターでは、このホストの SSH 設定エイリアスが必要です。ローカルの SSH 設定に {}:{} の Host エイリアスを追加し、ワークスペースを再接続してから再試行してください。",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH ホストの設定が不完全です。SSH ホストを編集または再接続してから再試行してください。",
   "Won’t run: needs the {} connector": "実行されません: {} コネクターが必要です",
-  "Paused. Nothing runs for you until you turn it back on.": "一時停止中です。再開するまで何も実行されません。"
+  "Paused. Nothing runs for you until you turn it back on.": "一時停止中です。再開するまで何も実行されません。",
+  "Couldn’t turn on live status for {}": "{} のライブステータスをオンにできませんでした",
+  "Couldn’t remove CLI hooks for {}": "{} の CLI フックを削除できませんでした"
 }

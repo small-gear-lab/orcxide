@@ -1019,7 +1019,7 @@ pub fn install(places: &Places, search: &OsStr, on: bool, disabled: &[String]) -
         if (!wanted || here.contains(&agent))
             && let Err(error) = apply(places, agent, wanted)
         {
-            failed.push(error);
+            failed.push(format!("{agent}: {error}"));
         }
     }
     failed

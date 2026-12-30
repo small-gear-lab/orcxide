@@ -1499,6 +1499,24 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn hooks_that_could_not_be_put_in_are_said_in_the_window(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let (view, cx, _) = with_bots("hook-failures", cx);
+        cx.update(|_, cx| {
+            view.update(cx, |this, cx| {
+                let failures = this.hosts.hook_failures.clone();
+                failures
+                    .lock()
+                    .expect("lock")
+                    .push("claude: read only".to_owned());
+                this.say_hook_failures(cx);
+                assert_eq!(this.sidebar.problem(), Some("claude: read only"));
+                assert!(failures.lock().expect("lock").is_empty());
+            });
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_muted_bot_has_no_bell_and_no_notice_and_a_click_on_a_notice_opens_its_home(
         cx: &mut TestAppContext,
     ) {

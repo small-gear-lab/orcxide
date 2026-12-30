@@ -6828,5 +6828,7 @@
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Este editor necesita un alias de la configuración SSH para este host. Añade un alias Host para {}:{} a tu configuración SSH local, vuelve a conectar el workspace e inténtalo de nuevo.",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "La configuración del host SSH está incompleta. Edita o vuelve a conectar el host SSH e inténtalo de nuevo.",
   "Won’t run: needs the {} connector": "No se ejecutará: necesita el conector {}",
-  "Paused. Nothing runs for you until you turn it back on.": "En pausa. No se ejecuta nada para ti hasta que lo vuelvas a activar."
+  "Paused. Nothing runs for you until you turn it back on.": "En pausa. No se ejecuta nada para ti hasta que lo vuelvas a activar.",
+  "Couldn’t turn on live status for {}": "No se pudo activar el estado en vivo para {}",
+  "Couldn’t remove CLI hooks for {}": "No se pudieron quitar los hooks de CLI de {}"
 }

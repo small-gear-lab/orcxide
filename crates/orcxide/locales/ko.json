@@ -6718,5 +6718,7 @@
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "이 편집기에는 이 호스트의 SSH 설정 별칭이 필요합니다. 로컬 SSH 설정에 {}:{}의 Host 별칭을 추가하고 작업공간을 다시 연결한 뒤 다시 시도하세요.",
   "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH 호스트 설정이 불완전합니다. SSH 호스트를 편집하거나 다시 연결한 뒤 다시 시도하세요.",
   "Won’t run: needs the {} connector": "실행되지 않음: {} 커넥터가 필요합니다",
-  "Paused. Nothing runs for you until you turn it back on.": "일시 중지됨. 다시 켤 때까지 아무것도 실행되지 않습니다."
+  "Paused. Nothing runs for you until you turn it back on.": "일시 중지됨. 다시 켤 때까지 아무것도 실행되지 않습니다.",
+  "Couldn’t turn on live status for {}": "{}의 실시간 상태를 켤 수 없습니다",
+  "Couldn’t remove CLI hooks for {}": "{}의 CLI 훅을 제거할 수 없습니다"
 }

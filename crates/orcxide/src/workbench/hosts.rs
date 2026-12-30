@@ -3,6 +3,7 @@
 use gpui_kit::component::input::TextareaState;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName;
@@ -37,6 +38,8 @@ pub(super) type Listed = Vec<(Remote, Result<Vec<Worktree>, String>)>;
 /// What the window knows of SSH hosts.
 #[derive(Default)]
 pub(super) struct Hosts {
+    /// The agents whose files of this computer could not be changed, until the window has said so.
+    pub(super) hook_failures: Arc<Mutex<Vec<String>>>,
     /// The SSH hosts that were added.
     pub(super) targets: Vec<SshTarget>,
     /// What they told of their worktrees.

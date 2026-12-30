@@ -12,6 +12,7 @@ use orcxide_core::AGENTS;
 use super::Workbench;
 use crate::agent_hooks::AGENTS_WITH_FILES;
 use crate::config::AgentsConfig;
+use crate::i18n::trf;
 use crate::launch::Launch;
 
 impl Workbench {
@@ -26,6 +27,28 @@ impl Workbench {
             .into_iter()
             .filter(|id| !here(id, &search))
             .collect();
+    }
+
+    // Ported from `src/renderer/src/components/agent-hooks/AgentHookNotices.tsx` of Orca
+    // (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+    // licenses/orca-MIT.txt.
+    /// Say what could not be done with the hooks of agents (Orca's `AgentHookNotices`).
+    pub(super) fn say_hook_failures(&mut self, cx: &mut Context<Self>) {
+        let failed = match self.hosts.hook_failures.lock() {
+            Ok(mut failures) => std::mem::take(&mut *failures),
+            Err(_) => return,
+        };
+        if !failed.is_empty() {
+            self.sidebar.report(failed.join("\n"));
+            cx.notify();
+        }
+    }
+
+    fn hooks_failed(&mut self, agent: &str, error: &str) {
+        self.sidebar.report(trf(
+            "Couldn’t turn on live status for {}",
+            &[&format!("{agent}: {error}")],
+        ));
     }
 
     /// Give the agent of `launch` its hooks, when it was not found the last time and is there now.
@@ -45,13 +68,13 @@ impl Workbench {
             Ok(()) => {
                 self.hosts.missing_here.remove(id);
             }
-            Err(error) => eprintln!("orcxide: hooks: {error}"),
+            Err(error) => self.hooks_failed(id, &error),
         }
     }
 
     /// The plugin of `OpenCode` 1 and of `MiMo` Code is named to the terminals when the window starts, for those that
     /// are installed then; one that appeared later is named to its own start.
-    fn plugin_before_start(&self, launch: &mut Launch) {
+    fn plugin_before_start(&mut self, launch: &mut Launch) {
         let (Some(places), Some(id @ ("opencode" | "mimo-code")), None) =
             (&self.hook_places, launch.id, &launch.host)
         else {
@@ -67,7 +90,7 @@ impl Workbench {
             return;
         }
         if let Err(error) = crate::agent_hooks::give_to(places, launch) {
-            eprintln!("orcxide: hooks: {error}");
+            self.hooks_failed(id, &error);
         }
     }
 
