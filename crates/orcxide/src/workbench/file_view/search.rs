@@ -512,6 +512,49 @@ impl Workbench {
         true
     }
 
+    /// Go from the find field `onward` to the replace field, or back.
+    pub(super) fn tab_in_bar(
+        &mut self,
+        onward: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(id) = self.open_search_id() else {
+            return false;
+        };
+        let Some(search) = self.file_search(id).filter(|search| search.replacing) else {
+            return false;
+        };
+        let (from, to) = if onward {
+            (&search.sought, &search.replacement)
+        } else {
+            (&search.replacement, &search.sought)
+        };
+        if !from.focus_handle(cx).is_focused(window) {
+            return false;
+        }
+        to.clone().update(cx, |input, cx| input.focus(window, cx));
+        true
+    }
+
+    /// Replace the match that is selected, or `all` of them, where the bar is open.
+    pub(super) fn replace_in_bar(
+        &mut self,
+        all: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(id) = self.open_search_id() else {
+            return false;
+        };
+        if all {
+            self.replace_all_found(id, window, cx);
+        } else {
+            self.replace_found(id, window, cx);
+        }
+        true
+    }
+
     /// The bar over the source, while it is open.
     pub(super) fn search_bar(file: &FileView, cx: &Context<Self>) -> Option<Div> {
         let search = file.search.as_deref().filter(|search| search.open)?;

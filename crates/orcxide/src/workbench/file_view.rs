@@ -83,8 +83,10 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{
-    Editor, EditorState, Escape, Position, Replace, Rope, Search, Undo, default_context_menu,
+    Editor, EditorState, Escape, Position, Replace, ReplaceAll, ReplaceNext, Rope, Search, Undo,
+    default_context_menu,
 };
+use gpui_kit::component::input::{IndentInline, OutdentInline};
 use gpui_kit::component::text::{MarkdownExtensions, TextView};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -1873,6 +1875,28 @@ impl Workbench {
         view.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
             if this.search_key(&event.keystroke, window, cx) {
                 cx.stop_propagation();
+            }
+        }))
+        // Tab goes between the two fields of the bar, as in Monaco.
+        .capture_action(cx.listener(|this, _: &IndentInline, window, cx| {
+            if this.tab_in_bar(true, window, cx) {
+                cx.stop_propagation();
+            }
+        }))
+        .capture_action(cx.listener(|this, _: &OutdentInline, window, cx| {
+            if this.tab_in_bar(false, window, cx) {
+                cx.stop_propagation();
+            }
+        }))
+        // The actions of the component's panel, which a key may be bound to, do the same in the bar.
+        .on_action(cx.listener(|this, _: &ReplaceNext, window, cx| {
+            if !this.replace_in_bar(false, window, cx) {
+                cx.propagate();
+            }
+        }))
+        .on_action(cx.listener(|this, _: &ReplaceAll, window, cx| {
+            if !this.replace_in_bar(true, window, cx) {
+                cx.propagate();
             }
         }))
         // The editor and the fields of the bar pass Escape on when there is nothing else to leave.
