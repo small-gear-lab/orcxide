@@ -726,6 +726,11 @@ impl Workbench {
             }));
         // The open item says it below, so the row says it only while it is folded.
         let folded = page.item_open != Some(number);
+        let head = if folded {
+            Self::item_hover_card(item, head, cx)
+        } else {
+            head.into_any_element()
+        };
         let waits = (folded && item.status == ItemStatus::Waiting).then(|| {
             div()
                 .px_2()

@@ -121,6 +121,8 @@ pub(super) struct BotPage {
     pub(super) item_input: Entity<TextareaState>,
     /// What has the keys of the open item.
     pub(super) item_focus: FocusHandle,
+    /// The stop that Ctrl with the arrows has marked in the open item: an option, or the comment box after them.
+    pub(super) marked: Option<usize>,
     /// What Look around is to look for.
     pub(super) look_focus: Entity<InputState>,
     pub(super) picked: Vec<(usize, String)>,
@@ -279,6 +281,7 @@ impl Workbench {
             item_open: None,
             item_input,
             item_focus: cx.focus_handle(),
+            marked: None,
             look_focus: Self::look_focus_field(window, cx),
             picked: Vec::new(),
             list: Self::new_item_list(window, cx),

@@ -6493,3 +6493,14 @@ a group the names of its bots are offered.
 
 - **Not as Orca:** Orca's fields are the composer of its chat, with its pills and its dictation; these two have
   neither, and no dictation: what is dictated there goes to the clipboard. A comment still takes no pasted picture.
+
+## Bots: the card over an item, and the keys of an open one
+
+As in Orca, the pointer over a folded row of the items shows a card with its title and what is asked, waited for or
+described, and an option of the first question can be picked there. In an open item a digit picks the option of that
+number (the one after the last goes to the comment box), and Ctrl with the up and down arrows walks the options and
+the comment box.
+
+- **Not as Orca:** each question is answered as it is picked, in the card as in the item; Orca sends the answers of
+  several questions together. The card has no star on the recommended option but says "Recommended".
+- Not verified: the card under a real pointer.

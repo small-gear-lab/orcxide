@@ -818,6 +818,7 @@ impl Workbench {
             page.item_focus.focus(window, cx);
         }
         page.picked.clear();
+        page.marked = None;
         page.list.files.clear();
         page.list.picking = None;
         let input = page.item_input.clone();
@@ -1165,9 +1166,7 @@ impl Workbench {
         let done_means = (!item.done_means.is_empty())
             .then(|| detail(format!("{}: {}", tr("Done means"), item.done_means)));
         let activity = self.item_activity(bot, item, cx);
-        let questions = item
-            .asked()
-            .map(|asked| Self::question_rows(number, asked, page, cx));
+        let questions = Self::asked_rows(item, page, cx);
         let open = item.status.open();
         let snooze = open.then(|| Self::snooze_row(item, page, cx));
         let assignee = open.then(|| self.assignee_row(bot, item, cx));
@@ -1230,6 +1229,7 @@ impl Workbench {
             .key_context("BotItem")
             .track_focus(&page.item_focus)
             .map(|view| Self::item_keys(view, number, listed, cx))
+            .map(|view| Self::item_answer_keys(view, number, cx))
             .flex()
             .flex_col()
             .gap_1()
@@ -1260,6 +1260,16 @@ impl Workbench {
             .child(actions)
     }
 
+    /// The questions of `item` that wait.
+    fn asked_rows(item: &Item, page: &BotPage, cx: &Context<Self>) -> Vec<Div> {
+        let rows = item.asked().enumerate().map(|(nth, asked)| {
+            // The keys answer the first that waits.
+            let marked = page.marked.filter(|_| nth == 0);
+            Self::question_rows(item.number, asked, marked, page, cx)
+        });
+        rows.collect()
+    }
+
     fn comment_box(page: &BotPage) -> Div {
         div()
             .debug_selector(|| "item-comment-box".to_owned())
@@ -1270,6 +1280,7 @@ impl Workbench {
     fn question_rows(
         number: u64,
         (at, question): (usize, &ItemQuestion),
+        marked: Option<usize>,
         page: &BotPage,
         cx: &Context<Self>,
     ) -> Div {
@@ -1289,7 +1300,7 @@ impl Workbench {
             let id = SharedString::from(format!("option-{number}-{at}-{n}"));
             div()
                 .child(
-                    button(id, said, picked, cx)
+                    button(id, said, picked || marked == Some(n), cx)
                         .debug_selector(move || format!("option-{at}-{n}"))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if !multi {
