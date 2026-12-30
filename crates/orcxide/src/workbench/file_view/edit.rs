@@ -72,6 +72,27 @@ impl Workbench {
         true
     }
 
+    /// The source of the file of `id`, where the block of its preview that is under `point` is in it, and where in
+    /// it the point is.
+    pub(super) fn block_under(
+        &self,
+        id: Id,
+        point: Point<Pixels>,
+        cx: &App,
+    ) -> Option<(String, Range<usize>, usize)> {
+        let text = self.editor_of(id)?.read(cx).value().to_string();
+        let file = self.files.iter().find(|file| file.id == id)?;
+        let reading = file.reading.as_ref()?;
+        // The preview may still show what was there before.
+        let offset = match reading.state.read(cx).source_offset_for_point(point) {
+            Some(hit) if reading.text == text => reading.shown.back(hit.offset()),
+            None if text.is_empty() => 0,
+            _ => return None,
+        };
+        let range = block_at(&reading::blocks(&text), offset);
+        Some((text, range, offset))
+    }
+
     /// Edit the block of the preview that is under `point`.
     pub(super) fn edit_block(
         &mut self,
@@ -80,21 +101,9 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(editor) = self.editor_of(id) else {
+        let Some((text, range, offset)) = self.block_under(id, point, cx) else {
             return;
         };
-        let text = editor.read(cx).value().to_string();
-        let file = self.files.iter().find(|file| file.id == id);
-        let Some(reading) = file.and_then(|file| file.reading.as_ref()) else {
-            return;
-        };
-        // The preview may still show what was there before.
-        let offset = match reading.state.read(cx).source_offset_for_point(point) {
-            Some(hit) if reading.text == text => reading.shown.back(hit.offset()),
-            None if text.is_empty() => 0,
-            _ => return,
-        };
-        let range = block_at(&reading::blocks(&text), offset);
         let Some(said) = text.get(range.clone()).map(str::to_owned) else {
             return;
         };

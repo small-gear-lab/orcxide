@@ -1605,8 +1605,14 @@ its owner only. Every change reads the file again and writes it beside and renam
 another; a file that cannot be read is left as it is. Removing a worktree removes its notes, as in Orca, and the
 question before it says how many. Unlike Orca, which has no such rules, the cleanup rules leave a worktree with notes.
 
-Missing: notes on a Markdown preview, sending only the notes of one file or choosing the agent they go to, and the
-note cards inside the diff.
+Notes on a Markdown preview ("Markdown review notes", on by default) are made with "Add note" in the menu of a block,
+where Orca shows a button beside it. They are listed under the preview, where those of that file are sent, copied or
+cleared, and they are among the notes of the workspace under its diffs. A prompt gets them by file with `Source:
+markdown` and the lines quoted, as they were when the note was made. Off, the preview has no notes and those there are
+kept but not listed or sent.
+
+Missing: choosing the agent the notes go to, the note cards inside the diff and the preview, a note on selected words,
+and Orca's jump to the first note.
 
 ## Markdown: the table of contents (#400)
 
@@ -1627,8 +1633,8 @@ and what is typed replaces exactly that range in the file's editor, so that the 
 unsaved and Ctrl+S saves as in the source view. When the file no longer says there what the field started with, nothing
 is written over. Check boxes of task lists are ticked in the preview, as in Orca.
 
-Missing, against Orca's rich editor: typing into the rendered text, its toolbar and slash menu, editing of table cells
-in place, and review notes on a Markdown preview.
+Missing, against Orca's rich editor: typing into the rendered text, its toolbar and slash menu, and editing of table cells
+in place.
 
 ## Pasted pictures (#400)
 

@@ -110,6 +110,8 @@ pub struct EditorConfig {
     pub format_on_save: bool,
     /// Misspelled words are marked where the text of a Markdown preview is edited.
     pub markdown_spellcheck: bool,
+    /// Notes can be added on a Markdown preview, and go to the agent with those on changes.
+    pub markdown_review_notes: bool,
     /// Download the schemas that JSON files name, and the catalog of schemas by the names of files.
     pub remote_json_schemas: bool,
     /// Box the letters that look like common ASCII ones.
@@ -138,6 +140,7 @@ impl Default for EditorConfig {
             insert_final_newline: false,
             format_on_save: false,
             markdown_spellcheck: true,
+            markdown_review_notes: true,
             remote_json_schemas: true,
             highlight_ambiguous_characters: true,
         }

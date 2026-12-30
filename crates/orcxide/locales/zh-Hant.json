@@ -6751,5 +6751,7 @@
   "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "bots 會將程式碼工作交給其他代理程式，因此可同時執行多項任務。關閉時，bots 會自行處理。",
   "Bots list them under Needs you and In progress. When off, they are only in the chat.": "bots 會將任務與問題列在「需要你」和「進行中」下。關閉時，只會出現在聊天中。",
   "Image previews in pane headers": "窗格標題列中的圖片預覽",
-  "Show recent local images you paste or drop.": "顯示最近貼上或拖放的本機圖片。"
+  "Show recent local images you paste or drop.": "顯示最近貼上或拖放的本機圖片。",
+  "Markdown review notes": "Markdown 審查筆記",
+  "Show note controls in Markdown views and include notes in agent handoffs.": "在 Markdown 檢視中顯示筆記控制項，並在代理程式交接時包含筆記。"
 }

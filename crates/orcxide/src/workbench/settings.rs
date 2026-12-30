@@ -2202,6 +2202,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.editor.markdown_spellcheck),
     },
     Setting {
+        key: "editor.markdown_review_notes",
+        section: Section::Editor,
+        title: "Markdown review notes",
+        said: "Show note controls in Markdown views and include notes in agent handoffs.",
+        control: Control::Switch(|c| c.editor.markdown_review_notes),
+    },
+    Setting {
         key: "editor.remote_json_schemas",
         section: Section::Editor,
         title: "Download JSON schemas",

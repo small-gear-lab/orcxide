@@ -34,6 +34,7 @@ mod navigate;
 pub(super) mod preview;
 mod preview_search;
 mod reading;
+mod review;
 mod rope;
 mod table;
 mod untitled;
@@ -1447,7 +1448,7 @@ impl Workbench {
             }
             (Content::Text { editor, .. }, Look::Preview) => file.reading.as_ref().map_or_else(
                 || Self::preview_body(file, editor.read(cx).value().to_string(), cx),
-                |reading| Self::markdown_body(file, reading, cx),
+                |reading| self.markdown_body(file, reading, cx),
             ),
             (Content::Text { .. }, Look::Blame) => scrolled()
                 .whitespace_nowrap()
@@ -1487,7 +1488,7 @@ impl Workbench {
     }
 
     /// The Markdown preview, with its table of contents when that is shown, and the block that is being edited.
-    fn markdown_body(file: &FileView, reading: &Reading, cx: &Context<Self>) -> AnyElement {
+    fn markdown_body(&self, file: &FileView, reading: &Reading, cx: &Context<Self>) -> AnyElement {
         let id = file.id;
         let directory = file.path.parent().map_or_default(Path::to_path_buf);
         let this = cx.weak_entity();
@@ -1540,6 +1541,11 @@ impl Workbench {
                 }),
             )
             .child(shown);
+        let preview = if self.noted_file(id, cx).is_some() {
+            Self::with_note_menu(id, preview, cx).into_any_element()
+        } else {
+            preview.into_any_element()
+        };
         div()
             .id(("file-body", id))
             .size_full()
@@ -1565,6 +1571,7 @@ impl Workbench {
                             .map(|search| Self::preview_search_bar(id, search, cx)),
                     )
                     .child(preview)
+                    .children(self.preview_notes(id, cx))
                     .children(
                         reading
                             .editing

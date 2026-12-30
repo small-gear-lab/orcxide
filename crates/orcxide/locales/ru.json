@@ -7041,5 +7041,7 @@
   "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Боты передают работу с кодом другим агентам, чтобы несколько задач могли выполняться одновременно. Если выключено, они делают это сами.",
   "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Боты показывают их в разделах «Ждёт вас» и «В работе». Если выключено, они отображаются только в чате.",
   "Image previews in pane headers": "Предпросмотр изображений в заголовках панелей",
-  "Show recent local images you paste or drop.": "Показывать недавние локальные изображения, которые вы вставили или перетащили."
+  "Show recent local images you paste or drop.": "Показывать недавние локальные изображения, которые вы вставили или перетащили.",
+  "Markdown review notes": "Заметки проверки Markdown",
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Показывать элементы управления заметками в просмотрах Markdown и включать заметки при передаче работы агентам."
 }

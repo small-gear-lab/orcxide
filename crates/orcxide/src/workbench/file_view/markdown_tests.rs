@@ -135,3 +135,50 @@ fn a_pdf_that_is_there_is_asked_about(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&to).expect("read"), "mine");
     let _ = fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_note_on_a_preview_is_kept_with_what_it_is_on_and_goes_with_the_setting(
+    cx: &mut TestAppContext,
+) {
+    let root = scratch("md-review-notes");
+    repository(&root);
+    let file = root.join("guide.md");
+    fs::write(&file, "Words here.\nAnd more.\n\nLast.\n").expect("write");
+    let (view, cx) = window(&root, cx);
+    open(&view, &file, cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("preview-notes").is_none());
+    let preview = cx.debug_bounds("markdown-preview").expect("shown");
+    let at = preview.origin + gpui_kit::point(gpui_kit::px(20.0), gpui_kit::px(8.0));
+    let id = cx.read(|cx| view.read(cx).files[0].id);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.note_on_block(id, at, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Say why.");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let kept = cx.read(|cx| {
+        let notes = view.read(cx).notes.by.values().flatten().cloned();
+        notes.collect::<Vec<_>>()
+    });
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    let note = &kept[0];
+    assert_eq!(
+        (note.path.as_str(), note.start_line, note.line),
+        ("guide.md", Some(1), 2)
+    );
+    assert_eq!(note.markdown.as_deref(), Some("> Words here.\n> And more."));
+    assert!(cx.debug_bounds("preview-notes").is_some());
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.editing.config.markdown_review_notes = false;
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("preview-notes").is_none());
+    let _ = fs::remove_dir_all(&root);
+}

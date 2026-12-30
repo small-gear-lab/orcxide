@@ -10,7 +10,7 @@
 //! The notes on the changes: several lines of text on one or more lines of a file, kept until they are sent to the
 //! agent, deleted, or their worktree is removed.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::diff::{DiffLinePosition, DiffSide};
@@ -28,6 +28,8 @@ use crate::status::Status;
 /// The note that is being written or changed.
 pub(in crate::workbench) struct Writing {
     pub(in crate::workbench) note: ReviewNote,
+    /// The workspace the note is on.
+    pub(in crate::workbench) directory: PathBuf,
     input: Entity<TextareaState>,
     _events: Subscription,
 }
@@ -101,6 +103,7 @@ impl Workbench {
     }
 
     /// The notes on the workspace whose changes are shown.
+    #[cfg(test)]
     pub(in crate::workbench) fn shown_notes(&self) -> &[ReviewNote] {
         self.notes
             .by
@@ -170,6 +173,7 @@ impl Workbench {
             line: end,
             removed,
             body: String::new(),
+            markdown: None,
         };
         // What was typed into a new note goes to the line that was chosen instead.
         let typed = self
@@ -178,7 +182,8 @@ impl Workbench {
             .as_ref()
             .filter(|writing| writing.note.id == 0)
             .map(|writing| writing.input.read(cx).value().to_string());
-        self.open_note(note, typed.unwrap_or_default(), window, cx);
+        let directory = self.diff.directory.clone();
+        self.open_note(directory, note, typed.unwrap_or_default(), window, cx);
     }
 
     /// Start a note on the selected lines; without a selection the key goes on to what else has it.
@@ -195,21 +200,34 @@ impl Workbench {
         self.write_note(&end, false, window, cx);
     }
 
-    /// Change a note that was kept.
+    /// Change a note that was kept, as its button does.
+    #[cfg(test)]
     pub(in crate::workbench) fn edit_note(
         &mut self,
         id: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(note) = self.shown_notes().iter().find(|note| note.id == id) {
+        self.edit_note_on(&self.diff.directory.clone(), id, window, cx);
+    }
+
+    fn edit_note_on(
+        &mut self,
+        directory: &Path,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let notes = self.notes.by.get(directory);
+        if let Some(note) = notes.and_then(|notes| notes.iter().find(|note| note.id == id)) {
             let note = note.clone();
-            self.open_note(note.clone(), note.body, window, cx);
+            self.open_note(directory.to_owned(), note.clone(), note.body, window, cx);
         }
     }
 
-    fn open_note(
+    pub(in crate::workbench) fn open_note(
         &mut self,
+        directory: PathBuf,
         note: ReviewNote,
         body: String,
         window: &mut Window,
@@ -235,6 +253,7 @@ impl Workbench {
         });
         self.diff.writing = Some(Writing {
             note,
+            directory,
             input,
             _events: events,
         });
@@ -254,7 +273,7 @@ impl Workbench {
             body,
             ..writing.note.clone()
         };
-        let directory = self.diff.directory.clone();
+        let directory = writing.directory.clone();
         self.diff.writing = None;
         self.change_notes(
             move |notes| {
@@ -290,13 +309,36 @@ impl Workbench {
         );
     }
 
-    /// Ask before all notes on the workspace are deleted. Those written while the question is open stay.
+    /// The notes of `directory` that are listed and handed to an agent: those on Markdown only while they are on.
+    fn listed_notes(&self, directory: &Path) -> Vec<ReviewNote> {
+        let markdown = self.editing.config.markdown_review_notes;
+        let notes = self.notes.by.get(directory).into_iter().flatten();
+        notes
+            .filter(|note| markdown || note.markdown.is_none())
+            .cloned()
+            .collect()
+    }
+
+    #[cfg(test)]
     pub(in crate::workbench) fn ask_clear_notes(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let ids: Vec<u64> = self.shown_notes().iter().map(|note| note.id).collect();
+        let directory = self.diff.directory.clone();
+        let notes = self.listed_notes(&directory);
+        self.ask_to_clear(directory, &notes, window, cx);
+    }
+
+    /// Ask before all notes on the workspace are deleted. Those written while the question is open stay.
+    fn ask_to_clear(
+        &mut self,
+        directory: PathBuf,
+        notes: &[ReviewNote],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ids: Vec<u64> = notes.iter().map(|note| note.id).collect();
         if ids.is_empty() {
             return;
         }
@@ -304,7 +346,6 @@ impl Workbench {
             "Clear {} notes from this workspace?",
             &[&ids.len().to_string()],
         );
-        let directory = self.diff.directory.clone();
         let clear = Choice::new("clear-notes", "Clear Notes", true, move |this, _, cx| {
             this.delete_notes(&directory, &ids, cx);
         });
@@ -319,14 +360,22 @@ impl Workbench {
         self.ask_confirmation(confirmation, window, cx);
     }
 
-    fn copy_notes(&self, cx: &Context<Self>) {
-        let text = format_review_notes(self.shown_notes());
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+    /// Hand the notes on the shown changes to the agent.
+    pub(in crate::workbench) fn send_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let directory = self.diff.directory.clone();
+        let notes = self.listed_notes(&directory);
+        self.send_to_agent(&directory, &notes, window, cx);
     }
 
-    /// Hand all notes on this workspace to its agent: that of the current tab, or else the first one. What was
-    /// sent is not kept.
-    pub(in crate::workbench) fn send_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Hand `notes` of `directory` to the agent of the workspace: that of the current tab, or else the first one.
+    /// What was sent is not kept.
+    fn send_to_agent(
+        &mut self,
+        directory: &Path,
+        notes: &[ReviewNote],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let workspace = self.workspace();
         let agent = std::iter::once(workspace.current)
             .chain(0..workspace.tabs.len())
@@ -342,7 +391,6 @@ impl Workbench {
             cx.notify();
             return;
         };
-        let notes = self.shown_notes();
         if notes.is_empty() {
             return;
         }
@@ -365,13 +413,23 @@ impl Workbench {
             return;
         }
         self.diff.problem = None;
-        self.delete_notes(&self.diff.directory.clone(), &ids, cx);
+        self.delete_notes(directory, &ids, cx);
         self.show_tab(at, window, cx);
     }
 
     /// The notes under the diffs, with what is done with them.
     pub(in crate::workbench) fn note_rows(&self, cx: &Context<Self>) -> Option<Stateful<Div>> {
-        let notes = self.shown_notes();
+        let directory = self.diff.directory.clone();
+        let notes = self.listed_notes(&directory);
+        Self::rows_of(&directory, notes, cx)
+    }
+
+    /// `notes` of `directory`, each with what is done with it, and what is done with all of them.
+    pub(in crate::workbench) fn rows_of(
+        directory: &Path,
+        notes: Vec<ReviewNote>,
+        cx: &Context<Self>,
+    ) -> Option<Stateful<Div>> {
         if notes.is_empty() {
             return None;
         }
@@ -407,26 +465,36 @@ impl Workbench {
                         .children(note.body.lines().map(|line| div().child(line.to_owned()))),
                 )
                 .child(
-                    button(("edit-note", id).into(), "edit-note", "✎".to_owned()).on_click(
-                        cx.listener(move |this, _, window, cx| this.edit_note(id, window, cx)),
-                    ),
+                    button(("edit-note", id).into(), "edit-note", "✎".to_owned()).on_click({
+                        let directory = directory.to_owned();
+                        cx.listener(move |this, _, window, cx| {
+                            this.edit_note_on(&directory, id, window, cx);
+                        })
+                    }),
                 )
                 .child(
-                    button(("delete-note", id).into(), "delete-note", "✕".to_owned()).on_click(
+                    button(("delete-note", id).into(), "delete-note", "✕".to_owned()).on_click({
+                        let directory = directory.to_owned();
                         cx.listener(move |this, _, _, cx| {
-                            this.delete_notes(&this.diff.directory.clone(), &[id], cx);
-                        }),
-                    ),
+                            this.delete_notes(&directory, &[id], cx);
+                        })
+                    }),
                 )
         });
         let send = trf("Send {} to the agent", &[&notes.len().to_string()]);
+        let rows: Vec<_> = rows.collect();
+        let text = format_review_notes(&notes);
+        let (send_to, to_send) = (directory.to_owned(), notes.clone());
+        let (clear_in, to_clear) = (directory.to_owned(), notes);
         let actions = div()
             .flex()
             .gap_3()
             .child(
                 button("send-notes".into(), "send-notes", send)
                     .font_weight(FontWeight::BOLD)
-                    .on_click(cx.listener(|this, _, window, cx| this.send_notes(window, cx))),
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.send_to_agent(&send_to, &to_send, window, cx);
+                    })),
             )
             .child(
                 button(
@@ -434,7 +502,9 @@ impl Workbench {
                     "copy-notes",
                     tr("Copy notes").to_owned(),
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.copy_notes(cx))),
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                })),
             )
             .child(
                 button(
@@ -442,7 +512,9 @@ impl Workbench {
                     "clear-notes",
                     tr("Clear notes…").to_owned(),
                 )
-                .on_click(cx.listener(|this, _, window, cx| this.ask_clear_notes(window, cx))),
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.ask_to_clear(clear_in.clone(), &to_clear, window, cx);
+                })),
             );
         Some(
             div()

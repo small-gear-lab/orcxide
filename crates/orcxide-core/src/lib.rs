@@ -259,7 +259,9 @@ pub use repository::{
     CloneProgress, Progress, clone_repository, clone_repository_asking, create_repository,
     folder_of_url,
 };
-pub use review_notes::{NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes};
+pub use review_notes::{
+    NotesByWorkspace, ReviewNote, ReviewNotes, format_review_notes, markdown_excerpt,
+};
 pub use search::{HITS, Hit, Query, search, search_with};
 pub use secrets::{
     ProjectSecret, SecretCache, SecretSource, SecretTools, check_secrets, secret_environment,

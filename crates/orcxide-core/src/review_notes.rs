@@ -31,6 +31,9 @@ pub struct ReviewNote {
     #[serde(default)]
     pub removed: bool,
     pub body: String,
+    /// Of a note on a Markdown preview: the lines it was made on, quoted. Absent on a note on a change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub markdown: Option<String>,
 }
 
 impl ReviewNote {
@@ -49,13 +52,74 @@ impl ReviewNote {
 /// The notes as they are put into a prompt, which is quote-safe.
 #[must_use]
 pub fn format_review_notes(notes: &[ReviewNote]) -> String {
-    let notes = notes.iter().map(|note| {
-        let escaped = note
-            .body
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\r', "\\r")
-            .replace('\n', "\\n");
+    let changes = format_change_notes(notes.iter().filter(|note| note.markdown.is_none()));
+    let mut markdown: BTreeMap<&str, Vec<&ReviewNote>> = BTreeMap::new();
+    for note in notes.iter().filter(|note| note.markdown.is_some()) {
+        markdown.entry(&note.path).or_default().push(note);
+    }
+    let files = markdown.into_iter().map(|(path, mut notes)| {
+        notes.sort_by_key(|note| (note.start_line.unwrap_or(note.line), note.line, note.id));
+        let details = notes.iter().map(|note| {
+            let label = if note.start_line.is_some() {
+                "Lines"
+            } else {
+                "Line"
+            };
+            let excerpt = note
+                .markdown
+                .as_deref()
+                .filter(|excerpt| !excerpt.is_empty());
+            let excerpt = excerpt.map_or_default(|excerpt| format!("Excerpt:\n{excerpt}\n"));
+            format!(
+                "{label} {}\n{excerpt}User comment: \"{}\"",
+                note.lines(),
+                escaped(&note.body)
+            )
+        });
+        let details: Vec<String> = details.collect();
+        format!("File: {path}\nSource: markdown\n\n{}", details.join("\n\n"))
+    });
+    let all = std::iter::once(changes)
+        .filter(|changes| !changes.is_empty())
+        .chain(files);
+    all.collect::<Vec<_>>().join("\n\n")
+}
+
+/// The lines `start` to `end` of `text`, counted from 1, as a quotation: of a long one its beginning and its end.
+#[must_use]
+pub fn markdown_excerpt(text: &str, start: u32, end: u32) -> String {
+    const MOST: usize = 8;
+    let lines: Vec<&str> = text
+        .lines()
+        .skip(start.saturating_sub(1) as usize)
+        .take((end.saturating_sub(start) + 1) as usize)
+        .collect();
+    let kept: Vec<&str> = if lines.len() <= MOST {
+        lines
+    } else {
+        let tail = &lines[lines.len() - MOST / 2..];
+        lines[..MOST / 2]
+            .iter()
+            .copied()
+            .chain(["..."])
+            .chain(tail.iter().copied())
+            .collect()
+    };
+    let quoted = kept.iter().map(|line| format!("> {line}"));
+    quoted.collect::<Vec<_>>().join("\n")
+}
+
+/// A comment on one line, as Orca writes it between quotes.
+fn escaped(body: &str) -> String {
+    body.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\r', "\\r")
+        .replace('\n', "\\n")
+}
+
+fn format_change_notes<'a>(notes: impl Iterator<Item = &'a ReviewNote>) -> String {
+    let notes = notes.map(|note| {
+        let escaped = escaped(&note.body);
         let label = if note.start_line.is_some_and(|start| start != note.line) {
             "Lines"
         } else {
@@ -152,7 +216,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use super::{ReviewNote, ReviewNotes, format_review_notes};
+    use super::{ReviewNote, ReviewNotes, format_review_notes, markdown_excerpt};
 
     fn note(id: u64, body: &str) -> ReviewNote {
         ReviewNote {
@@ -162,7 +226,33 @@ mod tests {
             line: 7,
             removed: false,
             body: body.to_owned(),
+            markdown: None,
         }
+    }
+
+    #[test]
+    fn notes_on_a_document_are_grouped_by_file_with_what_they_are_on() {
+        let text = (1..=20)
+            .map(|n| format!("l{n}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(markdown_excerpt(&text, 2, 3), "> l2\n> l3");
+        assert_eq!(
+            markdown_excerpt(&text, 1, 20),
+            "> l1\n> l2\n> l3\n> l4\n> ...\n> l17\n> l18\n> l19\n> l20"
+        );
+        let on = |id, line, body: &str| ReviewNote {
+            path: "a.md".to_owned(),
+            line,
+            markdown: Some(format!("> l{line}")),
+            ..note(id, body)
+        };
+        assert_eq!(
+            format_review_notes(&[on(2, 9, "b"), note(3, "change"), on(1, 4, "a")]),
+            "File: src/a.rs\nLine: 7\nUser comment: \"change\"\n\n\
+             File: a.md\nSource: markdown\n\nLine 4\nExcerpt:\n> l4\nUser comment: \"a\"\n\n\
+             Line 9\nExcerpt:\n> l9\nUser comment: \"b\""
+        );
     }
 
     #[test]

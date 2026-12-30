@@ -6778,5 +6778,7 @@
   "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Botlar kod işini diğer ajanlara devreder, böylece birkaç görev aynı anda çalışabilir. Kapalıyken işi kendileri yapar.",
   "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Botlar bunları “Sizi bekliyor” ve “Devam ediyor” altında listeler. Kapalıyken yalnızca sohbette görünürler.",
   "Image previews in pane headers": "Bölme başlıklarında görsel önizlemeleri",
-  "Show recent local images you paste or drop.": "Yapıştırdığınız veya sürükleyip bıraktığınız son yerel görselleri gösterin."
+  "Show recent local images you paste or drop.": "Yapıştırdığınız veya sürükleyip bıraktığınız son yerel görselleri gösterin.",
+  "Markdown review notes": "Markdown İnceleme Notları",
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown görünümlerinde not kontrollerini gösterin ve ajan devirlerine notları ekleyin."
 }

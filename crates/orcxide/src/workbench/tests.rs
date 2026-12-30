@@ -2000,6 +2000,7 @@ fn note_on(notes: &orcxide_core::ReviewNotes, path: &Path) {
         line: 1,
         removed: false,
         body: "keep me".to_owned(),
+        markdown: None,
     };
     notes
         .change(|notes| {

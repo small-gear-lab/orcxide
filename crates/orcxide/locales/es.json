@@ -6861,5 +6861,7 @@
   "Bots hand code work to other agents, so several tasks can run at once. When off, they do it themselves.": "Los bots delegan el trabajo de código a otros agentes, para que se puedan ejecutar varias tareas a la vez. Cuando está desactivado, lo hacen ellos mismos.",
   "Bots list them under Needs you and In progress. When off, they are only in the chat.": "Los bots las muestran en «Te necesita» y «En curso». Cuando está desactivado, solo aparecen en el chat.",
   "Image previews in pane headers": "Vistas previas de imágenes en encabezados de paneles",
-  "Show recent local images you paste or drop.": "Muestra imágenes locales recientes que pegues o sueltes."
+  "Show recent local images you paste or drop.": "Muestra imágenes locales recientes que pegues o sueltes.",
+  "Markdown review notes": "Notas Markdown de revisión",
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Muestra controles de notas en las vistas Markdown e incluye notas al transferir trabajo entre agentes."
 }
