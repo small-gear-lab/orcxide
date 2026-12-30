@@ -6955,5 +6955,7 @@
   "Default host for new worktrees when the project is available there.": "Proje orada bulunuyorsa yeni worktree'ler için varsayılan ana makine.",
   "Follow active workspace": "Etkin çalışma alanını izle",
   "Run on": "Şurada çalıştır",
-  "{} (unavailable)": "{} (kullanılamıyor)"
+  "{} (unavailable)": "{} (kullanılamıyor)",
+  "Read and update issues and projects": "Sorunları ve projeleri okur ve günceller",
+  "Custom server": "Özel sunucu"
 }

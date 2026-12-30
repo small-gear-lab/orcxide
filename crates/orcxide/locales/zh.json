@@ -6928,5 +6928,7 @@
   "Default host for new worktrees when the project is available there.": "项目在对应主机上可用时，新工作树的默认主机。",
   "Follow active workspace": "跟随当前活动工作区",
   "Run on": "运行于",
-  "{} (unavailable)": "{}（不可用）"
+  "{} (unavailable)": "{}（不可用）",
+  "Read and update issues and projects": "读取和更新议题与项目",
+  "Custom server": "自定义服务器"
 }

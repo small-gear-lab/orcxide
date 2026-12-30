@@ -8748,6 +8748,27 @@ fn an_mcp_server_is_added_beside_those_of_the_agents_and_removed_once_told(
     cx.run_until_parked();
     let written = std::fs::read_to_string(&user).expect("written");
     assert!(!written.contains("mine"), "{written}");
+    // One of the catalog is added by a press; one with a usual address is only filled in.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1000.), gpui_kit::px(1200.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.open_mcp_form(window, cx));
+    });
+    click_selector("mcp-add-vercel", cx);
+    cx.run_until_parked();
+    let written = std::fs::read_to_string(&user).expect("written");
+    assert!(written.contains("https://mcp.vercel.com"), "{written}");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| workbench.open_mcp_form(window, cx));
+    });
+    click_selector("mcp-add-datadog", cx);
+    cx.run_until_parked();
+    cx.read_entity(&view, |workbench, cx| {
+        let form = workbench.settings.mcp.form.as_ref().expect("the dialog");
+        assert_eq!(form.name.read(cx).value().as_ref(), "datadog");
+        let pasted = form.pasted.read(cx).value();
+        assert_eq!(pasted.as_ref(), "https://mcp.datadoghq.com/v1/mcp");
+        assert_eq!(workbench.agents.mcp_servers.len(), 1);
+    });
     // The file of the agent is as it was.
     let kept = std::fs::read_to_string(root.join(".codex/config.toml")).expect("read");
     assert_eq!(kept, theirs);

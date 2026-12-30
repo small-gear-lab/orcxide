@@ -6928,5 +6928,7 @@
   "Default host for new worktrees when the project is available there.": "專案在該主機上可用時，建立新工作樹的預設主機。",
   "Follow active workspace": "跟隨使用中的工作區",
   "Run on": "執行於",
-  "{} (unavailable)": "{}（不可用）"
+  "{} (unavailable)": "{}（不可用）",
+  "Read and update issues and projects": "讀取和更新議題與專案",
+  "Custom server": "自訂伺服器"
 }

@@ -7034,5 +7034,7 @@
   "Default host for new worktrees when the project is available there.": "Host padrão para novas worktrees quando o projeto estiver disponível nele.",
   "Follow active workspace": "Seguir o espaço de trabalho ativo",
   "Run on": "Executar em",
-  "{} (unavailable)": "{} (indisponível)"
+  "{} (unavailable)": "{} (indisponível)",
+  "Read and update issues and projects": "Ler e atualizar issues e projetos",
+  "Custom server": "Servidor personalizado"
 }

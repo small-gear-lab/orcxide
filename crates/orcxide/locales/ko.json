@@ -6928,5 +6928,7 @@
   "Default host for new worktrees when the project is available there.": "프로젝트를 사용할 수 있는 경우 새 워크트리의 기본 호스트입니다.",
   "Follow active workspace": "활성 워크스페이스 따르기",
   "Run on": "실행 위치",
-  "{} (unavailable)": "{} (사용 불가)"
+  "{} (unavailable)": "{} (사용 불가)",
+  "Read and update issues and projects": "이슈와 프로젝트 읽기 및 업데이트",
+  "Custom server": "사용자 지정 서버"
 }

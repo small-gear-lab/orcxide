@@ -6927,5 +6927,7 @@
   "Default host for new worktrees when the project is available there.": "プロジェクトが利用可能な場合、新規ワークツリーを作成するデフォルトのホスト。",
   "Follow active workspace": "アクティブなワークスペースに従う",
   "Run on": "実行先",
-  "{} (unavailable)": "{} (利用不可)"
+  "{} (unavailable)": "{} (利用不可)",
+  "Read and update issues and projects": "Issue とプロジェクトの閲覧・更新",
+  "Custom server": "カスタムサーバー"
 }

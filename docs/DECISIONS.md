@@ -6157,3 +6157,15 @@ still name a repository on a host on its own, and there is no setting to keep th
 grouping"). Hosts of paired Orca servers are not offered, as orcxide has none of their projects. Where two projects
 here are clones of one repository, the copy on the host goes under the first. A dialog that is opened from a task or an
 issue stays on this computer, as only a workspace here keeps the link.
+
+## The catalog of MCP servers
+
+"Add a server" lists Orca's catalog (`src/shared/mcp-servers/mcp-server-catalog.ts` at ff0a65441) with its categories
+and lines, over the fields that take anything else. A press adds the server by its address; the agents sign in to it
+themselves. A server whose address has a part that differs from account to account is put in the fields with Orca's
+default, to be looked at before it is added.
+
+Not as in Orca: GitHub is left out, as it takes a token in a header and the servers of the settings keep none; there
+are no logos (brand material) and no search. Not built of the rest of Orca's page: sign-in, headers and saved keys,
+the tools of a server, moving a server of an agent to Orca, "Restart idle sessions" and hosts other than this one.
+

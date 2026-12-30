@@ -7218,5 +7218,7 @@
   "Default host for new worktrees when the project is available there.": "Сервер по умолчанию для новых рабочих деревьев, если проект доступен на нём.",
   "Follow active workspace": "Как в активном рабочем пространстве",
   "Run on": "Запустить на",
-  "{} (unavailable)": "{} (недоступно)"
+  "{} (unavailable)": "{} (недоступно)",
+  "Read and update issues and projects": "Чтение и изменение задач и проектов",
+  "Custom server": "Свой сервер"
 }

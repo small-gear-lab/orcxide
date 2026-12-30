@@ -162,6 +162,7 @@ mod launch_picker;
 mod linear_project;
 mod linked_work;
 mod listing;
+mod mcp_catalog;
 mod mcp_servers;
 mod name_search;
 mod nesting;
