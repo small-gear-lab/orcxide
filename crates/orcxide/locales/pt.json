@@ -6722,5 +6722,7 @@
   "{} agent to resume": "{} agente para retomar",
   "{} agents to resume": "{} agentes para retomar",
   "Dismiss all": "Descartar tudo",
-  "{} asked you": "{} perguntou a você"
+  "{} asked you": "{} perguntou a você",
+  "Increase reasoning effort": "Aumentar o esforço de raciocínio",
+  "Decrease reasoning effort": "Diminuir o esforço de raciocínio"
 }

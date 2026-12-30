@@ -6615,5 +6615,7 @@
   "{} agent to resume": "再開可能な Agent {} 個",
   "{} agents to resume": "再開する Agent {} 件",
   "Dismiss all": "すべて非表示",
-  "{} asked you": "{} から質問があります"
+  "{} asked you": "{} から質問があります",
+  "Increase reasoning effort": "推論レベルを上げる",
+  "Decrease reasoning effort": "推論レベルを下げる"
 }

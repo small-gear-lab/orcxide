@@ -15,6 +15,7 @@ mod details;
 mod find;
 mod handoff;
 pub(super) use find::FindInChat;
+pub(super) use options::{DecreaseReasoningEffort, IncreaseReasoningEffort};
 pub(in crate::workbench) mod host;
 pub(super) mod idle;
 mod issue_links;
@@ -127,6 +128,8 @@ pub(super) struct Chat {
     context: Option<orcxide_core::Context>,
     /// The model that answered last.
     model: Option<String>,
+    /// The effort that was switched to here, of an agent that does not say which it has.
+    effort: Option<String>,
     spent: Option<orcxide_core::UsageLimit>,
     /// The pictures of each message.
     pictures: Vec<Vec<rows::Drawn>>,
@@ -274,6 +277,7 @@ impl Workbench {
             background: Vec::new(),
             context: None,
             model: None,
+            effort: None,
             spent: None,
             pictures: Vec::new(),
             limit: rows::FIRST,

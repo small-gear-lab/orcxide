@@ -6643,5 +6643,7 @@
   "{} agent to resume": "Devam ettirilecek {} ajan",
   "{} agents to resume": "Devam ettirilecek {} ajan",
   "Dismiss all": "Tümünü kaldır",
-  "{} asked you": "{} size bir soru sordu"
+  "{} asked you": "{} size bir soru sordu",
+  "Increase reasoning effort": "Akıl yürütme düzeyini artır",
+  "Decrease reasoning effort": "Akıl yürütme düzeyini azalt"
 }

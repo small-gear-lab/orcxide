@@ -3,6 +3,7 @@
 //   src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex.ts
 //   src/renderer/src/components/native-chat/session/options/terminal/claude-model-switch-confirmation.ts
 //   src/renderer/src/components/native-chat/session/options/controls/native-chat-permission-mode-labels.ts
+//   src/shared/native-chat/input/session-options/native-chat-effort-levels.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The model, effort and permission mode of the agent of a chat, switched with its own commands.
@@ -31,6 +32,40 @@ const EFFORTS: [(&str, &str); 5] = [
     ("xhigh", "Extra high"),
     ("max", "Max"),
 ];
+
+// The derives that `actions!` writes are not ours to change.
+#[allow(clippy::derive_partial_eq_without_eq)]
+mod keys {
+    gpui_kit::actions!(chat, [IncreaseReasoningEffort, DecreaseReasoningEffort]);
+}
+pub(in crate::workbench) use keys::{DecreaseReasoningEffort, IncreaseReasoningEffort};
+
+/// Where a step of the effort goes.
+#[derive(Debug, PartialEq, Eq)]
+enum Step<'a> {
+    To(&'a str),
+    /// There is no level further that way.
+    AtEnd,
+}
+
+/// The level one step up or down of `levels`, weakest first; `None` when the effort can not be stepped. No current
+/// level is the agent's own default, one step below the first.
+fn stepped<'a>(levels: &[&'a str], current: Option<&str>, up: bool) -> Option<Step<'a>> {
+    let at = match current {
+        Some(current) => Some(levels.iter().position(|level| *level == current)?),
+        None => None,
+    };
+    if levels.len() < 2 {
+        return None;
+    }
+    let next = match (at, up) {
+        (None, up) => up.then_some(0),
+        (Some(at), true) => Some(at + 1),
+        (Some(at), false) => at.checked_sub(1),
+    };
+    let next = next.and_then(|next| levels.get(next));
+    Some(next.map_or(Step::AtEnd, |level| Step::To(level)))
+}
 
 /// The permission modes of a structured chat, by their names there and here.
 const MODES: [(&str, &str); 5] = [
@@ -114,6 +149,58 @@ impl Workbench {
             (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
         ];
         self.write_to(pane, &kind, writes, Kept::Nothing, cx);
+    }
+
+    /// Take the effort of the agent of the chat one level up or down, as far as it can be told now. `false` when it can
+    /// not, so that the key keeps what it does in the field.
+    pub(in crate::workbench) fn step_effort(&mut self, up: bool, cx: &Context<Self>) -> bool {
+        let Some(chat) = self.chat.as_ref().filter(|chat| self.idle(chat, cx)) else {
+            return false;
+        };
+        // The list of names that the composer offers has the arrows.
+        if !chat.composer.offered.is_empty() || offered(&chat.status_file).is_some() {
+            return false;
+        }
+        let structured = crate::structured::marker(&chat.status_file).exists();
+        let live = structured
+            .then(|| crate::structured::Live::read(&chat.status_file))
+            .flatten()
+            .unwrap_or_default();
+        let levels: Vec<&str>;
+        let current = match chat.kind() {
+            "claude" => {
+                levels = EFFORTS.map(|(id, _)| id).to_vec();
+                live.effort.as_deref().or(chat.effort.as_deref())
+            }
+            "codex" if structured => {
+                let model = live
+                    .models
+                    .iter()
+                    .find(|m| live.model.as_ref() == Some(&m.id));
+                levels = model
+                    .map_or_default(|model| model.efforts.iter().map(String::as_str).collect());
+                live.effort.as_deref()
+            }
+            _ => return false,
+        };
+        match stepped(&levels, current, up) {
+            Some(Step::To(level)) => {
+                let level = level.to_owned();
+                self.set_effort(level, cx);
+                true
+            }
+            // At either end the key is taken all the same.
+            Some(Step::AtEnd) => true,
+            None => false,
+        }
+    }
+
+    /// Switch the effort of the agent of the chat with its command.
+    fn set_effort(&mut self, level: String, cx: &Context<Self>) {
+        self.send_command(format!("/effort {level}"), cx);
+        if let Some(chat) = &mut self.chat {
+            chat.effort = Some(level);
+        }
     }
 
     /// Switch the model of Claude Code, and agree when it asks about what it cached.
@@ -246,7 +333,7 @@ impl Workbench {
                     let (workbench, level) = (workbench.clone(), level.clone());
                     menu = menu.item(PopupMenuItem::new(name).on_click(move |_, _, cx| {
                         let _ = workbench.update(cx, |this, cx| {
-                            this.send_command(format!("/effort {level}"), cx);
+                            this.set_effort(level.clone(), cx);
                         });
                     }));
                 }
@@ -304,7 +391,7 @@ impl Workbench {
                 let workbench = workbench.clone();
                 menu = menu.item(PopupMenuItem::new(tr(name)).on_click(move |_, _, cx| {
                     let _ = workbench.update(cx, |this, cx| {
-                        this.send_command(format!("/effort {level}"), cx);
+                        this.set_effort(level.to_owned(), cx);
                     });
                 }));
             }
@@ -425,7 +512,21 @@ fn offered(status_file: &std::path::Path) -> Option<Vec<(String, String)>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{asks_to_switch, permission_mode};
+    use super::{Step, asks_to_switch, permission_mode, stepped};
+
+    #[test]
+    fn the_effort_is_stepped_from_the_agents_own_level_to_the_ends() {
+        let levels = ["low", "medium", "high"];
+        let to = |current, up| stepped(&levels, current, up);
+        assert_eq!(to(None, true), Some(Step::To("low")));
+        assert_eq!(to(None, false), Some(Step::AtEnd));
+        assert_eq!(to(Some("low"), true), Some(Step::To("medium")));
+        assert_eq!(to(Some("low"), false), Some(Step::AtEnd));
+        assert_eq!(to(Some("high"), true), Some(Step::AtEnd));
+        // A level that is not listed, and a list with nothing to step through.
+        assert_eq!(stepped(&levels, Some("ultra"), true), None);
+        assert_eq!(stepped(&["low"], None, true), None);
+    }
 
     #[test]
     fn the_foot_of_the_screen_says_the_permission_mode() {

@@ -181,6 +181,8 @@ const YIELDING: &[&str] = &[
     "FindInEditor",
     "ReplaceInEditor",
     "FindInChat",
+    "IncreaseReasoningEffort",
+    "DecreaseReasoningEffort",
     "BotItemBack",
     "BotItemPrevious",
     "BotItemNext",
@@ -276,7 +278,9 @@ mod shortcut_names {
         BrowserHardReload, BrowserReload, BrowserZoomIn, BrowserZoomOut, BrowserZoomReset,
         FindInBrowser, ShowBrowserHistory,
     };
-    pub(super) use super::super::chat::FindInChat;
+    pub(super) use super::super::chat::{
+        DecreaseReasoningEffort, FindInChat, IncreaseReasoningEffort,
+    };
     pub(super) use super::super::code::{GoToSymbol, NavigateBack, NavigateForward};
     pub(super) use super::super::dashboard::ToggleDashboard;
     pub(super) use super::super::file_view::{FindInEditor, ReplaceInEditor};
@@ -464,6 +468,8 @@ shortcuts! {
     }
     "Chat" {
         FindInChat, "Find in chat", IN_CHAT, ["ctrl-f"];
+        IncreaseReasoningEffort, "Increase reasoning effort", IN_CHAT, ["shift-up"];
+        DecreaseReasoningEffort, "Decrease reasoning effort", IN_CHAT, ["shift-down"];
         ToggleChat, "Switch between Chat UI and terminal", CONTEXT, ["ctrl-shift-f11", "ctrl-shift-j"];
     }
     "Bots" {
@@ -599,7 +605,8 @@ pub(super) fn check_key(name: &str, key: &str) -> Result<(), Refused> {
         && stroke.key[1..].chars().all(|c| c.is_ascii_digit());
     // Keys that type nothing of their own may stand alone where they do not reach a terminal or a field.
     let bare = (name == "ExplorerDelete" && matches!(stroke.key.as_str(), "delete" | "backspace"))
-        || (stroke.modifiers.shift && stroke.key == "insert");
+        || (stroke.modifiers.shift && stroke.key == "insert")
+        || (name.ends_with("ReasoningEffort") && stroke.modifiers.shift && stroke.key.len() > 1);
     if !held && !function && !bare {
         return Err(Refused::NeedsModifier);
     }

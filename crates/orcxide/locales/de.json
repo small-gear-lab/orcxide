@@ -6716,5 +6716,7 @@
   "{} agent to resume": "{} Agent zum Fortsetzen",
   "{} agents to resume": "{} Agenten zum Fortsetzen",
   "Dismiss all": "Alle verwerfen",
-  "{} asked you": "{} hat dich gefragt"
+  "{} asked you": "{} hat dich gefragt",
+  "Increase reasoning effort": "Denkaufwand erhöhen",
+  "Decrease reasoning effort": "Denkaufwand verringern"
 }

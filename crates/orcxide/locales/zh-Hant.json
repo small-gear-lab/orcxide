@@ -6616,5 +6616,7 @@
   "{} agent to resume": "{} 個代理程式待恢復",
   "{} agents to resume": "{} 個代理程式待恢復",
   "Dismiss all": "全部忽略",
-  "{} asked you": "{} 向你提問"
+  "{} asked you": "{} 向你提問",
+  "Increase reasoning effort": "提高推理強度",
+  "Decrease reasoning effort": "降低推理強度"
 }

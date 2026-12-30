@@ -6906,5 +6906,7 @@
   "{} agent to resume": "{} агент для возобновления",
   "{} agents to resume": "{} агента для возобновления",
   "Dismiss all": "Скрыть все",
-  "{} asked you": "{} задал вам вопрос"
+  "{} asked you": "{} задал вам вопрос",
+  "Increase reasoning effort": "Увеличить глубину рассуждений",
+  "Decrease reasoning effort": "Уменьшить глубину рассуждений"
 }

@@ -28,6 +28,7 @@ use crate::i18n::{tr, trf};
 use crate::pictures;
 use crate::workbench::chat::Reply;
 use crate::workbench::chat::host::{commands_there, files_there, skills_there};
+use crate::workbench::chat::{DecreaseReasoningEffort, IncreaseReasoningEffort};
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -432,6 +433,21 @@ impl Workbench {
             });
         })
         .detach();
+    }
+
+    /// Shift and an arrow select in the field where the effort can not be stepped.
+    fn on_effort_keys(composer: Div, cx: &Context<Self>) -> Div {
+        composer
+            .on_action(cx.listener(|this, _: &IncreaseReasoningEffort, _, cx| {
+                if !this.step_effort(true, cx) {
+                    cx.propagate();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &DecreaseReasoningEffort, _, cx| {
+                if !this.step_effort(false, cx) {
+                    cx.propagate();
+                }
+            }))
     }
 
     /// Move the choice in the list of names; false when there is no list.
@@ -992,6 +1008,7 @@ impl Workbench {
                     cx.stop_propagation();
                 }
             }))
+            .map(|composer| Self::on_effort_keys(composer, cx))
             .capture_action(cx.listener(|this, action: &Enter, window, cx| {
                 if (!action.shift && this.accept_offer(None, window, cx))
                     || this.enter_in_composer(action, window, cx)

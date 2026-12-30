@@ -1030,8 +1030,15 @@ fn a_model_and_a_mode_are_switched_with_the_commands_of_the_agent(cx: &mut TestA
     };
     cx.update(|_, cx| view.update(cx, |workbench, cx| workbench.switch_model("haiku", cx)));
     click_selector("option-permissions", cx);
+    // Nothing says which effort it has, so the first step up is the lowest level.
+    cx.simulate_keystrokes("shift-up");
+    cx.simulate_keystrokes("shift-up");
     let started = Instant::now();
-    while !(heard().contains("/model haiku") && heard().contains("\x1b[Z")) {
+    while !(heard().contains("/model haiku")
+        && heard().contains("\x1b[Z")
+        && heard().contains("/effort low")
+        && heard().contains("/effort medium"))
+    {
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "heard {:?}",
