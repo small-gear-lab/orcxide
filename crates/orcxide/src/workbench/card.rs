@@ -33,7 +33,7 @@ use super::Workbench;
 use super::agent_menu::AgentRow;
 use super::details::name_of;
 use super::listing::{Entry, GroupBy, Head, PrGroup, lineage_key};
-use super::sidebar::small;
+use super::sidebar::{avatar_of, small};
 use crate::config::PrRefresh;
 use crate::dashboard::Review;
 use crate::github::branch::State as Checked;
@@ -760,10 +760,13 @@ impl Workbench {
             .flatten()
         {
             let selector = format!("made-by-{id}");
+            let named = SharedString::from(trf("Made by {}", &[&bot.name]));
             badges.push(
                 div()
+                    .id(("made-by", id))
                     .debug_selector(move || selector)
-                    .child(trf("Made by {}", &[&bot.name]))
+                    .tooltip(move |window, cx| Tooltip::new(named.clone()).build(window, cx))
+                    .child(avatar_of(bot, px(14.)).text_size(px(9.)))
                     .into_any_element(),
             );
         }

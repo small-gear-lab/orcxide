@@ -2692,6 +2692,8 @@ GitLab and of Linear), so does this. It tells the host of a picture that it was 
   and `curl` drops it when the answer sends elsewhere.
 - Who wrote a comment is shown with their picture, or with their initials: GitHub's from `<host>/<login>.png` (a bot has
   none), the others as their answers name them.
+- The picture of a bot stands on the tabs of its chats, on the card of a workspace that it made and beside a message
+  that it sent to another, and the author of an issue or a pull request has theirs in the card of its link.
 - Missing: the pictures of a private repository of GitHub that only its page can show, which Orca gets through the
   HTML that GitHub makes of a text; and avatars in the lists, the menus of people and the events of an issue.
 

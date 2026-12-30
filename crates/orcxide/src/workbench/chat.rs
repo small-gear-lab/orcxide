@@ -235,9 +235,11 @@ pub(super) fn row_times(chat: &Chat) -> Vec<Option<i64>> {
 
 /// Which of what the settings can leave out of a chat is shown.
 #[derive(Clone, Copy)]
-struct Shown {
+struct Shown<'a> {
     visuals: bool,
     file_changes: bool,
+    /// Whose pictures stand beside what they sent.
+    bots: &'a [orcxide_core::Bot],
 }
 
 /// Orca's widths of the chat: none for one as wide as its place.
@@ -567,7 +569,7 @@ impl Workbench {
         pulls: Option<&link_card::Asking>,
         found: Option<usize>,
         new: Option<usize>,
-        shown: Shown,
+        shown: Shown<'_>,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let working = chat.live();
@@ -605,7 +607,7 @@ impl Workbench {
                         shows_visuals: shown.visuals,
                         growing: working && index + 1 == chat.messages.len(),
                     };
-                    Self::mail_card(chat, index, message, cx)
+                    Self::mail_card(chat, index, message, shown.bots, cx)
                         .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))
                 }
             };
@@ -961,6 +963,7 @@ impl Workbench {
             Shown {
                 visuals,
                 file_changes: self.prefs.chat.file_changes,
+                bots: &self.bots.list,
             },
             cx,
         );

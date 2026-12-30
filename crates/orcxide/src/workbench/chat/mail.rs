@@ -21,7 +21,8 @@ use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::confirm::{Choice, Confirmation, Line};
 use crate::workbench::dialog::button;
-use orcxide_core::Message;
+use crate::workbench::sidebar::avatar_of;
+use orcxide_core::{Bot, Message};
 
 /// A message between agents.
 #[derive(Debug, PartialEq, Eq)]
@@ -31,6 +32,8 @@ struct Card {
     /// Its first line.
     preview: String,
     body: String,
+    /// The name of who sent it, where it says one.
+    from: Option<String>,
 }
 
 fn first_line(text: &str) -> String {
@@ -48,6 +51,7 @@ fn task(text: &str, from: Option<&str>) -> Option<Card> {
         lead: trf("Task from {}", &[from.unwrap_or_else(|| tr("an agent"))]),
         preview: first_line(body),
         body: body.to_owned(),
+        from: None,
     })
 }
 
@@ -56,6 +60,7 @@ fn bot_mail(text: &str) -> Option<Card> {
     let message = crate::cli::typed_message(text)?;
     Some(Card {
         lead: trf("Message from {}", &[message.from]),
+        from: Some(message.from.to_owned()),
         preview: message.subject,
         body: message.body,
     })
@@ -92,6 +97,7 @@ fn announced(mail: &[Mail], count: usize, at: i64) -> Option<Card> {
             .map(|m| whole(m))
             .collect::<Vec<_>>()
             .join("\n\n---\n\n"),
+        from: None,
     })
 }
 
@@ -106,12 +112,13 @@ fn card(message: &Message, mail: &[Mail], coordinator: Option<&str>) -> Option<C
     )
 }
 
-/// The line of a message between agents.
-fn line(card: &Card) -> Div {
+/// The line of a message between agents, behind the mark of its sender where there is one.
+fn line(card: &Card, mark: Option<Stateful<Div>>) -> Div {
     div()
         .flex()
         .gap_2()
         .min_w_0()
+        .children(mark)
         .child(div().flex_none().child(card.lead.clone()))
         .child(
             div()
@@ -128,6 +135,7 @@ impl Workbench {
         chat: &Chat,
         index: usize,
         message: &Message,
+        bots: &[Bot],
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let card = card(
@@ -142,17 +150,28 @@ impl Workbench {
                 .map_or_else(|| index.to_string(), |at| at.to_string())
         );
         let open = chat.opened.contains(&key);
+        // A bot that sent it is told by its picture too, as in Orca.
+        let sender = (card.from.as_deref()).and_then(|from| bots.iter().find(|b| b.name == from));
         Some(
             div()
                 .debug_selector(move || format!("agent-mail-{index}"))
                 .flex()
                 .flex_col()
                 .child(
-                    line(&card)
-                        .id(("agent-mail", index))
-                        .cursor_pointer()
-                        .text_color(cx.theme().muted_foreground)
-                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
+                    line(
+                        &card,
+                        sender.map(|bot| {
+                            let picture = avatar_of(bot, px(14.)).text_size(px(9.));
+                            div()
+                                .id(("mail-sender", index))
+                                .debug_selector(move || format!("mail-sender-{index}"))
+                                .child(picture)
+                        }),
+                    )
+                    .id(("agent-mail", index))
+                    .cursor_pointer()
+                    .text_color(cx.theme().muted_foreground)
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
                 )
                 .when(open, |row| {
                     let noting = Self::noting(chat.pane, cx);
@@ -173,6 +192,7 @@ impl Workbench {
                 lead: lead_of(mail),
                 preview: first_line(&mail.subject),
                 body: whole(mail),
+                from: None,
             };
             // It opens as the rows of the conversation do, so that it can be read before it is sent or deleted.
             let key = format!("waiting-{}", mail.id);
@@ -194,7 +214,7 @@ impl Workbench {
                 .items_center()
                 .gap_2()
                 .child(
-                    line(&card)
+                    line(&card, None)
                         .id(opener.clone())
                         .debug_selector(move || opener.to_string())
                         .flex_1()

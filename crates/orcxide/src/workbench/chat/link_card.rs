@@ -26,6 +26,7 @@ use super::{issue_links, opened};
 use crate::github::Gh;
 use crate::i18n::{tr, trf};
 use crate::link_preview::{self, Picture, Preview};
+use crate::workbench::web_picture::{by, github_avatar};
 
 /// How long a preview is kept, how long that there is none, and how many are.
 const FRESH: Duration = Duration::from_mins(10);
@@ -457,8 +458,8 @@ fn issue(item: &Item, address: &str, cx: &App) -> Div {
     let (repository, number) = github_item(address).map_or_else(Default::default, |found| {
         (format!("{}/{}", found.0, found.1), format!("#{}", found.2))
     });
+    let author = Some(item.author.clone()).filter(|author| !author.is_empty());
     let footer = [
-        Some(item.author.clone()).filter(|author| !author.is_empty()),
         item.updated.map(|at| trf("updated {}", &[&ago(at)])),
         (item.pull && (item.additions > 0 || item.deletions > 0))
             .then(|| format!("+{} -{}", item.additions, item.deletions)),
@@ -495,7 +496,19 @@ fn issue(item: &Item, address: &str, cx: &App) -> Div {
                         .child(name.clone())
                 }))
         }))
-        .child(div().text_xs().text_color(muted).child(footer.join(" · ")))
+        .child({
+            let mut rest = footer.join(" · ");
+            let line = div().flex().items_center().text_xs().text_color(muted);
+            line.children(author.map(|author| {
+                let picture = github_avatar(address, &author);
+                if !rest.is_empty() {
+                    rest.insert_str(0, " · ");
+                }
+                let name = author.clone();
+                by(&picture, &author, name, cx)
+            }))
+            .child(rest)
+        })
 }
 
 impl Render for LinkCard {

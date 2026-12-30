@@ -13,10 +13,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, Selectable as _, Sizable as _, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use orcxide_core::Bot;
 
 use super::pane_drag::DraggedPane;
 use super::pins::close_glyph;
 use super::side::Side;
+use super::sidebar::avatar_of;
 use super::tab_card::{Card, with_card};
 use super::tabs::{Dragged, Named, Rename};
 use super::tours::TourTarget;
@@ -532,6 +534,11 @@ impl Workbench {
         (title, agent)
     }
 
+    /// The bot whose chat the tab is: one of an agent in the bot's home.
+    fn bot_of_tab(&self, tab: &Tab) -> Option<&Bot> {
+        self.bot_here().filter(|_| Self::chat_agent(tab).is_some())
+    }
+
     /// The field a name is typed into; Escape leaves the name as it was.
     pub(super) fn name_field(rename: &Rename, cx: &Context<Self>) -> Div {
         div()
@@ -606,9 +613,20 @@ impl Workbench {
             .on_drop(cx.listener(move |this, dragged: &DraggedPane, window, cx| {
                 this.drop_pane_on_tab(dragged.pane, (group, place), id, window, cx);
             }))
-            .child(status.map_or_else(
-                || Icon::new(IconName::SquareTerminal).size_3p5().flex_none(),
-                |status| crate::look::status_icon(status, cx),
+            .children(self.bot_of_tab(tab).map(|bot| {
+                let selector = format!("tab-bot-{id}");
+                let picture = avatar_of(bot, px(12.)).text_size(px(8.));
+                picture
+                    .debug_selector(move || selector)
+                    .when(!shown, |picture| picture.opacity(0.7))
+            }))
+            // The picture of the bot takes the place of that of a terminal, beside what the agent does.
+            .children(status.map_or_else(
+                || {
+                    let terminal = || Icon::new(IconName::SquareTerminal).size_3p5().flex_none();
+                    self.bot_of_tab(tab).is_none().then(terminal)
+                },
+                |status| Some(crate::look::status_icon(status, cx)),
             ))
             .child(renaming.map_or_else(
                 || {
