@@ -1043,7 +1043,11 @@ fn note(status: &Path, key: &str, value: Value) {
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_else(|| json!({}));
     kept[key] = value;
-    let _ = fs::write(file, kept.to_string());
+    // Written beside and renamed: the menus and tests read this file while the agent goes on telling.
+    let new = status.with_extension("acp-models-new");
+    if fs::write(&new, kept.to_string()).is_ok() {
+        let _ = fs::rename(new, file);
+    }
 }
 
 /// The commands that the agent of the chat beside `status` says it takes, each with what it is for.
