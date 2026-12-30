@@ -5757,3 +5757,11 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   `--after`.** With `--json`, `list` prints `{"items": [...], "nextCursor": ...}` as Orca's does. An event is numbered
   within its item, not across all items.
 - **Not built:** `--for` and `--chat`, which make or move an item in another chat or for another bot by way of a request.
+
+## A check-back on an item that waits (ported from Orca)
+
+- **An item that has waited 3 days with no automation to wake its bot is asked about once**, as in Orca: an event on
+  the item and a message to its chat. It is checked while a window is open, which is where this program keeps a bot's
+  chats. A snoozed item, one the owner took and one of a paused bot are left alone.
+- **Not built:** the note to a turn about idle items, the wait that a usage limit puts on an item, and the unanswered
+  question put on an item.

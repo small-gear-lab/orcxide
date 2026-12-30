@@ -153,6 +153,36 @@ impl Workbench {
         }
     }
 
+    /// Owe a bot a question about each item that waited three days with no automation set to wake it. A paused bot is
+    /// left alone.
+    fn check_back_on_waits(&mut self) {
+        let now = jiff::Timestamp::now().as_second();
+        let active = |bot: &str| {
+            let mut bots = self.bots.list.iter();
+            bots.any(|b| b.folder == bot && !b.settings.paused)
+        };
+        let woken = |links: &[String]| {
+            let store = self.bots.automations.as_ref();
+            store.is_some_and(|store| !link_facts::active_waits(store, links).is_empty())
+        };
+        let due: Vec<u64> = self
+            .bots
+            .items
+            .iter()
+            .filter(|item| item.check_back_due(now) && active(&item.bot) && !woken(&item.links))
+            .map(|item| item.number)
+            .collect();
+        let Some(store) = self.bots.shown().filter(|_| !due.is_empty()) else {
+            return;
+        };
+        for number in due {
+            if let Err(error) = store.items().check_back(number, now) {
+                self.sidebar.report(error);
+            }
+        }
+        self.read_items();
+    }
+
     /// Read the items again; whether they changed.
     pub(super) fn read_items(&mut self) -> bool {
         let Some(store) = self.bots.shown() else {
@@ -201,6 +231,7 @@ impl Workbench {
             cx.notify();
         }
         self.tell_questions(window, cx);
+        self.check_back_on_waits();
         self.read_facts(cx);
         let owed: Vec<(u64, String, Option<PathBuf>)> = self
             .bots

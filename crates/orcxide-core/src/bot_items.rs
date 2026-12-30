@@ -141,6 +141,23 @@ pub struct Item {
 }
 
 impl Item {
+    /// Whether it has waited three days and its bot was not asked about this wait.
+    // As `bot-item-waiting-check-back.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+    // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    #[must_use]
+    pub fn check_back_due(&self, now: i64) -> bool {
+        if self.status != ItemStatus::Waiting || self.snoozed(now) || self.assigned_owner {
+            return false;
+        }
+        let Some(since) = self.events.iter().rposition(|e| e.text.starts_with("→ ")) else {
+            return false;
+        };
+        now - self.events[since].at >= CHECK_BACK_AFTER
+            && !self.events[since..]
+                .iter()
+                .any(|e| e.text.starts_with(CHECKED_BACK))
+    }
+
     /// Whether the owner hid it until a time that has not come.
     #[must_use]
     pub fn snoozed(&self, now: i64) -> bool {
@@ -322,6 +339,11 @@ fn told(item: &Item, said: &str, answered: bool) -> String {
         item.number, item.title
     )
 }
+
+/// How long an item waits, with nothing set to wake its bot, before the bot is asked about it once.
+const CHECK_BACK_AFTER: i64 = 3 * 24 * 60 * 60;
+/// How the event of that asking starts.
+const CHECKED_BACK: &str = "Waited 3 days";
 
 /// Why a stale item is canceled.
 #[must_use]
@@ -871,6 +893,36 @@ impl Items {
         })
     }
 
+    /// Ask the bot, once, about an item that has waited three days; whoever calls it says that nothing else wakes
+    /// the bot.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such item, or the file cannot be written.
+    pub fn check_back(&self, number: u64, at: i64) -> Result<(), String> {
+        self.one(number, |item| {
+            if !item.check_back_due(at) {
+                return Ok(());
+            }
+            let on = if item.wait.is_empty() {
+                String::new()
+            } else {
+                format!(" on \"{}\"", item.wait)
+            };
+            item.owed.push(format!(
+                "Item #{} \"{}\": it has waited 3 days{on} with nothing set to wake you. [orcxide: Check it, then \
+                 set a wait, move it, or close it.]",
+                item.number, item.title
+            ));
+            item.note(
+                at,
+                false,
+                format!("{CHECKED_BACK}{on} with nothing set to wake you."),
+            );
+            Ok(())
+        })
+    }
+
     /// Take what is owed to the bot of an item, to give it; whoever asks first gets it.
     ///
     /// # Errors
@@ -1004,6 +1056,28 @@ mod tests {
             prompt: prompt.to_owned(),
             ..ItemQuestion::default()
         }
+    }
+
+    #[test]
+    fn an_item_that_waited_three_days_is_asked_about_once() {
+        let root = std::env::temp_dir().join(format!("orcxide-check-back-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("directory");
+        let items = Items::new(root.join("items.json"));
+        let change = ItemChange {
+            title: Some("Ship".to_owned()),
+            status: Some(ItemStatus::Waiting),
+            wait: Some("CI".to_owned()),
+            ..ItemChange::default()
+        };
+        let number = items.add("scout", change, None, 0).expect("add");
+        let item = || items.list().expect("read").remove(0);
+        assert!(!item().check_back_due(CHECK_BACK_AFTER - 1));
+        assert!(item().check_back_due(CHECK_BACK_AFTER));
+        items.check_back(number, CHECK_BACK_AFTER).expect("asked");
+        assert!(item().owed[0].contains("waited 3 days on \"CI\""));
+        assert!(!item().check_back_due(CHECK_BACK_AFTER * 3));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
