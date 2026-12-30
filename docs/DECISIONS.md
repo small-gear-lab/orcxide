@@ -1938,8 +1938,14 @@ the window's own look rather than in place as it will appear; the hint that offe
 The tasks have a second view, "Projects", beside the pull requests and issues, as in Orca. It asks GitHub's GraphQL
 API through `gh api graphql`, so it needs nothing but the `project` scope of the account that `gh` is signed in as.
 
-- Only table layouts are shown, which is what Orca shows too. Another layout says so and keeps its place among the
-  views.
+- A view is drawn in its layout, as in Orca: a table, a board or a roadmap. A board takes its columns from the field
+  the view names for them, else from Status; a card that is dragged to another column is given its value, and when that replaces one the card has, it is asked
+  about first, naming it (Orca gives it at once). A
+  roadmap places items by the start and target dates of the view, else by its iteration, and is zoomed to months,
+  quarters or years; the zoom is kept beside the columns. A board or roadmap that has no field to be drawn from lists
+  the items in the table. Differences from Orca: cards name their assignees in words instead of pictures, dates are
+  written in the style of the other dates of orcxide, and the names beside the time line have no header of their own
+  that stays while it is scrolled.
 - The columns, the grouping and the order are those of the view; the order is applied here, because the API gives the
   items in the order of the project. At most 500 items are read, and the view says when there are more.
 - Fields that the project itself keeps (single select, iteration, text, number, date) are changed by pressing them.

@@ -385,6 +385,18 @@ pub fn full(at: DateTime) -> String {
     }
 }
 
+/// The month of `at` alone: `month: 'short'`.
+pub fn month_short(at: DateTime) -> String {
+    let month = names(language()).months[month(at)];
+    match language() {
+        Language::Japanese | Language::Chinese | Language::TraditionalChinese => {
+            format!("{month}月")
+        }
+        Language::Korean => format!("{month}월"),
+        _ => month.to_owned(),
+    }
+}
+
 /// A day of the year: `month: 'short', day: 'numeric'`.
 pub fn day(at: DateTime) -> String {
     let (m, d) = (names(language()).months[month(at)], at.day());

@@ -27,6 +27,8 @@ pub(super) struct Kept {
     pub(super) hidden: BTreeMap<String, BTreeSet<String>>,
     /// By the address of a view and the number of a field, how wide its column was made.
     pub(super) widths: BTreeMap<String, BTreeMap<String, f32>>,
+    /// How far apart the columns of a roadmap are: `Month`, `Quarter` or `Year`.
+    pub(super) zoom: String,
 }
 
 pub(super) fn same(a: &Summary, b: &Summary) -> bool {

@@ -3806,6 +3806,84 @@ fn a_project_is_chosen_and_a_field_of_it_changed(cx: &mut TestAppContext) {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Stands in for `gh`: a project with a board view and a roadmap view.
+const BOARD_GH: &str = r#"#!/bin/sh
+body=$(cat)
+case $body in
+*viewer*) echo '{"data":{"viewer":{"login":"me","projectsV2":{"nodes":[{"number":1,"title":"Road"}]},"organizations":{"nodes":[]}}}}' ;;
+*updateProjectV2ItemFieldValue*) printf '%s' "$body" > "$0.changed"; echo '{"data":{}}' ;;
+*"items(first"*) echo '{"data":{"node":{"items":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"I1","type":"ISSUE","content":{"title":"Fix it","number":4,"url":"https://github.com/me/x/issues/4"},"fieldValues":{"nodes":[{"optionId":"a","name":"Todo","field":{"id":"S"}},{"date":"2026-01-05","field":{"id":"B"}},{"date":"2026-02-20","field":{"id":"E"}}]}}]}}}}' ;;
+*) echo '{"data":{"user":{"projectV2":{"id":"P","title":"Road","url":"https://github.com/users/me/projects/1","views":{"nodes":[{"number":1,"name":"Board","layout":"BOARD_LAYOUT","filter":"","fields":{"nodes":[{"id":"T","name":"Title","dataType":"TITLE"},{"id":"S","name":"Status","dataType":"SINGLE_SELECT","options":[{"id":"a","name":"Todo","color":"GREEN"},{"id":"b","name":"Done","color":"RED"}]}]},"groupByFields":{"nodes":[]},"sortByFields":{"nodes":[]}},{"number":2,"name":"Plan","layout":"ROADMAP_LAYOUT","filter":"","fields":{"nodes":[{"id":"T","name":"Title","dataType":"TITLE"},{"id":"B","name":"Start date","dataType":"DATE"},{"id":"E","name":"Target date","dataType":"DATE"}]},"groupByFields":{"nodes":[]},"sortByFields":{"nodes":[]}}]}}}}}' ;;
+esac
+"#;
+
+#[gpui_kit::test]
+fn a_card_of_a_board_is_dragged_to_another_column_and_a_roadmap_is_drawn(cx: &mut TestAppContext) {
+    let root =
+        std::env::temp_dir().join(format!("orcxide-views-of-a-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let script = root.join("gh");
+    std::fs::write(&script, BOARD_GH).expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.gh_program = vec!["sh".to_owned(), script.display().to_string()];
+            workbench.set_project_file(root.join("github-project"));
+            workbench.toggle_tasks(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    press("mode-projects", cx);
+    press("project-0", cx);
+    let drag = |cx: &mut VisualTestContext| {
+        let card = cx.debug_bounds("board-card-0-0").expect("a card").center();
+        let column = cx
+            .debug_bounds("board-column-1")
+            .expect("a column")
+            .center();
+        cx.simulate_mouse_down(
+            card,
+            gpui_kit::MouseButton::Left,
+            gpui_kit::Modifiers::default(),
+        );
+        for at in [
+            card + gpui_kit::point(gpui_kit::px(8.), gpui_kit::px(8.)),
+            column,
+        ] {
+            cx.simulate_mouse_move(
+                at,
+                gpui_kit::MouseButton::Left,
+                gpui_kit::Modifiers::default(),
+            );
+        }
+        cx.simulate_mouse_up(
+            column,
+            gpui_kit::MouseButton::Left,
+            gpui_kit::Modifiers::default(),
+        );
+        cx.run_until_parked();
+    };
+    // The status that the card has is named, and nothing is sent until that is agreed to.
+    drag(cx);
+    let said = asked(&view, cx).expect("a question");
+    assert!(said.contains("Status: Todo is replaced."), "{said}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!root.join("gh.changed").exists());
+    drag(cx);
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    let changed = std::fs::read_to_string(root.join("gh.changed")).expect("changed");
+    assert!(changed.contains(r#""value":"b""#), "{changed}");
+    press("project-view-1", cx);
+    assert!(cx.debug_bounds("roadmap-bar-1").is_some());
+    press("roadmap-zoom-Year", cx);
+    let kept = std::fs::read_to_string(root.join("github-project.json")).expect("kept");
+    assert!(kept.contains(r#""zoom":"Year""#), "{kept}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[gpui_kit::test]
 fn the_first_start_has_a_guide_once(cx: &mut TestAppContext) {
     let root = std::env::temp_dir().join(format!("orcxide-guide-{}", std::process::id()));

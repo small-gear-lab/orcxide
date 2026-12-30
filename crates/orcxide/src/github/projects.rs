@@ -17,7 +17,7 @@
 //! GitHub Projects, asked with the `gh` of the user: the projects, the views of one, the items of a view, and the
 //! change of a field.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Value, json};
 
@@ -34,7 +34,7 @@ pub const PARENT_ISSUE: &str = "PARENT_ISSUE";
 
 const FIELD: &str = "fragment FieldConfig on ProjectV2FieldConfiguration {
   ... on ProjectV2Field { id name dataType }
-  ... on ProjectV2SingleSelectField { id name dataType options { id name } }
+  ... on ProjectV2SingleSelectField { id name dataType options { id name color } }
   ... on ProjectV2IterationField { id name dataType configuration {
     iterations { id title } completedIterations { id title } } }
 }";
@@ -185,6 +185,19 @@ pub fn list(gh: &Gh) -> Result<Vec<Summary>, String> {
     Ok(found)
 }
 
+/// The items of a list that is not one of GraphQL's.
+fn nodes_of(value: &Value) -> impl Iterator<Item = &Value> {
+    value.as_array().into_iter().flatten()
+}
+
+/// How a view is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Table,
+    Board,
+    Roadmap,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     pub id: String,
@@ -193,6 +206,8 @@ pub struct Field {
     pub data_type: String,
     /// What a single select or an iteration can be, in order: the number and the name of each.
     pub choices: Vec<(String, String)>,
+    /// The color of each choice of a single select, as GitHub names it, by its number.
+    pub colors: BTreeMap<String, String>,
 }
 
 impl Field {
@@ -208,11 +223,16 @@ impl Field {
         let mut offered = choices(&node["options"], "name");
         offered.extend(choices(&configuration["completedIterations"], "title"));
         offered.extend(choices(&configuration["iterations"], "title"));
+        let colors = nodes_of(&node["options"])
+            .map(|choice| (text(&choice["id"]), text(&choice["color"])))
+            .filter(|(_, color)| !color.is_empty())
+            .collect();
         Some(Self {
             id: node["id"].as_str()?.to_owned(),
             name: text(&node["name"]),
             data_type: text(&node["dataType"]),
             choices: offered,
+            colors,
         })
     }
 
@@ -229,8 +249,9 @@ impl Field {
 pub struct View {
     pub number: u32,
     pub name: String,
-    /// A board and a roadmap are not drawn here.
-    pub table: bool,
+    pub layout: Layout,
+    /// The field whose choices a board view says its columns are.
+    pub column: Option<Field>,
     pub filter: String,
     pub fields: Vec<Field>,
     pub group: Option<Field>,
@@ -252,12 +273,18 @@ impl View {
                 name: tr("Type").to_owned(),
                 data_type: TYPE.to_owned(),
                 choices: Vec::new(),
+                colors: BTreeMap::new(),
             },
         );
         Self {
             number: number(&node["number"]),
             name: text(&node["name"]),
-            table: node["layout"] == "TABLE_LAYOUT",
+            layout: match node["layout"].as_str() {
+                Some("BOARD_LAYOUT") => Layout::Board,
+                Some("ROADMAP_LAYOUT") => Layout::Roadmap,
+                _ => Layout::Table,
+            },
+            column: nodes(&node["verticalGroupByFields"]).find_map(Field::of),
             filter: text(&node["filter"]),
             fields,
             group: nodes(&node["groupByFields"]).find_map(Field::of),
@@ -278,17 +305,27 @@ pub struct Project {
 
 /// The project that `reference` names, with its views.
 pub fn open(gh: &Gh, reference: &Reference) -> Result<Project, String> {
-    let ask = |root: &str| {
+    let asked_with = |root: &str, board: &str| {
         let query = format!(
             "query($owner: String!, $number: Int!) {{ {root}(login: $owner) {{ projectV2(number: $number) {{
                id title url views(first: 20) {{ nodes {{ number name layout filter
                  fields(first: 50) {{ nodes {{ ...FieldConfig }} }}
-                 groupByFields(first: 10) {{ nodes {{ ...FieldConfig }} }}
+                 groupByFields(first: 10) {{ nodes {{ ...FieldConfig }} }} {board}
                  sortByFields(first: 10) {{ nodes {{ direction field {{ ...FieldConfig }} }} }} }} }} }} }} }} {FIELD}"
         );
         let variables = json!({ "owner": reference.owner, "number": reference.number });
         let mut data = graphql(gh, &query, &variables)?;
         Ok::<_, String>(data[root]["projectV2"].take())
+    };
+    let ask = |root: &str| {
+        let board = "verticalGroupByFields(first: 10) { nodes { ...FieldConfig } }";
+        asked_with(root, board).or_else(|error| {
+            if error.contains("verticalGroupByFields") {
+                asked_with(root, "")
+            } else {
+                Err(error)
+            }
+        })
     };
     let found = match reference.organization {
         Some(true) => ask("organization")?,
@@ -314,6 +351,8 @@ pub struct Cell {
     /// The number of the choice, for a single select or an iteration.
     pub choice: Option<String>,
     pub number: Option<f64>,
+    /// The first day and the length of an iteration.
+    pub iteration: Option<(String, u64)>,
 }
 
 impl Cell {
@@ -322,6 +361,7 @@ impl Cell {
             text,
             choice: None,
             number: None,
+            iteration: None,
         })
     }
 
@@ -334,6 +374,7 @@ impl Cell {
                 text: number.to_string(),
                 choice: None,
                 number: Some(number),
+                iteration: None,
             });
         }
         let said = ["name", "title", "text", "date"]
@@ -341,6 +382,9 @@ impl Cell {
             .find_map(|key| value[*key].as_str())?;
         Self::words(said.to_owned()).map(|cell| Self {
             choice: choice.map(str::to_owned),
+            iteration: value["startDate"]
+                .as_str()
+                .map(|start| (start.to_owned(), value["duration"].as_u64().unwrap_or(1))),
             ..cell
         })
     }
@@ -423,6 +467,11 @@ impl Row {
         }
     }
 
+    /// What the content of the item gives for a kind of field, such as `REPOSITORY`.
+    pub fn field_text(&self, data_type: &str) -> Option<&str> {
+        self.cells.get(data_type).map(|cell| cell.text.as_str())
+    }
+
     pub fn cell(&self, field: &Field) -> Option<&Cell> {
         self.cells
             .get(&field.id)
@@ -467,7 +516,7 @@ fn rows_with(
                    assignees(first: 10) {{ nodes {{ login }} }} labels(first: 20) {{ nodes {{ name }} }} }} }}
                fieldValues(first: 50) {{ nodes {{
                  ... on ProjectV2ItemFieldSingleSelectValue {{ optionId name {NAMED} }}
-                 ... on ProjectV2ItemFieldIterationValue {{ iterationId title {NAMED} }}
+                 ... on ProjectV2ItemFieldIterationValue {{ iterationId title startDate duration {NAMED} }}
                  ... on ProjectV2ItemFieldTextValue {{ text {NAMED} }}
                  ... on ProjectV2ItemFieldNumberValue {{ number {NAMED} }}
                  ... on ProjectV2ItemFieldDateValue {{ date {NAMED} }} }} }} }} }} }} }} }}"
@@ -592,7 +641,7 @@ fn compare(a: (f64, &str), b: (f64, &str)) -> std::cmp::Ordering {
 }
 
 /// The rows as the view orders them. What has nothing in a field comes last, from either end.
-fn sorted<'a>(view: &View, rows: &'a [Row]) -> Vec<&'a Row> {
+pub(super) fn sorted<'a>(view: &View, rows: &'a [Row]) -> Vec<&'a Row> {
     use std::cmp::Ordering;
     let mut out: Vec<&Row> = rows.iter().collect();
     out.sort_by(|a, b| {
@@ -684,6 +733,7 @@ mod tests {
                 .iter()
                 .map(|c| ((*c).to_owned(), (*c).to_owned()))
                 .collect(),
+            colors: BTreeMap::new(),
         }
     }
 
@@ -716,7 +766,8 @@ mod tests {
         let view = View {
             number: 1,
             name: String::new(),
-            table: true,
+            layout: Layout::Table,
+            column: None,
             filter: String::new(),
             fields: Vec::new(),
             group: Some(status),

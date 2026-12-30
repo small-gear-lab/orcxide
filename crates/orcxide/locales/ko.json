@@ -6990,5 +6990,15 @@
   "Edit reviewers: {}": "리뷰어 편집: {}",
   "Assigned to {}": "{}에게 할당됨",
   "Assign issue": "이슈 할당",
-  "Thinking for {}": "{} 동안 생각 중"
+  "Thinking for {}": "{} 동안 생각 중",
+  "Restricted item": "제한된 항목",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "이 보드 보기에는 그룹화할 단일 선택 또는 반복 필드가 없어 orcxide가 대신 항목을 나열합니다.",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "이 로드맵 보기에는 항목을 배치할 날짜나 반복 필드가 없으므로 orcxide가 대신 항목을 나열합니다.",
+  "Quarter": "분기",
+  "Year": "연도",
+  "Placed by {}": "{} 기준으로 배치됨",
+  "{} without dates": "날짜 없는 {}",
+  "Item": "항목",
+  "No dates": "날짜 없음",
+  "{} is replaced.": "{}이(가) 대체됩니다."
 }

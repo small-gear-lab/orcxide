@@ -6990,5 +6990,15 @@
   "Edit reviewers: {}": "编辑评审人：{}",
   "Assigned to {}": "分配给 {}",
   "Assign issue": "分配议题",
-  "Thinking for {}": "已思考 {}"
+  "Thinking for {}": "已思考 {}",
+  "Restricted item": "受限事项",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "此看板视图没有可用于分组的单选或迭代字段，因此 orcxide 改为列出这些事项",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "此路线图视图没有可用于放置事项的日期或迭代字段，因此 orcxide 将以列表显示这些事项",
+  "Quarter": "季度",
+  "Year": "年",
+  "Placed by {}": "按 {} 放置",
+  "{} without dates": "{} 项未设置日期",
+  "Item": "事项",
+  "No dates": "无日期",
+  "{} is replaced.": "{} 将被替换。"
 }

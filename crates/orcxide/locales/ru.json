@@ -7280,5 +7280,15 @@
   "Edit reviewers: {}": "Изменить рецензентов: {}",
   "Assigned to {}": "Назначено: {}",
   "Assign issue": "Назначить исполнителя",
-  "Thinking for {}": "Думает уже {}"
+  "Thinking for {}": "Думает уже {}",
+  "Restricted item": "Элемент с ограниченным доступом",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "В этом представлении доски нет поля одиночного выбора или итерации для группировки, поэтому orcxide показывает список элементов.",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "В этой дорожной карте нет поля даты или итерации для размещения элементов, поэтому orcxide показывает их списком.",
+  "Quarter": "Квартал",
+  "Year": "Год",
+  "Placed by {}": "Размещено по полю {}",
+  "{} without dates": "Без дат: {}",
+  "Item": "Элемент",
+  "No dates": "Нет дат",
+  "{} is replaced.": "Значение «{}» будет заменено."
 }

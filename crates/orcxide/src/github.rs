@@ -19,6 +19,7 @@ pub mod linear_browse;
 pub mod merge_request;
 pub mod merge_state;
 pub mod new_ticket;
+pub mod project_layout;
 pub mod projects;
 pub mod query;
 pub mod stack;

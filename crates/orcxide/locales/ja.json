@@ -6989,5 +6989,15 @@
   "Edit reviewers: {}": "レビュアーを編集: {}",
   "Assigned to {}": "{} に割り当て済み",
   "Assign issue": "Issue の割り当て",
-  "Thinking for {}": "{} 思考中"
+  "Thinking for {}": "{} 思考中",
+  "Restricted item": "制限された項目",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "このボードビューにはグループ化に使える単一選択フィールドまたは反復フィールドがないため、代わりに orcxide が項目を一覧表示します。",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "このロードマップビューには項目を配置するための日付またはイテレーションフィールドがないため、代わりに一覧表示しています。",
+  "Quarter": "四半期",
+  "Year": "年",
+  "Placed by {}": "配置基準: {}",
+  "{} without dates": "日付なし {} 件",
+  "Item": "アイテム",
+  "No dates": "日付なし",
+  "{} is replaced.": "{} は置き換えられます。"
 }

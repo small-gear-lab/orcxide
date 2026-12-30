@@ -7100,5 +7100,15 @@
   "Edit reviewers: {}": "Editar revisores: {}",
   "Assigned to {}": "Asignado a {}",
   "Assign issue": "Asignar issue",
-  "Thinking for {}": "Pensando desde hace {}"
+  "Thinking for {}": "Pensando desde hace {}",
+  "Restricted item": "Elemento restringido",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "Esta vista de tablero no tiene un campo de selección única ni de iteración para agrupar, así que orcxide muestra los elementos en una lista.",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "Esta vista de hoja de ruta no tiene un campo de fecha o iteración para colocar elementos, así que orcxide los muestra en una lista.",
+  "Quarter": "Trimestre",
+  "Year": "Año",
+  "Placed by {}": "Ubicación según {}",
+  "{} without dates": "{} sin fechas",
+  "Item": "Elemento",
+  "No dates": "Sin fechas",
+  "{} is replaced.": "{} se reemplazará."
 }

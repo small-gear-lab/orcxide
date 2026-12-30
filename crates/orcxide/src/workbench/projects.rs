@@ -8,12 +8,15 @@
 //   src/renderer/src/components/github-project/view/ProjectViewStates.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! GitHub Projects among the tasks: a project is chosen, a table view of it is shown, and fields are changed.
+//! GitHub Projects among the tasks: a project is chosen, a view of it is shown, and fields are changed.
 
 mod changes;
 mod columns;
 mod kept;
+mod layouts;
 
+use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 
@@ -28,8 +31,10 @@ use super::page::nothing;
 use super::tours::TourTarget;
 use crate::github::Gh;
 use crate::github::item::Target;
+use crate::github::project_layout::Zoom;
 use crate::github::projects::{
-    self, Field, ISSUE_TYPE, PARENT_ISSUE, Project, Reference, Row, Summary, View, grouped, parse,
+    self, Field, ISSUE_TYPE, Layout, PARENT_ISSUE, Project, Reference, Row, Summary, View, grouped,
+    parse,
 };
 use crate::i18n::{tr, trf};
 use columns::{GAP, Resizing};
@@ -85,6 +90,11 @@ pub(super) struct Projects {
     kept: Option<PathBuf>,
     /// The pinned and recent projects and the columns, kept beside it.
     layout: Kept,
+    /// The groups of a roadmap that are folded away.
+    collapsed: BTreeSet<String>,
+    /// Where the time line of a roadmap is scrolled to, and for which view and zoom it was centred.
+    timeline: ScrollHandle,
+    centred: RefCell<Option<(String, Zoom)>>,
 }
 
 impl Workbench {
@@ -207,7 +217,7 @@ impl Workbench {
                 let view = views
                     .iter()
                     .position(|view| Some(view.number) == wanted)
-                    .or_else(|| views.iter().position(|view| view.table))
+                    .or_else(|| views.iter().position(|view| view.layout == Layout::Table))
                     .unwrap_or_default();
                 let search = cx.new(|cx| {
                     InputState::new(window, cx)
@@ -287,10 +297,6 @@ impl Workbench {
         let Some(open) = &self.projects.open else {
             return;
         };
-        if !open.view().is_some_and(|view| view.table) {
-            cx.notify();
-            return;
-        }
         let project = open.project.id.clone();
         let filter = open.search.0.read(cx).value().to_string();
         self.ask_projects(
@@ -453,26 +459,28 @@ impl Workbench {
             );
         let views = open.project.views.iter().enumerate().map(|(at, view)| {
             button(("project-view", at), view.name.clone(), at == open.view, cx)
+                .debug_selector(move || format!("project-view-{at}"))
                 .on_click(cx.listener(move |this, _, window, cx| this.choose_view(at, window, cx)))
         });
         let page = page
             .child(heading)
             .child(div().flex().flex_wrap().gap_1().children(views))
             .child(Input::new(&open.search.0));
-        let table = open.view().is_some_and(|view| view.table);
-        let empty = table && said.is_none() && open.rows.is_empty();
+        let view = open.view();
+        let empty = view.is_some() && said.is_none() && open.rows.is_empty();
         let more = u64::try_from(open.rows.len()).is_ok_and(|shown| shown < open.total);
         page.children(said)
-            .children((!table).then(|| {
-                nothing(
-                    tr("Switch to a Table view to work with this project here."),
-                    cx,
-                )
-            }))
             .children(empty.then(|| nothing(tr("This view has no items yet."), cx)))
             .children(self.adding_row(cx))
             .children(Self::project_editor(open, cx))
-            .children((table && !open.rows.is_empty()).then(|| self.project_table(open, cx)))
+            .children(
+                view.filter(|_| !open.rows.is_empty())
+                    .map(|view| match view.layout {
+                        Layout::Table => self.project_table(open, cx).into_any_element(),
+                        Layout::Board => self.project_board(open, view, cx).into_any_element(),
+                        Layout::Roadmap => self.project_roadmap(open, view, cx).into_any_element(),
+                    }),
+            )
             .children(more.then(|| {
                 trf(
                     "Showing {} of {} items",

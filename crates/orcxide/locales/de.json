@@ -7090,5 +7090,15 @@
   "Edit reviewers: {}": "Prüfer bearbeiten: {}",
   "Assigned to {}": "{} zugewiesen",
   "Assign issue": "Issue zuweisen",
-  "Thinking for {}": "Denkt seit {} nach"
+  "Thinking for {}": "Denkt seit {} nach",
+  "Restricted item": "Element mit eingeschränktem Zugriff",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "Diese Board-Ansicht hat kein Einfachauswahl- oder Iterationsfeld zur Gruppierung. Daher zeigt orcxide die Einträge als Liste an.",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "Diese Roadmap-Ansicht hat kein Datums- oder Iterationsfeld zum Positionieren von Elementen. Daher zeigt orcxide sie als Liste an.",
+  "Quarter": "Quartal",
+  "Year": "Jahr",
+  "Placed by {}": "Angeordnet nach {}",
+  "{} without dates": "{} ohne Datumsangaben",
+  "Item": "Element",
+  "No dates": "Ohne Datumsangaben",
+  "{} is replaced.": "{} wird ersetzt."
 }

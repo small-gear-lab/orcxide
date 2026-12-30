@@ -6990,5 +6990,15 @@
   "Edit reviewers: {}": "編輯審查人：{}",
   "Assigned to {}": "指派給 {}",
   "Assign issue": "指派議題",
-  "Thinking for {}": "思考中 {}"
+  "Thinking for {}": "思考中 {}",
+  "Restricted item": "受限條目",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "此看板檢視沒有可用於分組的單選或迭代欄位，因此 orcxide 改為列出各項。",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "此路線圖檢視沒有可用來放置項目的日期或迭代欄位，因此 orcxide 會改以清單顯示。",
+  "Quarter": "季度",
+  "Year": "年",
+  "Placed by {}": "依 {} 定位",
+  "{} without dates": "{} 無日期",
+  "Item": "項目",
+  "No dates": "沒有日期",
+  "{} is replaced.": "{} 將被取代。"
 }

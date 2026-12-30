@@ -7017,5 +7017,15 @@
   "Edit reviewers: {}": "İnceleyenleri düzenle: {}",
   "Assigned to {}": "{} kişisine atandı",
   "Assign issue": "Sorunu ata",
-  "Thinking for {}": "{} süredir düşünüyor"
+  "Thinking for {}": "{} süredir düşünüyor",
+  "Restricted item": "Kısıtlı öğe",
+  "This board view has no single-select or iteration field to group by, so orcxide is listing items instead.": "Bu pano görünümünde gruplandırılabilecek tek seçimli veya yineleme alanı bulunmadığından orcxide öğeleri liste olarak gösteriyor.",
+  "This roadmap view has no date or iteration field to place items on, so orcxide is listing them instead.": "Bu yol haritası görünümünde öğeleri yerleştirecek bir tarih veya iterasyon alanı yok, bu yüzden orcxide bunları listeliyor.",
+  "Quarter": "Çeyrek",
+  "Year": "Yıl",
+  "Placed by {}": "Yerleştirme ölçütü: {}",
+  "{} without dates": "Tarihsiz {}",
+  "Item": "Öğe",
+  "No dates": "Tarih yok",
+  "{} is replaced.": "{} değiştirilecek."
 }
