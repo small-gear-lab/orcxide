@@ -16793,3 +16793,22 @@ fn a_cleanup_preview_names_what_each_rule_takes_and_can_keep_it(cx: &mut TestApp
     assert!(done.exists());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_hidden_project_is_offered_only_where_it_is_chosen(cx: &mut TestAppContext) {
+    let (root, _done, view, cx) = cleanable(cx, "hidden-pickers");
+    let repository = root.join("repo");
+    cx.run_until_parked();
+    let offered = |chosen: Option<&Path>, cx: &mut VisualTestContext| {
+        cx.read(|cx| view.read(cx).picker_projects(chosen).count())
+    };
+    assert_eq!(offered(None, cx), 1);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.sidebar.projects[0].repository.settings.hidden = true;
+        });
+    });
+    assert_eq!(offered(None, cx), 0);
+    assert_eq!(offered(Some(&repository), cx), 1);
+    let _ = std::fs::remove_dir_all(&root);
+}

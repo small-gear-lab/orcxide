@@ -539,7 +539,7 @@ impl Workbench {
 
     /// The projects that are not linked yet.
     fn project_choices(&self, page: &BotPage, cx: &Context<Self>) -> Div {
-        let paths = self.sidebar.projects.iter();
+        let paths = self.picker_projects(None);
         let paths = paths.map(|project| project.repository.path.clone());
         let free: Vec<PathBuf> = paths
             .filter(|path| {

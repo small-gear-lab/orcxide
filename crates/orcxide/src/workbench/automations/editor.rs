@@ -668,8 +668,9 @@ impl Workbench {
 
     /// The workspaces of the projects, where an automation can run.
     fn sidebar_directories(&self) -> Vec<(String, PathBuf)> {
-        let projects = self.sidebar.projects.iter();
-        projects
+        let chosen = self.automations.form.as_ref();
+        let chosen = chosen.and_then(|form| form.chosen.directory.as_deref());
+        self.picker_projects(chosen)
             .flat_map(|project| {
                 project
                     .worktrees

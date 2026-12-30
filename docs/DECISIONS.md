@@ -5999,3 +5999,9 @@ told when it starts, and `bot item set --status needs-you` adds Orca's tip for a
 Not built: Orca changes these from a chat only on a turn of the owner's own messages (orcxide cannot tell, so any chat
 may), tells open chats from their next message, shows an introduction card and a one-time tip with a link to the
 setting, and adds a line to the guides that `skills get` prints.
+
+## Hidden projects in lists to choose from
+
+As in Orca, a project hidden from the sidebar is also left out of the lists a project or one of its workspaces is chosen
+from (an automation's workspace, a bot's project, a quick command's scope, the jump palette), unless it is the one
+already chosen.

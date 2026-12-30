@@ -75,6 +75,22 @@ fn label(repository: &Repository, path: &Path, depth: usize) -> String {
 }
 
 impl Workbench {
+    /// The projects that a list to choose from offers, as in Orca
+    /// (`src/shared/project/catalog/hidden-projects.ts` at commit 482c3f7633df, Copyright (c) 2026 Lovecast Inc.,
+    /// MIT License: see `licenses/orca-MIT.txt`): not the hidden ones, but for the one that `chosen` is in.
+    pub(super) fn picker_projects<'a>(
+        &'a self,
+        chosen: Option<&'a Path>,
+    ) -> impl Iterator<Item = &'a Project> {
+        self.sidebar.projects.iter().filter(move |project| {
+            !project.repository.settings.hidden
+                || chosen.is_some_and(|chosen| {
+                    project.repository.path == chosen
+                        || project.worktrees.iter().any(|w| w.path == chosen)
+                })
+        })
+    }
+
     /// Leave a project out of the sidebar, or bring it back.
     pub(super) fn set_project_hidden(
         &mut self,

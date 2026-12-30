@@ -978,13 +978,11 @@ impl Workbench {
     /// The project the bot takes as its repository: one of the list, or none.
     fn bot_project_row(&self, bot: &Bot, cx: &Context<Self>) -> Div {
         let workbench = cx.weak_entity();
+        let bound = bot.settings.project.clone();
         let projects: Vec<PathBuf> = self
-            .sidebar
-            .projects
-            .iter()
+            .picker_projects(bound.as_deref())
             .map(|project| project.repository.path.clone())
             .collect();
-        let bound = bot.settings.project.clone();
         let named = |path: &Path| {
             path.file_name()
                 .map_or_default(|name| name.to_string_lossy().into_owned())

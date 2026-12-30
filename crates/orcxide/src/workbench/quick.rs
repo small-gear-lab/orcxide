@@ -645,7 +645,8 @@ impl Workbench {
 
     /// Every project, or one of them.
     fn quick_scopes(&self, form: &Form, cx: &Context<Self>) -> Div {
-        let projects = self.sidebar.projects.iter().map(|project| {
+        let chosen = form.draft.repository.as_deref();
+        let projects = self.picker_projects(chosen).map(|project| {
             let name = project.repository.name.clone();
             (
                 Some(project.repository.path.clone()),
@@ -756,7 +757,7 @@ impl Workbench {
 
     /// Every scope that can be listed, with its name: the commands of every project first.
     fn listable_scopes(&self) -> Vec<(Option<PathBuf>, String)> {
-        let projects = self.sidebar.projects.iter().map(|project| {
+        let projects = self.picker_projects(None).map(|project| {
             let repository = &project.repository;
             (Some(repository.path.clone()), repository.name.clone())
         });

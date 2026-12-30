@@ -235,7 +235,7 @@ impl Workbench {
 
     fn workspace_entries(&self) -> Vec<Entry> {
         let mut entries = Vec::new();
-        for project in &self.sidebar.projects {
+        for project in self.picker_projects(self.workspace().path.as_deref()) {
             for worktree in &project.worktrees {
                 // The one that is shown is not somewhere to go.
                 if Some(&worktree.path) == self.workspace().path.as_ref() {
