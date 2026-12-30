@@ -1998,6 +1998,8 @@ pub struct TerminalConfig {
     pub equalize_splits: bool,
     /// The room a pane gains in a split or when another closes is uncovered.
     pub animate_splits: bool,
+    /// Pictures that were pasted or dropped are offered on the title of their pane.
+    pub header_image_previews: bool,
     /// Sixel, iTerm2 and kitty pictures in the output are shown.
     pub inline_images: bool,
     /// From 100, thin, to 900, black: the weight of bold text.
@@ -2081,6 +2083,7 @@ impl Default for TerminalConfig {
             shell_args: None,
             equalize_splits: true,
             animate_splits: false,
+            header_image_previews: true,
             inline_images: true,
             bold_weight: 700,
             bold_bright_colors: true,

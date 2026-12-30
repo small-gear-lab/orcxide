@@ -46,6 +46,9 @@ fn about(image: &Recent) -> String {
 
 impl Workbench {
     pub(super) fn picture_chips(&self, pane: Id, cx: &Context<Self>) -> Option<Div> {
+        if !self.terminal.header_image_previews {
+            return None;
+        }
         let view = &self.panes.get(&pane)?.view;
         let images = view.read(cx).recent_pictures();
         if images.is_empty() {

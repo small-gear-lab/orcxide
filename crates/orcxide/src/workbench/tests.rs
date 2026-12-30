@@ -12826,6 +12826,14 @@ fn a_dropped_picture_stays_on_the_title_of_its_pane(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert!(cx.debug_bounds("recent-picture-0").is_some());
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.terminal.header_image_previews = false;
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("recent-picture-0").is_none());
 }
 
 #[gpui_kit::test]

@@ -1857,6 +1857,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.terminal.inline_images),
     },
     Setting {
+        key: "terminal.header_image_previews",
+        section: Section::Terminal,
+        title: "Image previews in pane headers",
+        said: "Show recent local images you paste or drop.",
+        control: Control::Switch(|c| c.terminal.header_image_previews),
+    },
+    Setting {
         key: "terminal.word_separators",
         section: Section::Terminal,
         title: "Word separators",
