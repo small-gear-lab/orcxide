@@ -86,6 +86,17 @@ fn name_tab(titles: &mut HashMap<Id, String>, tab: &Tab, file: Option<&Path>) ->
     true
 }
 
+/// Keep that the terminal reporting in `file` was looked at, if one was.
+fn note_seen(file: Option<&Path>) {
+    let Some(file) = file else {
+        return;
+    };
+    let looked = file.with_extension("seen");
+    if !looked.exists() {
+        let _ = fs::write(looked, "");
+    }
+}
+
 impl Workbench {
     /// The name under which the agent of a new workspace is offered: the chosen one where it is installed, and
     /// else the first of Orca's order; nothing for a blank terminal.
@@ -718,6 +729,8 @@ impl Workbench {
                     }
                 }
                 let seen = looking && at == active && index == workspace.current;
+                // A terminal that was looked at is the user's: an automation does not close it.
+                note_seen(tab.status_file.as_deref().filter(|_| seen));
                 let (found, typed, spoke) = speaking(&mut self.panes, tab, seen, &mut edges, cx);
                 if self.agents.name_tabs {
                     let of_agent = tab.agent.is_some() || typed.is_some();

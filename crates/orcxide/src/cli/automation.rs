@@ -20,6 +20,7 @@ use orcxide_core::{Bots, CardKind, ChatResults, Places, effort_arguments};
 use serde_json::json;
 
 use super::agent::{self, Context};
+use super::orca::older;
 use super::orchestration::model_arguments;
 use super::{bot, terminal, usage};
 use crate::automations::SETUP_WITHOUT_A_WORKTREE;
@@ -260,7 +261,7 @@ fn record(
 
 /// Keep what the terminals of the runs that go on show now, and how those that are over ended.
 fn collect(store: &Store) -> Result<(), String> {
-    if store.unfinished()?.is_empty() {
+    if store.unfinished()?.is_empty() && !store.holds_finished_terminals()? {
         return Ok(());
     }
     collect_with(&Context::of_user()?, store, bots_of_user().as_ref())
@@ -296,6 +297,13 @@ fn collect_with(context: &Context, store: &Store, bots: Option<&Bots>) -> Result
         report::keep(context, store, &name, &run, id)?;
         store.finish(&name, &run.id, ended)?;
         results::finished(bots, store, context, &name, &run.id, Some(id), ended)?;
+    }
+    let now = Timestamp::now().as_second();
+    for (name, run, terminal) in store.retired_terminals(&daemon, &sessions, now)? {
+        if let Some(id) = terminal {
+            older::close_terminal(&context.client, Path::new("/"), true, id)?;
+        }
+        store.released(&name, &run)?;
     }
     Ok(())
 }

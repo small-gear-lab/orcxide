@@ -7,6 +7,7 @@
 
 //! The runs of the automations, and what each printed.
 
+use std::collections::BTreeSet;
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
@@ -65,6 +66,9 @@ pub struct Run {
     pub daemon: Option<String>,
     #[serde(default)]
     pub ended: Option<Ended>,
+    /// When it was seen to have ended, from which its terminal is kept a while.
+    #[serde(default)]
+    pub ended_at: Option<i64>,
     /// The address of the event that started it.
     #[serde(default)]
     pub event: Option<String>,
@@ -109,6 +113,7 @@ impl Run {
             cause: Some(cause),
             daemon: None,
             ended: None,
+            ended_at: None,
             event: None,
             workspace: None,
             made_workspace: false,
@@ -120,6 +125,10 @@ impl Run {
         }
     }
 }
+
+/// How many terminals of finished runs each automation keeps, and for how long the others stay, in seconds.
+const TERMINALS_KEPT: usize = 3;
+const TERMINAL_GRACE: i64 = 10 * 60;
 
 impl Store {
     /// The file of what a run printed; none for a name that is not one of a run.
@@ -207,7 +216,82 @@ impl Store {
             return Ok(());
         };
         run.ended = Some(ended);
+        run.ended_at = Some(jiff::Timestamp::now().as_second());
         self.write("automation-runs.json", &history)
+    }
+
+    /// Let go of the terminal of a run that is over, which was closed or is gone.
+    pub fn released(&self, name: &str, id: &str) -> Result<(), String> {
+        let _held = self.lock()?;
+        let mut history = self.history()?;
+        let runs = history.runs.get_mut(name);
+        let Some(run) = runs.and_then(|runs| runs.iter_mut().find(|run| run.id == id)) else {
+            return Ok(());
+        };
+        run.daemon = None;
+        self.write("automation-runs.json", &history)
+    }
+
+    /// The runs that are over and still hold a terminal of the daemon `daemon` that nobody has looked at, older than
+    /// the newest few of their automation and over for long enough: the name, the run and the terminal. With them
+    /// those whose terminal is not among `sessions`, with no terminal to close.
+    // As `run-terminal-retention.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+    // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    pub fn retired_terminals(
+        &self,
+        daemon: &str,
+        sessions: &[u64],
+        now: i64,
+    ) -> Result<Vec<(String, String, Option<u64>)>, String> {
+        let mut retired = Vec::new();
+        for (name, runs) in self.history()?.runs {
+            let mut held: BTreeSet<u64> = BTreeSet::new();
+            let mut kept = 0;
+            // The newest first: a terminal that was used again is that of its newest run.
+            for run in runs.iter().rev() {
+                let Outcome::Started(terminal) = run.outcome else {
+                    continue;
+                };
+                if run.daemon.as_deref() != Some(daemon) {
+                    continue;
+                }
+                if !sessions.contains(&terminal) {
+                    if run.ended.is_some() {
+                        retired.push((name.clone(), run.id.clone(), None));
+                    }
+                    continue;
+                }
+                if !held.insert(terminal) {
+                    continue;
+                }
+                if kept < TERMINALS_KEPT {
+                    kept += 1;
+                    continue;
+                }
+                let over = run.ended_at.is_some_and(|at| now - at >= TERMINAL_GRACE);
+                let status = run.status_file.as_deref();
+                let looked = status.is_some_and(|file| file.with_extension("seen").exists());
+                // One whose agent took another turn is at work again, or the user's.
+                let done = status
+                    .and_then(|file| fs::read_to_string(file).ok())
+                    .is_some_and(|said| said.starts_with("done") || said.starts_with("exited"));
+                // A worktree of its own keeps its conversation where it can be carried on.
+                if over && done && !looked && !run.made_workspace {
+                    retired.push((name.clone(), run.id.clone(), Some(terminal)));
+                }
+            }
+        }
+        Ok(retired)
+    }
+
+    /// Whether a run that is over still holds a terminal.
+    pub fn holds_finished_terminals(&self) -> Result<bool, String> {
+        Ok(self
+            .history()?
+            .runs
+            .values()
+            .flatten()
+            .any(|run| run.ended.is_some() && run.daemon.is_some()))
     }
 
     /// Keep the newest of `text` as what the run has printed, in place of what was kept before.
@@ -331,5 +415,46 @@ mod tests {
         store.finish("a", &own.id, Ended::Completed).expect("done");
         assert_eq!(store.finished_worktrees(), [PathBuf::from("/made")]);
         let _ = fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod retention_tests {
+    use super::*;
+
+    #[test]
+    fn the_newest_terminals_stay_and_the_others_close_after_a_while() {
+        let root = std::env::temp_dir().join(format!("orcxide-retention-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let store = Store::new(root.clone());
+        let status = |n: u64| root.join(format!("s{n}.status"));
+        for terminal in 1..=8 {
+            let mut run = Run::new(0, Outcome::Started(terminal), Cause::Manual);
+            run.daemon = Some("1".to_owned());
+            run.status_file = Some(status(terminal));
+            run.made_workspace = terminal == 3;
+            run.ended = Some(Ended::Completed);
+            run.ended_at = Some(if terminal == 4 { 900 } else { 100 });
+            std::fs::write(status(terminal), "done").expect("status");
+            store.record("a", run).expect("recorded");
+        }
+        // Looked at, and at work again.
+        std::fs::write(status(1).with_extension("seen"), "").expect("seen");
+        std::fs::write(status(2), "working").expect("status");
+        let sessions: Vec<u64> = (1..=7).collect();
+        let retired = store
+            .retired_terminals("1", &sessions, 1000)
+            .expect("retired");
+        let terminals: Vec<_> = retired.iter().map(|(_, _, t)| *t).collect();
+        // 8 is gone, 7, 6 and 5 are the newest, 4 has just ended, and 3 made its worktree.
+        assert_eq!(terminals, [None]);
+        let retired = store
+            .retired_terminals("1", &sessions, 2000)
+            .expect("retired");
+        let terminals: Vec<_> = retired.iter().map(|(_, _, t)| *t).collect();
+        assert_eq!(terminals, [None, Some(4)]);
+        store.released("a", &retired[0].1).expect("released");
+        assert!(store.holds_finished_terminals().expect("runs"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

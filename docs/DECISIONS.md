@@ -5738,3 +5738,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   the words are Orca's.
 - **What runs is read from Claude Code's transcript.** Of another agent no tool is named, so a long tool call is told
   as no progress after 10 minutes.
+
+## Terminals of finished automation runs (ported from Orca)
+
+- **Each automation keeps the terminals of its newest 3 finished runs; an older one closes 10 minutes after it ended**,
+  unless somebody looked at it, as in Orca. The output is already kept with the run.
+- **A run that made a workspace for itself keeps its terminal:** Orca puts the workspace to sleep, which the daemon
+  cannot do for a window.
