@@ -6804,5 +6804,11 @@
   "Text size: {} px": "Textgröße: {} px",
   "Set by terminal interface.": "Von der Terminaloberfläche vorgegeben.",
   "Expand": "Ausklappen",
-  "Collapse": "Einklappen"
+  "Collapse": "Einklappen",
+  "{} couldn't finish": "{} konnte nicht fertig werden",
+  "{}'s webhook needs a look": "Der Webhook von {} braucht Aufmerksamkeit",
+  "\"{}\" couldn't start.": "„{}“ konnte nicht starten.",
+  "\"{}\" ended before it finished.": "„{}“ endete, bevor es fertig war.",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "„{}“ hat in den letzten 10 Minuten {} Aufrufe abgewiesen. Wenn du sie nicht erwartest, pausiere sie.",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "„{}“ hat ihre {} Läufe pro Stunde erreicht; weitere Aufrufe warten. Zum Stoppen pausiere sie."
 }

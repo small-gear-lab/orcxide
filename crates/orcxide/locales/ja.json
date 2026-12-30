@@ -6703,5 +6703,11 @@
   "Text size: {} px": "文字サイズ: {} px",
   "Set by terminal interface.": "ターミナルの設定に従います。",
   "Expand": "展開",
-  "Collapse": "折りたたむ"
+  "Collapse": "折りたたむ",
+  "{} couldn't finish": "{} は完了できませんでした",
+  "{}'s webhook needs a look": "{} の Webhook を確認してください",
+  "\"{}\" couldn't start.": "「{}」を開始できませんでした。",
+  "\"{}\" ended before it finished.": "「{}」は完了する前に終了しました。",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "「{}」は直近 10 分間に {} 件の呼び出しを拒否しました。想定外であれば一時停止してください。",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "「{}」は 1 時間あたり {} 回の実行上限に達しました。以降の呼び出しは待機します。止めるには一時停止してください。"
 }

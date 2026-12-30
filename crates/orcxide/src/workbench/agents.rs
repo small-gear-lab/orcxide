@@ -637,6 +637,9 @@ impl Workbench {
                     // What the bots are owed is given once, by the main window.
                     if !this.is_secondary() {
                         this.follow_items(window, cx);
+                        if tick % REREAD == 1 {
+                            this.follow_run_notices(window, cx);
+                        }
                         this.follow_groups(window, cx);
                         if tick % TIDY_EVERY_TICKS == 1 {
                             this.follow_tidies(window, cx);

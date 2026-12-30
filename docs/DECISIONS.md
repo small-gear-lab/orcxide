@@ -5880,3 +5880,11 @@ default app.
 - The mute of a bot or of a group holds the bells of its terminals too, as Orca's mute of their workspace does.
 - A notice of a look around that failed is under the switch of all notifications and the mute of the bot's home,
   besides the bot's own switch and mute, and a click on it opens the Home Chat.
+
+## Runs and webhooks of a bot that need a look (ported from Orca)
+
+- The main window tells the owner of a run of a bot's automation that could not start or ended before it finished,
+  and of a webhook of one that refused calls or reached its runs an hour, in Orca's words, under the switches of a
+  notice of a look around. What was there when orcxide started is not told.
+- Orca counts refused calls in its cloud, which does not say how many make a burst. Here it is ten in ten minutes, told
+  again at most every ten minutes; the cap of an hour is told at most once an hour.

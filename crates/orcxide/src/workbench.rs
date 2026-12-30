@@ -82,6 +82,7 @@ mod bot_page;
 mod bot_rename;
 mod bot_results;
 mod bot_row;
+mod bot_run_notices;
 mod bot_runs;
 mod bot_section;
 mod bot_select;

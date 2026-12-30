@@ -117,6 +117,8 @@ pub(super) struct Roster {
     /// The items that a bot asked about since they were first read, to be told of; `None` until then, so that what was
     /// already asked is not told again.
     pub(super) newly_asked: Option<Vec<u64>>,
+    /// When the owner was told of a run or a webhook, by what it was of; `None` until they were first read.
+    pub(super) run_news: Option<std::collections::BTreeMap<String, i64>>,
     /// What GitHub said of the links of items, and when; nothing of one that could not be read.
     pub(super) linked: HashMap<String, (Option<crate::link_facts::Fact>, std::time::Instant)>,
     pub(super) reading_facts: bool,
@@ -245,6 +247,7 @@ impl Default for Roster {
             hand_filter: None,
             items: Vec::new(),
             newly_asked: None,
+            run_news: None,
             linked: HashMap::new(),
             reading_facts: false,
             layout: orcxide_core::FolderLayout::default(),

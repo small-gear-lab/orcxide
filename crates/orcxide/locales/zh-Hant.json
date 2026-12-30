@@ -6704,5 +6704,11 @@
   "Text size: {} px": "文字大小：{} px",
   "Set by terminal interface.": "由終端機介面設定。",
   "Expand": "展開",
-  "Collapse": "收合"
+  "Collapse": "收合",
+  "{} couldn't finish": "{} 無法完成",
+  "{}'s webhook needs a look": "{} 的 Webhook 需要查看",
+  "\"{}\" couldn't start.": "「{}」無法啟動。",
+  "\"{}\" ended before it finished.": "「{}」在完成前就結束了。",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "「{}」在過去 10 分鐘內拒絕了 {} 次呼叫。若非預期，請暫停它。",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "「{}」已達到每小時 {} 次執行上限；其他呼叫會等待。要停止請暫停它。"
 }

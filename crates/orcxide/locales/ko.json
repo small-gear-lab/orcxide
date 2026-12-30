@@ -6704,5 +6704,11 @@
   "Text size: {} px": "글자 크기: {} px",
   "Set by terminal interface.": "터미널 인터페이스에서 정합니다.",
   "Expand": "펼치기",
-  "Collapse": "접기"
+  "Collapse": "접기",
+  "{} couldn't finish": "{}이(가) 끝내지 못했습니다",
+  "{}'s webhook needs a look": "{}의 웹훅을 확인하세요",
+  "\"{}\" couldn't start.": "\"{}\"을(를) 시작할 수 없었습니다.",
+  "\"{}\" ended before it finished.": "\"{}\"이(가) 완료되기 전에 종료되었습니다.",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "\"{}\"이(가) 지난 10분 동안 호출 {}건을 거부했습니다. 예상한 호출이 아니면 일시 중지하세요.",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\"이(가) 시간당 실행 한도 {}회에 도달했습니다. 이후 호출은 대기합니다. 멈추려면 일시 중지하세요."
 }

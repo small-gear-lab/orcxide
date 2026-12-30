@@ -6704,5 +6704,11 @@
   "Text size: {} px": "文字大小：{} px",
   "Set by terminal interface.": "由终端界面设置。",
   "Expand": "展开",
-  "Collapse": "收起"
+  "Collapse": "收起",
+  "{} couldn't finish": "{} 未能完成",
+  "{}'s webhook needs a look": "{} 的 Webhook 需要查看",
+  "\"{}\" couldn't start.": "“{}”无法启动。",
+  "\"{}\" ended before it finished.": "“{}”在完成前就结束了。",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "“{}”在过去 10 分钟内拒绝了 {} 次调用。如果不是预期的，请暂停它。",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "“{}”已达到每小时 {} 次运行上限；更多调用将等待。要停止请暂停它。"
 }

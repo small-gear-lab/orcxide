@@ -6994,5 +6994,11 @@
   "Text size: {} px": "Размер текста: {} px",
   "Set by terminal interface.": "Задаётся интерфейсом терминала.",
   "Expand": "Развернуть",
-  "Collapse": "Свернуть"
+  "Collapse": "Свернуть",
+  "{} couldn't finish": "{} не смог закончить работу",
+  "{}'s webhook needs a look": "Проверьте вебхук бота {}",
+  "\"{}\" couldn't start.": "Не удалось запустить «{}».",
+  "\"{}\" ended before it finished.": "«{}» завершилась, не закончив работу.",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "«{}» отклонила вызовов за последние 10 минут: {}. Если вы их не ждёте, приостановите её.",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "«{}» достигла предела запусков в час ({}); остальные вызовы ждут. Чтобы остановить их, приостановите её."
 }

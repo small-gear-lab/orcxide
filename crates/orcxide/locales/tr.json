@@ -6731,5 +6731,11 @@
   "Text size: {} px": "Metin boyutu: {} px",
   "Set by terminal interface.": "Terminal arayüzü belirler.",
   "Expand": "Genişlet",
-  "Collapse": "Daralt"
+  "Collapse": "Daralt",
+  "{} couldn't finish": "{} işi bitiremedi",
+  "{}'s webhook needs a look": "{} botunun webhook’una bakılmalı",
+  "\"{}\" couldn't start.": "\"{}\" başlatılamadı.",
+  "\"{}\" ended before it finished.": "\"{}\" tamamlanmadan sona erdi.",
+  "\"{}\" refused {} calls in the last 10 minutes. If you don't expect them, pause it.": "\"{}\" son 10 dakikada {} çağrıyı reddetti. Beklemiyorsanız duraklatın.",
+  "\"{}\" reached its {} runs an hour; more calls wait. To stop them, pause it.": "\"{}\" saatlik {} çalıştırma sınırına ulaştı; diğer çağrılar bekliyor. Durdurmak için duraklatın."
 }
