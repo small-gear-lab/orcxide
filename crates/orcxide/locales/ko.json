@@ -6930,5 +6930,9 @@
   "Run on": "실행 위치",
   "{} (unavailable)": "{} (사용 불가)",
   "Read and update issues and projects": "이슈와 프로젝트 읽기 및 업데이트",
-  "Custom server": "사용자 지정 서버"
+  "Custom server": "사용자 지정 서버",
+  "No agents": "에이전트 없음",
+  "Turn all off": "모두 끄기",
+  "Turn all on": "모두 켜기",
+  "No tools": "도구 없음"
 }

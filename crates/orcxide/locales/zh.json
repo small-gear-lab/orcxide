@@ -6930,5 +6930,9 @@
   "Run on": "运行于",
   "{} (unavailable)": "{}（不可用）",
   "Read and update issues and projects": "读取和更新议题与项目",
-  "Custom server": "自定义服务器"
+  "Custom server": "自定义服务器",
+  "No agents": "无智能体",
+  "Turn all off": "全部关闭",
+  "Turn all on": "全部开启",
+  "No tools": "没有工具"
 }

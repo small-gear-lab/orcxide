@@ -6930,5 +6930,9 @@
   "Run on": "執行於",
   "{} (unavailable)": "{}（不可用）",
   "Read and update issues and projects": "讀取和更新議題與專案",
-  "Custom server": "自訂伺服器"
+  "Custom server": "自訂伺服器",
+  "No agents": "未對任何代理程式啟用",
+  "Turn all off": "全部關閉",
+  "Turn all on": "全部開啟",
+  "No tools": "沒有工具"
 }

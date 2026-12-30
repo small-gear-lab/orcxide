@@ -6929,5 +6929,9 @@
   "Run on": "実行先",
   "{} (unavailable)": "{} (利用不可)",
   "Read and update issues and projects": "Issue とプロジェクトの閲覧・更新",
-  "Custom server": "カスタムサーバー"
+  "Custom server": "カスタムサーバー",
+  "No agents": "Agent なし",
+  "Turn all off": "すべてオフにする",
+  "Turn all on": "すべてオンにする",
+  "No tools": "ツールなし"
 }

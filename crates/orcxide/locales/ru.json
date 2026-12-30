@@ -7220,5 +7220,9 @@
   "Run on": "Запустить на",
   "{} (unavailable)": "{} (недоступно)",
   "Read and update issues and projects": "Чтение и изменение задач и проектов",
-  "Custom server": "Свой сервер"
+  "Custom server": "Свой сервер",
+  "No agents": "Нет агентов",
+  "Turn all off": "Выключить все",
+  "Turn all on": "Включить все",
+  "No tools": "Нет инструментов"
 }

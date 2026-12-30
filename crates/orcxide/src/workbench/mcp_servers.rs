@@ -47,6 +47,8 @@ pub(super) struct Servers {
     opened: Option<String>,
     /// What the checks of the connections found; `None` while one is under way.
     checked: BTreeMap<String, Option<Connection>>,
+    /// The tools that each told when it was last checked.
+    tools: BTreeMap<String, Vec<String>>,
     said: Option<SharedString>,
 }
 
@@ -99,6 +101,7 @@ fn fill(table: &mut Table, server: &McpServer) {
     let directories = server.directories.iter().map(|d| d.to_string_lossy());
     let directories: Vec<String> = directories.map(Into::into).collect();
     put("directories", list(&directories));
+    put("off", server.off.then(|| value(true)));
 }
 
 /// Give the server `name` what `new` says, or add it; without `new`, take it out. The rest of the file stays.
@@ -156,6 +159,32 @@ fn toggled<T: Clone + PartialEq>(chosen: &[T], all: &[T], one: &T) -> Vec<T> {
         Vec::new()
     } else {
         next
+    }
+}
+
+/// `server` with `agent` given it, or no more.
+fn switched(server: &McpServer, agent: &str) -> McpServer {
+    let chosen: Vec<String> = AGENTS
+        .into_iter()
+        .filter(|one| server.is_for(one) != (*one == agent))
+        .map(str::to_owned)
+        .collect();
+    let mut changed = server.clone();
+    changed.off = chosen.is_empty();
+    changed.agents = if chosen.len() == AGENTS.len() {
+        Vec::new()
+    } else {
+        chosen
+    };
+    changed
+}
+
+/// Which agents get it, in words.
+fn agents_of(server: &McpServer) -> String {
+    if server.off {
+        tr("No agents").to_owned()
+    } else {
+        whose(&server.agents, "All agents")
     }
 }
 
@@ -236,6 +265,7 @@ impl Workbench {
         cx.notify();
         // What was found of it says nothing of what it is now.
         self.settings.mcp.checked.remove(name);
+        self.settings.mcp.tools.remove(name);
         let Some(files) = self.settings_files() else {
             return false;
         };
@@ -267,12 +297,19 @@ impl Workbench {
         self.settings.mcp.checked.insert(name.clone(), None);
         let directory = self.workspace().path.clone();
         let found = cx.background_spawn(async move {
-            mcp::check_connection(&server, &[], directory.as_deref(), &["curl"])
+            mcp::list_tools(&server, &[], directory.as_deref(), &["curl"])
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |this, cx| {
-                this.settings.mcp.checked.insert(name, Some(found));
+                let status = found.as_ref().err().copied();
+                let status = status.unwrap_or(Connection::Connected);
+                this.settings.mcp.checked.insert(name.clone(), Some(status));
+                if let Ok(tools) = found {
+                    this.settings.mcp.tools.insert(name, tools);
+                } else {
+                    this.settings.mcp.tools.remove(&name);
+                }
                 cx.notify();
             });
         })
@@ -461,7 +498,7 @@ impl Workbench {
         let lines = vec![
             Line::Text(tr("New sessions won’t have it.").to_owned()),
             Line::Warning(reached(server)),
-            Line::Item(whose(&server.agents, "All agents")),
+            Line::Item(agents_of(server)),
         ];
         let title = trf("Remove {}?", &[&name]);
         let remove = Choice::new(
@@ -625,7 +662,7 @@ impl Workbench {
                             .child(div().truncate().text_color(muted).child(reached(server)))
                             .child(div().truncate().text_color(muted).child(format!(
                                 "{} · {}",
-                                whose(&server.agents, "All agents"),
+                                agents_of(server),
                                 whose(&workspaces, "All workspaces")
                             ))),
                     )
@@ -657,18 +694,25 @@ impl Workbench {
 
     /// Which agents get it, and in which workspaces.
     fn server_choices(&self, server: &McpServer, cx: &Context<Self>) -> Div {
-        let agents = AGENTS.map(str::to_owned);
-        let agent_chips = agents.iter().enumerate().map(|(at, agent)| {
-            let (changed, agent, agents) = (server.clone(), agent.clone(), agents.clone());
-            let on = server.is_for(&agent);
-            chip("mcp-agent", at, agent.clone(), on, cx).on_click(cx.listener(
+        let agent_chips = AGENTS.into_iter().enumerate().map(|(at, agent)| {
+            let changed = switched(server, agent);
+            let on = server.is_for(agent);
+            chip("mcp-agent", at, agent.to_owned(), on, cx).on_click(cx.listener(
                 move |this, _, _, cx| {
-                    let mut server = changed.clone();
-                    server.agents = toggled(&server.agents, &agents, &agent);
-                    this.put_server(&server.name.clone(), Some(&server), cx);
+                    this.put_server(&changed.name, Some(&changed), cx);
                 },
             ))
         });
+        let off = AGENTS.into_iter().any(|agent| server.is_for(agent));
+        let all = McpServer {
+            off,
+            agents: Vec::new(),
+            ..server.clone()
+        };
+        let said = if off { "Turn all off" } else { "Turn all on" };
+        let turn = word("mcp-turn", 0, said).on_click(cx.listener(move |this, _, _, cx| {
+            this.put_server(&all.name, Some(&all), cx);
+        }));
         // Every workspace of the list, and those that were chosen and left it.
         let mut places: Vec<PathBuf> = self
             .sidebar
@@ -697,10 +741,33 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .child(heading("Agents"))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(heading("Agents"))
+                    .child(turn),
+            )
             .child(div().flex().flex_wrap().gap_1().children(agent_chips))
             .child(heading("Workspaces"))
             .child(div().flex().flex_wrap().gap_1().children(workspace_chips))
+            .children(self.tools_of(server, cx))
+    }
+
+    /// The tools that the server told at its last check.
+    fn tools_of(&self, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
+        let tools = self.settings.mcp.tools.get(&server.name)?;
+        let said = if tools.is_empty() {
+            tr("No tools").to_owned()
+        } else {
+            tools.join(", ")
+        };
+        let heading = div().font_weight(FontWeight::MEDIUM).child(tr("Tools"));
+        let list = div()
+            .debug_selector(|| "mcp-tools".to_owned())
+            .text_color(cx.theme().muted_foreground)
+            .child(said);
+        Some(div().flex().flex_col().child(heading).child(list))
     }
 
     /// One that an agent has configured: it can be copied, and its file is left as it is.
@@ -740,7 +807,18 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Config, McpServer, store, toggled};
+    use super::{Config, McpServer, store, switched, toggled};
+
+    #[test]
+    fn agents_are_switched_one_by_one_down_to_none() {
+        let all = McpServer::default();
+        let codex = switched(&all, "claude");
+        assert_eq!(codex.agents, ["codex"]);
+        let none = switched(&codex, "codex");
+        assert!(none.off && !none.is_for("codex") && !none.is_for("claude"));
+        assert_eq!(switched(&none, "claude").agents, ["claude"]);
+        assert_eq!(switched(&codex, "claude"), all);
+    }
 
     #[test]
     fn a_choice_is_toggled_and_all_of_them_is_written_as_nothing() {

@@ -699,6 +699,7 @@ mod tests {
             env_vars: Vec::new(),
             agents: Vec::new(),
             directories: vec![directory.into()],
+            off: false,
         };
         let mut launch = super::Launch {
             directory: None,

@@ -6169,3 +6169,6 @@ Not as in Orca: GitHub is left out, as it takes a token in a header and the serv
 are no logos (brand material) and no search. Not built of the rest of Orca's page: sign-in, headers and saved keys,
 the tools of a server, moving a server of an agent to Orca, "Restart idle sessions" and hosts other than this one.
 
+"View details" switches a server per agent and has "Turn all on" and "Turn all off"; one that is off for all is kept
+with `off = true`. "Check connection" also asks a server for its tools (`tools/list`) and names them there.
+

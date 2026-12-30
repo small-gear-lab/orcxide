@@ -7030,5 +7030,9 @@
   "Run on": "Ausführen auf",
   "{} (unavailable)": "{} (nicht verfügbar)",
   "Read and update issues and projects": "Issues und Projekte lesen und aktualisieren",
-  "Custom server": "Eigener Server"
+  "Custom server": "Eigener Server",
+  "No agents": "Keine Agenten",
+  "Turn all off": "Alle deaktivieren",
+  "Turn all on": "Alle aktivieren",
+  "No tools": "Keine Werkzeuge"
 }

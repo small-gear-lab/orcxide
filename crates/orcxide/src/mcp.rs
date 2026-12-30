@@ -10,11 +10,13 @@ use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::http::quoted;
 use crate::i18n::tr;
+use crate::mcp_bridge::Bridge;
 use orcxide_core::Roots;
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde::{Deserialize, Serialize};
@@ -41,6 +43,9 @@ pub struct McpServer {
     /// The workspaces that get it, with all that is under them; every one when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub directories: Vec<PathBuf>,
+    /// Given to no agent, and kept.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub off: bool,
 }
 
 impl McpServer {
@@ -74,7 +79,9 @@ impl McpServer {
     }
 
     pub fn is_for(&self, agent: &str) -> bool {
-        if self.agents.is_empty() {
+        if self.off {
+            false
+        } else if self.agents.is_empty() {
             matches!(agent, "claude" | "codex")
         } else {
             self.agents.iter().any(|a| a == agent)
@@ -375,28 +382,108 @@ fn start(program: &str, args: &[String], directory: Option<&Path>) -> Result<Gro
         })
 }
 
-fn greet_command(server: &McpServer, program: &str, directory: Option<&Path>) -> Connection {
-    let mut started = match start(program, &server.args, directory) {
-        Ok(started) => started,
-        Err(connection) => return connection,
-    };
+/// The second and third things that a client says, to be told the tools.
+fn ask_tools() -> String {
+    let initialized = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+    let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
+    format!("{initialized}\n{list}")
+}
+
+/// The names of the tools in the answer to `tools/list`; nothing when `text` is not that answer.
+fn told_tools(text: &str) -> Option<Vec<String>> {
+    let value: Value = serde_json::from_str(text.trim()).ok()?;
+    if value["id"] != 2 || value.get("method").is_some() {
+        return None;
+    }
+    let tools = value["result"]["tools"].as_array();
+    let named = |tool: &Value| tool["name"].as_str().map(str::to_owned);
+    Some(tools.map_or_default(|tools| tools.iter().filter_map(named).collect()))
+}
+
+/// Start the program and say hello; with `tools`, ask for its tools too. A server that does not answer that has none.
+fn greet_command(
+    server: &McpServer,
+    program: &str,
+    directory: Option<&Path>,
+    tools: bool,
+) -> Result<Vec<String>, Connection> {
+    let mut started = start(program, &server.args, directory)?;
     let (Some(mut input), Some(output)) = (started.0.stdin.take(), started.0.stdout.take()) else {
-        return Connection::CouldNotStart;
+        return Err(Connection::CouldNotStart);
     };
     let (sender, answered) = channel();
     thread::spawn(move || {
-        let mut lines = BufReader::new(output).lines().map_while(Result::ok);
-        if let Some(line) = lines.find(|line| welcomes(line)) {
-            let _ = sender.send(line);
+        for line in BufReader::new(output).lines().map_while(Result::ok) {
+            if sender.send(line).is_err() {
+                break;
+            }
         }
     });
+    let until = Instant::now() + ANSWERS_WITHIN;
+    let next = || {
+        let left = until.saturating_duration_since(Instant::now());
+        answered.recv_timeout(left).ok()
+    };
     if writeln!(input, "{}", hello()).is_err() {
-        return Connection::CouldNotStart;
+        return Err(Connection::CouldNotStart);
     }
-    match answered.recv_timeout(ANSWERS_WITHIN) {
-        Ok(_) => Connection::Connected,
-        Err(_) => Connection::CouldNotStart,
+    loop {
+        match next() {
+            Some(line) if welcomes(&line) => break,
+            Some(_) => {}
+            None => return Err(Connection::CouldNotStart),
+        }
     }
+    if !tools || writeln!(input, "{}", ask_tools()).is_err() {
+        return Ok(Vec::new());
+    }
+    while let Some(line) = next() {
+        if let Some(tools) = told_tools(&line) {
+            return Ok(tools);
+        }
+    }
+    Ok(Vec::new())
+}
+
+/// What a bridge says, kept to be read.
+#[derive(Clone, Default)]
+struct Heard(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Heard {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Whether the server answers as an MCP server does, and the names of its tools. It waits for the answers.
+pub fn list_tools(
+    server: &McpServer,
+    headers: &[(String, String)],
+    directory: Option<&Path>,
+    curl: &[&str],
+) -> Result<Vec<String>, Connection> {
+    if let Some(program) = &server.command {
+        return greet_command(server, program, directory, true);
+    }
+    let found = check_connection(server, headers, directory, curl);
+    let (Connection::Connected, Some(url)) = (found, &server.url) else {
+        return Err(found);
+    };
+    let heard = Heard::default();
+    let bridge = Bridge::new(url.clone(), headers.to_vec(), None, curl, heard.clone());
+    let said = format!("{}\n{}\n", hello(), ask_tools());
+    bridge.serve(said.as_bytes());
+    let text = String::from_utf8_lossy(&heard.0.lock().unwrap_or_else(PoisonError::into_inner))
+        .into_owned();
+    Ok(text.lines().find_map(told_tools).unwrap_or_default())
 }
 
 /// Ask the address over HTTP. The address is handed to `curl` on its input, as it can hold a key.
@@ -468,7 +555,9 @@ pub fn check_connection(
     curl: &[&str],
 ) -> Connection {
     match (&server.command, &server.url) {
-        (Some(program), _) => greet_command(server, program, directory),
+        (Some(program), _) => greet_command(server, program, directory, false)
+            .err()
+            .unwrap_or(Connection::Connected),
         (None, Some(url)) => greet_address(url, headers, curl),
         (None, None) => Connection::Unreachable,
     }
@@ -500,6 +589,15 @@ mod tests {
             ..McpServer::default()
         };
         assert_eq!(checked(&missing), Connection::CommandNotFound);
+        // The tools are those that the server tells.
+        let listed = r#"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"search"}]}}"#;
+        let tooled = shell(format!(
+            "read line; echo '{answer}'; read initialized; read list; echo '{listed}'; read more"
+        ));
+        assert_eq!(
+            list_tools(&tooled, &[], None, &[]),
+            Ok(vec!["search".to_owned()])
+        );
         // A stand-in for `curl`, which answers what it is told to.
         let remote = McpServer {
             url: Some("https://host.invalid/mcp".to_owned()),

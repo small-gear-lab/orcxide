@@ -6957,5 +6957,9 @@
   "Run on": "Şurada çalıştır",
   "{} (unavailable)": "{} (kullanılamıyor)",
   "Read and update issues and projects": "Sorunları ve projeleri okur ve günceller",
-  "Custom server": "Özel sunucu"
+  "Custom server": "Özel sunucu",
+  "No agents": "Ajan yok",
+  "Turn all off": "Tümünü kapat",
+  "Turn all on": "Tümünü aç",
+  "No tools": "Araç yok"
 }
