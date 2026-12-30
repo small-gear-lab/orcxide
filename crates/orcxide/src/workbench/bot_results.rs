@@ -17,8 +17,8 @@ use gpui_kit::*;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use orcxide_core::{
-    Bot, ChatNotes, ChatResults, HomeChat, Message, NoteSeen, Owed, OwedChat, ResultNote,
-    session_cache, sessions_where,
+    Bot, ChatNotes, ChatResults, HomeChat, NoteSeen, Owed, OwedChat, ResultNote, session_cache,
+    sessions_where,
 };
 
 use super::bot_home::one_line;
@@ -331,11 +331,10 @@ impl Workbench {
     /// was said.
     pub(super) fn chat_notes(
         &self,
-        messages: &[Message],
-        working: bool,
-        status: &std::path::Path,
+        chat: &super::chat::Chat,
         cx: &Context<Self>,
     ) -> Vec<(usize, AnyElement)> {
+        let status = chat.status_file.as_path();
         let notes = self.home_notes(Some(status)).into_iter().flatten();
         let mut rows: Vec<(i64, AnyElement)> = notes
             .map(|note| (note.at, self.note_row(note, cx)))
@@ -346,7 +345,7 @@ impl Workbench {
             return Vec::new();
         }
         rows.sort_by_key(|(at, _)| *at);
-        let starts = super::chat::row_times(messages, working);
+        let starts = super::chat::row_times(chat);
         rows.into_iter()
             .map(|(at, row)| (place(&starts, at), row))
             .collect()

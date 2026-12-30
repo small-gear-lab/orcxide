@@ -13,7 +13,7 @@ use gpui_kit::component::input::SpellChecker;
 use gpui_kit::component::input::{
     Enter, Escape, IndentInline, InputEvent, MoveDown, MoveRight, MoveUp, Textarea, TextareaState,
 };
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
@@ -1225,15 +1225,16 @@ impl Workbench {
             .collect()
     }
 
-    fn stop_button(cx: &Context<Self>) -> Button {
+    fn stop_button(stopping: bool, cx: &Context<Self>) -> Button {
         Button::new("stop-agent")
             .debug_selector(|| "stop-agent".to_owned())
             .outline()
             .small()
             .icon(IconName::Square)
+            .disabled(stopping)
             .tooltip(tr("Stop the agent"))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.stop_agent(cx);
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.stop_agent(window, cx);
             }))
     }
 
@@ -1341,7 +1342,12 @@ impl Workbench {
     }
 
     /// The list of names, the attached files and the field with its buttons.
-    pub(super) fn composer_view(composer: &Composer, working: bool, cx: &Context<Self>) -> Div {
+    pub(super) fn composer_view(
+        composer: &Composer,
+        working: bool,
+        stopping: bool,
+        cx: &Context<Self>,
+    ) -> Div {
         // What is written is sent with Return while the agent works; Stop stands there only while nothing is.
         let stops = working
             && composer.attached.is_empty()
@@ -1393,8 +1399,8 @@ impl Workbench {
                 }
             }))
             // As in Orca, Escape closes the list of names, and else stops an agent that works.
-            .capture_action(cx.listener(|this, _: &Escape, _, cx| {
-                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.stop_agent(cx) {
+            .capture_action(cx.listener(|this, _: &Escape, window, cx| {
+                if this.dismiss_offers(cx) || this.cancel_reply(cx) || this.stop_agent(window, cx) {
                     cx.stop_propagation();
                 }
             }))
@@ -1437,7 +1443,7 @@ impl Workbench {
                                 this.browse_attachments(window, cx);
                             })),
                     )
-                    .children(stops.then(|| Self::stop_button(cx))),
+                    .children(stops.then(|| Self::stop_button(stopping, cx))),
             )
     }
 }

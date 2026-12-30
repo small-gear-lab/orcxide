@@ -780,6 +780,53 @@ fn the_chat_is_searched_from_the_latest_message(cx: &mut TestAppContext) {
     assert_eq!(super::chat_typed(&view, cx), "back in the field");
 }
 
+#[gpui_kit::test]
+fn a_turn_that_is_over_folds_its_details_until_they_are_asked_for(cx: &mut TestAppContext) {
+    let record = |kind: &str, second: u8, content: serde_json::Value| {
+        let record = serde_json::json!({
+            "type": kind,
+            "timestamp": format!("2026-01-01T00:00:{second:02}.000Z"),
+            "message": { "role": kind, "content": content },
+        });
+        format!("{record}\n")
+    };
+    let said = [
+        record("user", 0, "mend it".into()),
+        record(
+            "assistant",
+            1,
+            serde_json::json!([
+                { "type": "text", "text": "Let me look" },
+                { "type": "tool_use", "id": "t", "name": "Bash", "input": { "command": "make" } },
+            ]),
+        ),
+        record(
+            "assistant",
+            5,
+            serde_json::json!([{ "type": "text", "text": "Mended" }]),
+        ),
+    ]
+    .concat();
+    let (_place, view, cx) = chat("chat-turn-details", &said, "cat", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    let rows =
+        |cx: &mut VisualTestContext| cx.read_entity(&view, |workbench, _| workbench.chat_folded());
+    assert_eq!(rows(cx), 2);
+    click_selector("turn-details-0", cx);
+    cx.run_until_parked();
+    assert_eq!(rows(cx), 0);
+    click_selector("turn-details-0", cx);
+    cx.run_until_parked();
+    assert_eq!(rows(cx), 2);
+    // What the search finds is shown.
+    cx.simulate_keystrokes("ctrl-f");
+    cx.run_until_parked();
+    cx.simulate_input("look");
+    cx.run_until_parked();
+    assert_eq!(rows(cx), 0);
+}
+
 /// Claude Code that is at work until `done` appears, and keeps what it is sent.
 const BUSY: &str = "echo working > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\n(while [ ! -e \"$0.done\" ]; do sleep 0.05; done; echo done > \"$ORCXIDE_STATUS\") &\ncat > \"$0.got\"";
 

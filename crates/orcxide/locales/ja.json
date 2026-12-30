@@ -6727,5 +6727,9 @@
   "Converting to JPEG…": "JPEG に変換中…",
   "Remove attachment": "添付ファイルを削除する",
   "Open the question to attach files to its answer.": "回答にファイルを添付するには、質問を開いてください。",
-  "An answer takes up to {} files.": "回答には最大 {} 個のファイルを添付できます。"
+  "An answer takes up to {} files.": "回答には最大 {} 個のファイルを添付できます。",
+  "Toggle turn details": "ターンの詳細を切り替えます",
+  "Stopping…": "停止中…",
+  "Waiting for {}…": "{} の応答を待っています…",
+  "Queue a message to run after the stop": "停止後に実行するメッセージをキューに追加"
 }

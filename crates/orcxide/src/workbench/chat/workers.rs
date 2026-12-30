@@ -584,7 +584,7 @@ impl Workbench {
         if records.is_empty() {
             return Vec::new();
         }
-        let starts = super::row_times(&chat.messages, Self::works(chat));
+        let starts = super::row_times(chat);
         records
             .iter()
             .enumerate()

@@ -320,7 +320,7 @@ impl Workbench {
         if !self.prefs.chat.ci_results || chat.ci.saved.lines.is_empty() {
             return Vec::new();
         }
-        let starts = super::row_times(&chat.messages, Self::works(chat));
+        let starts = super::row_times(chat);
         let lines = chat.ci.saved.lines.iter().enumerate();
         lines
             .filter_map(|(at, line)| {

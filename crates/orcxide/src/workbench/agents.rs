@@ -714,7 +714,10 @@ impl Workbench {
     fn follow_chats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.prune_chats(cx);
         for pane in self.shown_chats() {
-            self.with_chat(pane, |this| this.read_question(window, cx));
+            self.with_chat(pane, |this| {
+                this.follow_stop(window, cx);
+                this.read_question(window, cx);
+            });
         }
         self.read_chat(window, cx);
         // The clock of a turn and the countdown of a retry move though nothing was written.

@@ -9,6 +9,8 @@
 
 //! Runs of calls folded into one line, and the changes of each turn at its end.
 
+use std::collections::HashSet;
+
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -178,20 +180,34 @@ pub(super) enum Row {
     Plan(usize, usize),
 }
 
-/// The rows of these messages, in their order.
-pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
+impl Row {
+    /// The message after the last one of the row; none for what sums up a turn.
+    pub(super) const fn end(self) -> Option<usize> {
+        match self {
+            Self::One(at) => Some(at + 1),
+            Self::Run(_, end) | Self::Plan(_, end) => Some(end),
+            Self::Changes(_) | Self::Opened(_) => None,
+        }
+    }
+}
+
+/// The rows of these messages, in their order, without those that are `folded` away.
+pub(super) fn rows(messages: &[Message], working: bool, folded: &HashSet<usize>) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut index = 0;
     while index < messages.len() {
         let lists = messages[index..].iter().take_while(|m| lists(m)).count();
         let run = run_from(messages, index);
-        if lists > 0 {
-            rows.push(Row::Plan(index, index + lists));
-            index += lists;
+        let (row, end) = if lists > 0 {
+            (Row::Plan(index, index + lists), index + lists)
         } else {
-            rows.push(run.map_or(Row::One(index), |end| Row::Run(index, end)));
-            index = run.unwrap_or(index + 1);
+            let row = run.map_or(Row::One(index), |end| Row::Run(index, end));
+            (row, run.unwrap_or(index + 1))
+        };
+        if (index..end).any(|message| !folded.contains(&message)) {
+            rows.push(row);
         }
+        index = end;
         if turn_ends(messages, index - 1, working) {
             let began = turn_start(messages, index).unwrap_or_default();
             if !changes(&messages[began..index]).is_empty() {
@@ -205,16 +221,16 @@ pub(super) fn rows(messages: &[Message], working: bool) -> Vec<Row> {
     rows
 }
 
-/// The row that holds the message.
-pub(super) fn row_of(messages: &[Message], working: bool, message: usize) -> usize {
-    let holds = |row: &Row| match *row {
-        Row::One(at) => at == message,
-        Row::Run(start, end) | Row::Plan(start, end) => (start..end).contains(&message),
-        Row::Changes(_) | Row::Opened(_) => false,
-    };
-    rows(messages, working)
+/// The row that holds the message, or the first after it where the message is folded away.
+pub(super) fn row_of(
+    messages: &[Message],
+    working: bool,
+    folded: &HashSet<usize>,
+    message: usize,
+) -> usize {
+    rows(messages, working, folded)
         .iter()
-        .position(holds)
+        .position(|row| row.end().is_some_and(|end| message < end))
         .unwrap_or_default()
 }
 
@@ -523,8 +539,11 @@ mod tests {
         );
         assert!(turn_ends(&turn, 2, false) && !turn_ends(&turn, 2, true));
         assert!(!turn_ends(&turn, 0, false));
-        assert_eq!(rows(&turn, false), [Row::Run(0, 3), Row::Changes(3)]);
-        assert_eq!(rows(&turn, true), [Row::Run(0, 3)]);
-        assert_eq!(row_of(&turn, false, 2), 0);
+        let all = std::collections::HashSet::new();
+        assert_eq!(rows(&turn, false, &all), [Row::Run(0, 3), Row::Changes(3)]);
+        assert_eq!(rows(&turn, true, &all), [Row::Run(0, 3)]);
+        assert_eq!(row_of(&turn, false, &all, 2), 0);
+        let folded = std::collections::HashSet::from([0, 1, 2]);
+        assert_eq!(rows(&turn, false, &folded), [Row::Changes(3)]);
     }
 }

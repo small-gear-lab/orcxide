@@ -6755,5 +6755,9 @@
   "Converting to JPEG…": "JPEG'e dönüştürülüyor…",
   "Remove attachment": "Eki kaldır",
   "Open the question to attach files to its answer.": "Yanıtına dosya eklemek için soruyu açın.",
-  "An answer takes up to {} files.": "Bir yanıta en fazla {} dosya eklenebilir."
+  "An answer takes up to {} files.": "Bir yanıta en fazla {} dosya eklenebilir.",
+  "Toggle turn details": "Tur ayrıntılarını aç/kapat",
+  "Stopping…": "Durduruluyor…",
+  "Waiting for {}…": "{} bekleniyor…",
+  "Queue a message to run after the stop": "Durduktan sonra işlenecek bir mesajı sıraya alın"
 }

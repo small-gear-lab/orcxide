@@ -6728,5 +6728,9 @@
   "Converting to JPEG…": "正在转换为 JPEG…",
   "Remove attachment": "移除附件",
   "Open the question to attach files to its answer.": "请展开问题以在回答中添加附件。",
-  "An answer takes up to {} files.": "每个回答最多可附加 {} 个文件。"
+  "An answer takes up to {} files.": "每个回答最多可附加 {} 个文件。",
+  "Toggle turn details": "切换回合详情",
+  "Stopping…": "正在停止…",
+  "Waiting for {}…": "正在等待 {}…",
+  "Queue a message to run after the stop": "将消息加入队列，在停止后运行"
 }

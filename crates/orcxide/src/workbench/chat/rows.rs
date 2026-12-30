@@ -508,7 +508,8 @@ impl Chat {
             // At rest or not, the rows above a message are the same.
             Some(added) => {
                 self.following = false;
-                let row = super::runs::row_of(&self.messages, false, added);
+                let folded = self.folds().hidden;
+                let row = super::runs::row_of(&self.messages, false, &folded, added);
                 self.scroll.scroll_to_top_of_item(row);
             }
             // Who reads further up keeps their place.

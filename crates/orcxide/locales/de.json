@@ -6828,5 +6828,9 @@
   "Converting to JPEG…": "Wird in JPEG umgewandelt…",
   "Remove attachment": "Anhang entfernen",
   "Open the question to attach files to its answer.": "Öffne die Frage, um Dateien an die Antwort anzuhängen.",
-  "An answer takes up to {} files.": "Eine Antwort kann bis zu {} Dateien enthalten."
+  "An answer takes up to {} files.": "Eine Antwort kann bis zu {} Dateien enthalten.",
+  "Toggle turn details": "Details zum Durchgang ein-/ausblenden",
+  "Stopping…": "Wird gestoppt…",
+  "Waiting for {}…": "Warten auf {}…",
+  "Queue a message to run after the stop": "Nachricht zur Bearbeitung nach dem Stopp in die Warteschlange stellen"
 }

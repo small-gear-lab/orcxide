@@ -190,10 +190,11 @@ impl Workbench {
             return prompts.last().copied();
         }
         let top = chat.scroll.top_item();
+        let folded = chat.folds().hidden;
         prompts
             .iter()
             .rev()
-            .find(|&&at| runs::row_of(&chat.messages, working, at) <= top)
+            .find(|&&at| runs::row_of(&chat.messages, working, &folded, at) <= top)
             .or_else(|| prompts.first())
             .copied()
     }
@@ -203,7 +204,8 @@ impl Workbench {
         let Some(chat) = &mut self.chat else {
             return;
         };
-        let row = runs::row_of(&chat.messages, Self::works(chat), message);
+        let folded = chat.folds().hidden;
+        let row = runs::row_of(&chat.messages, Self::works(chat), &folded, message);
         chat.following = false;
         chat.rail.picked = Some(message);
         chat.rail.hovered = None;

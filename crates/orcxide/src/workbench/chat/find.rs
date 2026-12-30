@@ -92,13 +92,17 @@ impl Workbench {
     }
 
     fn show_found(&mut self, cx: &mut Context<Self>) {
+        if let Some((message, ..)) = self.found_in_chat(cx) {
+            self.open_turn_of(message);
+        }
         if let Some((message, ..)) = self.found_in_chat(cx)
             && let Some(chat) = &self.chat
         {
             let working = Self::works(chat);
-            let row = super::runs::row_of(&chat.messages, working, message);
+            let folded = chat.folds().hidden;
+            let row = super::runs::row_of(&chat.messages, working, &folded, message);
             // The notes of automation results, of CI and of answered permissions that stand above it are rows too.
-            let mut notes = self.chat_notes(&chat.messages, working, &chat.status_file, cx);
+            let mut notes = self.chat_notes(chat, cx);
             notes.extend(self.ci_notes(chat, cx));
             notes.extend(Self::answered_notes(chat, cx));
             let above = notes.iter().filter(|(place, _)| *place <= row).count();
@@ -108,6 +112,20 @@ impl Workbench {
             }
         }
         cx.notify();
+    }
+
+    /// Show the details of the turn that hides this message.
+    fn open_turn_of(&mut self, message: usize) {
+        let Some(chat) = &mut self.chat else {
+            return;
+        };
+        if !chat.folds().hidden.contains(&message) {
+            return;
+        }
+        let asked = chat.messages[..message].iter().rfind(|m| m.from_user);
+        if let Some(key) = asked.and_then(super::turns::key) {
+            chat.opened.insert(key);
+        }
     }
 
     /// Go to the match before the shown one, or after it.

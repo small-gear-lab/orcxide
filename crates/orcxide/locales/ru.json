@@ -7018,5 +7018,9 @@
   "Converting to JPEG…": "Преобразование в JPEG…",
   "Remove attachment": "Убрать вложение",
   "Open the question to attach files to its answer.": "Откройте вопрос, чтобы прикрепить файлы к ответу.",
-  "An answer takes up to {} files.": "Максимум файлов в ответе: {}."
+  "An answer takes up to {} files.": "Максимум файлов в ответе: {}.",
+  "Toggle turn details": "Показать или скрыть подробности ответа",
+  "Stopping…": "Останавливается…",
+  "Waiting for {}…": "Ожидание агента {}…",
+  "Queue a message to run after the stop": "Добавить сообщение в очередь для обработки после остановки"
 }

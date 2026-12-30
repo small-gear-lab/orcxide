@@ -5755,10 +5755,16 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   between turns lost nothing and is only named in the terminal. Nothing is started before a message asks for it.
 - **How long a turn takes is said under its message**, in every chat, with Orca's words: "Working for" while it runs,
   then "Worked for", "Interrupted after" or "Failed after". The times are those of the records, from the message to the
-  last record of its turn. While the agent works and asks for nothing, a line at the end of the chat says "Thinking" or
-  "Working…", and in a structured chat what its client is told: compaction, or a retry that counts down. Orca folds the
-  details of a turn under its line and names the agent it waits for; neither is built.
-
+  last record of its turn. While the agent works and asks for nothing, a line at the end of the chat says what Orca's
+  says: "Waiting for {agent}…" while nothing has come of the prompt, then "Thinking", and in a structured chat what its
+  client is told (compaction, or a retry that counts down) or, once it was told to stop, "Stopping…". Until that turn
+  ends the stop button is off and the field says "Queue a message to run after the stop". Orca's "Sending to {agent}…"
+  needs to know whether a message was delivered, which is not kept.
+- **A turn that is over shows its answer, and the rest on demand**, as in Orca: the line under the prompt is then a
+  button ("Toggle turn details"). Kept in sight are the last words or error of the turn, words that other words follow
+  with no work between, those that lead into a question, cards of sub-agents and background tasks, and the lines that
+  tell of compaction, `/clear`, an interruption or a warning. A turn that runs, waits for an answer or has no known times
+  is not folded, and a search opens the turn that it finds something in.
 
 - **A turn that fails for want of a sign-in offers one**, with Orca's one line. The client tells it apart as Orca does
   (a 401 or Claude's "not logged in", not a refusal or a failing server; `unauthorized` of Codex). "Sign in" runs

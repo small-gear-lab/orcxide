@@ -75,18 +75,21 @@ pub(super) fn turn_line(
 pub(super) fn activity_line(
     messages: &[Message],
     activity: Option<&Activity>,
+    agent: &str,
+    stopping: bool,
     now_ms: u64,
 ) -> String {
+    if stopping {
+        return tr("Stopping…").to_owned();
+    }
     match activity {
         Some(Activity::Retrying(retry)) => retry_line(retry, now_ms),
         Some(Activity::Compacting) => tr("Compacting context…").to_owned(),
-        None if messages
-            .last()
-            .is_some_and(|message| message.aside == Some(Aside::Reasoning)) =>
-        {
-            tr("Thinking").to_owned()
+        // Nothing has come of the prompt yet.
+        None if messages.last().is_some_and(|message| message.from_user) => {
+            trf("Waiting for {}…", &[agent])
         }
-        None => tr("Working…").to_owned(),
+        None => tr("Thinking").to_owned(),
     }
 }
 
@@ -157,6 +160,16 @@ mod tests {
         // Nothing came of the last one.
         assert_eq!(line(6, false), None);
         assert_eq!(line(1, false), None);
+    }
+
+    #[test]
+    fn the_line_of_the_agent_says_what_it_does_now() {
+        let asked = [said(true, 100, None)];
+        let answered = [said(true, 100, None), said(false, 101, None)];
+        let line = |messages, stopping| activity_line(messages, None, "Claude", stopping, 0);
+        assert_eq!(line(&asked, false), "Waiting for Claude…");
+        assert_eq!(line(&answered, false), "Thinking");
+        assert_eq!(line(&asked, true), "Stopping…");
     }
 
     #[test]

@@ -55,6 +55,7 @@ mod started;
 mod subagents;
 mod tasks;
 mod tools;
+mod turns;
 
 use crate::config::ChatWidth;
 use crate::i18n::tr;
@@ -64,7 +65,7 @@ use orcxide_core::custom_commands;
 use orcxide_core::quoted_reply;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -164,6 +165,8 @@ pub(super) struct Chat {
     card: context_card::Card,
     /// What the agent of a structured chat does in place of answering.
     pub(super) activity: Option<Activity>,
+    /// When the turn of a structured chat that has not ended yet was told to stop.
+    pub(super) stopping: Option<Instant>,
     sign_in: sign_in::SignIn,
     /// How far the next message of the chat is from being asked about.
     predicted: predict::Turn,
@@ -216,8 +219,10 @@ impl Chat {
 }
 
 /// When the first message of each row of the chat was said.
-pub(super) fn row_times(messages: &[Message], working: bool) -> Vec<Option<i64>> {
-    let rows = runs::rows(messages, working).into_iter();
+pub(super) fn row_times(chat: &Chat) -> Vec<Option<i64>> {
+    let messages = &chat.messages;
+    let folded = chat.folds().hidden;
+    let rows = runs::rows(messages, Workbench::works(chat), &folded).into_iter();
     rows.map(|row| {
         let first = match row {
             runs::Row::One(at) | runs::Row::Run(at, _) | runs::Row::Plan(at, _) => at,
@@ -296,6 +301,7 @@ impl Workbench {
             context: None,
             model: None,
             effort: None,
+            stopping: None,
             spent: None,
             pictures: Vec::new(),
             limit: rows::FIRST,
@@ -474,13 +480,26 @@ impl Workbench {
         .detach();
     }
 
+    /// The turn that was told to stop has ended.
+    pub(super) fn follow_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ended = |chat: &&mut Chat| chat.stopping.is_some() && !Self::works(chat);
+        let Some(chat) = self.chat.as_mut().filter(ended) else {
+            return;
+        };
+        chat.stopping = None;
+        chat.composer.input.clone().update(cx, |input, cx| {
+            input.set_placeholder(tr("Message the agent"), window, cx);
+        });
+        cx.notify();
+    }
+
     /// Whether the agent of the chat is busy with a turn.
     pub(super) fn works(chat: &Chat) -> bool {
         Status::read(&chat.status_file) == Some(Status::Working)
     }
 
     /// Interrupt the turn of the agent with the key its own interface takes; false when it does not work.
-    pub(super) fn stop_agent(&mut self, cx: &Context<Self>) -> bool {
+    pub(super) fn stop_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(chat) = self.chat.as_ref().filter(|c| Self::works(c)) else {
             return false;
         };
@@ -500,6 +519,15 @@ impl Workbench {
         }
         // What waits is not for an agent that was stopped.
         self.pause_queue();
+        if let Some(chat) = &mut self.chat
+            && (over_protocol || crate::structured::marker(&chat.status_file).exists())
+        {
+            chat.stopping = Some(Instant::now());
+            chat.composer.input.clone().update(cx, |input, cx| {
+                input.set_placeholder(tr("Queue a message to run after the stop"), window, cx);
+            });
+        }
+        cx.notify();
         true
     }
 
@@ -524,6 +552,8 @@ impl Workbench {
     ) -> Vec<AnyElement> {
         let working = Self::works(chat);
         let now = progress::now();
+        let folds = chat.folds();
+        let mut new = new;
         let one = |index: usize| {
             let message = &chat.messages[index];
             // What a setup card told the bot: the card itself shows the answer.
@@ -567,27 +597,30 @@ impl Workbench {
                 })
                 .child(row)
                 .children(Self::branch_actions(chat, index, cx))
-                .children(Self::turn_bar(chat, index, working, now, cx))
+                .children(Self::turn_bar(chat, index, &folds, working, now, cx))
                 .into_any_element()
         };
-        runs::rows(&chat.messages, working)
+        runs::rows(&chat.messages, working, &folds.hidden)
             .into_iter()
             .map(|row| {
-                let (marked, drawn) = match row {
-                    runs::Row::One(index) => (new == Some(index), one(index)),
-                    runs::Row::Run(start, end) => (
-                        new.is_some_and(|new| (start..end).contains(&new)),
-                        Self::run_row(chat, start, end, working, found, cx),
-                    ),
-                    runs::Row::Changes(end) if shown.file_changes => {
-                        (false, Self::turn_changes(chat, end, cx))
+                // The mark of what is new stands before the first row shown from there on.
+                let marked = row
+                    .end()
+                    .is_some_and(|end| new.is_some_and(|new| new < end));
+                if marked {
+                    new = None;
+                }
+                let drawn = match row {
+                    runs::Row::One(index) => one(index),
+                    runs::Row::Run(start, end) => {
+                        Self::run_row(chat, start, end, working, found, cx)
                     }
-                    runs::Row::Changes(_) => (false, div().into_any_element()),
-                    runs::Row::Opened(end) => (false, Self::turn_pulls(chat, end, pulls, cx)),
-                    runs::Row::Plan(start, end) => (
-                        new.is_some_and(|new| (start..end).contains(&new)),
-                        Self::plan_card(chat, start, end, cx),
-                    ),
+                    runs::Row::Changes(end) if shown.file_changes => {
+                        Self::turn_changes(chat, end, cx)
+                    }
+                    runs::Row::Changes(_) => div().into_any_element(),
+                    runs::Row::Opened(end) => Self::turn_pulls(chat, end, pulls, cx),
+                    runs::Row::Plan(start, end) => Self::plan_card(chat, start, end, cx),
                 };
                 if !marked {
                     return drawn;
@@ -602,6 +635,7 @@ impl Workbench {
     fn turn_bar(
         chat: &Chat,
         index: usize,
+        folds: &turns::Folds,
         working: bool,
         now: i64,
         cx: &Context<Self>,
@@ -611,7 +645,27 @@ impl Workbench {
             .debug_selector(move || format!("turn-line-{index}"))
             .text_sm()
             .text_color(cx.theme().muted_foreground);
-        Some(line.child(words))
+        let turn = folds
+            .turns
+            .get(&index)
+            .zip(turns::key(&chat.messages[index]));
+        let Some((&open, key)) = turn else {
+            return Some(line.child(words));
+        };
+        let icon = if open {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        };
+        let button = Button::new(("turn-details", index))
+            .debug_selector(move || format!("turn-details-{index}"))
+            .ghost()
+            .xsmall()
+            .label(words)
+            .child(Icon::new(icon).xsmall())
+            .tooltip(tr("Toggle turn details"))
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
+        Some(line.flex().child(button))
     }
 
     /// The line at the end of a chat whose agent works and asks for nothing.
@@ -621,7 +675,19 @@ impl Workbench {
         }
         let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
         let now = now.map_or(0, |now| u64::try_from(now.as_millis()).unwrap_or(u64::MAX));
-        let words = progress::activity_line(&chat.messages, chat.activity.as_ref(), now);
+        let agent = match chat.kind() {
+            "claude" => "Claude",
+            "codex" => "Codex",
+            other => super::bot_cards::agent_name(other),
+        };
+        let activity = chat.activity.as_ref();
+        let words = progress::activity_line(
+            &chat.messages,
+            activity,
+            agent,
+            chat.stopping.is_some(),
+            now,
+        );
         let line = div()
             .debug_selector(|| "activity-line".to_owned())
             .text_sm()
@@ -736,7 +802,12 @@ impl Workbench {
                     )
                     .child(self.under_the_menu(chat, cx))
                     .children(Self::side_mark(chat, cx))
-                    .child(Self::composer_view(&chat.composer, Self::works(chat), cx))
+                    .child(Self::composer_view(
+                        &chat.composer,
+                        Self::works(chat),
+                        chat.stopping.is_some(),
+                        cx,
+                    ))
                     .children(self.chat_place(chat, cx)),
             )
             .relative()
@@ -878,7 +949,7 @@ impl Workbench {
             cx,
         );
         // What the automations of a bot left in its Home Chat stands among what was said, by its time.
-        let mut notes = self.chat_notes(&chat.messages, Self::works(chat), &chat.status_file, cx);
+        let mut notes = self.chat_notes(chat, cx);
         notes.extend(self.ci_notes(chat, cx));
         notes.extend(Self::answered_notes(chat, cx));
         notes.sort_by_key(|(place, _)| *place);
