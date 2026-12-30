@@ -495,6 +495,8 @@ mod tests {
 
     /// Texts of those files that no person reads in the window: commands, queries and what is sent to a program.
     const NOT_SHOWN: &[&str] = &[
+        // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
+        "Linked Linear issue: ",
         // The fields that Linear is asked for.
         "identifier title url state ",
         // How the turn that a structured member of a group chat is given begins.

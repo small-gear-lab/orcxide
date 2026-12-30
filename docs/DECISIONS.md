@@ -5723,3 +5723,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   below the bot's home, or a worker in the home) raises only permission prompts: no finished turn, question or bell.
   As in Orca. A terminal is a worker while its Dispatch is open, and for 30 minutes after. A bot has no lineage
   across hosts here, so only nesting says what is below its home.
+
+## A workspace started from a work item (ported from Orca)
+
+- **The default agent starts in it with the item typed and left unsent**, as in Orca: the address of an issue or pull
+  request, and for Linear the line that names the linked issue above it. Without a default agent the workspace starts
+  alone.

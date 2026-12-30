@@ -16409,6 +16409,43 @@ fn a_setup_of_google_goes_from_card_to_card_as_its_owner_answers(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn a_workspace_for_a_work_item_starts_the_agent_with_a_draft(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-item-draft-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    // It says what it reads only when a return is entered.
+    crate::stand_in::write(
+        bin.join("claude"),
+        "#!/bin/sh\nprintf '\\033[?2004h'\nread line\necho \"sent $line\"\ncat\n",
+    );
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.agent_path = Some(bin.clone().into_os_string());
+            this.status_directory = Some(root.join("status"));
+            let draft = "https://example.invalid/browse/EN-7".to_owned();
+            this.start_for_item("/".into(), "/".into(), draft, window, cx);
+        });
+    });
+    let shown = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |this, cx| {
+            let pane = this.active_pane().and_then(|id| this.panes.get(&id));
+            pane.map_or_default(|p| p.view.read(cx).retained_text())
+        })
+    };
+    until(cx, "the draft", |cx| {
+        // It is typed once the screen of the agent has settled.
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(200));
+        shown(cx).contains("browse/EN-7")
+    });
+    assert!(!shown(cx).contains("sent "), "{}", shown(cx));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
 fn a_session_is_forked_into_a_workspace_of_its_own(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let root = std::env::temp_dir().join(format!("orcxide-fork-{}", std::process::id()));

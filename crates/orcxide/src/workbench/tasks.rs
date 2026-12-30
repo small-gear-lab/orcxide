@@ -544,6 +544,11 @@ impl Workbench {
             Tracker::Linear => LinkSource::Linear,
             Tracker::Jira => LinkSource::Jira,
         };
+        // What a tracker says of an issue of Linear is not to be trusted: only its key and address are given.
+        let draft = match ticket.tracker {
+            Tracker::Linear => format!("Linked Linear issue: {}\n{}\n", ticket.key, ticket.url),
+            Tracker::Jira => ticket.url.clone(),
+        };
         let link = Link {
             source,
             key: ticket.key,
@@ -553,9 +558,31 @@ impl Workbench {
             if let Ok(path) = result {
                 this.overlay = None;
                 this.note_link(path.clone(), link, window, cx);
-                this.start_worktree(repository, path, None, None, window, cx);
+                this.start_for_item(repository, path, draft, window, cx);
             }
         });
+    }
+
+    /// Start a workspace made for a work item: the default agent in it, with `draft` typed and left unsent for the
+    /// user to send. Without an agent the workspace starts alone.
+    // As `launch-work-item-direct.ts` and `getLaunchableWorkItemDraftContent` of Orca
+    // (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+    // licenses/orca-MIT.txt.
+    pub(super) fn start_for_item(
+        &mut self,
+        repository: PathBuf,
+        path: PathBuf,
+        draft: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let launch = self
+            .default_agent_name()
+            .and_then(|name| self.launches().into_iter().find(|l| l.name == name));
+        if launch.is_some() && !draft.is_empty() {
+            self.sidebar.fork_draft = Some((path.clone(), draft));
+        }
+        self.start_worktree(repository, path, launch, None, window, cx);
     }
 
     /// Keep with a new workspace what it was made for, which its card says.
@@ -700,13 +727,15 @@ impl Workbench {
                         repository: repository.clone(),
                         wanted,
                     };
+                    let draft = link.as_ref().map(|link| link.url.clone());
                     this.change(change, window, cx, |this, result, window, cx| {
                         if let Ok(path) = result {
                             this.overlay = None;
                             if let Some(link) = link {
                                 this.note_link(path.clone(), link, window, cx);
                             }
-                            this.start_worktree(repository, path, None, None, window, cx);
+                            let draft = draft.unwrap_or_default();
+                            this.start_for_item(repository, path, draft, window, cx);
                         }
                     });
                 }

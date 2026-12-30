@@ -135,7 +135,8 @@ pub(super) struct Sidebar {
     pub(super) after_setup: Option<PathBuf>,
     /// Which folders of a sparse checkout are there, as last looked for on the cards.
     pub(super) sparse: super::card::Sparse,
-    /// What the agent of a forked session is given, once it starts in the workspace at this path.
+    /// What the agent is given, unsent, once it starts in the workspace at this path: the transcript of a forked
+    /// session, or the work item that the workspace was made for.
     pub(super) fork_draft: Option<(PathBuf, String)>,
     /// The worktrees made outside that are left out.
     pub(super) outside: super::outside::Outside,
