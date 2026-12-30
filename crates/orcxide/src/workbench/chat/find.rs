@@ -98,7 +98,7 @@ impl Workbench {
         if let Some((message, ..)) = self.found_in_chat(cx)
             && let Some(chat) = &self.chat
         {
-            let working = Self::works(chat);
+            let working = chat.live();
             let folded = chat.folds().hidden;
             let row = super::runs::row_of(&chat.messages, working, &folded, message);
             // The notes of automation results, of CI and of answered permissions that stand above it are rows too.

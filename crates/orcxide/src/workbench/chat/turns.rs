@@ -24,12 +24,15 @@ pub(super) struct Folds {
 }
 
 impl Chat {
+    /// Whether the last turn still goes on: one that waits for an answer is not over either.
+    pub(super) fn live(&self) -> bool {
+        let status = Status::read(&self.status_file);
+        matches!(status, Some(Status::Working | Status::Waiting))
+    }
+
     /// The turns of this chat that are over, folded unless they were opened.
     pub(super) fn folds(&self) -> Folds {
-        // A turn that waits for an answer is not over either.
-        let status = Status::read(&self.status_file);
-        let live = matches!(status, Some(Status::Working | Status::Waiting));
-        folds(&self.messages, live, &self.opened)
+        folds(&self.messages, self.live(), &self.opened)
     }
 }
 

@@ -205,7 +205,7 @@ impl Workbench {
             return;
         };
         let folded = chat.folds().hidden;
-        let row = runs::row_of(&chat.messages, Self::works(chat), &folded, message);
+        let row = runs::row_of(&chat.messages, chat.live(), &folded, message);
         chat.following = false;
         chat.rail.picked = Some(message);
         chat.rail.hovered = None;
@@ -426,7 +426,7 @@ impl Workbench {
             return None;
         }
         let pane = chat.pane;
-        let working = Self::works(chat);
+        let working = chat.live();
         let active = Self::active_prompt(chat, &prompts, working);
         let kept: Vec<usize> = [active, chat.rail.hovered]
             .into_iter()

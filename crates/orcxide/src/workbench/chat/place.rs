@@ -69,7 +69,7 @@ impl Workbench {
     pub(in crate::workbench) fn chat_top_message(&self) -> Option<String> {
         let chat = self.chat.as_ref()?;
         let top = chat.scroll.top_item();
-        let working = Self::works(chat);
+        let working = chat.live();
         let folded = chat.folds().hidden;
         let message = (0..chat.messages.len()).find(|&at| {
             !folded.contains(&at)

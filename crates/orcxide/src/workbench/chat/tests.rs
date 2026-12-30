@@ -907,6 +907,25 @@ fn a_turn_that_is_over_folds_its_details_until_they_are_asked_for(cx: &mut TestA
     assert_eq!(rows(cx), 0);
 }
 
+#[gpui_kit::test]
+fn a_turn_that_waits_for_an_answer_is_not_summed_up_as_over(cx: &mut TestAppContext) {
+    let said = concat!(
+        r#"{"type":"user","message":{"content":"mend it"}}"#,
+        "\n",
+        r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.rs","old_string":"old","new_string":"new"}}]}}"#,
+        "\n",
+        r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}"#,
+        "\n",
+    );
+    let waits = "echo waiting > \"$ORCXIDE_STATUS\"\necho asking\ncat";
+    let (_place, view, cx) = chat("chat-turn-waits", said, waits, cx);
+    wait_for(&view, "asking", cx);
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("turn-changes-1").is_none());
+    assert!(cx.debug_bounds("turn-changes-2").is_none());
+    assert!(cx.debug_bounds("turn-changes-3").is_none());
+}
+
 /// Claude Code that is at work until `done` appears, and keeps what it is sent.
 const BUSY: &str = "echo working > \"$ORCXIDE_STATUS\"\nstty -icanon -echo\nprintf '\\033[?2004h'\necho taking\n(while [ ! -e \"$0.done\" ]; do sleep 0.05; done; echo done > \"$ORCXIDE_STATUS\") &\ncat > \"$0.got\"";
 

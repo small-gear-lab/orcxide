@@ -222,7 +222,7 @@ impl Chat {
 pub(super) fn row_times(chat: &Chat) -> Vec<Option<i64>> {
     let messages = &chat.messages;
     let folded = chat.folds().hidden;
-    let rows = runs::rows(messages, Workbench::works(chat), &folded).into_iter();
+    let rows = runs::rows(messages, chat.live(), &folded).into_iter();
     rows.map(|row| {
         let first = match row {
             runs::Row::One(at) | runs::Row::Run(at, _) | runs::Row::Plan(at, _) => at,
@@ -570,7 +570,7 @@ impl Workbench {
         shown: Shown,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
-        let working = Self::works(chat);
+        let working = chat.live();
         let now = progress::now();
         let folds = chat.folds();
         let mut new = new;
