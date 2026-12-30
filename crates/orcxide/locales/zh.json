@@ -6699,5 +6699,8 @@
   "Send and keep planning": "发送并继续规划",
   "Deny and send": "拒绝并发送",
   "Codex switched models: {} → {}.": "Codex 已切换模型：{} → {}。",
-  "Write access: {}": "写入权限：{}"
+  "Write access: {}": "写入权限：{}",
+  "Chat settings": "聊天设置",
+  "Text size: {} px": "文字大小：{} px",
+  "Set by terminal interface.": "由终端界面设置。"
 }

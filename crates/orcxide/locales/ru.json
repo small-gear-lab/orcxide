@@ -6989,5 +6989,8 @@
   "Send and keep planning": "Отправить и продолжить планирование",
   "Deny and send": "Отклонить и отправить",
   "Codex switched models: {} → {}.": "Codex сменил модель: {} → {}.",
-  "Write access: {}": "Доступ на запись: {}"
+  "Write access: {}": "Доступ на запись: {}",
+  "Chat settings": "Настройки чата",
+  "Text size: {} px": "Размер текста: {} px",
+  "Set by terminal interface.": "Задаётся интерфейсом терминала."
 }

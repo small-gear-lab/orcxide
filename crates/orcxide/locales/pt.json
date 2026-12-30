@@ -6805,5 +6805,8 @@
   "Send and keep planning": "Enviar e continuar planejando",
   "Deny and send": "Negar e enviar",
   "Codex switched models: {} → {}.": "O Codex mudou de modelo: {} → {}.",
-  "Write access: {}": "Acesso de gravação: {}"
+  "Write access: {}": "Acesso de gravação: {}",
+  "Chat settings": "Configurações do chat",
+  "Text size: {} px": "Tamanho do texto: {} px",
+  "Set by terminal interface.": "Definido pela interface do terminal."
 }

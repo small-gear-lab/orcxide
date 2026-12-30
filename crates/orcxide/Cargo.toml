@@ -32,7 +32,7 @@ markdown = "1.0"
 # To find the occurrences of a selection in the editor, whatever their case.
 regex = "1"
 # Already part of GPUI. Here to read the size of a picture before it is drawn, and to draw those of a terminal.
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff"] }
 # Already part of GPUI too. Draws what is marked on a picture of a page, with its text, and the picture of the usage
 # that is shared.
 resvg = "0.51"

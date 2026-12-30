@@ -5,6 +5,7 @@
 
 //! The conversation of the agent in a tab as a chat: read from its session file, answered through its terminal.
 
+mod appearance;
 pub(super) mod approval;
 mod asides;
 mod branching;
@@ -794,6 +795,7 @@ impl Workbench {
         row.children(self.agent_options(chat, cx))
             .children(Self::context_meter(chat, cx))
             .children(Self::terminal_copy_button(chat, cx))
+            .child(self.chat_appearance_button(cx))
             .child(
                 Button::new("show-terminal")
                     .debug_selector(|| "show-terminal".to_owned())

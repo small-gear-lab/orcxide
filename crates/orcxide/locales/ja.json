@@ -6698,5 +6698,8 @@
   "Send and keep planning": "送信して計画を続ける",
   "Deny and send": "拒否して送信",
   "Codex switched models: {} → {}.": "Codexがモデルを切り替えました: {} → {}。",
-  "Write access: {}": "書き込みアクセス: {}"
+  "Write access: {}": "書き込みアクセス: {}",
+  "Chat settings": "チャットの設定",
+  "Text size: {} px": "文字サイズ: {} px",
+  "Set by terminal interface.": "ターミナルの設定に従います。"
 }

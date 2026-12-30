@@ -5631,6 +5631,10 @@ workspace of an SSH host; here only one of this machine can be.
   the conversation that is shown. A change to a recalled text ends it, and within several lines the arrows move the
   cursor until its first or last line.
 
+- **The size of the text of a chat and its width are changed from the chat** too, by the button that Orca has there.
+- **A TIFF picture that is attached or pasted goes as JPEG**, which the agents read. HEIC, which Orca converts as well,
+  is left as a file: decoding it takes a library that is not linked.
+
 ## Structured chats of Claude Code and Codex (#657)
 
 In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol

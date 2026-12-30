@@ -3004,3 +3004,24 @@ fn up_in_the_empty_field_brings_back_what_was_sent(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down down");
     assert_eq!(field(cx), "");
 }
+
+#[gpui_kit::test]
+fn the_size_of_the_text_of_the_chat_is_stepped_from_the_chat(cx: &mut TestAppContext) {
+    let (place, view, cx) = chat("chat-appearance", &long_talk(1), "cat", cx);
+    drawn(cx);
+    assert!(cx.debug_bounds("chat-appearance").is_some());
+    let files = crate::workbench::SettingsFiles {
+        user: place.root.join("config.toml"),
+        managed: place.root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            let size = workbench.prefs.chat.text_size;
+            workbench.step_chat_text(Some(1.), window, cx);
+            assert!((workbench.prefs.chat.text_size - size - 1.).abs() < f32::EPSILON);
+            workbench.step_chat_text(None, window, cx);
+            assert!((workbench.prefs.chat.text_size - size).abs() < f32::EPSILON);
+        });
+    });
+}

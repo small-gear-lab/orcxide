@@ -6726,5 +6726,8 @@
   "Send and keep planning": "Gönder ve planlamaya devam et",
   "Deny and send": "Reddet ve gönder",
   "Codex switched models: {} → {}.": "Codex model değiştirdi: {} → {}.",
-  "Write access: {}": "Yazma erişimi: {}"
+  "Write access: {}": "Yazma erişimi: {}",
+  "Chat settings": "Sohbet ayarları",
+  "Text size: {} px": "Metin boyutu: {} px",
+  "Set by terminal interface.": "Terminal arayüzü belirler."
 }

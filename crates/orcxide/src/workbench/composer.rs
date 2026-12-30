@@ -740,6 +740,8 @@ impl Workbench {
             return;
         }
         for path in paths {
+            let converted = self.as_jpeg(path, cx);
+            let path = converted.as_ref().unwrap_or(path);
             if pasted_path(path).is_none() {
                 self.sidebar.report(trf(
                     "{} cannot be attached",
@@ -781,6 +783,18 @@ impl Workbench {
         .detach();
     }
 
+    /// The JPEG that a TIFF file is attached as, as in Orca; nothing for another file.
+    fn as_jpeg(&mut self, path: &std::path::Path, cx: &App) -> Option<PathBuf> {
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if !matches!(extension.as_str(), "tif" | "tiff") {
+            return None;
+        }
+        let large = std::fs::metadata(path).ok()?.len() > pictures::MAX_BYTES as u64;
+        let bytes = (!large).then(|| std::fs::read(path).ok()).flatten()?;
+        let jpeg = pictures::jpeg_of_tiff(&bytes)?;
+        self.keep_image(&Image::from_bytes(ImageFormat::Jpeg, jpeg), cx)
+    }
+
     /// Keep a pasted picture in a file of its own, which the agent can read.
     fn keep_image(&mut self, image: &Image, cx: &App) -> Option<PathBuf> {
         // Without a place for the data of the user, it goes with what else is kept while the computer runs.
@@ -803,7 +817,13 @@ impl Workbench {
         let mut paths = Vec::new();
         for entry in item.entries() {
             match entry {
-                ClipboardEntry::Image(image) => paths.extend(self.keep_image(image, cx)),
+                ClipboardEntry::Image(image) => {
+                    let jpeg = (image.format == ImageFormat::Tiff)
+                        .then(|| pictures::jpeg_of_tiff(&image.bytes))
+                        .flatten()
+                        .map(|jpeg| Image::from_bytes(ImageFormat::Jpeg, jpeg));
+                    paths.extend(self.keep_image(jpeg.as_ref().unwrap_or(image), cx));
+                }
                 ClipboardEntry::ExternalPaths(copied) => {
                     paths.extend_from_slice(copied.paths());
                 }
