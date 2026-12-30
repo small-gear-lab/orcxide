@@ -37,6 +37,7 @@ mod predict;
 mod progress;
 pub(super) mod queue;
 mod rail;
+pub(super) mod recall;
 mod reply;
 mod rewind;
 mod sign_in;

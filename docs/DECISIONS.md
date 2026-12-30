@@ -5627,6 +5627,10 @@ agent of the pane there with what the terminal shows (at most 36,000 characters)
 "Copy context". The name of its branch is the first of `…-fork`, `…-fork-2`, … that no branch has. Orca also forks a
 workspace of an SSH host; here only one of this machine can be.
 
+- **Up in the empty field of a chat brings back what was sent**, and Down goes forward again, as in Orca: the texts of
+  the conversation that is shown. A change to a recalled text ends it, and within several lines the arrows move the
+  cursor until its first or last line.
+
 ## Structured chats of Claude Code and Codex (#657)
 
 In Orca a new chat with Claude Code is by default "structured": no terminal, the agent is talked to over the protocol

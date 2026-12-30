@@ -153,7 +153,9 @@ pub(super) struct Offer {
 pub(super) struct Composer {
     pub(super) input: Entity<TextareaState>,
     pub(super) offered: Vec<Offer>,
-    selected: usize,
+    pub(super) selected: usize,
+    /// What was sent before that the field holds.
+    pub(super) recall: Option<crate::workbench::chat::recall::Position>,
     /// The start of the word whose list was closed.
     dismissed: Option<usize>,
     /// The directory of the agent, whose files and skills are offered.
@@ -263,6 +265,7 @@ impl Composer {
             input,
             offered: Vec::new(),
             selected: 0,
+            recall: None,
             dismissed: None,
             directory,
             files: Vec::new(),
@@ -280,7 +283,7 @@ impl Composer {
 }
 
 impl Workbench {
-    fn composer_mut(&mut self) -> Option<&mut Composer> {
+    pub(super) fn composer_mut(&mut self) -> Option<&mut Composer> {
         self.chat.as_mut().map(|chat| &mut chat.composer)
     }
 
@@ -1203,13 +1206,13 @@ impl Workbench {
             .flex()
             .flex_col()
             .gap_1()
-            .capture_action(cx.listener(|this, _: &MoveUp, _, cx| {
-                if this.step_offer(-1, cx) {
+            .capture_action(cx.listener(|this, _: &MoveUp, window, cx| {
+                if this.step_offer(-1, cx) || this.recall(true, window, cx) {
                     cx.stop_propagation();
                 }
             }))
-            .capture_action(cx.listener(|this, _: &MoveDown, _, cx| {
-                if this.step_offer(1, cx) {
+            .capture_action(cx.listener(|this, _: &MoveDown, window, cx| {
+                if this.step_offer(1, cx) || this.recall(false, window, cx) {
                     cx.stop_propagation();
                 }
             }))

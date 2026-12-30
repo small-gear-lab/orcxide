@@ -2986,3 +2986,21 @@ fn a_long_message_of_the_user_is_folded_until_asked_for(cx: &mut TestAppContext)
     let whole = cx.debug_bounds("fold-0").expect("the message").size.height;
     assert!(whole > folded, "{whole:?}");
 }
+
+#[gpui_kit::test]
+fn up_in_the_empty_field_brings_back_what_was_sent(cx: &mut TestAppContext) {
+    let (_place, view, cx) = chat("chat-recall", &long_talk(2), "cat", cx);
+    drawn(cx);
+    let field = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, cx| {
+            let chat = workbench.chat.as_ref().expect("chat");
+            chat.composer.input.read(cx).value().to_string()
+        })
+    };
+    cx.simulate_keystrokes("up");
+    assert_eq!(field(cx), "prompt 1");
+    cx.simulate_keystrokes("up");
+    assert_eq!(field(cx), "prompt 0");
+    cx.simulate_keystrokes("down down");
+    assert_eq!(field(cx), "");
+}
