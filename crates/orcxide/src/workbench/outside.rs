@@ -12,6 +12,8 @@
 //! The worktrees that were made outside orcxide and are left out of the sidebar: saying so for each project, and
 //! letting them be shown, kept hidden or chosen one by one.
 
+mod sources;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -43,6 +45,10 @@ pub(super) struct Outside {
     pub(super) list: Option<(PathBuf, Entity<InputState>, FocusHandle)>,
     /// The project whose notices are about to be turned off.
     pub(super) suppressing: Option<PathBuf>,
+    /// The hidden ones that a listed place keeps out: the notices do not speak of them.
+    pub(super) listed: BTreeSet<PathBuf>,
+    /// The field for the folder of a place that is being added, and why it was not.
+    adding: Option<(Entity<InputState>, Option<&'static str>)>,
 }
 
 /// What a project says of its hidden worktrees.
@@ -155,6 +161,7 @@ impl Workbench {
             focus.focus(window, cx);
         }
         self.sidebar.outside.list = Some((repository, search, focus));
+        self.sidebar.outside.adding = None;
         cx.notify();
     }
 
@@ -185,9 +192,13 @@ impl Workbench {
     pub(super) fn outside_notice(&self, number: usize, cx: &Context<Self>) -> Option<AnyElement> {
         let repository = &self.sidebar.projects[number].repository;
         let hidden = self.sidebar.outside.hidden.get(&repository.path)?;
-        match notice(&repository.settings.outside, hidden) {
+        let others = hidden
+            .iter()
+            .filter(|w| !self.sidebar.outside.listed.contains(&w.path));
+        let hidden: Vec<Worktree> = others.cloned().collect();
+        match notice(&repository.settings.outside, &hidden) {
             Notice::None => None,
-            Notice::Found(_) => Some(self.found_card(number, repository.path.clone(), hidden, cx)),
+            Notice::Found(_) => Some(self.found_card(number, repository.path.clone(), &hidden, cx)),
             Notice::New(count) => Some(Self::new_line(number, repository.path.clone(), count, cx)),
         }
     }
@@ -490,25 +501,7 @@ impl Workbench {
             (_, 0) => Some(tr("No matching worktrees")),
             _ => None,
         };
-        let shows = self.shows_outside(repository);
-        let toggled = repository.clone();
-        let others = div()
-            .id("outside-others")
-            .debug_selector(|| "outside-others".to_owned())
-            .flex()
-            .items_center()
-            .gap_2()
-            .cursor_pointer()
-            .child(
-                div()
-                    .flex_1()
-                    .child(tr("Other locations"))
-                    .child(div().text_color(muted).child(tr("Outside listed sources"))),
-            )
-            .child(super::settings::switch(shows, cx))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                this.say_outside(&toggled, |said| said.show = Some(!shows), window, cx);
-            }));
+        let sources = self.place_rows(Some(repository), cx);
         let counted = trf("{} hidden", &[&count.to_string()]);
         let content = div()
             .debug_selector(|| "outside-list".to_owned())
@@ -526,7 +519,7 @@ impl Workbench {
             .children((count >= SEARCHED || !sought.is_empty()).then(|| Input::new(search).small()))
             .children(none.map(|words| div().text_color(muted).child(words)))
             .children(rows)
-            .child(others)
+            .child(sources)
             .child(
                 div().flex().justify_end().child(
                     Button::new("outside-close")

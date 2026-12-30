@@ -164,6 +164,13 @@ impl Workbench {
         Some((workspaces.hide_external, places))
     }
 
+    /// The folders added to the settings as places of worktrees, and the places that are shown.
+    pub(super) fn listed_places(&self) -> (&[PathBuf], &[String]) {
+        self.prefs.workspaces.as_ref().map_or((&[], &[]), |w| {
+            (w.places.as_slice(), w.shown_places.as_slice())
+        })
+    }
+
     /// What the settings say of the window as a whole.
     pub fn set_general(&mut self, config: &Config) {
         self.prefs.chat = config.chat.clone();

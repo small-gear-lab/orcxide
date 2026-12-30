@@ -12702,6 +12702,46 @@ fn a_worktree_made_outside_can_be_left_out(cx: &mut TestAppContext) {
     };
     assert_eq!(listed(false, cx), 3);
     assert_eq!(listed(true, cx), 2);
+    // What a tool makes under the checkout is hidden until its place is shown, even where the others are listed.
+    git(
+        &repository,
+        &["worktree", "add", "-q", ".claude/worktrees/theirs"],
+    );
+    assert_eq!(listed(false, cx), 3);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_workspaces(crate::config::WorkspacesConfig {
+                shown_places: vec!["claude".to_owned()],
+                ..Default::default()
+            });
+            workbench.refresh(window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read(|cx| assert_eq!(view.read(cx).sidebar.projects[0].worktrees.len(), 3));
+    // A folder is taken off the list only once that is confirmed, with its name.
+    let place = root.join("elsewhere");
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_workspaces(crate::config::WorkspacesConfig {
+                places: vec![place.clone()],
+                ..Default::default()
+            });
+            workbench.ask_remove_place(None, place.clone(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.read(|cx| {
+        let asked = view.read(cx).confirmation.as_ref().expect("asked");
+        let named = asked.lines.iter().any(
+            |line| matches!(line, super::confirm::Line::Text(said) if said.contains("elsewhere")),
+        );
+        assert!(named);
+        assert_eq!(
+            view.read(cx).listed_places().0,
+            std::slice::from_ref(&place)
+        );
+    });
     let _ = std::fs::remove_dir_all(&root);
 }
 

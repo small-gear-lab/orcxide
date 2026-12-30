@@ -102,6 +102,7 @@ mod threads;
 pub mod transfer;
 mod usage;
 pub mod usage_history;
+mod visibility;
 pub mod words;
 mod worktree;
 
@@ -306,6 +307,7 @@ pub use usage::{
     disk_use, listening, machine_memory, parent_of, process_load, running, scan, stop_listener,
     terminal_loads,
 };
+pub use visibility::{BUILT_IN_PLACES, added_place, is_place_shown, place_of};
 pub use worktree::{
     Branch, Changes, Loss, NewWorktree, Removal, Removed, Worktree, base_ref, base_ref_with,
     branches, branches_with, choose_base_ref, chosen_base_ref, create, create_beside,

@@ -151,6 +151,10 @@ pub struct WorkspacesConfig {
     pub update_local_base: bool,
     /// Leave the worktrees of a project that were made outside orcxide out of the lists. Nothing is done to them.
     pub hide_external: bool,
+    /// The listed places (`claude`, `gsd` or one of `places`) whose worktrees are shown.
+    pub shown_places: Vec<String>,
+    /// Folders whose worktrees are shown or hidden as one.
+    pub places: Vec<PathBuf>,
     /// Delete the branch of a removed worktree even when it is not merged, without asking.
     pub delete_kept_branches: bool,
 }
@@ -165,6 +169,8 @@ impl Default for WorkspacesConfig {
             update_local_base: false,
             // As Orca.
             hide_external: true,
+            shown_places: Vec::new(),
+            places: Vec::new(),
             delete_kept_branches: false,
         }
     }

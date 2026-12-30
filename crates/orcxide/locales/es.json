@@ -6863,5 +6863,17 @@
   "Image previews in pane headers": "Vistas previas de imágenes en encabezados de paneles",
   "Show recent local images you paste or drop.": "Muestra imágenes locales recientes que pegues o sueltes.",
   "Markdown review notes": "Notas Markdown de revisión",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "Muestra controles de notas en las vistas Markdown e incluye notas al transferir trabajo entre agentes."
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Muestra controles de notas en las vistas Markdown e incluye notas al transferir trabajo entre agentes.",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "Fuentes",
+  "Shown sources include current and future worktrees in the sidebar.": "Las fuentes mostradas incluyen los worktrees actuales y futuros en la barra lateral.",
+  "Custom location": "Ubicación personalizada",
+  "Remove custom location": "Quitar ubicación personalizada",
+  "Add location": "Añadir ubicación",
+  "Worktree root": "Raíz de worktrees",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide reconocerá los worktrees dentro de esta carpeta.",
+  "Enter an absolute path for this host.": "Introduce una ruta absoluta para este host.",
+  "This location is already listed.": "Esta ubicación ya está en la lista.",
+  "Remove a custom location before adding another.": "Quita una ubicación personalizada antes de añadir otra."
 }

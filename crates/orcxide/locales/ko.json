@@ -6753,5 +6753,17 @@
   "Image previews in pane headers": "창 헤더에 이미지 미리보기",
   "Show recent local images you paste or drop.": "붙여넣거나 끌어다 놓은 최근 로컬 이미지를 표시합니다.",
   "Markdown review notes": "Markdown 리뷰 노트",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown 보기에 메모 컨트롤을 표시하고 에이전트 인계 시 메모를 포함합니다."
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown 보기에 메모 컨트롤을 표시하고 에이전트 인계 시 메모를 포함합니다.",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "소스",
+  "Shown sources include current and future worktrees in the sidebar.": "표시로 설정한 소스의 현재와 앞으로 생성되는 워크트리가 사이드바에 표시됩니다.",
+  "Custom location": "사용자 지정 위치",
+  "Remove custom location": "사용자 지정 위치 제거",
+  "Add location": "위치 추가",
+  "Worktree root": "워크트리 루트",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide는 이 폴더 아래의 워크트리를 인식합니다.",
+  "Enter an absolute path for this host.": "이 호스트의 절대 경로를 입력하세요.",
+  "This location is already listed.": "이 위치는 이미 목록에 있습니다.",
+  "Remove a custom location before adding another.": "다른 위치를 추가하기 전에 사용자 지정 위치를 제거하세요."
 }

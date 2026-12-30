@@ -6780,5 +6780,17 @@
   "Image previews in pane headers": "Bölme başlıklarında görsel önizlemeleri",
   "Show recent local images you paste or drop.": "Yapıştırdığınız veya sürükleyip bıraktığınız son yerel görselleri gösterin.",
   "Markdown review notes": "Markdown İnceleme Notları",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown görünümlerinde not kontrollerini gösterin ve ajan devirlerine notları ekleyin."
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown görünümlerinde not kontrollerini gösterin ve ajan devirlerine notları ekleyin.",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "Kaynaklar",
+  "Shown sources include current and future worktrees in the sidebar.": "Gösterilen kaynakların mevcut ve gelecekteki worktree'leri kenar çubuğunda görünür.",
+  "Custom location": "Özel konum",
+  "Remove custom location": "Özel konumu kaldır",
+  "Add location": "Konum ekle",
+  "Worktree root": "Worktree kökü",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide, bu klasörün altındaki worktree'leri tanıyacak.",
+  "Enter an absolute path for this host.": "Bu host için mutlak bir yol girin.",
+  "This location is already listed.": "Bu konum zaten listelenmiş.",
+  "Remove a custom location before adding another.": "Başka bir tane eklemeden önce özel bir konumu kaldırın."
 }

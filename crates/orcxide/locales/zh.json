@@ -6753,5 +6753,17 @@
   "Image previews in pane headers": "窗格标题栏图片预览",
   "Show recent local images you paste or drop.": "显示近期粘贴或拖入的本地图片。",
   "Markdown review notes": "Markdown 评审笔记",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "在 Markdown 视图中显示笔记控件，并在智能体交接时包含笔记。"
+  "Show note controls in Markdown views and include notes in agent handoffs.": "在 Markdown 视图中显示笔记控件，并在智能体交接时包含笔记。",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "来源",
+  "Shown sources include current and future worktrees in the sidebar.": "已启用来源的当前及未来工作树会显示在侧边栏中",
+  "Custom location": "自定义位置",
+  "Remove custom location": "移除自定义位置",
+  "Add location": "添加位置",
+  "Worktree root": "工作树根目录",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide 会识别此文件夹下的工作树",
+  "Enter an absolute path for this host.": "请输入此主机上的绝对路径",
+  "This location is already listed.": "此位置已在列表中",
+  "Remove a custom location before adding another.": "请先移除一个自定义位置再添加新位置"
 }

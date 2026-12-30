@@ -6005,3 +6005,11 @@ setting, and adds a line to the guides that `skills get` prints.
 As in Orca, a project hidden from the sidebar is also left out of the lists a project or one of its workspaces is chosen
 from (an automation's workspace, a bot's project, a quick command's scope, the jump palette), unless it is the one
 already chosen.
+
+## Places of worktrees made elsewhere
+
+As in Orca, the worktrees a known tool or an added folder makes are shown or hidden as one: "Claude Code"
+(`.claude/worktrees/*`) and "GSD" (`.gsd-workspaces/*`) under a checkout of the project, folders added in the settings or
+for one project, and "Other locations" for the rest. A listed place is hidden until it is shown, also where the other
+external worktrees are listed, and the notices under a project speak only of the others. A folder that was added is
+known by its path. Unlike Orca, taking a folder off the list is confirmed; nothing is done to what is in it.

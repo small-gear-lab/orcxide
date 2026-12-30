@@ -141,6 +141,10 @@ pub struct OutsideWorktrees {
     pub shown: BTreeSet<PathBuf>,
     /// No more notices of them.
     pub suppressed: bool,
+    /// Whether what one listed place makes is shown, by its key; over the general setting.
+    pub sources: BTreeMap<String, bool>,
+    /// Folders added for this project alone, whose worktrees are shown or not as one.
+    pub custom: Vec<PathBuf>,
 }
 
 impl OutsideWorktrees {

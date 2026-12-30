@@ -13,8 +13,8 @@ use gpui_kit::component::{ActiveTheme as _, Icon};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Details, Hooks, Naming, NewWorktree, Project, Removal, Step, environment, model_arguments,
-    names_a_model,
+    Details, Hooks, Naming, NewWorktree, Project, Removal, Step, environment, is_place_shown,
+    model_arguments, names_a_model, place_of,
 };
 use orcxide_terminal::SpawnOptions;
 
@@ -325,6 +325,7 @@ impl Workbench {
     /// a workspace with terminals or files stay.
     fn hide_external_worktrees(&mut self) {
         self.sidebar.outside.hidden.clear();
+        self.sidebar.outside.listed.clear();
         let Some((hide, places)) = self.external_places() else {
             return;
         };
@@ -336,6 +337,8 @@ impl Workbench {
             // A file in a tab may hold what was typed and not saved.
             .chain(self.files.iter().filter_map(|f| f.workspace.as_ref()))
             .collect();
+        let (added, shown) = self.listed_places();
+        let (added, shown) = (added.to_vec(), shown.to_vec());
         for project in &mut self.sidebar.projects {
             let repository = project.repository.path.clone();
             let own = project.repository.settings.location.clone();
@@ -349,17 +352,34 @@ impl Workbench {
                 continue;
             }
             let said = &project.repository.settings.outside;
-            if said.show.unwrap_or(!hide) {
-                continue;
-            }
+            let show_others = said.show.unwrap_or(!hide);
+            let checkouts: Vec<PathBuf> =
+                project.worktrees.iter().map(|w| w.path.clone()).collect();
+            let mut of_places = BTreeSet::new();
             let (listed, left_out) = std::mem::take(&mut project.worktrees)
                 .into_iter()
                 .partition(|w| {
                     w.path == repository
                         || used.contains(&&w.path)
                         || said.shown.contains(&w.path)
-                        || made.iter().any(|made| w.path.starts_with(made))
+                        || {
+                            let added = said.custom.iter().chain(&added);
+                            if let Some((key, root)) = place_of(&w.path, &checkouts, added) {
+                                // Where orcxide makes its own inside the place, they are still its own.
+                                let own = made
+                                    .iter()
+                                    .any(|m| m.starts_with(&root) && w.path.starts_with(m));
+                                let listed = own || is_place_shown(&key, said, &shown);
+                                if !listed {
+                                    of_places.insert(w.path.clone());
+                                }
+                                listed
+                            } else {
+                                show_others || made.iter().any(|made| w.path.starts_with(made))
+                            }
+                        }
                 });
+            self.sidebar.outside.listed.extend(of_places);
             project.worktrees = listed;
             self.sidebar.outside.hidden.insert(repository, left_out);
         }

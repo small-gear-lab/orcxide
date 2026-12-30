@@ -7043,5 +7043,17 @@
   "Image previews in pane headers": "Предпросмотр изображений в заголовках панелей",
   "Show recent local images you paste or drop.": "Показывать недавние локальные изображения, которые вы вставили или перетащили.",
   "Markdown review notes": "Заметки проверки Markdown",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "Показывать элементы управления заметками в просмотрах Markdown и включать заметки при передаче работы агентам."
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Показывать элементы управления заметками в просмотрах Markdown и включать заметки при передаче работы агентам.",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "Источники",
+  "Shown sources include current and future worktrees in the sidebar.": "Показанные источники добавляют в боковую панель текущие и будущие рабочие деревья.",
+  "Custom location": "Своё расположение",
+  "Remove custom location": "Удалить своё расположение",
+  "Add location": "Добавить расположение",
+  "Worktree root": "Корень рабочих деревьев",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide будет распознавать рабочие деревья внутри этой папки.",
+  "Enter an absolute path for this host.": "Введите абсолютный путь на этом компьютере.",
+  "This location is already listed.": "Это расположение уже добавлено.",
+  "Remove a custom location before adding another.": "Удалите одно из своих расположений перед добавлением нового."
 }

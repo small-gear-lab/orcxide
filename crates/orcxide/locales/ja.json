@@ -6752,5 +6752,17 @@
   "Image previews in pane headers": "ペインのヘッダーに画像をプレビュー",
   "Show recent local images you paste or drop.": "貼り付け・ドロップした最近のローカル画像を表示します。",
   "Markdown review notes": "Markdown レビューノート",
-  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown ビューにメモの操作を表示し、Agent への引き継ぎにメモを含めます。"
+  "Show note controls in Markdown views and include notes in agent handoffs.": "Markdown ビューにメモの操作を表示し、Agent への引き継ぎにメモを含めます。",
+  "Claude Code": "Claude Code",
+  "GSD": "GSD",
+  "Sources": "ソース",
+  "Shown sources include current and future worktrees in the sidebar.": "表示に設定したソースの現在および今後のワークツリーがサイドバーに表示されます。",
+  "Custom location": "カスタムの場所",
+  "Remove custom location": "カスタムの場所を削除",
+  "Add location": "場所を追加",
+  "Worktree root": "ワークツリールート",
+  "orcxide will recognize worktrees beneath this folder.": "orcxide はこのフォルダー配下のワークツリーを認識します。",
+  "Enter an absolute path for this host.": "このホストの絶対パスを入力してください。",
+  "This location is already listed.": "この場所は既に一覧にあります。",
+  "Remove a custom location before adding another.": "別の場所を追加する前にカスタムの場所を削除してください。"
 }

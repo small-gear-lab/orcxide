@@ -2592,6 +2592,9 @@ const DRAWN: &[&str] = &[
     "source_control_ai.actions",
     // In the menu of the rail, as in Orca.
     "appearance.app_rail_auto_hide",
+    // The places of worktrees made elsewhere, under General.
+    "workspaces.shown_places",
+    "workspaces.places",
 ];
 
 const KAGI_LINK: &str = "browser.kagi_session_link";
@@ -3691,6 +3694,7 @@ impl Workbench {
                 .open_in_card(cx)
                 .map(IntoElement::into_any_element)
                 .into_iter()
+                .chain([self.place_rows(None, cx).into_any_element()])
                 .chain([self.update_row(cx).into_any_element()])
                 .chain(self.command_line_rows(cx))
                 .chain([self
