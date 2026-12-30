@@ -190,6 +190,7 @@ pub(super) struct Sidebar {
     pub(super) preset: Option<PresetForm>,
     /// The picker and the suggestions of emoji under a name field.
     pub(super) emoji: EmojiField,
+    pub(super) unified: super::unified_sidebar::Unified,
     pub(super) field: Option<Field>,
     /// The agent that starts in the workspace being made.
     pub(super) agent: Option<String>,
@@ -979,6 +980,32 @@ impl Workbench {
         });
     }
 
+    /// Make the workspace that the start page asks for and start `agent` in it; it takes its name from what is
+    /// asked of the agent first.
+    pub(super) fn make_for_start(
+        &mut self,
+        repository: PathBuf,
+        wanted: NewWorktree,
+        agent: Launch,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let change = Change::Create {
+            repository: repository.clone(),
+            wanted,
+        };
+        self.change(change, window, cx, move |this, result, window, cx| {
+            if let Ok(path) = result {
+                let details = Details {
+                    naming: Naming::FromFirstRequest,
+                    ..Details::default()
+                };
+                this.describe_new(path.clone(), details, window, cx);
+                this.start_worktree(repository, path, Some(agent), None, window, cx);
+            }
+        });
+    }
+
     /// Read the commands for a worktree, and then do `then` with them.
     pub(super) fn with_hooks(
         &self,
@@ -1611,7 +1638,10 @@ impl Workbench {
             return None;
         }
         let projects = self.sections().projects;
-        let (rows, shown_at) = if projects {
+        let unified = self.unified();
+        let (rows, shown_at) = if unified {
+            (self.unified_rows(cx), None)
+        } else if projects {
             self.rows(cx)
         } else {
             (Vec::new(), None)
@@ -1648,6 +1678,7 @@ impl Workbench {
                 .children(self.dashboard_entry(cx))
                 .children(self.checklist_entry(cx))
                 .children(self.bots_section(cx))
+                .children(unified.then(|| Self::unified_bar(cx)))
                 .children(projects.then(|| self.projects_heading(cx)))
                 // Only the list scrolls: what is above it and below it stays in place.
                 .child(
@@ -1657,7 +1688,7 @@ impl Workbench {
                             .flex()
                             .flex_col()
                             .map(|list| {
-                                if threads_fill && self.sections().threads {
+                                if threads_fill && self.sections().threads && !unified {
                                     list.flex_none()
                                 } else {
                                     list.flex_1()
@@ -1681,7 +1712,7 @@ impl Workbench {
                 )
                 .children(projects.then(|| self.hidden_notice(cx)).flatten())
                 .children(projects.then(|| self.hidden_projects(cx)).flatten())
-                .children(self.threads_section(threads_fill, cx))
+                .children(self.threads_section(threads_fill, cx).filter(|_| !unified))
                 .children(self.setup_prompt_card(cx))
                 // The landing page has it in the middle.
                 .children(self.preflight_card(cx).filter(|_| !self.nothing_here()))
@@ -1869,7 +1900,12 @@ impl Workbench {
         )
     }
 
-    fn project_row(&self, number: usize, closed: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn project_row(
+        &self,
+        number: usize,
+        closed: bool,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let project = &self.sidebar.projects[number];
         let key = Head::Project(number).key(&self.sidebar.projects);
         let repository = project.repository.path.clone();

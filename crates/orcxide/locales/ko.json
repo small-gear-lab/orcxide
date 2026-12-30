@@ -6947,5 +6947,12 @@
   "Create empty config": "빈 설정 만들기",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP 설정이 없습니다. 이 저장소에서 자체 MCP 서버를 정의하려면 빈 워크스페이스 설정을 추가하세요.",
   "MCP configs": "MCP 설정",
-  "Claude workspace": "Claude 워크스페이스"
+  "Claude workspace": "Claude 워크스페이스",
+  "Unified sidebar": "통합 사이드바",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "스레드와 워크스페이스를 한 목록에 보여 주고, 새로 만들기는 시작 페이지를 엽니다.",
+  "Agent status": "에이전트 상태",
+  "What do you want to work on?": "무엇을 작업할까요?",
+  "Last workspace": "마지막 워크스페이스",
+  "Start in": "시작 위치",
+  "New workspace": "새 워크스페이스"
 }

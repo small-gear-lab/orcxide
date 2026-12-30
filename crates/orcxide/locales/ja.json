@@ -6946,5 +6946,12 @@
   "Create empty config": "空の設定を作成",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP の設定がありません。このリポジトリ独自の MCP サーバーを定義するには、空のワークスペース設定を追加してください。",
   "MCP configs": "MCP 設定",
-  "Claude workspace": "Claude ワークスペース"
+  "Claude workspace": "Claude ワークスペース",
+  "Unified sidebar": "統合サイドバー",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "スレッドとワークスペースを 1 つの一覧にまとめ、「新規」で開始画面を開きます。",
+  "Agent status": "エージェントの状態",
+  "What do you want to work on?": "何に取り組みますか？",
+  "Last workspace": "直前のワークスペース",
+  "Start in": "開始場所",
+  "New workspace": "新規ワークスペース"
 }

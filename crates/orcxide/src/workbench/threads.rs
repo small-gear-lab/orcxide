@@ -48,6 +48,29 @@ pub(super) struct ThreadList {
     picking: Option<(String, Picking)>,
 }
 
+impl Row {
+    pub(super) fn workspace(&self) -> &Path {
+        &self.workspace
+    }
+
+    pub(super) const fn pane(&self) -> Option<Id> {
+        self.pane
+    }
+
+    pub(super) const fn status(&self) -> Option<Status> {
+        self.status
+    }
+
+    pub(super) const fn at(&self) -> u64 {
+        self.at
+    }
+
+    /// It asks something, failed or has something unread: it is never left behind "Show more".
+    pub(super) const fn needs_the_eye(&self) -> bool {
+        self.unread || matches!(self.status, Some(Status::Waiting | Status::Failed))
+    }
+}
+
 impl ThreadList {
     /// The time that is being picked for the thread `key`.
     pub(super) fn picking_of(&mut self, key: &str) -> Option<&mut Picking> {
@@ -55,6 +78,24 @@ impl ThreadList {
             .as_mut()
             .filter(|(picked, _)| picked == key)
             .map(|(_, picking)| picking)
+    }
+
+    /// The threads that are open and those under "Done", the latest first.
+    pub(super) fn listed(&self) -> (&[Row], &[Row]) {
+        (&self.open, &self.done)
+    }
+
+    pub(super) const fn done_shown(&self) -> bool {
+        self.done_shown
+    }
+
+    pub(super) const fn toggle_done(&mut self) {
+        self.done_shown = !self.done_shown;
+    }
+
+    pub(super) fn home_folder(&self) -> Option<PathBuf> {
+        let home = self.home.clone();
+        home.filter(|home| fs::create_dir_all(home).is_ok())
     }
 
     /// The list kept beside `file`, the arrangement of the window.
@@ -251,7 +292,7 @@ impl Workbench {
     /// Keep what the terminals show in the book, and list it anew. Only the main window lists threads, and only
     /// while the section is shown.
     pub(super) fn note_threads(&mut self, cx: &mut Context<Self>) {
-        if self.is_secondary() || !self.sections().threads {
+        if self.is_secondary() || !(self.sections().threads || self.unified()) {
             self.kept.threads.open.clear();
             self.kept.threads.done.clear();
             self.kept.threads.snoozed.clear();

@@ -73,6 +73,8 @@ pub(super) struct View {
     pub(super) threads_height: u16,
     /// What a row of a thread shows.
     pub(super) thread_display: super::threads::Display,
+    /// How the list of the unified sidebar is arranged.
+    pub(super) unified: super::unified_sidebar::Choices,
     /// The workspaces whose explorer leaves dotfiles out. Every other one lists them.
     pub(super) dotfiles_hidden: BTreeSet<PathBuf>,
     /// The pet was hidden from its menu, while its setting stays on.
@@ -109,6 +111,7 @@ impl Default for View {
             threads_folded: false,
             threads_height: 0,
             thread_display: super::threads::Display::default(),
+            unified: super::unified_sidebar::Choices::default(),
             dotfiles_hidden: BTreeSet::new(),
             pet_hidden: false,
             pet_size: 0,

@@ -7237,5 +7237,12 @@
   "Create empty config": "Создать пустую конфигурацию",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "Конфигурация MCP не найдена. Добавьте пустую, если этот репозиторий должен задавать свои MCP-серверы.",
   "MCP configs": "Конфигурации MCP",
-  "Claude workspace": "Рабочая область Claude"
+  "Claude workspace": "Рабочая область Claude",
+  "Unified sidebar": "Единая боковая панель",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "Показывает треды и рабочие области одним списком, а «Новое» открывает стартовую страницу.",
+  "Agent status": "Состояние агента",
+  "What do you want to work on?": "Над чем будете работать?",
+  "Last workspace": "Последняя рабочая область",
+  "Start in": "Где начать",
+  "New workspace": "Новое рабочее пространство"
 }

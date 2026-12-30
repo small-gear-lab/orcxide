@@ -6,7 +6,8 @@ use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 use super::super::Workbench;
 use super::super::sections::Section;
-use super::super::tests::{click_selector, menu_of, until, workbench};
+use super::super::tests::{click_selector, menu_of, until, with_project, workbench};
+use super::super::unified_sidebar::Under;
 
 /// A stand-in for Claude Code that says it has finished its turn.
 const AGENT: &str = "#!/bin/sh\nprintf c-1 > \"$ORCXIDE_STATUS.session\"\nprintf claude > \"$ORCXIDE_STATUS.agent\"\n\
@@ -155,4 +156,76 @@ fn a_thread_whose_terminal_is_closed_stays_until_it_is_deleted(cx: &mut TestAppC
     click_selector("delete-thread", cx);
     heard(&view, cx, "deleted", |this| counts(this) == (0, 0));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn the_unified_sidebar_lists_the_threads_and_its_start_page_sends_a_first_message(
+    cx: &mut TestAppContext,
+) {
+    let root = scratch("unified");
+    let (view, cx) = set_up(&root, cx);
+    let script = AGENT.replace(
+        "cat\n",
+        &format!("echo \"$@\" >> '{}'\ncat\n", root.join("asked").display()),
+    );
+    crate::stand_in::write(root.join("bin/claude"), &script);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.prefs.unified_sidebar = true;
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("threads-heading").is_none(), "one list");
+    click_selector("unified-new", cx);
+    cx.run_until_parked();
+    cx.simulate_input("tidy the notes");
+    cx.simulate_keystrokes("enter");
+    heard(&view, cx, "listed", |this| {
+        this.kept.threads.open.iter().any(|row| row.pane.is_some())
+    });
+    let asked = || std::fs::read_to_string(root.join("asked")).unwrap_or_default();
+    until(cx, "not asked", |_| asked().contains("tidy the notes"));
+    assert!(cx.debug_bounds("thread-0").is_some());
+}
+
+#[gpui_kit::test]
+fn the_unified_list_has_the_workspaces_of_projects_and_starts_in_a_new_one(
+    cx: &mut TestAppContext,
+) {
+    let (view, cx, root, repository) = with_project("unified-new", cx);
+    let bin = root.join("bin");
+    std::fs::create_dir_all(&bin).expect("directory");
+    crate::stand_in::write(bin.join("claude"), AGENT);
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            this.agent_path = Some(bin.into_os_string());
+            this.status_directory = Some(root.join("status"));
+            this.set_view_file(root.join("view.json"), cx);
+            this.prefs.unified_sidebar = true;
+            cx.notify();
+        });
+    });
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("unified-new").is_some());
+    click_selector("unified-new", cx);
+    cx.run_until_parked();
+    cx.simulate_input("tidy the notes");
+    cx.simulate_keystrokes("enter");
+    heard(&view, cx, "a thread in a workspace of its own", |this| {
+        (this.kept.threads.open.iter())
+            .any(|row| row.pane.is_some() && row.workspace() != repository)
+    });
+    assert!(cx.debug_bounds("thread-0").is_some());
+    for under in [Under::AgentStatus, Under::None, Under::Project] {
+        cx.update(|_, cx| {
+            view.update(cx, |this, cx| {
+                this.arrange_window(|view| view.unified.under = under, cx);
+            });
+        });
+        cx.run_until_parked();
+        cx.refresh().expect("drawn");
+        assert!(cx.debug_bounds("thread-0").is_some(), "{under:?}");
+    }
 }

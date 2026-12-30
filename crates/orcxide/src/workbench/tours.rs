@@ -325,7 +325,12 @@ impl Workbench {
             || self.guide.tips.open.is_some()
             || matches!(
                 self.overlay,
-                Some(Overlay::Guide | Overlay::SetupGuide | Overlay::FeatureTour)
+                Some(
+                    Overlay::Guide
+                        | Overlay::SetupGuide
+                        | Overlay::FeatureTour
+                        | Overlay::StartPage
+                )
             )
     }
 

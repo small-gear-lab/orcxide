@@ -465,6 +465,7 @@ impl Workbench {
                         | Overlay::Guide
                         | Overlay::SetupGuide
                         | Overlay::FeatureTour
+                        | Overlay::StartPage
                 )
             )
     }

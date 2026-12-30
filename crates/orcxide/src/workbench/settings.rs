@@ -688,6 +688,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.appearance.pet),
     },
     Setting {
+        key: "appearance.unified_sidebar",
+        section: Section::Experimental,
+        title: "Unified sidebar",
+        said: "Lists your threads and workspaces together in one list, and New opens a start page.",
+        control: Control::Switch(|c| c.appearance.unified_sidebar),
+    },
+    Setting {
         key: "agents.hibernate",
         section: Section::Experimental,
         title: "Put idle agents to sleep",

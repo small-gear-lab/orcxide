@@ -347,6 +347,8 @@ pub struct AppearanceConfig {
     pub app_icon_file: String,
     /// A small animal that floats over the window and shows what the agents do.
     pub pet: bool,
+    /// Orca's experimental "Unified sidebar".
+    pub unified_sidebar: bool,
     /// Show pinned worktrees in the other groups of the list as well as among the pinned.
     pub keep_pinned_in_lists: bool,
 }
@@ -374,6 +376,7 @@ impl Default for AppearanceConfig {
             app_icon: AppIcon::default(),
             app_icon_file: String::new(),
             pet: false,
+            unified_sidebar: false,
             keep_pinned_in_lists: false,
         }
     }

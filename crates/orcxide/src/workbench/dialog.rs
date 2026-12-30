@@ -203,6 +203,9 @@ impl Workbench {
             Some(Overlay::Guide) => Some(self.guide_view(cx)),
             Some(Overlay::SetupGuide) => Some(self.setup_guide_view(cx)),
             Some(Overlay::FeatureTour) => Some(self.feature_tour_view(cx)),
+            Some(Overlay::StartPage) => self
+                .start_page_view(cx)
+                .map(|page| modal(tr("New"), page, cx)),
             _ => None,
         }
     }

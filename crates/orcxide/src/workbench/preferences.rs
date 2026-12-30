@@ -37,6 +37,8 @@ pub(super) struct Prefs {
     pub(super) claude_dir: Option<std::path::PathBuf>,
     /// Whether the pet floats over the window.
     pub(super) pet: bool,
+    /// Whether the sidebar is the unified one.
+    pub(super) unified_sidebar: bool,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.
     workspaces: Option<WorkspacesConfig>,
     /// The floating terminal, with what the settings say of it.
@@ -182,6 +184,7 @@ impl Workbench {
         self.prefs.computer = crate::config::computer_name(&config.machine_name);
         self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
         self.prefs.tiling = config.appearance.tiling_window_mode;
+        self.prefs.unified_sidebar = config.appearance.unified_sidebar;
         self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;
         self.set_localhost_labels(config.browser.localhost_worktree_labels);

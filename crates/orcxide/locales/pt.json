@@ -7053,5 +7053,12 @@
   "Create empty config": "Criar configuração vazia",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "Nenhuma configuração MCP. Adicione uma vazia para este repositório definir seus próprios servidores MCP.",
   "MCP configs": "Configurações MCP",
-  "Claude workspace": "Workspace do Claude"
+  "Claude workspace": "Workspace do Claude",
+  "Unified sidebar": "Barra lateral unificada",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "Lista seus tópicos e workspaces juntos, e Novo abre uma página inicial.",
+  "Agent status": "Status do agente",
+  "What do you want to work on?": "No que você quer trabalhar?",
+  "Last workspace": "Último workspace",
+  "Start in": "Começar em",
+  "New workspace": "Novo espaço de trabalho"
 }

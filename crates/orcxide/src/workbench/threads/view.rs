@@ -512,7 +512,12 @@ impl Workbench {
             })
     }
 
-    fn thread_row(&self, number: usize, row: &Row, cx: &Context<Self>) -> AnyElement {
+    pub(in super::super) fn thread_row(
+        &self,
+        number: usize,
+        row: &Row,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let display = &self.kept.view.thread_display;
         let place = self.thread_place(&row.workspace);
         let name = if row.done {

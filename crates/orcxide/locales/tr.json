@@ -6974,5 +6974,12 @@
   "Create empty config": "Boş yapılandırma oluştur",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "MCP yapılandırması yok. Bu deponun kendi MCP sunucularını tanımlaması için boş bir yapılandırma ekleyin.",
   "MCP configs": "MCP yapılandırmaları",
-  "Claude workspace": "Claude çalışma alanı"
+  "Claude workspace": "Claude çalışma alanı",
+  "Unified sidebar": "Birleşik kenar çubuğu",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "Akışlarınızı ve çalışma alanlarınızı tek listede gösterir; Yeni bir başlangıç sayfası açar.",
+  "Agent status": "Ajan durumu",
+  "What do you want to work on?": "Ne üzerinde çalışmak istiyorsunuz?",
+  "Last workspace": "Son çalışma alanı",
+  "Start in": "Başlangıç yeri",
+  "New workspace": "Yeni çalışma alanı"
 }

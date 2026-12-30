@@ -6166,8 +6166,7 @@ themselves. A server whose address has a part that differs from account to accou
 default, to be looked at before it is added.
 
 Not as in Orca: GitHub is left out, as it takes a token in a header and the servers of the settings keep none; there
-are no logos (brand material) and no search. Not built of the rest of Orca's page: sign-in, headers and saved keys,
-the tools of a server, moving a server of an agent to Orca, "Restart idle sessions" and hosts other than this one.
+are no logos (brand material) and no search. Of the rest of Orca's page, hosts other than this one are not built.
 
 "View details" switches a server per agent and has "Turn all on" and "Turn all off"; one that is off for all is kept
 with `off = true`. "Check connection" also asks a server for its tools (`tools/list`) and names them there.
@@ -6188,3 +6187,16 @@ idle sweep judges it: their agents are started again in their conversations. Not
 and chats that are at work are not offered. A project's settings list its MCP files ("MCP configs") and add an empty
 `.mcp.json` where there is none; a file that is there is never written over.
 
+## The unified sidebar
+
+The experimental "Unified sidebar" (off at first, as in Orca) replaces the list of projects and the Threads section
+with one list, and puts "New" and a "View" menu above it: "Show" (threads alone, or with workspaces) and "Group by"
+(Project, Agent status, None). Under a heading six threads are listed before "Show more"; one that asks, failed, is
+unread or is in front is never left behind it. "Done" is folded at the bottom.
+
+"New" opens a start page: a first message, the project or Home, and "Last workspace" or "New workspace". The latter is
+chosen while workspaces are listed, as in Orca, and the default agent is started with the message.
+
+Not as in Orca: the start page offers no other agent, model, branch or attachment, and the setting "New chats start
+in" is not there (the choice is made on the page). There is no snoozing, no plain terminals or closed threads in the
+list, no reviews on the rows and no choice of the parts of a row beyond that of the threads.

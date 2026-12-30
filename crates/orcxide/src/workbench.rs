@@ -254,6 +254,7 @@ mod ticket;
 mod tips;
 mod tours;
 mod tray_icon;
+mod unified_sidebar;
 mod uninstall;
 mod unsaved;
 mod updates;
@@ -455,6 +456,8 @@ enum Overlay {
     SetupGuide,
     /// "Explore Orcxide".
     FeatureTour,
+    /// The start page of the unified sidebar.
+    StartPage,
     Tasks,
     Automations,
     Browser,
@@ -1894,6 +1897,7 @@ impl Workbench {
                 | Overlay::Guide
                 | Overlay::SetupGuide
                 | Overlay::FeatureTour
+                | Overlay::StartPage
                 | Overlay::File,
             )
             | None => div().size_full().children(terminals).into_any_element(),

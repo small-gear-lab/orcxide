@@ -7047,5 +7047,12 @@
   "Create empty config": "Leere Konfiguration anlegen",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "Keine MCP-Konfiguration gefunden. Lege eine leere Workspace-Konfiguration an, wenn dieses Repository eigene MCP-Server festlegen soll.",
   "MCP configs": "MCP-Konfigurationen",
-  "Claude workspace": "Claude-Workspace"
+  "Claude workspace": "Claude-Workspace",
+  "Unified sidebar": "Vereinte Seitenleiste",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "Zeigt Threads und Workspaces in einer Liste; „Neu“ öffnet eine Startseite.",
+  "Agent status": "Agentenstatus",
+  "What do you want to work on?": "Woran möchtest du arbeiten?",
+  "Last workspace": "Letzter Workspace",
+  "Start in": "Starten in",
+  "New workspace": "Neuer Arbeitsbereich"
 }

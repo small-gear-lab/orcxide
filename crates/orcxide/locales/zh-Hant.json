@@ -6947,5 +6947,12 @@
   "Create empty config": "建立空白設定",
   "No MCP config found. Add an empty workspace config when you want this repo to define its own MCP servers.": "找不到 MCP 設定。如需讓此儲存庫定義自己的 MCP 伺服器，請新增空白的工作區設定。",
   "MCP configs": "MCP 設定",
-  "Claude workspace": "Claude 工作區"
+  "Claude workspace": "Claude 工作區",
+  "Unified sidebar": "整合側邊欄",
+  "Lists your threads and workspaces together in one list, and New opens a start page.": "將討論串和工作區合併到一個清單，「新增」會開啟起始頁。",
+  "Agent status": "代理狀態",
+  "What do you want to work on?": "你想處理什麼？",
+  "Last workspace": "上次的工作區",
+  "Start in": "開始位置",
+  "New workspace": "新工作區"
 }
