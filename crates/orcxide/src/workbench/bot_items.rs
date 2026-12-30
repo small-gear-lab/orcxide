@@ -278,6 +278,7 @@ impl Workbench {
             cx.notify();
         }
         self.tell_questions(window, cx);
+        self.look_at_items();
         self.check_back_on_waits();
         self.wait_out_limits();
         self.read_facts(cx);

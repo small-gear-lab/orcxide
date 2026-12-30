@@ -3915,10 +3915,9 @@ be snoozed until a chosen time, and can be given to the owner or to another bot.
 refused while a linked worker runs, a linked pull request is open or a linked wait is active, unless
 `--force --reason` says why. After how many days an item is stale is a setting of each bot (3, 5, 7, 14 days, never).
 
-- **Not as Orca:** moving items by hand still tells the bot (Orca says nothing for a move to waiting); there is no
-  mark for what was not seen yet; the search does not ignore accents; "needs you only" is one switch; a picture
-  cannot be pasted into a comment (it is attached or dropped); another snooze time is picked with a calendar and
-  steps of 15 minutes and an hour.
+- **Not as Orca:** moving items by hand still tells the bot (Orca says nothing for a move to waiting); the search does
+  not ignore accents; "needs you only" is one switch; a picture cannot be pasted into a comment (it is attached or
+  dropped); another snooze time is picked with a calendar and steps of 15 minutes and an hour.
 - Not verified: the chips against GitHub itself; the tests read a stand-in's answer.
 
 ## Bots: waits (#654)
@@ -6520,3 +6519,10 @@ a usage limit that stopped it.
 - **Not as Orca:** a look that its usage limit stopped is not recorded as done when its chat is continued, and looks
   are not closed when a later one replaces them.
 - Not verified: that a real Claude keeps the name "Look around" and a real Codex lists the thread.
+
+## Bots: items with news
+
+As in Orca, an item that anyone but the owner changed since the list was last looked at has a dot and stands first in
+its group; the dots stay while the list is open. The mark is kept with the items, for each bot.
+
+- **Not as Orca:** the marks are by the second, not by the number of an event.

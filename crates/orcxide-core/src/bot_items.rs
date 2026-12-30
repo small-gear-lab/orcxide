@@ -205,6 +205,12 @@ impl Item {
             .filter(move |(_, q)| waiting && q.answer.is_none())
     }
 
+    /// Whether anyone but the owner did something to it after `seen`.
+    #[must_use]
+    pub fn changed_by_others_since(&self, seen: i64) -> bool {
+        self.events.iter().any(|e| !e.owner && e.at > seen)
+    }
+
     fn note(&mut self, at: i64, owner: bool, text: impl Into<String>) {
         self.events.push(ItemEvent {
             at,
@@ -436,6 +442,9 @@ pub fn link_dispatch(link: &str) -> &str {
 struct List {
     last: u64,
     items: Vec<Item>,
+    /// By bot folder, when its owner last looked at the list of its items.
+    #[serde(default)]
+    seen: std::collections::BTreeMap<String, i64>,
 }
 
 /// The file of the items.
@@ -492,6 +501,28 @@ impl Items {
             act(item
                 .ok_or_else(|| crate::words::said("there is no item {}", &[&number.to_string()]))?)
         })
+    }
+
+    /// Note at `at` that the owner looks at the items of `bot`, and say when that was last done; 0 when never.
+    /// Nothing is written while nothing is newer than the mark.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be read or written.
+    pub fn look(&self, bot: &str, at: i64) -> Result<i64, String> {
+        let list = self.read().map_err(|error| error.to_string())?;
+        let before = list.seen.get(bot).copied().unwrap_or_default();
+        let newer = list
+            .items
+            .iter()
+            .any(|item| item.bot == bot && item.changed_by_others_since(before));
+        if newer {
+            self.change(|list| {
+                list.seen.insert(bot.to_owned(), at);
+                Ok(())
+            })?;
+        }
+        Ok(before)
     }
 
     /// All items, the last changed first.
@@ -1202,6 +1233,26 @@ mod tests {
             prompt: prompt.to_owned(),
             ..ItemQuestion::default()
         }
+    }
+
+    #[test]
+    fn what_others_did_is_new_until_the_list_was_looked_at() {
+        let items = items("items-seen");
+        let change = ItemChange {
+            title: Some("Ship".to_owned()),
+            ..ItemChange::default()
+        };
+        items.add("scout", change, None, 10).expect("added");
+        let new = |seen| items.list().expect("read")[0].changed_by_others_since(seen);
+        assert_eq!(items.look("scout", 20), Ok(0));
+        assert!(new(0) && !new(20));
+        assert_eq!(
+            items.look("scout", 30),
+            Ok(20),
+            "nothing newer keeps the mark"
+        );
+        items.comment(1, "Mine", &[], 40).expect("said");
+        assert!(!new(20), "what the owner does is not news");
     }
 
     #[test]

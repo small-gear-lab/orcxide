@@ -64,6 +64,7 @@ impl Workbench {
         if self.side.is_none() && self.wants_side() {
             self.side = Some(self.sidebar.side_was.unwrap_or(Side::Files));
         }
+        self.look_at_items();
         let found = match self.shown_side() {
             Some(Side::Files) => self.open_files(window, cx),
             Some(Side::Changes) => {

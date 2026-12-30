@@ -151,6 +151,8 @@ pub(super) struct Roster {
     pub(super) room: Room,
     /// What was written to a group or an item and not sent.
     pub(super) drafts: super::bot_field::Drafts,
+    /// The bot whose items are on screen, with the mark of them as they were opened.
+    pub(super) items_looked: Option<(String, i64)>,
     /// The tidy-up of the bots whose page was read, by folder.
     pub(super) tidies: HashMap<String, orcxide_core::Tidy>,
     /// The bot whose memory is being tidied.
@@ -277,6 +279,7 @@ impl Default for Roster {
             reply: orcxide_core::ReplyMode::default(),
             room: Room::default(),
             drafts: super::bot_field::Drafts::default(),
+            items_looked: None,
         }
     }
 }

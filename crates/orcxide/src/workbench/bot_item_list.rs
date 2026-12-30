@@ -28,6 +28,7 @@ use super::bot_page::BotPage;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::past::time_ago;
+use super::side::Side;
 use crate::i18n::{tr, trf};
 
 /// Rows a group shows before "Show N more".
@@ -479,7 +480,12 @@ impl Workbench {
             if *group == Group::Snoozed {
                 items.sort_by_key(|item| (item.snoozed_until, std::cmp::Reverse(item.number)));
             } else {
-                items.sort_by_key(|item| std::cmp::Reverse((item.touched(now), item.number)));
+                // Those with news stand first.
+                let seen = self.items_seen_of(&bot.folder);
+                items.sort_by_key(|item| {
+                    let news = item.changed_by_others_since(seen);
+                    std::cmp::Reverse((news, item.touched(now), item.number))
+                });
             }
         }
         // The rows as they are listed, for picking a run of them.
@@ -658,6 +664,40 @@ impl Workbench {
             )
     }
 
+    /// The mark as the list of the items of `bot` was opened; what changed since has a dot while it stays open.
+    fn items_seen_of(&self, bot: &str) -> i64 {
+        let looked = self.bots.items_looked.as_ref();
+        looked
+            .filter(|(folder, _)| folder == bot)
+            .map_or(i64::MAX, |&(_, seen)| seen)
+    }
+
+    /// Move the mark of the items that are on screen; it is let go when they are not.
+    pub(super) fn look_at_items(&mut self) {
+        let shown = matches!(self.shown_side(), Some(Side::BotHome));
+        let folder = self
+            .bot_here()
+            .filter(|_| shown)
+            .map(|bot| bot.folder.clone());
+        let Some((folder, store)) = folder.zip(self.bots.shown()) else {
+            self.bots.items_looked = None;
+            return;
+        };
+        match store.items().look(&folder, Timestamp::now().as_second()) {
+            Ok(before) => {
+                if self
+                    .bots
+                    .items_looked
+                    .as_ref()
+                    .is_none_or(|(of, _)| *of != folder)
+                {
+                    self.bots.items_looked = Some((folder, before));
+                }
+            }
+            Err(error) => eprintln!("orcxide: items: {error}"),
+        }
+    }
+
     fn item_row(
         &self,
         bot: &Bot,
@@ -707,6 +747,18 @@ impl Workbench {
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(pick)
             .child(div().text_color(muted).child(format!("#{number}")))
+            .children(
+                item.changed_by_others_since(self.items_seen_of(&bot.folder))
+                    .then(|| {
+                        div()
+                            .debug_selector(move || format!("item-new-{number}"))
+                            .flex_none()
+                            .mt_1p5()
+                            .size_1p5()
+                            .rounded_full()
+                            .bg(cx.theme().primary)
+                    }),
+            )
             .child(
                 div()
                     .flex_1()
