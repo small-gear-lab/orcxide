@@ -965,6 +965,7 @@ pub struct ConfirmationsConfig {
     /// Before a terminal that runs an agent or a command is closed.
     pub running: bool,
     pub workspaces: bool,
+    pub threads: bool,
     pub automations: bool,
     pub chats: bool,
     pub artifacts: bool,
@@ -978,6 +979,7 @@ impl Default for ConfirmationsConfig {
         Self {
             running: true,
             workspaces: true,
+            threads: true,
             automations: true,
             chats: true,
             artifacts: true,

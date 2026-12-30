@@ -1030,6 +1030,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.confirmations.workspaces),
     },
     Setting {
+        key: "confirmations.threads",
+        section: Section::General,
+        title: "Deleting a thread",
+        said: "",
+        control: Control::Switch(|c| c.confirmations.threads),
+    },
+    Setting {
         key: "confirmations.automations",
         section: Section::General,
         title: "Deleting an automation",
@@ -3117,6 +3124,7 @@ impl Workbench {
         match key {
             "confirmations.running" => asks.running = false,
             "confirmations.workspaces" => asks.workspaces = false,
+            "confirmations.threads" => asks.threads = false,
             "confirmations.automations" => asks.automations = false,
             "confirmations.chats" => asks.chats = false,
             "confirmations.artifacts" => asks.artifacts = false,

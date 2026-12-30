@@ -7320,5 +7320,12 @@
   "Dock to right": "Закрепить справа",
   "Dock to bottom": "Закрепить снизу",
   "Close DevTools": "Закрыть инструменты разработчика",
-  "Open in a tab": "Открыть во вкладке"
+  "Open in a tab": "Открыть во вкладке",
+  "Save or close 1 unsaved file in {} first": "Сначала сохраните или закройте 1 несохранённый файл в {}",
+  "Save or close {} unsaved files in {} first": "Сначала сохраните или закройте несохранённые файлы ({}) в {}",
+  "Deleting a thread": "Удаление обсуждения",
+  "Commits on no branch, which are kept on a new branch: {}": "Коммиты вне веток, которые сохранятся в новой ветке: {}",
+  "Worktree deleted, commits saved": "Рабочее дерево удалено, коммиты сохранены",
+  "Its unpushed commits are on this new branch.": "Неотправленные коммиты сохранены в этой новой ветке.",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "рабочее пространство удалено, но сохранить его коммиты в ветке не удалось; восстановите их командой: {}"
 }

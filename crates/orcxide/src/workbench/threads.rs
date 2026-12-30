@@ -696,10 +696,16 @@ impl Workbench {
                 this.delete_thread(&key, turn, window, cx);
             },
         );
+        // Turned off by the user, never by default.
+        if !self.prefs.confirmations.threads {
+            delete.run_unasked(self, window, cx);
+            return;
+        }
         let ticket = self.next_id();
         let title = trf("Delete thread “{}”?", &[&row.title]);
         let lines = vec![Line::Text(tr(said).to_owned())];
-        let asked = Confirmation::new(title, lines, vec![delete], ticket, cx);
+        let asked = Confirmation::new(title, lines, vec![delete], ticket, cx)
+            .skippable("confirmations.threads");
         self.ask_confirmation(asked, window, cx);
     }
 

@@ -368,6 +368,10 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let (mut chosen, kept) = self.removable(paths);
+        let going: Vec<PathBuf> = chosen.iter().map(|picked| picked.path.clone()).collect();
+        if self.refuses_unsaved(&going, cx) {
+            return;
+        }
         // What is nested goes before what it is nested under.
         let parents = self.parents();
         let depth = |path: &Path| {

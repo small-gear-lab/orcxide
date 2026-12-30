@@ -2,6 +2,7 @@
 //   src/renderer/src/components/sidebar/workspace-actions/deletion/delete-worktree-dialog-copy.ts
 //   src/renderer/src/components/sidebar/workspace-actions/deletion/DeleteWorktreeDirtyChangeHint.tsx
 //   src/renderer/src/components/sidebar/workspace-actions/deletion/DeleteWorktreeLocalFilesHint.tsx
+//   src/renderer/src/components/sidebar/workspace-actions/deletion/removal-unsaved-files.ts (commit 1cabaf6c6)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! Asking before a workspace is removed, and saying what goes with it.
@@ -29,6 +30,9 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         self.care.doomed.clear();
+        if self.refuses_unsaved(std::slice::from_ref(&path), cx) {
+            return;
+        }
         // A parent is never removed without saying what becomes of its children.
         if !orcxide_core::descendants(&self.parents(), &path).is_empty() {
             self.ask_parent_removal(repository, path, how, window, cx);
@@ -40,9 +44,7 @@ impl Workbench {
             return;
         }
         // Nothing that only the window holds goes unasked.
-        let unsaved = self.unsaved_files(cx);
         let held = self.notes_under(&path) > 0
-            || unsaved.iter().any(|f| f.starts_with(&path))
             || self.noted_files(cx).iter().any(|f| f.starts_with(&path));
         // Chats that would be deleted are always named first. A workspace of a folder takes no files with it.
         if self.prefs.confirmations.workspaces || self.prefs.chat.delete_with_workspace || held {
@@ -230,14 +232,40 @@ impl Workbench {
         }
     }
 
-    /// What the window itself holds of a workspace: its terminals, its agents and a file that is not saved.
+    /// Whether a removal of these is refused, and says so, because a file of one of them is not saved.
+    pub(super) fn refuses_unsaved(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) -> bool {
+        let Some(said) = paths.iter().find_map(|path| self.unsaved_refusal(path, cx)) else {
+            return false;
+        };
+        self.sidebar.report(said);
+        cx.notify();
+        true
+    }
+
+    /// Why a workspace is not removed, when a file of it is not saved in this window or another. As in Orca, text that
+    /// is only in an editor is never thrown away.
+    pub(super) fn unsaved_refusal(&self, path: &Path, cx: &App) -> Option<String> {
+        let root = self.start_directory(path);
+        let unsaved = self.unsaved_anywhere(cx);
+        let count = unsaved.iter().filter(|f| f.starts_with(&root)).count();
+        let name = self.workspace_name(path);
+        match count {
+            0 => None,
+            1 => Some(trf("Save or close 1 unsaved file in {} first", &[&name])),
+            many => Some(trf(
+                "Save or close {} unsaved files in {} first",
+                &[&many.to_string(), &name],
+            )),
+        }
+    }
+
+    /// What the window itself holds of a workspace: its terminals and its agents, and notes that are not sent.
     pub(super) fn going_with(&self, path: &Path, cx: &App) -> Vec<Line> {
         let mut terminals = self.terminals_of(path, cx);
         // What other windows hold of it goes too.
         for other in self.other_windows(cx) {
             terminals.extend(other.workbench.read(cx).terminals_of(path, cx));
         }
-        let unsaved = self.unsaved_anywhere(cx);
         let mut lines = listed("Terminals and agents that will be closed: {}", &terminals);
         let notes = self.notes_under(&self.start_directory(path));
         if notes > 0 {
@@ -247,14 +275,6 @@ impl Workbench {
             )));
         }
         let root = self.start_directory(path);
-        for file in unsaved {
-            if file.starts_with(&root) {
-                lines.push(Line::Warning(trf(
-                    "Unsaved changes of {} will be lost",
-                    &[&file_name(&file)],
-                )));
-            }
-        }
         for file in self.noted_anywhere(cx) {
             if file.starts_with(&root) {
                 lines.push(Line::Warning(trf(
@@ -333,7 +353,7 @@ pub(super) fn found_lines(found: Option<&Loss>) -> Vec<Line> {
     ));
     if loss.commits > 0 {
         lines.push(Line::Warning(trf(
-            "Commits on no branch that will be lost: {}",
+            "Commits on no branch, which are kept on a new branch: {}",
             &[&loss.commits.to_string()],
         )));
     }

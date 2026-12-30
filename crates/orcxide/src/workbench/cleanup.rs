@@ -599,6 +599,10 @@ impl Workbench {
             .filter(|c| cleanup.chosen.contains(&c.path))
             .map(|c| (c.repository.clone(), c.path.clone(), c.title.clone()))
             .collect();
+        let going: Vec<PathBuf> = chosen.iter().map(|(_, path, _)| path.clone()).collect();
+        if self.refuses_unsaved(&going, cx) {
+            return;
+        }
         let title = match chosen.as_slice() {
             [] => return,
             [(_, _, name)] => trf("Remove {}?", &[name]),
@@ -721,6 +725,11 @@ impl Workbench {
         {
             run.kept
                 .push((path.display().to_string(), why(Kept::InUse)));
+            self.remove_queued(queue, record, failures, window, cx);
+            return;
+        }
+        if let Some(said) = self.unsaved_refusal(&path, cx) {
+            failures.push(said);
             self.remove_queued(queue, record, failures, window, cx);
             return;
         }

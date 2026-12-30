@@ -38,6 +38,7 @@ mod config;
 mod conflict;
 pub mod conflict_markers;
 mod custom_commands;
+mod detached;
 mod details;
 mod diff;
 mod discard;
@@ -198,6 +199,7 @@ pub use conflict::{
 pub use custom_commands::{
     CustomCommand, command_description, command_name, custom_commands, plugins_in,
 };
+pub use detached::{Detached, detached_head, keep_detached_head, saved_branches, saved_prefix};
 pub use details::{Details, Link, LinkSource, Naming, Origin};
 pub use diff::{
     ChangedFile, DiffLine, LARGEST_PICTURE, LineKind, Scope, Version, changed_files,

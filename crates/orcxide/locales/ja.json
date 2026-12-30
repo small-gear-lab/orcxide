@@ -7029,5 +7029,12 @@
   "Dock to right": "右側にドッキング",
   "Dock to bottom": "下部にドッキング",
   "Close DevTools": "DevTools を閉じる",
-  "Open in a tab": "タブで開く"
+  "Open in a tab": "タブで開く",
+  "Save or close 1 unsaved file in {} first": "先に {} の未保存ファイル 1 件を保存するか閉じてください",
+  "Save or close {} unsaved files in {} first": "先に {2} の未保存ファイル {1} 件を保存するか閉じてください",
+  "Deleting a thread": "スレッドの削除",
+  "Commits on no branch, which are kept on a new branch: {}": "どのブランチにもないコミット (新しいブランチに残します): {}",
+  "Worktree deleted, commits saved": "ワークツリーを削除し、コミットを保存しました",
+  "Its unpushed commits are on this new branch.": "未プッシュのコミットはこの新しいブランチに保存されています。",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "ワークスペースは削除されましたが、コミットをブランチに残せませんでした。次で復元してください: {}"
 }

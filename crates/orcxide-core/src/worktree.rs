@@ -724,7 +724,20 @@ pub fn remove_with(
         arguments.push("--force");
     }
     arguments.extend(["--", path_text]);
+    // Read just before: an archive script may have committed since the list was read.
+    let detached = match worktrees[at].branch {
+        None => crate::detached::detached_head(git, path),
+        Some(_) => None,
+    };
     git.run(repository, &arguments)?;
+    if let Some(detached) = detached
+        && let Err(command) = crate::detached::keep_detached_head(git, repository, path, &detached)
+    {
+        return Err(Error::Invalid(crate::words::said(
+            "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}",
+            &[&command],
+        )));
+    }
 
     let branch = worktrees[at].branch.clone();
     if how.delete_branch

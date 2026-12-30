@@ -431,6 +431,13 @@ impl Workbench {
                 .map(|branch| (repository.clone(), branch)),
             _ => None,
         };
+        // One with no branch may leave its commits on a new one, which is told apart from those already there.
+        let detached = match &change {
+            Change::Remove {
+                repository, path, ..
+            } if self.sidebar.branch_of(path).is_none() => Some((repository.clone(), path.clone())),
+            _ => None,
+        };
         // A task folder is known before what follows its creation: that starts things at its root.
         let of_several = match &change {
             Change::Create { repository, .. } => self
@@ -445,6 +452,13 @@ impl Workbench {
         self.sidebar.refused = None;
         cx.notify();
         let changing = cx.background_spawn(async move {
+            let kept = |(repository, path): &(PathBuf, PathBuf)| {
+                orcxide_core::saved_branches(&orcxide_core::Local, repository, path)
+            };
+            let before = detached.as_ref().map_or_default(kept);
+            let head = detached
+                .as_ref()
+                .and_then(|(_, path)| orcxide_core::detached_head(&orcxide_core::Local, path));
             let (result, notice) = match repositories.change_noting(change) {
                 Ok((path, notice)) => (Ok(path), notice),
                 Err(why) => (Err(why), None),
@@ -456,10 +470,17 @@ impl Workbench {
                 let folder = project.next()?.task_folders.remove(path)?;
                 Some((repository, path.clone(), folder))
             });
-            (result, folder, notice)
+            // A daemon from before this removes without keeping them; where one did, this finds them held.
+            if let (Ok(_), Some((repository, path)), Some(head)) = (&result, &detached, &head) {
+                let local = &orcxide_core::Local;
+                let _ = orcxide_core::keep_detached_head(local, repository, path, head);
+            }
+            let mut saved = detached.as_ref().map_or_default(kept);
+            saved.retain(|branch| !before.contains(branch));
+            (result, folder, notice, saved)
         });
         cx.spawn_in(window, async move |this, cx| {
-            let (result, folder, notice) = changing.await;
+            let (result, folder, notice, saved) = changing.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.sidebar.busy = false;
                 if let Err(problem) = &result {
@@ -468,6 +489,7 @@ impl Workbench {
                 if let Some((repository, branch)) = leaving.filter(|_| result.is_ok()) {
                     this.say_kept_branch(repository, branch, window, cx);
                 }
+                this.sidebar.kept.saved.extend(saved);
                 if let Some((repository, path, folder)) = folder {
                     this.learn_task_folder(&repository, path, folder);
                 }
@@ -1393,6 +1415,10 @@ impl Workbench {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
+        // Text typed in another window since the question was asked.
+        if self.refuses_unsaved(std::slice::from_ref(&path), cx) {
+            return;
+        }
         let how = Removal {
             delete_branch: true,
             ..how

@@ -100,6 +100,7 @@ pub const MESSAGES: &[&str] = &[
     "there is no such offer",
     "no branch is checked out",
     "there is no such worktree",
+    "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}",
     "there is nothing new in {}",
     "this directory has no name",
     "this session has no directory of its own",

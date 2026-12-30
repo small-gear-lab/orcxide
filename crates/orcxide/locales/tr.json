@@ -7057,5 +7057,12 @@
   "Dock to right": "Sağa sabitle",
   "Dock to bottom": "Alta sabitle",
   "Close DevTools": "DevTools'u kapat",
-  "Open in a tab": "Sekmede aç"
+  "Open in a tab": "Sekmede aç",
+  "Save or close 1 unsaved file in {} first": "Önce {} içindeki kaydedilmemiş 1 dosyayı kaydedin veya kapatın",
+  "Save or close {} unsaved files in {} first": "Önce {2} içindeki kaydedilmemiş {1} dosyayı kaydedin veya kapatın",
+  "Deleting a thread": "İleti dizisi silme",
+  "Commits on no branch, which are kept on a new branch: {}": "Hiçbir dalda olmayan, yeni bir dalda tutulacak commit'ler: {}",
+  "Worktree deleted, commits saved": "Worktree silindi, commit'ler kaydedildi",
+  "Its unpushed commits are on this new branch.": "Push edilmemiş commit'leri bu yeni branch'te bulunuyor.",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "çalışma alanı silindi ama commit'leri bir dalda tutulamadı; şununla kurtarın: {}"
 }

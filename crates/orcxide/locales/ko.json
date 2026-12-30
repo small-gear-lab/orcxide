@@ -7030,5 +7030,12 @@
   "Dock to right": "오른쪽에 도킹",
   "Dock to bottom": "아래쪽에 도킹",
   "Close DevTools": "DevTools 닫기",
-  "Open in a tab": "탭에서 열기"
+  "Open in a tab": "탭에서 열기",
+  "Save or close 1 unsaved file in {} first": "먼저 {}의 저장되지 않은 파일 1개를 저장하거나 닫으세요",
+  "Save or close {} unsaved files in {} first": "먼저 {2}의 저장되지 않은 파일 {1}개를 저장하거나 닫으세요",
+  "Deleting a thread": "스레드 삭제",
+  "Commits on no branch, which are kept on a new branch: {}": "어떤 브랜치에도 없는 커밋(새 브랜치에 보관됨): {}",
+  "Worktree deleted, commits saved": "워크트리 삭제됨, 커밋 저장됨",
+  "Its unpushed commits are on this new branch.": "푸시하지 않은 커밋이 이 새 브랜치에 있습니다.",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "작업 공간은 삭제되었지만 커밋을 브랜치에 보관하지 못했습니다. 다음으로 복구하세요: {}"
 }

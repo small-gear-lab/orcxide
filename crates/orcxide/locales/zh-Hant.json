@@ -7030,5 +7030,12 @@
   "Dock to right": "停駐於右側",
   "Dock to bottom": "停駐於底部",
   "Close DevTools": "關閉 DevTools",
-  "Open in a tab": "在分頁中開啟"
+  "Open in a tab": "在分頁中開啟",
+  "Save or close 1 unsaved file in {} first": "請先儲存或關閉 {} 中的 1 個未儲存檔案",
+  "Save or close {} unsaved files in {} first": "請先儲存或關閉 {2} 中的 {1} 個未儲存檔案",
+  "Deleting a thread": "刪除討論串",
+  "Commits on no branch, which are kept on a new branch: {}": "不在任何分支上、將保留到新分支的提交：{}",
+  "Worktree deleted, commits saved": "已刪除工作樹，並已儲存提交",
+  "Its unpushed commits are on this new branch.": "未推送的提交位於此新分支上。",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "工作區已刪除，但無法將其提交保留到分支；請用以下指令復原：{}"
 }

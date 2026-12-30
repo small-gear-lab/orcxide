@@ -7130,5 +7130,12 @@
   "Dock to right": "Rechts andocken",
   "Dock to bottom": "Unten andocken",
   "Close DevTools": "DevTools schließen",
-  "Open in a tab": "In einem Tab öffnen"
+  "Open in a tab": "In einem Tab öffnen",
+  "Save or close 1 unsaved file in {} first": "Speichern oder schließen Sie zuerst 1 ungespeicherte Datei in {}",
+  "Save or close {} unsaved files in {} first": "Speichern oder schließen Sie zuerst {} ungespeicherte Dateien in {}",
+  "Deleting a thread": "Löschen eines Threads",
+  "Commits on no branch, which are kept on a new branch: {}": "Commits auf keinem Branch, die auf einem neuen Branch behalten werden: {}",
+  "Worktree deleted, commits saved": "Worktree gelöscht, Commits gespeichert",
+  "Its unpushed commits are on this new branch.": "Die nicht gepushten Commits liegen auf diesem neuen Branch.",
+  "the workspace was deleted, but its commits could not be kept on a branch; recover them with: {}": "der Workspace wurde gelöscht, aber seine Commits konnten nicht auf einem Branch behalten werden; wiederherstellen mit: {}"
 }

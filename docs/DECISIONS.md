@@ -500,13 +500,20 @@ button that Return presses until another one is chosen, but in the questions abo
 pinned tab, whose button has the focus as in Orca. While it is open, the shortcuts of the window do nothing.
 
 Removing a workspace lists, from `git status` and the window: uncommitted, untracked and ignored files, commits that
-no branch holds (a detached `HEAD`), the terminals and agents that are closed, and an unsaved file of the editor. The
+no branch holds (a detached `HEAD`; they are not lost: as in Orca they are put on a new branch,
+`detached-<folder>-<commit>`, and a card says so), and the terminals and agents that are closed. The
 button that removes waits until `git` has answered. As in Orca, agreeing also covers the uncommitted and untracked
 files that were named, so `git worktree remove` is given `--force` then. It is `Removal::changes`, not
 `Removal::force`, so that a failing archive script still stops the removal. A daemon from before this ignores the
 field and refuses, after which "Remove anyway" asks again.
 
-Orca's "Don't ask again" is not built.
+A workspace with a file that is not saved, in this window or another, is not removed at all: "Save or close N unsaved
+files in {name} first", as in Orca, for one workspace, several, a parent with its children and the cleanup list, and
+again just before `git` runs.
+
+"Don't ask again" turns the question off, and the settings turn it on again. Every question of this kind asks until the
+user says otherwise, and what would lose work that only orcxide holds is asked even then. Deleting a thread has the same
+box and switch (`confirmations.threads`), on by default, as Orca's `skipDeleteThreadConfirm`.
 
 ## The cleanup list and its rules (#270)
 
@@ -535,7 +542,7 @@ What runs is read from `/proc` by the window: the job in front of the terminal, 
 foreground process. Jobs in the background are not counted, so that helpers a shell keeps there (prompts, agents for
 keys) do not make every terminal ask. For this the daemon now says which process it started (`process` in `Spawned`
 and `Attached`). The field is optional, so the protocol version stays: with a daemon from before, what runs cannot be
-told, and every close asks. Orca's "Don't ask again" is not built.
+told, and every close asks. "Don't ask again" (`confirmations.running`) is as Orca's.
 
 ## The window and unsaved changes (#265)
 
@@ -555,7 +562,8 @@ explorer, so that they act on it; before, the editor took them.
 
 - Unlike Orca, which moves local files to the trash at once, deleting always asks first and names the files of a
   folder. It goes to the trash of the desktop (the `trash` crate, MIT: the FreeDesktop one on Linux, and those of
-  Windows and macOS later). When that fails, a second question offers to remove it for good.
+  Windows and macOS later). When that fails, a second question offers to remove it for good. The question stays although
+  Orca has none: nothing is deleted or overwritten in orcxide on a single press.
 - Every name is taken relative to the workspace. `..`, absolute names, `.git`, and a link on the way that leads out are
   refused; a link itself is renamed, copied or deleted as a link.
 - Nothing is overwritten: a taken name is an error, except where a drop offers to replace (see below). Renaming uses `renameat2` with
@@ -1301,7 +1309,7 @@ which `git` deletes without a word.
 
 Unlike Orca, whatever deletes or writes over something asks for `--force` and says what would be lost: `worktree rm`
 always (Orca's `--force` is only for a changed worktree), `worktree set` when there is a comment or a display name
-already, `repo set-base-ref` when a base ref was chosen before. The workspace status is one of a few choices and is
+already, `repo set-base-ref` when a base ref was chosen before. These stay although Orca has none of them. The workspace status is one of a few choices and is
 changed without asking; the answer says what it was.
 
 Missing: `repo set|hide|unhide`, the `project` commands, `worktree ps|activate`, and the flags of `worktree create` and

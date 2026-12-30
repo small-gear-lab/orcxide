@@ -155,6 +155,16 @@ fn a_thread_whose_terminal_is_closed_stays_until_it_is_deleted(cx: &mut TestAppC
     cx.refresh().expect("drawn");
     click_selector("delete-thread", cx);
     heard(&view, cx, "deleted", |this| counts(this) == (0, 0));
+
+    // Only once told not to ask is it deleted at once.
+    start(&view, cx);
+    view.update(cx, |this, _| this.stop_asking("confirmations.threads"));
+    menu_of("thread-0", "down", cx);
+    cx.simulate_keystrokes("down down");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(cx.read_entity(&view, |this, _| this.asked()), None);
+    heard(&view, cx, "deleted unasked", |this| counts(this) == (0, 0));
     let _ = std::fs::remove_dir_all(&root);
 }
 

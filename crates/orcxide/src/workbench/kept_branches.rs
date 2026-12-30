@@ -43,6 +43,8 @@ pub(super) struct Kept {
 #[derive(Default)]
 pub(super) struct KeptBranches {
     pub(super) list: Vec<Kept>,
+    /// New branches that hold the commits of removed worktrees that had no branch.
+    pub(super) saved: Vec<String>,
     /// The question of several is open, with these chosen.
     pub(super) review: Option<BTreeSet<usize>>,
 }
@@ -109,7 +111,8 @@ impl Workbench {
     }
 
     fn close_kept_branches(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.sidebar.kept = KeptBranches::default();
+        self.sidebar.kept.list.clear();
+        self.sidebar.kept.review = None;
         self.focus_active(window, cx);
         cx.notify();
     }
@@ -209,6 +212,71 @@ impl Workbench {
                 || super::removal::file_name(repository),
                 |p| p.repository.name.clone(),
             )
+    }
+
+    /// The card that names the new branches of the commits that no branch held.
+    pub(super) fn saved_commits_card(&self, cx: &Context<Self>) -> Option<Div> {
+        let saved = &self.sidebar.kept.saved;
+        if saved.is_empty() {
+            return None;
+        }
+        let theme = cx.theme();
+        let close = Button::new("saved-close")
+            .ghost()
+            .xsmall()
+            .icon(IconName::X)
+            .tooltip(tr("Close"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.sidebar.kept.saved.clear();
+                cx.notify();
+            }));
+        let heading = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .flex_1()
+                    .font_weight(FontWeight::BOLD)
+                    .child(tr("Worktree deleted, commits saved")),
+            )
+            .child(close);
+        let branches = saved.iter().map(|branch| {
+            div()
+                .px_2()
+                .rounded_md()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.muted)
+                .font_family("monospace")
+                .text_xs()
+                .truncate()
+                .child(branch.clone())
+        });
+        Some(
+            div()
+                .debug_selector(|| "saved-commits".to_owned())
+                .absolute()
+                .left_4()
+                .bottom_4()
+                .w(px(320.))
+                .occlude()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_2()
+                .p_3()
+                .rounded_lg()
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popover)
+                .text_color(theme.popover_foreground)
+                .text_sm()
+                .shadow_md()
+                .child(heading.w_full())
+                .child(tr("Its unpushed commits are on this new branch."))
+                .children(branches),
+        )
     }
 
     /// The card at the bottom right.
@@ -381,6 +449,7 @@ impl Workbench {
             self.update_card(cx),
             self.notice_card(cx),
             self.kept_branch_card(cx),
+            self.saved_commits_card(cx),
             self.agent_update_card(under, cx),
             self.cleared_toast(cx),
             self.upgrade_toast(cx),

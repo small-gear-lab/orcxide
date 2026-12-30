@@ -4032,6 +4032,19 @@ fn the_shortcuts_work_over_a_panel(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |w, _| w.palette_selection().is_some()));
 }
 
+/// Text that is only in an editor refused the removal of `work`, as in Orca; close it.
+fn close_what_refused(view: &Entity<Workbench>, cx: &mut VisualTestContext) {
+    view.update_in(cx, |workbench, window, cx| {
+        let said = workbench.sidebar.problem().map(str::to_owned);
+        assert_eq!(
+            said.as_deref(),
+            Some("Save or close 1 unsaved file in work first")
+        );
+        let open: Vec<_> = workbench.files.iter().map(|file| file.id).collect();
+        workbench.close_tabs_of(&open, window, cx);
+    });
+}
+
 #[gpui_kit::test]
 fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -4132,6 +4145,10 @@ fn a_workspace_is_removed_only_after_its_loss_is_said_and_agreed_to(cx: &mut Tes
     std::fs::remove_file(made.join("draft")).expect("remove");
     git(&made, &["checkout", "-q", ".gitignore"]);
     std::fs::remove_file(made.join("run.log")).expect("remove");
+    edit(&view, &made.join(".gitignore"), cx);
+    assert_eq!(ask(cx), None);
+    assert!(made.exists());
+    close_what_refused(&view, cx);
     assert_eq!(ask(cx), None);
     cx.run_until_parked();
     assert!(!made.exists());

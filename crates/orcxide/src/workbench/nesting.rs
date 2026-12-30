@@ -295,6 +295,10 @@ impl Workbench {
         if !chosen.iter().any(|picked| picked.path == path) {
             return;
         }
+        let going: Vec<PathBuf> = chosen.iter().map(|picked| picked.path.clone()).collect();
+        if self.refuses_unsaved(&going, cx) {
+            return;
+        }
         let ticket = self.next_id();
         let title = trf("Remove {}?", &[&self.workspace_name(&path)]);
         let lines = vec![Line::Text(tr("Checking for changes…").to_owned())];

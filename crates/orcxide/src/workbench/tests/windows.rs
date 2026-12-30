@@ -257,7 +257,7 @@ fn an_unsaved_file_keeps_its_workspace_and_counts_from_every_window(cx: &mut Tes
         assert_eq!(this.unsaved_files(cx), std::slice::from_ref(&file));
     });
 
-    // Saved, it moves; typed into over there, removing it here still says so.
+    // Saved, it moves; typed into over there, removing it here is still refused.
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     move_to(&view, moved, Destination::New, cx);
@@ -282,13 +282,8 @@ fn an_unsaved_file_keeps_its_workspace_and_counts_from_every_window(cx: &mut Tes
         assert_eq!(this.unsaved_files(cx), [] as [PathBuf; 0]);
         assert_eq!(this.unsaved_anywhere(cx), std::slice::from_ref(&file));
         assert!(this.in_use(&root, cx));
-        let lines = this.going_with(&root, cx);
-        assert!(
-            lines
-                .iter()
-                .any(|l| matches!(l, Line::Warning(said) if said.contains("note.txt"))),
-            "{lines:?}"
-        );
+        // Its removal is refused, as in Orca.
+        assert!(this.unsaved_refusal(&root, cx).is_some(), "not refused");
     });
     // And the main window does not close over it.
     cx.update(|window, cx| {
