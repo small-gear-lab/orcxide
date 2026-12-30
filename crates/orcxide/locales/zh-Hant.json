@@ -6792,5 +6792,7 @@
   "tomorrow {}": "明天 {}",
   "Idle · next {} · {}": "閒置 · 下次 {} · {}",
   "Made by {}": "由 {} 建立",
-  "Move to Project": "移至專案"
+  "Move to Project": "移至專案",
+  "{} asked {}": "{} 向 {} 提問",
+  "Reply to {}": "回覆 {}"
 }

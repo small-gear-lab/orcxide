@@ -6898,5 +6898,7 @@
   "tomorrow {}": "amanhã {}",
   "Idle · next {} · {}": "Ocioso · próximo {} · {}",
   "Made by {}": "Criado por {}",
-  "Move to Project": "Mover para o projeto"
+  "Move to Project": "Mover para o projeto",
+  "{} asked {}": "{} perguntou a {}",
+  "Reply to {}": "Responder a {}"
 }

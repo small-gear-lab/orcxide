@@ -6055,3 +6055,7 @@ A card of a workspace that is listed under a bot says "Made by <bot>", and its m
 ## The Home Chat tab (ported from Orca)
 
 The tab of a bot's Home Chat is named "Home", leads its group and is drawn before the strip, so it is not scrolled away. A title the user typed still wins. It can be closed, as before.
+
+## "Reply to" and hand-offs in a group (ported from Orca)
+
+What a bot said has "Reply to <bot>", which puts its name at the head of the field, and a reply to another bot's words has the line "<bot> asked <bot>" above it, read from the post its turn answers. The other lines of Orca ("told", "read ... reply", "read an update to its items") name turns that orcxide does not give.

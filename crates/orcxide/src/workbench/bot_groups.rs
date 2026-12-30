@@ -137,6 +137,20 @@ fn forget_turns(home: &Path, group: u64) {
     }
 }
 
+/// Who handed `message` to its writer: the other bot whose words its turn answers.
+// As `bot-group-peer-line.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026
+// Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+fn asked_line(
+    said: &[&orcxide_core::GroupMessage],
+    message: &orcxide_core::GroupMessage,
+) -> Option<(String, String)> {
+    let writer = message.from.as_ref()?;
+    let post = message.turn.as_ref()?.post;
+    let asker = said.iter().find(|one| one.id == post)?;
+    asker.from.as_ref().filter(|from| *from != writer)?;
+    Some((asker.name.clone(), message.name.clone()))
+}
+
 fn group_said(error: &GroupError) -> String {
     match error {
         GroupError::Ambiguous => tr("Correct the ambiguous bot mention before sending.").to_owned(),
@@ -1258,9 +1272,10 @@ impl Workbench {
 
     fn message_rows(&self, group: &Group, thread: Option<u64>, cx: &Context<Self>) -> Vec<Div> {
         let muted = cx.theme().muted_foreground;
-        group
-            .said_in(thread)
-            .map(|message| {
+        let said: Vec<&orcxide_core::GroupMessage> = group.said_in(thread).collect();
+        said.iter()
+            .map(|&message| {
+                let asked = asked_line(&said, message);
                 let who = if message.from.is_some() {
                     message.name.clone()
                 } else {
@@ -1272,16 +1287,27 @@ impl Workbench {
                     .when(message.from.is_none(), |m| {
                         m.bg(cx.theme().secondary).rounded_lg().px_2().py_1()
                     })
+                    .children(asked.map(|(from, to)| {
+                        let id = message.id;
+                        div()
+                            .debug_selector(move || format!("peer-{id}"))
+                            .text_xs()
+                            .text_center()
+                            .text_color(muted)
+                            .child(trf("{} asked {}", &[&from, &to]))
+                    }))
                     .child(
                         div()
                             .flex()
                             .gap_2()
+                            .items_center()
                             .text_xs()
                             .text_color(muted)
                             .child(who)
                             .child(super::age(
                                 super::now().saturating_sub(u64::try_from(message.at).unwrap_or(0)),
-                            )),
+                            ))
+                            .children(self.group_reply_button(group.id, message, cx)),
                     )
                     .child(div().whitespace_normal().child(message.text.clone()))
                     .children(Self::posted_files(message, cx))
@@ -1296,6 +1322,39 @@ impl Workbench {
                     )
             })
             .collect()
+    }
+
+    /// "Reply to <bot>" on what a bot said: its name stands in the field, ready to be written to.
+    fn group_reply_button(
+        &self,
+        id: u64,
+        message: &orcxide_core::GroupMessage,
+        cx: &Context<Self>,
+    ) -> Option<Button> {
+        let bot = self.bot_in(message.from.as_deref()?)?;
+        let mention = format!("@{} ", bot.name);
+        let said = message.id;
+        let index = usize::try_from(said).unwrap_or_default();
+        Some(
+            Button::new(("group-reply", index))
+                .debug_selector(move || format!("group-reply-{said}"))
+                .icon(IconName::Reply)
+                .ghost()
+                .xsmall()
+                .tooltip(trf("Reply to {}", &[&bot.name]))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(input) = this.room(id).input.clone() else {
+                        return;
+                    };
+                    input.update(cx, |input, cx| {
+                        let written = input.value().to_string();
+                        if !written.starts_with(&mention) {
+                            input.set_value(format!("{mention}{written}"), window, cx);
+                        }
+                        input.focus(window, cx);
+                    });
+                })),
+        )
     }
 
     /// Before the first message: what the room is for, and names to start with.
@@ -1499,6 +1558,30 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_hand_off_says_who_asked_whom() {
+        let said = |id, from: &str, post| orcxide_core::GroupMessage {
+            id,
+            thread: None,
+            from: (!from.is_empty()).then(|| from.to_owned()),
+            name: from.to_owned(),
+            text: "x".to_owned(),
+            files: Vec::new(),
+            at: 0,
+            turn: (post > 0).then(|| orcxide_core::GroupTurn {
+                post,
+                session: "s".to_owned(),
+            }),
+        };
+        let all = [said(1, "", 0), said(2, "Scout", 1), said(3, "Fixer", 2)];
+        let all: Vec<_> = all.iter().collect();
+        assert_eq!(super::asked_line(&all, all[1]), None);
+        assert_eq!(
+            super::asked_line(&all, all[2]),
+            Some(("Scout".to_owned(), "Fixer".to_owned()))
+        );
+    }
+
     use super::turn_lines;
     use orcxide_core::Message;
 

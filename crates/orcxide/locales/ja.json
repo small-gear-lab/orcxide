@@ -6791,5 +6791,7 @@
   "tomorrow {}": "明日 {}",
   "Idle · next {} · {}": "アイドル · 次回 {} · {}",
   "Made by {}": "作成: {}",
-  "Move to Project": "プロジェクトに移動"
+  "Move to Project": "プロジェクトに移動",
+  "{} asked {}": "{} が {} に質問しました",
+  "Reply to {}": "{} に返信"
 }

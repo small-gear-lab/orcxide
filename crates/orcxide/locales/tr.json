@@ -6819,5 +6819,7 @@
   "tomorrow {}": "yarın {}",
   "Idle · next {} · {}": "Boşta · sıradaki: {} · {}",
   "Made by {}": "Oluşturan: {}",
-  "Move to Project": "Projeye taşı"
+  "Move to Project": "Projeye taşı",
+  "{} asked {}": "{}, {} botuna sordu",
+  "Reply to {}": "{} botuna yanıt ver"
 }

@@ -6792,5 +6792,7 @@
   "tomorrow {}": "내일 {}",
   "Idle · next {} · {}": "유휴 · 다음 {} · {}",
   "Made by {}": "{}이(가) 만듦",
-  "Move to Project": "프로젝트로 이동"
+  "Move to Project": "프로젝트로 이동",
+  "{} asked {}": "{}이(가) {}에게 요청함",
+  "Reply to {}": "{}에 답장"
 }
