@@ -25,7 +25,7 @@ use gpui_kit::{
     Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, WeakEntity,
     Window, div,
 };
-use orcxide_core::{BotSettings, limit_cut};
+use orcxide_core::{Bot, BotSettings, limit_cut};
 
 use super::announced::Announced;
 use super::chat::meters::clock;
@@ -588,7 +588,17 @@ impl Workbench {
         }
         let off = !self.notifications.enabled || !self.notifications.kinds.terminal_bell;
         let shown = in_shown && self.notifications.suppress_when_focused;
-        if off || shown || self.muted(workspace.as_deref(), self.host_of(id), cx) {
+        // The mute of a bot or of a group holds its bells too, as Orca's mute of their workspace does.
+        let of_muted = workspace.as_deref().is_some_and(|path| {
+            self.bots
+                .list
+                .iter()
+                .any(|b| b.home == path && b.settings.muted)
+        }) || self.workspaces[at].tabs[index]
+            .status_file
+            .as_deref()
+            .is_some_and(|file| self.muted_by_group(file));
+        if off || shown || of_muted || self.muted(workspace.as_deref(), self.host_of(id), cx) {
             return;
         }
         let terminal = named.unwrap_or_else(|| {
@@ -673,6 +683,47 @@ impl Workbench {
                     this.palette = None;
                     this.show_workspace(Some(home), window, cx);
                     this.open_asked_item(number, window, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Tell the owner that something of the bot `bot` could not finish, under its switch and mute, the switch of all
+    /// notifications and the mute of its home; a click on it opens the Home Chat.
+    // As `notifyBotCouldNotFinish` of Orca (https://github.com/stablyai/orca), commit ff0a65441, in
+    // `src/main/bots/automations/bot-could-not-finish.ts`. Copyright (c) 2026 Lovecast Inc., MIT License: see
+    // licenses/orca-MIT.txt.
+    pub(super) fn tell_owner(
+        &self,
+        bot: &Bot,
+        title: String,
+        body: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let of = &bot.settings;
+        if of.paused
+            || of.muted
+            || !of.notifications.could_not_finish
+            || !self.notifications.enabled
+            || self.muted(Some(&bot.home), None, cx)
+        {
+            return;
+        }
+        let click = self.raise(title, body, None);
+        let folder = bot.folder.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            if click.recv().await.is_ok() {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    let Some(bot) = this.bots.list.iter().find(|bot| bot.folder == folder) else {
+                        return;
+                    };
+                    let bot = bot.clone();
+                    window.activate_window();
+                    this.palette = None;
+                    this.show_workspace(Some(bot.home.clone()), window, cx);
+                    this.open_home_chat(&bot, window, cx);
                 });
             }
         })
@@ -819,8 +870,8 @@ mod tests {
         BotSettings, KeepAwake, NotificationsConfig, Outcome, Status, notify, says, wants_the_user,
     };
     use crate::workbench::listing::Filter;
-    use crate::workbench::tests::workbench;
-    use gpui_kit::TestAppContext;
+    use crate::workbench::tests::{with_bots, workbench};
+    use gpui_kit::{AppContext as _, TestAppContext};
     use orcxide_core::BotNotifications;
 
     #[gpui_kit::test]
@@ -1279,5 +1330,54 @@ mod tests {
         assert!(says(&bot, Status::Waiting) && !says(&bot, Status::Done));
         bot.muted = true;
         assert!(!says(&bot, Status::Waiting) && !says(&bot, Status::Failed));
+    }
+    #[gpui_kit::test]
+    fn a_muted_bot_has_no_bell_and_no_notice_and_a_click_on_a_notice_opens_its_home(
+        cx: &mut TestAppContext,
+    ) {
+        cx.executor().allow_parking();
+        let (view, cx, root) = with_bots("owner-notice", cx);
+        let said = root.join("said");
+        let notify = root.join("notify");
+        // Clicked at once.
+        let script = format!(
+            "#!/bin/sh\necho \"$5|$6\" >> '{}'\necho default\n",
+            said.display()
+        );
+        crate::stand_in::write(&notify, &script);
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.programs.notify = notify.clone();
+                let store = this.bots.store.clone().expect("store");
+                store.create("Scout", settings()).expect("made");
+                this.read_bots();
+                let mut bot = this.bots.list[0].clone();
+                // A bell in the home of a muted bot says nothing.
+                this.workspaces[0].path = Some(bot.home.clone());
+                this.bots.list[0].settings.muted = true;
+                let pane = this.workspaces[0].tabs[0].active;
+                this.rung(pane, window, cx);
+                this.workspaces[0].path = None;
+                // Nor does a notice of it, nor with all notifications off.
+                bot.settings.muted = true;
+                this.tell_owner(&bot, "a".to_owned(), "muted".to_owned(), window, cx);
+                bot.settings.muted = false;
+                this.notifications.enabled = false;
+                this.tell_owner(&bot, "a".to_owned(), "off".to_owned(), window, cx);
+                this.notifications.enabled = true;
+                this.tell_owner(&bot, "a".to_owned(), "told".to_owned(), window, cx);
+            });
+        });
+        assert_eq!(told(&said, 1), ["a|told"]);
+        let home = root.join("bots/scout");
+        let started = std::time::Instant::now();
+        while cx.read_entity(&view, |this, _| {
+            this.workspace().path.as_ref() != Some(&home)
+        }) {
+            assert!(started.elapsed().as_secs() < 10, "the click opens nothing");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            cx.run_until_parked();
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

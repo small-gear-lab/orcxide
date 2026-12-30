@@ -6233,7 +6233,7 @@ fn a_workspace_is_put_to_sleep_and_keeps_its_conversation(cx: &mut TestAppContex
 
 /// A window whose bots are under a directory of the test, with stand-ins for the agents that write down their
 /// arguments and stay.
-fn with_bots<'a>(
+pub(super) fn with_bots<'a>(
     name: &str,
     cx: &'a mut TestAppContext,
 ) -> (Entity<Workbench>, &'a mut VisualTestContext, PathBuf) {

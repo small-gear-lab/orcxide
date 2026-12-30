@@ -449,9 +449,6 @@ impl Workbench {
             let count = LOOK_FAILURES_TO_TURN_OFF;
             self.note_in_home_chat(&bot.home, CardKind::LookOff { count }, cx);
         }
-        if bot.settings.muted || !bot.settings.notifications.could_not_finish {
-            return;
-        }
         let body = match news {
             LookNews::Failed => end.error().map_or_default(said),
             LookNews::TurnedOff => trf(
@@ -459,7 +456,7 @@ impl Workbench {
                 &[&LOOK_FAILURES_TO_TURN_OFF.to_string()],
             ),
         };
-        self.show_notification(None, bot.name, body, window, cx);
+        self.tell_owner(&bot, bot.name.clone(), body, window, cx);
     }
 
     /// What runs the look to its end, or nothing when its agent cannot be started.

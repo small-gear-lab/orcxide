@@ -5874,3 +5874,9 @@ The links under every section of the settings open the file here, with the defau
 the file manager, which are Orca's "Open with default app" and "Reveal in file manager". The shortcuts are kept in the
 same file, so the Shortcuts section needs no second set. Orca's "Open in VS Code" and "Open in Cursor" are left to the
 default app.
+
+## Mutes and switches hold bells and look-around notices (ported from Orca)
+
+- The mute of a bot or of a group holds the bells of its terminals too, as Orca's mute of their workspace does.
+- A notice of a look around that failed is under the switch of all notifications and the mute of the bot's home,
+  besides the bot's own switch and mute, and a click on it opens the Home Chat.
