@@ -5729,3 +5729,12 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **The default agent starts in it with the item typed and left unsent**, as in Orca: the address of an issue or pull
   request, and for Linear the line that names the linked issue above it. Without a default agent the workspace starts
   alone.
+
+## A worker that stops without a report or goes quiet (ported from Orca)
+
+- **Its coordinator is mailed an escalation; the Dispatch stays open.** A turn that ended on an error, the usage limit,
+  an interruption or just ended without `worker_done`; a prompt that is not an open approval; and a working turn that
+  says nothing for 10 minutes, shows no tool output for 15, or nothing for 2 hours. Each is told once. The waits and
+  the words are Orca's.
+- **What runs is read from Claude Code's transcript.** Of another agent no tool is named, so a long tool call is told
+  as no progress after 10 minutes.

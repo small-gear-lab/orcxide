@@ -25,6 +25,7 @@ mod lifetime;
 mod mail;
 mod preamble;
 mod runs;
+mod stalls;
 mod state;
 mod tasks;
 mod workers;

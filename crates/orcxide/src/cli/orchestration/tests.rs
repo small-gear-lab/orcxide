@@ -545,6 +545,76 @@ fn stopping_a_worker_asks_and_takes_its_helpers_with_it() {
 }
 
 #[test]
+fn a_worker_that_stops_or_goes_quiet_is_told_of_once() {
+    let o = Orchestration::new("stalls");
+    o.ok(1, "run-create", &["--objective", "Ship"]);
+    let started = o.ok(
+        1,
+        "worker-start",
+        &["--agent", "claude", "--spec", "Fix it"],
+    );
+    assert!(started["dispatchId"].is_string(), "{started}");
+    let term: u64 = o.stand.started.lock().expect("started")[0].0;
+    let status = o.root.join(format!("status-of-{term}"));
+    let file = o.root.join("orchestration-state.json");
+    let mut state: Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).expect("state")).expect("json");
+    state["dispatches"][0]["worker"]["status_file"] = serde_json::json!(status);
+    state["dispatches"][0]["dispatched_at"] = serde_json::json!("2000-01-01 00:00:00");
+    std::fs::write(&file, state.to_string()).expect("state");
+    let ago = |seconds: u64, path: &Path| {
+        let file = std::fs::File::options()
+            .append(true)
+            .create(true)
+            .open(path)
+            .expect("file");
+        let then = std::time::SystemTime::now() - Duration::from_secs(seconds);
+        file.set_modified(then).expect("time");
+    };
+    let is = |word: &str, seconds: u64| {
+        o.stand
+            .states
+            .lock()
+            .expect("states")
+            .insert(term, word.to_owned());
+        std::fs::write(&status, word).expect("status");
+        ago(seconds, &status);
+        workers::tend(&o.world(1)).expect("tend");
+        workers::tend(&o.world(1)).expect("tend");
+        let mail = o.ok(1, "check", &["--all", "--types", "escalation"]);
+        let subjects = mail["messages"].as_array().expect("messages").iter();
+        subjects.map(|m| text(&m["subject"])).collect::<Vec<_>>()
+    };
+    // A turn that has just ended may still report.
+    assert_eq!(is("done", 0), Vec::<String>::new());
+    assert_eq!(is("working", 9 * 60), Vec::<String>::new());
+    let mut said = vec!["Worker has made no progress".to_owned()];
+    assert_eq!(is("working", 11 * 60), said);
+    // A tool that runs is waited for longer.
+    let transcript = o.root.join("session.jsonl");
+    let call = r#"{"message":{"content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}"#;
+    std::fs::write(&transcript, call).expect("transcript");
+    std::fs::write(
+        status.with_extension("transcript"),
+        transcript.to_str().expect("path"),
+    )
+    .expect("kept");
+    ago(12 * 60, &transcript);
+    assert_eq!(is("working", 13 * 60), said);
+    ago(16 * 60, &transcript);
+    said.push("Worker tool has gone quiet".to_owned());
+    assert_eq!(is("working", 17 * 60), said);
+    said.push("Worker is waiting on a prompt".to_owned());
+    assert_eq!(is("waiting", 60), said);
+    said.push("Worker stopped without reporting".to_owned());
+    assert_eq!(is("done", 30), said);
+    // The Dispatch stays open.
+    let state: Value =
+        serde_json::from_str(&std::fs::read_to_string(&file).expect("state")).expect("json");
+    assert_eq!(state["dispatches"][0]["status"], "dispatched");
+}
+
+#[test]
 fn a_worker_that_stops_is_told_of_and_a_finished_one_goes_by_itself() {
     let o = Orchestration::new("tend");
     let failed = o.run(1, "worker-start", &["--spec", "x", "--agent", "nobody"]);

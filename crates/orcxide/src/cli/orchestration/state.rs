@@ -137,6 +137,9 @@ pub struct Worker {
     pub user_kept: bool,
     /// What its terminal showed when it was closed.
     pub output: Option<String>,
+    /// What its coordinator was told of its stops and silences, so that each is told once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub told: Vec<String>,
 }
 
 impl Dispatch {

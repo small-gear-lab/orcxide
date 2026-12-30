@@ -18,7 +18,7 @@ use super::lifetime;
 use super::preamble::preamble;
 use super::state::{Dispatch, Message, State, Worker};
 use super::world::{Launching, World};
-use super::{Call, Failure, Reply, confirmed, dispatch, runs, tasks};
+use super::{Call, Failure, Reply, confirmed, dispatch, runs, stalls, tasks};
 
 /// What the worker is called in its own brief: every terminal of orcxide has its handle there.
 const OWN_HANDLE: &str = "\"$ORCXIDE_TERMINAL_HANDLE\"";
@@ -958,6 +958,7 @@ pub fn tend(world: &World) -> Result<(), Failure> {
     let mut gone = Vec::new();
     let mut due = Vec::new();
     let mut turned = Vec::new();
+    let mut news = Vec::new();
     for dispatch in &state.dispatches {
         let Some(worker) = &dispatch.worker else {
             continue;
@@ -971,6 +972,8 @@ pub fn tend(world: &World) -> Result<(), Failure> {
                 gone.push((dispatch.id.clone(), "lost"));
             } else if world.terminals.exited(id) {
                 gone.push((dispatch.id.clone(), "exited"));
+            } else {
+                news.extend(stalls::news(world, &state, dispatch, worker, id));
             }
             continue;
         }
@@ -993,8 +996,11 @@ pub fn tend(world: &World) -> Result<(), Failure> {
             due.push((dispatch.id.clone(), terminal));
         }
     }
-    if !gone.is_empty() || !turned.is_empty() {
+    if !gone.is_empty() || !turned.is_empty() || !news.is_empty() {
         world.change(|state| {
+            for news in &news {
+                stalls::tell(state, news);
+            }
             for (id, reason) in &gone {
                 lost(state, id, reason);
             }
