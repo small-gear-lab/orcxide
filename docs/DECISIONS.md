@@ -3497,7 +3497,9 @@ The settings of the source control page of Orca (commit 482c3f7633df) are a sect
   chosen, apart from the "Save" of the other fields, under `source_control_ai.repositories` of the configuration.
   "Use global" asks before a saved command or recipe is removed. The recipes have the same fields as those of all
   repositories, which have no choice of a model.
-- Not built: following the base of the branch's pull request as the comparison base.
+- As in Orca, a branch whose pull request is open is compared with the branch that the request goes into (kept as
+  `branch.<name>.orcxidereviewbase` once the Checks panel has read it), unless a base was chosen for the workspace.
+  Difference from Orca: a request that was never read, as when the panel was not opened, is not followed yet.
 
 ## Terminal settings (#569)
 

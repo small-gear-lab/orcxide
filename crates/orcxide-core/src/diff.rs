@@ -126,7 +126,17 @@ fn base_branch(git: &dyn Git, top: &Path) -> Result<String, Error> {
 ///
 /// When `git` fails, or `directory` is in no repository.
 pub fn comparison_base(directory: &Path) -> Result<String, Error> {
-    base_branch(&Local, &top(&Local, directory)?)
+    compared_with(&Local, &top(&Local, directory)?)
+}
+
+/// What the branch is compared with: the chosen base, else the one of its pull request, else the one worked out.
+fn compared_with(git: &dyn Git, top: &Path) -> Result<String, Error> {
+    if crate::compare_base::chosen(git, top).is_none()
+        && let Some(base) = crate::compare_base::reviewed(git, top)
+    {
+        return Ok(base);
+    }
+    base_branch(git, top)
 }
 
 /// The revisions `git diff` is given: one to compare the files with, or the two ends of a commit.
@@ -162,7 +172,7 @@ fn against(git: &dyn Git, top: &Path, scope: Scope) -> Result<Vec<String>, Error
             .flatten();
             let base = match followed {
                 Some(followed) => followed.trim().to_owned(),
-                None => base_branch(git, top)?,
+                None => compared_with(git, top)?,
             };
             let left = git.run(top, &["merge-base", &base, "HEAD"])?;
             Ok(vec![left.trim().to_owned()])

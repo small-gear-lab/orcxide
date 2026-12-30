@@ -184,7 +184,7 @@ pub use chat_visuals::{
     VISUAL_BYTES, Visual, VisualDocument, VisualSaid, read_visual_message, split_visuals,
     visual_browser_arguments, visual_document, visual_theme_script,
 };
-pub use compare_base::{base_choices, choose_base, chosen_base};
+pub use compare_base::{base_choices, choose_base, chosen_base, set_review_base};
 pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
     trigger,

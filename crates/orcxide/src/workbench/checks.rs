@@ -185,11 +185,32 @@ impl Workbench {
         for job in moved {
             self.checks.opened.remove(&job);
         }
+        if let Ok(pull) = &read {
+            self.follow_review_base(pull.as_ref(), window, cx);
+        }
         self.checks.pull = Some(read);
         for (job, state) in again {
             self.read_check(job, state, window, cx);
         }
         cx.notify();
+    }
+
+    /// Compare the branch with the base of its open pull request from now on, as Orca does, and read the changes
+    /// anew when that is another one.
+    fn follow_review_base(&self, pull: Option<&Pull>, window: &Window, cx: &Context<Self>) {
+        let base = pull
+            .filter(|pull| pull.state == "OPEN" && !pull.base.is_empty())
+            .map(|pull| pull.base.clone());
+        let directory = self.checks.directory.clone();
+        let keeping = cx.background_spawn(async move {
+            orcxide_core::set_review_base(&directory, base.as_deref())
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if matches!(keeping.await, Ok(true)) {
+                let _ = this.update_in(cx, |this, window, cx| this.read_changes(window, cx));
+            }
+        })
+        .detach();
     }
 
     /// The commit of the pull request `target` that the panel shows.
