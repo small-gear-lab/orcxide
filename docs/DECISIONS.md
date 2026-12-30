@@ -5717,3 +5717,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
 - **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.
 
+## Who is told of an agent (ported from Orca)
+
+- **A dispatched worker's finished turn is its coordinator's news**, and an agent that a bot started (in a workspace
+  below the bot's home, or a worker in the home) raises only permission prompts: no finished turn, question or bell.
+  As in Orca. A terminal is a worker while its Dispatch is open, and for 30 minutes after. A bot has no lineage
+  across hosts here, so only nesting says what is below its home.

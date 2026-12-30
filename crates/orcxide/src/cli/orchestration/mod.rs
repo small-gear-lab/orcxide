@@ -270,6 +270,53 @@ pub fn assignee_of(store: &Store, daemon: &str, task: &str) -> Option<String> {
     (dispatch.daemon == daemon).then(|| dispatch.assignee_handle.clone())
 }
 
+/// How long a settled Dispatch still says whom the agent of its terminal reports to, in seconds: as long as Orca
+/// takes the status of an agent for fresh.
+const RECENT: i64 = 30 * 60;
+
+/// Whether an agent reports to another one: its terminal, one of the `sessions` of the daemon `daemon` or one that
+/// reports in one of `files`, works on a Dispatch that another terminal handed out. A coordinator that dispatched to
+/// itself is the user's own agent.
+// As `dispatched-worker-attention.ts`, `dispatch-presentation.ts` and the parties of
+// `orchestration-dispatch-context.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+// Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+pub fn reports_to_another(
+    store: &Store,
+    daemon: Option<&str>,
+    sessions: &[u64],
+    files: &[&Path],
+) -> bool {
+    let Ok(state) = store.read::<state::State>(world::FILE) else {
+        return false;
+    };
+    let of_terminal = |d: &&state::Dispatch| {
+        let kept = d.worker.as_ref().and_then(|w| w.status_file.as_deref());
+        kept.is_some_and(|kept| files.iter().any(|file| *file == Path::new(kept)))
+            || daemon == Some(d.daemon.as_str())
+                && sessions
+                    .iter()
+                    .any(|n| d.assignee_handle == format!("term_{n}"))
+    };
+    let cutoff = (jiff::Timestamp::now() - jiff::SignedDuration::from_secs(RECENT))
+        .strftime("%Y-%m-%d %H:%M:%S")
+        .to_string();
+    let mine = || state.dispatches.iter().rev().filter(of_terminal);
+    let found = mine().find(|d| d.is_active()).or_else(|| {
+        mine()
+            .next()
+            .filter(|d| d.completed_at.as_ref().is_some_and(|at| *at >= cutoff))
+    });
+    found.is_some_and(|dispatch| {
+        let run = state.run(&dispatch.run_id);
+        let coordinator = run.and_then(|run| run.coordinator_handle.as_ref());
+        let mut parents = dispatch.creator.iter().chain(coordinator).peekable();
+        if parents.peek().is_none() {
+            return run.is_some_and(|run| run.home.is_some());
+        }
+        parents.any(|parent| *parent != dispatch.assignee_handle)
+    })
+}
+
 /// The workers of the daemon `daemon` that run, or whose terminal is still kept.
 pub fn started(store: &Store, daemon: &str) -> Vec<Started> {
     use crate::status::Status;

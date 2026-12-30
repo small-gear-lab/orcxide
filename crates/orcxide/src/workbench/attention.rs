@@ -32,10 +32,11 @@ use super::chat::meters::clock;
 use super::listing::{hidden, name_of};
 use super::rates::Provider;
 use super::{Id, Workbench};
+use crate::backend::Backend;
 use crate::config::{KeepAwake, NotificationsConfig, UnreadBadge};
 use crate::said::{Said, cut};
 use crate::sounds;
-use crate::status::Status;
+use crate::status::{Status, permission_file, question_file};
 
 /// What comes this soon after a notification of the same workspace says nothing more.
 const COOLDOWN: Duration = Duration::from_secs(5);
@@ -401,6 +402,58 @@ impl Workbench {
         tab.host.as_ref().map(|on| on.host.as_str())
     }
 
+    /// Whether what the agent of the tab `id` came to is news for the agent it reports to, or for the bot that started
+    /// it, and not for the user: a finished turn of a dispatched worker, and all but a permission prompt of an agent
+    /// that a bot started. `status` is `None` for the bell of its terminal.
+    // As `dispatched-worker-attention.ts` and `bot-spawned-agent-mute.ts` of Orca (https://github.com/stablyai/orca),
+    // commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    fn for_another(&self, id: Id, workspace: Option<&Path>, status: Option<Status>) -> bool {
+        let Some(tab) = self
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .find(|t| t.id == id)
+        else {
+            return false;
+        };
+        let panes: Vec<_> = tab
+            .layout
+            .panes()
+            .iter()
+            .filter_map(|pane| self.panes.get(pane))
+            .collect();
+        let files: Vec<&Path> = tab
+            .status_file
+            .iter()
+            .chain(panes.iter().filter_map(|pane| pane.status_file.as_ref()))
+            .map(PathBuf::as_path)
+            .collect();
+        let reports = self.bots.automations.as_ref().is_some_and(|store| {
+            let daemon = match &self.backend {
+                Backend::Daemon(client) => Some(client.since.as_str()),
+                Backend::Local(_) => None,
+            };
+            let sessions: Vec<u64> = panes.iter().filter_map(|pane| pane.session).collect();
+            crate::cli::reports_to_another(store, daemon, &sessions, &files)
+        });
+        let home = |path: &Path| self.bots.list.iter().any(|bot| bot.home == path);
+        let parents = self.parents();
+        let below = workspace.is_some_and(|path| {
+            std::iter::successors(parents.get(path), |at| parents.get(*at)).any(|at| home(at))
+        });
+        let spawned = below || reports && workspace.is_some_and(home);
+        // A prompt for a permission stays loud, so that a blocked agent does not stall unseen.
+        let permission = |file: &&Path| permission_file(file).exists();
+        let question =
+            files.iter().any(|file| question_file(file).exists()) && !files.iter().any(permission);
+        match status {
+            Some(Status::Done | Status::Failed) => reports || below,
+            Some(Status::Waiting) => spawned && question,
+            Some(Status::Running | Status::Working) => false,
+            None => spawned && !files.iter().any(permission),
+        }
+    }
+
     /// An agent came to `status` in the tab `tab`; `said` is what it said last.
     pub(super) fn call_for(
         &mut self,
@@ -426,7 +479,11 @@ impl Workbench {
             .find(|t| t.id == tab)
             .and_then(|t| t.status_file.as_deref());
         let unwanted = unwanted || file.is_some_and(|file| self.muted_by_group(file));
-        if self.muted(workspace, self.host_of(tab), cx) || unwanted || !self.notifications.enabled {
+        if self.muted(workspace, self.host_of(tab), cx)
+            || unwanted
+            || !self.notifications.enabled
+            || self.for_another(tab, workspace, Some(status))
+        {
             return;
         }
         let place = workspace.map_or_else(
@@ -505,10 +562,17 @@ impl Workbench {
         let Some((at, index)) = found else {
             return;
         };
+        let workspace = self.workspaces[at].path.clone();
+        if self.for_another(
+            self.workspaces[at].tabs[index].id,
+            workspace.as_deref(),
+            None,
+        ) {
+            return;
+        }
         let seen = looking && self.on_screen(at, index);
         // Orca keeps quiet for the whole workspace that is shown in the focused window.
         let in_shown = looking && at == self.active;
-        let workspace = self.workspaces[at].path.clone();
         let tab = &mut self.workspaces[at].tabs[index];
         if !seen {
             tab.unread = true;
@@ -918,6 +982,105 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    fn bot_at(home: &std::path::Path) -> orcxide_core::Bot {
+        orcxide_core::Bot {
+            folder: "scout".to_owned(),
+            home: home.to_owned(),
+            name: "Scout".to_owned(),
+            picture: None,
+            settings: settings(),
+        }
+    }
+
+    fn settings() -> BotSettings {
+        BotSettings {
+            agent: "claude".to_owned(),
+            model: None,
+            directory: None,
+            permissions: None,
+            project: None,
+            paused: false,
+            muted: false,
+            notifications: BotNotifications::default(),
+            secret_grants: Vec::new(),
+            items_stale: None,
+        }
+    }
+
+    /// A project whose worktree `below` is nested under the one at `home`.
+    fn nested(home: &std::path::Path, below: &std::path::Path) -> orcxide_core::Project {
+        let worktree = |path: &std::path::Path| orcxide_core::Worktree {
+            path: path.to_owned(),
+            branch: Some("b".to_owned()),
+            bare: false,
+            locked: false,
+            missing: false,
+        };
+        let details = orcxide_core::Details {
+            parent: Some(home.to_owned()),
+            ..orcxide_core::Details::default()
+        };
+        orcxide_core::Project {
+            repository: orcxide_core::Repository {
+                path: home.to_owned(),
+                name: "main".to_owned(),
+                folder: false,
+                settings: orcxide_core::RepositorySettings::default(),
+            },
+            worktrees: vec![worktree(home), worktree(below)],
+            details: std::collections::BTreeMap::from([(below.to_owned(), details)]),
+            problem: None,
+            task_folders: std::collections::BTreeMap::default(),
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_dispatched_worker_and_an_agent_of_a_bot_are_quiet(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!("orcxide-for-another-{}", std::process::id()));
+        std::fs::create_dir_all(&root).expect("directory");
+        let status = root.join("a.status");
+        let state = |creator: &str| {
+            let state = serde_json::json!({"dispatches": [{
+                "id": "ctx_1", "status": "dispatched", "assignee_handle": "term_1", "creator": creator,
+                "worker": {"status_file": status},
+            }]});
+            std::fs::write(root.join("orchestration-state.json"), state.to_string())
+                .expect("write");
+        };
+        let (view, cx) = workbench(cx);
+        cx.update(|_, cx| {
+            view.update(cx, |this, _| {
+                this.bots.automations = Some(crate::automations::Store::new(root.clone()));
+                this.workspaces[0].tabs[0].status_file = Some(status.clone());
+                let id = this.workspaces[0].tabs[0].id;
+                let quiet =
+                    |this: &crate::workbench::Workbench, news| this.for_another(id, None, news);
+                // The user's own agent, and a coordinator that dispatched to itself.
+                assert!(!quiet(this, Some(Status::Done)));
+                state("term_1");
+                assert!(!quiet(this, Some(Status::Done)));
+                state("term_2");
+                assert!(quiet(this, Some(Status::Done)));
+                assert!(!quiet(this, Some(Status::Waiting)));
+
+                // Below the home of a bot: a question and a bell are its bot's, a permission is the user's.
+                let home = root.join("home");
+                let below = root.join("below");
+                this.bots.list = vec![bot_at(&home)];
+                this.sidebar.projects = vec![nested(&home, &below)];
+                let at = Some(below.as_path());
+                std::fs::write(crate::status::question_file(&status), "{}").expect("question");
+                assert!(this.for_another(id, at, Some(Status::Waiting)));
+                assert!(this.for_another(id, at, None));
+                std::fs::write(crate::status::permission_file(&status), "{}").expect("permission");
+                assert!(!this.for_another(id, at, Some(Status::Waiting)));
+                assert!(!this.for_another(id, at, None));
+            });
+        });
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn a_burst_of_a_workspace_is_told_once() {
         let mut burst = super::Burst::default();
@@ -1072,18 +1235,7 @@ mod tests {
 
     #[test]
     fn the_switches_of_a_bot_choose_what_is_said() {
-        let mut bot = BotSettings {
-            agent: "claude".to_owned(),
-            model: None,
-            directory: None,
-            permissions: None,
-            project: None,
-            paused: false,
-            muted: false,
-            notifications: BotNotifications::default(),
-            secret_grants: Vec::new(),
-            items_stale: None,
-        };
+        let mut bot = settings();
         assert!(says(&bot, Status::Waiting) && says(&bot, Status::Done));
         assert!(says(&bot, Status::Failed));
         bot.notifications.task_complete = false;
