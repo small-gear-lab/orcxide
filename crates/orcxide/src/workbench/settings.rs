@@ -3721,6 +3721,9 @@ impl Workbench {
                 }
                 cards
             }
+            Section::General if !sought.is_empty() && Self::command_line_sought(sought) => {
+                self.command_line_rows(cx)
+            }
             _ if !sought.is_empty() => Vec::new(),
             // The version and the check.
             Section::General => self

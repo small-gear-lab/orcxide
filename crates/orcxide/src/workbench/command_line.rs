@@ -1,5 +1,7 @@
-// The row and its words follow Orca (https://github.com/stablyai/orca), commit f1b336028:
+// The row, its words and what the search of the settings finds it by follow Orca
+// (https://github.com/stablyai/orca), commit f1b336028:
 //   src/renderer/src/components/settings/cli/install/CliSection.tsx and CliRegistrationDialog.tsx
+//   src/renderer/src/components/settings/general/general-search.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! General > the command line: orcxide in the other terminals of the user, and the skill for agents.
@@ -20,6 +22,23 @@ use crate::i18n::{tr, trf};
 const COMMAND: &str = "orcxide";
 
 impl Workbench {
+    /// Whether the search of the settings asks for the command line or its skill.
+    pub(super) fn command_line_sought(sought: &str) -> bool {
+        let found = |said: String| said.to_lowercase().contains(sought);
+        found(trf("{} in other terminals", &[COMMAND]))
+            || [
+                "Register `orcxide` in ~/.local/bin.",
+                "orcxide skill for agents",
+                "Enables agents to use orcxide workspace, terminal, and progress commands.",
+                "command line",
+                "shell command",
+                "agent skill",
+            ]
+            .iter()
+            .any(|said| found(tr(said).to_owned()))
+            || ["cli", "path"].iter().any(|word| found((*word).to_owned()))
+    }
+
     /// Only where the window also changes the files of the home of the user.
     pub(super) fn command_line_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let Some(places) = &self.hook_places else {

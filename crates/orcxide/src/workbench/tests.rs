@@ -16943,6 +16943,33 @@ fn the_command_line_is_registered_from_the_settings_and_browser_use_brings_its_s
 }
 
 #[gpui_kit::test]
+fn the_search_of_the_settings_finds_the_command_line(cx: &mut TestAppContext) {
+    let root = std::env::temp_dir().join(format!("orcxide-cli-sought-{}", std::process::id()));
+    let home = root.join("home");
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.hook_places = Some(crate::agent_hooks::Places {
+                home: home.clone(),
+                config: home.join(".config"),
+                variables: std::collections::BTreeMap::new(),
+            });
+            workbench.set_settings_files(Some(super::SettingsFiles {
+                user: root.join("config.toml"),
+                managed: root.join("managed.toml"),
+            }));
+            workbench.open_settings_at(super::settings::Section::Editor, window, cx);
+        });
+    });
+    cx.simulate_resize(size(px(1200.), px(3000.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("command-line-switch").is_none());
+    cx.simulate_input("shell command");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("command-line-switch").is_some());
+}
+
+#[gpui_kit::test]
 fn ctrl_f_puts_the_cursor_in_the_search_of_a_page(cx: &mut TestAppContext) {
     let (view, cx) = workbench(cx);
     cx.update(|window, cx| {
