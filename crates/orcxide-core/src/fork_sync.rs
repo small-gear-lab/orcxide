@@ -163,7 +163,7 @@ mod tests {
 
     #[test]
     fn a_fork_is_fast_forwarded_and_left_alone_when_it_has_its_own_commits() {
-        let root = std::env::temp_dir().join(format!("orcxide-fork-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orcxide-fork-sync-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("directory");
         git(&root, &["init", "-q", "-b", "main", "upstream"]);
