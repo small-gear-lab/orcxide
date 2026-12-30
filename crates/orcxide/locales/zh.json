@@ -6957,5 +6957,7 @@
   "New workspace": "新工作区",
   "Terminal clipboard write blocked": "终端剪贴板写入被阻止",
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "在终端设置中启用 TUI 剪贴板写入，以从 SSH、Zellij、tmux、Neovim、fzf 或 Grok 进行复制",
-  "Open Setting": "打开设置"
+  "Open Setting": "打开设置",
+  "Panes now share space equally": "窗格现在均分空间",
+  "Split or close one and the rest adjust.": "拆分或关闭窗格后，其余窗格会自动调整。"
 }

@@ -7247,5 +7247,7 @@
   "New workspace": "Новое рабочее пространство",
   "Terminal clipboard write blocked": "Запись из терминала в буфер обмена заблокирована",
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Разрешите запись из TUI в буфер обмена в настройках терминала, чтобы копировать из SSH, Zellij, tmux, Neovim, fzf или Grok.",
-  "Open Setting": "Открыть настройку"
+  "Open Setting": "Открыть настройку",
+  "Panes now share space equally": "Панели теперь одного размера",
+  "Split or close one and the rest adjust.": "И после разделения, и после закрытия."
 }

@@ -6957,5 +6957,7 @@
   "New workspace": "새 워크스페이스",
   "Terminal clipboard write blocked": "터미널 클립보드 쓰기가 차단되었습니다.",
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "SSH, Zellij, tmux, Neovim, fzf 또는 Grok에서 복사하려면 터미널 설정에서 TUI 클립보드 쓰기를 활성화하세요.",
-  "Open Setting": "설정 열기"
+  "Open Setting": "설정 열기",
+  "Panes now share space equally": "이제 터미널 분할이 공간을 균등하게 공유합니다.",
+  "Split or close one and the rest adjust.": "창을 분할하거나 닫으면 orcxide가 해당 행 또는 열 전체의 공간을 균등하게 나눕니다."
 }

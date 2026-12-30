@@ -7057,5 +7057,7 @@
   "New workspace": "Neuer Arbeitsbereich",
   "Terminal clipboard write blocked": "Terminal-Schreibzugriff auf die Zwischenablage blockiert",
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "Schreibzugriffe von TUI-Programmen auf die Zwischenablage in den Terminal-Einstellungen aktivieren, um aus SSH, Zellij, tmux, Neovim, fzf oder Grok zu kopieren.",
-  "Open Setting": "Einstellung öffnen"
+  "Open Setting": "Einstellung öffnen",
+  "Panes now share space equally": "Bereiche sind jetzt gleich groß",
+  "Split or close one and the rest adjust.": "Auch nach dem Teilen oder Schließen."
 }

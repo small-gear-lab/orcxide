@@ -1496,6 +1496,7 @@ impl Workbench {
         tab.zoomed = false;
         if self.terminal.equalize_splits {
             self.equalize_panes(pane, window, cx);
+            self.splits_equalized(cx);
         }
         self.move_split(pane, direction, false, 1.0, cx);
         self.focus_active(window, cx);
@@ -1571,6 +1572,7 @@ impl Workbench {
             workspace.tabs.insert(index, tab);
             if self.terminal.equalize_splits {
                 self.equalize_in(at, beside);
+                self.splits_equalized(cx);
             }
             if let Some((direction, first)) = closed
                 && !zoomed

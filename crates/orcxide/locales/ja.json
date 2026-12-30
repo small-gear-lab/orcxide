@@ -6956,5 +6956,7 @@
   "New workspace": "新規ワークスペース",
   "Terminal clipboard write blocked": "ターミナルのクリップボードへの書き込みがブロックされました",
   "Enable TUI clipboard writes in Terminal settings to copy from SSH, Zellij, tmux, Neovim, fzf, or Grok.": "SSH、Zellij、tmux、Neovim、fzf、または Grok からコピーするには、ターミナル設定で「クリップボードへの書き込みを許可（OSC 52）」をオンにしてください。",
-  "Open Setting": "設定を開く"
+  "Open Setting": "設定を開く",
+  "Panes now share space equally": "ペインが均等なサイズになりました",
+  "Split or close one and the rest adjust.": "分割や閉じる操作で残りも調整されます。"
 }

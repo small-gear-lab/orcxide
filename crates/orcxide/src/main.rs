@@ -335,6 +335,7 @@ fn greet(
         workbench.set_view_file(places.registry.with_file_name("view.json"), cx);
         workbench.open_side_as_kept(window, cx);
         workbench.watch_for_notices(places.registry.with_file_name("notices.json"), cx);
+        workbench.splits_notice_for(places.registry.exists());
     }
     Workbench::show_in_tray(window, cx);
     if let Some(places) = agent_hooks::Places::of_user() {

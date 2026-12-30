@@ -17162,3 +17162,27 @@ fn a_blocked_clipboard_write_is_said_once_and_leaves_by_itself(cx: &mut TestAppC
     ask(cx);
     assert!(cx.debug_bounds("hint").is_none());
 }
+
+#[gpui_kit::test]
+fn who_had_projects_before_is_told_once_that_panes_share_the_space(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    cx.simulate_keystrokes("ctrl-shift-d");
+    assert!(
+        cx.debug_bounds("hint").is_none(),
+        "a new profile is told nothing"
+    );
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.splits_notice_for(false);
+            workbench.splits_notice_for(true);
+        });
+    });
+    cx.simulate_keystrokes("ctrl-shift-d");
+    assert!(cx.debug_bounds("hint").is_none(), "decided once");
+    cx.update(|_, cx| view.update(cx, |workbench, _| workbench.notices.splits_notice_pending()));
+    cx.simulate_keystrokes("ctrl-w");
+    assert!(cx.debug_bounds("hint").is_some());
+    cx.update(|_, cx| view.update(cx, Workbench::close_hint));
+    cx.simulate_keystrokes("ctrl-shift-d");
+    assert!(cx.debug_bounds("hint").is_none());
+}

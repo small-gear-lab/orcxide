@@ -6207,3 +6207,9 @@ When a program asks to write the clipboard with OSC 52 while "Allow clipboard wr
 once a session, for 12 seconds, as Orca's toast does. "Open Setting" opens the Terminal settings with the search filled
 with the name of the setting, where Orca clears the search and scrolls to the row. Orca's second toast, of a copy that
 could not be confirmed, has no counterpart: the clipboard of GPUI reports no failure.
+
+## The notice of equal splits
+
+As in Orca, who used orcxide before panes shared the space equally is told so once, at the next split or closed pane
+in the terminal interface, with "Turn off". Who had projects when the window first started with this counts as such;
+a new profile is told nothing. The card has no drawing of a pane.

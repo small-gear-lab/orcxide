@@ -73,6 +73,8 @@ struct Record {
 struct Ledger {
     last: Option<i64>,
     records: BTreeMap<Kind, Record>,
+    /// Whether the person is still to be told that panes share the space equally; none until it was decided.
+    splits_notice: Option<bool>,
 }
 
 impl Ledger {
@@ -166,6 +168,20 @@ pub(super) struct Notices {
 }
 
 impl Notices {
+    #[cfg(test)]
+    pub(super) const fn splits_notice_pending(&mut self) {
+        self.ledger.splits_notice = Some(true);
+    }
+
+    /// Take the notice of equal shares, when it is still to be given.
+    pub(super) fn take_splits_notice(&mut self) -> bool {
+        let pending = self.ledger.splits_notice == Some(true);
+        if pending {
+            self.ledger.splits_notice = Some(false);
+        }
+        pending
+    }
+
     /// The tab of the browser goes out of sight now.
     pub(super) fn saw(&mut self, id: String) {
         self.seen.insert(id, Instant::now());
@@ -278,7 +294,16 @@ impl Workbench {
             .collect()
     }
 
-    fn keep_ledger(&self) {
+    /// Decide once who is told of equal shares: who had projects before knew panes otherwise, as in Orca, which
+    /// tells no new profile.
+    pub fn splits_notice_for(&mut self, existing: bool) {
+        if self.notices.ledger.splits_notice.is_none() {
+            self.notices.ledger.splits_notice = Some(existing);
+            self.keep_ledger();
+        }
+    }
+
+    pub(super) fn keep_ledger(&self) {
         let Some(file) = &self.notices.file else {
             return;
         };

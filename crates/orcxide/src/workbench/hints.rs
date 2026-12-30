@@ -1,6 +1,7 @@
-// The notice of a blocked clipboard write, its wording and that it comes once a session follow Orca
-// (https://github.com/stablyai/orca), commit ff0a65441:
+// The notices of a blocked clipboard write and of panes that now share the space, their wording and when they come
+// follow Orca (https://github.com/stablyai/orca), commit ff0a65441:
 //   src/renderer/src/components/terminal-pane/clipboard/osc52-clipboard-toast.ts
+//   src/renderer/src/components/terminal-pane/layout/split/TerminalSplitNotice.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A card that tells once of something that happened in a terminal and offers what to do about it.
@@ -14,6 +15,7 @@ use gpui_kit::*;
 
 use super::Workbench;
 use super::settings::Section;
+use crate::config::Surface;
 use crate::i18n::tr;
 
 /// How long the notice of a blocked write stays.
@@ -23,6 +25,7 @@ const OSC52_SETTING: &str = "Allow clipboard writes (OSC 52)";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Hint {
     ClipboardBlocked,
+    SplitsEqualized,
 }
 
 #[derive(Default)]
@@ -47,16 +50,38 @@ impl Workbench {
         cx.notify();
     }
 
+    /// Panes were given equal shares after a split or a closed pane: who knew them otherwise is told once, in the
+    /// terminal interface.
+    pub(super) fn splits_equalized(&mut self, cx: &mut Context<Self>) {
+        if self.agents.default_surface != Surface::Terminal || !self.notices.take_splits_notice() {
+            return;
+        }
+        self.keep_ledger();
+        self.notices.hints.shown = Some(Hint::SplitsEqualized);
+        self.notices.hints.leaving = None;
+        cx.notify();
+    }
+
     pub(super) fn close_hint(&mut self, cx: &mut Context<Self>) {
         self.notices.hints.shown = None;
         self.notices.hints.leaving = None;
         cx.notify();
     }
 
-    fn open_blocked_setting(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// What the button of the hint does.
+    fn act_on_hint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let hint = self.notices.hints.shown;
         self.close_hint(cx);
-        self.open_settings_at(Section::Terminal, window, cx);
-        self.seek_setting(tr(OSC52_SETTING), window, cx);
+        match hint {
+            Some(Hint::ClipboardBlocked) => {
+                self.open_settings_at(Section::Terminal, window, cx);
+                self.seek_setting(tr(OSC52_SETTING), window, cx);
+            }
+            Some(Hint::SplitsEqualized) => {
+                self.put_setting("terminal.equalize_splits", Some(false.into()), window, cx);
+            }
+            None => {}
+        }
     }
 
     /// The card of the hint, above the `under` cards that stand below it.
@@ -70,6 +95,11 @@ impl Workbench {
                 ),
                 tr("Open Setting"),
             ),
+            Hint::SplitsEqualized => (
+                tr("Panes now share space equally"),
+                tr("Split or close one and the rest adjust."),
+                tr("Turn off"),
+            ),
         };
         let close = Button::new("hint-close")
             .ghost()
@@ -81,7 +111,7 @@ impl Workbench {
             .outline()
             .small()
             .label(action)
-            .on_click(cx.listener(|this, _, window, cx| this.open_blocked_setting(window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.act_on_hint(window, cx)));
         let theme = cx.theme();
         Some(
             div()
