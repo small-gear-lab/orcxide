@@ -368,6 +368,8 @@ cat > ROOT/key
     };
     reload(cx);
     shows("deny-and-send", cx);
+    let height = |name, cx: &mut VisualTestContext| cx.debug_bounds(name).expect(name).size.height;
+    assert_eq!(height("cancel-words", cx), height("deny-and-send", cx));
     click_selector("cancel-words", cx);
     shows("allow", cx);
     assert!(!words.exists());

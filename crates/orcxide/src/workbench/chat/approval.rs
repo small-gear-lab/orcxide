@@ -481,6 +481,10 @@ impl Workbench {
             .on_click(cx.listener(|this, _, window, cx| this.decline_with_words(window, cx)));
         let cancel = button("cancel-words", tr("Cancel").to_owned(), false, cx)
             .debug_selector(|| "cancel-words".to_owned())
+            // The key stands beside the word, as in Orca; under it the two buttons are not of one height.
+            .flex()
+            .items_center()
+            .gap_1p5()
             .child(div().text_xs().opacity(0.7).child(tr("Esc")))
             .on_click(cx.listener(|this, _, window, cx| this.clear_words(window, cx)));
         div().flex().flex_wrap().gap_2().child(send).child(cancel)
