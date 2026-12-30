@@ -292,6 +292,7 @@ impl Workbench {
         };
         let menu = Self::pressed_items(menu, &target, &facts);
         let menu = Self::chat_items(menu.separator(), &target, &facts, cx);
+        let menu = Self::quick_items(menu, workbench, pane, window, cx);
         Self::pane_items(menu, &target, &facts, window, cx)
     }
 
@@ -370,6 +371,41 @@ impl Workbench {
         menu.item(target.item("Copy Context", move |this, _, cx| {
             this.copy_pane_context(pane, cx);
         }))
+    }
+
+    /// The saved commands, each run in a new tab, as Orca's menu of a chat offers them.
+    fn quick_items(
+        menu: PopupMenu,
+        workbench: &WeakEntity<Self>,
+        pane: Id,
+        window: &mut Window,
+        cx: &mut Context<PopupMenu>,
+    ) -> PopupMenu {
+        let Some(entity) = workbench.upgrade() else {
+            return menu;
+        };
+        let commands = entity.read(cx).quick_here();
+        let target = Target {
+            workbench: workbench.clone(),
+            pane,
+        };
+        menu.submenu(tr("Quick Commands"), window, cx, move |mut menu, _, _| {
+            for command in &commands {
+                let (command, shown) = (command.clone(), command.label.clone());
+                let row = PopupMenuItem::element(move |_, _| {
+                    let label = shown.clone();
+                    div()
+                        .debug_selector(move || format!("chat-menu-quick-{label}"))
+                        .child(shown.clone())
+                });
+                menu = menu.item(target.on_click(row, move |this, window, cx| {
+                    this.run_quick_command(&command, window, cx);
+                }));
+            }
+            menu.item(target.item("Add command…", |this, window, cx| {
+                this.open_quick_form(None, window, cx);
+            }))
+        })
     }
 
     /// The rows for the pane under the chat.

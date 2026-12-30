@@ -6434,3 +6434,7 @@ As in Orca, a picture that waits to be sent shows itself in its chip, and a pres
 
 As in Orca, a `mermaid` block of a reply is drawn, and a press shows it large. It is drawn by `mmdc` as in the preview
 of a Markdown file; without that program the block says what is wrong above its source.
+
+## Quick commands in the menu of a chat
+
+As in Orca, the menu of a chat has the saved commands of its project, each run in a new tab, and adding one.
