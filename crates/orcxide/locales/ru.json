@@ -7023,5 +7023,6 @@
   "Stopping…": "Останавливается…",
   "Waiting for {}…": "Ожидание агента {}…",
   "Queue a message to run after the stop": "Добавить сообщение в очередь для обработки после остановки",
-  "Esc": "Esc"
+  "Esc": "Esc",
+  "Ultracode": "Ultracode"
 }

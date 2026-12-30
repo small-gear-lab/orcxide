@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::session::{Core, Start};
-use super::{Live, Order, Room, Turn, add_prompt, drive_agent, into_chat, is_chat, mcp};
+use super::{Live, Order, Room, Turn, Ultracode, add_prompt, drive_agent, into_chat, is_chat, mcp};
 use crate::acp::input::told;
 use crate::config::{AgentsConfig, Surface};
 use crate::launch::Launch;
@@ -16,7 +16,7 @@ use crate::status::{permission_file, question_file, session_file};
 /// Claude Code as far as the client talks to it. It keeps what it was started with and what it was told.
 const CLAUDE: &str = r#"#!/bin/sh
 here=$(dirname "$0")
-[ "$1" = --version ] && { echo '2.1.94 (Claude Code)'; exit 0; }
+[ "$1" = --version ] && { cat "$here/version" 2>/dev/null || echo '2.1.94 (Claude Code)'; exit 0; }
 printf '%s\n' "$@" > "$here/started-with"
 printf '%s\n' "${ORCXIDE_CHAT-none}" > "$here/chat"
 say() { printf '%s\n' "$1"; }
@@ -384,6 +384,33 @@ fn what_claude_lists_is_kept_and_ultracode_is_turned_on_and_off() {
     let told = place.read("told");
     assert!(told.contains(r#""ultracode":true"#), "{told}");
     assert!(told.contains(r#""ultracode":false"#), "{told}");
+    drop(types);
+    talk.join().expect("joined").expect("talked");
+}
+
+#[test]
+fn a_newer_claude_keeps_the_level_of_effort_under_ultracode() {
+    let place = Place::new("structured-ultracode");
+    std::fs::write(place.0.join("version"), "2.1.284 (Claude Code)\n").expect("write");
+    let (talk, mut types, _) = place.talk(place.start(), &[]);
+    until("listed", || !place.live().models.is_empty());
+    let model = place.live().models[0].clone();
+    assert_eq!(model.efforts, ["high", "xhigh"]);
+    assert!(model.ultracode);
+    types.write_all(b"/ultracode on\r").expect("typed");
+    until("on", || place.live().ultracode == Ultracode::On);
+    types.write_all(b"/effort high\r").expect("typed");
+    until("high", || place.live().effort.as_deref() == Some("high"));
+    assert_eq!(place.live().ultracode, Ultracode::On);
+    types.write_all(b"/ultracode off\r").expect("typed");
+    until("off", || place.live().ultracode == Ultracode::Off);
+    let told = place.read("told");
+    assert!(told.contains(r#""settings":{"ultracode":true}"#), "{told}");
+    assert!(
+        told.contains(r#""settings":{"effortLevel":"high","ultracode":true}"#),
+        "{told}"
+    );
+    assert!(told.contains(r#""settings":{"ultracode":false}"#), "{told}");
     drop(types);
     talk.join().expect("joined").expect("talked");
 }

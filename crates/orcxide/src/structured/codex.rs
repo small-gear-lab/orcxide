@@ -862,6 +862,7 @@ fn models_of(result: &Value) -> Vec<Model> {
                 id: id.to_owned(),
                 name: name.unwrap_or(id).to_owned(),
                 efforts,
+                ultracode: false,
             })
         })
         .collect()

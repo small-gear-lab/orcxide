@@ -5770,6 +5770,10 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   the field takes the focus when the card appears, unless a message was being written. Typed words are kept beside the
   chat's status until the request is answered, so that they outlive a reload; Escape or "Cancel" takes them back.
 
+- **From Claude Code 2.1.284, Ultracode is a switch beside the level of effort**, as in Orca, which the CLI says its
+  version before the chat starts: the effort menu has it under the levels, and a new level leaves it on. An older CLI, or
+  one whose version is not known, runs Ultracode at "Extra high" whatever is sent with it, so there it stays a level.
+
 - **A turn that fails for want of a sign-in offers one**, with Orca's one line. The client tells it apart as Orca does
   (a 401 or Claude's "not logged in", not a refusal or a failing server; `unauthorized` of Codex). "Sign in" runs
   `claude auth login` or `codex login` in a tab with the chat's account. The line says "Signed in" once the file of the

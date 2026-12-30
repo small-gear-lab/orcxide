@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::live::Activity;
-use super::live::{self, Live};
+use super::live::{self, Live, Ultracode};
 use super::mcp;
 use crate::acp::input::{Input, Reader};
 use crate::bot_hook;
@@ -48,6 +48,8 @@ const WRITTEN_EVERY: Duration = Duration::from_millis(80);
 pub struct Saved {
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// Ultracode is on beside the level of effort.
+    pub ultracode: bool,
     pub mode: Option<String>,
     /// The group chat whose turn runs, so that its reply is posted also when the chat is gone on with.
     pub room: Option<Room>,
@@ -416,6 +418,11 @@ impl Core {
             // What was not chosen stays as the agent has it.
             live.model = saved.model.or_else(|| live.model.take());
             live.effort = saved.effort.or_else(|| live.effort.take());
+            live.ultracode = if saved.ultracode {
+                Ultracode::On
+            } else {
+                Ultracode::Off
+            };
             live.mode = saved.mode.or_else(|| live.mode.take());
         });
     }

@@ -30,6 +30,14 @@ pub struct Block {
     pub text: String,
 }
 
+/// The switch of Ultracode, where it is one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Ultracode {
+    #[default]
+    Off,
+    On,
+}
+
 /// A model that the agent offers.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -38,6 +46,8 @@ pub struct Model {
     pub name: String,
     /// The levels of effort it takes.
     pub efforts: Vec<String>,
+    /// Ultracode can be turned on beside any of them.
+    pub ultracode: bool,
 }
 
 /// Why a request of the agent is retried.
@@ -122,6 +132,8 @@ pub struct Live {
     /// The model that was chosen, or that the agent said it uses; kept from turn to turn, as the two below are.
     pub model: Option<String>,
     pub effort: Option<String>,
+    /// Whether Ultracode is on beside the level of effort.
+    pub ultracode: Ultracode,
     /// The permission mode, by the name the agent has for it.
     pub mode: Option<String>,
     /// Codex is in plan mode, which is apart from its permissions.

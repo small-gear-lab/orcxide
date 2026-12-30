@@ -21,7 +21,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-pub use live::{Activity, Live, Retry, Trouble, file as live_file, marker};
+pub use live::{Activity, Live, Retry, Trouble, Ultracode, file as live_file, marker};
 pub use session::{Answered, Order, Room, Turn};
 
 use crate::acp::Raw;
@@ -252,8 +252,9 @@ fn drive_agent(
         .arg("--version")
         .stdin(Stdio::null())
         .output();
-    let thinks = version
-        .is_ok_and(|said| claude::takes_thinking_display(&String::from_utf8_lossy(&said.stdout)));
+    let version = version.map_or_default(|said| String::from_utf8_lossy(&said.stdout).into_owned());
+    let thinks = claude::takes_thinking_display(&version);
+    let keeps_level = claude::keeps_level_under_ultracode(&version);
     let launch = move |resume: Option<String>| {
         let mut agent = Command::new(program);
         agent.args(arguments);
@@ -270,7 +271,9 @@ fn drive_agent(
             agent.args(["--session-id", &id]);
             id
         };
-        Ok((agent, Claude::new(session, full_access, prompt.take())))
+        let mut protocol = Claude::new(session, full_access, prompt.take());
+        protocol.keeps_level = keeps_level;
+        Ok((agent, protocol))
     };
     talk(start, launch, typed, screen)
 }

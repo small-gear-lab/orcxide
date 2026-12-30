@@ -49,7 +49,7 @@ pub const STATE_EVENTS: (&str, &str) = ("CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS",
 const ULTRACODE: &str = "ultracode";
 
 /// Take over the models and commands that Claude Code lists when it starts.
-fn listed(core: &mut Core, response: Option<&Value>) {
+fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool) {
     let rows = |key| {
         let rows = response.and_then(|response| response.get(key));
         rows.and_then(Value::as_array).into_iter().flatten()
@@ -64,7 +64,9 @@ fn listed(core: &mut Core, response: Option<&Value>) {
                 .flatten()
                 .filter_map(|level| level.as_str().map(str::to_owned))
                 .collect();
-            if efforts.iter().any(|level| level == "xhigh") {
+            // Where Ultracode keeps the level, it is a setting of its own; before, it was one more level.
+            let ultracode = efforts.iter().any(|level| level == "xhigh");
+            if ultracode && !keeps_level {
                 efforts.push(ULTRACODE.to_owned());
             }
             let name = text(row, "displayName");
@@ -77,6 +79,7 @@ fn listed(core: &mut Core, response: Option<&Value>) {
                 },
                 id,
                 efforts,
+                ultracode: ultracode && keeps_level,
             }
         })
         .collect();
@@ -104,6 +107,7 @@ enum Sent {
     Interrupt,
     Model(String),
     Effort(String),
+    Ultracode(bool),
     Mode(String),
     Fast(bool),
     /// The list of the servers; `true` to print it too.
@@ -139,6 +143,8 @@ pub struct Claude {
     /// The mode that building goes on in once a plan is approved.
     build_mode: String,
     fast: bool,
+    /// The CLI keeps the level of effort under Ultracode.
+    pub keeps_level: bool,
     servers: mcp::Watch,
     /// The attempt of the retry before, which a new run of retries does not come after.
     attempt: Option<u64>,
@@ -273,9 +279,12 @@ impl Claude {
 
     fn set_effort(&mut self, core: &mut Core, effort: &str) -> io::Result<()> {
         let sent = Sent::Effort(effort.to_owned());
-        // Ultracode is a setting beside the highest level but one, which is left on unless it is turned off.
+        // Ultracode runs at the highest level but one unless a level is set beside it. It is left on unless it is
+        // turned off, and where it keeps the level, a new one says that it stays.
         let flags = if effort == ULTRACODE {
             json!({"effortLevel": "xhigh", "ultracode": true})
+        } else if self.keeps_level && core.saved.ultracode {
+            json!({"effortLevel": effort, "ultracode": true})
         } else if core.saved.effort.as_deref() == Some(ULTRACODE) {
             json!({"effortLevel": effort, "ultracode": false})
         } else {
@@ -506,7 +515,7 @@ impl Claude {
         }
         if sent == Sent::Initialize && text(response, "subtype") != "error" {
             core.ready = true;
-            listed(core, response.get("response"));
+            listed(core, response.get("response"), self.keeps_level);
         }
         if text(response, "subtype") == "error" {
             let error = text(response, "error");
@@ -532,8 +541,16 @@ impl Claude {
                 if self.chose(&effort) {
                     core.pick(None, Some(&effort));
                 }
-                core.set(|saved| saved.effort = Some(effort));
+                if self.keeps_level && effort == ULTRACODE {
+                    core.set(|saved| {
+                        saved.effort = Some("xhigh".to_owned());
+                        saved.ultracode = true;
+                    });
+                } else {
+                    core.set(|saved| saved.effort = Some(effort));
+                }
             }
+            Sent::Ultracode(on) => core.set(|saved| saved.ultracode = on),
             Sent::Mode(mode) => {
                 self.full_access = mode == BYPASS;
                 self.in_mode(core, &mode);
@@ -656,6 +673,16 @@ pub const THINKING_DISPLAY: [&str; 2] = ["--thinking-display", "summarized"];
 /// Whether the CLI that says `version` takes [`THINKING_DISPLAY`]: one that does not would not start. Orca asks for it
 /// from 2.1.94 on, and not where the version is not known.
 pub fn takes_thinking_display(version: &str) -> bool {
+    reaches(version, (2, 1, 94))
+}
+
+/// Whether the CLI that says `version` keeps the level of effort under Ultracode, which before 2.1.284 always ran at
+/// the highest level but one. As in Orca, not where the version is not known.
+pub fn keeps_level_under_ultracode(version: &str) -> bool {
+    reaches(version, (2, 1, 284))
+}
+
+fn reaches(version: &str, first: (u64, u64, u64)) -> bool {
     let mut parts = version
         .split_whitespace()
         .next()
@@ -663,7 +690,7 @@ pub fn takes_thinking_display(version: &str) -> bool {
         .split('.');
     let mut next = || parts.next()?.parse::<u64>().ok();
     let found = (next(), next(), next());
-    matches!(found, (Some(major), Some(minor), Some(patch)) if (major, minor, patch) >= (2, 1, 94))
+    matches!(found, (Some(major), Some(minor), Some(patch)) if (major, minor, patch) >= first)
 }
 
 /// What a retried request says, in Orca's words.
@@ -736,6 +763,8 @@ impl Protocol for Claude {
         }
         if let Some(effort) = &saved.effort {
             self.set_effort(core, effort)?;
+        } else if self.keeps_level && saved.ultracode {
+            self.set_flags(core, Sent::Ultracode(true), &json!({"ultracode": true}))?;
         }
         if let Some(mode) = &saved.mode {
             self.set_mode(core, mode)?;
@@ -769,6 +798,10 @@ impl Protocol for Claude {
             ("effort", effort) if !effort.is_empty() => {
                 self.chosen.push(effort.to_owned());
                 self.set_effort(core, effort)?;
+            }
+            ("ultracode", on @ ("on" | "off")) if self.keeps_level => {
+                let on = on == "on";
+                self.set_flags(core, Sent::Ultracode(on), &json!({"ultracode": on}))?;
             }
             ("fast", "") => {
                 let fast = !self.fast;

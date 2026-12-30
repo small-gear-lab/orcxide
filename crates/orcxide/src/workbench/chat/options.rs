@@ -372,7 +372,13 @@ impl Workbench {
                 .as_deref()
                 .and_then(|current| EFFORTS.iter().find(|(id, _)| *id == current))
                 .map_or("Effort", |&(_, name)| name);
-            button("option-effort", tr(label).into()).dropdown_menu(move |mut menu, _, _| {
+            let beside = model.is_some_and(|model| model.ultracode);
+            let on = live.ultracode == crate::structured::Ultracode::On;
+            let mut label = tr(label).to_owned();
+            if beside && on {
+                label = format!("{label} · {}", tr("Ultracode"));
+            }
+            button("option-effort", label.into()).dropdown_menu(move |mut menu, _, _| {
                 for level in &efforts {
                     let name = EFFORTS.iter().find(|(id, _)| id == level);
                     let name = name.map_or_else(|| level.clone(), |&(_, name)| tr(name).into());
@@ -380,6 +386,16 @@ impl Workbench {
                     menu = menu.item(PopupMenuItem::new(name).on_click(move |_, _, cx| {
                         let _ = workbench.update(cx, |this, cx| {
                             this.set_effort(level.clone(), cx);
+                        });
+                    }));
+                }
+                if beside {
+                    let workbench = workbench.clone();
+                    let item = PopupMenuItem::new(tr("Ultracode")).checked(on);
+                    menu = menu.separator().item(item.on_click(move |_, _, cx| {
+                        let word = if on { "off" } else { "on" };
+                        let _ = workbench.update(cx, |this, cx| {
+                            this.send_command(format!("/ultracode {word}"), cx);
                         });
                     }));
                 }

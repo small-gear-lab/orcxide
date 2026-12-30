@@ -6839,5 +6839,6 @@
   "Stopping…": "Parando…",
   "Waiting for {}…": "Aguardando {}…",
   "Queue a message to run after the stop": "Colocar uma mensagem na fila para executar após a parada",
-  "Esc": "Esc"
+  "Esc": "Esc",
+  "Ultracode": "Ultracode"
 }

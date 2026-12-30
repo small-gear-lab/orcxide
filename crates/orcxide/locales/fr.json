@@ -6836,5 +6836,6 @@
   "Stopping…": "Arrêt en cours…",
   "Waiting for {}…": "En attente : {}…",
   "Queue a message to run after the stop": "Mettez un message en file d'attente pour l'exécuter après l'arrêt",
-  "Esc": "Échap"
+  "Esc": "Échap",
+  "Ultracode": "Ultracode"
 }
