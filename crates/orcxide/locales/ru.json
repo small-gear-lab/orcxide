@@ -7011,5 +7011,6 @@
   "Paused. Nothing runs for you until you turn it back on.": "Приостановлен. Ничего не запускается, пока вы его не включите.",
   "Couldn’t turn on live status for {}": "Не удалось включить статус в реальном времени для {}",
   "Couldn’t remove CLI hooks for {}": "Не удалось удалить CLI-хуки для {}",
-  "Context cleared": "Контекст очищен"
+  "Context cleared": "Контекст очищен",
+  "Preview is available when this code block finishes.": "Предпросмотр появится, когда блок кода будет готов."
 }

@@ -78,6 +78,11 @@ impl Visuals {
         }
     }
 
+    /// The profile of the browser that draws the previews of pages, which reaches nothing.
+    pub(super) fn preview_profile(&self) -> PathBuf {
+        self.root.join("preview")
+    }
+
     pub(in crate::workbench) fn files(&self) -> PathBuf {
         self.root.join("files")
     }

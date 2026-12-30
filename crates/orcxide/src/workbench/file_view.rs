@@ -26,7 +26,7 @@ mod lightbox;
 pub(super) mod linked;
 #[cfg(test)]
 mod markdown_tests;
-mod math;
+pub(in crate::workbench) mod math;
 mod media;
 mod notebook;
 pub(super) use notebook::bind_keys as bind_notebook_keys;

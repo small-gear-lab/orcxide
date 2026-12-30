@@ -5923,3 +5923,14 @@ that notifications are disabled. orcxide has no toasts.
 A right-click on a worktree of a host offers the apps of "Open in" that connect to a host by themselves. VS Code and
 Cursor are given `--remote ssh-remote+[user@]host`, which carries no port, and Zed an `ssh://` address, which carries
 neither a key nor a jump host: what they cannot carry needs a name in `~/.ssh/config`, as in Orca.
+
+## Formulas and HTML previews in chat messages
+
+- Which `$` begins a formula follows Orca's rules, so that prices, shell variables and citations stay text; `\(…\)`
+  and `\[…\]` are formulas too. They are set with the same pure Rust typesetting (RaTeX) as a Markdown preview of a
+  file. A formula on its own line that is wider than the chat is scrolled along.
+- A fence marked `html` that holds a whole page gets Orca's "Code" and "Preview". The preview is drawn by the headless
+  Chromium that draws inline visuals, but by one of its own that reaches no network, with scripts off and Orca's
+  content security policy. It needs that Chromium; without it the preview says "Visualization unavailable".
+- Orca shows a live inert frame. Here it is a picture of the page (at most 4000 px tall) that is scrolled, so hover
+  styles, links and selecting its text do not work. "Copy code" is offered beside it, as in Orca.

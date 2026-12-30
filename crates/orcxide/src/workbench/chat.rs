@@ -16,6 +16,7 @@ mod context_menu;
 mod details;
 mod find;
 mod handoff;
+mod html_preview;
 pub(super) use find::FindInChat;
 pub(super) use options::{DecreaseReasoningEffort, IncreaseReasoningEffort};
 pub(in crate::workbench) mod host;
@@ -23,6 +24,7 @@ pub(super) mod idle;
 mod issue_links;
 mod link_card;
 mod mail;
+mod math;
 mod mcp_tray;
 pub(super) mod meters;
 mod names;
@@ -551,6 +553,7 @@ impl Workbench {
                         reply: (!message.text.is_empty()).then(|| Self::reply_button(index, cx)),
                         noting: Self::noting(chat.pane, cx),
                         shows_visuals: shown.visuals,
+                        growing: working && index + 1 == chat.messages.len(),
                     };
                     Self::mail_card(chat, index, message, cx)
                         .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))

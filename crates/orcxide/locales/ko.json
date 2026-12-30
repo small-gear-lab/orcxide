@@ -6721,5 +6721,6 @@
   "Paused. Nothing runs for you until you turn it back on.": "일시 중지됨. 다시 켤 때까지 아무것도 실행되지 않습니다.",
   "Couldn’t turn on live status for {}": "{}의 실시간 상태를 켤 수 없습니다",
   "Couldn’t remove CLI hooks for {}": "{}의 CLI 훅을 제거할 수 없습니다",
-  "Context cleared": "컨텍스트 지워짐"
+  "Context cleared": "컨텍스트 지워짐",
+  "Preview is available when this code block finishes.": "이 코드 블록이 완성되면 미리보기를 사용할 수 있습니다."
 }

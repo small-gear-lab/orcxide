@@ -1,6 +1,7 @@
 //! Formulas of a Markdown document, typeset by `RaTeX` as pictures.
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui_kit::component::text::{
@@ -158,23 +159,30 @@ impl MarkdownPlugin for Block {
     fn render(&self, node: &MarkdownNode, window: &mut Window, _: &mut App) -> impl IntoElement {
         let (size, color) = look(window);
         let tex = node.data::<Tex>().map_or("", |tex| tex.0.as_str());
+        // A formula that is wider than its place is scrolled along.
+        let mut hasher = DefaultHasher::new();
+        tex.hash(&mut hasher);
         let shown = div()
+            .id(("formula", hasher.finish()))
             .debug_selector(|| "formula".to_owned())
             .w_full()
             .flex()
-            .justify_center()
-            .py_2();
+            .py_2()
+            .overflow_x_scroll();
         match picture(tex, true, size * 1.2, color) {
-            Some((image, width, height, _)) => {
-                shown.child(img(ImageSource::Image(image)).w(px(width)).h(px(height)))
-            }
+            Some((image, width, height, _)) => shown.child(
+                div()
+                    .mx_auto()
+                    .flex_none()
+                    .child(img(ImageSource::Image(image)).w(px(width)).h(px(height))),
+            ),
             None => shown.child(node.as_text().to_owned()),
         }
     }
 }
 
 /// The formulas of a document, typeset.
-pub(super) fn extensions() -> MarkdownExtensions {
+pub(in crate::workbench) fn extensions() -> MarkdownExtensions {
     MarkdownExtensions::default().plugin(Inline).plugin(Block)
 }
 

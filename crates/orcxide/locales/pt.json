@@ -6827,5 +6827,6 @@
   "Paused. Nothing runs for you until you turn it back on.": "Pausado. Nada é executado para você até que o reative.",
   "Couldn’t turn on live status for {}": "Não foi possível ativar o status ao vivo para {}",
   "Couldn’t remove CLI hooks for {}": "Não foi possível remover os hooks de CLI de {}",
-  "Context cleared": "Contexto limpo"
+  "Context cleared": "Contexto limpo",
+  "Preview is available when this code block finishes.": "A prévia fica disponível quando este bloco de código terminar de ser recebido."
 }

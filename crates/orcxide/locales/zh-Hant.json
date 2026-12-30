@@ -6721,5 +6721,6 @@
   "Paused. Nothing runs for you until you turn it back on.": "已暫停。重新開啟前不會為你執行任何工作。",
   "Couldn’t turn on live status for {}": "無法為 {} 開啟即時狀態",
   "Couldn’t remove CLI hooks for {}": "無法移除 {} 的 CLI hooks",
-  "Context cleared": "上下文已清除"
+  "Context cleared": "上下文已清除",
+  "Preview is available when this code block finishes.": "此程式碼區塊完成後即可預覽。"
 }

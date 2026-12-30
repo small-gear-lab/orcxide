@@ -3062,3 +3062,34 @@ echo '{"earlier":["s-8"]}' > "$beside.live""#;
     // The conversation that runs can not go back to what was cleared away, but can to before its own first words.
     assert!(cx.debug_bounds("rewind-0").is_none());
 }
+
+#[gpui_kit::test]
+fn formulas_are_set_and_a_page_in_a_block_can_be_previewed(cx: &mut TestAppContext) {
+    let text = "Euler wrote \\(e^{i\\pi}=-1\\):\n\n$$\\int_0^1 x\\,dx$$\n\n```html\n<!doctype html>\n<p>hi</p>\n```\n";
+    let said = serde_json::json!({
+        "type": "assistant",
+        "message": { "role": "assistant", "content": [{ "type": "text", "text": text }] },
+    });
+    let (place, view, cx) = chat("chat-rich", &format!("{said}\n"), "cat", cx);
+    // Stands for the Chromium, which does not start here.
+    let browser = place.root.join("browser");
+    crate::stand_in::write(&browser, "#!/bin/sh\nexit 1\n");
+    view.update(cx, |workbench, cx| {
+        workbench.set_chat_visuals_directory(place.root.join("visuals"), cx);
+        cx.global_mut::<super::super::chat::visuals::Visuals>()
+            .browser = Some(browser.clone());
+        cx.notify();
+    });
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("formula").is_some());
+    assert!(cx.debug_bounds("html-page-3298534883328").is_none());
+    click_selector("html-preview-3298534883328", cx);
+    super::until(cx, "refused", |cx| {
+        cx.refresh().expect("drawn");
+        cx.debug_bounds("html-unavailable-3298534883328").is_some()
+    });
+    click_selector("html-code-3298534883328", cx);
+    cx.run_until_parked();
+    cx.refresh().expect("drawn");
+    assert!(cx.debug_bounds("html-page-3298534883328").is_none());
+}

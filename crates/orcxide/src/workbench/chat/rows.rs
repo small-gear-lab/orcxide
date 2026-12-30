@@ -38,8 +38,11 @@ use orcxide_core::{Message, Picture, Shown};
 use super::Chat;
 use super::context_menu::{Noting, Under, code_at};
 use super::fold::{Folded, folds};
+use super::html_preview::{HtmlBlock, split_html};
+use super::math::chat_math;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
+use crate::workbench::file_view::math;
 use gpui_kit::component::tooltip::Tooltip;
 
 /// How many messages are shown at first, and how many more each load adds.
@@ -138,7 +141,7 @@ pub(super) struct Words {
 pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
     Words {
         index,
-        text: keep_line_breaks(text).into(),
+        text: keep_line_breaks(&chat_math(text)).into(),
         noting,
         opens: None,
         previews: None,
@@ -165,7 +168,10 @@ fn keep_line_breaks(text: &str) -> String {
         }
     }
     let mut ends = Vec::new();
-    if let Ok(tree) = markdown::to_mdast(text, &markdown::ParseOptions::gfm()) {
+    let mut options = markdown::ParseOptions::gfm();
+    options.constructs.math_flow = true;
+    options.constructs.math_text = true;
+    if let Ok(tree) = markdown::to_mdast(text, &options) {
         find(&tree, text, &mut ends);
     }
     let mut kept = text.to_owned();
@@ -201,6 +207,7 @@ impl RenderOnce for Words {
             code = code.whitespace_nowrap();
         }
         let view = TextView::new(&state)
+            .markdown_extensions(math::extensions())
             .style(TextViewStyle::default().code_block(code))
             .selectable(true)
             .code_block_actions(move |block, _, cx| {
@@ -323,6 +330,70 @@ pub(super) struct Said<'a> {
     pub(super) noting: Noting,
     /// Whether a page that the words name is shown.
     pub(super) shows_visuals: bool,
+    /// The words may still grow.
+    pub(super) growing: bool,
+}
+
+/// The words of a message: those of Markdown, with the pages that are drawn in their places.
+struct Text<'a> {
+    index: usize,
+    words: &'a str,
+    shows_visuals: bool,
+    /// A long message of the user is folded.
+    folds: bool,
+    growing: bool,
+    opens: LinkOpener,
+    previews: Option<Asking>,
+    noting: Noting,
+}
+
+impl Text<'_> {
+    fn shown(self) -> Div {
+        let index = self.index;
+        let (shown, after) = if self.shows_visuals {
+            split_visuals(self.words)
+        } else {
+            (Vec::new(), self.words.to_owned())
+        };
+        let part = |key: usize, before: &str| {
+            let mut words = words(key, before, self.noting.clone());
+            words.previews.clone_from(&self.previews);
+            words
+        };
+        let mut all = div().flex().flex_col();
+        for (at, (before, visual)) in shown.into_iter().enumerate() {
+            let key = index * 16 + at;
+            if !before.trim().is_empty() {
+                all = all.child(part(key + PARTS, &before));
+            }
+            all = all.child(ShownPage { key, visual });
+        }
+        // A block with a whole page can be looked at as the page.
+        let (documents, after) = split_html(&after);
+        for (at, (before, document)) in documents.into_iter().enumerate() {
+            let key = index * 16 + at;
+            if !before.trim().is_empty() {
+                all = all.child(part(key + 2 * PARTS, &before));
+            }
+            all = all.child(HtmlBlock {
+                key: key + 3 * PARTS,
+                document,
+                growing: self.growing,
+                noting: self.noting.clone(),
+            });
+        }
+        if after.trim().is_empty() {
+            return all;
+        }
+        let mut words = words(index, &after, self.noting);
+        words.opens = Some(self.opens);
+        words.previews = self.previews;
+        if self.folds && folds(&after) {
+            let words = words.into_any_element();
+            return all.child(Folded { index, words });
+        }
+        all.child(words)
+    }
 }
 
 /// What was said, under who said it: its pictures, its words, and on hover the buttons and its time.
@@ -347,6 +418,17 @@ pub(super) fn said_row(
                 .xsmall(),
         )
     });
+    let text = Text {
+        index,
+        words: said.words,
+        // Only an agent shows pages, and only where visuals are on.
+        shows_visuals: !message.from_user && said.shows_visuals,
+        folds: message.from_user,
+        growing: said.growing,
+        opens: said.opens,
+        previews: said.previews,
+        noting: said.noting.clone(),
+    };
     div()
         .debug_selector(move || format!("said-{index}"))
         .capture_any_mouse_down({
@@ -388,36 +470,7 @@ pub(super) fn said_row(
             row.child(div().flex().flex_wrap().gap_2().children(pictures))
         })
         .children(said.quoted)
-        .when(!said.words.is_empty(), |row| {
-            // Only an agent shows pages, and only where visuals are on.
-            let on = !message.from_user && said.shows_visuals;
-            let (shown, after) = if on {
-                split_visuals(said.words)
-            } else {
-                (Vec::new(), said.words.to_owned())
-            };
-            let mut row = row;
-            for (at, (before, visual)) in shown.into_iter().enumerate() {
-                let key = index * 16 + at;
-                if !before.trim().is_empty() {
-                    let mut words = words(key + PARTS, &before, said.noting.clone());
-                    words.previews.clone_from(&said.previews);
-                    row = row.child(words);
-                }
-                row = row.child(ShownPage { key, visual });
-            }
-            if after.trim().is_empty() {
-                return row;
-            }
-            let mut words = words(index, &after, said.noting.clone());
-            words.opens = Some(said.opens);
-            words.previews = said.previews;
-            if message.from_user && folds(&after) {
-                let words = words.into_any_element();
-                return row.child(Folded { index, words });
-            }
-            row.child(words)
-        })
+        .when(!text.words.is_empty(), |row| row.child(text.shown()))
         .child(
             div()
                 .flex()

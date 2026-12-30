@@ -2,7 +2,7 @@
 //! done to the drawing is done to the page. Orca shows the page in a frame of its window.
 
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -233,6 +233,84 @@ fn show(
     }
 }
 
+/// The tallest page that is drawn as a picture.
+const TALLEST_PICTURE: f64 = 4000.0;
+
+/// A picture of `document`, `width` wide at `scale`, and at least as tall as the room of a preview. Nothing of it
+/// runs, and the browser of `profile`, which draws nothing else, reaches nothing.
+pub fn snapshot(
+    profile: &Path,
+    program: Option<&Path>,
+    document: &str,
+    (width, scale): (u32, f32),
+) -> Result<image::RgbaImage, String> {
+    static STARTING: Mutex<()> = Mutex::new(());
+    let mut session = {
+        let _one = STARTING.lock().unwrap_or_else(PoisonError::into_inner);
+        let running = Session::connect(profile)
+            .ok()
+            .and_then(|mut session| session.pages().ok().map(|_| session));
+        if let Some(session) = running {
+            session
+        } else {
+            let program = program.map(Path::to_string_lossy);
+            // No name is looked up, and what needs none goes to a proxy that is not there.
+            let arguments = [
+                "--host-resolver-rules=MAP * ~NOTFOUND",
+                "--proxy-server=http://127.0.0.1:9",
+                "--proxy-bypass-list=<-loopback>",
+                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+            ];
+            start_private(profile, program.as_deref(), &arguments.map(str::to_owned))?;
+            Session::connect(profile)?
+        }
+    };
+    let new = json!({ "url": "about:blank", "newWindow": true });
+    let target = session.call("Target.createTarget", &new)?["targetId"].clone();
+    let drawn = draw(&mut session, &target, document, (width, scale));
+    session.page = None;
+    let _ = session.send("Target.closeTarget", &json!({ "targetId": target }));
+    drawn
+}
+
+fn draw(
+    session: &mut Session,
+    target: &Value,
+    document: &str,
+    (width, scale): (u32, f32),
+) -> Result<image::RgbaImage, String> {
+    let attached = session.call(
+        "Target.attachToTarget",
+        &json!({ "targetId": target, "flatten": true }),
+    )?;
+    session.page = attached["sessionId"].as_str().map(str::to_owned);
+    session.timeout(super::PATIENCE)?;
+    session.call("Page.enable", &json!({}))?;
+    session.call(
+        "Emulation.setScriptExecutionDisabled",
+        &json!({ "value": true }),
+    )?;
+    let metrics = |height: u32| json!({ "width": width, "height": height, "deviceScaleFactor": scale, "mobile": false });
+    session.call("Emulation.setDeviceMetricsOverride", &metrics(200))?;
+    let frame = session.call("Page.getFrameTree", &json!({}))?["frameTree"]["frame"]["id"].clone();
+    session.call(
+        "Page.setDocumentContent",
+        &json!({ "frameId": frame, "html": document }),
+    )?;
+    let size = session.call("Page.getLayoutMetrics", &json!({}))?;
+    let height = size["cssContentSize"]["height"]
+        .as_f64()
+        .unwrap_or_default();
+    let shot = session.call(
+        "Page.captureScreenshot",
+        &json!({
+            "format": "png", "captureBeyondViewport": true,
+            "clip": { "x": 0, "y": 0, "width": width, "height": height.clamp(200.0, TALLEST_PICTURE), "scale": 1 },
+        }),
+    )?;
+    picture(shot["data"].as_str().unwrap_or_default()).ok_or_else(String::new)
+}
+
 fn act(session: &mut Session, what: Do) -> Result<(), String> {
     let (method, params) = match what {
         Do::Mouse {
@@ -363,6 +441,31 @@ mod tests {
             std::thread::sleep(Duration::from_secs(1));
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    #[ignore = "starts a real browser"]
+    fn a_real_browser_draws_a_page_without_running_it_or_letting_it_out() {
+        let root = std::env::temp_dir().join(format!("orcxide-preview-run-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("directory");
+        let _closed = Closed(root.clone());
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bound");
+        listener.set_nonblocking(true).expect("set");
+        let port = listener.local_addr().expect("bound").port();
+        // Red on top; the script would paint it green, and the last block stands below the room of a preview.
+        let document = format!(
+            "<!doctype html><body style=\"margin:0\"><div id=\"a\" style=\"height:300px;background:#f00\"></div>\
+             <div style=\"height:100px;background:#00f\"></div><img src=\"http://127.0.0.1:{port}/i\">\
+             <script>document.getElementById('a').style.background='#0f0'</script>"
+        );
+        let drawn = snapshot(&root.join("profile"), None, &document, (100, 2.0)).expect("drawn");
+        assert_eq!(drawn.width(), 200);
+        assert!(drawn.height() >= 800, "{}", drawn.height());
+        // Blue before red.
+        assert!(drawn.get_pixel(10, 10).0[2] > 200 && drawn.get_pixel(10, 10).0[1] < 60);
+        assert!(drawn.get_pixel(10, 700).0[0] > 200);
+        std::thread::sleep(Duration::from_secs(1));
+        assert!(listener.accept().is_err(), "the page reached this computer");
     }
 
     #[test]
