@@ -250,6 +250,24 @@ fn row(automation: Automation, failed: bool, now: i64, zone: &TimeZone) -> Row {
     }
 }
 
+// Ported from `src/renderer/src/components/automations/details/automation-wont-fire.ts` of Orca
+// (https://github.com/stablyai/orca), commit ff0a65441. Copyright (c) 2026 Lovecast Inc., MIT License: see
+// licenses/orca-MIT.txt.
+/// Whether nothing can start the automation: its events come from mail or a calendar, and Google is off for its
+/// bot (Orca's `automationWontFire`).
+const fn unheard(on: Option<Trigger>, paused: bool, google: bool) -> bool {
+    !google && !paused && matches!(on, Some(Trigger::MailReceived | Trigger::MeetingSoon))
+}
+
+/// Say on each row that will not run what it lacks.
+pub(super) fn mark_unheard(rows: &mut [Row], google: bool) {
+    for row in rows {
+        if unheard(row.automation.on, row.automation.paused, google) {
+            row.when = trf("Won’t run: needs the {} connector", &["Google"]);
+        }
+    }
+}
+
 /// The automations of the bot whose home this is: failed first, then the soonest.
 pub(super) fn automations_of(store: Option<&Store>, home: &Path) -> Result<Vec<Row>, String> {
     let Some(store) = store else {
@@ -1525,7 +1543,17 @@ impl Workbench {
 
 #[cfg(test)]
 mod tests {
-    use super::{Cadence, cron, said_by};
+    use super::{Cadence, Trigger, cron, said_by, unheard};
+
+    #[test]
+    fn a_bot_without_google_does_not_run_on_mail_or_meetings() {
+        assert!(unheard(Some(Trigger::MailReceived), false, false));
+        assert!(unheard(Some(Trigger::MeetingSoon), false, false));
+        assert!(!unheard(Some(Trigger::MailReceived), false, true));
+        assert!(!unheard(Some(Trigger::MailReceived), true, false));
+        assert!(!unheard(Some(Trigger::Issue), false, false));
+        assert!(!unheard(None, false, false));
+    }
 
     #[test]
     fn the_cadence_says_the_five_fields() {

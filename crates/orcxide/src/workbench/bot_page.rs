@@ -29,7 +29,7 @@ use orcxide_core::{
 };
 
 use super::Workbench;
-use super::bot_automations::{Form, Row, automations_of};
+use super::bot_automations::{Form, Row, automations_of, mark_unheard};
 use super::bot_extras::{self, Extras};
 use super::bot_github::GitHubPage;
 use super::bot_item_list::ItemList;
@@ -310,7 +310,13 @@ impl Workbench {
             return;
         };
         let agent = self.agent_line(&bot);
-        let automations = automations_of(self.bots.automations.as_ref(), &bot.home);
+        let mut automations = automations_of(self.bots.automations.as_ref(), &bot.home);
+        // What cannot be told of Google is not held against a row.
+        let google = self.settings.google.host();
+        let google = google.map_or(true, |host| host.used_by(&bot.folder).is_some());
+        if let Ok(rows) = &mut automations {
+            mark_unheard(rows, google);
+        }
         let workers = self.bots.automations.as_ref();
         let workers = workers.map_or_default(|store| crate::cli::workers_of(store, &bot.folder));
         self.read_items();

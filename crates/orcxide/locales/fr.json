@@ -6819,5 +6819,6 @@
   "System did not show the notification": "Le système n’a pas affiché la notification",
   "Check your desktop notification settings for orcxide.": "Vérifiez les réglages de notification de votre bureau pour orcxide.",
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "Cet éditeur a besoin d’un alias dans la configuration SSH pour cet hôte. Ajoutez un alias Host pour {}:{} à votre configuration SSH locale, reconnectez l’espace de travail, puis réessayez.",
-  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "La configuration de l’hôte SSH est incomplète. Modifiez ou reconnectez l’hôte SSH, puis réessayez."
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "La configuration de l’hôte SSH est incomplète. Modifiez ou reconnectez l’hôte SSH, puis réessayez.",
+  "Won’t run: needs the {} connector": "Ne s’exécutera pas : nécessite le connecteur {}"
 }

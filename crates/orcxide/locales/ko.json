@@ -6716,5 +6716,6 @@
   "System did not show the notification": "시스템에서 알림을 표시하지 않았습니다",
   "Check your desktop notification settings for orcxide.": "데스크톱의 orcxide 알림 설정을 확인하세요.",
   "This editor needs an SSH config alias for this host. Add a Host alias for {}:{} to your local SSH config, reconnect the workspace, then try again.": "이 편집기에는 이 호스트의 SSH 설정 별칭이 필요합니다. 로컬 SSH 설정에 {}:{}의 Host 별칭을 추가하고 작업공간을 다시 연결한 뒤 다시 시도하세요.",
-  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH 호스트 설정이 불완전합니다. SSH 호스트를 편집하거나 다시 연결한 뒤 다시 시도하세요."
+  "SSH host configuration is incomplete. Edit or reconnect the SSH host, then try again.": "SSH 호스트 설정이 불완전합니다. SSH 호스트를 편집하거나 다시 연결한 뒤 다시 시도하세요.",
+  "Won’t run: needs the {} connector": "실행되지 않음: {} 커넥터가 필요합니다"
 }
