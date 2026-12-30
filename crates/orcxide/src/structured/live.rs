@@ -48,6 +48,16 @@ pub struct Model {
     pub efforts: Vec<String>,
     /// Ultracode can be turned on beside any of them.
     pub ultracode: bool,
+    /// The level it runs at where none is chosen, where the agent says it.
+    pub default_effort: Option<String>,
+}
+
+impl Model {
+    /// Whether it runs at `effort`. One that lists no levels says nothing against any, and `none` (no reasoning) is
+    /// run without being listed.
+    pub(super) fn takes(&self, effort: &str) -> bool {
+        self.efforts.is_empty() || effort == "none" || self.efforts.iter().any(|e| e == effort)
+    }
 }
 
 /// Why a request of the agent is retried.

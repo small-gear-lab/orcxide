@@ -427,6 +427,26 @@ impl Core {
         });
     }
 
+    /// The conversation runs `model` from here: an effort that this does not take gives way to its default, or to
+    /// none, as in Orca.
+    pub fn run_model(&mut self, model: &str) {
+        let to = self.live.models.iter().find(|to| to.id == model);
+        let effort = self.saved.effort.as_ref().or(self.live.effort.as_ref());
+        let lost = to
+            .zip(effort)
+            .filter(|(to, effort)| !to.takes(effort))
+            .map(|(to, _)| to.default_effort.clone().filter(|e| to.takes(e)));
+        if lost.is_some() {
+            self.live.effort = None;
+        }
+        self.set(|saved| {
+            saved.model = Some(model.to_owned());
+            if let Some(default) = lost {
+                saved.effort = default;
+            }
+        });
+    }
+
     /// Keep the `model`, or the `effort` of the model that runs, that the user chose for the next new chats.
     pub fn pick(&self, model: Option<&str>, effort: Option<&str>) {
         let (records, agent) = (&self.start.records, &self.start.agent);

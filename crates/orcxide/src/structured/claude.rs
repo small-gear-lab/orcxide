@@ -80,6 +80,7 @@ fn listed(core: &mut Core, response: Option<&Value>, keeps_level: bool) {
                 id,
                 efforts,
                 ultracode: ultracode && keeps_level,
+                default_effort: None,
             }
         })
         .collect();
@@ -535,7 +536,7 @@ impl Claude {
                 if self.chose(&model) {
                     core.pick(Some(&model), None);
                 }
-                core.set(|saved| saved.model = Some(model));
+                core.run_model(&model);
             }
             Sent::Effort(effort) => {
                 if self.chose(&effort) {

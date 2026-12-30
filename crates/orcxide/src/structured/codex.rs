@@ -849,6 +849,8 @@ fn models_of(result: &Value) -> Vec<Model> {
                 .into_iter()
                 .find(|id| !id.is_empty())?;
             let name = Some(text(model, "displayName")).filter(|name| !name.is_empty());
+            let default_effort =
+                Some(text(model, "defaultReasoningEffort")).filter(|effort| !effort.is_empty());
             let efforts = model
                 .get("supportedReasoningEfforts")
                 .and_then(Value::as_array);
@@ -863,6 +865,7 @@ fn models_of(result: &Value) -> Vec<Model> {
                 name: name.unwrap_or(id).to_owned(),
                 efforts,
                 ultracode: false,
+                default_effort: default_effort.map(str::to_owned),
             })
         })
         .collect()
@@ -929,7 +932,7 @@ impl Protocol for Codex {
         match (name, rest) {
             ("model", model) if !model.is_empty() => {
                 core.pick(Some(model), None);
-                core.set(|saved| saved.model = Some(model.to_owned()));
+                core.run_model(model);
             }
             ("effort", effort) if !effort.is_empty() => {
                 core.pick(None, Some(effort));

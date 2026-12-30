@@ -370,6 +370,37 @@ fn a_new_chat_begins_with_the_model_and_effort_chosen_last() {
 }
 
 #[test]
+fn a_model_without_the_chosen_effort_runs_its_own_default_or_none() {
+    let place = Place::new("structured-effort-carried");
+    let model = |id: &str, efforts: &[&str], default: Option<&str>| super::live::Model {
+        id: id.to_owned(),
+        efforts: efforts.iter().map(|e| (*e).to_owned()).collect(),
+        default_effort: default.map(str::to_owned),
+        ..Default::default()
+    };
+    let screen = || Box::new(Vec::new());
+    let mut core = super::session::Core::new(place.start(), screen(), screen());
+    core.change(true, |live| {
+        live.models = vec![
+            model("big", &["low", "max"], None),
+            model("small", &["low", "high"], Some("high")),
+            model("plain", &["low"], None),
+            model("quiet", &[], None),
+        ];
+    });
+    let mut run = |id, effort: Option<&str>| {
+        core.run_model("big");
+        core.set(|saved| saved.effort = Some("max".to_owned()));
+        core.run_model(id);
+        assert_eq!(core.saved.effort.as_deref(), effort, "{id}");
+    };
+    run("small", Some("high"));
+    run("plain", None);
+    run("quiet", Some("max"));
+    run("big", Some("max"));
+}
+
+#[test]
 fn what_claude_lists_is_kept_and_ultracode_is_turned_on_and_off() {
     let place = Place::new("structured-listed");
     let (talk, mut types, _) = place.talk(place.start(), &[]);

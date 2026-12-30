@@ -3666,6 +3666,12 @@ Not as in Orca yet:
 - The models listed are the families of Orca's catalog. Effort is not shown as a current value: the conversation does
   not say it.
 
+A model picked in a structured chat that does not take the chosen effort runs its own default level, or none where
+the agent names no default (Claude Code names none), as in Orca. In a chat of a terminal, the effort is not known
+after a switch of the model. A step of the effort goes through the levels of the model that runs; Ultracode is not a
+level to step to.
+
+
 ## Rewind and fork in the chat
 
 - Both write a conversation of their own beside the one of Claude Code, with its records up to the chosen point and a

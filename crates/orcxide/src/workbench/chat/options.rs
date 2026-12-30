@@ -232,6 +232,10 @@ impl Workbench {
         if !asks {
             return;
         }
+        // What the new model runs at is not known until a level is chosen again, as in Orca.
+        if let Some(chat) = &mut self.chat {
+            chat.effort = None;
+        }
         cx.spawn(async move |this, cx| {
             let mut waited = Duration::ZERO;
             while waited < CONFIRMATION {
