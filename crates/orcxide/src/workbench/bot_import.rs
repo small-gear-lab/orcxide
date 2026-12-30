@@ -346,6 +346,7 @@ impl Workbench {
         let settings = BotSettings {
             agent: launch.key.unwrap_or_default(),
             model: self.sidebar.model.map(str::to_owned),
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

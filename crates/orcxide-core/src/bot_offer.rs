@@ -24,6 +24,8 @@ pub struct BotOffer {
     pub purpose: String,
     pub agent: String,
     pub model: Option<String>,
+    #[serde(default)]
+    pub effort: Option<String>,
     pub template: Option<String>,
     pub watches: String,
     pub does: String,

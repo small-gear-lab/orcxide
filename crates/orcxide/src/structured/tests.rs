@@ -1028,6 +1028,7 @@ fn a_bot_is_told_beside_the_words_what_its_hooks_would_tell_it() {
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -1078,6 +1079,7 @@ fn a_bot_of_codex_is_given_its_preamble_over_the_app_server() {
     let settings = orcxide_core::BotSettings {
         agent: "codex".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -1120,6 +1122,7 @@ fn a_turn_of_a_group_chat_is_given_over_the_protocol_and_its_last_message_is_the
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,

@@ -255,6 +255,15 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     {
         launch.arguments.extend(model_arguments(agent, model));
     }
+    if !resumed
+        && own
+        && let (Some(agent), Some(effort)) = (launch.id, &bot.settings.effort)
+        && efforts(agent, bot.settings.model.as_deref().unwrap_or_default())
+            .contains(&effort.as_str())
+        && !names_an_effort(agent, &launch.arguments)
+    {
+        launch.arguments.extend(effort_arguments(agent, effort));
+    }
     if let (Some(id), Some(permissions)) = (launch.id, bot.settings.permissions) {
         allow(launch, id, permissions);
     }
@@ -663,6 +672,7 @@ mod tests {
         let settings = orcxide_core::BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: Some("/srv/app".into()),
@@ -696,6 +706,19 @@ mod tests {
             host: None,
         };
         super::for_bot(&mut launch, &bots, &bot, false).expect("told");
+        // Its level of effort goes to a new chat, unless the model cannot have it.
+        for (effort, given) in [("high", true), ("persistent", false)] {
+            let mut chosen = launch.clone();
+            chosen.arguments.clear();
+            let mut owner = bot.clone();
+            owner.settings.effort = Some(effort.to_owned());
+            super::for_bot(&mut chosen, &bots, &owner, false).expect("told");
+            let named = chosen
+                .arguments
+                .windows(2)
+                .any(|pair| pair == ["--effort", effort]);
+            assert_eq!(named, given, "{effort}");
+        }
         let value = |launch: &super::Launch, name: &str| {
             let found = launch.environment.iter().find(|(n, _)| n == name);
             found.map(|(_, value)| value.clone())

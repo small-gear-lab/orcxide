@@ -117,6 +117,7 @@ mod tests {
         let settings = BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,
@@ -171,6 +172,7 @@ mod tests {
         let settings = || orcxide_core::BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

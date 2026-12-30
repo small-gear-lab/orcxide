@@ -55,6 +55,8 @@ pub struct BotSettings {
     pub agent: String,
     /// The model each of its chats starts on; the agent's own choice when absent.
     pub model: Option<String>,
+    /// The level of reasoning effort of each of its chats; the agent's own choice when absent.
+    pub effort: Option<String>,
     /// Where its chats work, when not in its home.
     pub directory: Option<PathBuf>,
     /// What its chats may do without asking; as the settings say for its agent when absent.
@@ -123,6 +125,8 @@ struct Record {
     agent: String,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effort: Option<String>,
     #[serde(default)]
     directory: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -412,7 +416,7 @@ pub fn bot_preamble(bot: &Bot, soul: &str, memory: &str) -> String {
          answers in yours.\n\n\
          **New bots:** when your owner asks for one, or work fits no bot, propose it with `\"$ORCXIDE_CLI\" bot create \
          --offer --name <name> --purpose '<one sentence>' [--watches <text>] [--does <text>] [--reports <text>] \
-         [--template <id>] [--agent <agent>] [--model <id>] [--worktree <name or id>]...`. `--worktree` hands the new bot a \
+         [--template <id>] [--agent <agent>] [--model <id>] [--effort <level>] [--worktree <name or id>]...`. `--worktree` hands the new bot a \
          workspace; repeat it for several. Nothing is made until your owner presses Create bot.\n\n\
          **Waiting:** do not poll or sleep for what comes later: `\"$ORCXIDE_CLI\" automation add '<name>' --once \
          --by <time with its offset> --prompt '...'` wakes you then, with `--on webhook` or `--on \
@@ -576,6 +580,7 @@ impl Bots {
             settings: BotSettings {
                 agent: record.agent,
                 model: record.model,
+                effort: record.effort,
                 directory: record.directory,
                 permissions: record.permissions,
                 project: record.project,
@@ -829,6 +834,7 @@ impl Bots {
             name: Some(name.clone()),
             agent: settings.agent,
             model: settings.model,
+            effort: settings.effort,
             directory: settings.directory,
             permissions: settings.permissions,
             project: settings.project,
@@ -885,6 +891,7 @@ impl Bots {
         record.name = Some(name.clone());
         record.agent = settings.agent;
         record.model = settings.model;
+        record.effort = settings.effort;
         record.permissions = settings.permissions;
         record.directory = settings.directory;
         record.project = settings.project;
@@ -1211,6 +1218,7 @@ mod tests {
         BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

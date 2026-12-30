@@ -586,6 +586,7 @@ fn start(
         {
             owner.settings.agent.clone_from(agent);
             owner.settings.model = None;
+            owner.settings.effort = None;
         }
         let kind = owner.settings.agent.split(':').next().unwrap_or_default();
         let chosen = match (&options.model, &options.effort) {
@@ -1936,6 +1937,7 @@ mod tests {
         let settings = orcxide_core::BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

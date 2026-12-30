@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use orcxide_core::efforts;
 use orcxide_core::{
     AGENTS, Bot, BotError, BotSettings, Bots, ChatNotes, MemoryAuthor, Roots, Session,
     conversation, edit_memory_fact, is_bot_opening, memory_facts, read_memory, replace_memory,
@@ -16,6 +17,7 @@ use orcxide_core::{
 use serde_json::json;
 
 use super::item::Caller;
+use super::offer::no_such_effort;
 use crate::cli::orca::{Call, Failure, Reply, SPEC, Spec, confirmed};
 use crate::config::Config;
 use crate::launch::bots_of_user;
@@ -24,15 +26,14 @@ use crate::requests::Asked;
 pub const SPECS: &[Spec] = &[
     Spec {
         path: "bot set",
-        summary: "Set an existing bot’s default agent or model for future chats and automations",
-        usage: "bot set --bot <name> [--agent <agent>] [--model <id|default>] [--force] [--json]",
+        summary: "Set an existing bot’s default agent, model or reasoning effort",
+        usage: "bot set --bot <name> [--agent <agent>] [--model <id|default>] [--effort <level|default>] [--force] [--json]",
         flags: "bot agent model effort force",
         switches: "force",
         notes: &[
-            "Pass --agent, --model, or both. A choice you leave out keeps its current value unless --agent switches to another agent, which clears the old agent’s model.",
-            "Pass --model default to reset the saved model.",
-            "A saved model is replaced or cleared only with --force.",
-            "orcxide keeps no reasoning effort of a bot, so --effort is refused.",
+            "Pass --agent, --model, --effort, or a combination. A choice you leave out keeps its current value unless --agent switches to another agent (which clears the old agent’s model and effort) or --model switches to a model that does not support the saved effort (which clears that effort).",
+            "Pass --model default to reset the saved model and effort (applying any --effort passed in the same call), or --effort default to clear only the saved effort.",
+            "A saved model or effort is replaced or cleared only with --force.",
         ],
         run: |call| set(&World::of_user()?, call),
         ..SPEC
@@ -190,14 +191,10 @@ const CHATS: usize = 500;
 const CLOSED_AT_ONCE: usize = 100;
 
 fn set(world: &World, call: &Call) -> Result<Reply, Failure> {
-    if call.has("effort") {
-        return Err(Failure::argument(
-            "orcxide keeps no reasoning effort of a bot: --effort is not supported.",
-        ));
-    }
     let (agent, model) = (call.optional("agent"), call.optional("model"));
-    if agent.is_none() && model.is_none() {
-        return Err(Failure::argument("Pass --agent, --model, or both."));
+    let effort = call.optional("effort");
+    if agent.is_none() && model.is_none() && effort.is_none() {
+        return Err(Failure::argument("Pass --agent, --model, or --effort."));
     }
     let name = call.required("bot")?;
     let bot = world
@@ -211,30 +208,70 @@ fn set(world: &World, call: &Call) -> Result<Reply, Failure> {
         }
         if agent != settings.agent {
             settings.model = None;
+            settings.effort = None;
         }
         agent.clone_into(&mut settings.agent);
     }
     if let Some(model) = model {
         settings.model = (!model.eq_ignore_ascii_case("default")).then(|| model.to_owned());
+        if settings.model.is_none() {
+            settings.effort = None;
+        }
     }
-    if let Some(before) = &bot.settings.model
-        && settings.model.as_ref() != Some(before)
+    let levels = efforts(
+        &settings.agent,
+        settings.model.as_deref().unwrap_or_default(),
+    );
+    if let Some(effort) = effort {
+        if effort.eq_ignore_ascii_case("default") {
+            settings.effort = None;
+        } else if levels.contains(&effort) {
+            settings.effort = Some(effort.to_owned());
+        } else {
+            return Err(Failure::argument(no_such_effort(
+                &settings.agent,
+                effort,
+                levels,
+            )));
+        }
+    } else if settings
+        .effort
+        .as_deref()
+        .is_some_and(|kept| !levels.contains(&kept))
     {
-        confirmed(call, &format!("the model {before} of {}", bot.name))?;
+        settings.effort = None;
+    }
+    // Every saved choice that would go is named before it does.
+    let lost: Vec<String> = [
+        ("model", &bot.settings.model, &settings.model),
+        ("effort", &bot.settings.effort, &settings.effort),
+    ]
+    .into_iter()
+    .filter_map(|(what, before, after)| {
+        let before = before
+            .as_ref()
+            .filter(|before| after.as_ref() != Some(*before))?;
+        Some(format!("the {what} {before}"))
+    })
+    .collect();
+    if !lost.is_empty() {
+        confirmed(call, &format!("{} of {}", lost.join(" and "), bot.name))?;
     }
     let updated = world
         .bots
         .change(&bot.folder, "", settings)
         .map_err(|error| Failure::runtime(error.to_string()))?;
     let model = updated.settings.model.as_deref();
+    let effort = updated.settings.effort.as_deref();
+    let with_effort = effort.map_or_default(|effort| format!(" at {effort} effort"));
     let text = format!(
-        "Updated {}'s default for future chats and automations to {} with {}.",
+        "Updated {}'s default for future chats and automations to {} with {}{with_effort}.",
         updated.name,
         updated.settings.agent,
         model.unwrap_or("the default model")
     );
     Ok(Reply {
-        result: json!({"bot": {"name": updated.name, "agent": updated.settings.agent, "model": model}}),
+        result: json!({"bot": {"name": updated.name, "agent": updated.settings.agent, "model": model, "effort": effort}}),
         text,
     })
 }
@@ -502,6 +539,7 @@ mod tests {
         BotSettings {
             agent: "claude".to_owned(),
             model: Some("opus".to_owned()),
+            effort: None,
             directory: None,
             permissions: None,
             project: None,
@@ -541,8 +579,26 @@ mod tests {
         ran(set(&world, &call("bot set", &words))).expect("set");
         let kept = world.bots.find("triage").expect("bot").settings;
         assert_eq!((kept.agent.as_str(), kept.model), ("codex", None));
+        let effort_of = || world.bots.find("triage").expect("bot").settings.effort;
         let words = ["--bot", "triage", "--effort", "high"];
+        ran(set(&world, &call("bot set", &words))).expect("set");
+        assert_eq!(effort_of().as_deref(), Some("high"));
+        // A saved effort is named before it is replaced or cleared.
+        for gone in [["--effort", "low"], ["--effort", "default"]] {
+            let words = ["--bot", "triage", gone[0], gone[1]];
+            let refused = ran(set(&world, &call("bot set", &words))).expect_err("kept");
+            assert!(
+                refused.message.contains("the effort high of triage"),
+                "{}",
+                refused.message
+            );
+        }
+        let words = ["--bot", "triage", "--effort", "huge", "--force"];
         assert!(ran(set(&world, &call("bot set", &words))).is_err());
+        assert_eq!(effort_of().as_deref(), Some("high"));
+        let words = ["--bot", "triage", "--effort", "default", "--force"];
+        ran(set(&world, &call("bot set", &words))).expect("cleared");
+        assert_eq!(effort_of(), None);
 
         record(&root, &bot.home, "one", "Look at the queue");
         record(&root, &bot.home, "two", "And the logs");

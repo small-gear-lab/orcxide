@@ -500,6 +500,7 @@ impl Workbench {
             let mut settings = BotSettings {
                 agent: launch.key.unwrap_or_default(),
                 model: self.sidebar.model.map(str::to_owned),
+                effort: None,
                 directory: None,
                 permissions: self.bots.permissions,
                 project: None,
@@ -515,7 +516,11 @@ impl Workbench {
                 settings.secret_grants = own.secret_grants;
                 // A model that the choices do not have stays, on the agent it was proposed for.
                 if settings.model.is_none() && settings.agent == offer.agent {
-                    settings.model = own.model;
+                    settings.model.clone_from(&own.model);
+                }
+                // The effort goes with the agent and the model it was proposed for.
+                if settings.agent == offer.agent && settings.model == own.model {
+                    settings.effort = own.effort;
                 }
             }
             if let Some(template) = self.bots.template {

@@ -6,9 +6,23 @@
 use std::io::Write;
 use std::path::PathBuf;
 
-use orcxide_core::{Bot, BotOffer, BotOffers, HANDED_WORKSPACES_MAX, OfferedWorktree, Template};
+use orcxide_core::{
+    Bot, BotOffer, BotOffers, HANDED_WORKSPACES_MAX, OfferedWorktree, Template, efforts,
+};
 
 use crate::cli::usage;
+
+/// Why a level of effort is refused.
+pub(super) fn no_such_effort(agent: &str, effort: &str, levels: &[&str]) -> String {
+    if levels.is_empty() {
+        format!("--effort: {agent} takes no level of reasoning effort")
+    } else {
+        format!(
+            "--effort {effort}: the levels here are {}",
+            levels.join(", ")
+        )
+    }
+}
 
 pub fn run(
     caller: Option<&Bot>,
@@ -44,6 +58,7 @@ pub fn run(
                 }
             }
             "--model" => offer.model = Some(value),
+            "--effort" => offer.effort = Some(value),
             "--template" => offer.template = Some(value),
             "--watches" => offer.watches = value,
             "--does" => offer.does = value,
@@ -73,6 +88,12 @@ pub fn run(
     if name.is_empty() || name.starts_with('-') || !name.chars().all(plain) {
         return Err(format!("{name:?}: a name of letters, digits, - and _"));
     }
+    if let Some(effort) = &offer.effort {
+        let levels = efforts(&offer.agent, offer.model.as_deref().unwrap_or_default());
+        if !levels.contains(&effort.as_str()) {
+            return Err(no_such_effort(&offer.agent, effort, levels));
+        }
+    }
     let said = format!(
         "Proposed {name}: your owner sees a card. Nothing is made until they press Create bot."
     );
@@ -96,6 +117,7 @@ mod tests {
         let settings = BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

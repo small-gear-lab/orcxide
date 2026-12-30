@@ -6358,6 +6358,7 @@ fn a_row_opens_the_home_of_its_bot_with_one_chat(cx: &mut TestAppContext) {
             let settings = orcxide_core::BotSettings {
                 agent: "codex".to_owned(),
                 model: Some("gpt-5.5".to_owned()),
+                effort: None,
                 directory: None,
                 permissions: None,
                 project: None,
@@ -7054,6 +7055,7 @@ fn in_the_home_of_scout<'a>(
             let settings = orcxide_core::BotSettings {
                 agent: "claude".to_owned(),
                 model: Some("opus".to_owned()),
+                effort: None,
                 directory: None,
                 permissions: None,
                 project: None,
@@ -7480,6 +7482,7 @@ fn claude_bot() -> orcxide_core::BotSettings {
     orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -8141,6 +8144,7 @@ fn a_name_that_a_bot_holds_is_offered_with_a_number(cx: &mut TestAppContext) {
             let settings = orcxide_core::BotSettings {
                 agent: "claude".to_owned(),
                 model: None,
+                effort: None,
                 directory: None,
                 permissions: None,
                 project: None,
@@ -8958,6 +8962,7 @@ fn two_bots<'a>(
                 let settings = orcxide_core::BotSettings {
                     agent: "claude".to_owned(),
                     model: None,
+                    effort: None,
                     directory: None,
                     permissions: None,
                     project: None,
@@ -12947,6 +12952,7 @@ fn several_bots_are_picked_paused_hidden_and_deleted_together(cx: &mut TestAppCo
         let settings = orcxide_core::BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,
@@ -13053,6 +13059,7 @@ fn a_workspace_is_handed_to_a_bot_which_is_told_of_it_and_holds_it(cx: &mut Test
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -13134,6 +13141,7 @@ fn a_bot_has_one_home_chat_which_clicking_it_opens_and_continues(cx: &mut TestAp
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -13217,6 +13225,7 @@ fn the_chats_and_workspaces_of_a_bot_are_listed_under_it_and_fold(cx: &mut TestA
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,
@@ -13322,6 +13331,7 @@ fn the_results_of_a_bots_automations_land_in_its_home_chat(cx: &mut TestAppConte
     let settings = orcxide_core::BotSettings {
         agent: "claude".to_owned(),
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,

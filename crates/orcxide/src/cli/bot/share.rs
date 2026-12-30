@@ -65,6 +65,7 @@ pub fn import(
     let settings = BotSettings {
         agent,
         model: None,
+        effort: None,
         directory: None,
         permissions: None,
         project: None,

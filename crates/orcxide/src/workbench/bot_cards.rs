@@ -203,7 +203,10 @@ impl Workbench {
                     .child(state)
             }));
         let agent_name = agent_name(&offer.agent);
-        let agent = offer.model.clone().unwrap_or_else(|| agent_name.to_owned());
+        let mut agent = offer.model.clone().unwrap_or_else(|| agent_name.to_owned());
+        if let Some(effort) = &offer.effort {
+            agent = format!("{agent} · {}", orcxide_core::effort_name(effort));
+        }
         let like = if offer.asked {
             trf("Runs on {}", &[agent_name])
         } else {
@@ -798,6 +801,7 @@ pub(super) fn offered_settings(proposer: &Bot, offer: &BotOffer) -> BotSettings 
     let mut settings = proposer.settings.clone();
     settings.agent.clone_from(&offer.agent);
     settings.model.clone_from(&offer.model);
+    settings.effort.clone_from(&offer.effort);
     settings.directory = None;
     settings.project = None;
     settings.permissions = None;

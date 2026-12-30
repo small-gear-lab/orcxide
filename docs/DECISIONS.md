@@ -3391,7 +3391,7 @@ being asked for, only github.com has one, and the letters are not suggested.
   chat* it can be undone. A program in its terminal goes on: the command line cannot tell which tab of the window holds which chat, so
   only the chat it is given in is refused.
 - `chats open` asks the open window, which shows the tab of the chat or continues the conversation in one.
-- `bot set` replaces or clears a saved model only with `--force`. orcxide keeps no reasoning effort.
+- `bot set` replaces or clears a saved model or reasoning effort only with `--force`.
 - `memory forget` needs `--force` and names the lines that go.
 - Not built yet: `asks` and `work`. `post` and `reply` are those of a group chat and of GitHub; `suggest`,
   `connectors` and `look-around` are there, as their own sections say.
@@ -5972,3 +5972,11 @@ As in Orca, `appearance.tiling_window_mode` (off by default) takes the minimize 
 no title bar, the tabs are at the top, and a close button lies at the upper right. The window asks the compositor to
 draw no decorations of its own. It applies at once; Orca, whose frame is fixed when its window is made, asks for a
 restart.
+
+## Reasoning effort of a bot
+
+As in Orca, a bot keeps a level of effort beside its model (`bot set --effort`, the rows under the models in its
+settings, `bot create --offer --effort`). A new chat of its own agent is started with it unless the arguments already
+name one or the model does not offer it. Changing the agent clears it, and so does a model without that level. From
+the command line, what would be replaced or cleared is named and needs `--force`. A bot that has one is not read by an
+older build, which refuses keys it does not know; a bot without one is written as before.

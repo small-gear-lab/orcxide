@@ -387,6 +387,7 @@ mod tests {
         let settings = BotSettings {
             agent: "claude".to_owned(),
             model: None,
+            effort: None,
             directory: None,
             permissions: None,
             project: None,

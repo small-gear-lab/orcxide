@@ -24,7 +24,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
     AGENTS, Bot, BotError, BotSettings, Bots, MASCOT_COLORS, MASCOT_SKY, Permissions,
-    STALE_CHOICES, Worn, mascot_outfits, models,
+    STALE_CHOICES, Worn, effort_name, efforts, mascot_outfits, models,
 };
 
 use super::Workbench;
@@ -304,7 +304,17 @@ impl Workbench {
             return;
         };
         if bot.settings.agent == agent {
-            self.set_of_bot(|settings| settings.model = model.map(str::to_owned), cx);
+            self.set_of_bot(
+                |settings| {
+                    settings.model = model.map(str::to_owned);
+                    // A level that the model does not have goes with the change.
+                    let levels = efforts(&settings.agent, model.unwrap_or_default());
+                    if (settings.effort.as_deref()).is_some_and(|kept| !levels.contains(&kept)) {
+                        settings.effort = None;
+                    }
+                },
+                cx,
+            );
             return;
         }
         let title = trf("Switch {} to {}?", &[&bot.name, label]);
@@ -319,6 +329,7 @@ impl Workbench {
                 |settings| {
                     settings.agent = agent;
                     settings.model = model.map(str::to_owned);
+                    settings.effort = None;
                 },
                 cx,
             );
@@ -1039,6 +1050,32 @@ impl Workbench {
                         .ml_4()
                         .on_click(pick(key.clone(), name.clone(), id))
                 }));
+                let levels = (launch.id.filter(|_| chosen))
+                    .map_or_default(|id| efforts(id, model.unwrap_or_default()));
+                if !levels.is_empty() {
+                    let kept = bot.settings.effort.as_deref();
+                    let heading = div().ml_4().px_2().pt_1().text_xs();
+                    rows.push(
+                        heading
+                            .id("bot-effort-heading")
+                            .text_color(cx.theme().muted_foreground)
+                            .child(tr("Effort")),
+                    );
+                    let own = std::iter::once((None, tr("Default")));
+                    let levels = levels
+                        .iter()
+                        .map(|&level| (Some(level), effort_name(level)));
+                    rows.extend(own.chain(levels).enumerate().map(|(at, (level, label))| {
+                        choice(("bot-effort", at), label, None, kept == level, cx)
+                            .ml_4()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.set_of_bot(
+                                    |settings| settings.effort = level.map(str::to_owned),
+                                    cx,
+                                );
+                            }))
+                    }));
+                }
                 rows
             });
         div()
