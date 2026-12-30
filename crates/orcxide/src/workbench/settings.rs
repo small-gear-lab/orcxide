@@ -2924,7 +2924,7 @@ impl Workbench {
             self.read_terminals(window, cx);
             self.detect_for_page();
             if self.settings.section == Section::McpServers {
-                self.read_mcp();
+                self.open_mcp_page(window, cx);
             }
             let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find a setting")));
             let typed = cx.subscribe(&input, |_, _, event, cx| {
@@ -3490,7 +3490,7 @@ impl Workbench {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.settings.section = section;
                     if section == Section::McpServers {
-                        this.read_mcp();
+                        this.open_mcp_page(window, cx);
                     }
                     if section == Section::Bots {
                         this.settings.google.changed();

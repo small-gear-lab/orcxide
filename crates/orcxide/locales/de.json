@@ -7174,5 +7174,6 @@
   "Workspaces added later": "Später hinzugefügte Arbeitsbereiche",
   "Paste a server URL, start command or config, or enter the details yourself.": "Füge eine Server-URL, einen Startbefehl oder eine Konfiguration ein oder gib die Details selbst ein.",
   "Check a server to add.": "Markiere einen Server zum Hinzufügen.",
-  "Add {} servers": "{} Server hinzufügen"
+  "Add {} servers": "{} Server hinzufügen",
+  "Enter key": "Schlüssel eingeben"
 }

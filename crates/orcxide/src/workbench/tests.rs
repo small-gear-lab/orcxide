@@ -17306,6 +17306,12 @@ fn a_header_of_an_mcp_server_is_kept_away_from_the_agents_and_goes_only_once_agr
             workbench.open_settings_at(super::settings::Section::McpServers, window, cx);
         });
     });
+    // The app is on this machine; from here on its address is really asked.
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.settings.mcp.curl = Some(vec!["curl".to_owned()]);
+        });
+    });
     press("mcp-details-0", cx);
     let type_key = |value: &'static str, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {

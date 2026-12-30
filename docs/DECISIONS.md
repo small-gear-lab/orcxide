@@ -3379,10 +3379,10 @@ running terminal, accounts of other agents and per host, and the usage of the ch
 ## Checking the connection to an MCP server (#384)
 
 A server of orcxide can be checked from its row: its program is started in the shown workspace, or its address is
-asked, and it has thirty seconds to answer `initialize`. It is done only when asked, as it runs the program. The
+asked, and it has thirty seconds to answer `initialize`. It is done when the page is opened and when asked. The
 address is handed to `curl` on its input. The program and what it started are killed afterwards.
 
-Not as in Orca yet: the check by itself when the page is opened, listing the tools, the servers that the agents
+Not as in Orca yet: listing the tools, the servers that the agents
 configured, the catalog, the wizard, signing in, headers and saved keys, choosing per workspace beyond the list, other
 agents than Claude and Codex, and the MCP configuration of a repository.
 
@@ -6361,3 +6361,7 @@ A paste in "Add a server" is read as that of a bot's tools: a URL, a start comma
 `codex mcp add` line or a config, several of them at once, with the values of their headers and variables. The values
 go beside the settings, never into them. Orca's editor shows a row for each field of the one server before it is
 added; here the pasted text is what is added, with fields for its name and for more headers or variables.
+
+As in Orca, opening the page checks every server that is on, which starts the programs of those that are started. A
+row offers "Sign in" where a sign-in is wanted and "Enter key" where the server refuses and has none, and adding one
+server with a URL starts its sign-in in the browser when it asks for one.

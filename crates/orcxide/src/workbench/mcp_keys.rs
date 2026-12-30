@@ -106,6 +106,7 @@ impl Workbench {
 
     fn mcp_store(&self) -> Option<Store> {
         Some(Store {
+            curl: self.mcp_curl(),
             secrets: self.prefs.keyring.0.clone(),
             ..Store::of_user(&self.mcp_home()?)
         })
@@ -262,7 +263,13 @@ impl Workbench {
     }
 
     /// Ask the app at the address of `server` whether it wants a sign-in that orcxide can make, and offer it then.
-    pub(super) fn find_mcp_sign_in(&self, server: McpServer, window: &Window, cx: &Context<Self>) {
+    pub(super) fn find_mcp_sign_in(
+        &self,
+        server: McpServer,
+        then: bool,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
         let (Some(url), Some(home), Some(store)) =
             (server.url.clone(), self.mcp_home(), self.mcp_store())
         else {
@@ -279,7 +286,7 @@ impl Workbench {
             if !matches!(need.await, Ok(Need::OAuth(_))) {
                 return;
             }
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 let values = this.mcp_values(&server.name);
                 let kept = bot_tools::read(&home)
                     .is_ok_and(|kept| kept.iter().any(|one| one.name == server.name));
@@ -291,8 +298,10 @@ impl Workbench {
                 let said = added.and_then(|()| {
                     bot_tools::set_sign_in(&home, &server.name, Some(Status::SignedOut))
                 });
-                if let Err(error) = said {
-                    this.settings.mcp.say(error);
+                match said {
+                    Err(error) => this.settings.mcp.say(error),
+                    Ok(()) if then => this.sign_in_server(&server, window, cx),
+                    Ok(()) => {}
                 }
                 cx.notify();
             });
@@ -301,7 +310,12 @@ impl Workbench {
     }
 
     /// Register with the app, open its page in the browser and wait for it to come back.
-    fn sign_in_server(&mut self, server: &McpServer, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn sign_in_server(
+        &mut self,
+        server: &McpServer,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let (Some(url), Some(store)) = (server.url.clone(), self.mcp_store()) else {
             return;
         };

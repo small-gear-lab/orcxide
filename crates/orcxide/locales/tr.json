@@ -7101,5 +7101,6 @@
   "Workspaces added later": "Sonradan eklenen çalışma alanları",
   "Paste a server URL, start command or config, or enter the details yourself.": "Bir sunucu URL'si, başlatma komutu veya yapılandırma yapıştırın ya da ayrıntıları kendiniz girin.",
   "Check a server to add.": "Eklemek için bir sunucu işaretleyin.",
-  "Add {} servers": "{} sunucu ekle"
+  "Add {} servers": "{} sunucu ekle",
+  "Enter key": "Anahtarı gir"
 }

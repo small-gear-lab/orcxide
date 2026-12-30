@@ -7073,5 +7073,6 @@
   "Workspaces added later": "今後追加されるワークスペース",
   "Paste a server URL, start command or config, or enter the details yourself.": "サーバーの URL、起動コマンド、または設定を貼り付けるか、詳細を自分で入力してください。",
   "Check a server to add.": "追加するサーバーにチェックを入れてください。",
-  "Add {} servers": "{} 個のサーバーを追加"
+  "Add {} servers": "{} 個のサーバーを追加",
+  "Enter key": "キーを入力"
 }

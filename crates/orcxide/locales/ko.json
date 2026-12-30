@@ -7074,5 +7074,6 @@
   "Workspaces added later": "나중에 추가하는 워크스페이스",
   "Paste a server URL, start command or config, or enter the details yourself.": "서버 URL, 시작 명령 또는 구성을 붙여넣거나 세부 정보를 직접 입력하세요.",
   "Check a server to add.": "추가할 서버를 선택하세요.",
-  "Add {} servers": "서버 {}개 추가"
+  "Add {} servers": "서버 {}개 추가",
+  "Enter key": "키 입력"
 }

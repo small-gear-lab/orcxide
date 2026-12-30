@@ -166,6 +166,10 @@ impl Workbench {
         });
         match picked {
             Ok(servers) => {
+                let only = match &servers[..] {
+                    [(server, _, _)] => Some(server.clone()),
+                    _ => None,
+                };
                 for (server, values, _) in servers {
                     if !self.add_server(&server, cx) {
                         return;
@@ -175,6 +179,9 @@ impl Workbench {
                 // What could not be kept is told where it is seen.
                 if self.settings.mcp.said.is_none() {
                     self.close_mcp_form(window, cx);
+                    if let Some(server) = only {
+                        self.follow_added(server, window, cx);
+                    }
                 }
             }
             Err(error) => {
@@ -315,6 +322,7 @@ impl Workbench {
         };
         if self.add_server(&server, cx) {
             self.close_mcp_form(window, cx);
+            self.follow_added(server, window, cx);
         }
     }
 

@@ -7364,5 +7364,6 @@
   "Workspaces added later": "Рабочие пространства, добавленные позже",
   "Paste a server URL, start command or config, or enter the details yourself.": "Вставьте URL сервера, команду запуска или конфигурацию либо введите данные вручную.",
   "Check a server to add.": "Отметьте сервер, чтобы добавить его.",
-  "Add {} servers": "Добавить серверы ({})"
+  "Add {} servers": "Добавить серверы ({})",
+  "Enter key": "Ввести ключ"
 }

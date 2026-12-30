@@ -32,6 +32,8 @@ use super::mcp_add::Form;
 use super::mcp_keys::{Fields, Signing};
 use super::mcp_launch::Launch;
 use super::settings::{managed, read_document, save_document};
+use crate::bot_tool_oauth::Status;
+use crate::bot_tools;
 use crate::config::Config;
 use crate::i18n::{tr, trf};
 use crate::mcp::{self, Connection, Found, McpServer};
@@ -56,6 +58,8 @@ pub(super) struct Servers {
     pub(super) fields: Option<Fields>,
     pub(super) launch: Option<Launch>,
     pub(super) signing: Option<Signing>,
+    /// The `curl` that addresses are asked with; `curl` itself without one.
+    pub(super) curl: Option<Vec<String>>,
     /// The idle chats that were started before the last change, for "Restart".
     stale: Vec<Id>,
 }
@@ -293,6 +297,36 @@ impl Workbench {
         self.settings.mcp.found = self.agent_servers(&directory);
     }
 
+    /// The page is shown: read what the agents have, and check the servers of orcxide, as Orca does.
+    pub(super) fn open_mcp_page(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.read_mcp();
+        let servers = self.agents.mcp_servers.iter();
+        let on: Vec<McpServer> = servers.filter(|server| !server.off).cloned().collect();
+        for server in on {
+            self.check_server(server, false, window, cx);
+        }
+    }
+
+    /// The `curl` command for the addresses of servers.
+    pub(super) fn mcp_curl(&self) -> Vec<String> {
+        // A test asks no address unless it says with what.
+        let usual = if cfg!(test) { "false" } else { "curl" };
+        let curl = self.settings.mcp.curl.clone();
+        curl.unwrap_or_else(|| vec![usual.to_owned()])
+    }
+
+    /// One server was added: see at once whether it wants a sign-in, and start it then.
+    pub(super) fn follow_added(
+        &mut self,
+        server: McpServer,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        if server.url.is_some() {
+            self.check_server(server, true, window, cx);
+        }
+    }
+
     /// The servers that the agents have configured for the user and for the workspace at `directory`.
     pub(super) fn agent_servers(&self, directory: &std::path::Path) -> Vec<mcp::Found> {
         let Some(roots) = &self.session_roots else {
@@ -353,8 +387,15 @@ impl Workbench {
         Some(div().flex().child(restart))
     }
 
-    /// Start or reach a server, only when asked to, and say in its row what came of it.
-    fn check_server(&mut self, server: McpServer, window: &Window, cx: &mut Context<Self>) {
+    /// Start or reach a server and say in its row what came of it; with `sign_in`, start the sign-in that it
+    /// turns out to want.
+    fn check_server(
+        &mut self,
+        server: McpServer,
+        sign_in: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let name = server.name.clone();
         if self.settings.mcp.checked.get(&name) == Some(&None) {
             return;
@@ -363,15 +404,17 @@ impl Workbench {
         let directory = self.workspace().path.clone();
         let asked = server.clone();
         let (server, headers) = self.mcp_checked(server);
+        let curl = self.mcp_curl();
         let found = cx.background_spawn(async move {
-            mcp::list_tools(&server, &headers, directory.as_deref(), &["curl"])
+            let curl: Vec<&str> = curl.iter().map(String::as_str).collect();
+            mcp::list_tools(&server, &headers, directory.as_deref(), &curl)
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let status = found.as_ref().err().copied();
                 if status == Some(Connection::NeedsSignIn) {
-                    this.find_mcp_sign_in(asked, window, cx);
+                    this.find_mcp_sign_in(asked, sign_in, window, cx);
                 }
                 let status = status.unwrap_or(Connection::Connected);
                 this.settings.mcp.checked.insert(name.clone(), Some(status));
@@ -570,10 +613,11 @@ impl Workbench {
                             ))),
                     )
                     .children(found)
+                    .children(self.row_action(at, server, cx))
                     .child(
                         word("mcp-check", at, "Check connection").on_click(cx.listener(
                             move |this, _, window, cx| {
-                                this.check_server(checked.clone(), window, cx);
+                                this.check_server(checked.clone(), false, window, cx);
                             },
                         )),
                     )
@@ -618,6 +662,38 @@ impl Workbench {
                 std::iter::once(own).chain(links)
             })
             .collect()
+    }
+
+    #[cfg(test)]
+    pub(super) fn mcp_needs_sign_in(&self, name: &str) -> bool {
+        self.settings.mcp.checked.get(name) == Some(&Some(Connection::NeedsSignIn))
+    }
+
+    /// What a row offers for a server that cannot be used as it is: its sign-in, or a key that it lacks.
+    fn row_action(&self, at: usize, server: &McpServer, cx: &Context<Self>) -> Option<Div> {
+        let signed = self
+            .mcp_home()
+            .and_then(|home| bot_tools::sign_ins(&home).get(&server.name).copied());
+        let needs =
+            self.settings.mcp.checked.get(&server.name) == Some(&Some(Connection::NeedsSignIn));
+        let server = server.clone();
+        let act = match signed {
+            Some(Status::SignedOut | Status::Lost) => word("mcp-row-sign-in", at, "Sign in")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.sign_in_server(&server, window, cx);
+                })),
+            // It refuses what it is asked with, and has no sign-in: it wants a key in a header.
+            None if needs && server.url.is_some() => word("mcp-row-key", at, "Enter key").on_click(
+                cx.listener(move |this, _, window, cx| {
+                    this.open_mcp_details(&server.name, window, cx);
+                    if let Some(fields) = &this.settings.mcp.fields {
+                        fields.name.update(cx, |name, cx| name.focus(window, cx));
+                    }
+                }),
+            ),
+            _ => return None,
+        };
+        Some(div().child(act))
     }
 
     /// Which agents get it, and in which workspaces.

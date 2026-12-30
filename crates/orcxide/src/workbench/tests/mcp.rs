@@ -144,3 +144,43 @@ fn a_paste_of_several_servers_adds_them_with_the_values_it_gave(cx: &mut TestApp
     assert!(!written.contains("hidden"), "{written}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn opening_the_page_checks_the_servers_and_a_row_offers_what_is_missing(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcpopen-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("directory");
+    let files = SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.set_settings_files(Some(files));
+            // A stand-in for `curl`, which is refused.
+            let script = "cat >/dev/null; printf '\\n401'";
+            workbench.settings.mcp.curl = Some(["sh", "-c", script].map(str::to_owned).into());
+            let server = crate::mcp::McpServer {
+                name: "web".to_owned(),
+                url: Some("https://host.invalid/mcp".to_owned()),
+                ..crate::mcp::McpServer::default()
+            };
+            workbench.put_server("web", Some(&server), cx);
+            workbench.open_mcp_page(window, cx);
+        });
+    });
+    let started = std::time::Instant::now();
+    loop {
+        cx.run_until_parked();
+        let found = cx.update(|_, cx| view.update(cx, |this, _| this.mcp_needs_sign_in("web")));
+        if found {
+            break;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(20),
+            "no answer"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
