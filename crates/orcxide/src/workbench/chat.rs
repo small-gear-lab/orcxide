@@ -9,6 +9,7 @@ pub(super) mod approval;
 mod asides;
 mod branching;
 mod ci;
+pub(in crate::workbench) mod commands;
 mod context_card;
 mod context_menu;
 mod details;
@@ -27,6 +28,7 @@ mod names;
 pub(super) mod new_rows;
 mod opened;
 mod options;
+pub(super) use options::EFFORTS;
 mod panes;
 pub(super) use panes::shows_as_chat;
 mod paths;
@@ -455,7 +457,7 @@ impl Workbench {
     }
 
     /// Whether the agent of the chat is busy with a turn.
-    fn works(chat: &Chat) -> bool {
+    pub(super) fn works(chat: &Chat) -> bool {
         Status::read(&chat.status_file) == Some(Status::Working)
     }
 

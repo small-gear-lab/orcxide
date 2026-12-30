@@ -141,7 +141,7 @@ impl Workbench {
 
     /// Whether the agent takes no words now, because a permission prompt or a question stands. A question of Codex
     /// or of a form is asked without a permission prompt.
-    pub(super) fn holds_input(chat: &Chat) -> bool {
+    pub(in crate::workbench) fn holds_input(chat: &Chat) -> bool {
         Self::asks_permission(chat)
             || chat.asked.is_some() && Status::read(&chat.status_file) == Some(Status::Waiting)
     }

@@ -931,12 +931,16 @@ impl Protocol for Codex {
                 });
                 self.open_thread(core)?;
             }
-            ("compact", "") => {
+            ("compact", "") if self.turn.is_none() && !self.starting => {
                 if let Some(thread) = self.thread.clone() {
                     let params = json!({"threadId": thread});
                     self.request(core, Sent::Other, "thread/compact/start", &params)?;
                 }
             }
+            // As words they would join the running turn.
+            ("clear" | "new" | "compact", "") => core.error(tr(
+                "Wait for pending work and messages to finish before using this command.",
+            ))?,
             _ => return Ok(false),
         }
         Ok(true)

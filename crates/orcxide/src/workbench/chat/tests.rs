@@ -355,6 +355,83 @@ cat > ROOT/key
     drop(place);
 }
 
+/// The field of a structured chat offers the commands of its client, and keeps those that would be lost in it.
+#[gpui_kit::test]
+fn a_structured_chat_takes_its_own_commands(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let root = std::env::temp_dir().join(format!("orcxide-chat-commands-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    let place = Place { root: root.clone() };
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\nexit 0\n");
+    let script = r#"#!/bin/sh
+beside="${ORCXIDE_STATUS%.*}"
+: > "$beside.structured"
+printf s-9 > "$beside.session"
+printf working > "$ORCXIDE_STATUS"
+stty -echo -icanon
+printf '\033[?2004h'
+cat > ROOT/key
+"#
+    .replace("ROOT", &root.to_string_lossy());
+    crate::stand_in::write(root.join("client"), &script);
+    let (view, cx) = workbench(cx);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.status_directory = Some(root.join("status"));
+            workbench.session_roots = Some(orcxide_core::Roots::under(&root));
+            workbench.hook_program = root.join("client").to_string_lossy().into_owned();
+            workbench.agents.default_surface = crate::config::Surface::Chat;
+            let launch = workbench.launches().remove(0);
+            workbench.start_agent(launch, window, cx);
+        });
+    });
+    let until = Instant::now() + Duration::from_secs(10);
+    while !root.join("key").exists() || !view.update(cx, |workbench, _| workbench.chat.is_some()) {
+        assert!(Instant::now() < until, "no chat");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    cx.refresh().expect("drawn");
+    let offered = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        view.update(cx, |workbench, _| {
+            let chat = workbench.chat.as_ref().expect("chat");
+            let offers = chat.composer.offered.iter();
+            offers.map(|offer| offer.insert.clone()).collect::<Vec<_>>()
+        })
+    };
+    cx.simulate_input("/");
+    let menu = offered(cx);
+    assert!(menu.contains(&"/clear".to_owned()), "{menu:?}");
+    assert!(!menu.contains(&"/status".to_owned()), "{menu:?}");
+    // Under a turn the conversation is not cleared: the words stay.
+    cx.simulate_input("clear");
+    cx.simulate_keystrokes("escape enter");
+    cx.run_until_parked();
+    assert_eq!(super::chat_typed(&view, cx), "/clear");
+    cx.simulate_keystrokes("ctrl-a backspace");
+    // A model is chosen in the field, and the client is told.
+    cx.simulate_input("/model");
+    cx.simulate_keystrokes("escape enter");
+    assert_eq!(super::chat_typed(&view, cx), "/model ");
+    assert!(offered(cx).contains(&"opus".to_owned()));
+    cx.simulate_input("Opus");
+    cx.simulate_keystrokes("escape enter");
+    let until = Instant::now() + Duration::from_secs(10);
+    while !std::fs::read_to_string(root.join("key")).is_ok_and(|key| key.contains("/model opus")) {
+        assert!(Instant::now() < until, "the model was not sent");
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let typed = std::fs::read_to_string(root.join("key")).expect("keys");
+    assert!(!typed.contains("/clear"), "{typed:?}");
+    drop(place);
+}
+
 /// `/btw` of a structured chat starts a copy of the conversation that is asked the question, set as the chat is.
 #[gpui_kit::test]
 fn a_side_question_of_a_structured_chat_goes_to_a_copy_of_it(cx: &mut TestAppContext) {

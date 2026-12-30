@@ -5714,6 +5714,13 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   about queued messages, and both on SSH hosts.
 - **`/clear` starts anew in the same tab.** Claude Code takes it itself and names the new conversation; for Codex the
   client opens a new thread. The view follows the conversation whose id the tab now keeps.
+- **The slash commands of a structured chat are Orca's**, not those of a chat in a terminal: `/plan`, `/mcp`,
+  `/model`, `/effort`, `/clear`, `/compact`, for Codex also `/default`, `/new` and `/goal`, and the ones the window
+  runs itself (`/resume`, `/usage`, `/fork`, `/side`, `/btw`). Nothing is typed out as keys and nothing sends the user
+  to the terminal. `/clear` and `/compact` are refused while a turn or a question stands, and `/reset` and `/new` of
+  Claude Code are refused as Orca refuses them. Any other word goes to the agent, as in Orca: its "not available in
+  chat sessions" is reached by no name that is outside its menu. Orca opens a picker for a bare `/model` or `/effort`;
+  orcxide writes the command and a space, and lists the choices under the field.
 - **Not built yet:** the other agents that Orca drives over a protocol of their own (Pi, Muse and ZCode: orcxide runs
   Muse over ACP and the others in a terminal), and structured chats for the bots of agents driven over ACP.
 

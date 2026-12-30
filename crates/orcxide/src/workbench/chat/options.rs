@@ -25,7 +25,7 @@ use crate::workbench::composer::{AFTER_PASTE, BETWEEN_KEYS, Written};
 use crate::workbench::{Id, Workbench};
 
 /// The levels of effort Claude Code takes.
-const EFFORTS: [(&str, &str); 5] = [
+pub(in crate::workbench) const EFFORTS: [(&str, &str); 5] = [
     ("low", "Low"),
     ("medium", "Medium"),
     ("high", "High"),

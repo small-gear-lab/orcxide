@@ -17,18 +17,21 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{
-    Reader, bare_command, files, follow_links, is_image, is_typed_command, pasted_path, rank,
-    skills, slash_commands, trigger, with_reply,
+    Reader, bare_command, files, follow_links, is_image, is_typed_command, models, pasted_path,
+    rank, skills, slash_commands, trigger, with_reply,
 };
 
 use super::Workbench;
+use super::side::Side;
 use crate::config::SendShortcut;
 use crate::hidden_characters::{self, Around, Removal};
 use crate::i18n::{tr, trf};
 use crate::pictures;
-use crate::workbench::chat::Reply;
+use crate::workbench::chat::commands::{self, Held, Typed};
 use crate::workbench::chat::host::{commands_there, files_there, skills_there};
-use crate::workbench::chat::{DecreaseReasoningEffort, IncreaseReasoningEffort};
+use crate::workbench::chat::{
+    Chat, DecreaseReasoningEffort, EFFORTS, IncreaseReasoningEffort, Reply,
+};
 
 /// What Enter does in the field, where that is not what the field does by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +85,60 @@ pub(super) const BETWEEN_KEYS: Duration = Duration::from_millis(16);
 pub(super) enum Written {
     Paste(String),
     Keys(Vec<u8>),
+}
+
+/// Add to `writes` the pictures that are pasted by themselves, and give the message with the other files named in it,
+/// with the wait before it.
+fn as_pasted(
+    text: &str,
+    attached: &[PathBuf],
+    writes: &mut Vec<(Duration, Written)>,
+) -> (Duration, String) {
+    let mut text = text.to_owned();
+    let mut wait = Duration::ZERO;
+    // A pasted path of a picture attaches the picture itself; other files are named in the message.
+    for path in attached {
+        let Some(pasted) = pasted_path(path) else {
+            continue;
+        };
+        if is_image(path) {
+            writes.push((wait, Written::Paste(pasted)));
+            wait = AFTER_PASTE;
+            continue;
+        }
+        let plain = path.to_str() == Some(pasted.as_str());
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        if plain {
+            text.push('@');
+        }
+        text.push_str(&pasted);
+    }
+    (wait, text)
+}
+
+/// Whether the chat is one that orcxide drives over the protocol of Claude Code or Codex.
+fn is_structured(chat: &Chat) -> bool {
+    matches!(chat.kind(), "claude" | "codex")
+        && crate::structured::marker(&chat.status_file).exists()
+}
+
+/// The commands that the menu of a chat of `agent` offers, with what each is for.
+fn offered_commands(agent: &str, structured: bool) -> Vec<(&'static str, &'static str)> {
+    if structured {
+        return commands::menu(agent);
+    }
+    slash_commands(agent)
+        .iter()
+        .map(|c| (c.name, c.description))
+        .collect()
+}
+
+/// What is said beside an offered model or level of effort.
+fn tr_choice(name: &str) -> SharedString {
+    let level = EFFORTS.iter().find(|&&(_, level)| level == name);
+    level.map_or_else(|| name.to_owned().into(), |&(_, level)| tr(level).into())
 }
 
 /// A name that completes what is typed.
@@ -233,8 +290,15 @@ impl Workbench {
             return;
         };
         let agent = chat.kind().to_owned();
+        let structured = is_structured(chat);
         let input = chat.composer.input.read(cx);
         let (value, cursor) = (input.value(), input.cursor());
+        if structured && self.suggest_argument(&value, cursor, cx) {
+            return;
+        }
+        let Some(chat) = &self.chat else {
+            return;
+        };
         let typed = value
             .get(..cursor)
             .and_then(|before| trigger(before, &agent));
@@ -276,9 +340,9 @@ impl Workbench {
             // A command starts the message; a skill can be named anywhere.
             if sigil == '/' && start == 0 {
                 names.extend(
-                    slash_commands(&agent)
-                        .iter()
-                        .map(|c| (c.name.to_owned(), tr(c.description).into())),
+                    offered_commands(&agent, structured)
+                        .into_iter()
+                        .map(|(name, about)| (name.to_owned(), tr(about).into())),
                 );
             }
             names.extend(self.skill_names(&agent));
@@ -294,10 +358,16 @@ impl Workbench {
         let labels: Vec<String> = names.iter().map(|(name, _)| name.clone()).collect();
         let offered = rank(&query, &labels)
             .into_iter()
-            .take(OFFERED)
+            // The whole menu of a structured chat is short enough to be shown.
+            .take(if structured && sigil == '/' {
+                OFFERED * 2
+            } else {
+                OFFERED
+            })
             .map(|at| {
                 let (name, about) = names[at].clone();
-                let command = slash_commands(&agent).iter().any(|c| c.name == name);
+                let mut listed = offered_commands(&agent, structured).into_iter();
+                let command = listed.any(|(listed, _)| listed == name);
                 let insert = match sigil {
                     // A bot is named as it is called: the whole name is looked for after the `@`.
                     '@' if at < bots => format!("@{name}"),
@@ -319,6 +389,156 @@ impl Workbench {
             composer.selected = 0;
         }
         cx.notify();
+    }
+
+    /// The models or the levels of effort of a structured chat, by their values and names.
+    fn choices(chat: &Chat, command: &str) -> Vec<(String, String)> {
+        let live = crate::structured::Live::read(&chat.status_file).unwrap_or_default();
+        let claude = chat.kind() == "claude";
+        let owned = |(value, name): (&str, &str)| (value.to_owned(), name.to_owned());
+        if command == "model" {
+            if claude && live.models.is_empty() {
+                return models("claude")
+                    .iter()
+                    .map(|m| owned((m.id, m.name)))
+                    .collect();
+            }
+            return live.models.into_iter().map(|m| (m.id, m.name)).collect();
+        }
+        let current = live.model.unwrap_or_default();
+        let named = live.models.into_iter().find(|model| model.id == current);
+        let efforts = named.map(|model| model.efforts);
+        let efforts = efforts.filter(|efforts| !efforts.is_empty());
+        efforts.map_or_else(
+            || EFFORTS.iter().map(|&level| owned(level)).collect(),
+            |efforts| efforts.into_iter().map(|e| (e.clone(), e)).collect(),
+        )
+    }
+
+    /// Offer the choices of `/model` or `/effort` of a structured chat while its argument is typed; false when that
+    /// is not what is typed.
+    fn suggest_argument(&mut self, value: &str, cursor: usize, cx: &mut Context<Self>) -> bool {
+        let Some(chat) = &self.chat else {
+            return false;
+        };
+        let Some(before) = value.get(..cursor).filter(|before| !before.contains('\n')) else {
+            return false;
+        };
+        let Some((command, query)) = ["model", "effort"].into_iter().find_map(|command| {
+            let rest = before.strip_prefix('/')?.strip_prefix(command)?;
+            Some((command, rest.strip_prefix(' ')?))
+        }) else {
+            return false;
+        };
+        let start = cursor - query.len();
+        if chat.composer.dismissed == Some(start) {
+            return false;
+        }
+        let choices = Self::choices(chat, command);
+        let labels: Vec<String> = choices
+            .iter()
+            .map(|(value, name)| format!("{value} {name}"))
+            .collect();
+        let offered = rank(query, &labels)
+            .into_iter()
+            .map(|at| {
+                let (value, name) = choices[at].clone();
+                Offer {
+                    start,
+                    insert: value,
+                    about: tr_choice(&name),
+                }
+            })
+            .collect();
+        if let Some(composer) = self.composer_mut() {
+            composer.offered = offered;
+            composer.selected = 0;
+        }
+        cx.notify();
+        true
+    }
+
+    /// Do what a structured chat does with a command that is not for its agent; false when the words are.
+    fn chat_command(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(chat) = self.chat.as_ref().filter(|chat| is_structured(chat)) else {
+            return false;
+        };
+        let (pane, agent) = (chat.pane, chat.kind().to_owned());
+        let attached = !chat.composer.attached.is_empty();
+        let name = text.strip_prefix('/').unwrap_or_default();
+        let name = name.split_whitespace().next().unwrap_or_default();
+        let choices = Self::choices(chat, name);
+        let held = Held {
+            working: Self::works(chat),
+            asked: Self::holds_input(chat),
+        };
+        let custom = self.command_names(&agent);
+        let skills = self.skill_names(&agent);
+        let own = |name: &str| custom.iter().chain(&skills).any(|(had, _)| had == name);
+        let done = commands::typed(&agent, text, &choices, held, own);
+        if done == Typed::Message {
+            return false;
+        }
+        // What is not sent stays in the field, without the line that its Enter left.
+        let kept = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
+            this.fill(text, window, cx);
+            this.dismiss_offers(cx);
+        };
+        if attached {
+            kept(self, window, cx);
+            let why = tr("Remove attachments before using a chat-session command.");
+            self.sidebar.report(why.to_owned());
+            cx.notify();
+            return true;
+        }
+        match done {
+            Typed::Message => {}
+            Typed::Refused(why) => {
+                kept(self, window, cx);
+                self.sidebar.report(why);
+                cx.notify();
+            }
+            Typed::Choose(command) => self.fill(&format!("/{command} "), window, cx),
+            Typed::Run(line) => {
+                self.fill("", window, cx);
+                let writes = vec![
+                    (Duration::ZERO, Written::Paste(line)),
+                    (AFTER_PASTE, Written::Keys(b"\r".to_vec())),
+                ];
+                self.write_to(pane, &agent, writes, Kept::Nothing, cx);
+            }
+            Typed::Servers => {
+                self.fill("", window, cx);
+                self.open_mcp_tray(window, cx);
+            }
+            Typed::Sessions(query) => {
+                self.fill("", window, cx);
+                if self.shown_side() != Some(Side::Sessions) {
+                    self.toggle_side(Side::Sessions, window, cx);
+                }
+                if let Some(filter) = self.past.as_ref().map(|past| past.filter.clone()) {
+                    filter.update(cx, |input, cx| input.set_value(query, window, cx));
+                    self.search_past(cx);
+                }
+            }
+        }
+        true
+    }
+
+    /// Put `words` in place of what is in the field.
+    fn fill(&mut self, words: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(composer) = self.composer_mut() else {
+            return;
+        };
+        composer.offered.clear();
+        composer.dismissed = None;
+        let input = composer.input.clone();
+        input.update(cx, |input, cx| {
+            input.set_value(words.to_owned(), window, cx);
+            input.set_selected_range(words.len()..words.len(), cx);
+            input.focus(window, cx);
+        });
+        self.suggest(window, cx);
     }
 
     /// The bots that a message can name, with what each is for. Only the agents whose hooks read what orcxide adds
@@ -732,12 +952,16 @@ impl Workbench {
             self.leave_unsent(pane, &value, window, cx);
             return;
         }
-        if attached.is_empty() && self.own_command(text.trim(), window, cx) {
+        if attached.is_empty() && self.own_command(text.trim(), window, cx)
+            || self.chat_command(&text, window, cx)
+        {
             return;
         }
         let Some(chat) = self.chat.as_ref() else {
             return;
         };
+        // The client of a structured chat has no screens of its own, and takes a command as it is pasted.
+        let structured = is_structured(chat);
         let typed = value.trim_end_matches('\n').to_owned();
         // A command goes as it is: the agent would not take it for one after a quote.
         if let Some(reply) = &chat.composer.reply
@@ -747,15 +971,15 @@ impl Workbench {
             text = with_reply(&text, reply.agent.as_deref(), &reply.excerpt);
         }
         // A command and a file go at once; what is only words waits for the turn to end.
-        let queued = attached.is_empty()
-            && !is_typed_command(&agent, &text)
-            && self.queue_message(&text, reverse, cx);
+        let typed_out = !structured && is_typed_command(&agent, &text);
+        let queued = attached.is_empty() && !typed_out && self.queue_message(&text, reverse, cx);
         let mut writes = Vec::new();
-        let shows_terminal =
-            attached.is_empty() && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
+        let shows_terminal = !structured
+            && attached.is_empty()
+            && bare_command(&agent, &text).is_some_and(|c| c.opens_in_terminal);
         if queued {
             // It is kept; only the field is emptied below.
-        } else if attached.is_empty() && is_typed_command(&agent, &text) {
+        } else if attached.is_empty() && typed_out {
             // Ctrl+U takes away what was left in its field.
             writes.push((Duration::ZERO, Written::Keys(vec![0x15])));
             writes.extend(
@@ -765,29 +989,10 @@ impl Workbench {
             );
             writes.push((BETWEEN_KEYS, Written::Keys(b"\r".to_vec())));
         } else {
-            let mut wait = Duration::ZERO;
-            // A pasted path of a picture attaches the picture itself; other files are named in the message.
-            for path in &attached {
-                let Some(pasted) = pasted_path(path) else {
-                    continue;
-                };
-                if is_image(path) {
-                    writes.push((wait, Written::Paste(pasted)));
-                    wait = AFTER_PASTE;
-                    continue;
-                }
-                let plain = path.to_str() == Some(pasted.as_str());
-                if !text.is_empty() {
-                    text.push('\n');
-                }
-                if plain {
-                    text.push('@');
-                }
-                text.push_str(&pasted);
-            }
-            if !text.is_empty() {
-                self.snapshot_before(pane, &agent, &text, cx);
-                writes.push((wait, Written::Paste(text)));
+            let (wait, message) = as_pasted(&text, &attached, &mut writes);
+            if !message.is_empty() {
+                self.snapshot_before(pane, &agent, &message, cx);
+                writes.push((wait, Written::Paste(message)));
             }
             writes.push((AFTER_PASTE, Written::Keys(b"\r".to_vec())));
         }
