@@ -153,6 +153,8 @@ pub(super) struct Roster {
     pub(super) drafts: super::bot_field::Drafts,
     /// The bot whose items are on screen, with the mark of them as they were opened.
     pub(super) items_looked: Option<(String, i64)>,
+    /// The bot that was just made, whose first screen stands until it answers.
+    pub(super) fresh: Option<String>,
     /// The tidy-up of the bots whose page was read, by folder.
     pub(super) tidies: HashMap<String, orcxide_core::Tidy>,
     /// The bot whose memory is being tidied.
@@ -280,6 +282,7 @@ impl Default for Roster {
             room: Room::default(),
             drafts: super::bot_field::Drafts::default(),
             items_looked: None,
+            fresh: None,
         }
     }
 }
@@ -606,6 +609,8 @@ impl Workbench {
         self.fold_bots(false);
         self.read_bots();
         self.enter_workspace(Some(bot.home.clone()));
+        // One made for workspaces is set up by taking them over.
+        self.bots.fresh = (hand_over.is_none() && offered.is_none()).then(|| bot.folder.clone());
         let started = self.start_home_chat(bot, Some(&kickoff), window, cx);
         if started && let Some((path, _)) = &hand_over {
             self.keep_handed(path, &bot.folder);

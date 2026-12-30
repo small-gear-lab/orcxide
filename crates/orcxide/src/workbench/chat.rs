@@ -16,6 +16,8 @@ mod context_card;
 mod context_menu;
 mod details;
 mod find;
+mod first_look;
+mod first_screen;
 mod handoff;
 mod html_preview;
 pub(super) use find::FindInChat;
@@ -268,6 +270,8 @@ const fn chat_width(width: ChatWidth) -> Option<Rems> {
 impl Workbench {
     /// Keep with the chat in `pane` what it knows of its bot.
     fn note_bot_chat(&mut self, pane: Id) {
+        // By what was read before, so that a cleared chat does not bring the first screen back.
+        self.end_first_screen(pane);
         let bot = self.bot_of_chat();
         if let Some(chat) = self.chat_mut(pane) {
             chat.bot = bot;
@@ -931,7 +935,10 @@ impl Workbench {
             .flex_col()
             .gap_2()
             .children(Self::context_card(chat, cx))
-            .child(self.messages_area(chat, cx))
+            .map(|menu| match self.first_screen(chat, cx) {
+                Some(screen) => menu.child(screen),
+                None => menu.child(self.messages_area(chat, cx)),
+            })
             .children(asks.then_some(tr(
                 "The agent asks for input: answer it in the terminal (Ctrl+Shift+J)",
             )))

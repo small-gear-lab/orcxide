@@ -6526,3 +6526,13 @@ As in Orca, an item that anyone but the owner changed since the list was last lo
 its group; the dots stay while the list is open. The mark is kept with the items, for each bot.
 
 - **Not as Orca:** the marks are by the second, not by the number of an event.
+
+## Bots: the first screen of a new bot
+
+As in Orca, the Home Chat of a bot that has not answered its first message shows who it is, the steps "Create bot",
+"Start <agent>" and "First message", "Try again" and the sign-in where the turn failed, and a row for each thing it
+reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
+
+- **Not as Orca:** no "Details" of a failure and no offer to install the agent; a failure is told by the status of
+  the chat (done or failed without a word). A bot made for a workspace goes straight to its chat.
+- Not verified: with a real agent, both the steps and the counts.

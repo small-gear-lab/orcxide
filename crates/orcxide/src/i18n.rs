@@ -911,6 +911,13 @@ mod tests {
         "pr create",
         "issue comment",
         "issue create",
+        // What the commands of a new bot print or are called, which its first screen counts by.
+        "No repos found.",
+        "No Linear issues found.",
+        "No worktrees found.",
+        "no mcp servers",
+        "gh search prs",
+        "gh pr list",
     ];
 
     #[test]
