@@ -7023,5 +7023,6 @@
   "Close (Escape)": "閉じる (Escape)",
   "Replace (Enter)": "置換 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "すべて置換 (Ctrl+Alt+Enter)",
-  "Toggle Replace": "置換の切り替え"
+  "Toggle Replace": "置換の切り替え",
+  "Hook: {}": "フック: {}"
 }

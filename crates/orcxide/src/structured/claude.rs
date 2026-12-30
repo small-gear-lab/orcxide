@@ -416,6 +416,13 @@ impl Claude {
                 self.in_mode(core, text(message, "permissionMode"));
             }
             "compact_boundary" => core.doing(None),
+            // A warning of Claude Code, such as that a hook blocked what was said.
+            "informational" => {
+                if let Some(words) = orcxide_core::claude_warning(message) {
+                    core.show(&format!("\n{words}\n"))?;
+                    core.change(true, |live| live.notices.push(words));
+                }
+            }
             "init" => {
                 self.in_mode(core, text(message, "permissionMode"));
                 let id = text(message, "session_id");

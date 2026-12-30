@@ -7024,5 +7024,6 @@
   "Close (Escape)": "關閉 (Escape)",
   "Replace (Enter)": "取代 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "全部取代 (Ctrl+Alt+Enter)",
-  "Toggle Replace": "切換取代"
+  "Toggle Replace": "切換取代",
+  "Hook: {}": "掛鉤：{}"
 }

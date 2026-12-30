@@ -7314,5 +7314,6 @@
   "Close (Escape)": "Закрыть (Escape)",
   "Replace (Enter)": "Заменить (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "Заменить все (Ctrl+Alt+Enter)",
-  "Toggle Replace": "Переключить замену"
+  "Toggle Replace": "Переключить замену",
+  "Hook: {}": "Хук: {}"
 }

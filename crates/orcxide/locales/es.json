@@ -7134,5 +7134,6 @@
   "Close (Escape)": "Cerrar (Escape)",
   "Replace (Enter)": "Reemplazar (Intro)",
   "Replace All (Ctrl+Alt+Enter)": "Reemplazar todo (Ctrl+Alt+Intro)",
-  "Toggle Replace": "Alternar reemplazo"
+  "Toggle Replace": "Alternar reemplazo",
+  "Hook: {}": "Hook: {}"
 }

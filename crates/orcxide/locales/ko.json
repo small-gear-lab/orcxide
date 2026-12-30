@@ -7024,5 +7024,6 @@
   "Close (Escape)": "닫기 (Esc)",
   "Replace (Enter)": "바꾸기 (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "모두 바꾸기 (Ctrl+Alt+Enter)",
-  "Toggle Replace": "바꾸기 설정/해제"
+  "Toggle Replace": "바꾸기 설정/해제",
+  "Hook: {}": "훅: {}"
 }

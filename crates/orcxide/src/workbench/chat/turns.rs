@@ -62,7 +62,13 @@ fn outlives(message: &Message) -> bool {
 const fn explains(message: &Message) -> bool {
     matches!(
         message.aside,
-        Some(Aside::Compaction | Aside::ContextCleared | Aside::Interrupted | Aside::Warning)
+        Some(
+            Aside::Compaction
+                | Aside::ContextCleared
+                | Aside::Interrupted
+                | Aside::Warning
+                | Aside::Hook
+        )
     )
 }
 

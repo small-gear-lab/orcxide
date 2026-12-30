@@ -1,7 +1,7 @@
 //! The past conversations that agents keep on this machine.
 
 mod asides;
-pub use asides::Aside;
+pub use asides::{Aside, claude_warning};
 mod cache;
 mod calls;
 pub use calls::{Call, Change, FileEdit, Line};

@@ -6306,3 +6306,9 @@ the agent beside it where the title does not name it.
 Missing from that order: the title of an orchestration task, the name a terminal agent puts in the title of its
 terminal, and the name of a past conversation of the pane. The icon stays that of a terminal, where Orca shows the
 logo of the agent.
+
+## What hooks say in a chat
+
+As in Orca: a Stop hook that sends the agent back to work is one quiet line, "Hook: …", with the longer words on a
+click, and a warning of Claude Code in a structured chat says what a hook blocked or stopped without the copy of the
+prompt. A hook that only fails stays out of the chat, as in Orca's structured chats.

@@ -3,16 +3,19 @@
 //   src/renderer/src/components/native-chat/messages/reasoning/NativeChatReasoningRow.tsx
 //   src/renderer/src/components/native-chat/messages/notices/NativeChatCompactionRow.tsx
 //   src/shared/native-chat/transcript/notices/native-chat-notice.ts
+//   src/renderer/src/components/native-chat/messages/notices/NativeChatHookRow.tsx (at commit 16eda7de0)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! The reasoning of the agent, folded, and the lines for what happened to the conversation.
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{Aside, Message};
 
 use super::{Chat, rows};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
 /// A line across the chat with its label.
@@ -65,6 +68,7 @@ impl Workbench {
                 })
                 .child(message.text.clone())
                 .into_any_element(),
+            Aside::Hook => Self::hook_row(chat, index, message, cx),
             Aside::Reasoning => {
                 // By what it is, so that it stays open when earlier messages come above it.
                 let key = format!("reasoning-{:?}-{}", message.at, message.text.len());
@@ -102,6 +106,44 @@ impl Workbench {
                     .into_any_element()
             }
         }
+    }
+
+    /// What the user's own hook told the agent: one quiet line, with the longer words on a click.
+    fn hook_row(chat: &Chat, index: usize, message: &Message, cx: &Context<Self>) -> AnyElement {
+        const LINE: usize = 80;
+        let reason = &message.text;
+        let first = reason.split('\n').next().unwrap_or_default();
+        let longer = reason.chars().count() > LINE || first != reason;
+        let key = format!("hook-{:?}-{}", message.at, reason.len());
+        let open = longer && chat.opened.contains(&key);
+        let head = div()
+            .id(("hook", index))
+            .debug_selector(move || format!("aside-{index}"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .text_color(cx.theme().muted_foreground)
+            .child(Icon::new(IconName::Webhook).size_3p5())
+            .child(div().min_w_0().truncate().child(trf("Hook: {}", &[first])))
+            .when(longer, |head| {
+                head.cursor_pointer()
+                    .child(if open { "▾" } else { "▸" })
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)))
+            });
+        let body = open.then(|| {
+            div()
+                .debug_selector(|| "hook-reason".to_owned())
+                .pl_4()
+                .text_color(cx.theme().muted_foreground)
+                .child(reason.clone())
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(head)
+            .children(body)
+            .into_any_element()
     }
 
     /// Open a row of the chat that is folded, or fold it again.

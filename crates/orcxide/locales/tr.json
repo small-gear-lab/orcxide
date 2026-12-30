@@ -7051,5 +7051,6 @@
   "Close (Escape)": "Kapat (Escape)",
   "Replace (Enter)": "Değiştir (Enter)",
   "Replace All (Ctrl+Alt+Enter)": "Tümünü değiştir (Ctrl+Alt+Enter)",
-  "Toggle Replace": "Değiştirmeyi aç/kapat"
+  "Toggle Replace": "Değiştirmeyi aç/kapat",
+  "Hook: {}": "Kanca: {}"
 }
