@@ -7303,5 +7303,16 @@
   "Repository root": "Корень репозитория",
   "Reading folders…": "Чтение папок…",
   "Could not read this folder. Type the path instead.": "Не удалось прочитать эту папку. Введите путь вручную.",
-  "No folders found.": "Папки не найдены."
+  "No folders found.": "Папки не найдены.",
+  "Find": "Найти",
+  "Match Case (Alt+C)": "Учитывать регистр (Alt+C)",
+  "Match Whole Word (Alt+W)": "Слово целиком (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Использовать регулярное выражение (Alt+R)",
+  "Previous Match (Shift+Enter)": "Предыдущее совпадение (Shift+Enter)",
+  "Next Match (Enter)": "Следующее совпадение (Enter)",
+  "Find in Selection (Alt+L)": "Найти в выделении (Alt+L)",
+  "Close (Escape)": "Закрыть (Escape)",
+  "Replace (Enter)": "Заменить (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "Заменить все (Ctrl+Alt+Enter)",
+  "Toggle Replace": "Переключить замену"
 }

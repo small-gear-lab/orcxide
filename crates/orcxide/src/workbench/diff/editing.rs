@@ -136,12 +136,17 @@ impl Workbench {
             return;
         };
         // Lines that wrap would not stand level.
-        new.update(cx, |new, cx| new.set_soft_wrap(false, window, cx));
+        new.update(cx, |new, cx| {
+            new.set_soft_wrap(false, window, cx);
+            // A diff has no bar of its own: its editors keep theirs.
+            new.set_searchable(true, cx);
+        });
         let language = Self::language_of(&path, &text);
         let old = cx.new(|cx| {
             EditorState::new(window, cx)
                 .language(language)
                 .line_number(true)
+                .searchable(true)
                 .soft_wrap(false)
                 .default_value(text)
         });
@@ -210,6 +215,8 @@ impl Workbench {
         marks.dispose(cx);
         editing.new.update(cx, |new, cx| {
             new.set_spacer_provider(None, cx);
+            new.close_search(cx);
+            new.set_searchable(false, cx);
             new.set_soft_wrap(wrap, window, cx);
         });
         cx.notify();

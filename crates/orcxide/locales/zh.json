@@ -7013,5 +7013,16 @@
   "Repository root": "仓库根目录",
   "Reading folders…": "正在读取文件夹…",
   "Could not read this folder. Type the path instead.": "无法读取此文件夹，请改为输入路径",
-  "No folders found.": "未找到文件夹"
+  "No folders found.": "未找到文件夹",
+  "Find": "查找",
+  "Match Case (Alt+C)": "区分大小写 (Alt+C)",
+  "Match Whole Word (Alt+W)": "全字匹配 (Alt+W)",
+  "Use Regular Expression (Alt+R)": "使用正则表达式 (Alt+R)",
+  "Previous Match (Shift+Enter)": "上一个匹配项 (Shift+Enter)",
+  "Next Match (Enter)": "下一个匹配项 (Enter)",
+  "Find in Selection (Alt+L)": "在选定内容中查找 (Alt+L)",
+  "Close (Escape)": "关闭 (Escape)",
+  "Replace (Enter)": "替换 (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "全部替换 (Ctrl+Alt+Enter)",
+  "Toggle Replace": "切换替换"
 }

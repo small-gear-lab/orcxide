@@ -7119,5 +7119,16 @@
   "Repository root": "Raiz do repositório",
   "Reading folders…": "Lendo pastas…",
   "Could not read this folder. Type the path instead.": "Não foi possível ler esta pasta. Digite o caminho.",
-  "No folders found.": "Nenhuma pasta encontrada."
+  "No folders found.": "Nenhuma pasta encontrada.",
+  "Find": "Localizar",
+  "Match Case (Alt+C)": "Diferenciar maiúsculas de minúsculas (Alt+C)",
+  "Match Whole Word (Alt+W)": "Coincidir palavra inteira (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Usar expressão regular (Alt+R)",
+  "Previous Match (Shift+Enter)": "Correspondência anterior (Shift+Enter)",
+  "Next Match (Enter)": "Próxima correspondência (Enter)",
+  "Find in Selection (Alt+L)": "Localizar na seleção (Alt+L)",
+  "Close (Escape)": "Fechar (Escape)",
+  "Replace (Enter)": "Substituir (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "Substituir tudo (Ctrl+Alt+Enter)",
+  "Toggle Replace": "Alternar substituição"
 }

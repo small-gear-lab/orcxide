@@ -7012,5 +7012,16 @@
   "Repository root": "リポジトリのルート",
   "Reading folders…": "フォルダーを読み込み中…",
   "Could not read this folder. Type the path instead.": "このフォルダーを読み取れませんでした。パスを直接入力してください。",
-  "No folders found.": "フォルダーが見つかりません。"
+  "No folders found.": "フォルダーが見つかりません。",
+  "Find": "検索",
+  "Match Case (Alt+C)": "大文字と小文字を区別する (Alt+C)",
+  "Match Whole Word (Alt+W)": "単語単位で検索する (Alt+W)",
+  "Use Regular Expression (Alt+R)": "正規表現を使用する (Alt+R)",
+  "Previous Match (Shift+Enter)": "前の一致項目 (Shift+Enter)",
+  "Next Match (Enter)": "次の一致項目 (Enter)",
+  "Find in Selection (Alt+L)": "選択範囲を検索 (Alt+L)",
+  "Close (Escape)": "閉じる (Escape)",
+  "Replace (Enter)": "置換 (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "すべて置換 (Ctrl+Alt+Enter)",
+  "Toggle Replace": "置換の切り替え"
 }

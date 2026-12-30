@@ -7123,5 +7123,16 @@
   "Repository root": "Raíz del repositorio",
   "Reading folders…": "Leyendo carpetas…",
   "Could not read this folder. Type the path instead.": "No se pudo leer esta carpeta. Escribe la ruta en su lugar.",
-  "No folders found.": "No se encontraron carpetas."
+  "No folders found.": "No se encontraron carpetas.",
+  "Find": "Buscar",
+  "Match Case (Alt+C)": "Coincidir mayúsculas y minúsculas (Alt+C)",
+  "Match Whole Word (Alt+W)": "Solo palabras completas (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Usar expresión regular (Alt+R)",
+  "Previous Match (Shift+Enter)": "Coincidencia anterior (Mayús+Intro)",
+  "Next Match (Enter)": "Coincidencia siguiente (Intro)",
+  "Find in Selection (Alt+L)": "Buscar en la selección (Alt+L)",
+  "Close (Escape)": "Cerrar (Escape)",
+  "Replace (Enter)": "Reemplazar (Intro)",
+  "Replace All (Ctrl+Alt+Enter)": "Reemplazar todo (Ctrl+Alt+Intro)",
+  "Toggle Replace": "Alternar reemplazo"
 }

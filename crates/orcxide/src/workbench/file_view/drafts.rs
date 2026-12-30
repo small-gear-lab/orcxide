@@ -277,7 +277,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let editor = self.new_editor(&draft.path, &draft.text, window, cx);
+        let editor = self.new_file_editor(&draft.path, &draft.text, window, cx);
         let document = self.attend(&draft.path, &editor, window, cx);
         let Some(file) = self.files.iter_mut().find(|file| file.id == id) else {
             return;

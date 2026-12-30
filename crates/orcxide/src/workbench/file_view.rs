@@ -37,6 +37,9 @@ mod preview_search;
 mod reading;
 mod review;
 mod rope;
+mod search;
+#[cfg(test)]
+mod search_tests;
 mod table;
 mod untitled;
 pub(in crate::workbench) mod viewer;
@@ -80,7 +83,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::diff::DiffState;
 use gpui_kit::component::input::{
-    Editor, EditorState, Position, Replace, Rope, Search, Undo, default_context_menu,
+    Editor, EditorState, Escape, Position, Replace, Rope, Search, Undo, default_context_menu,
 };
 use gpui_kit::component::text::{MarkdownExtensions, TextView};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -174,6 +177,8 @@ pub(super) struct FileView {
     form: Option<Box<forms::Filled>>,
     /// The bar that searches a PDF, while it is open.
     find: Option<find::Find>,
+    /// The bar that finds in the source.
+    search: Option<Box<search::Search>>,
     /// The bar that asks for a line, while it is open.
     goto: Option<editing::Goto>,
     cursors: editing::Cursors,
@@ -594,6 +599,18 @@ impl Workbench {
         Some((file.path.clone(), at.line + 1, at.character + 1))
     }
 
+    /// What is selected in the editor of the file that is open.
+    #[cfg(test)]
+    pub(super) fn selection_in_file(&self, cx: &App) -> Option<String> {
+        match &self.file()?.content {
+            Content::Text { editor, .. } => {
+                let editor = editor.read(cx);
+                Some(editor.value()[editor.selected_range()].to_owned())
+            }
+            _ => None,
+        }
+    }
+
     /// The text of the editor of the file that is open.
     #[cfg(test)]
     pub(super) fn text_in_file(&self, cx: &App) -> Option<String> {
@@ -702,6 +719,36 @@ impl Workbench {
         }
     }
 
+    /// What a tab of a Markdown file keeps for its preview.
+    fn reading_of(
+        content: &Content,
+        preview: Option<Preview>,
+        cx: &mut Context<Self>,
+    ) -> Option<Reading> {
+        let (Content::Text { disk, .. }, Some(Preview::Markdown)) = (content, preview) else {
+            return None;
+        };
+        let shown = if disk.len() <= LARGEST_PREVIEWED {
+            disk.to_string()
+        } else {
+            String::new()
+        };
+        Some(Reading::new(shown, cx))
+    }
+
+    /// The editor of a tab of the file at `path`, which this window's own bar searches.
+    pub(super) fn new_file_editor(
+        &self,
+        path: &Path,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<EditorState> {
+        let editor = self.new_editor(path, text, window, cx);
+        editor.update(cx, |editor, cx| editor.set_searchable(false, cx));
+        editor
+    }
+
     /// Read the file for a tab of the workspace that is shown.
     /// The editor of the file at `path`, holding `text`.
     pub(super) fn new_editor(
@@ -761,7 +808,7 @@ impl Workbench {
         } else {
             match read_text(&path, self.how_to_read(&path)) {
                 Ok((disk, form)) => {
-                    let editor = self.new_editor(&path, &disk, window, cx);
+                    let editor = self.new_file_editor(&path, &disk, window, cx);
                     let document = self.attend(&path, &editor, window, cx);
                     Content::Text {
                         editor,
@@ -786,17 +833,7 @@ impl Workbench {
         if look == Look::Preview && preview == Some(Preview::Mermaid) {
             Self::render_pages(What::Diagram, path.clone(), window, cx);
         }
-        let reading = match (&content, preview) {
-            (Content::Text { disk, .. }, Some(Preview::Markdown)) => {
-                let shown = if disk.len() <= LARGEST_PREVIEWED {
-                    disk.to_string()
-                } else {
-                    String::new()
-                };
-                Some(Reading::new(shown, cx))
-            }
-            _ => None,
-        };
+        let reading = Self::reading_of(&content, preview, cx);
         let mut cursors = editing::Cursors::default();
         if let Content::Text { editor, .. } = &content {
             cursors.note(editor.read(cx));
@@ -817,6 +854,7 @@ impl Workbench {
             zoom: viewer::Zoom::default(),
             form: None,
             find: None,
+            search: None,
             goto: None,
             cursors,
             navigation,
@@ -1080,6 +1118,7 @@ impl Workbench {
             new.keep_choices(*kept);
         }
         let shown = matches!(old.content, Content::Text { .. });
+        let searched = old.search.take();
         // A video that changed on disk keeps its notes, and goes on from where it was.
         if let (Content::Media(new), Content::Media(old)) = (&read.content, &old.content) {
             new.update(cx, |new, cx| new.take_over(old, cx));
@@ -1098,6 +1137,9 @@ impl Workbench {
         };
         self.sync_table(id, cx);
         self.sync_notebook(id, window, cx);
+        if let Some(searched) = searched {
+            self.carry_search(id, &searched, window, cx);
+        }
         cx.notify();
     }
 
@@ -1736,19 +1778,9 @@ impl Workbench {
             .into_any_element()
     }
 
-    /// Search the editor that is typed in, and replace in it. Where no editor has the keys, show the source and
-    /// search it there. A PDF has a bar of its own.
+    /// Search the source of the file, and replace in it, with the bar of this window. Where a preview is shown that
+    /// cannot be searched, show the source and search there. A PDF has a bar of its own.
     fn find_in_file(&mut self, replace: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(file) = self.file()
-            && file.look == Look::Source
-            && let Content::Text { editor, .. } = &file.content
-            && editor.focus_handle(cx).is_focused(window)
-        {
-            editor
-                .clone()
-                .update(cx, |editor, cx| editor.open_search(replace, cx));
-            return;
-        }
         let Some(file) = self.file_mut() else {
             return;
         };
@@ -1758,11 +1790,11 @@ impl Workbench {
             cx.stop_propagation();
             return;
         }
-        let Content::Text { editor, .. } = &file.content else {
+        if !matches!(file.content, Content::Text { .. }) {
             return;
-        };
+        }
         // The text of a notebook is not for reading.
-        if file.look == Look::Source || Preview::of(&file.path) == Some(Preview::Notebook) {
+        if file.look == Look::Preview && Preview::of(&file.path) == Some(Preview::Notebook) {
             // Another editor of this view, as a cell of a notebook, has a search of its own.
             let search: Box<dyn Action> = if replace {
                 Box::new(Replace)
@@ -1779,12 +1811,8 @@ impl Workbench {
             cx.stop_propagation();
             return;
         }
-        let editor = editor.clone();
         file.look = Look::Source;
-        editor.update(cx, |editor, cx| {
-            editor.focus(window, cx);
-            editor.open_search(replace, cx);
-        });
+        self.open_file_search(replace, window, cx);
         cx.stop_propagation();
         cx.notify();
     }
@@ -1838,6 +1866,21 @@ impl Workbench {
             this.navigate(true, window, cx);
         }))
         .on_action(cx.listener(|this, _: &GoToSymbol, window, cx| this.find_symbol(window, cx)))
+    }
+
+    /// The keys of the bar that finds in the source, which come before those of the editor.
+    fn search_actions(view: Stateful<Div>, cx: &Context<Self>) -> Stateful<Div> {
+        view.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if this.search_key(&event.keystroke, window, cx) {
+                cx.stop_propagation();
+            }
+        }))
+        // The editor and the fields of the bar pass Escape on when there is nothing else to leave.
+        .on_action(cx.listener(|this, _: &Escape, window, cx| {
+            if !this.escape_search(window, cx) {
+                cx.propagate();
+            }
+        }))
     }
 
     /// The bar over a file with conflict markers, where its source is shown.
@@ -1912,7 +1955,7 @@ impl Workbench {
             .children(self.inline_blame(file.look == Look::Source));
         let view = Self::code_actions(Self::editing_actions(div().id("file"), cx), cx);
         let view = Self::navigation_actions(view, id, cx);
-        let view = Self::gutter_actions(view, cx);
+        let view = Self::search_actions(Self::gutter_actions(view, cx), cx);
         view.when(focused, |view| {
             view.key_context(CONTEXT).track_focus(&self.overlay_focus)
         })
@@ -1957,6 +2000,7 @@ impl Workbench {
                         .map_or_else(|| self.file_body(file, cx), IntoElement::into_any_element),
                 )
                 .children(Self::json_problems(file, cx))
+                .children(Self::search_bar(file, cx))
                 .children(Self::lightbox(file, cx))
                 .children(Self::save_as_dialog(file, cx)),
         )

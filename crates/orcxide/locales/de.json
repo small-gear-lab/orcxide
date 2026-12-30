@@ -7113,5 +7113,16 @@
   "Repository root": "Repository-Stammverzeichnis",
   "Reading folders…": "Ordner werden gelesen…",
   "Could not read this folder. Type the path instead.": "Dieser Ordner konnte nicht gelesen werden. Stattdessen den Pfad eingeben.",
-  "No folders found.": "Keine Ordner gefunden."
+  "No folders found.": "Keine Ordner gefunden.",
+  "Find": "Suchen",
+  "Match Case (Alt+C)": "Groß-/Kleinschreibung beachten (Alt+C)",
+  "Match Whole Word (Alt+W)": "Nur ganzes Wort (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Regulären Ausdruck verwenden (Alt+R)",
+  "Previous Match (Shift+Enter)": "Vorheriger Treffer (Umschalt+Eingabe)",
+  "Next Match (Enter)": "Nächster Treffer (Eingabe)",
+  "Find in Selection (Alt+L)": "In Auswahl suchen (Alt+L)",
+  "Close (Escape)": "Schließen (Escape)",
+  "Replace (Enter)": "Ersetzen (Eingabe)",
+  "Replace All (Ctrl+Alt+Enter)": "Alle ersetzen (Strg+Alt+Eingabe)",
+  "Toggle Replace": "Ersetzen umschalten"
 }

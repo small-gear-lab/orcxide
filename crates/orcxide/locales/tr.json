@@ -7040,5 +7040,16 @@
   "Repository root": "Repo kökü",
   "Reading folders…": "Klasörler okunuyor…",
   "Could not read this folder. Type the path instead.": "Bu klasör okunamadı. Bunun yerine yolu yazın.",
-  "No folders found.": "Klasör bulunamadı."
+  "No folders found.": "Klasör bulunamadı.",
+  "Find": "Bul",
+  "Match Case (Alt+C)": "Büyük/küçük harf eşleştir (Alt+C)",
+  "Match Whole Word (Alt+W)": "Tam sözcük eşleştir (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Normal ifade kullan (Alt+R)",
+  "Previous Match (Shift+Enter)": "Önceki eşleşme (Shift+Enter)",
+  "Next Match (Enter)": "Sonraki eşleşme (Enter)",
+  "Find in Selection (Alt+L)": "Seçimde bul (Alt+L)",
+  "Close (Escape)": "Kapat (Escape)",
+  "Replace (Enter)": "Değiştir (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "Tümünü değiştir (Ctrl+Alt+Enter)",
+  "Toggle Replace": "Değiştirmeyi aç/kapat"
 }

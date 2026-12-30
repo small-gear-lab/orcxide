@@ -1250,12 +1250,20 @@ redrawn, so its edges soften.
 
 ## Search and replace in a file (#352)
 
-The editor of gpui-component finds and replaces: Ctrl-F and Ctrl-H, with match case, whole words, the matches counted,
-and replacing one or all. In a view other than the source the same keys show the source and search there. Its texts
-follow the chosen language. A replacement is only an edit, so saving it is refused like any other when the file
-changed on disk.
+A file and the draft of an untitled one have a find bar of their own over the editor, as Orca's editor (Monaco) has:
+Ctrl-F and Ctrl-H, match case (Alt-C), whole word (Alt-W), regular expression (Alt-R), find in selection (Alt-L),
+Alt-Enter for a cursor on every match, and Ctrl-Alt-Enter to replace all as one step to undo. The panel of
+gpui-component only searches literally, so it is off in these editors. How text is searched and how a replacement
+reads its groups follows monaco-editor (`orcxide-core/src/find_text.rs`). In a view other than the source the same
+keys search there or show the source, as before. A replacement is only an edit, so saving it is refused like any
+other when the file changed on disk.
 
-Missing: Orca's regular expressions and search within a selection, and search inside the rendered views.
+Not as Orca: expressions are those of fancy-regex, which differs from JavaScript in places (`\d` and `\w` take any
+Unicode digit and letter); there is no "preserve case" toggle; the find field holds one line; F3 works while the bar
+is open. The editors of a diff and of the hosts of SSH keep the panel of the component, without regular expressions
+or find in selection.
+
+Missing: search inside the rendered views.
 
 ## Keeping the source control view true (#356)
 

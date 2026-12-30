@@ -7013,5 +7013,16 @@
   "Repository root": "存放庫根目錄",
   "Reading folders…": "正在讀取資料夾…",
   "Could not read this folder. Type the path instead.": "無法讀取此資料夾。請改為輸入路徑。",
-  "No folders found.": "找不到資料夾。"
+  "No folders found.": "找不到資料夾。",
+  "Find": "尋找",
+  "Match Case (Alt+C)": "大小寫須相符 (Alt+C)",
+  "Match Whole Word (Alt+W)": "全字拼寫須相符 (Alt+W)",
+  "Use Regular Expression (Alt+R)": "使用規則運算式 (Alt+R)",
+  "Previous Match (Shift+Enter)": "上一個相符項目 (Shift+Enter)",
+  "Next Match (Enter)": "下一個相符項目 (Enter)",
+  "Find in Selection (Alt+L)": "在選取範圍中尋找 (Alt+L)",
+  "Close (Escape)": "關閉 (Escape)",
+  "Replace (Enter)": "取代 (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "全部取代 (Ctrl+Alt+Enter)",
+  "Toggle Replace": "切換取代"
 }

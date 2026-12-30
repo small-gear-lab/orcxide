@@ -7013,5 +7013,16 @@
   "Repository root": "저장소 루트",
   "Reading folders…": "폴더 읽는 중…",
   "Could not read this folder. Type the path instead.": "이 폴더를 읽을 수 없습니다. 대신 경로를 입력하세요.",
-  "No folders found.": "폴더를 찾을 수 없습니다."
+  "No folders found.": "폴더를 찾을 수 없습니다.",
+  "Find": "찾기",
+  "Match Case (Alt+C)": "대/소문자 구분 (Alt+C)",
+  "Match Whole Word (Alt+W)": "단어 단위로 (Alt+W)",
+  "Use Regular Expression (Alt+R)": "정규식 사용 (Alt+R)",
+  "Previous Match (Shift+Enter)": "이전 일치 항목 (Shift+Enter)",
+  "Next Match (Enter)": "다음 일치 항목 (Enter)",
+  "Find in Selection (Alt+L)": "선택 영역에서 찾기 (Alt+L)",
+  "Close (Escape)": "닫기 (Esc)",
+  "Replace (Enter)": "바꾸기 (Enter)",
+  "Replace All (Ctrl+Alt+Enter)": "모두 바꾸기 (Ctrl+Alt+Enter)",
+  "Toggle Replace": "바꾸기 설정/해제"
 }

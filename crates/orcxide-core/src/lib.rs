@@ -45,6 +45,7 @@ mod disk;
 pub mod doc_links;
 mod env_vars;
 mod files;
+pub mod find_text;
 mod first_work;
 mod folder_workspaces;
 mod fork_sync;

@@ -7116,5 +7116,16 @@
   "Repository root": "Racine du dépôt",
   "Reading folders…": "Lecture des dossiers…",
   "Could not read this folder. Type the path instead.": "Impossible de lire ce dossier. Tapez plutôt le chemin.",
-  "No folders found.": "Aucun dossier trouvé."
+  "No folders found.": "Aucun dossier trouvé.",
+  "Find": "Rechercher",
+  "Match Case (Alt+C)": "Respecter la casse (Alt+C)",
+  "Match Whole Word (Alt+W)": "Mot entier (Alt+W)",
+  "Use Regular Expression (Alt+R)": "Utiliser une expression régulière (Alt+R)",
+  "Previous Match (Shift+Enter)": "Correspondance précédente (Maj+Entrée)",
+  "Next Match (Enter)": "Correspondance suivante (Entrée)",
+  "Find in Selection (Alt+L)": "Rechercher dans la sélection (Alt+L)",
+  "Close (Escape)": "Fermer (Échap)",
+  "Replace (Enter)": "Remplacer (Entrée)",
+  "Replace All (Ctrl+Alt+Enter)": "Tout remplacer (Ctrl+Alt+Entrée)",
+  "Toggle Replace": "Activer/désactiver le remplacement"
 }
