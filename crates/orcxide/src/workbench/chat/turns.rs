@@ -21,6 +21,12 @@ pub(super) struct Folds {
     pub hidden: HashSet<usize>,
     /// The turns that have details, by the message that asked, and whether they are shown.
     pub turns: HashMap<usize, bool>,
+    /// The updates of a bot's chat, which stand as one row where they follow each other.
+    pub updates: HashSet<usize>,
+    /// The turns that are not shown, by the message that asked: they have no line of their time.
+    pub no_bar: HashSet<usize>,
+    /// The replies that are shown as "Nothing to report".
+    pub nothing: HashSet<usize>,
 }
 
 impl Chat {
@@ -32,7 +38,10 @@ impl Chat {
 
     /// The turns of this chat that are over, folded unless they were opened.
     pub(super) fn folds(&self) -> Folds {
-        folds(&self.messages, self.live(), &self.opened)
+        let live = self.live();
+        let mut folds = folds(&self.messages, live, &self.opened);
+        super::bot_rows::quiet(&mut folds, &self.messages, live, self.bot.as_ref());
+        folds
     }
 }
 
@@ -103,7 +112,9 @@ fn answers(turn: &[Message]) -> HashSet<usize> {
             }
             previous = Some(at);
         }
-        if says(message) || message.aside == Some(Aside::Error) {
+        // The quiet marker is not an answer that would fold the report before it away.
+        let marker = orcxide_core::is_quiet_bot_reply(&message.text);
+        if (says(message) && !marker) || message.aside == Some(Aside::Error) {
             latest = Some(at);
         }
         if asks(message) && latest.is_some() && latest == before {

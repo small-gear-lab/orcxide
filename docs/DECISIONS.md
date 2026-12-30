@@ -6465,3 +6465,15 @@ where the daemon runs. An attached picture that orcxide wrote for a paste is kep
 As in Orca, the button of the model opens a list that is searched by typing, matched as Orca matches: separators read
 alike and every word is wanted. Orca's folded "legacy" models and its offer to update the CLI for a newer model are not
 there, as orcxide lists what the agent offers.
+
+## Bots: what orcxide typed in a bot's chat
+
+As in Orca, the chat of a bot does not show what orcxide typed to it as the owner's words: that it was just created,
+what an item, a wait, a retry or GitHub asked for, a handover and an automation's prompt each show as a line, or are
+left out; consecutive news fold into "N updates". A turn that nobody asked for and that ends in `NO_REPLY` is hidden,
+and one that was asked for and only says that shows "Nothing to report".
+
+- **Not as Orca:** Orca keeps with each message who sent it; orcxide tells by the words. An automation that was since
+  edited or removed leaves its old prompts looking like the owner's. Only `NO_REPLY` on a line of its own is taken
+  out.
+- Not verified: the chats of a real agent over days.

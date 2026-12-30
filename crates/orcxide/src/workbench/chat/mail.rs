@@ -26,14 +26,14 @@ use orcxide_core::{Bot, Message};
 
 /// A message between agents.
 #[derive(Debug, PartialEq, Eq)]
-struct Card {
+pub(super) struct Card {
     /// The words before the message: "Task from an agent", "Update from Parser".
-    lead: String,
+    pub(super) lead: String,
     /// Its first line.
-    preview: String,
-    body: String,
+    pub(super) preview: String,
+    pub(super) body: String,
     /// The name of who sent it, where it says one.
-    from: Option<String>,
+    pub(super) from: Option<String>,
 }
 
 fn first_line(text: &str) -> String {
@@ -130,6 +130,15 @@ fn line(card: &Card, mark: Option<Stateful<Div>>) -> Div {
 }
 
 impl Workbench {
+    /// The task or mail that `message` is, when it is one.
+    pub(super) fn mail_of(chat: &Chat, message: &Message) -> Option<Card> {
+        card(
+            message,
+            &chat.workers.mail,
+            chat.workers.coordinator.as_deref(),
+        )
+    }
+
     /// A task or mail that was typed to the agent, as one row that opens. `None` for anything else.
     pub(super) fn mail_card(
         chat: &Chat,
@@ -138,11 +147,18 @@ impl Workbench {
         bots: &[Bot],
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let card = card(
-            message,
-            &chat.workers.mail,
-            chat.workers.coordinator.as_deref(),
-        )?;
+        let card = Self::mail_of(chat, message)?;
+        Some(Self::told_card(chat, index, message, (&card, bots), cx))
+    }
+
+    /// A card as one line, which opens to all it says.
+    pub(super) fn told_card(
+        chat: &Chat,
+        index: usize,
+        message: &Message,
+        (card, bots): (&Card, &[Bot]),
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let key = format!(
             "mail-{}",
             message
@@ -152,33 +168,31 @@ impl Workbench {
         let open = chat.opened.contains(&key);
         // A bot that sent it is told by its picture too, as in Orca.
         let sender = (card.from.as_deref()).and_then(|from| bots.iter().find(|b| b.name == from));
-        Some(
-            div()
-                .debug_selector(move || format!("agent-mail-{index}"))
-                .flex()
-                .flex_col()
-                .child(
-                    line(
-                        &card,
-                        sender.map(|bot| {
-                            let picture = avatar_of(bot, px(14.)).text_size(px(9.));
-                            div()
-                                .id(("mail-sender", index))
-                                .debug_selector(move || format!("mail-sender-{index}"))
-                                .child(picture)
-                        }),
-                    )
-                    .id(("agent-mail", index))
-                    .cursor_pointer()
-                    .text_color(cx.theme().muted_foreground)
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
+        div()
+            .debug_selector(move || format!("agent-mail-{index}"))
+            .flex()
+            .flex_col()
+            .child(
+                line(
+                    card,
+                    sender.map(|bot| {
+                        let picture = avatar_of(bot, px(14.)).text_size(px(9.));
+                        div()
+                            .id(("mail-sender", index))
+                            .debug_selector(move || format!("mail-sender-{index}"))
+                            .child(picture)
+                    }),
                 )
-                .when(open, |row| {
-                    let noting = Self::noting(chat.pane, cx);
-                    row.child(rows::words(index * 16 + 15, &card.body, noting))
-                })
-                .into_any_element(),
-        )
+                .id(("agent-mail", index))
+                .cursor_pointer()
+                .text_color(cx.theme().muted_foreground)
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx))),
+            )
+            .when(open, |row| {
+                let noting = Self::noting(chat.pane, cx);
+                row.child(rows::words(index * 16 + 15, &card.body, noting))
+            })
+            .into_any_element()
     }
 
     /// The mail that waits for the agent, with what can be done before it takes it.

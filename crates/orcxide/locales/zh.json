@@ -7134,5 +7134,9 @@
   "Codex history: {}": "Codex 历史记录：{}",
   "Loading...": "加载中...",
   "Search models…": "搜索模型…",
-  "No models match your search.": "没有符合搜索条件的模型"
+  "No models match your search.": "没有符合搜索条件的模型",
+  "Wait over": "等待结束",
+  "{} started setting up again": "{} 重新开始设置",
+  "Nothing to report": "没有需要汇报的内容",
+  "{} updates": "{} 条更新"
 }

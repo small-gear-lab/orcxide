@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{FileEdit, Message, ToolCall as Call};
 
+use super::turns::Folds;
 use super::{Chat, link_card, opened, started, tools};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -260,6 +261,8 @@ pub(super) enum Row {
     Opened(usize),
     /// Calls in a row that each changed the task list, shown as one card.
     Plan(usize, usize),
+    /// Updates of a bot's chat that follow each other, from the first to the last.
+    Updates(usize, usize),
 }
 
 impl Row {
@@ -268,13 +271,15 @@ impl Row {
         match self {
             Self::One(at) => Some(at + 1),
             Self::Run(_, end) | Self::Plan(_, end) => Some(end),
+            Self::Updates(_, last) => Some(last + 1),
             Self::Changes(_) | Self::Opened(_) => None,
         }
     }
 }
 
-/// The rows of these messages, in their order, without those that are `folded` away.
-pub(super) fn rows(messages: &[Message], working: bool, folded: &HashSet<usize>) -> Vec<Row> {
+/// The rows of these messages, in their order, without those that are folded away.
+pub(super) fn rows(messages: &[Message], working: bool, folds: &Folds) -> Vec<Row> {
+    let folded = &folds.hidden;
     let mut rows = Vec::new();
     let mut index = 0;
     while index < messages.len() {
@@ -300,17 +305,31 @@ pub(super) fn rows(messages: &[Message], working: bool, folded: &HashSet<usize>)
             }
         }
     }
-    rows
+    grouped(rows, &folds.updates)
+}
+
+/// `rows` with the updates that follow each other as one.
+fn grouped(rows: Vec<Row>, updates: &HashSet<usize>) -> Vec<Row> {
+    let mut grouped: Vec<Row> = Vec::new();
+    for row in rows {
+        let update = match row {
+            Row::One(at) if updates.contains(&at) => Some(at),
+            _ => None,
+        };
+        match (grouped.last_mut(), update) {
+            (Some(last @ &mut Row::One(first)), Some(at)) if updates.contains(&first) => {
+                *last = Row::Updates(first, at);
+            }
+            (Some(Row::Updates(_, end)), Some(at)) => *end = at,
+            _ => grouped.push(row),
+        }
+    }
+    grouped
 }
 
 /// The row that holds the message, or the first after it where the message is folded away.
-pub(super) fn row_of(
-    messages: &[Message],
-    working: bool,
-    folded: &HashSet<usize>,
-    message: usize,
-) -> usize {
-    rows(messages, working, folded)
+pub(super) fn row_of(messages: &[Message], working: bool, folds: &Folds, message: usize) -> usize {
+    rows(messages, working, folds)
         .iter()
         .position(|row| row.end().is_some_and(|end| message < end))
         .unwrap_or_default()
@@ -687,11 +706,14 @@ mod tests {
         );
         assert!(turn_ends(&turn, 2, false) && !turn_ends(&turn, 2, true));
         assert!(!turn_ends(&turn, 0, false));
-        let all = std::collections::HashSet::new();
+        let all = super::Folds::default();
         assert_eq!(rows(&turn, false, &all), [Row::Run(0, 3), Row::Changes(3)]);
         assert_eq!(rows(&turn, true, &all), [Row::Run(0, 3)]);
         assert_eq!(row_of(&turn, false, &all, 2), 0);
-        let folded = std::collections::HashSet::from([0, 1, 2]);
+        let folded = super::Folds {
+            hidden: [0, 1, 2].into(),
+            ..super::Folds::default()
+        };
         assert_eq!(rows(&turn, false, &folded), [Row::Changes(3)]);
     }
 }

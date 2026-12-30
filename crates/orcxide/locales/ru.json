@@ -7424,5 +7424,9 @@
   "Codex history: {}": "История Codex: {}",
   "Loading...": "Загрузка…",
   "Search models…": "Найти модель…",
-  "No models match your search.": "Подходящих моделей нет."
+  "No models match your search.": "Подходящих моделей нет.",
+  "Wait over": "Ожидание закончилось",
+  "{} started setting up again": "{} снова начал настройку",
+  "Nothing to report": "Сообщать нечего",
+  "{} updates": "Обновлений: {}"
 }

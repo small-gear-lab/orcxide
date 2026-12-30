@@ -7244,5 +7244,9 @@
   "Codex history: {}": "Historial de Codex: {}",
   "Loading...": "Cargando...",
   "Search models…": "Buscar modelos…",
-  "No models match your search.": "Ningún modelo coincide con la búsqueda."
+  "No models match your search.": "Ningún modelo coincide con la búsqueda.",
+  "Wait over": "Espera terminada",
+  "{} started setting up again": "{} empezó a configurarse de nuevo",
+  "Nothing to report": "Nada que informar",
+  "{} updates": "{} actualizaciones"
 }

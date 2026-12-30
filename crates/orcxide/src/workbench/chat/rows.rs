@@ -102,7 +102,7 @@ fn shown_time(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
 }
 
 /// The time of a message, with the whole of it under the pointer.
-fn time(index: usize, at: i64) -> Option<impl IntoElement> {
+pub(super) fn time(index: usize, at: i64) -> Option<impl IntoElement> {
     let at = Timestamp::from_second(at).ok()?;
     let at = ZonedDateTime::new(at, TimeZone::system());
     let (day, time) = (
@@ -525,8 +525,8 @@ impl Chat {
             // At rest or not, the rows above a message are the same.
             Some(added) => {
                 self.following = false;
-                let folded = self.folds().hidden;
-                let row = super::runs::row_of(&self.messages, false, &folded, added);
+                let folds = self.folds();
+                let row = super::runs::row_of(&self.messages, false, &folds, added);
                 self.scroll.scroll_to_top_of_item(row);
             }
             // Who reads further up keeps their place.

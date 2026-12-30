@@ -8,6 +8,7 @@
 mod appearance;
 pub(super) mod approval;
 mod asides;
+mod bot_rows;
 mod branching;
 mod ci;
 pub(in crate::workbench) mod commands;
@@ -101,6 +102,8 @@ pub(super) struct Chat {
     /// The id of the agent, and the account.
     pub(super) agent: String,
     pub(super) status_file: PathBuf,
+    /// The bot whose chat this is.
+    bot: Option<bot_rows::BotChat>,
     /// The agent was typed into the shell of the pane, and the chat goes when it leaves.
     typed: bool,
     /// Takes the keys of the chat when no field has them.
@@ -229,11 +232,14 @@ impl Chat {
 /// When the first message of each row of the chat was said.
 pub(super) fn row_times(chat: &Chat) -> Vec<Option<i64>> {
     let messages = &chat.messages;
-    let folded = chat.folds().hidden;
-    let rows = runs::rows(messages, chat.live(), &folded).into_iter();
+    let folds = chat.folds();
+    let rows = runs::rows(messages, chat.live(), &folds).into_iter();
     rows.map(|row| {
         let first = match row {
-            runs::Row::One(at) | runs::Row::Run(at, _) | runs::Row::Plan(at, _) => at,
+            runs::Row::One(at)
+            | runs::Row::Run(at, _)
+            | runs::Row::Plan(at, _)
+            | runs::Row::Updates(at, _) => at,
             runs::Row::Changes(end) | runs::Row::Opened(end) => end.saturating_sub(1),
         };
         messages.get(first).and_then(|message| message.at)
@@ -260,6 +266,31 @@ const fn chat_width(width: ChatWidth) -> Option<Rems> {
 }
 
 impl Workbench {
+    /// Keep with the chat in `pane` what it knows of its bot.
+    fn note_bot_chat(&mut self, pane: Id) {
+        let bot = self.bot_of_chat();
+        if let Some(chat) = self.chat_mut(pane) {
+            chat.bot = bot;
+        }
+    }
+
+    /// What the chat of the shown workspace knows of its bot, when that is a bot's home.
+    fn bot_of_chat(&self) -> Option<bot_rows::BotChat> {
+        let bot = self.bot_here()?;
+        let automations = self.bots.automations.as_ref();
+        let automations = automations.and_then(|store| store.automations().ok());
+        let prompts = automations
+            .into_iter()
+            .flatten()
+            .filter(|automation| automation.directory == bot.home)
+            .map(|automation| (automation.name, automation.prompt))
+            .collect();
+        Some(bot_rows::BotChat {
+            name: bot.name.clone(),
+            prompts,
+        })
+    }
+
     /// A chat of the agent in `pane`, which takes the place of the one in front.
     fn open_chat(
         &mut self,
@@ -295,6 +326,7 @@ impl Workbench {
             receipts,
             agent: of.agent,
             status_file: of.status_file,
+            bot: None,
             typed: of.typed,
             focus: cx.focus_handle(),
             host: host.map(OnHostChat::new),
@@ -485,6 +517,7 @@ impl Workbench {
                 return;
             };
             let _ = this.update_in(cx, |this, window, cx| {
+                this.note_bot_chat(pane);
                 if let Some(chat) = this.chat_mut(pane) {
                     // What was read before earlier messages were asked for does not answer that.
                     if chat.limit == limit {
@@ -601,6 +634,12 @@ impl Workbench {
         let mut new = new;
         let one = |index: usize| {
             let message = &chat.messages[index];
+            if folds.nothing.contains(&index) {
+                return div()
+                    .child(bot_rows::nothing_to_report(index, cx))
+                    .children(Self::turn_bar(chat, index, &folds, working, now, cx))
+                    .into_any_element();
+            }
             // What a setup card told the bot: the card itself shows the answer.
             if message.from_user && crate::google::setup::cards::told_by_a_card(&message.text) {
                 return div().into_any_element();
@@ -613,14 +652,15 @@ impl Workbench {
                     let pictures = chat.pictures.get(index).map_or(&[][..], Vec::as_slice);
                     let quoted = message.from_user.then(|| quoted_reply(&message.text));
                     let quoted = quoted.flatten();
+                    let words = chat
+                        .linked
+                        .get(index)
+                        .and_then(Option::as_deref)
+                        .unwrap_or_else(|| {
+                            quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest)
+                        });
                     let parts = rows::Said {
-                        words: chat
-                            .linked
-                            .get(index)
-                            .and_then(Option::as_deref)
-                            .unwrap_or_else(|| {
-                                quoted.as_ref().map_or(&*message.text, |quoted| quoted.rest)
-                            }),
+                        words,
                         opens: Self::link_opener(cx),
                         previews: previews.cloned(),
                         enlarges: Self::picture_opener(index, cx),
@@ -630,8 +670,12 @@ impl Workbench {
                         shows_visuals: shown.visuals,
                         growing: working && index + 1 == chat.messages.len(),
                     };
-                    Self::mail_card(chat, index, message, shown.bots, cx)
-                        .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))
+                    let bots = shown.bots;
+                    Self::said_of_bot(chat, index, message, (words, bots), cx, |words| {
+                        let parts = rows::Said { words, ..parts };
+                        Self::mail_card(chat, index, message, bots, cx)
+                            .unwrap_or_else(|| rows::said_row(index, message, parts, pictures, cx))
+                    })
                 }
             };
             div()
@@ -645,7 +689,7 @@ impl Workbench {
                 .children(Self::turn_bar(chat, index, &folds, working, now, cx))
                 .into_any_element()
         };
-        runs::rows(&chat.messages, working, &folds.hidden)
+        runs::rows(&chat.messages, working, &folds)
             .into_iter()
             .map(|row| {
                 // The mark of what is new stands before the first row shown from there on.
@@ -666,6 +710,12 @@ impl Workbench {
                     runs::Row::Changes(_) => div().into_any_element(),
                     runs::Row::Opened(end) => Self::turn_pulls(chat, end, pulls, cx),
                     runs::Row::Plan(start, end) => Self::plan_card(chat, start, end, cx),
+                    runs::Row::Updates(first, last) => {
+                        let members: Vec<usize> = (first..=last)
+                            .filter(|at| folds.updates.contains(at) && !folds.hidden.contains(at))
+                            .collect();
+                        Self::updates_row(chat, &members, found, &one, cx)
+                    }
                 };
                 if !marked {
                     return drawn;
@@ -686,6 +736,9 @@ impl Workbench {
         cx: &Context<Self>,
     ) -> Option<Div> {
         let words = progress::turn_line(&chat.messages, index, working, now)?;
+        if folds.no_bar.contains(&index) {
+            return None;
+        }
         let line = div()
             .debug_selector(move || format!("turn-line-{index}"))
             .text_sm()

@@ -70,10 +70,10 @@ impl Workbench {
         let chat = self.chat.as_ref()?;
         let top = chat.scroll.top_item();
         let working = chat.live();
-        let folded = chat.folds().hidden;
+        let folds = chat.folds();
         let message = (0..chat.messages.len()).find(|&at| {
-            !folded.contains(&at)
-                && super::runs::row_of(&chat.messages, working, &folded, at) == top
+            !folds.hidden.contains(&at)
+                && super::runs::row_of(&chat.messages, working, &folds, at) == top
         })?;
         Some(chat.messages[message].text.clone())
     }

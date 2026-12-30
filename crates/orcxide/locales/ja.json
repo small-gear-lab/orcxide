@@ -7133,5 +7133,9 @@
   "Codex history: {}": "Codex の履歴: {}",
   "Loading...": "読み込み中…",
   "Search models…": "モデルを検索…",
-  "No models match your search.": "検索に一致するモデルはありません。"
+  "No models match your search.": "検索に一致するモデルはありません。",
+  "Wait over": "待機終了",
+  "{} started setting up again": "{} がセットアップをもう一度始めました",
+  "Nothing to report": "報告することはありません",
+  "{} updates": "{} 件の更新"
 }

@@ -99,8 +99,8 @@ impl Workbench {
             && let Some(chat) = &self.chat
         {
             let working = chat.live();
-            let folded = chat.folds().hidden;
-            let row = super::runs::row_of(&chat.messages, working, &folded, message);
+            let folds = chat.folds();
+            let row = super::runs::row_of(&chat.messages, working, &folds, message);
             // The notes of automation results, of CI and of answered permissions that stand above it are rows too.
             let mut notes = self.chat_notes(chat, cx);
             notes.extend(self.ci_notes(chat, cx));

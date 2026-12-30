@@ -113,8 +113,8 @@ impl Workbench {
             && let Some(at) = chat.messages.iter().rposition(|m| is(m, &missed))
         {
             chat.following = false;
-            let folded = chat.folds().hidden;
-            let row = super::runs::row_of(&chat.messages, false, &folded, at);
+            let folds = chat.folds();
+            let row = super::runs::row_of(&chat.messages, false, &folds, at);
             chat.scroll.scroll_to_top_of_item(row);
         }
     }

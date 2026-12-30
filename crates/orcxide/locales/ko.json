@@ -7134,5 +7134,9 @@
   "Codex history: {}": "Codex 기록: {}",
   "Loading...": "로드 중...",
   "Search models…": "모델 검색…",
-  "No models match your search.": "검색어와 일치하는 모델이 없습니다."
+  "No models match your search.": "검색어와 일치하는 모델이 없습니다.",
+  "Wait over": "대기 종료",
+  "{} started setting up again": "{} 설정을 다시 시작했습니다",
+  "Nothing to report": "보고할 내용 없음",
+  "{} updates": "업데이트 {}개"
 }

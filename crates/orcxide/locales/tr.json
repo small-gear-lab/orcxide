@@ -7161,5 +7161,9 @@
   "Codex history: {}": "Codex geçmişi: {}",
   "Loading...": "Yükleniyor...",
   "Search models…": "Model ara…",
-  "No models match your search.": "Aramanızla eşleşen model yok."
+  "No models match your search.": "Aramanızla eşleşen model yok.",
+  "Wait over": "Bekleme sona erdi",
+  "{} started setting up again": "{} kurulumu yeniden başlattı",
+  "Nothing to report": "Bildirilecek bir şey yok",
+  "{} updates": "{} güncelleme"
 }
