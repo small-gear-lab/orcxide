@@ -1,3 +1,8 @@
+// What Escape does in the settings follows Orca (https://github.com/stablyai/orca), commit f1b336028:
+//   src/renderer/src/components/settings/navigation/use-settings-keyboard-navigation.ts
+//   src/renderer/src/components/settings/navigation/settings-navigation-foundations.ts
+// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+
 //! The settings that can be changed in the window, found by typing.
 
 mod agents;
@@ -17,7 +22,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{self, Input, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme as _, Icon, Theme, ThemeMode};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -48,6 +53,9 @@ use crate::terminal_import::Source;
 #[cfg(test)]
 pub(super) use cleanup::Policy as CleanupPolicy;
 use orcxide_core::Permissions;
+
+/// How long a second Escape leaves the shortcuts.
+const ESCAPE_AGAIN: std::time::Duration = std::time::Duration::from_millis(2200);
 
 /// What the page of the settings adds to its key context.
 pub(super) const CONTEXT: &str = "SettingsPage";
@@ -2618,6 +2626,8 @@ pub(super) struct Settings {
     /// Another length of the history than the usual ones is being typed.
     custom_rows: bool,
     said: Option<SharedString>,
+    /// While a second Escape leaves the shortcuts.
+    escape_again: Option<Task<()>>,
     pub(super) section: Section,
     agents: agents::Page,
     shortcuts: shortcuts::Editing,
@@ -2775,6 +2785,7 @@ impl Workbench {
         self.toggle_overlay(Overlay::Settings);
         self.cleanup = None;
         self.settings.said = None;
+        self.settings.escape_again = None;
         self.project_form = None;
         self.settings.values.clear();
         self.settings.numbers.clear();
@@ -3617,6 +3628,53 @@ impl Workbench {
             .on_action(cx.listener(|this, _: &SearchSettings, window, cx| {
                 this.focus_settings(window, cx);
             }))
+            .map(|page| Self::on_settings_escape(page, cx))
+    }
+
+    /// Escape on the page of the settings, and on the list of their sections with its search.
+    pub(super) fn on_settings_escape<E: InteractiveElement>(element: E, cx: &Context<Self>) -> E {
+        element
+            // From a field, which takes the key as an action of its own, and else as a key.
+            .on_action(cx.listener(|this, _: &input::Escape, window, cx| {
+                this.escape_settings(window, cx);
+            }))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let stroke = &event.keystroke;
+                if stroke.key == "escape" && !stroke.modifiers.modified() {
+                    cx.stop_propagation();
+                    this.escape_settings(window, cx);
+                }
+            }))
+    }
+
+    /// Escape in the settings empties their search, and else leaves them. The shortcuts, where the key may have been
+    /// meant for a key that was being recorded, are left by the second one. As in Orca.
+    fn escape_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((input, _)) = &self.settings.search
+            && !input.read(cx).value().is_empty()
+        {
+            input.update(cx, |input, cx| {
+                input.set_value("", window, cx);
+                input.focus(window, cx);
+            });
+            return cx.notify();
+        }
+        if self.settings.section == Section::Shortcuts && self.settings.escape_again.is_none() {
+            let asked: SharedString = tr("Press ESC again to exit settings").into();
+            self.settings.said = Some(asked.clone());
+            self.settings.escape_again = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(ESCAPE_AGAIN).await;
+                let _ = this.update(cx, |this, cx| {
+                    this.settings.escape_again = None;
+                    if this.settings.said.as_ref() == Some(&asked) {
+                        this.settings.said = None;
+                    }
+                    cx.notify();
+                });
+            }));
+            return cx.notify();
+        }
+        self.toggle_settings(window, cx);
     }
 
     /// The row of a setting and what is said right under it.

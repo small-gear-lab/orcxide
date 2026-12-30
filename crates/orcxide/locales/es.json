@@ -6728,5 +6728,6 @@
   "Dismiss all": "Descartar todo",
   "{} asked you": "{} te preguntó",
   "Increase reasoning effort": "Aumentar el esfuerzo de razonamiento",
-  "Decrease reasoning effort": "Reducir el esfuerzo de razonamiento"
+  "Decrease reasoning effort": "Reducir el esfuerzo de razonamiento",
+  "Press ESC again to exit settings": "Presiona ESC de nuevo para salir de ajustes"
 }

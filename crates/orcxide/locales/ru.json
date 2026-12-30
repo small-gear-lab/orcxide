@@ -6908,5 +6908,6 @@
   "Dismiss all": "Скрыть все",
   "{} asked you": "{} задал вам вопрос",
   "Increase reasoning effort": "Увеличить глубину рассуждений",
-  "Decrease reasoning effort": "Уменьшить глубину рассуждений"
+  "Decrease reasoning effort": "Уменьшить глубину рассуждений",
+  "Press ESC again to exit settings": "Нажмите ESC ещё раз для выхода из настроек"
 }

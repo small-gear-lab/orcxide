@@ -159,7 +159,8 @@ impl Workbench {
                 // The settings are a page of their own, with their sections at the left.
                 if self.overlay == Some(Overlay::Settings) {
                     let page = card.bg(cx.theme().background).child(self.middle(shown, cx));
-                    return body.child(self.settings_nav(cx)).child(page);
+                    let nav = Self::on_settings_escape(self.settings_nav(cx), cx);
+                    return body.child(nav).child(page);
                 }
                 let groups = &self.workspace().groups;
                 let palette = crate::terminal_view::shown_palette(&self.terminal, cx);

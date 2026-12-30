@@ -5765,3 +5765,9 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   chats. A snoozed item, one the owner took and one of a paused bot are left alone.
 - **Not built:** the note to a turn about idle items, the wait that a usage limit puts on an item, and the unanswered
   question put on an item.
+
+## Escape in the settings
+
+As in Orca: Escape empties the search of the settings when it holds something, and leaves the settings when it does
+not. On the page of the shortcuts, where the key may have been meant for a key that was being recorded, a second one
+within 2.2 seconds is asked for. Orca says so in a toast; orcxide, which has none, says it at the top of the page.

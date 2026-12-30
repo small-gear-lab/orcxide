@@ -6718,5 +6718,6 @@
   "Dismiss all": "Alle verwerfen",
   "{} asked you": "{} hat dich gefragt",
   "Increase reasoning effort": "Denkaufwand erhöhen",
-  "Decrease reasoning effort": "Denkaufwand verringern"
+  "Decrease reasoning effort": "Denkaufwand verringern",
+  "Press ESC again to exit settings": "Zum Verlassen der Einstellungen erneut ESC drücken"
 }

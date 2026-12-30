@@ -6618,5 +6618,6 @@
   "Dismiss all": "모두 무시",
   "{} asked you": "{}이(가) 질문했습니다",
   "Increase reasoning effort": "추론 수준 높이기",
-  "Decrease reasoning effort": "추론 수준 낮추기"
+  "Decrease reasoning effort": "추론 수준 낮추기",
+  "Press ESC again to exit settings": "설정을 종료하려면 ESC를 다시 누르세요."
 }

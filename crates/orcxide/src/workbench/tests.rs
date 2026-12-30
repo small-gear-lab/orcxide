@@ -7783,6 +7783,44 @@ fn a_provider_with_a_key_of_the_settings_is_asked_and_shown(cx: &mut TestAppCont
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[gpui_kit::test]
+fn escape_empties_the_search_of_the_settings_and_leaves_them(cx: &mut TestAppContext) {
+    let (view, cx) = workbench(cx);
+    let open = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            workbench.overlay == Some(super::Overlay::Settings)
+        })
+    };
+    let show = |section, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let files = super::SettingsFiles {
+                    user: "/nonexistent/config.toml".into(),
+                    managed: "/nonexistent/managed.toml".into(),
+                };
+                workbench.set_settings_files(Some(files));
+                workbench.open_settings_at(section, window, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    show(super::settings::Section::General, cx);
+    cx.simulate_input("font");
+    cx.simulate_keystrokes("escape");
+    assert!(open(cx), "the first empties the search");
+    cx.simulate_keystrokes("escape");
+    assert!(!open(cx));
+    show(super::settings::Section::Shortcuts, cx);
+    cx.simulate_keystrokes("escape");
+    assert!(open(cx), "asked first");
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    assert!(open(cx), "asked again after a while");
+    cx.simulate_keystrokes("escape");
+    assert!(!open(cx));
+}
+
 /// The transcript is made up here.
 #[gpui_kit::test]
 fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContext) {

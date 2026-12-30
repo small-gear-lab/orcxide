@@ -6617,5 +6617,6 @@
   "Dismiss all": "すべて非表示",
   "{} asked you": "{} から質問があります",
   "Increase reasoning effort": "推論レベルを上げる",
-  "Decrease reasoning effort": "推論レベルを下げる"
+  "Decrease reasoning effort": "推論レベルを下げる",
+  "Press ESC again to exit settings": "もう一度 ESC を押して設定を終了します"
 }

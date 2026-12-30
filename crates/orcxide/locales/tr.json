@@ -6645,5 +6645,6 @@
   "Dismiss all": "Tümünü kaldır",
   "{} asked you": "{} size bir soru sordu",
   "Increase reasoning effort": "Akıl yürütme düzeyini artır",
-  "Decrease reasoning effort": "Akıl yürütme düzeyini azalt"
+  "Decrease reasoning effort": "Akıl yürütme düzeyini azalt",
+  "Press ESC again to exit settings": "Ayarlardan çıkmak için ESC tuşuna tekrar basın"
 }

@@ -6618,5 +6618,6 @@
   "Dismiss all": "全部忽略",
   "{} asked you": "{} 向你提问",
   "Increase reasoning effort": "提高推理强度",
-  "Decrease reasoning effort": "降低推理强度"
+  "Decrease reasoning effort": "降低推理强度",
+  "Press ESC again to exit settings": "再按一次 ESC 退出设置"
 }
