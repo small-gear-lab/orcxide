@@ -6400,3 +6400,9 @@ item that only tests use, so what stands after such an item is checked too.
 As in Orca, Esc in the message box stops a working agent on the second press within two seconds, and a setting
 ("Stop with Esc": Press twice, Press once, Do nothing) says otherwise. The Stop button takes one press. The words
 "Press Esc again to stop" stand above the box, where Orca floats a toast.
+
+## "★ Insight" of Claude Code
+
+As in Orca, the lines between the rules that an output style of Claude Code draws around an insight are a callout
+headed "Insight". Difference: while the reply is still arriving, the insight is shown as written until its closing
+rule comes, where Orca draws the callout as it grows.

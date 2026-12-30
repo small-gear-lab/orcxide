@@ -21,6 +21,7 @@ pub(super) use find::FindInChat;
 pub(super) use options::{DecreaseReasoningEffort, IncreaseReasoningEffort};
 pub(in crate::workbench) mod host;
 pub(super) mod idle;
+mod insight;
 mod issue_links;
 mod link_card;
 mod mail;

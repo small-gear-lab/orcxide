@@ -39,6 +39,7 @@ use super::Chat;
 use super::context_menu::{Noting, Under, code_at};
 use super::fold::{Folded, folds};
 use super::html_preview::{HtmlBlock, split_html};
+use super::insight;
 use super::math::chat_math;
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
@@ -141,7 +142,7 @@ pub(super) struct Words {
 pub(super) fn words(index: usize, text: &str, noting: Noting) -> Words {
     Words {
         index,
-        text: keep_line_breaks(&chat_math(text)).into(),
+        text: keep_line_breaks(&chat_math(&insight::quoted(text))).into(),
         noting,
         opens: None,
         previews: None,
@@ -207,7 +208,7 @@ impl RenderOnce for Words {
             code = code.whitespace_nowrap();
         }
         let view = TextView::new(&state)
-            .markdown_extensions(math::extensions())
+            .markdown_extensions(math::extensions().plugin(insight::Callouts))
             .style(TextViewStyle::default().code_block(code))
             .selectable(true)
             .code_block_actions(move |block, _, cx| {
