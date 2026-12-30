@@ -372,6 +372,23 @@ pub fn create_beside_noting(
     Ok((of_branch(git, repository, &branch)?, notice))
 }
 
+/// Fetch the remote branch `name` that a workspace starts from, and bring the local one up to it when `update`.
+fn before_start(
+    git: &dyn Git,
+    repository: &Path,
+    name: &str,
+    update: bool,
+) -> Result<Option<BaseNotice>, Error> {
+    let mut notice = base_fetch::before_start(git, repository, name)?;
+    // A fetch that failed is what there is to say: the history could not be had then either.
+    if update && update_local_base(git, repository, name) && notice.is_none() {
+        notice = Some(BaseNotice::Shallow {
+            branch: name.to_owned(),
+        });
+    }
+    Ok(notice)
+}
+
 /// `git worktree add` for `wanted` at `path`; the branch it is on, and what is to be said of its base.
 fn add(
     git: &dyn Git,
@@ -443,10 +460,7 @@ fn add(
         }
         // The newest of a remote branch, when it can be had.
         if let Some(("origin", name)) = start.split_once('/') {
-            notice = base_fetch::before_start(git, repository, name)?;
-            if wanted.update_base {
-                update_local_base(git, repository, name);
-            }
+            notice = before_start(git, repository, name, wanted.update_base)?;
         }
         // Which "Try again" moves the workspace to, while it has no work of its own.
         let based = start
@@ -491,23 +505,29 @@ fn add(
 /// Inc., MIT License: see `licenses/orca-MIT.txt`).
 ///
 /// A branch with local work stays as it is: one with commits of its own, or checked out where something is not
-/// committed. Nothing is said of it, as the new work starts from `origin` either way.
-fn update_local_base(git: &dyn Git, repository: &Path, name: &str) {
+/// committed. Nothing is said of it, as the new work starts from `origin` either way. Whether it could not be told
+/// that the branch is behind, because only part of the history is here (`local-base-branch-fast-forward.ts`).
+fn update_local_base(git: &dyn Git, repository: &Path, name: &str) -> bool {
     let local = format!("refs/heads/{name}");
     let there = format!("refs/remotes/origin/{name}");
     let behind = ["merge-base", "--is-ancestor", &local, &there];
     if git.run(repository, &behind).is_err() {
-        return;
+        let exists = ["show-ref", "--verify", "--quiet", &local];
+        let shallow = ["rev-parse", "--is-shallow-repository"];
+        return git.run(repository, &exists).is_ok()
+            && git
+                .run(repository, &shallow)
+                .is_ok_and(|said| said.trim() == "true");
     }
     let Ok(worktrees) = list_with(git, repository) else {
-        return;
+        return false;
     };
     let held = worktrees.iter().find(|w| w.branch.as_deref() == Some(name));
     let Some(held) = held else {
         // Refused by git when the branch is checked out or being rebased after all, or has moved apart.
         let ahead = format!("{there}:{local}");
         let _ = git.run(repository, &["fetch", "--quiet", ".", &ahead]);
-        return;
+        return false;
     };
     let status = [
         "--no-optional-locks",
@@ -529,6 +549,7 @@ fn update_local_base(git: &dyn Git, repository: &Path, name: &str) {
         ];
         let _ = git.run(&held.path, &merge);
     }
+    false
 }
 
 /// Fill a worktree with the files at the root and the given directories.

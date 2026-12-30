@@ -505,6 +505,8 @@ mod tests {
         "Logged in to ",
         // Typed to the agent of a workspace made from an issue of Linear, in Orca's English.
         "Linked Linear issue: ",
+        // Typed into a terminal, and shown as the command that it is.
+        "git fetch --unshallow origin",
         // How a warning of Codex begins that is not shown.
         "Automatic approval review denied (",
         // What Claude says of a failed request, looked for in it.

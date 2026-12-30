@@ -7000,5 +7000,10 @@
   "{} without dates": "{} 项未设置日期",
   "Item": "事项",
   "No dates": "无日期",
-  "{} is replaced.": "{} 将被替换。"
+  "{} is replaced.": "{} 将被替换。",
+  "Couldn't update local {}": "无法更新本地 {}",
+  "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "此仓库的历史只下载了一部分。下载其余部分后，orcxide 就能让 {} 保持最新。",
+  "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "新工作区不受影响。下载会在终端中运行，大型仓库可能需要一些时间。下次创建工作区时，orcxide 会再次尝试更新 {}。",
+  "Runs {} in a terminal": "在终端中运行 {}",
+  "Stop checking {}": "停止检查 {}"
 }

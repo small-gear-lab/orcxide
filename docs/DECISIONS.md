@@ -6258,3 +6258,8 @@ to and who reviews a pull request; whether an issue is open; and when it last ch
 state of an issue are changed from the row, with the same questions as in the page of the item. Differences from Orca:
 people are named instead of pictured, the rows have no heading line, as pull requests, issues and runs share one list,
 and "Close as duplicate" is done in the page of the issue.
+
+## A local base that cannot be updated for want of history
+
+As in Orca, a new workspace of a shallow clone whose local base cannot be updated says so, and offers to download the
+history (`git fetch --unshallow origin`, in a new tab of the workspace) or to stop updating local bases.

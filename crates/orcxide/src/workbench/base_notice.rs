@@ -2,10 +2,13 @@
 //   src/renderer/src/store/slices/worktrees/create/stale-base-fetch-copy.ts
 //   src/renderer/src/store/slices/worktrees/create/stale-base-fetch-toast.tsx
 //   src/renderer/src/components/sidebar/workspace-creation/base-ref-update/WorktreeBaseFallbackDialogSurface.tsx
+// and, for a history that is only partly here (commit ff0a65441):
+//   src/renderer/src/store/slices/worktrees/create/local-base-ref-refresh-toast.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
-//! A new workspace that may be behind its base: the card when the base could not be fetched, with "Try again", and
-//! the dialog when a local branch had to stand in for it.
+//! A new workspace that may be behind its base: the card when the base could not be fetched, with "Try again", the
+//! card when only part of the history is here to update the local base by, with "Download", and the dialog when a
+//! local branch had to stand in for the base.
 
 use std::path::PathBuf;
 
@@ -15,12 +18,16 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use orcxide_core::{BaseNotice, Cause, Retried, retry_base};
+use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
 use crate::i18n::{tr, trf};
 
 /// What the dialog of a local base says.
 const LOCAL_BASE: &str = "The remote-tracking ref \"{}\" was unavailable, so orcxide used local \"{}\" instead. This workspace may not include the latest remote changes.";
+
+/// What gets the rest of a history that is only partly here.
+const UNSHALLOW: &str = "git fetch --unshallow origin";
 
 /// What is said of one workspace.
 pub(super) struct BaseCard {
@@ -56,6 +63,20 @@ fn copy(said: &Said) -> Copy {
 }
 
 fn failed(notice: &BaseNotice) -> Copy {
+    if let BaseNotice::Shallow { branch } = notice {
+        return (
+            trf("Couldn't update local {}", &[branch]),
+            Some(trf(
+                "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.",
+                &[branch],
+            )),
+            Some(UNSHALLOW.to_owned()),
+            Some(trf(
+                "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.",
+                &[branch],
+            )),
+        );
+    }
     let BaseNotice::Stale {
         base,
         remote,
@@ -141,9 +162,68 @@ impl Workbench {
         .detach();
     }
 
+    /// Get the rest of the history in a terminal of the new workspace.
+    fn download_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(worktree) = self.sidebar.base_card.take().and_then(|card| card.worktree) else {
+            return;
+        };
+        self.show_workspace(Some(worktree.clone()), window, cx);
+        // The shell stays, so that what was said can be read.
+        let script = format!("{UNSHALLOW}; exec \"${{SHELL:-sh}}\" -l");
+        let options = SpawnOptions {
+            environment: Vec::new(),
+            command: Some(("sh".to_owned(), vec!["-c".to_owned(), script])),
+            working_directory: Some(worktree),
+        };
+        self.open_tab(options, None, window, cx);
+        self.remember();
+        cx.notify();
+    }
+
+    fn stop_updating_the_base(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sidebar.base_card = None;
+        self.write_setting(
+            "workspaces.update_local_base",
+            Some(false.into()),
+            window,
+            cx,
+        );
+        cx.notify();
+    }
+
     fn close_base_card(&mut self, cx: &mut Context<Self>) {
         self.sidebar.base_card = None;
         cx.notify();
+    }
+
+    /// What the card of a shallow clone offers: the history, and to leave the local base alone.
+    fn history_buttons(
+        in_a_workspace: bool,
+        said: &Said,
+        cx: &Context<Self>,
+    ) -> (Option<Div>, Option<Div>) {
+        let Said::Told(BaseNotice::Shallow { branch }) = said else {
+            return (None, None);
+        };
+        let download = in_a_workspace.then(|| {
+            div().debug_selector(|| "base-download".to_owned()).child(
+                Button::new("base-download")
+                    .small()
+                    .label(tr("Download"))
+                    .tooltip(trf("Runs {} in a terminal", &[UNSHALLOW]))
+                    .on_click(cx.listener(|this, _, window, cx| this.download_history(window, cx))),
+            )
+        });
+        let stop = div().flex().child(
+            Button::new("base-stop")
+                .ghost()
+                .xsmall()
+                .label(trf("Stop checking {}", &[branch]))
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.stop_updating_the_base(window, cx)),
+                ),
+        );
+        (download, Some(stop))
     }
 
     /// The card of a base that could not be fetched, `above` the other cards at the bottom right.
@@ -190,6 +270,7 @@ impl Workbench {
                     .on_click(cx.listener(|this, _, window, cx| this.retry_the_base(window, cx))),
             )
         });
+        let (download, stop) = Self::history_buttons(card.worktree.is_some(), &card.said, cx);
         let muted = theme.muted_foreground;
         Some(
             div()
@@ -229,9 +310,11 @@ impl Workbench {
                             .items_center()
                             .gap_3()
                             .child(div().flex_1().children(next))
-                            .children(retry),
+                            .children(retry)
+                            .children(download),
                     )
-                }),
+                })
+                .children(stop),
         )
     }
 

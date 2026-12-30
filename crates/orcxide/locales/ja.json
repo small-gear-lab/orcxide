@@ -6999,5 +6999,10 @@
   "{} without dates": "日付なし {} 件",
   "Item": "アイテム",
   "No dates": "日付なし",
-  "{} is replaced.": "{} は置き換えられます。"
+  "{} is replaced.": "{} は置き換えられます。",
+  "Couldn't update local {}": "ローカルの {} を更新できませんでした",
+  "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "このリポジトリの履歴は一部しかダウンロードされていません。残りをダウンロードすると、orcxide が {} を最新に保てます。",
+  "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "新しいワークスペースに影響はありません。ダウンロードはターミナルで実行され、大きなリポジトリでは時間がかかることがあります。次にワークスペースを作成するときに、orcxide が {} の更新を再試行します。",
+  "Runs {} in a terminal": "ターミナルで {} を実行します",
+  "Stop checking {}": "{} の確認を停止"
 }

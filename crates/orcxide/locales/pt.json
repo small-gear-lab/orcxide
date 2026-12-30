@@ -7106,5 +7106,10 @@
   "{} without dates": "{} sem datas",
   "Item": "Item",
   "No dates": "Sem datas",
-  "{} is replaced.": "{} será substituído."
+  "{} is replaced.": "{} será substituído.",
+  "Couldn't update local {}": "Não foi possível atualizar a {} local",
+  "Only part of this repo's history was downloaded. Download the rest so orcxide can keep {} up to date.": "Só parte do histórico deste repositório foi baixada. Baixe o restante para que o orcxide possa manter a {} atualizada.",
+  "Your new workspace isn't affected. The download runs in a terminal and can take a while for large repos. orcxide will try updating {} again the next time you create a workspace.": "Seu novo espaço de trabalho não foi afetado. O download é executado em um terminal e pode demorar em repositórios grandes. O orcxide tentará atualizar a {} novamente na próxima vez que você criar um espaço de trabalho.",
+  "Runs {} in a terminal": "Executa {} em um terminal",
+  "Stop checking {}": "Parar de verificar {}"
 }

@@ -39,6 +39,8 @@ pub enum BaseNotice {
     },
     /// There is no remote-tracking ref, so the work starts from the local branch `local`.
     Local { requested: String, local: String },
+    /// The local branch could not be brought up to date, as only part of the history is here.
+    Shallow { branch: String },
 }
 
 impl BaseNotice {
@@ -66,6 +68,10 @@ impl BaseNotice {
                 };
                 format!("Couldn't fetch {base}, so this workspace may be out of date. {advice}")
             }
+            Self::Shallow { branch } => format!(
+                "only part of the history is here, so local \"{branch}\" was not updated; run \"git fetch \
+                 --unshallow origin\" to get the rest"
+            ),
             Self::Local { requested, local } => format!(
                 "The remote-tracking ref \"{requested}\" was unavailable, so orcxide used local \"{local}\" \
                  instead. This workspace may not include the latest remote changes."
@@ -318,6 +324,26 @@ mod tests {
             start: Some("origin/main".to_owned()),
             ..NewWorktree::default()
         }
+    }
+
+    #[test]
+    fn a_local_base_that_cannot_be_updated_for_want_of_history_is_said() {
+        let (root, origin, _) = cloned("base-shallow");
+        commit(&origin, "two");
+        let address = format!("file://{}", origin.display());
+        let part = ["clone", "-q", "--depth=1", &address, "part"];
+        run(&root, &part).expect("clone");
+        let clone = root.join("part");
+        commit(&origin, "three");
+        run(&clone, &["fetch", "-q", "--depth=1", "origin"]).expect("fetch");
+        let mut work = wanted("work");
+        work.update_base = true;
+        let (_, notice) = create_in_noting(&clone, &work, &root.join("trees"), &[]).expect("made");
+        let want = BaseNotice::Shallow {
+            branch: "main".to_owned(),
+        };
+        assert_eq!(notice, Some(want));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
