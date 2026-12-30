@@ -6832,5 +6832,9 @@
   "Send to bot in a new chat": "Yeni sohbette bota gönder",
   "What should it do? (optional)": "Ne yapmalı? (isteğe bağlı)",
   "Pick a bot.": "Bir bot seçin.",
-  "Couldn't send this to {}. Try again.": "Bu, {} botuna gönderilemedi. Yeniden deneyin."
+  "Couldn't send this to {}. Try again.": "Bu, {} botuna gönderilemedi. Yeniden deneyin.",
+  "Bot · {}": "Bot · {}",
+  "Same as {}": "{} ile aynı",
+  "This chat's agent": "Bu sohbetin ajanı",
+  "A channel": "Bir kanal"
 }

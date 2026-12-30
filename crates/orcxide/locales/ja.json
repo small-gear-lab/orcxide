@@ -6804,5 +6804,9 @@
   "Send to bot in a new chat": "新規チャットでボットに送信",
   "What should it do? (optional)": "何をしてほしいですか？（任意）",
   "Pick a bot.": "ボットを選んでください。",
-  "Couldn't send this to {}. Try again.": "{} に送信できませんでした。もう一度お試しください。"
+  "Couldn't send this to {}. Try again.": "{} に送信できませんでした。もう一度お試しください。",
+  "Bot · {}": "ボット · {}",
+  "Same as {}": "{} と同じ",
+  "This chat's agent": "このチャットの Agent",
+  "A channel": "チャンネル"
 }

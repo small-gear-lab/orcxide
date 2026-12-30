@@ -6805,5 +6805,9 @@
   "Send to bot in a new chat": "새 채팅에서 봇에게 보내기",
   "What should it do? (optional)": "무엇을 해야 하나요? (선택)",
   "Pick a bot.": "봇을 선택하세요.",
-  "Couldn't send this to {}. Try again.": "{}에게 보내지 못했습니다. 다시 시도하세요."
+  "Couldn't send this to {}. Try again.": "{}에게 보내지 못했습니다. 다시 시도하세요.",
+  "Bot · {}": "봇 · {}",
+  "Same as {}": "{}과(와) 동일",
+  "This chat's agent": "이 채팅의 에이전트",
+  "A channel": "채널"
 }

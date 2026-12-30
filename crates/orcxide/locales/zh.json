@@ -6805,5 +6805,9 @@
   "Send to bot in a new chat": "在新聊天中发送给 bot",
   "What should it do? (optional)": "它该做什么？（可选）",
   "Pick a bot.": "请选择机器人。",
-  "Couldn't send this to {}. Try again.": "无法发送给 {}。请重试"
+  "Couldn't send this to {}. Try again.": "无法发送给 {}。请重试",
+  "Bot · {}": "Bot · {}",
+  "Same as {}": "与 {} 相同",
+  "This chat's agent": "此聊天的智能体",
+  "A channel": "频道"
 }

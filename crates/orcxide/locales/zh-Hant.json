@@ -6805,5 +6805,9 @@
   "Send to bot in a new chat": "在新聊天中傳送給 bot",
   "What should it do? (optional)": "它該做什麼？（選填）",
   "Pick a bot.": "請選擇機器人。",
-  "Couldn't send this to {}. Try again.": "無法傳送給 {}。請再試一次。"
+  "Couldn't send this to {}. Try again.": "無法傳送給 {}。請再試一次。",
+  "Bot · {}": "Bot · {}",
+  "Same as {}": "與 {} 相同",
+  "This chat's agent": "此聊天的代理程式",
+  "A channel": "頻道"
 }

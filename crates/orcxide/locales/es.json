@@ -6915,5 +6915,9 @@
   "Send to bot in a new chat": "Enviar a un bot en un chat nuevo",
   "What should it do? (optional)": "¿Qué debe hacer? (opcional)",
   "Pick a bot.": "Elige un bot.",
-  "Couldn't send this to {}. Try again.": "No se pudo enviar esto a {}. Inténtalo de nuevo."
+  "Couldn't send this to {}. Try again.": "No se pudo enviar esto a {}. Inténtalo de nuevo.",
+  "Bot · {}": "Bot · {}",
+  "Same as {}": "Igual que {}",
+  "This chat's agent": "El agente de este chat",
+  "A channel": "Un canal"
 }

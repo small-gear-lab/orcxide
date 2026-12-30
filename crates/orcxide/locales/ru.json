@@ -7095,5 +7095,9 @@
   "Send to bot in a new chat": "Отправить боту в новом чате",
   "What should it do? (optional)": "Что ему сделать? (необязательно)",
   "Pick a bot.": "Выберите бота.",
-  "Couldn't send this to {}. Try again.": "Не удалось отправить это боту {}. Повторите попытку."
+  "Couldn't send this to {}. Try again.": "Не удалось отправить это боту {}. Повторите попытку.",
+  "Bot · {}": "Бот · {}",
+  "Same as {}": "Как у {}",
+  "This chat's agent": "Агент этого чата",
+  "A channel": "Канал"
 }

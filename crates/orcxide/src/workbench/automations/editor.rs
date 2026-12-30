@@ -35,19 +35,21 @@ use gpui_kit::component::input::{
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::Hooks;
+use orcxide_core::{Bot, Hooks};
 
 use super::super::bot_automations::{Cadence, cron, said_by};
 use super::super::bot_cards::agent_name;
 use super::super::confirm::{Choice, Confirmation, Dismiss, Line};
 use super::super::dialog::button;
+use super::super::settings::switch;
 use super::super::setup_choice::usual;
 use super::super::{Overlay, Workbench};
 use super::words;
-use crate::automations::{Automation, PRECHECK_TIMEOUT, Schedule};
+use crate::automations::{Automation, PRECHECK_TIMEOUT, ResultsTo, RunsIn, Schedule, Store};
 use crate::backend::Change;
 use crate::cli::automation::{add, rewrite};
 use crate::config::Surface;
+use crate::github::Trigger;
 use crate::i18n::{tr, trf};
 
 /// The key context of the dialog, in which Escape puts it away.
@@ -170,6 +172,9 @@ struct Chosen {
     setup: bool,
     grace: u32,
     timeout: u32,
+    /// Where a run of a bot is, and where its result goes.
+    runs_in: RunsIn,
+    results_to: ResultsTo,
 }
 
 pub(super) struct Form {
@@ -247,6 +252,68 @@ const fn range(at: usize) -> (u8, u8) {
 }
 
 /// The label over a setting.
+/// Keep of the automation `name` what the options of the command do not say.
+fn keep_unsaid(
+    store: &Store,
+    name: &str,
+    surface: Surface,
+    target: Option<&Target>,
+) -> Result<(), String> {
+    store.change(|all| {
+        if let Some(kept) = all.iter_mut().find(|a| a.name == name) {
+            kept.options.surface = Some(surface);
+            if let Some((runs_in, results_to, send_to)) = target {
+                kept.runs_in = *runs_in;
+                kept.results_to = *results_to;
+                kept.send_to.clone_from(send_to);
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Where the runs are, where their results go, and what names that place.
+type Target = (RunsIn, ResultsTo, Option<String>);
+
+/// Where the result goes, when the editor says where the runs of a bot are, or takes an automation from a bot.
+fn target_of(
+    chosen: &Chosen,
+    was: Option<&Automation>,
+    of_bot: bool,
+    is_bot: impl Fn(&Path) -> bool,
+) -> Option<Target> {
+    if !of_bot {
+        // A project has no Chat to run or to report in.
+        let was = was?;
+        return Some(if is_bot(&was.directory) {
+            (RunsIn::New, ResultsTo::Chat, None)
+        } else {
+            (was.runs_in, was.results_to, was.send_to.clone())
+        });
+    }
+    // A wait reports in the Home Chat.
+    let waits = was.is_some_and(|was| was.once.is_some());
+    let runs_in = if waits { RunsIn::Chat } else { chosen.runs_in };
+    let elsewhere = matches!(
+        chosen.results_to,
+        ResultsTo::Thread | ResultsTo::Owner | ResultsTo::Channel | ResultsTo::Linear
+    );
+    let results_to = if runs_in == RunsIn::Chat && elsewhere {
+        ResultsTo::Chat
+    } else {
+        chosen.results_to
+    };
+    let send_to = was
+        .filter(|was| was.results_to == results_to)
+        .and_then(|was| was.send_to.clone());
+    Some((runs_in, results_to, send_to))
+}
+
+fn chosen_is_project(workbench: &Workbench, form: &Form) -> bool {
+    let directory = form.chosen.directory.as_deref();
+    directory.is_none_or(|d| workbench.bot_at(d).is_none())
+}
+
 fn label(text: &'static str, cx: &App) -> Div {
     div()
         .text_xs()
@@ -439,6 +506,8 @@ impl Workbench {
             setup: options.setup,
             grace: was.as_ref().map_or(720, |a| a.grace_minutes),
             timeout: options.precheck_seconds(),
+            runs_in: was.as_ref().map_or_default(|a| a.runs_in),
+            results_to: was.as_ref().map_or_default(|a| a.results_to),
         };
         if was.is_none() {
             chosen.setup = self.setup_by_policy(chosen.directory.as_deref());
@@ -930,6 +999,10 @@ impl Workbench {
         let directory = chosen.directory.as_ref().ok_or_else(|| {
             tr("Choose a run location and enter a prompt before saving.").to_owned()
         })?;
+        let bot = self.bot_at(directory);
+        let target = target_of(chosen, was, bot.is_some(), |home| {
+            self.bot_at(home).is_some()
+        });
         let directory = directory.to_string_lossy().into_owned();
         let store = self.bots.automations.as_ref();
         let store = store.ok_or_else(|| tr("The automations cannot be kept here.").to_owned())?;
@@ -949,14 +1022,21 @@ impl Workbench {
             return Err(tr("Another automation already has that name.").to_owned());
         }
         let (grace, timeout) = (chosen.grace.to_string(), chosen.timeout.to_string());
-        let mut words = vec![
-            "--agent",
-            &chosen.agent,
-            "--cwd",
-            &directory,
-            "--prompt",
-            &prompt,
-        ];
+        // What runs for a bot is the bot.
+        let agent = bot.map_or(chosen.agent.as_str(), |bot| {
+            if bot.settings.agent.split(':').next() == Some("codex") {
+                "codex"
+            } else {
+                "claude"
+            }
+        });
+        // A run of a bot is in its home, with a session of its own.
+        let (reuse, new_workspace) = if bot.is_some() {
+            (false, false)
+        } else {
+            (chosen.reuse, chosen.new_workspace)
+        };
+        let mut words = vec!["--agent", agent, "--cwd", &directory, "--prompt", &prompt];
         let schedule = form.cron(cx);
         if let Some(on) = was.and_then(|was| was.on) {
             words.extend(["--on", on.name()]);
@@ -967,10 +1047,10 @@ impl Workbench {
             words.extend(["--schedule", &schedule]);
         }
         words.extend(["--grace", &grace]);
-        if chosen.reuse {
+        if reuse {
             words.push("--reuse");
         }
-        if chosen.new_workspace {
+        if new_workspace {
             words.extend(["--workspace-mode", "new_per_run"]);
             words.extend(["--setup", if chosen.setup { "run" } else { "skip" }]);
         }
@@ -988,7 +1068,7 @@ impl Workbench {
             .filter(|(option, _)| surface != Surface::Chat || *option != "--extra-agent-args")
             .collect::<Vec<_>>();
         for (option, value) in &typed {
-            if !value.is_empty() && (chosen.new_workspace || *option != "--base-branch") {
+            if !value.is_empty() && (new_workspace || *option != "--base-branch") {
                 words.extend([option, value.as_str()]);
             }
         }
@@ -1007,12 +1087,7 @@ impl Workbench {
             || add(store, Path::new("/"), &name, &words),
             |was| rewrite(store, &was.name, &name, &words),
         )?;
-        store.change(|all| {
-            if let Some(kept) = all.iter_mut().find(|a| a.name == name) {
-                kept.options.surface = Some(surface);
-            }
-            Ok(())
-        })
+        keep_unsaid(store, &name, surface, target.as_ref())
     }
 
     /// Change what is chosen in the editor.
@@ -1219,7 +1294,7 @@ impl Workbench {
             .overflow_y_scroll()
             .child(self.editor_agent(form, cx))
             .children(self.editor_place(form, cx))
-            .child(Self::editor_session(form, cx))
+            .children(chosen_is_project(self, form).then(|| Self::editor_session(form, cx)))
             .child(schedule)
             .child(Self::editor_grace(form, cx))
             .child(Self::editor_precheck(form, cx))
@@ -1265,9 +1340,21 @@ impl Workbench {
                         })),
                 )
         });
+        let bot = chosen.directory.as_deref().and_then(|d| self.bot_at(d));
+        let agent = bot.map_or_else(
+            || select("form-agent", kind(&chosen.agent), options, pick, cx).into_any_element(),
+            |bot| {
+                let said = if chosen.runs_in == RunsIn::Chat {
+                    tr("This chat's agent").to_owned()
+                } else {
+                    trf("Same as {}", &[&bot.name])
+                };
+                div().child(said).into_any_element()
+            },
+        );
         setting("Agent", cx)
             .gap_2()
-            .child(select("form-agent", kind(&chosen.agent), options, pick, cx))
+            .child(agent)
             .child(setting("Model", cx).child(field(form, MODEL)))
             .child(setting("Effort", cx).child(field(form, EFFORT)))
             .children(terminal.then(|| {
@@ -1320,15 +1407,31 @@ impl Workbench {
             .map(|(name, _)| name.clone());
         // The one it has now may be of no project.
         let elsewhere = directory.as_ref().filter(|_| chosen_repository.is_none());
-        let project_said = project_said
+        let bot = directory.as_deref().and_then(|d| self.bot_at(d));
+        let bots: Vec<(String, PathBuf)> = self
+            .bots
+            .list
+            .iter()
+            .map(|bot| (trf("Bot · {}", &[&bot.name]), bot.home.clone()))
+            .collect();
+        let project_said = bot
+            .map(|bot| trf("Bot · {}", &[&bot.name]))
+            .or(project_said)
             .or_else(|| elsewhere.map(|path| path.display().to_string()))
             .unwrap_or_else(|| tr("Select project").to_owned());
         let project_options = projects
             .iter()
             .map(|(name, path)| (name.clone(), chosen_repository.as_ref() == Some(path)))
+            .chain(
+                bots.iter()
+                    .map(|(name, home)| (name.clone(), directory.as_ref() == Some(home))),
+            )
             .collect();
         let pick_project: Pick = Rc::new(move |this, at, window, cx| {
-            this.place_automation(projects[at].1.clone(), window, cx);
+            let mut places = projects.iter().chain(&bots);
+            if let Some((_, path)) = places.nth(at) {
+                this.place_automation(path.clone(), window, cx);
+            }
         });
         let project = setting("Project", cx).child(select(
             "form-project",
@@ -1337,6 +1440,9 @@ impl Workbench {
             pick_project,
             cx,
         ));
+        if let Some(bot) = bot {
+            return [project, Self::editor_target(bot, form, cx)];
+        }
         let mode = pair(
             "form-workspace",
             ["Worktree", "New run"],
@@ -1377,6 +1483,114 @@ impl Workbench {
             workspace = workspace.child(select("form-place", said, options, pick, cx));
         }
         [project, workspace.child(help(WORKSPACE_HELP, cx))]
+    }
+
+    fn bot_at(&self, directory: &Path) -> Option<&Bot> {
+        self.bots.list.iter().find(|bot| bot.home == directory)
+    }
+
+    /// Where the runs of a bot are, and where their results go.
+    fn editor_target(bot: &Bot, form: &Form, cx: &Context<Self>) -> Div {
+        let chosen = &form.chosen;
+        let chat = trf("{}'s Chat", &[&bot.name]);
+        let choice = |id: &'static str, said: String, on: bool| {
+            button(id, said, on, cx).debug_selector(move || id.to_owned())
+        };
+        let runs =
+            [
+                (
+                    RunsIn::New,
+                    "form-runs-in-new",
+                    tr("A new conversation each time").to_owned(),
+                ),
+                (RunsIn::Chat, "form-runs-in-chat", chat.clone()),
+            ]
+            .map(|(runs_in, id, said)| {
+                choice(id, said, chosen.runs_in == runs_in).on_click(cx.listener(
+                    move |this, _, _, cx| this.choose_in_editor(|c| c.runs_in = runs_in, cx),
+                ))
+            });
+        let fresh = chosen.runs_in == RunsIn::New;
+        let in_chat = matches!(chosen.results_to, ResultsTo::Chat | ResultsTo::React);
+        let mut places = vec![
+            (ResultsTo::Chat, "form-results-to-chat", chat),
+            (
+                ResultsTo::None,
+                "form-results-to-none",
+                tr("Nowhere").to_owned(),
+            ),
+        ];
+        let threaded = form
+            .was
+            .as_ref()
+            .and_then(|was| was.on)
+            .is_some_and(Trigger::has_thread);
+        if fresh && threaded {
+            let said = tr("The event's thread").to_owned();
+            places.push((ResultsTo::Thread, "form-results-to-thread", said));
+        }
+        // A channel or an issue is named on the bot's page; what was named there stays.
+        let named = form.was.as_ref().and_then(|was| match was.results_to {
+            ResultsTo::Channel => Some((was.results_to, tr("A channel"))),
+            ResultsTo::Linear => Some((was.results_to, tr("A Linear issue"))),
+            _ => None,
+        });
+        if let Some((to, said)) = named.filter(|_| fresh) {
+            let send = form.was.as_ref().and_then(|was| was.send_to.clone());
+            let said = send.map_or_else(|| said.to_owned(), |send| format!("{said}: {send}"));
+            places.push((to, "form-results-to-named", said));
+        }
+        let results = places.into_iter().map(|(to, id, said)| {
+            let on = chosen.results_to == to || to == ResultsTo::Chat && in_chat;
+            choice(id, said, on).on_click(cx.listener(move |this, _, _, cx| {
+                // Choosing what is chosen keeps whether the bot reacts.
+                if !on {
+                    this.choose_in_editor(|c| c.results_to = to, cx);
+                }
+            }))
+        });
+        let react = (in_chat && fresh).then(|| {
+            let on = chosen.results_to == ResultsTo::React;
+            div()
+                .id("form-let-react")
+                .debug_selector(|| "form-let-react".to_owned())
+                .flex()
+                .flex_col()
+                .cursor_pointer()
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .child(trf("Let {} react", &[&bot.name]))
+                        .child(switch(on, cx)),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(trf(
+                            "Each result starts a turn so {} can act on it.",
+                            &[&bot.name],
+                        )),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let to = if on {
+                        ResultsTo::Chat
+                    } else {
+                        ResultsTo::React
+                    };
+                    this.choose_in_editor(|c| c.results_to = to, cx);
+                }))
+        });
+        setting("Runs in", cx)
+            .gap_2()
+            .child(div().flex().flex_wrap().gap_1().children(runs))
+            .child(
+                setting("Send results to", cx)
+                    .child(div().flex().flex_wrap().gap_1().children(results))
+                    .children(react),
+            )
     }
 
     fn editor_session(form: &Form, cx: &Context<Self>) -> Div {
@@ -1966,5 +2180,46 @@ mod tests {
         write("again", cx);
         assert_eq!(setup("again"), Some(true));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_editor_says_where_the_runs_of_a_bot_are_and_their_results_go() {
+        use super::{Chosen, target_of};
+        use crate::automations::{Automation, ResultsTo, RunsIn};
+        let chosen = |runs_in, results_to| Chosen {
+            agent: "claude".to_owned(),
+            directory: None,
+            cadence: super::Cadence::Daily,
+            day: 0,
+            period: super::Period::Am,
+            reuse: false,
+            surface: None,
+            new_workspace: false,
+            setup: false,
+            grace: 0,
+            timeout: 0,
+            runs_in,
+            results_to,
+        };
+        let no = |_: &std::path::Path| false;
+        let target = target_of(&chosen(RunsIn::Chat, ResultsTo::Thread), None, true, no);
+        assert_eq!(target, Some((RunsIn::Chat, ResultsTo::Chat, None)));
+        let was: Automation = serde_json::from_value(serde_json::json!({
+            "name": "n", "schedule": "0 9 * * *", "agent": "claude", "directory": "/bot",
+            "prompt": "p", "precheck": null, "grace_minutes": 1, "reuse": false, "paused": false, "since": 0,
+            "runs_in": "new",
+            "results_to": "channel", "send_to": "#ops",
+        }))
+        .expect("automation");
+        let kept = chosen(RunsIn::New, ResultsTo::Channel);
+        assert_eq!(
+            target_of(&kept, Some(&was), true, no),
+            Some((RunsIn::New, ResultsTo::Channel, Some("#ops".to_owned())))
+        );
+        // Taken from a bot to a project, it has no Chat any more.
+        assert_eq!(
+            target_of(&kept, Some(&was), false, |_| true),
+            Some((RunsIn::New, ResultsTo::Chat, None))
+        );
     }
 }
