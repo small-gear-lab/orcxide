@@ -7215,5 +7215,9 @@
   "Press once": "Einmal drücken",
   "Do nothing": "Nichts tun",
   "Press Esc again to stop": "Zum Stoppen erneut Esc drücken",
-  "{} interrupted": "{} unterbrochen"
+  "{} interrupted": "{} unterbrochen",
+  "Used the browser": "Browser verwendet",
+  "Using the browser": "Browser wird verwendet",
+  "Used the browser {} times": "Browser {}-mal verwendet",
+  "Using the browser {} times": "Verwendet den Browser {}-mal"
 }

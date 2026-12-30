@@ -6406,3 +6406,9 @@ As in Orca, Esc in the message box stops a working agent on the second press wit
 As in Orca, the lines between the rules that an output style of Claude Code draws around an insight are a callout
 headed "Insight". Difference: while the reply is still arriving, the insight is shown as written until its closing
 rule comes, where Orca draws the callout as it grows.
+
+## "Used the browser" in a run of calls
+
+As in Orca, commands that drive the browser read as "Used the browser", and a run of them has a "Show" button.
+Difference: the button shows the browser of the workspace, not the very page the calls named, and it also stands where
+that browser has since been closed (pressing opens it). A single call that is not folded into a run has no button.

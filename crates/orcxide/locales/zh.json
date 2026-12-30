@@ -7115,5 +7115,9 @@
   "Press once": "按一次",
   "Do nothing": "不执行操作",
   "Press Esc again to stop": "再按一次 Esc 停止",
-  "{} interrupted": "{} 已中断"
+  "{} interrupted": "{} 已中断",
+  "Used the browser": "使用了浏览器",
+  "Using the browser": "正在使用浏览器",
+  "Used the browser {} times": "使用了浏览器 {} 次",
+  "Using the browser {} times": "正在使用浏览器 {} 次"
 }

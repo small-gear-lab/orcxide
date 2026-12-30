@@ -7142,5 +7142,9 @@
   "Press once": "Bir kez bas",
   "Do nothing": "Hiçbir şey yapma",
   "Press Esc again to stop": "Durdurmak için Esc'ye tekrar basın",
-  "{} interrupted": "{} kesintiye uğradı"
+  "{} interrupted": "{} kesintiye uğradı",
+  "Used the browser": "Tarayıcıyı kullandı",
+  "Using the browser": "Tarayıcıyı kullanıyor",
+  "Used the browser {} times": "Tarayıcı {} kez kullanıldı",
+  "Using the browser {} times": "Tarayıcı {} kez kullanılıyor"
 }

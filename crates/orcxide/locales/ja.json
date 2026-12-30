@@ -7114,5 +7114,9 @@
   "Press once": "1 回押す",
   "Do nothing": "何もしない",
   "Press Esc again to stop": "もう一度 Esc を押すと停止します",
-  "{} interrupted": "{} 件中断"
+  "{} interrupted": "{} 件中断",
+  "Used the browser": "ブラウザを使用しました",
+  "Using the browser": "ブラウザを使用しています",
+  "Used the browser {} times": "ブラウザを {} 回使用",
+  "Using the browser {} times": "ブラウザを {} 回使用中"
 }

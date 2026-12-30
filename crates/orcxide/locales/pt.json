@@ -7221,5 +7221,9 @@
   "Press once": "Pressionar uma vez",
   "Do nothing": "Não fazer nada",
   "Press Esc again to stop": "Pressione Esc novamente para parar",
-  "{} interrupted": "{} interrompidas"
+  "{} interrupted": "{} interrompidas",
+  "Used the browser": "Usou o navegador",
+  "Using the browser": "Usando o navegador",
+  "Used the browser {} times": "Usou o navegador {} vezes",
+  "Using the browser {} times": "Usando o navegador {} vezes"
 }

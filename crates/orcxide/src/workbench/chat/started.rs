@@ -35,7 +35,7 @@ pub(super) struct Given {
 }
 
 /// The words of a shell command, its quotes taken off. Enough for what an agent writes around its flags.
-fn words(command: &str) -> Vec<String> {
+pub(super) fn words(command: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut word: Option<String> = None;
     let mut chars = command.chars();

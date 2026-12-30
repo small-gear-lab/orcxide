@@ -11,10 +11,13 @@
 
 use std::collections::HashSet;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use orcxide_core::{FileEdit, Message};
+use orcxide_core::{FileEdit, Message, ToolCall as Call};
 
 use super::{Chat, link_card, opened, started, tools};
 use crate::i18n::{tr, trf};
@@ -89,11 +92,52 @@ fn clause(name: &str) -> [&'static str; 4] {
     }
 }
 
+/// The verbs of the browser among the commands of `orcxide`, as Orca's `ORCA_BROWSER_CLI_COMMAND_KEYS`; `browser` is
+/// the older way in. Ported from Orca (<https://github.com/stablyai/orca>), commit 4215ecffe:
+///   src/shared/browser/automation/orca-browser-cli-commands.ts
+/// Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
+const BROWSER_VERBS: &str = "browser|snapshot|screenshot|goto|back|reload|forward|eval|scroll|wait|pdf|\
+    full-screenshot|click|dblclick|fill|type|select|check|uncheck|focus|clear|select-all|keypress|hover|drag|upload|\
+    scrollintoview|get|is|inserttext|mouse|find|download|highlight|open-url|tab list|tab show|tab annotations|\
+    tab current|tab switch|tab create|tab close|tab profile|exec|cookie|intercept|capture|console|network|viewport|\
+    geolocation|set|clipboard|dialog|storage|extension";
+
+/// Whether `call` is a shell command that drives the browser through the program's own commands.
+pub(super) fn browses(call: &Call) -> bool {
+    let Some(command) = call.command.as_deref().filter(|c| c.contains("orc")) else {
+        return false;
+    };
+    let words = started::words(command);
+    words.split(|word| word == ";").any(|invocation| {
+        let mut words = invocation.iter().map(String::as_str);
+        // What sets a variable for the command stands before its name.
+        let program = words.find(|word| !word.contains('='));
+        let name = program.and_then(|p| p.rsplit('/').next());
+        if !matches!(name, Some("orcxide" | "orca")) {
+            return false;
+        }
+        let said: Vec<&str> = words.filter(|word| *word != "--json").collect();
+        BROWSER_VERBS.split('|').any(|verb| {
+            let verb: Vec<&str> = verb.split(' ').collect();
+            said.starts_with(&verb)
+        })
+    })
+}
+
 /// The one line a run reads as, its kinds of calls in the order they first came.
 fn sentence(calls: &[Message], live: bool) -> String {
     let mut counts: Vec<([&'static str; 4], usize)> = Vec::new();
     for call in calls.iter().filter_map(|message| message.call.as_deref()) {
-        let clause = clause(&call.name);
+        let clause = if browses(call) {
+            [
+                "Used the browser",
+                "Used the browser {} times",
+                "Using the browser",
+                "Using the browser {} times",
+            ]
+        } else {
+            clause(&call.name)
+        };
         match counts.iter_mut().find(|(known, _)| *known == clause) {
             Some((_, count)) => *count += 1,
             None => counts.push((clause, 1)),
@@ -327,6 +371,26 @@ pub(super) fn turn_ends(messages: &[Message], index: usize, working: bool) -> bo
 }
 
 impl Workbench {
+    /// The button that shows the browser an agent drives, after what it did with it.
+    pub(super) fn show_browser_button(at: usize, cx: &Context<Self>) -> Div {
+        div()
+            .flex_none()
+            .debug_selector(move || format!("show-browser-{at}"))
+            .child(
+                Button::new(("show-browser", at))
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Globe)
+                    .label(tr("Show"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        // The line under the button opens the run.
+                        cx.stop_propagation();
+                        let workspace = this.workspace().path.clone();
+                        this.browser_asked(workspace, None, None, window, cx);
+                    })),
+            )
+    }
+
     /// The line of a run, and its calls while it is open.
     pub(super) fn run_row(
         chat: &Chat,
@@ -349,6 +413,7 @@ impl Workbench {
                 .iter()
                 .any(|m| m.call.as_ref().is_some_and(|c| c.output.is_none()));
         let marks = counted(outcome(&chat.messages, start, end));
+        let browsed = calls.iter().all(|m| m.call.as_deref().is_some_and(browses));
         let head = div()
             .id(("run", start))
             .debug_selector(move || format!("run-{start}"))
@@ -364,6 +429,7 @@ impl Workbench {
                     .flex_none()
                     .child(marks)
             }))
+            .children(browsed.then(|| Self::show_browser_button(start, cx)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(&key, cx)));
         let members = open.then(|| {
             let rows = (start..end).map(|at| {
@@ -585,6 +651,25 @@ mod tests {
             Some("· 1 failed, 1 interrupted")
         );
         assert_eq!(super::counted((0, 0)), None);
+    }
+
+    #[test]
+    fn a_command_of_the_browser_is_told_apart() {
+        for (command, browses) in [
+            ("orcxide goto https://example.com --json", true),
+            (
+                "cd web && ORCXIDE_X=1 /usr/bin/orcxide tab create --url a",
+                true,
+            ),
+            ("orcxide browser snapshot", true),
+            ("orcxide terminal list", false),
+            ("echo 'orcxide goto a'", false),
+            ("orcxide tab move", false),
+        ] {
+            let call = call("Bash", &serde_json::json!({ "command": command }), false);
+            let call = call.call.as_deref().expect("a call");
+            assert_eq!(super::browses(call), browses, "{command}");
+        }
     }
 
     #[test]
