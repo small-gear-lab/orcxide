@@ -16,6 +16,7 @@ use crate::cli::repositories;
 
 use super::lifetime;
 use super::preamble::preamble;
+use super::restarted;
 use super::state::{Dispatch, Message, State, Worker};
 use super::world::{Launching, World};
 use super::{Call, Failure, Reply, confirmed, dispatch, runs, stalls, tasks};
@@ -991,7 +992,13 @@ pub fn tend(world: &World) -> Result<(), Failure> {
             continue;
         };
         if dispatch.is_active() {
-            if worker.state != "ready" {
+            // Just after a restart its agent may still be brought back in a new terminal.
+            let held = dispatch.daemon != daemon
+                && restarted::held(
+                    &daemon,
+                    jiff::Timestamp::now().as_nanosecond().unsigned_abs(),
+                );
+            if worker.state != "ready" || held {
             } else if dispatch.daemon != daemon || !world.terminals.alive(id) {
                 gone.push((dispatch.id.clone(), "lost"));
             } else if world.terminals.exited(id) {

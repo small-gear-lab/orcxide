@@ -1199,3 +1199,37 @@ fn a_message_to_a_finished_worker_is_its_next_task() {
     assert_eq!(fresh["delivery"], "started_fresh", "{fresh}");
     assert_eq!(fresh["followUpOf"], second.as_str());
 }
+
+#[test]
+fn a_worker_and_its_coordinator_go_on_in_new_terminals_after_a_restart() {
+    let o = Orchestration::new("restarted");
+    let worker = o.ok(1, "worker-start", &["--spec", "a", "--agent", "claude"]);
+    let store = o.world(1).store;
+    let moved = |from, to, old: &str, new: &str| super::Moved {
+        from,
+        to,
+        status: (old.into(), new.into()),
+    };
+    super::follow_restart(
+        &store,
+        "2",
+        &[
+            moved(10, 3, "/status/10", "/status/3"),
+            moved(1, 2, "/status/1", "/status/2"),
+        ],
+    )
+    .expect("followed");
+    let state = o.world(1).read().expect("state");
+    let dispatch = &state.dispatches[0];
+    assert_eq!(dispatch.id, text(&worker["dispatchId"]));
+    assert_eq!(
+        (dispatch.assignee_handle.as_str(), dispatch.daemon.as_str()),
+        ("term_3", "2")
+    );
+    assert_eq!(
+        dispatch.worker.as_ref().and_then(|w| w.status_file.clone()),
+        Some("/status/3".to_owned())
+    );
+    assert_eq!(dispatch.creator.as_deref(), Some("term_2"));
+    assert_eq!(state.runs[0].coordinator_handle.as_deref(), Some("term_2"));
+}

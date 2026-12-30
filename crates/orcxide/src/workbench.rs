@@ -467,6 +467,8 @@ const EDITOR: &str = if cfg!(test) {
 struct ChatCare {
     /// The pane whose conversation is being taken back: nothing is sent to it meanwhile.
     rewinding: Option<Id>,
+    /// The terminals that were brought back in new ones, for the workers that worked in them.
+    moved: Vec<crate::cli::Moved>,
     /// What is known of the sessions of agents, for the limits that end their turns.
     limits: BTreeMap<Id, usage_resume::Watched>,
     /// The tabs whose chat name is being written.

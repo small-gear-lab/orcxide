@@ -151,6 +151,7 @@ impl Workbench {
         if let Some(floating) = &saved.floating {
             self.restore_floating(floating, window, cx);
         }
+        self.rebind_workers();
         // The one that was shown may be gone: show another that lives.
         self.browser.kept.clone_from(&saved.browser);
         if self.workspace().tabs.is_empty()
@@ -168,6 +169,21 @@ impl Workbench {
             for pane in self.shown_chats() {
                 self.with_chat(pane, |this| this.read_question(window, cx));
             }
+        }
+    }
+
+    /// Give the workers and runs of the terminals that were brought back to their new ones.
+    fn rebind_workers(&mut self) {
+        let moved = std::mem::take(&mut self.care.moved);
+        let Some(store) = self.bots.automations.as_ref().filter(|_| !moved.is_empty()) else {
+            return;
+        };
+        let daemon = orcxide_protocol::runtime_directory().map_or_else(
+            || "0".to_owned(),
+            |directory| crate::backend::daemon_since(&directory),
+        );
+        if let Err(error) = crate::cli::follow_restart(store, &daemon, &moved) {
+            self.sidebar.report(error);
         }
     }
 
@@ -420,6 +436,16 @@ impl Workbench {
             let _ = keep_session(file, agent, id);
         }
         let (opened, number) = self.backend.restore(options, was.session);
+        // Only an agent that goes on in its conversation takes its work with it.
+        let goes_on = resumed.as_ref().is_some_and(|r| r.goes_on.is_some());
+        let old = was.tab.and_then(|tab| tab.status_file.clone());
+        if goes_on && let (Some(to), Some(old), Some(new)) = (number, old, &status_file) {
+            self.care.moved.push(crate::cli::Moved {
+                from: was.session,
+                to,
+                status: (old, new.clone()),
+            });
+        }
         let pane = self.add_pane(opened, number, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {
             added.status_file = reports_in;

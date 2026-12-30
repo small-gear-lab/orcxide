@@ -6074,3 +6074,7 @@ Beside the check-back on a wait of three days:
 
 - A turn of a chat is told of its items: those In progress with no live worker and nothing to wake the bot (once per time they became so), those under Needs you (when they changed), and every fifth turn that a person starts, to put an unanswered question on an item, or to ask it again when the bot asks in chat. The notes go with the message, as the results of automations do, so no turn starts for them. What a chat was told is kept beside its status file.
 - While every live worker of an item is stopped by a usage limit of its agent, the item is Waiting and says until when; it goes back In progress when one goes on. Only workers in terminals of this window are looked at.
+
+## Workers go on after a restart (ported from Orca)
+
+When a restart of the machine or of the daemon takes a terminal and its agent goes on in its conversation in a new one, the Dispatch of a worker follows it there (told apart by the file it reported in), and so does the run of its coordinator. For two minutes after the daemon started, a worker of the daemon before is not reported lost, so that the window has time to bring it back. An agent that is not resumed is reported as before. Not ported: offering the resume of a worker to a person, and typing Orca's continue prompt beside the one orcxide gives an interrupted turn.

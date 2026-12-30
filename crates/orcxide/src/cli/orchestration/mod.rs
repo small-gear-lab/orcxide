@@ -24,6 +24,7 @@ mod inbox;
 mod lifetime;
 mod mail;
 mod preamble;
+mod restarted;
 mod runs;
 mod stalls;
 mod state;
@@ -249,6 +250,7 @@ pub use inbox::{
 pub use lifetime::{Lifetime, keep, lifetimes};
 #[cfg(test)]
 pub use preamble::preamble;
+pub use restarted::{Moved, follow_restart};
 
 /// Answer what a worker asks for, as the person at its coordinator does.
 pub fn answer_approval(store: &Store, id: &str, allow: bool) -> Result<(), String> {
