@@ -6844,5 +6844,7 @@
   "Animate terminal splits": "Animar divisões de terminal",
   "Smoothly resize panes when you split or close a terminal.": "Redimensiona os painéis suavemente ao dividir ou fechar um terminal.",
   "Tiling window manager mode": "Modo de gerenciador de janelas lado a lado",
-  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Oculte os controles de minimizar e maximizar e mova as abas para o topo. Use seu gerenciador de janelas para mover ou redimensionar o orcxide."
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Oculte os controles de minimizar e maximizar e mova as abas para o topo. Use seu gerenciador de janelas para mover ou redimensionar o orcxide.",
+  "orcxide Computer Use skill": "Skill orcxide Computer Use",
+  "Enables agents to inspect and operate local desktop apps.": "Permite que agentes inspecionem e operem apps de desktop locais."
 }

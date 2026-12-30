@@ -6738,5 +6738,7 @@
   "Animate terminal splits": "터미널 분할 애니메이션",
   "Smoothly resize panes when you split or close a terminal.": "터미널을 분할하거나 닫을 때 창 크기를 부드럽게 조정합니다.",
   "Tiling window manager mode": "타일링 창 관리자 모드",
-  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "최소화·최대화 버튼을 숨기고 탭을 맨 위로 옮깁니다. 창 관리자로 orcxide를 이동하거나 크기를 조절하세요."
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "최소화·최대화 버튼을 숨기고 탭을 맨 위로 옮깁니다. 창 관리자로 orcxide를 이동하거나 크기를 조절하세요.",
+  "orcxide Computer Use skill": "orcxide Computer Use 스킬",
+  "Enables agents to inspect and operate local desktop apps.": "에이전트가 로컬 데스크톱 앱을 검사하고 조작할 수 있습니다."
 }

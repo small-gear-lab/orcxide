@@ -6765,5 +6765,7 @@
   "Animate terminal splits": "Terminal bölmelerinde animasyon kullan",
   "Smoothly resize panes when you split or close a terminal.": "Bir terminali böldüğünüzde veya kapattığınızda bölmeleri yumuşakça yeniden boyutlandırır.",
   "Tiling window manager mode": "Döşemeli pencere yöneticisi modu",
-  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Küçültme ve büyütme düğmelerini gizleyip sekmeleri üste taşıyın. orcxide'yı taşımak veya boyutlandırmak için pencere yöneticinizi kullanın."
+  "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Küçültme ve büyütme düğmelerini gizleyip sekmeleri üste taşıyın. orcxide'yı taşımak veya boyutlandırmak için pencere yöneticinizi kullanın.",
+  "orcxide Computer Use skill": "orcxide Computer Use becerisi",
+  "Enables agents to inspect and operate local desktop apps.": "Ajanların yerel masaüstü uygulamalarını incelemesini ve kullanmasını sağlar."
 }

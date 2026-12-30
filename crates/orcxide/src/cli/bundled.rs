@@ -22,7 +22,7 @@ pub struct Bundled {
     references: &'static [(&'static str, &'static str)],
 }
 
-pub const BUNDLED: [Bundled; 4] = [
+pub const BUNDLED: [Bundled; 5] = [
     Bundled {
         name: "orcxide-cli",
         guide: include_str!("SKILL.md"),
@@ -58,6 +58,12 @@ pub const BUNDLED: [Bundled; 4] = [
         name: "jira-tickets",
         guide: include_str!("bundled/jira-tickets.md"),
         installed: include_str!("bundled/jira-tickets.md"),
+        references: &[],
+    },
+    Bundled {
+        name: "orcxide-computer-use",
+        guide: include_str!("bundled/computer-use.md"),
+        installed: include_str!("bundled/computer-use-stub.md"),
         references: &[],
     },
 ];
@@ -557,6 +563,30 @@ mod tests {
         }
     }
 
+    /// The `computer` commands that the guide gives are commands of this program.
+    #[test]
+    fn the_computer_guide_names_only_commands_that_exist() {
+        let paths: Vec<&str> = crate::cli::computer::specs::SPECS
+            .iter()
+            .map(|spec| spec.path)
+            .chain(["computer screenshot"])
+            .collect();
+        let guide = BUNDLED[4].guide;
+        let mut seen = 0;
+        for (at, word) in guide.match_indices("\" computer ") {
+            let name: String = guide[at + word.len()..]
+                .chars()
+                .take_while(|c| c.is_ascii_lowercase() || *c == '-')
+                .collect();
+            assert!(
+                paths.contains(&format!("computer {name}").as_str()),
+                "{name}"
+            );
+            seen += 1;
+        }
+        assert!(seen > 10);
+    }
+
     #[test]
     fn update_touches_only_what_is_installed_and_installed_lists_it() {
         let roots = roots("update");
@@ -594,7 +624,7 @@ mod tests {
     fn a_skill_changed_by_hand_is_not_replaced_without_force() {
         let roots = roots("install");
         let done = run(&roots, "skills install", &["--all"]).expect("install");
-        assert_eq!(done.result["skills"].as_array().expect("rows").len(), 8);
+        assert_eq!(done.result["skills"].as_array().expect("rows").len(), 10);
         let file = roots.claude.join("orchestration/SKILL.md");
         // An older version that this program wrote is brought up to date.
         std::fs::write(&file, "older").expect("write");

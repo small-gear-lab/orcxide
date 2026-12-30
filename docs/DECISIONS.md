@@ -5880,8 +5880,10 @@ The view of the browser in the window works either way. Orca's team policy and i
 in the panel.
 
 The browser and command-line panels both install `orcxide-cli`, the one skill that teaches the `orcxide` command, where
-Orca has `orca-cli` for both. The Tasks section installs `linear-tickets`. There is no panel for Orca's Computer Use
-skill: orcxide brings no skill of its own for it, and `orcxide-cli` says where its help is.
+Orca has `orca-cli` for both. The Tasks section installs `linear-tickets`.
+
+`orcxide-computer-use` is Orca's Computer Use skill, rewritten for what `orcxide computer` does: pictures of the
+screen and points within a window instead of an accessibility tree. Its panel stands in General, beside the switch.
 
 ## Search this page
 

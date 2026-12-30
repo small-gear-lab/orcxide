@@ -3664,6 +3664,15 @@ impl Workbench {
                 .into_iter()
                 .chain([self.update_row(cx).into_any_element()])
                 .chain(self.command_line_rows(cx))
+                .chain([self
+                    .skill_panel(
+                        "computer-skill",
+                        "orcxide-computer-use",
+                        "orcxide Computer Use skill",
+                        "Enables agents to inspect and operate local desktop apps.",
+                        cx,
+                    )
+                    .into_any_element()])
                 .collect(),
             Section::Tasks => vec![
                 self.skill_panel(
