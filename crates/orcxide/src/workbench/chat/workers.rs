@@ -17,7 +17,7 @@ use super::Chat;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::tooltip::Tooltip;
 
-use crate::cli::{Answered, Dock, DockRow, DockState, How, Mail, Started};
+use crate::cli::{Answered, Dock, DockRow, DockState, How, Mail, SessionWorker, Started};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::automations::words::relative;
@@ -251,6 +251,31 @@ impl Workbench {
             chat.workers.coordinator = coordinator;
             cx.notify();
         }
+    }
+
+    /// The workers that the shown chat started; none in the chat of a bot, whose page has them.
+    pub(in crate::workbench) fn activity_workers(&self) -> &[SessionWorker] {
+        match &self.chat {
+            Some(chat) if self.bot_here().is_none() => &chat.workers.dock.all,
+            _ => &[],
+        }
+    }
+
+    pub(in crate::workbench) fn activity_chat_name(&self) -> String {
+        let pane = self
+            .chat
+            .as_ref()
+            .and_then(|chat| self.panes.get(&chat.pane));
+        pane.and_then(|pane| pane.session).map_or_else(
+            || tr("Untitled chat").to_owned(),
+            |session| self.title_of_session(session),
+        )
+    }
+
+    /// Whether the agent of the open worker of the Dispatch `id` is at work, and waits for nobody.
+    pub(in crate::workbench) fn is_working(&self, id: &str) -> bool {
+        let row = self.chat.as_ref().and_then(|chat| chat.workers.row(id));
+        row.is_some_and(|row| matches!(row.state, DockState::Running | DockState::Starting))
     }
 
     /// What the chat of the terminal `session` is called.

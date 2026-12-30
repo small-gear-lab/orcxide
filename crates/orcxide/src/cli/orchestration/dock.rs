@@ -132,6 +132,60 @@ pub struct Dock {
     pub answered: Vec<Answered>,
     /// The other terminals that run workers on a Run this one coordinates, with how many.
     pub elsewhere: Vec<(u64, usize)>,
+    /// All the workers that the terminal started: the open ones, and the last that ended.
+    pub all: Vec<SessionWorker>,
+}
+
+/// How a worker stands, by its Dispatch and not by what its agent does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkerState {
+    Running,
+    Completed,
+    Failed,
+    /// It ended without a report.
+    Stopped,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionWorker {
+    pub dispatch: String,
+    /// Its terminal, while there is one.
+    pub terminal: Option<u64>,
+    pub title: String,
+    pub state: WorkerState,
+}
+
+/// How many workers that ended are listed; `orcxide orchestration worker-list` has the older ones.
+const ENDED_LIMIT: usize = 50;
+
+/// The open workers, the newest first, and then those that ended, the last first.
+fn all_workers(state: &State, own: &[&Dispatch]) -> Vec<SessionWorker> {
+    let one = |dispatch: &&Dispatch| {
+        let worker = dispatch.worker.as_ref()?;
+        let how = if dispatch.is_active() {
+            WorkerState::Running
+        } else if worker.died || matches!(worker.state.as_str(), "stopped" | "abandoned") {
+            WorkerState::Stopped
+        } else if worker.state == "failed" || dispatch.status != "completed" {
+            WorkerState::Failed
+        } else {
+            WorkerState::Completed
+        };
+        Some(SessionWorker {
+            dispatch: dispatch.id.clone(),
+            terminal: number(&dispatch.assignee_handle).filter(|_| !worker.released),
+            title: state
+                .task(&dispatch.task_id)
+                .map_or_default(super::state::Task::title),
+            state: how,
+        })
+    };
+    let (mut open, mut ended): (Vec<&&Dispatch>, Vec<&&Dispatch>) =
+        own.iter().partition(|d| d.is_active());
+    open.sort_by(|a, b| b.dispatched_at.cmp(&a.dispatched_at));
+    ended.sort_by(|a, b| b.completed_at.cmp(&a.completed_at));
+    ended.truncate(ENDED_LIMIT);
+    open.into_iter().chain(ended).filter_map(one).collect()
 }
 
 fn number(handle: &str) -> Option<u64> {
@@ -277,6 +331,7 @@ pub fn dock(store: &Store, daemon: &str, terminal: u64) -> Dock {
     Dock {
         rows,
         answered: answered(&state, &own),
+        all: all_workers(&state, &own),
         elsewhere: elsewhere.into_iter().collect(),
     }
 }

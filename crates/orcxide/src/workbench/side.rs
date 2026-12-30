@@ -21,6 +21,8 @@ pub(super) enum Side {
     BotChats,
     /// What the bot whose home is shown is connected to.
     BotConnectors,
+    /// The workers of the shown chat.
+    Activity,
 }
 
 impl Workbench {
@@ -30,6 +32,7 @@ impl Workbench {
             Side::BotHome | Side::BotChats | Side::BotConnectors if self.bot_here().is_none() => {
                 Some(Side::Files)
             }
+            Side::Activity if self.activity_workers().is_empty() => Some(Side::Files),
             side => Some(side),
         }
     }
@@ -83,7 +86,8 @@ impl Workbench {
                 self.read_bot_google();
                 found
             }
-            None => true,
+            // The rows of the Activity page are those of the chat, which is read on its own.
+            None | Some(Side::Activity) => true,
         };
         if !found {
             self.side = None;
@@ -118,6 +122,7 @@ impl Workbench {
             Side::BotHome => self.bot_home_panel(cx).into_any_element(),
             Side::BotChats => self.bot_chats_panel(cx).into_any_element(),
             Side::BotConnectors => self.bot_connectors_panel(cx),
+            Side::Activity => self.activity_panel(cx),
         };
         let beside = self.kept.view.side_bar == BarPosition::Side;
         let content = div().flex_1().min_h_0().min_w_0().child(content);

@@ -7138,5 +7138,7 @@
   "Wait over": "等待結束",
   "{} started setting up again": "{} 已重新開始設定",
   "Nothing to report": "沒有需要回報的內容",
-  "{} updates": "{} 則更新"
+  "{} updates": "{} 則更新",
+  "Completed": "已完成",
+  "Started in {}": "在 {} 中開始"
 }

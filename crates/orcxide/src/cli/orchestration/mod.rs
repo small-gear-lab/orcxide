@@ -249,7 +249,8 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
 }
 
 pub use dock::{
-    Answered, Dock, DockRow, DockState, How, clear_failed, dock, stop_plan, stop_worker,
+    Answered, Dock, DockRow, DockState, How, SessionWorker, WorkerState, clear_failed, dock,
+    stop_plan, stop_worker,
 };
 pub use inbox::{
     Mail, coordinator_of, inbox, mail_notice, noticed, rewrite as rewrite_mail, settle,

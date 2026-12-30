@@ -235,6 +235,7 @@ mod setup_wait;
 mod shared_paths;
 mod shortcuts;
 mod side;
+mod side_activity;
 mod sidebar;
 mod sidebar_menu;
 mod sidebar_select;

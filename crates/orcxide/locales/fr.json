@@ -7241,5 +7241,7 @@
   "Wait over": "Attente terminée",
   "{} started setting up again": "{} a recommencé sa configuration",
   "Nothing to report": "Rien à signaler",
-  "{} updates": "{} mises à jour"
+  "{} updates": "{} mises à jour",
+  "Completed": "Terminés",
+  "Started in {}": "Démarré dans {}"
 }

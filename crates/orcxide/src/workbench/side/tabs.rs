@@ -144,6 +144,12 @@ impl Workbench {
                 "Chats",
             ),
             tab(
+                "side-activity",
+                IconName::Activity,
+                Side::Activity,
+                "Activity",
+            ),
+            tab(
                 "side-sessions",
                 IconName::RotateCcwClock,
                 Side::Sessions,
@@ -158,8 +164,10 @@ impl Workbench {
             tab("side-checks", IconName::ListChecks, Side::Checks, "Checks"),
             tab("side-ports", IconName::Plug, Side::Ports, "Ports"),
         ];
+        let activity = !self.activity_workers().is_empty();
         let here: Vec<Tab> = all
             .into_iter()
+            .filter(|tab| activity || tab.side != Side::Activity)
             .filter(|tab| {
                 let of_bot = [Side::BotHome, Side::BotChats, Side::BotConnectors];
                 bot || !of_bot.contains(&tab.side)

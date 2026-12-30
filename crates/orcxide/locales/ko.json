@@ -7138,5 +7138,7 @@
   "Wait over": "대기 종료",
   "{} started setting up again": "{} 설정을 다시 시작했습니다",
   "Nothing to report": "보고할 내용 없음",
-  "{} updates": "업데이트 {}개"
+  "{} updates": "업데이트 {}개",
+  "Completed": "완료됨",
+  "Started in {}": "{}에서 시작됨"
 }

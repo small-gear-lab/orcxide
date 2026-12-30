@@ -6504,3 +6504,11 @@ the comment box.
 - **Not as Orca:** each question is answered as it is picked, in the card as in the item; Orca sends the answers of
   several questions together. The card has no star on the recommended option but says "Recommended".
 - Not verified: the card under a real pointer.
+
+## The Activity page of a chat's workers
+
+As in Orca, where the agent of a chat that is not a bot's started workers, the right sidebar has "Activity": the open
+workers, with Stop (which asks first), and the last 50 that ended; a press shows a worker's terminal.
+
+- **Not as Orca:** a row does not show what the worker is doing or its result, and one whose terminal is closed cannot
+  be opened.

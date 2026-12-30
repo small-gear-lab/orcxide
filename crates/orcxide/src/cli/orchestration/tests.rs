@@ -767,6 +767,17 @@ fn the_dock_lists_what_runs_and_what_failed_until_it_is_cleared() {
         &text(&second["dispatchId"]),
     );
     assert_eq!(listed(1).0, []);
+    // The Activity page lists those that ended too.
+    let all: Vec<(Option<u64>, super::WorkerState)> = dock(&store, "1", 1)
+        .all
+        .iter()
+        .map(|worker| (worker.terminal, worker.state))
+        .collect();
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(
+        all.iter()
+            .all(|(_, state)| *state != super::WorkerState::Running)
+    );
 }
 
 #[test]

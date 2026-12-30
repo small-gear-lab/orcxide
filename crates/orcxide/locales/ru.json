@@ -7428,5 +7428,7 @@
   "Wait over": "Ожидание закончилось",
   "{} started setting up again": "{} снова начал настройку",
   "Nothing to report": "Сообщать нечего",
-  "{} updates": "Обновлений: {}"
+  "{} updates": "Обновлений: {}",
+  "Completed": "Завершено",
+  "Started in {}": "Запущено в {}"
 }

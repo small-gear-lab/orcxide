@@ -7165,5 +7165,7 @@
   "Wait over": "Bekleme sona erdi",
   "{} started setting up again": "{} kurulumu yeniden başlattı",
   "Nothing to report": "Bildirilecek bir şey yok",
-  "{} updates": "{} güncelleme"
+  "{} updates": "{} güncelleme",
+  "Completed": "Tamamlandı",
+  "Started in {}": "{} içinde başlatıldı"
 }
