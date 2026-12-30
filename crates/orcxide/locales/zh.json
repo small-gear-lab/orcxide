@@ -6794,5 +6794,11 @@
   "Made by {}": "由 {} 创建",
   "Move to Project": "移至项目",
   "{} asked {}": "{} 向 {} 提问",
-  "Reply to {}": "回复 {}"
+  "Reply to {}": "回复 {}",
+  "Connectors": "连接器",
+  "All accounts": "所有账户",
+  "Connect an account in Settings › Google.": "请在“设置 › Google”中连接账户。",
+  "Turn Google off for {}?": "要为 {} 关闭 Google 吗？",
+  "Give {} every account?": "要让 {} 使用所有账户吗？",
+  "The choice of accounts is lost: {}.": "所选账户将会丢失：{}。"
 }

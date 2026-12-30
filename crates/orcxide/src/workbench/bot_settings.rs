@@ -126,15 +126,16 @@ pub(super) fn group(title: Option<&'static str>, cx: &App) -> Div {
 }
 
 /// A row of the settings; `value` is what it is set to.
-fn row(
-    id: &'static str,
+pub(super) fn row(
+    id: impl Into<SharedString>,
     title: impl IntoElement,
     value: Option<String>,
     cx: &App,
 ) -> Stateful<Div> {
+    let id: SharedString = id.into();
     div()
-        .id(id)
-        .debug_selector(move || id.to_owned())
+        .id(id.clone())
+        .debug_selector(move || id.to_string())
         .flex()
         .items_center()
         .gap_2()
@@ -245,6 +246,9 @@ impl Workbench {
                 .update(cx, |input, cx| input.set_value(name, window, cx));
         }
         self.read_bot_page(cx);
+        if view == PageView::Settings {
+            self.read_bot_google();
+        }
         if view == PageView::Soul {
             self.open_soul(window, cx);
         }
@@ -487,6 +491,18 @@ impl Workbench {
         )
     }
 
+    /// What it may use of the accounts here.
+    fn bot_connectors_group(&self, bot: &Bot, page: &BotPage, cx: &Context<Self>) -> Div {
+        let watching = self
+            .bots
+            .store
+            .as_ref()
+            .and_then(|store| store.github().get(&bot.folder).ok())
+            .filter(|record| record.on);
+        let askers = watching.map_or_default(|record| record.people);
+        Self::connectors_group(page.google.as_ref(), &askers, &bot.name, cx)
+    }
+
     /// Giving it to someone.
     fn copy_group(cx: &Context<Self>) -> Div {
         group(Some("Sharing"), cx).child(
@@ -635,6 +651,7 @@ impl Workbench {
             .child(agent)
             .child(Self::soul_group(cx))
             .child(Self::places_group(cx))
+            .child(self.bot_connectors_group(bot, page, cx))
             .child(Self::copy_group(cx))
             .child(Self::bot_tools_group(bot, page, cx))
             .child(self.bot_skills_group(bot, page, cx))

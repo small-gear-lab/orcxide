@@ -6897,5 +6897,11 @@
   "Made by {}": "Créé par {}",
   "Move to Project": "Déplacer vers le projet",
   "{} asked {}": "{} a sollicité {}",
-  "Reply to {}": "Répondre à {}"
+  "Reply to {}": "Répondre à {}",
+  "Connectors": "Connecteurs",
+  "All accounts": "Tous les comptes",
+  "Connect an account in Settings › Google.": "Connectez un compte dans Réglages › Google.",
+  "Turn Google off for {}?": "Désactiver Google pour {} ?",
+  "Give {} every account?": "Donner tous les comptes à {} ?",
+  "The choice of accounts is lost: {}.": "Le choix des comptes est perdu : {}."
 }

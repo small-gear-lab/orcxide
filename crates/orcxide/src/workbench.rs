@@ -60,6 +60,7 @@ mod bot_cards;
 mod bot_chat_cards;
 mod bot_chats;
 mod bot_connector_cards;
+mod bot_connectors;
 mod bot_extras;
 mod bot_faces;
 mod bot_folders;

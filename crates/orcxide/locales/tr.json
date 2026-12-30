@@ -6821,5 +6821,11 @@
   "Made by {}": "Oluşturan: {}",
   "Move to Project": "Projeye taşı",
   "{} asked {}": "{}, {} botuna sordu",
-  "Reply to {}": "{} botuna yanıt ver"
+  "Reply to {}": "{} botuna yanıt ver",
+  "Connectors": "Bağlayıcılar",
+  "All accounts": "Tüm hesaplar",
+  "Connect an account in Settings › Google.": "Ayarlar › Google bölümünden bir hesap bağlayın.",
+  "Turn Google off for {}?": "{} için Google kapatılsın mı?",
+  "Give {} every account?": "{} tüm hesapları kullansın mı?",
+  "The choice of accounts is lost: {}.": "Hesap seçimi kaybolur: {}."
 }

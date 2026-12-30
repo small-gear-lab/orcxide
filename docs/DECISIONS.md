@@ -6059,3 +6059,7 @@ The tab of a bot's Home Chat is named "Home", leads its group and is drawn befor
 ## "Reply to" and hand-offs in a group (ported from Orca)
 
 What a bot said has "Reply to <bot>", which puts its name at the head of the field, and a reply to another bot's words has the line "<bot> asked <bot>" above it, read from the post its turn answers. The other lines of Orca ("told", "read ... reply", "read an update to its items") name turns that orcxide does not give.
+
+## Connectors in the settings of a bot (ported from Orca)
+
+"Connectors" turns Google on or off for a bot and chooses its accounts, all or some, as `google bot` does on the command line, with the warning about who can ask the bot. Turning it off, or giving it every account, while a list was chosen names the accounts whose choice is lost and asks first. GitHub stays under "Places to ask it"; the other connectors of Orca (Slack, Linear apps, Composio) are not built.

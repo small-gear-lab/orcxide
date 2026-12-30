@@ -7084,5 +7084,11 @@
   "Made by {}": "Создал {}",
   "Move to Project": "Переместить в проект",
   "{} asked {}": "{} спросил(а) {}",
-  "Reply to {}": "Ответить {}"
+  "Reply to {}": "Ответить {}",
+  "Connectors": "Коннекторы",
+  "All accounts": "Все аккаунты",
+  "Connect an account in Settings › Google.": "Подключите аккаунт в Настройки › Google.",
+  "Turn Google off for {}?": "Отключить Google для {}?",
+  "Give {} every account?": "Дать {} все аккаунты?",
+  "The choice of accounts is lost: {}.": "Выбор аккаунтов будет потерян: {}."
 }

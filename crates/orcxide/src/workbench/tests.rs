@@ -6411,6 +6411,8 @@ fn skipping_the_card_turns_bots_off_and_folding_hides_them(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn a_bot_is_renamed_and_set_to_another_agent_from_its_menu(cx: &mut TestAppContext) {
     let (view, cx, root) = with_bots("bot-change", cx);
+    // The settings of a bot are long: a tall window has the switches that are pressed.
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1200.), gpui_kit::px(3000.)));
     press("first-bot", cx);
     cx.simulate_input("Scout");
     cx.simulate_keystrokes("enter");
@@ -16929,4 +16931,37 @@ fn a_fork_kept_up_to_date_is_pushed_when_it_is_chosen(cx: &mut TestAppContext) {
         orcxide_core::ForkSyncMode::SafeAuto
     );
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[gpui_kit::test]
+fn google_is_turned_off_for_a_bot_only_once_the_lost_accounts_are_named(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (view, cx, root) = in_the_home_of_scout("bot-connectors", cx);
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1600.), gpui_kit::px(2400.)));
+    let (google, _) = crate::google::tests::host("bot-connectors-host", |_, _, _| {
+        ("404 Not Found", serde_json::Value::Null)
+    });
+    let access = crate::google::store::Access {
+        accounts: Some(vec!["a@example.com".to_owned()]),
+    };
+    google
+        .store
+        .set_bot("scout", Some(access.clone()))
+        .expect("set");
+    let folder = orcxide_core::Bots::new(root.join("bots"))
+        .get("scout")
+        .expect("bot")
+        .folder;
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.settings.google.host = Some(google.clone());
+            this.open_bot_settings(&folder, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    press("bot-connector-google", cx);
+    // It is asked first: the choice is still there.
+    assert_eq!(google.bot_access(&folder).expect("read"), Some(access));
+    press("bot-google-forget", cx);
+    assert_eq!(google.bot_access(&folder).expect("read"), None);
 }

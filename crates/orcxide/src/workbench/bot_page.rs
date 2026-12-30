@@ -86,6 +86,8 @@ pub(super) struct BotPage {
     pub(super) soul: Option<bot_soul::SoulEdit>,
     /// What it watches on GitHub.
     pub(super) github: GitHubPage,
+    /// What Google is for it, once its settings were shown.
+    pub(super) google: Option<super::bot_connectors::GoogleOfBot>,
     /// What a copy of it holds.
     pub(super) share: SharePage,
     /// Whether the mascots are shown under its picture.
@@ -253,6 +255,7 @@ impl Workbench {
         })
         .detach();
         BotPage {
+            google: None,
             channels: Vec::new(),
             mascots: false,
             mascot_color,

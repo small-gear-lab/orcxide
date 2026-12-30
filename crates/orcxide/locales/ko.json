@@ -6794,5 +6794,11 @@
   "Made by {}": "{}이(가) 만듦",
   "Move to Project": "프로젝트로 이동",
   "{} asked {}": "{}이(가) {}에게 요청함",
-  "Reply to {}": "{}에 답장"
+  "Reply to {}": "{}에 답장",
+  "Connectors": "커넥터",
+  "All accounts": "모든 계정",
+  "Connect an account in Settings › Google.": "설정 › Google에서 계정을 연결하세요.",
+  "Turn Google off for {}?": "{}의 Google을 끌까요?",
+  "Give {} every account?": "{}에게 모든 계정을 줄까요?",
+  "The choice of accounts is lost: {}.": "선택한 계정이 사라집니다: {}."
 }

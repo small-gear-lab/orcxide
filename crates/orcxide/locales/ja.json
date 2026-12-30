@@ -6793,5 +6793,11 @@
   "Made by {}": "作成: {}",
   "Move to Project": "プロジェクトに移動",
   "{} asked {}": "{} が {} に質問しました",
-  "Reply to {}": "{} に返信"
+  "Reply to {}": "{} に返信",
+  "Connectors": "コネクタ",
+  "All accounts": "すべてのアカウント",
+  "Connect an account in Settings › Google.": "設定 › Google でアカウントを接続してください。",
+  "Turn Google off for {}?": "{} の Google をオフにしますか？",
+  "Give {} every account?": "{} にすべてのアカウントを許可しますか？",
+  "The choice of accounts is lost: {}.": "選んだアカウント ({}) は失われます。"
 }

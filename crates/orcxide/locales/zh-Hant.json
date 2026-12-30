@@ -6794,5 +6794,11 @@
   "Made by {}": "由 {} 建立",
   "Move to Project": "移至專案",
   "{} asked {}": "{} 向 {} 提問",
-  "Reply to {}": "回覆 {}"
+  "Reply to {}": "回覆 {}",
+  "Connectors": "連接器",
+  "All accounts": "所有帳戶",
+  "Connect an account in Settings › Google.": "請在「設定 › Google」中連接帳戶。",
+  "Turn Google off for {}?": "要為 {} 關閉 Google 嗎？",
+  "Give {} every account?": "要讓 {} 使用所有帳戶嗎？",
+  "The choice of accounts is lost: {}.": "所選帳戶將會遺失：{}。"
 }
