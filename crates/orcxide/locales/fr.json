@@ -6843,5 +6843,10 @@
   "Tiling window manager mode": "Mode gestionnaire de fenêtres en mosaïque",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Masquez les boutons Réduire et Agrandir et placez les onglets en haut. Utilisez votre gestionnaire de fenêtres pour déplacer ou redimensionner orcxide.",
   "orcxide Computer Use skill": "Compétence orcxide Computer Use",
-  "Enables agents to inspect and operate local desktop apps.": "Permet aux agents d'inspecter et de piloter des applications de bureau locales."
+  "Enables agents to inspect and operate local desktop apps.": "Permet aux agents d'inspecter et de piloter des applications de bureau locales.",
+  "{} matching now": "{} correspondent actuellement",
+  "Matching now": "Correspondances actuelles",
+  "Checking which workspaces match…": "Recherche des espaces de travail correspondants…",
+  "No workspaces match right now.": "Aucun espace de travail ne correspond pour le moment.",
+  "Pin & keep": "Épingler et conserver"
 }

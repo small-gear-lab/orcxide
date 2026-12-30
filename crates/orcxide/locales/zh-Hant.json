@@ -6740,5 +6740,10 @@
   "Tiling window manager mode": "平鋪式視窗管理員模式",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "隱藏最小化和最大化按鈕，並將分頁移到頂端。請使用視窗管理員移動 orcxide 或調整大小。",
   "orcxide Computer Use skill": "orcxide Computer Use 技能",
-  "Enables agents to inspect and operate local desktop apps.": "使代理程式能夠檢查和操作本機桌面應用程式。"
+  "Enables agents to inspect and operate local desktop apps.": "使代理程式能夠檢查和操作本機桌面應用程式。",
+  "{} matching now": "目前符合 {} 個",
+  "Matching now": "目前符合",
+  "Checking which workspaces match…": "正在確認哪些工作區符合…",
+  "No workspaces match right now.": "目前沒有符合的工作區。",
+  "Pin & keep": "固定並保留"
 }

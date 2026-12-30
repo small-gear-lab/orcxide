@@ -7030,5 +7030,10 @@
   "Tiling window manager mode": "Режим тайлингового оконного менеджера",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Скрыть кнопки сворачивания и разворачивания и перенести вкладки наверх. Для перемещения orcxide и изменения размера используйте оконный менеджер.",
   "orcxide Computer Use skill": "Навык orcxide Computer Use",
-  "Enables agents to inspect and operate local desktop apps.": "Позволяет агентам просматривать локальные приложения и управлять ими."
+  "Enables agents to inspect and operate local desktop apps.": "Позволяет агентам просматривать локальные приложения и управлять ими.",
+  "{} matching now": "Сейчас подходит: {}",
+  "Matching now": "Подходят сейчас",
+  "Checking which workspaces match…": "Проверка подходящих рабочих пространств…",
+  "No workspaces match right now.": "Сейчас подходящих рабочих пространств нет.",
+  "Pin & keep": "Закрепить и сохранить"
 }

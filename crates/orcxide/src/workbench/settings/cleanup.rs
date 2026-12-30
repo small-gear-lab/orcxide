@@ -468,7 +468,66 @@ impl Workbench {
         activity = activity.children(
             (record == Record::default()).then(|| div().text_color(muted).child(tr("No run yet."))),
         );
-        vec![always.into_any_element(), activity.into_any_element()]
+        let preview = self.cleanup_preview(titled("Matching now"), cx);
+        vec![
+            always.into_any_element(),
+            preview.into_any_element(),
+            activity.into_any_element(),
+        ]
+    }
+
+    /// What each rule would take now, on or off, once "Preview" asked; each can be pinned and so kept.
+    fn cleanup_preview(&self, titled: Div, cx: &Context<Self>) -> Div {
+        let muted = cx.theme().muted_foreground;
+        let preview = self.rounds.preview.as_ref();
+        let checking = preview.is_some_and(|preview| preview.checking);
+        let said = match preview {
+            Some(preview) if preview.checking => Some("Checking which workspaces match…"),
+            Some(preview) if preview.rules.is_empty() => Some("No workspaces match right now."),
+            _ => None,
+        };
+        let ask = (!checking).then(|| {
+            button("cleanup-preview", tr("Preview"), false, cx)
+                .debug_selector(|| "cleanup-preview".to_owned())
+                .on_click(cx.listener(|this, _, window, cx| this.preview_rules(window, cx)))
+        });
+        let mut at = 0_usize;
+        let rules = preview.map_or_default(|preview| preview.rules.as_slice());
+        let rules = rules.iter().map(|(title, taken)| {
+            let count = trf("{} matching now", &[&taken.len().to_string()]);
+            let rows = taken.iter().map(|(path, name)| {
+                let path = path.clone();
+                let row = at;
+                at += 1;
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .pl_3()
+                    .child(div().min_w_0().truncate().child(name.clone()))
+                    .child(
+                        button(("cleanup-keep", row), tr("Pin & keep"), false, cx)
+                            .flex_none()
+                            .text_xs()
+                            .debug_selector(move || format!("cleanup-keep-{row}"))
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.pin_and_keep(&path, window, cx);
+                            })),
+                    )
+            });
+            let heading = format!("{} · {count}", tr(title));
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(heading)
+                .children(rows.collect::<Vec<_>>())
+        });
+        titled
+            .children(said.map(|said| div().text_color(muted).child(tr(said))))
+            .children(rules.collect::<Vec<_>>())
+            .children(ask.map(|ask| div().flex().child(ask)))
     }
 
     /// The rules of one project, in its settings.

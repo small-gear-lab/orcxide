@@ -6846,5 +6846,10 @@
   "Tiling window manager mode": "Modo de gerenciador de janelas lado a lado",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Oculte os controles de minimizar e maximizar e mova as abas para o topo. Use seu gerenciador de janelas para mover ou redimensionar o orcxide.",
   "orcxide Computer Use skill": "Skill orcxide Computer Use",
-  "Enables agents to inspect and operate local desktop apps.": "Permite que agentes inspecionem e operem apps de desktop locais."
+  "Enables agents to inspect and operate local desktop apps.": "Permite que agentes inspecionem e operem apps de desktop locais.",
+  "{} matching now": "{} correspondem agora",
+  "Matching now": "Correspondências atuais",
+  "Checking which workspaces match…": "Verificando quais espaços de trabalho correspondem…",
+  "No workspaces match right now.": "Nenhum workspace corresponde no momento.",
+  "Pin & keep": "Fixar e manter"
 }

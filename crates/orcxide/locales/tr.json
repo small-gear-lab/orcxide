@@ -6767,5 +6767,10 @@
   "Tiling window manager mode": "Döşemeli pencere yöneticisi modu",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "Küçültme ve büyütme düğmelerini gizleyip sekmeleri üste taşıyın. orcxide'yı taşımak veya boyutlandırmak için pencere yöneticinizi kullanın.",
   "orcxide Computer Use skill": "orcxide Computer Use becerisi",
-  "Enables agents to inspect and operate local desktop apps.": "Ajanların yerel masaüstü uygulamalarını incelemesini ve kullanmasını sağlar."
+  "Enables agents to inspect and operate local desktop apps.": "Ajanların yerel masaüstü uygulamalarını incelemesini ve kullanmasını sağlar.",
+  "{} matching now": "Şu anda {} eşleşiyor",
+  "Matching now": "Şu anda eşleşenler",
+  "Checking which workspaces match…": "Hangi çalışma alanlarının eşleştiği denetleniyor…",
+  "No workspaces match right now.": "Şu anda eşleşen çalışma alanı yok.",
+  "Pin & keep": "Sabitle ve koru"
 }

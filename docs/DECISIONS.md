@@ -3453,7 +3453,9 @@ being asked for, only github.com has one, and the letters are not suggested.
   keeps its format.
 - A project follows the rules of all, has none, or has its own (`cleanup.repositories`).
 - Not built: the rule of finished automation workspaces (an automation here runs in a directory and makes no workspace of
-  its own), archiving, Orca's "pin and keep" in the question, its setup dialog and its preview under each rule.
+  its own), archiving, Orca's "pin and keep" in the question and its setup dialog.
+- "Matching now" previews every rule, on or off, for the projects that follow the rules of the page, and "Pin & keep"
+  pins a workspace, which no rule takes. Orca shows each rule's matches under its own row.
 
 ## Source control settings (#570)
 

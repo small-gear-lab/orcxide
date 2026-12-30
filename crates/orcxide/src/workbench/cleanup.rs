@@ -58,6 +58,59 @@ pub(super) struct Record {
     pub(super) failed: Vec<String>,
 }
 
+/// What each rule would take now, for the page of the settings.
+#[derive(Debug, Default)]
+pub(super) struct Preview {
+    pub(super) checking: bool,
+    /// For each rule that has a match: its title, and the path and name of each workspace.
+    pub(super) rules: Vec<(&'static str, Vec<(PathBuf, String)>)>,
+}
+
+/// The rules one at a time, each as if it alone were on.
+fn single(days: (u32, u32), delete_ignored: bool) -> [(&'static str, Rules); 5] {
+    let none = Rules {
+        delete_ignored,
+        ..Rules::default()
+    };
+    [
+        (
+            "Delete finished bot workspaces",
+            Rules {
+                bot_workspaces: true,
+                ..none
+            },
+        ),
+        (
+            "Delete merged workspaces",
+            Rules {
+                merged: true,
+                ..none
+            },
+        ),
+        (
+            "Delete unchanged workspaces",
+            Rules {
+                unchanged: Some(days.0),
+                ..none
+            },
+        ),
+        (
+            "Delete inactive workspaces",
+            Rules {
+                inactive: Some(days.1),
+                ..none
+            },
+        ),
+        (
+            "Delete released worker workspaces",
+            Rules {
+                orchestration_workers: true,
+                ..none
+            },
+        ),
+    ]
+}
+
 /// What stays of the clean up while its page is closed: the runs of the rules, and the sizes of the workspaces.
 #[derive(Default)]
 pub(super) struct Rounds {
@@ -66,6 +119,8 @@ pub(super) struct Rounds {
     pub(super) next: Option<SystemTime>,
     pub(super) last: Option<Record>,
     pub(super) running: bool,
+    /// What "Preview" found, until it is asked again.
+    pub(super) preview: Option<Preview>,
 }
 
 /// The file of the last run, beside the log of the removals.
@@ -396,6 +451,50 @@ impl Workbench {
             }
         }
         (matching, record)
+    }
+
+    /// Read what each rule would take now, for the projects that follow the rules of this page.
+    pub(super) fn preview_rules(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.rounds.preview = Some(Preview {
+            checking: true,
+            rules: Vec::new(),
+        });
+        cx.notify();
+        self.read_candidates(window, cx, |this, candidates, _, cx| {
+            let rules = &this.rules;
+            let followed = candidates
+                .iter()
+                .filter(|c| !rules.repositories.contains_key(&c.repository));
+            let followed: Vec<&Candidate> = followed.collect();
+            let delete_ignored = rules.rules(Path::new("")).delete_ignored;
+            let days = (rules.unchanged_days, rules.of(Path::new("")).1);
+            let found = single(days, delete_ignored)
+                .into_iter()
+                .filter_map(|(title, only)| {
+                    let taken: Vec<_> = followed
+                        .iter()
+                        .filter(|c| this.judge(c, only, cx).is_ok())
+                        .map(|c| (c.path.clone(), c.title.clone()))
+                        .collect();
+                    (!taken.is_empty()).then_some((title, taken))
+                })
+                .collect();
+            this.rounds.preview = Some(Preview {
+                checking: false,
+                rules: found,
+            });
+        });
+    }
+
+    /// "Pin & keep": no rule takes a pinned workspace.
+    pub(super) fn pin_and_keep(&mut self, path: &Path, window: &Window, cx: &mut Context<Self>) {
+        if let Some(preview) = &mut self.rounds.preview {
+            for (_, taken) in &mut preview.rules {
+                taken.retain(|(held, _)| held != path);
+            }
+            preview.rules.retain(|(_, taken)| !taken.is_empty());
+        }
+        self.change_details(path.to_owned(), |details| details.pinned = true, window, cx);
     }
 
     /// Whether any project has a rule on.

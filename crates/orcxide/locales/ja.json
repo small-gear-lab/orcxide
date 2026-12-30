@@ -6739,5 +6739,10 @@
   "Tiling window manager mode": "タイル型ウィンドウマネージャーモード",
   "Hide minimize and maximize controls and move tabs to the top. Use your window manager to move or resize orcxide.": "最小化・最大化ボタンを隠し、タブを上端に移します。orcxide の移動やサイズ変更にはウィンドウマネージャーを使います。",
   "orcxide Computer Use skill": "orcxide Computer Use スキル",
-  "Enables agents to inspect and operate local desktop apps.": "Agent がローカルデスクトップアプリを検査および操作できるようにします。"
+  "Enables agents to inspect and operate local desktop apps.": "Agent がローカルデスクトップアプリを検査および操作できるようにします。",
+  "{} matching now": "現在 {} 件が一致",
+  "Matching now": "現在の一致",
+  "Checking which workspaces match…": "一致するワークスペースを確認中…",
+  "No workspaces match right now.": "現在一致するワークスペースはありません。",
+  "Pin & keep": "ピン留めして保持"
 }

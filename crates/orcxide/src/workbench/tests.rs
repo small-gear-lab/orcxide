@@ -16743,3 +16743,34 @@ fn a_tiling_window_manager_leaves_only_a_close_button(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("window-close").is_some());
 }
+
+#[gpui_kit::test]
+fn a_cleanup_preview_names_what_each_rule_takes_and_can_keep_it(cx: &mut TestAppContext) {
+    let (root, done, view, cx) = cleanable(cx, "preview");
+    make_old(&done);
+    let state = serde_json::json!({"dispatches": [{"id": "d", "worker": {
+        "directory": done, "made_worktree": true, "released": true}}]});
+    std::fs::write(root.join("orchestration-state.json"), state.to_string()).expect("write");
+    let preview = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| workbench.preview_rules(window, cx));
+        });
+        cx.run_until_parked();
+        cx.read_entity(&view, |workbench, _| {
+            let preview = workbench.rounds.preview.as_ref().expect("asked");
+            let titles = preview.rules.iter().map(|(title, _)| *title);
+            titles.collect::<Vec<_>>()
+        })
+    };
+    // Every rule is off, and the page still says what one would take.
+    assert_eq!(preview(cx), ["Delete released worker workspaces"]);
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.pin_and_keep(&done, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    assert_eq!(preview(cx), Vec::<&str>::new());
+    assert!(done.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
