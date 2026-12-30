@@ -162,6 +162,7 @@ mod tests {
                 chat: None,
                 store: None,
                 gh: Vec::new(),
+                chats: None,
             };
             run(&bots, &from, words, false, &mut out)
                 .map(|()| String::from_utf8_lossy(&out).into_owned())

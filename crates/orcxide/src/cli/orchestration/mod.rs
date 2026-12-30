@@ -15,7 +15,7 @@ use crate::cleanup_rules::Made;
 use world::World;
 
 mod approvals;
-mod bots;
+pub mod bots;
 mod dispatch;
 mod dock;
 mod follow_up;

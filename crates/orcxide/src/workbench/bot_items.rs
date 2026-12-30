@@ -28,7 +28,8 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan as _};
 use orcxide_core::{
-    Bot, Item, ItemAnswer, ItemQuestion, ItemStatus, is_image, link_issue, link_pull,
+    Bot, ChatResults, Item, ItemAnswer, ItemQuestion, ItemStatus, Owed, OwedChat, is_image,
+    link_issue, link_pull,
 };
 
 use super::Workbench;
@@ -39,7 +40,7 @@ use crate::github::Gh;
 use crate::github::items::Checks;
 use crate::i18n::{tr, trf};
 use crate::link_facts::{self, Fact, PullState};
-use crate::status::Status;
+use crate::status::{Status, conversation};
 
 /// Where the keys of an open item act, also from its comment box.
 pub(super) const ITEM_CONTEXT: &str = "(BotItem > Input) || BotItem";
@@ -233,6 +234,7 @@ impl Workbench {
         self.tell_questions(window, cx);
         self.check_back_on_waits();
         self.read_facts(cx);
+        self.find_chats_of_made_items();
         let owed: Vec<(u64, String, Option<PathBuf>)> = self
             .bots
             .items
@@ -242,6 +244,68 @@ impl Workbench {
             .collect();
         for (number, folder, chat) in owed {
             self.give_owed(number, &folder, chat.as_ref(), window, cx);
+        }
+    }
+
+    /// Give the items that were made for another chat the file that chat reports in, once it is there, and leave what
+    /// they owe before that to that chat.
+    fn find_chats_of_made_items(&mut self) {
+        let Some(store) = self.bots.shown() else {
+            return;
+        };
+        let waiting: Vec<(u64, String, String, bool)> = self
+            .bots
+            .items
+            .iter()
+            .filter(|item| item.chat.is_none())
+            .filter_map(|item| {
+                let session = item.session.clone()?;
+                Some((
+                    item.number,
+                    item.bot.clone(),
+                    session,
+                    !item.owed.is_empty(),
+                ))
+            })
+            .collect();
+        let (mut changed, mut failed) = (false, Vec::new());
+        for (number, folder, session, owes) in waiting {
+            let file = self.panes.values().find_map(|pane| {
+                let file = pane.status_file.as_ref()?;
+                (conversation(file)? == session).then(|| file.clone())
+            });
+            let done = if let Some(file) = file {
+                store.items().found_chat(number, file)
+            } else if let Some(bot) = self.bots.list.iter().find(|bot| bot.folder == folder)
+                && owes
+                && !self.is_secondary()
+            {
+                store.items().take_owed(number).and_then(|owed| {
+                    let words = owed.join(" ");
+                    if words.is_empty() {
+                        return Ok(());
+                    }
+                    ChatResults::new(&bot.home)
+                        .owe_to(Owed {
+                            key: format!("item:{number}"),
+                            words,
+                            chat: Some(OwedChat::Session(session.clone())),
+                        })
+                        .map_err(|error| error.to_string())
+                })
+            } else {
+                continue;
+            };
+            if let Err(error) = done {
+                failed.push(error);
+            }
+            changed = true;
+        }
+        for error in failed {
+            self.sidebar.report(error);
+        }
+        if changed {
+            self.read_items();
         }
     }
 

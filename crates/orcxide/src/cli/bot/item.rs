@@ -16,8 +16,10 @@ use orcxide_core::{
 use serde_json::json;
 
 use crate::automations::Store;
+use crate::cli::orchestration::bots::{Sender, reachable, request};
 use crate::cli::usage;
 use crate::github::Gh;
+use crate::status::conversation;
 
 /// The bot that writes, and the file its chat reports in.
 #[derive(Debug, Default)]
@@ -28,6 +30,8 @@ pub(super) struct Caller {
     pub store: Option<Store>,
     /// The `gh` that says how the pull requests items link are.
     pub gh: Vec<String>,
+    /// Says the ids of the chats of a bot.
+    pub chats: Option<fn(&Bot) -> Vec<String>>,
 }
 
 impl Caller {
@@ -45,6 +49,19 @@ impl Caller {
             chat,
             store,
             gh,
+            chats: Some(crate::cli::bot::orca::chat_ids),
+        }
+    }
+
+    fn chats(&self, bot: &Bot) -> Vec<String> {
+        self.chats.map_or_default(|chats| chats(bot))
+    }
+
+    fn sending(&self) -> Sender<'_> {
+        Sender {
+            bot: self.bot.as_ref().map(|bot| bot.folder.as_str()),
+            handle: None,
+            status_file: self.chat.as_deref(),
         }
     }
 }
@@ -238,6 +255,7 @@ fn list(
     let mut wanted = None;
     let mut all = false;
     let (mut link, mut cursor, mut limit, mut of_chat) = (None, None, PAGE, false);
+    let mut chat = None;
     for (name, value) in options {
         match name.as_str() {
             "bot" => bot = Some(bots.find(value).map_err(|error| error.to_string())?),
@@ -250,6 +268,7 @@ fn list(
             }
             "all" => all = true,
             "here" => of_chat = true,
+            "chat" => chat = Some(value.strip_prefix("chat:").unwrap_or(value)),
             "link" => link = Some(value.as_str()),
             "cursor" => cursor = Some(value.as_str()),
             "limit" => {
@@ -269,6 +288,10 @@ fn list(
                 .map_or_else(|| all || item.status.open(), |w| w.contains(&item.status))
             && link.is_none_or(|link| item.links.iter().any(|l| same_link(l, link)))
             && (!of_chat || item.chat.is_some() && item.chat == caller.chat)
+            && chat.is_none_or(|id| {
+                let said = item.chat.as_deref().and_then(conversation);
+                said.or_else(|| item.session.clone()).as_deref() == Some(id)
+            })
     });
     let (items, next) = page(items, cursor, limit)?;
     let written = if as_json {
@@ -285,6 +308,50 @@ fn list(
         rows.and_then(|()| next.map_or(Ok(()), |next| writeln!(out, "More: --cursor {next}")))
     };
     written.map_err(|error| error.to_string())
+}
+
+/// Give an item to another bot or to the owner.
+fn reassign(
+    bots: &Bots,
+    caller: &Caller,
+    id: u64,
+    options: Vec<(String, String)>,
+    at: i64,
+) -> Result<(), String> {
+    let items = bots.items();
+    let (mut to, mut note, mut chat) = (None, None, None);
+    for (name, value) in options {
+        match name.as_str() {
+            "to" => to = Some(value),
+            "note" => note = Some(value),
+            "chat" => chat = Some(value),
+            _ => return Err(usage()),
+        }
+    }
+    let to = to.ok_or_else(usage)?;
+    // The owner, outside a chat of a bot, can move any item.
+    let from = caller.bot.as_ref().map(|bot| bot.folder.as_str());
+    if to == "owner" {
+        if chat.is_some() {
+            return Err("--chat goes with --to bot:<name>".to_owned());
+        }
+        return items.assign_owner(from, id, at);
+    }
+    let to = to
+        .strip_prefix("bot:")
+        .ok_or("--to takes bot:<name> or owner")?;
+    let to = bots.find(to).map_err(|error| error.to_string())?;
+    let chat = chat
+        .map(|given| {
+            reachable(&caller.sending(), &to, Some(&given), |bot| {
+                caller.chats(bot)
+            })
+        })
+        .transpose()
+        .map_err(|failure| failure.message)?
+        .flatten();
+    items.reassign(from, id, &to.folder, note.as_deref(), at)?;
+    chat.map_or(Ok(()), |chat| items.move_chat(id, chat))
 }
 
 pub(super) fn run(
@@ -317,32 +384,16 @@ pub(super) fn run(
             written.map_err(|error| error.to_string())
         }
         ["reassign", id, options @ ..] => {
-            let id = number(id)?;
-            let (mut to, mut note) = (None, None);
-            for (name, value) in flags(here, options)? {
-                match name.as_str() {
-                    "to" => to = Some(value),
-                    "note" => note = Some(value),
-                    _ => return Err(usage()),
-                }
-            }
-            let to = to.ok_or_else(usage)?;
-            // The owner, outside a chat of a bot, can move any item.
-            let from = caller.bot.as_ref().map(|bot| bot.folder.as_str());
-            if to == "owner" {
-                return items.assign_owner(from, id, at);
-            }
-            let to = to
-                .strip_prefix("bot:")
-                .ok_or("--to takes bot:<name> or owner")?;
-            let to = bots.find(to).map_err(|error| error.to_string())?;
-            items.reassign(from, id, &to.folder, note.as_deref(), at)
+            reassign(bots, &caller, number(id)?, flags(here, options)?, at)
         }
         [verb, rest @ ..] => {
-            let bot = caller.bot.ok_or("run this from a chat of a bot")?.folder;
+            let bot = caller
+                .bot
+                .clone()
+                .ok_or("run this from a chat of a bot")?
+                .folder;
             if *verb == "add" {
-                let change = described(flags(here, rest)?)?;
-                let id = items.add(&bot, change, caller.chat, at)?;
+                let id = add(bots, &caller, &bot, flags(here, rest)?, at)?;
                 return writeln!(out, "{id}").map_err(|error| error.to_string());
             }
             let [id, rest @ ..] = rest else {
@@ -351,6 +402,18 @@ pub(super) fn run(
             let id = number(id)?;
             if *verb == "comment" {
                 let (text, files) = commented(here, flags(here, rest)?)?;
+                if let Some(item) = items
+                    .list()
+                    .map_err(|error| error.to_string())?
+                    .into_iter()
+                    .find(|item| {
+                        item.number == id
+                            && item.bot != bot
+                            && item.made_by.as_ref().is_some_and(|(by, _)| *by == bot)
+                    })
+                {
+                    return maker_comment(bots, &caller, &item, &text, &files, at);
+                }
                 if !files.is_empty() {
                     return items.attach(&bot, id, &text, &files, at);
                 }
@@ -408,6 +471,104 @@ fn tip_to_ask_in_the_chat(bots: &Bots, folder: &str, out: &mut impl Write) -> Re
         writeln!(out, "{CHAT_TIP}").map_err(|error| error.to_string())?;
     }
     Ok(())
+}
+
+/// Make an item: in the caller's chat, or (`--for`, `--chat`) for another bot or another of its own chats, which is
+/// asked for it as `send --to bot:` asks.
+fn add(
+    bots: &Bots,
+    caller: &Caller,
+    bot: &str,
+    mut options: Vec<(String, String)>,
+    at: i64,
+) -> Result<u64, String> {
+    let mut taken = |wanted: &str| {
+        let at = options.iter().position(|(name, _)| name == wanted);
+        at.map(|at| options.remove(at).1)
+    };
+    let (target, chat) = (taken("for"), taken("chat"));
+    let change = described(options)?;
+    let items = bots.items();
+    if target.is_none() && chat.is_none() {
+        return items.add(bot, change, caller.chat.clone(), at);
+    }
+    let target = match &target {
+        Some(named) => {
+            let named = named.strip_prefix("bot:").ok_or("--for takes bot:<name>")?;
+            bots.find(named).map_err(|error| error.to_string())?
+        }
+        None => bots.get(bot).map_err(|error| error.to_string())?,
+    };
+    let sending = caller.sending();
+    let chat = reachable(&sending, &target, chat.as_deref(), |bot| caller.chats(bot))
+        .map_err(|failure| failure.message)?;
+    let title = change.title.clone().unwrap_or_default();
+    let done_means = change.done_means.clone().filter(|done| !done.is_empty());
+    let id = items.add_for(
+        &target.folder,
+        change,
+        chat.clone(),
+        (bot, caller.chat.clone()),
+        at,
+    )?;
+    let done = done_means.map_or_default(|done| format!("\nDone means: {done}"));
+    let body = format!(
+        "An item was added for you: \"{title}\".{done}\nRead it with `orcxide bot item show {id}`, then do it and \
+         keep the item current."
+    );
+    let said = (format!("New item: {title}"), body);
+    if let Err(failure) = request(bots, &sending, &target, chat, (&said.0, &said.1)) {
+        items.unmake(id)?;
+        return Err(failure.message);
+    }
+    Ok(id)
+}
+
+/// A comment of the bot that made an item for another: sent to the item's chat as its request, and kept on the item.
+fn maker_comment(
+    bots: &Bots,
+    caller: &Caller,
+    item: &Item,
+    text: &str,
+    files: &[PathBuf],
+    at: i64,
+) -> Result<(), String> {
+    let maker = caller.bot.as_ref().ok_or("run this from a chat of a bot")?;
+    if text.trim().is_empty() && files.is_empty() {
+        return Err(usage());
+    }
+    let target = bots.get(&item.bot).map_err(|error| error.to_string())?;
+    let chat = item
+        .chat
+        .as_deref()
+        .and_then(conversation)
+        .or_else(|| item.session.clone());
+    let sending = caller.sending();
+    // Never another chat: the comment is about this one's work.
+    let chat = reachable(&sending, &target, chat.as_deref(), |bot| caller.chats(bot)).map_err(|failure| {
+        if failure.code == "bot_chat_not_found" {
+            format!(
+                "The chat item {} is in was closed, so nothing was sent. Ask {} with `orcxide orchestration send \
+                 --to bot:<name>` instead.",
+                item.number, target.name
+            )
+        } else {
+            failure.message
+        }
+    })?;
+    let items = bots.items();
+    items.maker_comment(&maker.folder, item.number, text, files, at)?;
+    let subject = format!("Comment on item {}: {}", item.number, item.title);
+    let named: Vec<String> = files
+        .iter()
+        .map(|file| file.display().to_string())
+        .collect();
+    let body = if named.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{text}\nFiles: {}", named.join(", "))
+    };
+    request(bots, &sending, &target, chat, (&subject, &body)).map_err(|failure| failure.message)
 }
 
 /// Refuse to close an item over workers that run for it, as Orca does
@@ -494,6 +655,70 @@ mod tests {
     use std::path::Path;
 
     #[test]
+    fn an_item_is_made_for_another_bot_or_chat_and_asked_for_as_a_request() {
+        let root = std::env::temp_dir().join(format!("orcxide-item-for-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("root");
+        let bots = Bots::new(root.join("bots"));
+        let made = |name: &str, paused: bool| {
+            let settings = BotSettings {
+                agent: "claude".to_owned(),
+                model: None,
+                effort: None,
+                work: orcxide_core::OwnWork::default(),
+                directory: None,
+                permissions: None,
+                project: None,
+                secret_grants: Vec::new(),
+                paused,
+                muted: false,
+                notifications: orcxide_core::BotNotifications::default(),
+                items_stale: None,
+            };
+            bots.create(name, settings).expect("bot")
+        };
+        let (scout, fixer) = (made("scout", false), made("fixer", false));
+        made("idle", true);
+        let ask = |words: &[&str]| {
+            let caller = Caller {
+                bot: Some(scout.clone()),
+                chat: Some(root.join("status-1")),
+                store: None,
+                gh: vec!["/nonexistent/gh".to_owned()],
+                chats: Some(|_| vec!["two".to_owned()]),
+            };
+            let mut out = Vec::new();
+            run(&bots, caller, Path::new("/"), words, false, &mut out)
+                .map(|()| String::from_utf8(out).expect("text"))
+        };
+        let owed = |bot: &orcxide_core::Bot| orcxide_core::ChatResults::new(&bot.home).owed();
+        let add = ["add", "--title", "Fix it", "--for", "bot:fixer"];
+        assert_eq!(ask(&add).expect("added"), "1\n");
+        assert!(owed(&fixer)[0].words.contains("New item: Fix it"));
+        let item = bots.items().list().expect("items").remove(0);
+        assert_eq!(item.bot, fixer.folder);
+        ask(&["comment", "1", "--text", "Today, please."]).expect("commented");
+        assert!(owed(&fixer)[1].words.contains("Today, please."));
+
+        // A refused request makes no item.
+        let refused = ask(&["add", "--title", "No", "--for", "bot:idle"]).expect_err("paused");
+        assert!(refused.contains("is paused"), "{refused}");
+        let unknown = ask(&["add", "--title", "No", "--chat", "three"]).expect_err("chat");
+        assert!(unknown.contains("has no chat three"), "{unknown}");
+        assert_eq!(bots.items().list().expect("items").len(), 1);
+
+        assert_eq!(
+            ask(&["add", "--title", "Later", "--chat", "two"]).expect("added"),
+            "2\n"
+        );
+        assert_eq!(
+            ask(&["list", "--chat", "chat:two"]).expect("list"),
+            "#2\tplanned\tLater\n"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_bot_adds_an_item_and_asks_its_owner() {
         let root = std::env::temp_dir().join(format!("orcxide-item-cli-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -519,6 +744,7 @@ mod tests {
                 chat: None,
                 store: None,
                 gh: vec!["/nonexistent/gh".to_owned()],
+                chats: None,
             };
             let mut out = Vec::new();
             run(&bots, caller, Path::new("/"), words, false, &mut out)
@@ -628,6 +854,7 @@ mod tests {
                 chat: None,
                 store: Some(crate::automations::Store::new(root.join("automations"))),
                 gh: vec![gh.display().to_string()],
+                chats: None,
             };
             let mut out = Vec::new();
             run(&bots, caller, &root, words, false, &mut out)

@@ -130,6 +130,12 @@ pub struct Item {
     pub events: Vec<ItemEvent>,
     /// The file the chat that wrote last reports in, which tells it apart from the others.
     pub chat: Option<PathBuf>,
+    /// The conversation it was made in for another bot or chat, until a chat of it writes.
+    #[serde(default)]
+    pub session: Option<String>,
+    /// The bot that made it for another, and the file its chat reports in.
+    #[serde(default)]
+    pub made_by: Option<(String, Option<PathBuf>)>,
     /// What the owner said that has not reached the bot yet.
     pub owed: Vec<String>,
     pub updated: i64,
@@ -522,6 +528,88 @@ impl Items {
         })
     }
 
+    /// Make an item of `bot` as `maker` asks: a bot (the same one, for another of its chats) and the file its chat
+    /// reports in. `session` is the chat it is for, when not the Home Chat.
+    ///
+    /// # Errors
+    ///
+    /// As [`Items::add`].
+    pub fn add_for(
+        &self,
+        bot: &str,
+        change: ItemChange,
+        session: Option<String>,
+        maker: (&str, Option<PathBuf>),
+        at: i64,
+    ) -> Result<u64, String> {
+        let number = self.add(bot, change, None, at)?;
+        self.one(number, |item| {
+            item.session = session;
+            item.made_by = Some((maker.0.to_owned(), maker.1));
+            Ok(number)
+        })
+    }
+
+    /// Take out an item that was just made for a request that was then refused, so that no item is left for it.
+    ///
+    /// # Errors
+    ///
+    /// When the file cannot be written.
+    pub fn unmake(&self, number: u64) -> Result<(), String> {
+        self.change(|list| {
+            list.items.retain(|item| item.number != number);
+            Ok(())
+        })
+    }
+
+    /// The chat that was made for it now reports in `chat`.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such item, or the file cannot be written.
+    pub fn found_chat(&self, number: u64, chat: PathBuf) -> Result<(), String> {
+        self.one(number, |item| {
+            item.chat.get_or_insert(chat);
+            Ok(())
+        })
+    }
+
+    /// Take down what the bot that made an item for another says on it, with its files.
+    ///
+    /// # Errors
+    ///
+    /// When `maker` did not make it, a file cannot be kept, or the list cannot be written.
+    pub fn maker_comment(
+        &self,
+        maker: &str,
+        number: u64,
+        words: &str,
+        files: &[PathBuf],
+        at: i64,
+    ) -> Result<(), String> {
+        let item = self.list().map_err(|error| error.to_string())?;
+        let made = item.iter().any(|item| {
+            item.number == number && item.made_by.as_ref().is_some_and(|(by, _)| by == maker)
+        });
+        if !made {
+            return Err(crate::words::said(
+                "item {} is of another bot",
+                &[&number.to_string()],
+            ));
+        }
+        within("a comment", words, TEXT)?;
+        if files.is_empty() {
+            self.one(number, |item| {
+                item.note(at, false, words);
+                Ok(())
+            })
+        } else {
+            let bot = item.iter().find(|item| item.number == number);
+            let bot = bot.map_or_default(|item| item.bot.clone());
+            self.attach(&bot, number, words, files, at)
+        }
+    }
+
     /// Change an item as its bot does.
     ///
     /// # Errors
@@ -846,6 +934,18 @@ impl Items {
         })
     }
 
+    /// Keep that an item that was just reassigned belongs to the conversation `session` of its new bot.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such item, or the file cannot be written.
+    pub fn move_chat(&self, number: u64, session: String) -> Result<(), String> {
+        self.one(number, |item| {
+            item.session = Some(session);
+            Ok(())
+        })
+    }
+
     /// Give an open item of `from`, or of any bot for the owner, to the bot `to`, and owe that one the news.
     ///
     /// # Errors
@@ -875,6 +975,7 @@ impl Items {
             item.assigned_owner = false;
             // Neither the chat nor what it asked goes along.
             item.chat = None;
+            item.session = None;
             if item.status == ItemStatus::NeedsYou {
                 item.status = ItemStatus::Planned;
             }

@@ -585,6 +585,7 @@ mod tests {
             chat: chat.map(Into::into),
             store: None,
             gh: Vec::new(),
+            chats: None,
         };
         let own = |_: &Path, page: &str| Ok(page == "mine");
         let setup = Setup {
@@ -680,6 +681,7 @@ mod tests {
             chat: Some(root.join("chat")),
             store: None,
             gh: Vec::new(),
+            chats: None,
         };
         let setup = Setup {
             host: &host,

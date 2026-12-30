@@ -265,7 +265,7 @@ explicitly asks to publish it that way.
 
 ```text
 ORCXIDE bot list|show <name>|templates
-ORCXIDE bot item add --title '<text>' | list | show <id> | comment <id> --text '<text>' | done <id> | cancel <id> --reason '<text>'
+ORCXIDE bot item add --title '<text>' [--for bot:<name>] [--chat <id>] | list [--chat <id>] | show <id> | comment <id> --text '<text>' | done <id> | cancel <id> --reason '<text>'
 ORCXIDE bot item set <id> --status needs-you --ask '<question>' --option <choice>
 ORCXIDE bot item link <id> <reference> | reassign <id> --to bot:<name>|owner
 ORCXIDE bot group list|show <id>|reply <id> --body '<text>'

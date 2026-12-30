@@ -6026,3 +6026,13 @@ saved parent is compared with the remote. Projects on SSH hosts do not have the 
 
 As in Orca, a project can name the browser profile of its new tabs; it follows the Browser setting otherwise, and also
 once the named profile was deleted. The floating terminal and workspaces on SSH hosts follow the Browser setting.
+
+## An item made for another bot or chat (ported from Orca)
+
+`bot item add --for bot:<name>` and `--chat <id>` make the item and send the other chat a request, as `send --to bot:`
+does; a refused request makes no item. Orca makes the item after its mail is stored; here both are files, so the item
+is made first and taken out again when the request is refused. Until a chat writes the item it keeps the conversation
+it was made for, and the window gives it the file that chat reports in once its tab is there; what the owner says
+before that is owed to that conversation. A later comment of the bot that made it goes to the item's chat as its
+request, and is refused once that chat is closed. `reassign --chat` and `list --chat` follow. Orca's
+`--expected-version` and `--everyone` are not built.

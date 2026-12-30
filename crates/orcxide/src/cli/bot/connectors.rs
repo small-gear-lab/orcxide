@@ -89,6 +89,7 @@ mod tests {
                 chat: chat.map(Into::into),
                 store: None,
                 gh: Vec::new(),
+                chats: None,
             };
             let mut out = Vec::new();
             run(&bots, &from, words, &mut out).map(|()| String::from_utf8_lossy(&out).into_owned())

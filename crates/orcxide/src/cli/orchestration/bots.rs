@@ -16,7 +16,7 @@ use serde_json::json;
 use std::path::Path;
 
 use super::{Call, Failure, Reply, text_or_file};
-use crate::status::{quote, session_file};
+use crate::status::{conversation, quote};
 
 pub(super) const PREFIX: &str = "bot:";
 /// Longer text is refused, so that details go in a file the message names.
@@ -263,29 +263,11 @@ pub fn send(
              `orcxide bot item comment <n> --text '...' --file <path>`.",
         ));
     }
-    let own_chat = sending
-        .status_file
-        .and_then(|file| std::fs::read_to_string(session_file(file)).ok())
-        .map(|said| said.trim().to_owned())
-        .filter(|id| !id.is_empty());
+    let own_chat = sending.status_file.and_then(conversation);
     let home = HomeChat::read(&bot.home);
     let chat = match chat {
         None | Some(NEW_CHAT) => chat.map(|_| OwedChat::New(subject.to_owned())),
-        Some(given) => {
-            let id = given.strip_prefix("chat:").unwrap_or(given);
-            let notes = ChatNotes::read(&bot.home).map_err(Failure::runtime)?;
-            if notes.removed(id) || !chats(&bot).iter().any(|known| known == id) {
-                return Err(Failure::new(
-                    "bot_chat_not_found",
-                    format!(
-                        "{} has no chat {given}, so pick one that `orcxide bot chats --bot {}` lists.",
-                        bot.name,
-                        quote(&bot.name)
-                    ),
-                ));
-            }
-            Some(OwedChat::Session(id.to_owned()))
-        }
+        Some(given) => Some(OwedChat::Session(known_chat(&bot, given, chats)?)),
     };
     let items = bots.items();
     // Mail about an item goes to the chat that owns it, else to the Home Chat.
@@ -320,20 +302,10 @@ pub fn send(
             }),
         };
     if into_own && !records {
-        return Err(Failure::new(
-            "bot_self",
-            "You are already in that chat; nothing was sent. Do the work here, or send it to another of your \
-             chats with --chat <id> (`orcxide bot chats` lists them) or --chat new.",
-        ));
+        return Err(Failure::new("bot_self", SELF_REFUSAL));
     }
     if bot.settings.paused {
-        return Err(Failure::new(
-            "recipient_paused",
-            format!(
-                "{} is paused, so do the work yourself or tell the asker to try again once its owner unpauses it.",
-                bot.name
-            ),
-        ));
+        return Err(Failure::new("recipient_paused", paused(&bot.name)));
     }
     if records && let Some(sender) = &sender {
         let said = (subject, body.trim());
@@ -372,6 +344,88 @@ pub fn send(
         ),
         result: json!({"bot": bot.name}),
     })
+}
+
+/// Whether `bot` can be asked for something in its chat `chat`, its Home Chat without one, and the id of that chat.
+pub fn reachable(
+    sending: &Sender,
+    bot: &Bot,
+    chat: Option<&str>,
+    chats: impl Fn(&Bot) -> Vec<String>,
+) -> Result<Option<String>, Failure> {
+    let chat = chat
+        .map(|given| known_chat(bot, given, chats))
+        .transpose()?;
+    let into_own = sending.bot == Some(bot.folder.as_str())
+        && chat.as_ref().map_or_else(
+            || {
+                HomeChat::read(&bot.home).is_none_or(|home| {
+                    home.tab.is_some() && home.tab.as_deref() == sending.status_file
+                })
+            },
+            |id| sending.status_file.and_then(conversation).as_ref() == Some(id),
+        );
+    if into_own {
+        return Err(Failure::new("bot_self", SELF_REFUSAL));
+    }
+    if bot.settings.paused {
+        return Err(Failure::new("recipient_paused", paused(&bot.name)));
+    }
+    Ok(chat)
+}
+
+/// Owe `bot` a request of the chat `sending`, in the chat `chat`.
+pub fn request(
+    bots: &Bots,
+    sending: &Sender,
+    bot: &Bot,
+    chat: Option<String>,
+    said: (&str, &str),
+) -> Result<(), Failure> {
+    let sender = sending.bot.and_then(|folder| bots.get(folder).ok());
+    let own_chat = sending.status_file.and_then(conversation);
+    let words = mail(
+        sender.as_ref(),
+        own_chat.as_deref(),
+        sending.handle,
+        said.0,
+        said.1,
+        "",
+    );
+    let key = format!("mail:{}", Timestamp::now().as_nanosecond());
+    let chat = chat.map(OwedChat::Session);
+    ChatResults::new(&bot.home)
+        .owe_to(Owed { key, words, chat })
+        .map_err(|error| Failure::new("not_sent", error.to_string()))
+}
+
+fn known_chat(
+    bot: &Bot,
+    given: &str,
+    chats: impl Fn(&Bot) -> Vec<String>,
+) -> Result<String, Failure> {
+    let id = given.strip_prefix("chat:").unwrap_or(given);
+    let notes = ChatNotes::read(&bot.home).map_err(Failure::runtime)?;
+    if notes.removed(id) || !chats(bot).iter().any(|known| known == id) {
+        return Err(Failure::new(
+            "bot_chat_not_found",
+            format!(
+                "{} has no chat {given}, so pick one that `orcxide bot chats --bot {}` lists.",
+                bot.name,
+                quote(&bot.name)
+            ),
+        ));
+    }
+    Ok(id.to_owned())
+}
+
+const SELF_REFUSAL: &str = "You are already in that chat; nothing was sent. Do the work here, or send it to another \
+     of your chats with --chat <id> (`orcxide bot chats` lists them) or --chat new.";
+
+fn paused(name: &str) -> String {
+    format!(
+        "{name} is paused, so do the work yourself or tell the asker to try again once its owner unpauses it."
+    )
 }
 
 fn seconds() -> i64 {

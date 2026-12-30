@@ -237,6 +237,7 @@ mod tests {
                 chat: None,
                 store: None,
                 gh: Vec::new(),
+                chats: None,
             };
             let mut out = Vec::new();
             run(&bots, &from, &root, words, false, &mut out)

@@ -119,6 +119,12 @@ pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Re
     report(file, &words)
 }
 
+/// The id of the conversation that reports in `status_file`.
+pub fn conversation(status_file: &Path) -> Option<String> {
+    let said = std::fs::read_to_string(session_file(status_file)).ok()?;
+    Some(said.trim().to_owned()).filter(|id| !id.is_empty())
+}
+
 /// Where the id of the conversation of an agent is kept, beside its status.
 pub fn session_file(file: &Path) -> PathBuf {
     file.with_extension("session")
