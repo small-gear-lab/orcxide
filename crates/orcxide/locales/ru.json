@@ -6924,5 +6924,21 @@
   "Include globs (one per line)": "Включаемые glob-шаблоны (по одному на строку)",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Форматируются только совпавшие пути. Шаблоны glob отсчитываются от корня рабочего пространства. Скрытые пути указывайте явно, например .github/**/*.yml. Включите «Форматировать при сохранении» в разделе «Редактор».",
   "Use a stdin/stdout formatter command, without --write or -w.": "Используйте команду форматирования через stdin/stdout без --write и -w.",
-  "Configure a formatter command in project settings.": "Задайте команду форматирования в настройках проекта."
+  "Configure a formatter command in project settings.": "Задайте команду форматирования в настройках проекта.",
+  "Agent browser use": "Управление браузером агентами",
+  "Let coding agents drive this browser with your logins.": "Разрешите агентам разработки управлять этим браузером с вашими авторизациями.",
+  "Install browser use skill": "Установить навык Browser Use",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "Установите навык Browser Use, чтобы агенты могли управлять браузером orcxide.",
+  "{} in other terminals": "{} в других терминалах",
+  "Register `orcxide` in ~/.local/bin.": "Зарегистрировать `orcxide` в ~/.local/bin.",
+  "is not currently visible on PATH for this shell.": "сейчас не найден в PATH этой оболочки.",
+  "orcxide skill for agents": "Навык orcxide для агентов",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "Позволяет агентам использовать команды рабочих пространств, терминалов и хода работы orcxide.",
+  "Register `{}` in PATH?": "Добавить `{}` в PATH?",
+  "Remove `{}` from PATH?": "Удалить `{}` из PATH?",
+  "orcxide will register {} so the command works from your terminal.": "orcxide зарегистрирует {}, чтобы команда работала из вашего терминала.",
+  "This removes the shell command. orcxide itself remains installed.": "Будет удалена символическая ссылка команды оболочки. Сама orcxide останется установленной.",
+  "Register": "Зарегистрировать",
+  "Linear agent skill": "Навык агента для Linear",
+  "Install the Linear skill for agents to read and update tickets.": "Установите навык Linear, чтобы агенты читали и обновляли задачи."
 }

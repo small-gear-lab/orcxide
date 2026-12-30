@@ -5790,3 +5790,16 @@ seconds are not a limit here.
 
 "Rich Markdown spellcheck" marks misspelled words where the text of a Markdown preview is edited, which stands in
 orcxide where Orca has its rich editor.
+
+## The command line, browser use and skills in the settings
+
+"orcxide in other terminals" registers what `orcxide app install` does, which also adds the entry of the desktop: one
+installation, taken away by the same switch and by "Uninstall orcxide".
+
+"Agent browser use" (`browser.agent_use`, on by default) refuses the commands of `orcxide browser` with Orca's words.
+The view of the browser in the window works either way. Orca's team policy and its steps for importing logins are not
+in the panel.
+
+The browser and command-line panels both install `orcxide-cli`, the one skill that teaches the `orcxide` command, where
+Orca has `orca-cli` for both. The Tasks section installs `linear-tickets`. There is no panel for Orca's Computer Use
+skill: orcxide brings no skill of its own for it, and `orcxide-cli` says where its help is.

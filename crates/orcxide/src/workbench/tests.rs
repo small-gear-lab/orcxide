@@ -16606,3 +16606,39 @@ fn a_session_is_forked_into_a_workspace_of_its_own(cx: &mut TestAppContext) {
     });
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn the_command_line_is_registered_from_the_settings_and_browser_use_brings_its_skill(
+    cx: &mut TestAppContext,
+) {
+    let root = std::env::temp_dir().join(format!("orcxide-command-line-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("directory");
+    let home = root.join("home");
+    let program = root.join("built");
+    std::fs::write(&program, "one").expect("write");
+    let (view, cx) = workbench(cx);
+    cx.update(|_, cx| {
+        view.update(cx, |workbench, _| {
+            workbench.hook_places = Some(crate::agent_hooks::Places {
+                home: home.clone(),
+                config: home.join(".config"),
+                variables: std::collections::BTreeMap::new(),
+            });
+        });
+    });
+    let register = |from: Option<PathBuf>, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.update(cx, |workbench, cx| {
+                workbench.register_command_line(from, cx);
+            });
+        });
+        cx.run_until_parked();
+    };
+    let installed = home.join(".local/bin/orcxide");
+    register(Some(program), cx);
+    assert!(installed.is_file());
+    register(None, cx);
+    assert!(!installed.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

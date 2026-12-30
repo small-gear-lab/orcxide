@@ -21,7 +21,7 @@ use crate::i18n::tr;
 use crate::uninstall;
 
 /// The command and the entry of the desktop of the home whose agents get the hooks.
-fn app_places(places: &Places) -> app::Places {
+pub(super) fn app_places(places: &Places) -> app::Places {
     let data = places.variables.get("XDG_DATA_HOME").map(OsString::from);
     app::Places::new(&places.home, data)
 }

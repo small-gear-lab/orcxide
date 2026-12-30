@@ -6634,5 +6634,21 @@
   "Include globs (one per line)": "包含的 glob（每行一個）",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "只格式化符合的路徑。Glob 從工作區根目錄開始比對。隱藏路徑須明確列出（例如 .github/**/*.yml）。請在「編輯器」中啟用「儲存時格式化」。",
   "Use a stdin/stdout formatter command, without --write or -w.": "請使用透過 stdin/stdout 的格式化指令，不要加 --write 或 -w。",
-  "Configure a formatter command in project settings.": "請在專案設定中設定格式化指令。"
+  "Configure a formatter command in project settings.": "請在專案設定中設定格式化指令。",
+  "Agent browser use": "代理程式使用瀏覽器",
+  "Let coding agents drive this browser with your logins.": "讓程式設計代理程式透過你的登入資訊來操控此瀏覽器。",
+  "Install browser use skill": "安裝瀏覽器使用技能",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "安裝瀏覽器使用技能，以便代理程式可以操作 orcxide 的瀏覽器。",
+  "{} in other terminals": "在其他終端機中使用 {}",
+  "Register `orcxide` in ~/.local/bin.": "在 ~/.local/bin 中註冊 `orcxide`。",
+  "is not currently visible on PATH for this shell.": "目前在此 shell 的 PATH 上不可見。",
+  "orcxide skill for agents": "給代理程式用的 orcxide 技能",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "使代理程式能夠使用 orcxide 工作區、終端機和進度命令。",
+  "Register `{}` in PATH?": "在 PATH 中註冊 `{}`？",
+  "Remove `{}` from PATH?": "從 PATH 中刪除 `{}`？",
+  "orcxide will register {} so the command works from your terminal.": "orcxide 將註冊 {}，以便該命令在你的終端機上執行。",
+  "This removes the shell command. orcxide itself remains installed.": "這將刪除 shell 命令符號連結。orcxide 本身仍保持安裝狀態。",
+  "Register": "註冊",
+  "Linear agent skill": "Linear 代理技能",
+  "Install the Linear skill for agents to read and update tickets.": "安裝 Linear 技能，讓代理讀取和更新工單。"
 }

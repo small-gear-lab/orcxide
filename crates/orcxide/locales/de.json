@@ -6734,5 +6734,21 @@
   "Include globs (one per line)": "Einzuschließende Glob-Muster (eines pro Zeile)",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Nur passende Pfade werden formatiert. Glob-Muster beginnen am Stammverzeichnis des Arbeitsbereichs. Versteckte Pfade explizit angeben (z. B. .github/**/*.yml). Unter „Editor und Diffs“ die Option „Beim Speichern formatieren“ aktivieren.",
   "Use a stdin/stdout formatter command, without --write or -w.": "Verwenden Sie einen Formatierungsbefehl über stdin/stdout, ohne --write oder -w.",
-  "Configure a formatter command in project settings.": "Legen Sie in den Projekteinstellungen einen Formatierungsbefehl fest."
+  "Configure a formatter command in project settings.": "Legen Sie in den Projekteinstellungen einen Formatierungsbefehl fest.",
+  "Agent browser use": "Browsersteuerung durch Agenten",
+  "Let coding agents drive this browser with your logins.": "Coding-Agenten diesen Browser mit bestehenden Anmeldungen steuern lassen.",
+  "Install browser use skill": "Browser Use-Skill installieren",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "Den Browser Use-Skill installieren, damit Agenten den Browser von orcxide bedienen können.",
+  "{} in other terminals": "{} in anderen Terminals",
+  "Register `orcxide` in ~/.local/bin.": "`orcxide` in ~/.local/bin registrieren.",
+  "is not currently visible on PATH for this shell.": "ist für diese Shell derzeit nicht über PATH erreichbar.",
+  "orcxide skill for agents": "orcxide-Skill für Agenten",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "Ermöglicht Agenten, orcxide-Befehle für Arbeitsbereiche, Terminals und Fortschrittsmeldungen zu verwenden.",
+  "Register `{}` in PATH?": "`{}` in PATH registrieren?",
+  "Remove `{}` from PATH?": "`{}` aus PATH entfernen?",
+  "orcxide will register {} so the command works from your terminal.": "orcxide registriert {}, damit der Befehl im Terminal verfügbar ist.",
+  "This removes the shell command. orcxide itself remains installed.": "Dadurch wird der Symlink des Shell-Befehls entfernt. orcxide selbst bleibt installiert.",
+  "Register": "Registrieren",
+  "Linear agent skill": "Linear-Agent-Skill",
+  "Install the Linear skill for agents to read and update tickets.": "Installieren Sie den Linear-Skill, damit Agenten Tickets lesen und aktualisieren können."
 }

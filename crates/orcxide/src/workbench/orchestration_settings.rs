@@ -1,4 +1,5 @@
-//! What Settings > Orchestration says under its settings: the skill, which agents have it, and how it is used.
+//! What Settings > Orchestration says under its settings: the skill, which agents have it, and how it is used. The
+//! panel of a skill stands in other sections too.
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917b:
 //! `src/renderer/src/components/settings/orchestration/OrchestrationPane.tsx`,
@@ -17,9 +18,6 @@ use super::Workbench;
 use super::dialog::button;
 use crate::cli::bundled::BUNDLED;
 use crate::i18n::{tr, trf};
-
-const SKILL: &str = "orchestration";
-const INSTALL: &str = "orcxide skills install --skill orchestration";
 
 /// The title, the summary and the prompt that is copied. Only the prompt is for the agent, so it is not translated.
 const EXAMPLES: [(&str, &str, &str); 5] = [
@@ -78,7 +76,7 @@ impl Has {
 
 /// What the agent `agent` finds: Claude Code reads its own folder, Codex its own and the shared one, the others the
 /// shared one.
-fn found(roots: &SkillRoots, agent: &str) -> Has {
+fn found(roots: &SkillRoots, skill: &str, agent: &str) -> Has {
     let folders: &[&Path] = match agent {
         "claude" => &[&roots.claude],
         "codex" => &[&roots.shared, &roots.codex],
@@ -86,7 +84,7 @@ fn found(roots: &SkillRoots, agent: &str) -> Has {
     };
     let mut has = Has::Missing;
     for folder in folders {
-        let file = folder.join(SKILL).join("SKILL.md");
+        let file = folder.join(skill).join("SKILL.md");
         if std::fs::read_to_string(&file).is_ok() {
             return Has::Ready;
         }
@@ -116,23 +114,67 @@ fn summary(have: usize, total: usize) -> String {
     }
 }
 
-fn copies(id: String, label: &'static str, text: &'static str, cx: &App) -> Stateful<Div> {
+/// Which agent has the skill and which does not.
+fn coverage(has: &[(&str, String, Has)], cx: &App) -> Div {
+    let muted = cx.theme().muted_foreground;
+    let chips = has.iter().map(|(id, name, has)| {
+        let (id, words) = ((*id).to_owned(), has.words());
+        div()
+            .debug_selector(move || format!("coverage-{id}-{words}"))
+            .flex()
+            .gap_1()
+            .px_2()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .text_xs()
+            .child(name.clone())
+            .child(
+                div()
+                    .text_color(if *has == Has::Ready {
+                        cx.theme().success
+                    } else {
+                        muted
+                    })
+                    .child(tr(words)),
+            )
+    });
+    div().flex().flex_wrap().gap_2().children(chips)
+}
+
+fn copies(id: String, label: &'static str, text: String, cx: &App) -> Stateful<Div> {
     button(SharedString::from(id.clone()), tr(label), false, cx)
         .text_xs()
         .debug_selector(move || id)
-        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned())))
+        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
 }
 
 impl Workbench {
     /// The skill and its coverage, and how to use it.
     pub(super) fn orchestration_rows(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         vec![
-            self.orchestration_skill(cx).into_any_element(),
+            self.skill_panel(
+                "orchestration",
+                "orchestration",
+                "Orchestration skill",
+                "Enables agents to hand off context and coordinate work through orcxide.",
+                cx,
+            )
+            .into_any_element(),
             Self::orchestration_examples(cx).into_any_element(),
         ]
     }
 
-    fn orchestration_skill(&self, cx: &Context<Self>) -> Div {
+    /// A bundled skill: install it, and which agents have it. `key` names its buttons.
+    pub(super) fn skill_panel(
+        &self,
+        key: &'static str,
+        skill: &'static str,
+        title: &'static str,
+        said: &'static str,
+        cx: &Context<Self>,
+    ) -> Div {
+        let install = format!("orcxide skills install --skill {skill}");
         let muted = cx.theme().muted_foreground;
         // The agents that are installed, each once, whatever its accounts.
         let agents: BTreeMap<&'static str, String> = self
@@ -143,36 +185,12 @@ impl Workbench {
         let has: Vec<(&str, String, Has)> = self.skill_roots.as_ref().map_or_default(|roots| {
             agents
                 .into_iter()
-                .map(|(id, name)| (id, name, found(roots, id)))
+                .map(|(id, name)| (id, name, found(roots, skill, id)))
                 .collect()
         });
         let ready = has.iter().filter(|(.., has)| *has == Has::Ready).count();
         let all_ready = !has.is_empty() && ready == has.len();
-        let chips = (!all_ready).then(|| {
-            let chips = has.iter().map(|(id, name, has)| {
-                let (id, words) = ((*id).to_owned(), has.words());
-                div()
-                    .debug_selector(move || format!("coverage-{id}-{words}"))
-                    .flex()
-                    .gap_1()
-                    .px_2()
-                    .rounded_full()
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .text_xs()
-                    .child(name.clone())
-                    .child(
-                        div()
-                            .text_color(if *has == Has::Ready {
-                                cx.theme().success
-                            } else {
-                                muted
-                            })
-                            .child(tr(words)),
-                    )
-            });
-            div().flex().flex_wrap().gap_2().children(chips)
-        });
+        let chips = (!all_ready).then(|| coverage(&has, cx));
         div()
             .flex()
             .flex_col()
@@ -180,47 +198,53 @@ impl Workbench {
             .gap_2()
             .px_4()
             .py_3()
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(tr("Orchestration skill")),
-            )
-            .child(div().text_color(muted).child(tr(
-                "Enables agents to hand off context and coordinate work through orcxide.",
-            )))
+            .child(div().font_weight(FontWeight::MEDIUM).child(tr(title)))
+            .child(div().text_color(muted).child(tr(said)))
             .child(
                 div()
                     .flex()
                     .gap_2()
                     .child(
-                        button("orchestration-install", tr("Install"), true, cx)
-                            .text_xs()
-                            .debug_selector(|| "orchestration-install".to_owned())
-                            .on_click(cx.listener(|this, _, window, cx| {
+                        button(
+                            SharedString::from(format!("{key}-install")),
+                            tr("Install"),
+                            true,
+                            cx,
+                        )
+                        .text_xs()
+                        .debug_selector(move || format!("{key}-install"))
+                        .on_click(cx.listener(
+                            move |this, _, window, cx| {
                                 let skill: Vec<_> =
-                                    BUNDLED.iter().filter(|s| s.name == SKILL).collect();
+                                    BUNDLED.iter().filter(|s| s.name == skill).collect();
                                 this.install_skills(&skill, window, cx);
-                            })),
+                            },
+                        )),
                     )
                     .child(copies(
-                        "orchestration-copy-command".to_owned(),
+                        format!("{key}-copy-command"),
                         "Copy install command",
-                        INSTALL,
+                        install.clone(),
                         cx,
                     ))
                     // The files and the agents are read again each time this is drawn.
                     .child(
-                        button("orchestration-recheck", tr("Re-check"), false, cx)
-                            .text_xs()
-                            .debug_selector(|| "orchestration-recheck".to_owned())
-                            .on_click(cx.listener(|_, _, _, cx| cx.notify())),
+                        button(
+                            SharedString::from(format!("{key}-recheck")),
+                            tr("Re-check"),
+                            false,
+                            cx,
+                        )
+                        .text_xs()
+                        .debug_selector(move || format!("{key}-recheck"))
+                        .on_click(cx.listener(|_, _, _, cx| cx.notify())),
                     ),
             )
             .child(
                 div()
                     .font_family(cx.theme().mono_font_family.clone())
                     .text_xs()
-                    .child(INSTALL),
+                    .child(install),
             )
             .child(
                 div()
@@ -251,7 +275,7 @@ impl Workbench {
                     .child(copies(
                         format!("orchestration-example-{at}"),
                         "Copy prompt",
-                        prompt,
+                        (*prompt).to_owned(),
                         cx,
                     ))
             });

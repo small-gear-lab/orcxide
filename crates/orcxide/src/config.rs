@@ -1039,6 +1039,8 @@ pub struct BrowserConfig {
     pub window: bool,
     /// The name of the profile that is used; `default` without this.
     pub profile: Option<String>,
+    /// "Agent browser use": `orcxide browser` works; on without this, as in Orca.
+    pub agent_use: Option<bool>,
     /// Open the web links of terminals in the built-in browser.
     pub open_links_in_app: bool,
     /// Give each worktree its own localhost addresses.

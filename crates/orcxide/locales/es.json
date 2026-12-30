@@ -6744,5 +6744,21 @@
   "Include globs (one per line)": "Patrones glob incluidos (uno por línea)",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Solo se formatean las rutas coincidentes. Los patrones glob parten de la raíz del espacio de trabajo. Indica las rutas ocultas explícitamente (p. ej., .github/**/*.yml). Activa Formatear al guardar en Editor.",
   "Use a stdin/stdout formatter command, without --write or -w.": "Usa un comando de formateo por stdin/stdout, sin --write ni -w.",
-  "Configure a formatter command in project settings.": "Configura un comando de formateo en los ajustes del proyecto."
+  "Configure a formatter command in project settings.": "Configura un comando de formateo en los ajustes del proyecto.",
+  "Agent browser use": "Uso del navegador por agentes",
+  "Let coding agents drive this browser with your logins.": "Deja que los agentes de programación controlen este navegador con tus inicios de sesión.",
+  "Install browser use skill": "Instalar habilidad Browser Use",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "Instala la habilidad Browser Use para que los agentes puedan controlar el navegador de orcxide.",
+  "{} in other terminals": "{} en otros terminales",
+  "Register `orcxide` in ~/.local/bin.": "Registra `orcxide` en ~/.local/bin.",
+  "is not currently visible on PATH for this shell.": "no está visible en PATH para este shell.",
+  "orcxide skill for agents": "Skill de orcxide para agentes",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "Permite a los agentes usar comandos de espacio de trabajo, terminal y progreso de orcxide.",
+  "Register `{}` in PATH?": "¿Registrar `{}` en PATH?",
+  "Remove `{}` from PATH?": "¿Eliminar `{}` de PATH?",
+  "orcxide will register {} so the command works from your terminal.": "orcxide registrará {} para que el comando funcione desde tu terminal.",
+  "This removes the shell command. orcxide itself remains installed.": "Esto elimina el symlink del comando de shell. orcxide permanece instalada.",
+  "Register": "Registrar",
+  "Linear agent skill": "Skill de agente de Linear",
+  "Install the Linear skill for agents to read and update tickets.": "Instala la skill de Linear para que los agentes lean y actualicen tickets."
 }

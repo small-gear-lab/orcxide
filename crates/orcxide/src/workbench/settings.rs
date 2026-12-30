@@ -1982,6 +1982,13 @@ const SETTINGS: &[Setting] = &[
         control: Control::Switch(|c| c.notifications.keep_screen_on),
     },
     Setting {
+        key: "browser.agent_use",
+        section: Section::Browser,
+        title: "Agent browser use",
+        said: "Let coding agents drive this browser with your logins.",
+        control: Control::Switch(|c| c.browser.agent_use.unwrap_or(true)),
+    },
+    Setting {
         key: "browser.open_links_in_app",
         section: Section::Browser,
         title: "Link routing",
@@ -3162,6 +3169,12 @@ impl Workbench {
     }
 
     /// Make the window follow the settings as they were read after a change.
+    /// Say what went wrong where the settings say it.
+    pub(super) fn say_in_settings(&mut self, said: &str, cx: &mut Context<Self>) {
+        self.settings.said = Some(said.to_owned().into());
+        cx.notify();
+    }
+
     fn follow_settings(
         &mut self,
         changed: Result<Config, String>,
@@ -3585,11 +3598,38 @@ impl Workbench {
                 .map(IntoElement::into_any_element)
                 .into_iter()
                 .chain([self.update_row(cx).into_any_element()])
+                .chain(self.command_line_rows(cx))
                 .collect(),
+            Section::Tasks => vec![
+                self.skill_panel(
+                    "linear-skill",
+                    "linear-tickets",
+                    "Linear agent skill",
+                    "Install the Linear skill for agents to read and update tickets.",
+                    cx,
+                )
+                .into_any_element(),
+            ],
             Section::Agents => self.agent_catalog(cx),
             Section::Orchestration => self.orchestration_rows(cx),
             Section::Browser => {
-                let mut cards = self.ssh_route_cards(cx);
+                let mut cards: Vec<AnyElement> = config
+                    .browser
+                    .agent_use
+                    .unwrap_or(true)
+                    .then(|| {
+                        self.skill_panel(
+                            "browser-skill",
+                            "orcxide-cli",
+                            "Install browser use skill",
+                            "Install the Browser Use skill so agents can operate orcxide's browser.",
+                            cx,
+                        )
+                        .into_any_element()
+                    })
+                    .into_iter()
+                    .collect();
+                cards.extend(self.ssh_route_cards(cx));
                 cards.extend(self.profile_cards(cx));
                 cards.extend(self.password_card(cx));
                 cards

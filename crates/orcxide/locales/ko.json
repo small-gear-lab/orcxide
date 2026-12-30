@@ -6634,5 +6634,21 @@
   "Include globs (one per line)": "포함할 glob (한 줄에 하나씩)",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "일치하는 경로만 포맷합니다. glob은 워크스페이스 루트 기준입니다. 숨겨진 경로는 명시하세요(예: .github/**/*.yml). 편집기에서 저장 시 포맷을 켜세요.",
   "Use a stdin/stdout formatter command, without --write or -w.": "--write 또는 -w 없이 stdin/stdout 포맷터 명령을 사용하세요.",
-  "Configure a formatter command in project settings.": "프로젝트 설정에서 포맷터 명령을 설정하세요."
+  "Configure a formatter command in project settings.": "프로젝트 설정에서 포맷터 명령을 설정하세요.",
+  "Agent browser use": "에이전트 브라우저 사용",
+  "Let coding agents drive this browser with your logins.": "코딩 에이전트가 로그인을 통해 이 브라우저를 구동하게 하세요.",
+  "Install browser use skill": "브라우저 사용 스킬 설치",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "에이전트가 orcxide의 브라우저를 조작할 수 있도록 브라우저 사용 스킬을 설치하세요.",
+  "{} in other terminals": "다른 터미널의 {}",
+  "Register `orcxide` in ~/.local/bin.": "~/.local/bin에 `orcxide`를 등록합니다.",
+  "is not currently visible on PATH for this shell.": "현재 이 셸의 PATH에 표시되지 않습니다.",
+  "orcxide skill for agents": "에이전트용 orcxide 스킬",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "에이전트가 orcxide 워크스페이스, 터미널 및 진행 명령을 사용할 수 있도록 합니다.",
+  "Register `{}` in PATH?": "PATH에 `{}`을 등록하시겠습니까?",
+  "Remove `{}` from PATH?": "PATH에서 `{}`을(를) 제거하시겠습니까?",
+  "orcxide will register {} so the command works from your terminal.": "터미널에서 명령을 사용할 수 있도록 orcxide가 {}을(를) 등록합니다.",
+  "This removes the shell command. orcxide itself remains installed.": "그러면 쉘 명령 심볼릭 링크가 제거됩니다. orcxide 자체는 설치된 상태로 유지됩니다.",
+  "Register": "등록",
+  "Linear agent skill": "Linear 에이전트 스킬",
+  "Install the Linear skill for agents to read and update tickets.": "에이전트가 티켓을 읽고 업데이트할 수 있도록 Linear 스킬을 설치합니다."
 }

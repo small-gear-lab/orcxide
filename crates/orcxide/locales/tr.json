@@ -6661,5 +6661,21 @@
   "Include globs (one per line)": "Dahil edilecek glob'lar (her satıra bir tane)",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "Yalnızca eşleşen yollar biçimlendirilir. Glob kalıpları çalışma alanı kökünden başlar. Gizli yolları açıkça listeleyin (ör. .github/**/*.yml). Düzenleyici'de Kaydederken biçimlendir seçeneğini açın.",
   "Use a stdin/stdout formatter command, without --write or -w.": "--write veya -w olmadan, stdin/stdout kullanan bir biçimlendirici komutu kullanın.",
-  "Configure a formatter command in project settings.": "Proje ayarlarında bir biçimlendirici komutu ayarlayın."
+  "Configure a formatter command in project settings.": "Proje ayarlarında bir biçimlendirici komutu ayarlayın.",
+  "Agent browser use": "Ajan Tarayıcı Kullanımı",
+  "Let coding agents drive this browser with your logins.": "Kodlama ajanlarının bu tarayıcıyı sizin girişlerinizle kullanmasına izin verin.",
+  "Install browser use skill": "Browser Use Becerisini Yükle",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "Ajanların orcxide'nın tarayıcısını kullanabilmesi için Browser Use becerisini yükleyin.",
+  "{} in other terminals": "Diğer terminallerde {}",
+  "Register `orcxide` in ~/.local/bin.": "`orcxide` komutunu ~/.local/bin içine kaydedin.",
+  "is not currently visible on PATH for this shell.": "şu anda bu kabuk için PATH'te görünmüyor.",
+  "orcxide skill for agents": "Ajanlar için orcxide becerisi",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "Ajanların orcxide çalışma alanı, terminal ve ilerleme komutlarını kullanmasını sağlar.",
+  "Register `{}` in PATH?": "`{}` PATH'e kaydedilsin mi?",
+  "Remove `{}` from PATH?": "`{}` PATH'ten kaldırılsın mı?",
+  "orcxide will register {} so the command works from your terminal.": "orcxide, komutun terminalinizden çalışması için {}'i kaydedecek.",
+  "This removes the shell command. orcxide itself remains installed.": "Bu, kabuk komutu sembolik bağlantısını kaldırır. orcxide'nın kendisi yüklü kalır.",
+  "Register": "Kaydet",
+  "Linear agent skill": "Linear ajan becerisi",
+  "Install the Linear skill for agents to read and update tickets.": "Ajanların biletleri okuyup güncelleyebilmesi için Linear becerisini yükleyin."
 }

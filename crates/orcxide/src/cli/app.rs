@@ -61,7 +61,7 @@ fn entry(binary: &Path) -> String {
     )
 }
 
-fn install(from: &Path, places: &Places) -> Result<(), String> {
+pub fn install(from: &Path, places: &Places) -> Result<(), String> {
     let failed = |path: &Path, error: std::io::Error| format!("{}: {error}", path.display());
     let relay = from.with_file_name("orcxide-relay");
     let relay = relay.is_file().then_some(relay);

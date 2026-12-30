@@ -27,7 +27,7 @@ use crate::browser::view;
 use crate::browser::{
     ANNOTATE, Key, SNAPSHOT, Session, UNANNOTATE, profile_directory, profile_roots, session,
 };
-use crate::config::Config;
+use crate::config::{BrowserConfig, Config};
 use crate::groups::Side;
 use crate::requests::Asked;
 
@@ -303,6 +303,15 @@ fn failed(error: String) -> Failure {
     Failure::new("browser_error", error)
 }
 
+/// Refused where "Agent browser use" is off, in Orca's words.
+fn agents_may_drive(config: &BrowserConfig) -> Result<(), String> {
+    if config.agent_use.unwrap_or(true) {
+        Ok(())
+    } else {
+        Err("Agent Browser Use is turned off in Settings > Browser.".to_owned())
+    }
+}
+
 /// The profile of the browser that a command given in `here` speaks to: that of the tab `page`, when one is named, or
 /// else that of the tab its workspace showed last. With the browser program of the settings.
 pub fn places_of(
@@ -310,6 +319,7 @@ pub fn places_of(
     page: Option<&str>,
 ) -> Result<(PathBuf, Option<String>), String> {
     let config = Config::load()?.browser;
+    agents_may_drive(&config)?;
     let program = config.program.as_deref();
     let root = profile_roots(program)?.0;
     // Each profile has a browser of its own, and the tabs of a workspace may be of several.
@@ -1490,5 +1500,18 @@ mod tests {
             side(&["--split", "over"]),
             Err("--split must be right, left, down, or up".to_owned())
         );
+    }
+}
+
+#[cfg(test)]
+mod agent_use_tests {
+    use super::{BrowserConfig, agents_may_drive};
+
+    #[test]
+    fn the_browser_is_refused_only_when_it_is_turned_off() {
+        let mut config = BrowserConfig::default();
+        assert!(agents_may_drive(&config).is_ok());
+        config.agent_use = Some(false);
+        assert!(agents_may_drive(&config).is_err());
     }
 }

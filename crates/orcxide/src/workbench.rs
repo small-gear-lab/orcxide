@@ -109,6 +109,7 @@ mod closing;
 mod code;
 pub use code::file_of;
 mod codex_server;
+mod command_line;
 mod commands;
 mod composer;
 mod confirm;

@@ -6633,5 +6633,21 @@
   "Include globs (one per line)": "対象の glob（1 行に 1 つ）",
   "Only matching paths are formatted. Globs start at the workspace root. List hidden paths explicitly (e.g. .github/**/*.yml). Enable Format on save in Editor.": "一致するパスのみ整形します。glob の基準はワークスペースルートです。隠しパスは明示してください（例: .github/**/*.yml）。エディターで「保存時にフォーマット」を有効にしてください。",
   "Use a stdin/stdout formatter command, without --write or -w.": "--write や -w を付けず、標準入出力を使うフォーマッターコマンドを指定してください。",
-  "Configure a formatter command in project settings.": "プロジェクト設定でフォーマッターコマンドを設定してください。"
+  "Configure a formatter command in project settings.": "プロジェクト設定でフォーマッターコマンドを設定してください。",
+  "Agent browser use": "Agent によるブラウザ操作",
+  "Let coding agents drive this browser with your logins.": "コーディング Agent がログイン情報を使用してこのブラウザを操作できるようにします。",
+  "Install browser use skill": "ブラウザ使用スキルをインストールする",
+  "Install the Browser Use skill so agents can operate orcxide's browser.": "Browser Use スキルをインストールすると、Agent が orcxide のブラウザを操作できるようになります。",
+  "{} in other terminals": "他のターミナルでの {}",
+  "Register `orcxide` in ~/.local/bin.": "`orcxide` を ~/.local/bin に登録します。",
+  "is not currently visible on PATH for this shell.": "は、現在このシェルの PATH に含まれていません。",
+  "orcxide skill for agents": "Agent 用の orcxide スキル",
+  "Enables agents to use orcxide workspace, terminal, and progress commands.": "Agent が orcxide ワークスペース、ターミナル、進捗コマンドを使用できるようにします。",
+  "Register `{}` in PATH?": "PATH に {} を登録しますか?",
+  "Remove `{}` from PATH?": "PATH から {} を削除しますか?",
+  "orcxide will register {} so the command works from your terminal.": "ターミナルからコマンドを使えるように、orcxide が {} を登録します。",
+  "This removes the shell command. orcxide itself remains installed.": "これにより、シェルコマンドのシンボリックリンクが削除されます。 orcxide 自体はインストールされたままです。",
+  "Register": "登録",
+  "Linear agent skill": "Linear エージェントスキル",
+  "Install the Linear skill for agents to read and update tickets.": "エージェントがチケットを読み書きできるように Linear スキルをインストールします。"
 }
