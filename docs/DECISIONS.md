@@ -6298,7 +6298,7 @@ As in Orca, a row of the list says who opened the item, that it is a draft, and 
 to and who reviews a pull request; whether an issue is open; and when it last changed. Assignees, reviewers and the
 state of an issue are changed from the row, with the same questions as in the page of the item. Differences from Orca:
 people are named instead of pictured, the rows have no heading line, as pull requests, issues and runs share one list,
-and "Close as duplicate" is done in the page of the issue.
+and "Close as duplicate" in a row opens the page of the issue with its search for the other one.
 
 ## A local base that cannot be updated for want of history
 

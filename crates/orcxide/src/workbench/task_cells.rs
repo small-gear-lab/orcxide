@@ -204,7 +204,7 @@ impl Workbench {
                     ("Close as completed", false, Some(Reason::Completed)),
                     ("Close as not planned", false, Some(Reason::NotPlanned)),
                 ];
-                choices.into_iter().fold(menu, |menu, (label, on, reason)| {
+                let menu = choices.into_iter().fold(menu, |menu, (label, on, reason)| {
                     let (workbench, target) = (workbench.clone(), target.clone());
                     let directory = directory.clone();
                     let item = PopupMenuItem::new(tr(label))
@@ -221,7 +221,17 @@ impl Workbench {
                             this.ask_write(write, directory.clone(), window, cx);
                         });
                     }))
-                })
+                });
+                // Which issue it repeats is chosen in the page of the issue, which is opened for it.
+                let (workbench, target) = (workbench.clone(), target.clone());
+                let directory = directory.clone();
+                let duplicate = PopupMenuItem::new(tr("Close as duplicate")).disabled(closed);
+                menu.item(duplicate.on_click(move |_, window, cx| {
+                    let _ = workbench.update(cx, |this, cx| {
+                        this.open_item(target.clone(), directory.clone(), window, cx);
+                        this.pick_duplicate(window, cx);
+                    });
+                }))
             })
             .into_any_element()
     }

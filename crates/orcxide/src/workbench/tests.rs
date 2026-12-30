@@ -14675,6 +14675,15 @@ fn an_issue_says_who_has_it_in_its_row_and_is_closed_from_there(cx: &mut TestApp
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     assert!(calls(&root).contains("issue close"), "{}", calls(&root));
+
+    // "Close as duplicate" opens the page of the issue with its search for the other one.
+    press("task-state-0", cx);
+    cx.simulate_keystrokes("down down down enter");
+    cx.run_until_parked();
+    cx.read_entity(&view, |this, _| {
+        let open = this.review.open.as_ref().expect("the page of the issue");
+        assert!(open.duplicate.is_some());
+    });
     let _ = std::fs::remove_dir_all(&root);
 }
 
