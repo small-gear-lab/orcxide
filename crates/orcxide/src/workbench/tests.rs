@@ -17013,3 +17013,107 @@ fn an_app_of_the_catalog_becomes_a_tool_of_the_bot(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("app-add-context7").is_none(), "it is added");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn a_header_of_an_mcp_server_is_kept_away_from_the_agents_and_goes_only_once_agreed(
+    cx: &mut TestAppContext,
+) {
+    use crate::bot_tool_oauth::{Status, tests as app};
+
+    // The app answers on threads of its own, which the test waits for.
+    cx.executor().allow_parking();
+    let (view, cx) = workbench(cx);
+    let root = std::env::temp_dir().join(format!("orcxide-mcpkeys-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("bin")).expect("directory");
+    crate::stand_in::write(root.join("bin/claude"), "#!/bin/sh\n");
+    let (at, state, _) = app::app();
+    let files = super::SettingsFiles {
+        user: root.join("config.toml"),
+        managed: root.join("managed.toml"),
+    };
+    let text = format!("[[agents.mcp_servers]]\nname = \"app\"\nurl = \"{at}/mcp\"\n");
+    std::fs::write(&files.user, text).expect("write");
+    let home = root.join("mcp");
+    let keyring = app::keyring(&root);
+    let user = files.user.clone();
+    let managed = files.managed.clone();
+    cx.simulate_resize(gpui_kit::size(gpui_kit::px(1100.), gpui_kit::px(1400.)));
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            let config = crate::config::Config::load_from(Some(&user), &managed).expect("read");
+            workbench.agents = config.agents;
+            workbench.set_settings_files(Some(files));
+            workbench.agent_path = Some(root.join("bin").into_os_string());
+            workbench.prefs.keyring.0 = keyring;
+            workbench.open_settings_at(super::settings::Section::McpServers, window, cx);
+        });
+    });
+    press("mcp-details-0", cx);
+    let type_key = |value: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |workbench, cx| {
+                let fields = workbench.settings.mcp.fields.as_ref().expect("fields");
+                let (name, field) = (fields.name.clone(), fields.value.clone());
+                name.update(cx, |input, cx| input.set_value("X-Key", window, cx));
+                field.update(cx, |input, cx| input.set_value(value, window, cx));
+            });
+        });
+        press("mcp-key-save", cx);
+    };
+    let kept = || crate::bot_tools::values(&home, "app").expect("read");
+    type_key("s3cret", cx);
+    assert_eq!(kept()["X-Key"], "s3cret");
+    let settings = std::fs::read_to_string(&user).expect("read");
+    assert!(!settings.contains("s3cret"), "{settings}");
+    let handed = |cx: &mut VisualTestContext| {
+        cx.read_entity(&view, |workbench, _| {
+            let launches = workbench.launches();
+            let claude = launches.iter().find(|one| one.id == Some("claude"));
+            claude.expect("found").mcp_servers[0].clone()
+        })
+    };
+    let given = handed(cx);
+    assert_eq!(given.url, None);
+    assert_eq!(&given.args[..3], ["bot", "tools", "serve"]);
+    // Another value takes its place only once agreed.
+    type_key("newer", cx);
+    let said = asked(&view, cx).expect("asks first");
+    assert!(said.contains("X-Key"), "{said}");
+    assert_eq!(kept()["X-Key"], "s3cret");
+    cx.simulate_keystrokes("tab enter");
+    cx.run_until_parked();
+    assert_eq!(kept()["X-Key"], "newer");
+
+    // The app refuses a check, and its sign-in is offered.
+    press("mcp-check-0", cx);
+    let status = || crate::bot_tools::sign_ins(&home).get("app").copied();
+    until(cx, "offered", |_| status() == Some(Status::SignedOut));
+    until(cx, "no button", |cx| {
+        cx.debug_bounds("mcp-sign-in").is_some()
+    });
+    press("mcp-sign-in", cx);
+    until(cx, "no page", |cx| cx.opened_url().is_some());
+    let page = cx.opened_url().expect("opened");
+    let back =
+        std::thread::spawn(move || app::browser(&page, "code=the-code&state=STATE&iss=ISSUER"));
+    until(cx, "not signed in", |_| status() == Some(Status::SignedIn));
+    assert!(back.join().expect("came back").contains("Signed in"));
+
+    // Removing the server names what goes with it.
+    cx.update(|window, cx| {
+        view.update(cx, |workbench, cx| {
+            workbench.ask_to_remove_server("app".to_owned(), window, cx);
+        });
+    });
+    cx.run_until_parked();
+    let said = asked(&view, cx).expect("asks first");
+    assert!(said.contains("saved values and sign-in"), "{said}");
+    assert_eq!(kept()["X-Key"], "newer");
+    press("confirm-remove-server", cx);
+    until(cx, "not revoked", |_| {
+        state.lock().expect("app").revoked.len() == 2
+    });
+    assert_eq!(crate::bot_tools::read(&home).expect("read"), []);
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -114,7 +114,7 @@ pub fn launches_of(agents: &AgentsConfig, search: &OsStr) -> Vec<Launch> {
             arguments,
             head: words,
             environment,
-            mcp_servers: agents.mcp_servers.clone(),
+            mcp_servers: own_servers(agents),
             prompt: None,
             host: None,
         })
@@ -292,6 +292,26 @@ pub fn for_bot(launch: &mut Launch, bots: &Bots, bot: &Bot, resumed: bool) -> Re
     Ok(())
 }
 
+/// The MCP servers of the settings as an agent is handed them: one with a saved value or a sign-in is started
+/// through orcxide.
+fn own_servers(agents: &AgentsConfig) -> Vec<McpServer> {
+    let servers = agents.mcp_servers.iter().cloned();
+    let Some(home) = &agents.mcp_home else {
+        return servers.collect();
+    };
+    let program = this_program();
+    servers
+        .map(|server| crate::bot_tools::handed(home, server, &program))
+        .collect()
+}
+
+fn this_program() -> String {
+    std::env::current_exe().map_or_else(
+        |_| "orcxide".to_owned(),
+        |program| program.display().to_string(),
+    )
+}
+
 /// The variables of the project the bot is bound to, and the MCP servers the user set for its workspaces.
 fn give_project(launch: &mut Launch, project: &Path) {
     let path = project.to_string_lossy().into_owned();
@@ -347,10 +367,7 @@ fn give_tools(launch: &mut Launch, bot: &Bot) {
             launch
                 .mcp_servers
                 .retain(|server| tools.iter().all(|tool| tool.name != server.name));
-            let program = std::env::current_exe().map_or_else(
-                |_| "orcxide".to_owned(),
-                |program| program.display().to_string(),
-            );
+            let program = this_program();
             let handed = tools.into_iter().map(|tool| McpServer {
                 agents: crate::bot_tool_agents::AGENTS.map(str::to_owned).to_vec(),
                 ..crate::bot_tools::handed(&bot.home, tool, &program)

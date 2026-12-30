@@ -29,6 +29,7 @@ use super::Workbench;
 use super::confirm::{Choice, Confirmation, Line};
 use super::dialog::button;
 use super::mcp_catalog::{APPS, App as Listed, Category};
+use super::mcp_keys::{Fields, Signing};
 use super::settings::{managed, read_document, save_document};
 use crate::config::Config;
 use crate::i18n::{tr, trf};
@@ -50,6 +51,21 @@ pub(super) struct Servers {
     /// The tools that each told when it was last checked.
     tools: BTreeMap<String, Vec<String>>,
     said: Option<SharedString>,
+    pub(super) fields: Option<Fields>,
+    pub(super) signing: Option<Signing>,
+}
+
+impl Servers {
+    pub(super) fn say(&mut self, said: String) {
+        self.said = Some(said.into());
+    }
+
+    /// What was found of the server says nothing of what it is now.
+    pub(super) fn changed(&mut self, name: &str) {
+        self.checked.remove(name);
+        self.tools.remove(name);
+        self.said = None;
+    }
 }
 
 /// The dialog that adds a server.
@@ -263,9 +279,7 @@ impl Workbench {
     /// Change one server in the file and in what is started from now on. Says whether it is done.
     fn put_server(&mut self, name: &str, new: Option<&McpServer>, cx: &mut Context<Self>) -> bool {
         cx.notify();
-        // What was found of it says nothing of what it is now.
-        self.settings.mcp.checked.remove(name);
-        self.settings.mcp.tools.remove(name);
+        self.settings.mcp.changed(name);
         let Some(files) = self.settings_files() else {
             return false;
         };
@@ -278,6 +292,7 @@ impl Workbench {
         match done {
             Ok(config) => {
                 self.agents.mcp_servers = config.agents.mcp_servers;
+                self.agents.mcp_home = config.agents.mcp_home;
                 self.settings.mcp.said = None;
                 true
             }
@@ -296,13 +311,18 @@ impl Workbench {
         }
         self.settings.mcp.checked.insert(name.clone(), None);
         let directory = self.workspace().path.clone();
+        let asked = server.clone();
+        let (server, headers) = self.mcp_checked(server);
         let found = cx.background_spawn(async move {
-            mcp::list_tools(&server, &[], directory.as_deref(), &["curl"])
+            mcp::list_tools(&server, &headers, directory.as_deref(), &["curl"])
         });
         cx.spawn_in(window, async move |this, cx| {
             let found = found.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 let status = found.as_ref().err().copied();
+                if status == Some(Connection::NeedsSignIn) {
+                    this.find_mcp_sign_in(asked, window, cx);
+                }
                 let status = status.unwrap_or(Connection::Connected);
                 this.settings.mcp.checked.insert(name.clone(), Some(status));
                 if let Ok(tools) = found {
@@ -495,18 +515,24 @@ impl Workbench {
         let Some(server) = self.agents.mcp_servers.iter().find(|s| s.name == name) else {
             return;
         };
-        let lines = vec![
+        let mut lines = vec![
             Line::Text(tr("New sessions won’t have it.").to_owned()),
             Line::Warning(reached(server)),
             Line::Item(agents_of(server)),
         ];
+        if self.mcp_keeps(&name) {
+            let kept = tr("Its saved values and sign-in are deleted.");
+            lines.push(Line::Warning(kept.to_owned()));
+        }
         let title = trf("Remove {}?", &[&name]);
         let remove = Choice::new(
             "confirm-remove-server",
             "Remove server",
             true,
             move |this, _, cx| {
-                this.put_server(&name, None, cx);
+                if this.put_server(&name, None, cx) {
+                    this.forget_mcp(&name, cx);
+                }
             },
         );
         let asked = Confirmation::new(title, lines, vec![remove], 0, cx);
@@ -676,9 +702,11 @@ impl Workbench {
                     )
                     .child(
                         word("mcp-details", at, "View details").on_click(cx.listener(
-                            move |this, _, _, cx| {
+                            move |this, _, window, cx| {
                                 let open = this.settings.mcp.opened.as_ref() != Some(&shown);
                                 this.settings.mcp.opened = open.then(|| shown.clone());
+                                this.settings.mcp.fields =
+                                    open.then(|| Self::mcp_fields(&shown, window, cx));
                                 cx.notify();
                             },
                         )),
@@ -751,6 +779,7 @@ impl Workbench {
             .child(div().flex().flex_wrap().gap_1().children(agent_chips))
             .child(heading("Workspaces"))
             .child(div().flex().flex_wrap().gap_1().children(workspace_chips))
+            .children(self.keys_of(server, cx))
             .children(self.tools_of(server, cx))
     }
 

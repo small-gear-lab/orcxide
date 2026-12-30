@@ -6172,3 +6172,8 @@ the tools of a server, moving a server of an agent to Orca, "Restart idle sessio
 "View details" switches a server per agent and has "Turn all on" and "Turn all off"; one that is off for all is kept
 with `off = true`. "Check connection" also asks a server for its tools (`tools/list`) and names them there.
 
+The details of a server keep its headers, or the variables of one that a program starts, and sign in to one that asks
+for it, in the way of a bot's tools: the values are in `mcp/.orcxide/bot-tools.json` beside the settings, which only its
+owner can read, and the tokens in the keyring. An agent is handed `orcxide bot tools serve` for such a server, so that
+neither reaches it. A saved value is never shown; replacing or removing one asks first.
+

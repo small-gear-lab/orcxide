@@ -163,6 +163,7 @@ mod linear_project;
 mod linked_work;
 mod listing;
 mod mcp_catalog;
+mod mcp_keys;
 mod mcp_servers;
 mod name_search;
 mod nesting;

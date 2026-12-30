@@ -1631,6 +1631,9 @@ pub struct AgentsConfig {
     pub custom: Vec<CustomAgent>,
     /// MCP servers that are handed to the agents when they are started.
     pub mcp_servers: Vec<McpServer>,
+    /// Where what is kept for them lies, beside the file of the user.
+    #[serde(skip)]
+    pub mcp_home: Option<PathBuf>,
     /// Put hooks into the own settings of the installed agents, so that they say what they do; taken out again
     /// when false.
     pub status_hooks: bool,
@@ -1685,6 +1688,7 @@ impl Default for AgentsConfig {
             selected: BTreeMap::new(),
             custom: Vec::new(),
             mcp_servers: Vec::new(),
+            mcp_home: None,
             status_hooks: true,
             trust_folders: true,
             codex_own_server: true,
@@ -2303,6 +2307,7 @@ impl Config {
         managed: &Path,
     ) -> Result<Self, String> {
         let mut config = Self::load_files(user, text, managed)?;
+        config.agents.mcp_home = user.and_then(Path::parent).map(|folder| folder.join("mcp"));
         // The files of the user and of the administrator, for what they choose themselves.
         let chosen = |user: &Path, section: &str, key: &str| {
             let own =
