@@ -6615,5 +6615,6 @@
   "There is no conversation to copy yet.": "아직 복사할 대화가 없습니다.",
   "{} agent to resume": "재개할 에이전트 {}개",
   "{} agents to resume": "재개할 에이전트 {}개",
-  "Dismiss all": "모두 무시"
+  "Dismiss all": "모두 무시",
+  "{} asked you": "{}이(가) 질문했습니다"
 }

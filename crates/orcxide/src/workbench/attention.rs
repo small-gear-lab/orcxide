@@ -640,11 +640,55 @@ impl Workbench {
         window: &Window,
         cx: &Context<Self>,
     ) {
+        let looking = window.is_window_active();
+        let announced = tab.map(|tab| self.announce(tab, looking));
+        let click = self.raise(title, body, announced);
+        if let Some(tab) = tab {
+            cx.spawn_in(window, async move |this, cx| {
+                if click.recv().await.is_ok() {
+                    let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
+                }
+            })
+            .detach();
+        }
+    }
+
+    /// Show a notification of the item `number` of the bot at `home`; a click on it opens the item.
+    pub(super) fn notify_of_item(
+        &mut self,
+        number: u64,
+        home: PathBuf,
+        title: String,
+        body: String,
+        window: &Window,
+        cx: &Context<Self>,
+    ) {
+        let announced = self.handle();
+        self.attention.announced.of_item(number, announced.clone());
+        let click = self.raise(title, body, Some(announced));
+        cx.spawn_in(window, async move |this, cx| {
+            if click.recv().await.is_ok() {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    window.activate_window();
+                    this.palette = None;
+                    this.show_workspace(Some(home), window, cx);
+                    this.open_asked_item(number, window, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Hand a notification to the desktop, with its sound; what is received says that it was clicked.
+    fn raise(
+        &self,
+        title: String,
+        body: String,
+        announced: Option<super::announced::Handle>,
+    ) -> async_channel::Receiver<()> {
         let program = self.programs.notify.clone();
         let quiet = sounds::chosen(&self.notifications) != "system";
         let (clicked, click) = async_channel::bounded(1);
-        let looking = window.is_window_active();
-        let announced = tab.map(|tab| self.announce(tab, looking));
         // A thread of its own: it waits for as long as the notification is there.
         thread::spawn(move || {
             let numbered = |number| {
@@ -658,15 +702,8 @@ impl Workbench {
                 Err(error) => eprintln!("orcxide: {}: {error}", program.display()),
             }
         });
-        if let Some(tab) = tab {
-            cx.spawn_in(window, async move |this, cx| {
-                if click.recv().await.is_ok() {
-                    let _ = this.update_in(cx, |this, window, cx| this.show_agent(tab, window, cx));
-                }
-            })
-            .detach();
-        }
         self.play_sound();
+        click
     }
 
     fn play_sound(&self) {

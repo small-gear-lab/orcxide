@@ -6905,5 +6905,6 @@
   "There is no conversation to copy yet.": "Пока нечего копировать: разговора нет.",
   "{} agent to resume": "{} агент для возобновления",
   "{} agents to resume": "{} агента для возобновления",
-  "Dismiss all": "Скрыть все"
+  "Dismiss all": "Скрыть все",
+  "{} asked you": "{} задал вам вопрос"
 }

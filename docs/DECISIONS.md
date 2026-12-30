@@ -5745,3 +5745,8 @@ chat stays what it was: a view of the transcript whose keys go to the agent's ow
   unless somebody looked at it, as in Orca. The output is already kept with the run.
 - **A run that made a workspace for itself keeps its terminal:** Orca puts the workspace to sleep, which the daemon
   cannot do for a window.
+
+## A question on an item is told (ported from Orca)
+
+- **It is a notification**, "{bot} asked you", under the bot's "Needs permission" switch. A click opens the item; it is
+  closed once the item waits no longer. What was already asked when the window opened is not told again.

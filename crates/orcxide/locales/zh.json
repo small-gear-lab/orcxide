@@ -6615,5 +6615,6 @@
   "There is no conversation to copy yet.": "还没有可复制的对话。",
   "{} agent to resume": "{} 个智能体待恢复",
   "{} agents to resume": "{} 个智能体待恢复",
-  "Dismiss all": "全部忽略"
+  "Dismiss all": "全部忽略",
+  "{} asked you": "{} 向你提问"
 }

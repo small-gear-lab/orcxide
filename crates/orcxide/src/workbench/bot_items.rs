@@ -98,7 +98,61 @@ pub(super) enum To {
     Gone,
 }
 
+/// Whether the bot of `item` has asked its owner since the items `before` were read.
+fn newly_asks(before: &[orcxide_core::Item], item: &orcxide_core::Item) -> bool {
+    let was = before
+        .iter()
+        .find(|b| b.bot == item.bot && b.number == item.number);
+    item.status == ItemStatus::NeedsYou
+        // A move of the owner is no question of the bot.
+        && item.events.last().is_some_and(|event| !event.owner)
+        && was.is_none_or(|was| {
+            was.status != ItemStatus::NeedsYou || was.questions != item.questions
+        })
+}
+
 impl Workbench {
+    /// Tell the owner of what a bot has newly asked, under its "Needs permission" switch, and take back what was
+    /// told of an item that no longer waits for them.
+    // As `bot-item-question-notice.ts` of Orca (https://github.com/stablyai/orca), commit ff0a65441.
+    // Copyright (c) 2026 Lovecast Inc., MIT License: see licenses/orca-MIT.txt.
+    fn tell_questions(&mut self, window: &Window, cx: &Context<Self>) {
+        let items = &self.bots.items;
+        let waits = |number| {
+            items
+                .iter()
+                .any(|i| i.number == number && i.status == ItemStatus::NeedsYou)
+        };
+        self.attention.announced.retire_items(waits);
+        let asked = self.bots.newly_asked.as_mut().map(std::mem::take);
+        for number in asked.unwrap_or_default() {
+            let Some(item) = self.bots.items.iter().find(|i| i.number == number) else {
+                continue;
+            };
+            let Some(bot) = self.bots.list.iter().find(|b| b.folder == item.bot) else {
+                continue;
+            };
+            let settings = &bot.settings;
+            let wanted = !settings.paused
+                && !settings.muted
+                && settings.notifications.needs_permission
+                && self.notifications.enabled;
+            if !wanted {
+                continue;
+            }
+            let question = item.asked().next().map(|(_, asked)| asked);
+            let line =
+                question.map_or_default(|asked| super::bot_cards::question_line(&asked.prompt));
+            let mut body = format!("#{number} {}", item.title);
+            if !line.is_empty() {
+                body = format!("{body} · {line}");
+            }
+            let title = trf("{} asked you", &[&bot.name]);
+            let home = bot.home.clone();
+            self.notify_of_item(number, home, title, body, window, cx);
+        }
+    }
+
     /// Read the items again; whether they changed.
     pub(super) fn read_items(&mut self) -> bool {
         let Some(store) = self.bots.shown() else {
@@ -112,6 +166,15 @@ impl Workbench {
             }
         };
         let changed = items != self.bots.items;
+        match &mut self.bots.newly_asked {
+            Some(told) => {
+                let asked = items
+                    .iter()
+                    .filter(|item| newly_asks(&self.bots.items, item));
+                told.extend(asked.map(|item| item.number));
+            }
+            None => self.bots.newly_asked = Some(Vec::new()),
+        }
         self.bots.items = items;
         if changed {
             self.read_bot_rows();
@@ -137,6 +200,7 @@ impl Workbench {
         if self.read_items() {
             cx.notify();
         }
+        self.tell_questions(window, cx);
         self.read_facts(cx);
         let owed: Vec<(u64, String, Option<PathBuf>)> = self
             .bots
@@ -1067,5 +1131,37 @@ mod stepping_tests {
         assert_eq!(neighbour(&listed, 3, -1), None);
         assert_eq!(neighbour(&listed, 2, 1), None);
         assert_eq!(neighbour(&listed, 9, 1), None);
+    }
+}
+
+#[cfg(test)]
+mod asked_tests {
+    use super::newly_asks;
+    use orcxide_core::{Item, ItemEvent, ItemStatus};
+
+    #[test]
+    fn a_question_of_the_bot_is_told_once() {
+        let event = |owner| ItemEvent {
+            at: 1,
+            owner,
+            text: "asked".to_owned(),
+            files: Vec::new(),
+        };
+        let mut item = Item {
+            number: 1,
+            status: ItemStatus::NeedsYou,
+            events: vec![event(false)],
+            ..Item::default()
+        };
+        assert!(newly_asks(&[], &item));
+        assert!(!newly_asks(std::slice::from_ref(&item), &item));
+        let before = Item {
+            status: ItemStatus::InProgress,
+            ..item.clone()
+        };
+        assert!(newly_asks(std::slice::from_ref(&before), &item));
+        // What the owner moved themselves is no news to them.
+        item.events.push(event(true));
+        assert!(!newly_asks(&[before], &item));
     }
 }

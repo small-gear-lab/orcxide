@@ -6615,5 +6615,6 @@
   "There is no conversation to copy yet.": "目前還沒有可複製的對話。",
   "{} agent to resume": "{} 個代理程式待恢復",
   "{} agents to resume": "{} 個代理程式待恢復",
-  "Dismiss all": "全部忽略"
+  "Dismiss all": "全部忽略",
+  "{} asked you": "{} 向你提問"
 }

@@ -6642,5 +6642,6 @@
   "There is no conversation to copy yet.": "Henüz kopyalanacak bir konuşma yok.",
   "{} agent to resume": "Devam ettirilecek {} ajan",
   "{} agents to resume": "Devam ettirilecek {} ajan",
-  "Dismiss all": "Tümünü kaldır"
+  "Dismiss all": "Tümünü kaldır",
+  "{} asked you": "{} size bir soru sordu"
 }

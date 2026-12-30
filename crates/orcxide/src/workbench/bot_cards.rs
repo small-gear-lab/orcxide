@@ -769,7 +769,12 @@ impl Workbench {
     }
 
     /// Show an item of the bot whose chat this is.
-    fn open_asked_item(&mut self, number: u64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_asked_item(
+        &mut self,
+        number: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.side = Some(Side::BotHome);
         if self.open_bot_page(window, cx)
             && self.page_mut().is_some_and(|p| p.item_open != Some(number))
@@ -781,7 +786,7 @@ impl Workbench {
 }
 
 /// The first line of a question that has words, without what marks it as Markdown.
-fn question_line(prompt: &str) -> String {
+pub(super) fn question_line(prompt: &str) -> String {
     let line = prompt.lines().map(str::trim).find(|line| !line.is_empty());
     let line = line.unwrap_or_default();
     let line = line.trim_start_matches(['#', '>', '-', '*', '+', ' ']);

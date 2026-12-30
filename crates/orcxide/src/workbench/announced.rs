@@ -67,31 +67,59 @@ struct Announcement {
 }
 
 #[derive(Default)]
-pub(super) struct Announced(Vec<Announcement>);
+pub(super) struct Announced {
+    of_tabs: Vec<Announcement>,
+    /// Those of the questions of the bots, by the number of the item.
+    of_items: Vec<(u64, Handle)>,
+}
+
+impl Announced {
+    /// Close what was told of the items that no longer wait, as `waits` says.
+    pub(super) fn retire_items(&mut self, waits: impl Fn(u64) -> bool) {
+        self.of_items.retain(|(number, handle)| {
+            let waits = waits(*number);
+            if !waits {
+                handle.retire();
+            }
+            waits
+        });
+    }
+
+    /// Keep what is told of the item `number`, in place of what was told of it before.
+    pub(super) fn of_item(&mut self, number: u64, handle: Handle) {
+        self.retire_items(|other| other != number);
+        self.of_items.push((number, handle));
+    }
+}
 
 impl Workbench {
     /// Keep the notification of the tab `tab`, to close it later; what is shown names its number to the handle.
     pub(super) fn announce(&mut self, tab: Id, looking: bool) -> Handle {
-        let handle = Handle {
-            shown: Arc::default(),
-            close: self.programs.close.clone().into(),
-        };
+        let handle = self.handle();
         let found = self.tab_state(tab, looking);
-        self.attention.announced.0.push(Announcement {
+        self.attention.announced.of_tabs.push(Announcement {
             tab,
             handle: handle.clone(),
             unread: found.is_some_and(|found| found.unread),
             seen: found.is_some_and(|found| found.seen),
         });
-        if self.attention.announced.0.len() > KEPT {
-            self.attention.announced.0.remove(0).handle.retire();
+        if self.attention.announced.of_tabs.len() > KEPT {
+            self.attention.announced.of_tabs.remove(0).handle.retire();
         }
         handle
     }
 
+    /// The handle of a notification that is about to be shown.
+    pub(super) fn handle(&self) -> Handle {
+        Handle {
+            shown: Arc::default(),
+            close: self.programs.close.clone().into(),
+        }
+    }
+
     /// Close what was told of a tab that the user has come to, has read, has answered or has closed.
     pub(super) fn retire_announced(&mut self, looking: bool) {
-        let mut kept = std::mem::take(&mut self.attention.announced.0);
+        let mut kept = std::mem::take(&mut self.attention.announced.of_tabs);
         kept.retain_mut(|told| {
             let done = self.tab_state(told.tab, looking).is_none_or(|found| {
                 let came = found.seen && !told.seen;
@@ -103,7 +131,7 @@ impl Workbench {
             }
             !done
         });
-        self.attention.announced.0 = kept;
+        self.attention.announced.of_tabs = kept;
     }
 
     fn tab_state(&self, id: Id, looking: bool) -> Option<TabState> {
