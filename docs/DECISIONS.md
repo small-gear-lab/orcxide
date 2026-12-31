@@ -6774,3 +6774,10 @@ it is. It is told as kept when an account was signed in with the same address an
   worker's own terminal was closed by hand, `worker-release` closes what is left.
 - **Not as Orca:** a follow-up in the terminal of a finished worker does not make that terminal close by itself, so what
   was bound stays as long as it does.
+
+## The strip of a terminal that closes with a worker (ported from Orca)
+
+- Such a terminal says "Closes with <the worker's tab>", then "<name> finished · closes in m:ss", with "Keep open",
+  which leaves it as an ordinary terminal. The name goes to the worker's tab while it has one, and is "its worker"
+  otherwise. A setup that runs or failed shows nothing.
+- **Not as Orca:** the name has no mark of the agent.

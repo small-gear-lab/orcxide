@@ -3,6 +3,8 @@
 //   src/renderer/src/components/terminal-pane/worker-lifetime/worker-auto-close-banner.tsx
 //   src/renderer/src/components/tab-bar/terminal-tabs/use-allow-auto-close.ts
 //   src/shared/orchestration/workers/worker-auto-close.ts
+// The strip of a terminal that closes with a worker follows, at commit f1b33602821c:
+//   src/renderer/src/components/terminal-pane/worker-lifetime/BoundWorkerTitle.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! When the worker in a pane closes by itself, said across the pane, with what keeps it open.
@@ -31,6 +33,11 @@ fn countdown(closes_at: i64, now: i64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
+/// `m:ss` until `closes_at`, from now.
+fn left(closes_at: i64) -> String {
+    countdown(closes_at, jiff::Timestamp::now().as_second())
+}
+
 impl Workbench {
     /// Read again which terminals close by themselves. The countdowns are drawn again while there is one.
     pub(super) fn read_lifetimes(&mut self, cx: &mut Context<Self>) {
@@ -40,9 +47,16 @@ impl Workbench {
                 .collect(),
             _ => BTreeMap::new(),
         };
-        let ticking = read
-            .values()
-            .any(|l| matches!(l, Lifetime::Closes(Some(_))));
+        let ticking = read.values().any(|l| {
+            matches!(
+                l,
+                Lifetime::Closes(Some(_))
+                    | Lifetime::Bound {
+                        closes: Some(_),
+                        ..
+                    }
+            )
+        });
         if ticking || read != self.sidebar.lifetimes {
             self.sidebar.lifetimes = read;
             cx.notify();
@@ -58,23 +72,35 @@ impl Workbench {
             .then_some((session, lifetime))
     }
 
-    /// Across a temporary worker's pane: when it closes, and Keep open.
+    /// Across the pane of a temporary worker, or of a terminal that closes with one: when it closes, and Keep open.
     pub(super) fn worker_banner(&self, pane: Id, cx: &Context<Self>) -> Option<Stateful<Div>> {
-        let (_, Lifetime::Closes(at)) = self.lifetime_of(pane)? else {
-            return None;
+        let (said, own) = match self.lifetime_of(pane)?.1 {
+            Lifetime::Kept => return None,
+            Lifetime::Closes(at) => {
+                let said = at.map_or_else(
+                    || {
+                        trf(
+                            "Closes {} min after finishing",
+                            &[&GRACE_MINUTES.to_string()],
+                        )
+                    },
+                    |at| trf("Finished · closes in {}", &[&left(at)]),
+                );
+                (div().min_w_0().truncate().child(said), true)
+            }
+            Lifetime::Bound { worker, closes } => {
+                (self.closes_with(pane, worker, closes, cx), false)
+            }
         };
-        let said = at.map_or_else(
-            || {
-                trf(
-                    "Closes {} min after finishing",
-                    &[&GRACE_MINUTES.to_string()],
-                )
-            },
-            |at| {
-                let now = jiff::Timestamp::now().as_second();
-                trf("Finished · closes in {}", &[&countdown(at, now)])
-            },
-        );
+        let badge = own.then(|| {
+            div()
+                .id(("worker-badge", pane))
+                .px_1()
+                .rounded_sm()
+                .bg(cx.theme().muted)
+                .tooltip(|window, cx| Tooltip::new(tr("Orchestration worker")).build(window, cx))
+                .child(tr("Worker"))
+        });
         Some(
             div()
                 .id(("worker-banner", pane))
@@ -88,17 +114,7 @@ impl Workbench {
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .text_color(cx.theme().muted_foreground)
-                .child(
-                    div()
-                        .id(("worker-badge", pane))
-                        .px_1()
-                        .rounded_sm()
-                        .bg(cx.theme().muted)
-                        .tooltip(|window, cx| {
-                            Tooltip::new(tr("Orchestration worker")).build(window, cx)
-                        })
-                        .child(tr("Worker")),
-                )
+                .children(badge)
                 .child(
                     Button::new(("keep-worker", pane))
                         .debug_selector(|| "keep-worker".to_owned())
@@ -109,8 +125,39 @@ impl Workbench {
                             this.keep_worker(pane, true, cx);
                         })),
                 )
-                .child(div().min_w_0().truncate().child(said)),
+                .child(said),
         )
+    }
+
+    /// "Closes with …", with the name of the worker's tab as a link to it while a tab has it.
+    fn closes_with(&self, pane: Id, worker: u64, closes: Option<i64>, cx: &Context<Self>) -> Div {
+        const NAME: &str = "\u{0}";
+        let said = closes.map_or_else(
+            || trf("Closes with {}", &[NAME]),
+            |at| trf("{} finished · closes in {}", &[NAME, &left(at)]),
+        );
+        let (before, after) = said.split_once(NAME).unwrap_or((&said, ""));
+        let name = if self.pane_of_session(worker).is_some() {
+            Button::new(("bound-worker", pane))
+                .debug_selector(|| "bound-worker".to_owned())
+                .link()
+                .xsmall()
+                .label(self.name_of_session(worker, cx))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.show_session(worker, window, cx);
+                }))
+                .into_any_element()
+        } else {
+            div().child(tr("its worker")).into_any_element()
+        };
+        div()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(div().flex_none().child(before.trim_end().to_owned()))
+            .child(name)
+            .child(div().flex_none().child(after.trim_start().to_owned()))
     }
 
     /// Keep the worker of `pane` open, or let it close by itself again.

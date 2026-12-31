@@ -1300,3 +1300,26 @@ fn what_was_opened_for_a_worker_closes_with_it_and_a_failed_setup_stays() {
         .collect();
     assert_eq!(left, [21]);
 }
+
+#[test]
+fn a_bound_terminal_counts_down_with_its_worker_until_it_is_kept() {
+    let o = Orchestration::new("bound-strip");
+    o.ok(1, "run-create", &["--objective", "parser"]);
+    o.ok(1, "worker-start", &["--spec", "parse", "--agent", "claude"]);
+    let store = o.world(1).store;
+    workers::bind_made(&store, "1", 10, 20).expect("bound");
+    let bound = || {
+        crate::cli::lifetimes(&store, "1")
+            .into_iter()
+            .find(|&(terminal, _)| terminal == 20)
+            .map(|(_, lifetime)| lifetime)
+    };
+    let with = crate::cli::Lifetime::Bound {
+        worker: 10,
+        closes: None,
+    };
+    assert_eq!(bound(), Some(with));
+    crate::cli::keep_worker(&store, "1", 20, true, false).expect("kept");
+    assert_eq!(bound(), None);
+    assert!(o.world(1).read().expect("state").bound.is_empty());
+}
