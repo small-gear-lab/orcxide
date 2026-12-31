@@ -322,6 +322,18 @@ impl Workbench {
                 &[&helpers.to_string()],
             )));
         }
+        let there = client.sessions().unwrap_or_default();
+        let bound = crate::cli::bound_plan(store, &client.since, &plan, |id| there.contains(&id));
+        let named: Vec<String> = bound
+            .iter()
+            .map(|&session| self.name_of_session(session, cx))
+            .collect();
+        if !named.is_empty() {
+            lines.push(Line::Warning(trf(
+                "These terminals close with it, ending what runs in them: {}.",
+                &[&named.join(", ")],
+            )));
+        }
         let stop = Choice::new("stop-worker", "Stop", true, move |this, _, cx| {
             this.act_on_workers(&Action::Stop(dispatch.clone()), cx);
         });

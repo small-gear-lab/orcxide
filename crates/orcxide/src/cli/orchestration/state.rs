@@ -240,6 +240,35 @@ pub struct State {
     pub terminals: BTreeMap<String, Seen>,
     /// What a request of `--retry-request` answered: the command, the result and the text.
     pub receipts: BTreeMap<String, (String, Value, String)>,
+    /// The terminals that close with a worker.
+    pub bound: Vec<Bound>,
+}
+
+/// How a terminal came to close with a worker.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// The setup of the worktree that was made for it.
+    Setup,
+    /// A default tab of that worktree.
+    ConfiguredTab,
+    /// Its agent made it with `terminal create` or `terminal split`.
+    #[default]
+    Created,
+}
+
+/// A terminal that closes with the worker in the terminal `worker`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Bound {
+    pub terminal: u64,
+    pub daemon: String,
+    pub worker: u64,
+    /// The task that the worker was given when the terminal was bound.
+    pub task: String,
+    pub role: Role,
+    /// Where the terminal of a setup says how the script ended.
+    pub marker: Option<String>,
 }
 
 /// An id as Orca makes them: `task_` and twelve hexadecimal digits.

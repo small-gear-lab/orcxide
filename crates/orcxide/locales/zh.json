@@ -656,6 +656,7 @@
   "Unsaved changes of {} will be lost": "{} 的未保存更改将丢失",
   "Stop and close": "停止并关闭",
   "Stop": "停止",
+  "These terminals close with it, ending what runs in them: {}.": "以下终端会一并关闭，其中正在运行的程序将结束：{}。",
   "Stop {}?": "要停止 {} 吗？",
   "Running programs that will be stopped: {}": "将停止的正在运行的程序：{}",
   "What runs in a terminal cannot be told.": "无法得知终端中正在运行什么。",

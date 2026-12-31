@@ -2,10 +2,12 @@
 //!
 //! Ported from Orca (<https://github.com/stablyai/orca>) at commit ac959917b:
 //! `src/main/runtime/orchestration/db/worker-terminal/worker-terminal-user-keep.ts` and
-//! `src/main/runtime/orchestration/terminal-authority/release/worker-auto-release-activity.ts`.
+//! `src/main/runtime/orchestration/terminal-authority/release/worker-auto-release-activity.ts`; and, at commit
+//! f1b33602821c, `src/main/runtime/orchestration/db/worker-terminal/worker-bound-terminals.ts` and
+//! `src/main/runtime/orchestration/workers/lifecycle/worker-created-terminal-owner.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
-use super::state::{Dispatch, RELEASE_AFTER, State, Worker};
+use super::state::{Bound, Dispatch, RELEASE_AFTER, Role, State, Worker};
 use super::world::FILE;
 use crate::automations::Store;
 
@@ -26,6 +28,94 @@ fn owners<'a>(state: &'a State, daemon: &'a str) -> impl Iterator<Item = (u64, &
         let terminal = d.assignee_handle.strip_prefix("term_")?.parse().ok()?;
         (worker.own_terminal && !worker.released).then_some((terminal, d))
     })
+}
+
+/// Why a terminal that was bound to a worker stays open when the worker is closed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outlives {
+    /// Its setup failed: it stays to show why, until a retry starts.
+    Failed,
+    /// Its setup still runs: closing it would cut an install off partway.
+    Running,
+}
+
+/// Why `bound` stays open when its worker is closed; `alive` says whether its terminal is there.
+pub fn outlives(bound: &Bound, alive: bool) -> Option<Outlives> {
+    if bound.role != Role::Setup {
+        return None;
+    }
+    let marker = bound.marker.as_deref()?;
+    std::fs::read_to_string(marker).map_or_else(
+        |_| alive.then_some(Outlives::Running),
+        |status| (status.trim() != "0").then_some(Outlives::Failed),
+    )
+}
+
+/// The terminals that are closed together with the worker in the terminal `worker`.
+pub fn closing(state: &State, daemon: &str, worker: u64, alive: impl Fn(u64) -> bool) -> Vec<u64> {
+    let bound = state.bound.iter();
+    bound
+        .filter(|b| b.daemon == daemon && b.worker == worker)
+        .filter(|b| alive(b.terminal) && outlives(b, true).is_none())
+        .map(|b| b.terminal)
+        .collect()
+}
+
+/// The worker in the terminal `worker` was closed: forget what was bound to it, and give the terminals to close. A
+/// failed setup stays bound; one that still runs is left as an ordinary terminal.
+pub fn unbind(
+    state: &mut State,
+    daemon: &str,
+    worker: u64,
+    alive: impl Fn(u64) -> bool,
+) -> Vec<u64> {
+    let closes = closing(state, daemon, worker, &alive);
+    state.bound.retain(|b| {
+        b.daemon != daemon
+            || b.worker != worker
+            || outlives(b, alive(b.terminal)) == Some(Outlives::Failed)
+    });
+    closes
+}
+
+/// The task `task` was started again: forget the failed setups of its attempts before, and give their terminals.
+pub fn retried_setups(state: &mut State, daemon: &str, task: &str) -> Vec<u64> {
+    let failed = |b: &Bound| {
+        b.daemon == daemon && b.task == task && outlives(b, false) == Some(Outlives::Failed)
+    };
+    let closes = state.bound.iter().filter(|&b| failed(b));
+    let closes = closes.map(|b| b.terminal).collect();
+    state.bound.retain(|b| !failed(b));
+    closes
+}
+
+/// Bind `bound` in place of what its terminal was bound to before. Those of a daemon that is gone are dropped.
+pub fn bind(state: &mut State, bound: Bound) {
+    state
+        .bound
+        .retain(|b| b.daemon == bound.daemon && b.terminal != bound.terminal);
+    state.bound.push(bound);
+}
+
+/// The terminal `terminal` was made by a command that ran in the terminal `caller`: where that is a worker's, it
+/// closes with the worker.
+pub fn bind_created(store: &Store, daemon: &str, caller: u64, terminal: u64) -> Result<(), String> {
+    let _held = store.lock()?;
+    let mut state: State = store.read(FILE)?;
+    let found = owners(&state, daemon).filter(|&(of, _)| of == caller);
+    let Some(task) = found.map(|(_, d)| d.task_id.clone()).last() else {
+        return Ok(());
+    };
+    let bound = Bound {
+        terminal,
+        daemon: daemon.to_owned(),
+        worker: caller,
+        task,
+        role: Role::Created,
+        marker: None,
+    };
+    bind(&mut state, bound);
+    store.write(FILE, &state)
 }
 
 /// Whether another Dispatch works in the terminal of `dispatch`, as a follow-up does.

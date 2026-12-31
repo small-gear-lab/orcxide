@@ -87,13 +87,14 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal create",
         summary: "Create a terminal session in the current worktree",
-        usage: "terminal create [--worktree <selector>] [--title <name>] [--command <text>] [--focus] [--json]",
-        flags: "worktree command title focus",
-        switches: "focus",
+        usage: "terminal create [--worktree <selector>] [--title <name>] [--command <text>] [--focus] [--keep-open] [--json]",
+        flags: "worktree command title focus keep-open",
+        switches: "focus keep-open",
         notes: &[
             "Creates a visible terminal tab without switching focus when a window is open; without one the terminal runs in the daemon and --title and --focus have nothing to act on. Pass --focus to switch to it.",
             "With --json, pass result.terminal.handle to --terminal.",
             "This creates a terminal and runs --command in it. To start an agent, use `orcxide agent start`.",
+            "Run from an orchestration worker, the terminal closes when that worker closes; pass --keep-open to keep it.",
         ],
         examples: &[
             "orcxide terminal create --json",
@@ -164,9 +165,11 @@ pub const SPECS: &[Spec] = &[
     Spec {
         path: "terminal split",
         summary: "Split an existing terminal pane",
-        usage: "terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--json]",
-        flags: "terminal direction command",
+        usage: "terminal split [--terminal <handle>] [--direction horizontal|vertical] [--command <text>] [--keep-open] [--json]",
+        flags: "terminal direction command keep-open",
+        switches: "keep-open",
         notes: &[
+            "Run from an orchestration worker, the new pane closes when that worker closes; pass --keep-open to keep it.",
             "--direction vertical puts the panes side by side; --direction horizontal stacks them.",
             "The open window shows the new pane, when it has the terminal that is split.",
         ],
@@ -653,8 +656,16 @@ fn create(call: &Call) -> Result<Reply, Failure> {
     });
     let client = client()?;
     let id = spawn(&client, directory.clone(), call.optional("command"))?;
+    bind_unless_kept(call, id);
     let socket = crate::requests::socket();
     Ok(created(socket.as_deref(), call, id, &directory, workspace))
+}
+
+fn bind_unless_kept(call: &Call, id: u64) {
+    // In tests the caller is not the terminal that runs them.
+    if !call.has("keep-open") && !cfg!(test) {
+        crate::cli::orchestration::bind_caller(id);
+    }
 }
 
 /// Give the new terminal a tab of the open window, and say what was made.
@@ -826,6 +837,7 @@ fn split(client: &Client, socket: Option<&Path>, call: &Call) -> Result<Reply, F
         .clone()
         .unwrap_or_else(|| call.here.to_owned());
     let id = spawn(client, directory, call.optional("command"))?;
+    bind_unless_kept(call, id);
     ask_window(
         socket,
         &Asked::Split {

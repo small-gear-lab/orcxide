@@ -249,8 +249,8 @@ pub fn made_worktrees(store: &Store) -> Vec<(PathBuf, Made)> {
 }
 
 pub use dock::{
-    Answered, Dock, DockRow, DockState, How, SessionWorker, WorkerState, clear_failed, dock,
-    stop_plan, stop_worker,
+    Answered, Dock, DockRow, DockState, How, SessionWorker, WorkerState, bound_plan, clear_failed,
+    dock, stop_plan, stop_worker,
 };
 pub use inbox::{
     Mail, coordinator_of, inbox, mail_notice, noticed, rewrite as rewrite_mail, settle,
@@ -260,6 +260,7 @@ pub use lifetime::{Lifetime, keep, lifetimes};
 #[cfg(test)]
 pub use preamble::preamble;
 pub use restarted::{Moved, follow_restart};
+pub(in crate::cli) use workers::bind_caller;
 
 /// Answer what a worker asks for, as the person at its coordinator does.
 pub fn answer_approval(store: &Store, id: &str, allow: bool) -> Result<(), String> {

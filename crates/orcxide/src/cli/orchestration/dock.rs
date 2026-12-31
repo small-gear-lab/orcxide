@@ -11,7 +11,7 @@ use super::super::orca::older;
 use super::mail::question_status;
 use super::state::{Dispatch, State};
 use super::workers::{KEPT_LINES, fence, keep_output, with_helpers};
-use super::{Asked, world};
+use super::{Asked, lifetime, world};
 use crate::automations::Store;
 use crate::backend::Client;
 
@@ -370,6 +370,21 @@ pub fn stop_plan(store: &Store, daemon: &str, id: &str) -> Option<Vec<(String, u
     )
 }
 
+/// The terminals that close together with those of `plan`; `alive` says which are there.
+pub fn bound_plan(
+    store: &Store,
+    daemon: &str,
+    plan: &[(String, u64)],
+    alive: impl Fn(u64) -> bool,
+) -> Vec<u64> {
+    let Ok(state) = store.read::<State>(world::FILE) else {
+        return Vec::new();
+    };
+    plan.iter()
+        .flat_map(|&(_, terminal)| lifetime::closing(&state, daemon, terminal, &alive))
+        .collect()
+}
+
 /// The user's Stop of the Dispatch `id`: the terminals of `stop_plan` are closed, keeping what they showed. The
 /// user may stop what was kept open.
 pub fn stop_worker(store: &Store, client: &Client, id: &str) -> Result<(), String> {
@@ -379,6 +394,7 @@ pub fn stop_worker(store: &Store, client: &Client, id: &str) -> Result<(), Strin
     let there = client.sessions().map_err(|error| error.to_string())?;
     let mut closed = Vec::new();
     let mut problem = None;
+    let mut workers = Vec::new();
     for (dispatch, terminal) in plan {
         if !there.contains(&terminal) {
             closed.push((dispatch, None));
@@ -391,7 +407,10 @@ pub fn stop_worker(store: &Store, client: &Client, id: &str) -> Result<(), Strin
             lines[skip..].join("\n")
         });
         match older::close_terminal(client, Path::new("/"), true, terminal) {
-            Ok(_) => closed.push((dispatch, shown)),
+            Ok(_) => {
+                workers.push(terminal);
+                closed.push((dispatch, shown));
+            }
             Err(error) => {
                 problem = Some(error);
                 break;
@@ -408,7 +427,16 @@ pub fn stop_worker(store: &Store, client: &Client, id: &str) -> Result<(), Strin
         fence(&mut state, &helper.id, "stopped", gone);
     }
     keep_output(&mut state, closed);
-    store.write(world::FILE, &state)
+    let alive = |id| there.contains(&id);
+    let bound: Vec<u64> = workers
+        .into_iter()
+        .flat_map(|worker| lifetime::unbind(&mut state, &client.since, worker, alive))
+        .collect();
+    store.write(world::FILE, &state)?;
+    for terminal in bound {
+        older::close_terminal(client, Path::new("/"), true, terminal)?;
+    }
+    Ok(())
 }
 
 /// Take the failures of these Dispatches out of the dock.

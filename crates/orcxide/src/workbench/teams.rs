@@ -26,6 +26,15 @@ impl Workbench {
             })
     }
 
+    /// What the terminal of `session` is called: its tab, or its handle when no tab has it.
+    pub(super) fn name_of_session(&self, session: u64, cx: &App) -> String {
+        let tab = self.pane_of_session(session).map(|(at, index, _)| {
+            let tab = &self.workspaces[at].tabs[index];
+            self.tab_title(tab, index, cx)
+        });
+        tab.unwrap_or_else(|| format!("term_{session}"))
+    }
+
     /// Show a terminal of the daemon beside the pane of `beside`, wherever that is; what has the keys keeps them.
     pub(super) fn show_beside(
         &mut self,

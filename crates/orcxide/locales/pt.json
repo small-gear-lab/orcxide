@@ -656,6 +656,7 @@
   "Unsaved changes of {} will be lost": "As alterações não salvas de {} serão perdidas",
   "Stop and close": "Parar e fechar",
   "Stop": "Parar",
+  "These terminals close with it, ending what runs in them: {}.": "Estes terminais fecham com ele, encerrando o que estiver em execução neles: {}.",
   "Stop {}?": "Parar {}?",
   "Running programs that will be stopped: {}": "Programas em execução que serão parados: {}",
   "What runs in a terminal cannot be told.": "Não é possível saber o que está em execução em um terminal.",

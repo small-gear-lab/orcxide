@@ -656,6 +656,7 @@
   "Unsaved changes of {} will be lost": "{}의 저장되지 않은 변경 사항이 사라집니다",
   "Stop and close": "중지하고 닫기",
   "Stop": "중지",
+  "These terminals close with it, ending what runs in them: {}.": "다음 터미널은 함께 닫히며 그 안에서 실행 중인 작업이 종료됩니다: {}.",
   "Stop {}?": "{}을(를) 중지할까요?",
   "Running programs that will be stopped: {}": "중지될 실행 중인 프로그램: {}",
   "What runs in a terminal cannot be told.": "터미널에서 무엇이 실행 중인지 알 수 없습니다.",

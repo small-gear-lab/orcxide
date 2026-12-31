@@ -8,6 +8,7 @@ use std::time::Duration;
 use orcxide_core::{Bots, ItemChange, ItemStatus};
 use serde_json::Value;
 
+use super::state;
 use super::world::{Environment, Launching, Terminals, World};
 use super::*;
 use crate::cli::automation::workspace::Prepared;
@@ -1255,4 +1256,47 @@ fn a_worker_and_its_coordinator_go_on_in_new_terminals_after_a_restart() {
     );
     assert_eq!(dispatch.creator.as_deref(), Some("term_2"));
     assert_eq!(state.runs[0].coordinator_handle.as_deref(), Some("term_2"));
+}
+
+#[test]
+fn what_was_opened_for_a_worker_closes_with_it_and_a_failed_setup_stays() {
+    let o = Orchestration::new("bound");
+    o.ok(1, "run-create", &["--objective", "parser"]);
+    let started = o.ok(1, "worker-start", &["--spec", "parse", "--agent", "claude"]);
+    let ctx = text(&started["dispatchId"]);
+    let failed = o.root.join("setup-ended");
+    std::fs::write(&failed, "1").expect("marker");
+    let world = o.world(1);
+    workers::bind_made(&world.store, "1", 10, 20).expect("bound");
+    workers::bind_made(&world.store, "1", 7, 30).expect("not a worker");
+    world
+        .change(|state| {
+            state.bound.push(state::Bound {
+                terminal: 21,
+                daemon: "1".to_owned(),
+                worker: 10,
+                role: state::Role::Setup,
+                marker: Some(failed.to_string_lossy().into_owned()),
+                ..state::Bound::default()
+            });
+            Ok(())
+        })
+        .expect("kept");
+    let refused = o
+        .run(1, "worker-stop", &["--dispatch", &ctx])
+        .expect_err("asked");
+    assert!(refused.message.contains("term_20"), "{}", refused.message);
+    assert!(!refused.message.contains("term_21"), "{}", refused.message);
+    assert!(o.stand.closed.lock().expect("closed").is_empty());
+    o.ok(1, "worker-stop", &["--dispatch", &ctx, "--force"]);
+    assert_eq!(*o.stand.closed.lock().expect("closed"), [10, 20]);
+    let left: Vec<u64> = o
+        .world(1)
+        .read()
+        .expect("state")
+        .bound
+        .iter()
+        .map(|b| b.terminal)
+        .collect();
+    assert_eq!(left, [21]);
 }

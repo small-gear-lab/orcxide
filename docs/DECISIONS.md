@@ -5172,7 +5172,7 @@ Tests that look as if they hang have been tests that are slow in an unoptimized 
   `--keep-open` and `worker-keep-open` are the coordinator's own and refuse nothing.
 - **Not as Orca:** the agent's turns are looked at every 2 seconds, not heard of as they happen, so a shorter turn
   does not restart the countdown. A worker is still only closed once its agent says it is done, so one that says
-  nothing stays at 0:00. There are no terminals bound to a worker (a setup of a new workspace runs without one).
+  nothing stays at 0:00.
 
 ## Settings > Orchestration: the skill and how to use it (ported from Orca)
 
@@ -6763,3 +6763,14 @@ it is. It is told as kept when an account was signed in with the same address an
   automation that makes a workspace.
 - The setup says how it ended in a file beside the records of the agents, which the daemon's directory takes with it.
 - `orcxide worktree create --setup` still runs the script itself and waits for it.
+
+## What was opened for a worker, or by it, closes with it (ported from Orca)
+
+- The setup terminal and the default tabs that `worker-start` opened, and the terminals that the worker's agent makes
+  with `terminal create` or `terminal split` without `--keep-open`, are closed when the worker is: released, by itself
+  or not, or stopped. A setup that still runs becomes an ordinary terminal; a failed one stays open until a
+  `--retry-of` starts.
+- `worker-stop`, `worker-release` and the chat's Stop name those terminals before they end what runs in them. Where the
+  worker's own terminal was closed by hand, `worker-release` closes what is left.
+- **Not as Orca:** a follow-up in the terminal of a finished worker does not make that terminal close by itself, so what
+  was bound stays as long as it does.

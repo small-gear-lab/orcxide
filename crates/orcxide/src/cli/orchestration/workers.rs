@@ -9,15 +9,17 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use orcxide_core::{AGENTS, ItemChange, ItemStatus, SetupRun, add_resume_arguments};
+use orcxide_protocol::runtime_directory;
 use serde_json::{Value, json};
 
+use crate::automations::Store;
 use crate::backend::Repositories;
 
-use super::super::automation::workspace::Prepared;
+use super::super::automation::{store, workspace::Prepared};
 use super::lifetime;
 use super::preamble::preamble;
 use super::restarted;
-use super::state::{Dispatch, Message, State, Worker};
+use super::state::{Bound, Dispatch, Message, Role, State, Worker};
 use super::world::{Launching, World};
 use super::{Call, Failure, Reply, confirmed, dispatch, runs, stalls, tasks};
 
@@ -178,6 +180,56 @@ fn prepared(world: &World, directory: &Path, setup: Option<bool>) -> (Prepared, 
         notes.extend(await_setup(world, terminal, marker));
     }
     (prepared, notes)
+}
+
+/// `terminal create` and `terminal split`: what the agent of a worker makes closes with it, unless it is to stay.
+/// Binding is best effort: a terminal that could not be bound still opens, as it always has.
+pub(in crate::cli) fn bind_caller(terminal: u64) {
+    let caller = std::env::var("ORCXIDE_TERMINAL_HANDLE").ok();
+    let Some(caller) = caller.as_deref().and_then(terminal_of) else {
+        return;
+    };
+    let bound = store().and_then(|store| {
+        let daemon = runtime_directory()
+            .map(|directory| crate::backend::daemon_since(&directory))
+            .ok_or("there is no runtime directory")?;
+        bind_made(&store, &daemon, caller, terminal)
+    });
+    if let Err(error) = bound {
+        eprintln!("orcxide: the terminal was not bound to its worker: {error}");
+    }
+}
+
+/// [`lifetime::bind_created`].
+pub(super) fn bind_made(
+    store: &Store,
+    daemon: &str,
+    caller: u64,
+    terminal: u64,
+) -> Result<(), String> {
+    lifetime::bind_created(store, daemon, caller, terminal)
+}
+
+/// The setup and the default tabs that a start opened close with its worker.
+fn bind_tabs(state: &mut State, daemon: &str, claimed: &Dispatch, worker: u64, made: &Prepared) {
+    let marker = made
+        .marker
+        .as_ref()
+        .map(|m| m.to_string_lossy().into_owned());
+    let setup = made.setup.map(|id| (id, Role::Setup, marker));
+    let tabs = made.tabs.iter();
+    let tabs = tabs.map(|&(_, id)| (id, Role::ConfiguredTab, None));
+    for (terminal, role, marker) in setup.into_iter().chain(tabs) {
+        let bound = Bound {
+            terminal,
+            daemon: daemon.to_owned(),
+            worker,
+            task: claimed.task_id.clone(),
+            role,
+            marker,
+        };
+        lifetime::bind(state, bound);
+    }
 }
 
 /// Give the terminals that were made for a worker their tabs.
@@ -574,6 +626,49 @@ pub struct FollowUp {
     pub resume: Option<String>,
 }
 
+/// Keep how the start of the worker of `claimed` went, and what its worktree was opened with. Also gives the terminals
+/// of failed setups that a retry replaces.
+fn record_started(
+    world: &World,
+    call: &Call,
+    claimed: &Dispatch,
+    started: &Result<u64, String>,
+    tabs: &Prepared,
+) -> Result<(Dispatch, Vec<u64>), Failure> {
+    let reports = started
+        .as_ref()
+        .ok()
+        .and_then(|&id| world.terminals.status_file(id));
+    let daemon = world.terminals.daemon();
+    let mut replaced = Vec::new();
+    let dispatch = world.change(|state| {
+        if let &Ok(id) = started {
+            if call.has("retry-of") {
+                replaced = lifetime::retried_setups(state, &daemon, &claimed.task_id);
+            }
+            bind_tabs(state, &daemon, claimed, id, tabs);
+        }
+        if let Err(error) = started {
+            state.fail_dispatch(&claimed.id, error);
+        }
+        for found in state.dispatches.iter_mut().filter(|d| d.id == claimed.id) {
+            if let &Ok(id) = started {
+                found.assignee_handle = format!("term_{id}");
+            }
+            if let Some(worker) = &mut found.worker {
+                let now = if started.is_ok() { "ready" } else { "failed" };
+                // A worker can have reported before this is written.
+                if worker.state == "starting" {
+                    now.clone_into(&mut worker.state);
+                }
+                worker.status_file.clone_from(&reports);
+            }
+        }
+        Ok(found(state, &claimed.id)?.clone())
+    })?;
+    Ok((dispatch, replaced))
+}
+
 pub fn start(world: &World, call: &Call) -> Result<Reply, Failure> {
     start_following(world, call, None)
 }
@@ -626,29 +721,8 @@ pub fn start_following(
             prompt: preamble(&claimed.task_id, &claimed.id, OWN_HANDLE, &spec),
         }),
     };
-    let reports = started
-        .as_ref()
-        .ok()
-        .and_then(|&id| world.terminals.status_file(id));
-    let dispatch = world.change(|state| {
-        if let Err(error) = &started {
-            state.fail_dispatch(&claimed.id, error);
-        }
-        for found in state.dispatches.iter_mut().filter(|d| d.id == claimed.id) {
-            if let Ok(id) = started {
-                found.assignee_handle = format!("term_{id}");
-            }
-            if let Some(worker) = &mut found.worker {
-                let now = if started.is_ok() { "ready" } else { "failed" };
-                // A worker can have reported before this is written.
-                if worker.state == "starting" {
-                    now.clone_into(&mut worker.state);
-                }
-                worker.status_file.clone_from(&reports);
-            }
-        }
-        Ok(found(state, &claimed.id)?.clone())
-    })?;
+    let (dispatch, replaced) = record_started(world, call, &claimed, &started, &tabs)?;
+    close_all(world, &replaced);
     if made.is_some() {
         let agent = started.as_ref().ok().copied();
         show_made(world, &directory, agent, &tabs);
@@ -815,11 +889,16 @@ pub fn stop(world: &World, call: &Call) -> Result<Reply, Failure> {
             .iter()
             .map(|(dispatch, id)| format!("term_{id} (the worker of {dispatch})"))
             .collect();
+        let bound: Vec<u64> = running
+            .iter()
+            .flat_map(|&(_, terminal)| bound_to(world, &state, terminal))
+            .collect();
         confirmed(
             call,
             &format!(
-                "what runs in {}: the conversation on screen and any work it has not reported. Files stay.",
-                lost.join(", ")
+                "what runs in {}: the conversation on screen and any work it has not reported{}. Files stay.",
+                lost.join(", "),
+                and_bound(&bound)
             ),
         )?;
     }
@@ -831,7 +910,10 @@ pub fn stop(world: &World, call: &Call) -> Result<Reply, Failure> {
             world.terminals.read(*terminal, KEPT_LINES).ok(),
         ));
         match world.terminals.close(*terminal) {
-            Ok(()) => closed.push(dispatch.clone()),
+            Ok(()) => {
+                close_bound(world, *terminal)?;
+                closed.push(dispatch.clone());
+            }
             Err(error) => return Err(Failure::new("stop_unknown", error)),
         }
     }
@@ -873,6 +955,44 @@ pub fn abandon(world: &World, call: &Call) -> Result<Reply, Failure> {
     })
 }
 
+/// The terminals that close with the worker in `terminal`.
+fn bound_to(world: &World, state: &State, terminal: u64) -> Vec<u64> {
+    let daemon = world.terminals.daemon();
+    lifetime::closing(state, &daemon, terminal, |id| world.terminals.alive(id))
+}
+
+/// Close what was bound to the worker in `terminal`. One that does not close does not fail the worker's own end.
+fn close_bound(world: &World, terminal: u64) -> Result<(), Failure> {
+    let daemon = world.terminals.daemon();
+    let closes = world.change(|state| {
+        Ok(lifetime::unbind(state, &daemon, terminal, |id| {
+            world.terminals.alive(id)
+        }))
+    })?;
+    close_all(world, &closes);
+    Ok(())
+}
+
+fn close_all(world: &World, terminals: &[u64]) {
+    for &id in terminals {
+        if let Err(error) = world.terminals.close(id) {
+            eprintln!("orcxide: terminal {id} was not closed: {error}");
+        }
+    }
+}
+
+/// What a confirmation says besides of the terminals that close with a worker.
+fn and_bound(terminals: &[u64]) -> String {
+    if terminals.is_empty() {
+        return String::new();
+    }
+    let named: Vec<String> = terminals.iter().map(|id| format!("term_{id}")).collect();
+    format!(
+        "; and in {}, opened for it or by it, which close with it",
+        named.join(", ")
+    )
+}
+
 /// Close the terminal of a settled worker, keeping what it showed.
 fn release_now(world: &World, id: &str, terminal: u64) -> Result<(), Failure> {
     let output = world.terminals.read(terminal, KEPT_LINES).ok();
@@ -880,6 +1000,7 @@ fn release_now(world: &World, id: &str, terminal: u64) -> Result<(), Failure> {
         .terminals
         .close(terminal)
         .map_err(|error| Failure::new("release_unknown", error))?;
+    close_bound(world, terminal)?;
     world.change(|state| {
         for found in state.dispatches.iter_mut().filter(|d| d.id == id) {
             if let Some(worker) = &mut found.worker {
@@ -930,10 +1051,22 @@ pub fn release(world: &World, call: &Call) -> Result<Reply, Failure> {
         confirmed(
             call,
             &format!(
-                "what runs in term_{terminal}: its conversation on screen. The last {KEPT_LINES} lines stay for worker-read."
+                "what runs in term_{terminal}: its conversation on screen. The last {KEPT_LINES} lines stay for worker-read{}.",
+                and_bound(&bound_to(world, &state, terminal))
             ),
         )?;
         release_now(world, id, terminal)?;
+        "released"
+    } else if let Some((terminal, bound)) = left_behind(world, &state, target) {
+        // The worker's own terminal was closed by hand.
+        confirmed(
+            call,
+            &format!(
+                "what runs in the terminals that close with the worker of term_{terminal}{}.",
+                and_bound(&bound)
+            ),
+        )?;
+        close_bound(world, terminal)?;
         "released"
     } else {
         "retained"
@@ -943,6 +1076,15 @@ pub fn release(world: &World, call: &Call) -> Result<Reply, Failure> {
     reply.result["release"] = json!(outcome);
     reply.text = format!("{id}: {outcome}");
     Ok(reply)
+}
+
+/// What is still bound to a worker whose own terminal is gone.
+fn left_behind(world: &World, state: &State, dispatch: &Dispatch) -> Option<(u64, Vec<u64>)> {
+    let worker = dispatch.worker.as_ref()?;
+    let terminal = terminal_of(&dispatch.assignee_handle)
+        .filter(|_| worker.own_terminal && dispatch.daemon == world.terminals.daemon())?;
+    let bound = bound_to(world, state, terminal);
+    (!bound.is_empty()).then_some((terminal, bound))
 }
 
 pub fn keep_open(world: &World, call: &Call) -> Result<Reply, Failure> {
