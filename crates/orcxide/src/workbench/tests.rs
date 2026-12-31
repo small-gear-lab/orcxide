@@ -2599,6 +2599,27 @@ fn a_session_of_opencode_2_is_resumed_by_the_program_named_opencode(cx: &mut Tes
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// What the stopped program last showed stays over what says that it was stopped.
+fn the_stopped_screen_stays(view: &Entity<Workbench>, cx: &VisualTestContext) {
+    let kept = |cx: &VisualTestContext| {
+        cx.read_entity(view, |workbench, cx| {
+            let pane = workbench.workspace().tabs[1].layout.panes()[0];
+            workbench.panes[&pane].view.read(cx).screen_text()
+        })
+    };
+    let started = Instant::now();
+    loop {
+        let screen = kept(cx);
+        let at = screen.find("started").zip(screen.find("stopped to free"));
+        if at.is_some_and(|(before, after)| before < after) {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "{screen}");
+        cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[gpui_kit::test]
 fn a_done_agent_left_alone_is_stopped_in_its_pane_and_goes_on_when_shown(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
@@ -2678,6 +2699,7 @@ fn a_done_agent_left_alone_is_stopped_in_its_pane_and_goes_on_when_shown(cx: &mu
     read(cx);
     // Only the pane of the agent is stopped, and it stays where it was.
     assert_eq!(stopped(cx), [Some("s-1".to_owned()), None]);
+    the_stopped_screen_stays(&view, cx);
     // A tab that is shown again starts its agent by itself.
     cx.update(|window, cx| {
         view.update(cx, |workbench, cx| {

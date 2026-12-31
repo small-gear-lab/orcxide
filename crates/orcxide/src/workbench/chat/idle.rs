@@ -26,7 +26,7 @@ use crate::workbench::{Id, Workbench};
 
 /// Shown in the terminal of a stopped agent: Return runs what is on its command line, which goes on with the
 /// conversation.
-const REST: &str = r#"printf '%s\n' "$1"; shift; read -r line || exit 0; exec "$@""#;
+const REST: &str = r#"[ -z "$1" ] || printf '%s\n\n' "$1"; shift; printf '%s\n' "$1"; shift; read -r line || exit 0; exec "$@""#;
 
 /// Said in that terminal.
 const RESTED: &str = "The agent was stopped to free memory. Press Enter, or send a message in the chat, to restart it.";
@@ -222,10 +222,12 @@ impl Workbench {
         Some((launch, options))
     }
 
-    /// The command of `options`, held back until Return is pressed.
-    pub(in crate::workbench) fn held_back(mut options: SpawnOptions) -> SpawnOptions {
+    /// The command of `options`, held back until Return is pressed, under `screen`: what the program that was stopped
+    /// last showed, where that is known.
+    pub(in crate::workbench) fn held_back(mut options: SpawnOptions, screen: &str) -> SpawnOptions {
         if let Some((program, arguments)) = options.command.take() {
-            let mut held: Vec<String> = ["-c", REST, "orcxide", tr(RESTED), &program]
+            let screen = screen.trim_end();
+            let mut held: Vec<String> = ["-c", REST, "orcxide", screen, tr(RESTED), &program]
                 .map(str::to_owned)
                 .into();
             held.extend(arguments);
@@ -461,7 +463,11 @@ impl Workbench {
             return false;
         };
         if held {
-            options = Self::held_back(options);
+            let screen = self
+                .panes
+                .get(&pane)
+                .map(|shown| shown.view.read(cx).screen_text());
+            options = Self::held_back(options, &screen.unwrap_or_default());
         }
         self.replace_program(pane, options, status_file.clone(), window, cx);
         // Whatever the ending program said on its way out.

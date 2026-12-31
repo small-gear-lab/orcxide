@@ -494,7 +494,7 @@ impl Workbench {
         let Some((options, place)) = self.going_on(host, &asleep, &file, cx) else {
             return false;
         };
-        let options = Self::held_back(options);
+        let options = Self::held_back(options, "");
         panes.moved = place.or_else(|| panes.moved.take());
         let (opened, number) = self.backend.restore(options.clone(), was.session);
         let pane = self.add_pane(opened, number, window, cx);
@@ -534,7 +534,7 @@ impl Workbench {
         let base = agent.split(':').next().unwrap_or(agent);
         let _ = keep_session(status_file, base, session);
         let _ = crate::status::report(status_file, &["done".to_owned()]);
-        let options = Self::held_back(options);
+        let options = Self::held_back(options, "");
         let (opened, number) = self.backend.restore(options.clone(), was.session);
         let pane = self.add_pane(opened, number, window, cx);
         if let Some(added) = self.panes.get_mut(&pane) {

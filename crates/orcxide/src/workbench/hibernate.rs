@@ -302,7 +302,11 @@ impl Workbench {
             return;
         };
         // It goes on by itself once its tab is shown, or at Return.
-        let options = Self::held_back(options);
+        let screen = self
+            .panes
+            .get(&pane)
+            .map(|shown| shown.view.read(cx).screen_text());
+        let options = Self::held_back(options, &screen.unwrap_or_default());
         self.replace_program(pane, options, held.file.clone(), window, cx);
         if let Some(session) = there {
             self.end_sessions(vec![session]);
