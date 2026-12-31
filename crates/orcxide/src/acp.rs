@@ -10,6 +10,7 @@
 mod bridge;
 pub mod input;
 mod specs;
+mod steering;
 mod subagents;
 #[cfg(test)]
 mod tests;

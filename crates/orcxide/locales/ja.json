@@ -7172,5 +7172,6 @@
   "Started in {}": "{} で開始",
   "Main agent": "メイン Agent",
   "Read-only": "読み取り専用",
-  "You can’t message a subagent": "サブ Agent にはメッセージを送れません"
+  "You can’t message a subagent": "サブ Agent にはメッセージを送れません",
+  "ACP steering delivery could not be confirmed": "ACP のステアリングが届いたか確認できませんでした"
 }

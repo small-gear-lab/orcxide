@@ -7463,5 +7463,6 @@
   "Started in {}": "Запущено в {}",
   "Main agent": "Основной агент",
   "Read-only": "Только чтение",
-  "You can’t message a subagent": "Субагенту нельзя отправить сообщение"
+  "You can’t message a subagent": "Субагенту нельзя отправить сообщение",
+  "ACP steering delivery could not be confirmed": "Не удалось подтвердить доставку указания по ACP"
 }

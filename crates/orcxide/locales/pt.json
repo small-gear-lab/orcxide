@@ -7279,5 +7279,6 @@
   "Started in {}": "Iniciado em {}",
   "Main agent": "Agente principal",
   "Read-only": "Somente leitura",
-  "You can’t message a subagent": "Não é possível enviar mensagens a um subagente"
+  "You can’t message a subagent": "Não é possível enviar mensagens a um subagente",
+  "ACP steering delivery could not be confirmed": "Não foi possível confirmar a entrega do direcionamento por ACP"
 }

@@ -637,6 +637,8 @@ mod tests {
         "identifier title url state ",
         // How the turn that a structured member of a group chat is given begins.
         "You are responding in the shared group ",
+        // What Hermes says it did with words that steer it, looked for in its answer.
+        "⏩ Steer queued for the active turn: ",
         // What the agent of a forked session is given, in Orca's English.
         "This is a fork of an existing ",
         // What Jira is asked for, and the languages that its server markup colors.

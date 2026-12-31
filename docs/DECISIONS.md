@@ -6549,3 +6549,14 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   the open sub-agent asked, and says "Main agent needs you" otherwise; orcxide does not know who asked.
 - Not from Orca: its clock, the role and model chips, and a path of every ancestor (Back goes one up). The last 100
   steps are read, as before.
+
+## Steering an agent over ACP during a turn (ported from Orca)
+
+- Words that reach such a chat while its agent works join the turn where the agent takes them: `_session/steering`
+  of Copilot, OMP, OpenCode, Kilo and MiMo Code when they say they have it; `session/steer` of CodeBuddy, found by
+  asking with no words; `/steer` of Hermes when it lists the command; a second prompt of Antigravity. Every other
+  agent is given them when the turn ends, as before.
+- As in Orca, a refusal cancels the turn and sends them as the next one, except for OpenCode, Kilo and MiMo Code,
+  where they wait; what may or may not have arrived is not sent again, and the chat says so.
+- Not from Orca: where an agent answers `promptRequired` the words wait for the end of the turn, without Orca's
+  cancel after 1.5 seconds of a turn that does not end.

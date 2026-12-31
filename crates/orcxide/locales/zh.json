@@ -7173,5 +7173,6 @@
   "Started in {}": "在 {} 中启动",
   "Main agent": "主智能体",
   "Read-only": "只读",
-  "You can’t message a subagent": "无法向子智能体发送消息"
+  "You can’t message a subagent": "无法向子智能体发送消息",
+  "ACP steering delivery could not be confirmed": "无法确认 ACP 引导消息是否已送达"
 }

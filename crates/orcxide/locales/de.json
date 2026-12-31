@@ -7273,5 +7273,6 @@
   "Started in {}": "Gestartet in {}",
   "Main agent": "Hauptagent",
   "Read-only": "Schreibgeschützt",
-  "You can’t message a subagent": "Unteragenten können keine Nachrichten empfangen"
+  "You can’t message a subagent": "Unteragenten können keine Nachrichten empfangen",
+  "ACP steering delivery could not be confirmed": "Die Zustellung der ACP-Steuerung konnte nicht bestätigt werden"
 }

@@ -7173,5 +7173,6 @@
   "Started in {}": "{}에서 시작됨",
   "Main agent": "메인 에이전트",
   "Read-only": "읽기 전용",
-  "You can’t message a subagent": "하위 에이전트에는 메시지를 보낼 수 없습니다"
+  "You can’t message a subagent": "하위 에이전트에는 메시지를 보낼 수 없습니다",
+  "ACP steering delivery could not be confirmed": "ACP 스티어링이 전달되었는지 확인할 수 없습니다"
 }

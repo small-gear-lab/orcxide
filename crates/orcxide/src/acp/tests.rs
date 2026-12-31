@@ -78,10 +78,14 @@ struct Place(PathBuf);
 
 impl Place {
     fn new(name: &str) -> Self {
+        Self::with(name, AGENT)
+    }
+
+    fn with(name: &str, agent: &str) -> Self {
         let root = std::env::temp_dir().join(format!("orcxide-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).expect("directory");
-        crate::stand_in::write(root.join("agent"), AGENT);
+        crate::stand_in::write(root.join("agent"), agent);
         Self(root)
     }
 
@@ -321,4 +325,59 @@ fn the_subagents_of_a_chat_show_while_they_run() {
     assert_eq!(running[0].label, "Look");
     bridge.heard(&child("completed")).expect("heard");
     assert_eq!(crate::subagents::running(&status).len(), 0);
+}
+
+/// An agent that takes `_session/steering` and answers it as the words say.
+const STEERS: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+say() { printf '{"jsonrpc":"2.0",%s}\n' "$1"; }
+while read -r line; do
+  printf '%s\n' "$line" >> "$here/told"
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"method":"initialize"'*)
+      say "\"id\":$id,\"result\":{\"protocolVersion\":1,\"_meta\":{\"steering\":{\"supported\":true}}}" ;;
+    *'"method":"session/new"'*)
+      say "\"id\":$id,\"result\":{\"sessionId\":\"s-1\"}" ;;
+    *'"method":"_session/steering"'*'and this'*)
+      say "\"id\":$id,\"result\":{\"outcome\":\"injected\"}" ;;
+    *'"method":"_session/steering"'*)
+      say "\"id\":$id,\"result\":{\"outcome\":\"failed\"}" ;;
+    *'"method":"session/cancel"'*)
+      say "\"id\":$prompt,\"result\":{\"stopReason\":\"cancelled\"}" ;;
+    *'"method":"session/prompt"'*'instead'*)
+      say "\"id\":$id,\"result\":{\"stopReason\":\"end_turn\"}" ;;
+    *'"method":"session/prompt"'*)
+      prompt=$id ;;
+  esac
+done
+"#;
+
+#[test]
+fn words_sent_during_a_turn_steer_it_or_end_it() {
+    let place = Place::with("acp-steer", STEERS);
+    let start = Start {
+        agent: "copilot".to_owned(),
+        ..place.start()
+    };
+    let (talk, mut types, _) = place.talk(start);
+    let told = || std::fs::read_to_string(place.0.join("told")).unwrap_or_default();
+    let record = || {
+        let kept = place.0.join("chats/copilot/s-1.jsonl");
+        std::fs::read_to_string(kept).unwrap_or_default()
+    };
+    types.write_all(b"work\r").expect("typed");
+    until("prompt", || told().contains("session/prompt"));
+    types.write_all(b"and this\r").expect("typed");
+    until("steered", || record().contains(r#""text":"and this""#));
+    assert!(!told().contains("session/cancel"));
+    // What is refused cancels the turn and goes as the next one, without saying that the user stopped it.
+    types.write_all(b"do that instead\r").expect("typed");
+    until("sent anew", || {
+        record().contains(r#""text":"do that instead""#)
+    });
+    assert!(told().contains("session/cancel"));
+    assert!(!record().contains("interrupted"));
+    drop(types);
+    talk.join().expect("joined").expect("talked");
 }

@@ -2,7 +2,7 @@
 // (https://github.com/stablyai/orca), commit 7873f6ff7468:
 //   src/main/acp/protocol/acp-session-runtime-options.ts
 //   src/main/acp/timeline/acp-session-update.ts
-//   src/main/acp/turns/ (prompting, stopping and permission requests)
+//   src/main/acp/turns/ (prompting, stopping, steering and permission requests)
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! One conversation with an agent over the Agent Client Protocol, run in a terminal: what is typed there is sent to
@@ -20,6 +20,7 @@ use base64::Engine as _;
 use serde_json::{Value, json};
 
 use super::input::Input;
+use super::steering::{self, Outcome, Steering};
 use super::subagents;
 use crate::i18n::{tr, trf};
 use crate::status::{keep_session, permission_file, report};
@@ -51,9 +52,29 @@ pub struct Start {
 enum Asked {
     Initialize,
     SignIn,
-    Open { loading: bool },
+    Open {
+        loading: bool,
+    },
     Model,
     Prompt,
+    /// Whether `session/steer` is there.
+    Probe,
+    Steer,
+}
+
+/// Words that wait to be given to the agent.
+struct Waiting {
+    text: String,
+    pictures: Vec<PathBuf>,
+    /// Only the end of the turn takes them.
+    held: bool,
+}
+
+/// Words that were given to steer with, until the agent says what became of them.
+struct Steered {
+    words: Waiting,
+    /// The turn was stopped since: they are not sent again.
+    stopped: bool,
 }
 
 #[derive(Debug)]
@@ -78,8 +99,16 @@ pub struct Bridge<A: Write, S: Write> {
     /// What was typed and not sent yet.
     line: String,
     pictures: Vec<PathBuf>,
-    queue: VecDeque<(String, Vec<PathBuf>)>,
+    queue: VecDeque<Waiting>,
     working: bool,
+    steering: Steering,
+    steered: Option<Steered>,
+    /// The prompts that run; more than one only where a prompt steers.
+    prompts: u32,
+    /// What Hermes writes on taking a `/steer`, which is not shown.
+    receipt: Option<String>,
+    /// The turn is cancelled so that what was refused can go.
+    cancelled_to_steer: bool,
     /// The conversation is over. What is typed goes nowhere, and above all not to the shell that would follow.
     ended: bool,
     permission: Option<Permission>,
@@ -224,6 +253,16 @@ fn printed(call: &Value) -> String {
     }
 }
 
+impl Waiting {
+    const fn new(text: String, pictures: Vec<PathBuf>) -> Self {
+        Self {
+            text,
+            pictures,
+            held: false,
+        }
+    }
+}
+
 impl<A: Write, S: Write> Bridge<A, S> {
     pub const fn new(start: Start, agent: A, screen: S) -> Self {
         Self {
@@ -238,6 +277,11 @@ impl<A: Write, S: Write> Bridge<A, S> {
             pictures: Vec::new(),
             queue: VecDeque::new(),
             working: false,
+            steering: Steering::None,
+            steered: None,
+            prompts: 0,
+            receipt: None,
+            cancelled_to_steer: false,
             ended: false,
             permission: None,
             takes_pictures: false,
@@ -259,7 +303,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
         if let Some(prompt) = self.start.prompt.take() {
             // What is typed here shows as it is typed; this was not.
             self.show(&format!("> {prompt}\n"))?;
-            self.queue.push_back((prompt, Vec::new()));
+            self.queue.push_back(Waiting::new(prompt, Vec::new()));
         }
         if let Some(status) = &self.start.status {
             crate::subagents::forget(status)?;
@@ -397,6 +441,9 @@ impl<A: Write, S: Write> Bridge<A, S> {
         let words = tr("Ready. Type a message and press Enter; Escape stops a turn.");
         self.show(&format!("{words}\n"))?;
         self.report("done");
+        if self.of_agent() == "codebuddy" {
+            self.ask(Asked::Probe, "session/steer", &json!({}))?;
+        }
         if let Some(model) = self.start.model.take() {
             return self.choose_model(&model);
         }
@@ -524,35 +571,144 @@ impl<A: Write, S: Write> Bridge<A, S> {
     }
 
     fn send_next(&mut self) -> io::Result<()> {
-        if self.working || self.session.is_none() {
+        // What was given to steer with goes first, or not at all.
+        if self.session.is_none() || self.steered.is_some() {
             return Ok(());
         }
-        let Some((text, pictures)) = self.queue.pop_front() else {
+        if self.working {
+            return self.steer_next();
+        }
+        let Some(next) = self.queue.pop_front() else {
             return Ok(());
         };
+        self.working = true;
+        self.reply.clear();
+        let shown = self.sent_words(&next);
+        self.said("working", &json!({"prompt": shown}));
+        self.report("working");
+        self.prompt(&next)
+    }
+
+    /// Give what waits to the turn that runs, as far as the agent takes it.
+    fn steer_next(&mut self) -> io::Result<()> {
+        while self.steered.is_none() {
+            let Some(next) = self.queue.front_mut().filter(|next| !next.held) else {
+                return Ok(());
+            };
+            if self.steering == Steering::None {
+                return Ok(());
+            }
+            let agent = self.start.agent.split(':').next().unwrap_or_default();
+            let pictures = !next.pictures.is_empty();
+            if steering::only_as_prompt(self.steering, agent, &next.text, pictures) {
+                next.held = true;
+                return Ok(());
+            }
+            let Some(next) = self.queue.pop_front() else {
+                return Ok(());
+            };
+            let session = self.session.clone().unwrap_or_default();
+            match self.steering {
+                Steering::Prompt => {
+                    self.sent_words(&next);
+                    self.prompt(&next)?;
+                    continue;
+                }
+                Steering::Extension => {
+                    let prompt = self.content(&next);
+                    let params = json!({"sessionId": session, "prompt": prompt});
+                    self.ask(Asked::Steer, "_session/steering", &params)?;
+                }
+                Steering::Session => {
+                    let blocks = self.content(&next);
+                    let params = json!({
+                        "sessionId": session,
+                        "contentBlocks": blocks,
+                        "clientUserMessageId": format!("orcxide-{}", self.next + 1),
+                    });
+                    self.ask(Asked::Steer, "session/steer", &params)?;
+                }
+                Steering::Command => {
+                    self.receipt = Some(steering::receipt(&next.text));
+                    let command = format!("/steer {}", next.text);
+                    let prompt = json!([{"type": "text", "text": command}]);
+                    let params = json!({"sessionId": session, "prompt": prompt});
+                    self.ask(Asked::Steer, "session/prompt", &params)?;
+                }
+                Steering::None => {}
+            }
+            self.steered = Some(Steered {
+                words: next,
+                stopped: false,
+            });
+        }
+        Ok(())
+    }
+
+    /// Take what the agent says of the words that were to steer it.
+    fn steered(&mut self, reply: Result<&Value, &Value>) -> io::Result<()> {
+        let Some(Steered { mut words, stopped }) = self.steered.take() else {
+            return Ok(());
+        };
+        self.receipt = None;
+        let agent = self.start.agent.split(':').next().unwrap_or_default();
+        match steering::outcome(self.steering, agent, reply) {
+            Outcome::Injected => {
+                self.sent_words(&words);
+            }
+            // Sending them again could deliver them twice.
+            Outcome::Unknown => {
+                let why = tr("ACP steering delivery could not be confirmed");
+                self.keep(json!({"type": "error", "text": why}));
+                self.show(&format!("\n{why}\n"))?;
+            }
+            outcome => {
+                if !stopped {
+                    words.held = true;
+                    self.queue.push_front(words);
+                    if outcome == Outcome::Refused && self.working {
+                        self.cancelled_to_steer = true;
+                        self.cancel()?;
+                    }
+                }
+            }
+        }
+        self.send_next()
+    }
+
+    /// Keep in the record what the user said, and give it back as it shows there.
+    fn sent_words(&mut self, words: &Waiting) -> String {
+        let mut shown: Vec<String> = words
+            .pictures
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        shown.extend((!words.text.is_empty()).then(|| words.text.clone()));
+        let shown = shown.join("\n");
+        self.keep(json!({"type": "user", "text": shown}));
+        shown
+    }
+
+    /// The words and pictures as the content of a prompt.
+    fn content(&self, words: &Waiting) -> Vec<Value> {
         let mut prompt = Vec::new();
-        for picture in &pictures {
+        for picture in &words.pictures {
             match self.picture(picture) {
                 Some(content) => prompt.push(content),
                 // The agent can read it itself.
                 None => prompt.push(json!({"type": "text", "text": picture.to_string_lossy()})),
             }
         }
-        if !text.is_empty() {
-            prompt.push(json!({"type": "text", "text": text}));
+        if !words.text.is_empty() {
+            prompt.push(json!({"type": "text", "text": words.text}));
         }
-        let mut shown: Vec<String> = pictures
-            .iter()
-            .map(|p| p.to_string_lossy().into_owned())
-            .collect();
-        shown.extend((!text.is_empty()).then(|| text.clone()));
-        let shown = shown.join("\n");
-        self.keep(json!({"type": "user", "text": shown}));
-        self.working = true;
-        self.reply.clear();
-        self.said("working", &json!({"prompt": shown}));
-        self.report("working");
+        prompt
+    }
+
+    fn prompt(&mut self, words: &Waiting) -> io::Result<()> {
+        let prompt = self.content(words);
         let session = self.session.clone().unwrap_or_default();
+        self.prompts += 1;
         self.ask(
             Asked::Prompt,
             "session/prompt",
@@ -637,7 +793,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 return Ok(());
             }
         }
-        self.queue.push_back((line, pictures));
+        self.queue.push_back(Waiting::new(line, pictures));
         self.send_next()
     }
 
@@ -648,6 +804,14 @@ impl<A: Write, S: Write> Bridge<A, S> {
         }
         // What waits is not for an agent that was stopped.
         self.queue.clear();
+        self.cancelled_to_steer = false;
+        if let Some(steered) = &mut self.steered {
+            steered.stopped = true;
+        }
+        self.cancel()
+    }
+
+    fn cancel(&mut self) -> io::Result<()> {
         let session = self.session.clone().unwrap_or_default();
         self.tell(&json!({
             "jsonrpc": "2.0",
@@ -715,7 +879,17 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 };
                 let (_, asked) = self.asked.remove(at);
                 if let Some(error) = message.get("error") {
-                    self.failed(&asked, error)
+                    match asked {
+                        // A `CodeBuddy` that has the method refuses empty words as invalid.
+                        Asked::Probe => {
+                            if error.get("code").and_then(Value::as_i64) == Some(-32602) {
+                                self.steering = Steering::Session;
+                            }
+                            self.send_next()
+                        }
+                        Asked::Steer => self.steered(Err(error)),
+                        _ => self.failed(&asked, error),
+                    }
                 } else {
                     let result = message.get("result").unwrap_or(&Value::Null);
                     self.answered(&asked, result)
@@ -732,6 +906,7 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 let capability = |path| result.pointer(path) == Some(&Value::Bool(true));
                 self.takes_pictures = capability("/agentCapabilities/promptCapabilities/image");
                 self.can_load = capability("/agentCapabilities/loadSession");
+                self.steering = steering::announced(self.of_agent(), result);
                 // A chat that can go on later may be stopped while it sits idle.
                 if let Some(status) = &self.start.status {
                     let file = status.with_extension("loads");
@@ -782,8 +957,18 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 self.settings(result);
                 self.send_next()
             }
+            Asked::Probe => self.send_next(),
+            Asked::Steer => self.steered(Ok(result)),
             Asked::Prompt => {
-                if result.get("stopReason").and_then(Value::as_str) == Some("cancelled") {
+                self.prompts = self.prompts.saturating_sub(1);
+                // A prompt that steers leaves the turn to the last one.
+                if self.prompts > 0 {
+                    return Ok(());
+                }
+                let to_steer = std::mem::take(&mut self.cancelled_to_steer);
+                if !to_steer
+                    && result.get("stopReason").and_then(Value::as_str) == Some("cancelled")
+                {
                     self.keep(json!({"type": "interrupted"}));
                     self.show(&format!("\n{}\n", tr("Interrupted")))?;
                 }
@@ -813,8 +998,15 @@ impl<A: Write, S: Write> Bridge<A, S> {
         self.keep(json!({"type": "error", "text": words}));
         self.show(&format!("\n{words}\n"))?;
         match asked {
-            Asked::Prompt => self.turn_over(),
-            Asked::Model => self.send_next(),
+            Asked::Prompt => {
+                self.prompts = self.prompts.saturating_sub(1);
+                if self.prompts > 0 {
+                    return Ok(());
+                }
+                self.turn_over()
+            }
+            // Taken where they come.
+            Asked::Probe | Asked::Steer | Asked::Model => self.send_next(),
             // Without a conversation there is nothing more to do.
             Asked::Initialize | Asked::SignIn | Asked::Open { .. } => {
                 self.over();
@@ -831,6 +1023,9 @@ impl<A: Write, S: Write> Bridge<A, S> {
         self.working = false;
         self.permission = None;
         self.queue.clear();
+        self.steered = None;
+        self.receipt = None;
+        self.prompts = 0;
         self.withdraw_permission();
         self.report("done");
     }
@@ -853,6 +1048,10 @@ impl<A: Write, S: Write> Bridge<A, S> {
                     return Ok(());
                 };
                 let thought = kind == "agent_thought_chunk";
+                if !thought && self.receipt.as_deref() == Some(text) {
+                    self.receipt = None;
+                    return Ok(());
+                }
                 let role = if thought { "thought" } else { "assistant" };
                 self.keep(json!({"type": "chunk", "role": role, "text": text}));
                 if !thought && !self.replaying {
@@ -895,6 +1094,14 @@ impl<A: Write, S: Write> Bridge<A, S> {
                 let commands: Vec<Value> = rows.into_iter().flatten().cloned().collect();
                 if let Some(status) = &self.start.status {
                     note(status, "commands", json!(commands));
+                }
+                if self.of_agent() == "hermes" {
+                    let steers = commands.iter().any(|command| command["name"] == "steer");
+                    self.steering = if steers {
+                        Steering::Command
+                    } else {
+                        Steering::None
+                    };
                 }
             }
             _ => self.subagent(subagents::of_grok(update)),

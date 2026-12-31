@@ -7200,5 +7200,6 @@
   "Started in {}": "{} içinde başlatıldı",
   "Main agent": "Ana ajan",
   "Read-only": "Salt okunur",
-  "You can’t message a subagent": "Bir alt ajana mesaj gönderemezsiniz"
+  "You can’t message a subagent": "Bir alt ajana mesaj gönderemezsiniz",
+  "ACP steering delivery could not be confirmed": "ACP yönlendirmesinin iletildiği doğrulanamadı"
 }
