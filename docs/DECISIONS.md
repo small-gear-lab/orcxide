@@ -6706,3 +6706,9 @@ in any case. An address shared by several accounts is refused with their names, 
 
 Each account says what it has used, rows of added accounts are dragged into another order, which is that of
 `[[agents.accounts]]` in the file, and the search of the settings finds an account by its name or e-mail address.
+
+## The Overview of Stats (ported from Orca)
+
+Below the four figures: the tokens of each of the last 42 days, the mix of new input, output and cache, and a row for
+each provider with its state, most used model and project, figures and share. A day before what the chosen range read
+is drawn dashed.

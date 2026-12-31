@@ -7273,5 +7273,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "设置 orcxide CLI 和代理技能，让代理可以通过 orcxide 协作。",
   "Enable orchestration": "启用编排",
   "Add another account…": "添加其他账户…",
-  "Manage Accounts…": "管理账户…"
+  "Manage Accounts…": "管理账户…",
+  "Usage data is unavailable for {}.": "{} 的用量数据不可用。",
+  "{}: {} tokens": "{}：{} 个令牌",
+  "Best:": "最佳：",
+  "Daily intensity": "每日强度",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Claude、Codex、OpenCode 和 Muse 近期的合计令牌活动。",
+  "Less": "少",
+  "New input": "新输入",
+  "Token mix": "令牌构成",
+  "Combined input, output, and cache tokens across enabled providers.": "已启用提供方的输入、输出和缓存令牌合计。",
+  "reasoning": "推理",
+  "{} enabled - {} with data": "已启用 {} 个 - {} 个有数据",
+  "Providers": "提供方",
+  "No model yet": "暂无模型"
 }

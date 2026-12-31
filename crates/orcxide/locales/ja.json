@@ -7272,5 +7272,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "エージェントが orcxide を通じて連携できるように、orcxide CLI とエージェントスキルを設定します。",
   "Enable orchestration": "オーケストレーションを有効にする",
   "Add another account…": "別のアカウントを追加…",
-  "Manage Accounts…": "アカウントを管理…"
+  "Manage Accounts…": "アカウントを管理…",
+  "Usage data is unavailable for {}.": "{} の使用状況データはありません。",
+  "{}: {} tokens": "{}: {} トークン",
+  "Best:": "最多:",
+  "Daily intensity": "日ごとの使用量",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Claude、Codex、OpenCode、Muse を合わせた最近のトークン使用状況。",
+  "Less": "少",
+  "New input": "新規入力",
+  "Token mix": "トークン内訳",
+  "Combined input, output, and cache tokens across enabled providers.": "有効なプロバイダー全体の入力・出力・キャッシュトークン。",
+  "reasoning": "推論",
+  "{} enabled - {} with data": "{} 件有効 - {} 件にデータあり",
+  "Providers": "プロバイダー",
+  "No model yet": "モデルなし"
 }

@@ -7273,5 +7273,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "에이전트가 orcxide를 통해 협업할 수 있도록 orcxide CLI와 에이전트 스킬을 설정하세요.",
   "Enable orchestration": "오케스트레이션 활성화",
   "Add another account…": "다른 계정 추가…",
-  "Manage Accounts…": "계정 관리…"
+  "Manage Accounts…": "계정 관리…",
+  "Usage data is unavailable for {}.": "{}의 사용량 데이터가 없습니다.",
+  "{}: {} tokens": "{}: {} 토큰",
+  "Best:": "최고:",
+  "Daily intensity": "일별 강도",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Claude, Codex, OpenCode, Muse를 합친 최근 토큰 활동입니다.",
+  "Less": "적음",
+  "New input": "새 입력",
+  "Token mix": "토큰 구성",
+  "Combined input, output, and cache tokens across enabled providers.": "활성화된 공급자 전체의 입력, 출력, 캐시 토큰입니다.",
+  "reasoning": "추론",
+  "{} enabled - {} with data": "{}개 활성화 - {}개에 데이터 있음",
+  "Providers": "공급자",
+  "No model yet": "아직 모델 없음"
 }

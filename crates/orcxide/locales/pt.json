@@ -7379,5 +7379,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Configure a CLI do orcxide e a skill do agente para que os agentes se coordenem pelo orcxide.",
   "Enable orchestration": "Ativar orquestração",
   "Add another account…": "Adicionar outra conta…",
-  "Manage Accounts…": "Gerenciar contas…"
+  "Manage Accounts…": "Gerenciar contas…",
+  "Usage data is unavailable for {}.": "Não há dados de uso para {}.",
+  "{}: {} tokens": "{}: {} tokens",
+  "Best:": "Melhor:",
+  "Daily intensity": "Intensidade diária",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Atividade recente de tokens de Claude, Codex, OpenCode e Muse somada.",
+  "Less": "Menos",
+  "New input": "Nova entrada",
+  "Token mix": "Composição de tokens",
+  "Combined input, output, and cache tokens across enabled providers.": "Tokens de entrada, saída e cache de todos os provedores ativados.",
+  "reasoning": "de raciocínio",
+  "{} enabled - {} with data": "{} ativados - {} com dados",
+  "Providers": "Provedores",
+  "No model yet": "Nenhum modelo ainda"
 }

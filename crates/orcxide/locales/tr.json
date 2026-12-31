@@ -7300,5 +7300,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "Aracıların orcxide üzerinden koordine olabilmesi için orcxide CLI ve aracı becerisini kurun.",
   "Enable orchestration": "Orkestrasyonu etkinleştir",
   "Add another account…": "Başka hesap ekle…",
-  "Manage Accounts…": "Hesapları yönet…"
+  "Manage Accounts…": "Hesapları yönet…",
+  "Usage data is unavailable for {}.": "{} için kullanım verisi yok.",
+  "{}: {} tokens": "{}: {} token",
+  "Best:": "En yüksek:",
+  "Daily intensity": "Günlük yoğunluk",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Claude, Codex, OpenCode ve Muse için birleşik son token etkinliği.",
+  "Less": "Az",
+  "New input": "Yeni girdi",
+  "Token mix": "Token dağılımı",
+  "Combined input, output, and cache tokens across enabled providers.": "Etkin sağlayıcıların toplam girdi, çıktı ve önbellek tokenleri.",
+  "reasoning": "akıl yürütme",
+  "{} enabled - {} with data": "{} etkin - {} veri içeriyor",
+  "Providers": "Sağlayıcılar",
+  "No model yet": "Henüz model yok"
 }

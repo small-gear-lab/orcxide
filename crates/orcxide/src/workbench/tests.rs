@@ -8001,6 +8001,14 @@ fn stats_and_usage_reads_transcripts_once_it_is_turned_on(cx: &mut TestAppContex
     }
     let written = std::fs::read_to_string(&config).expect("config");
     assert!(written.contains("[usage_history]"), "{written}");
+    // The Overview has the mix of the tokens and a row for each provider.
+    let overview = gpui_kit::point(tabs.left() + tabs.size.width * (0.5 / 6.), tabs.center().y);
+    cx.simulate_resize(size(px(1200.), px(2000.)));
+    cx.run_until_parked();
+    cx.simulate_click(overview, gpui_kit::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("usage-token-mix").is_some(), "no mix");
+    assert!(cx.debug_bounds("provider-claude").is_some(), "no row");
     let _ = std::fs::remove_dir_all(&root);
 }
 

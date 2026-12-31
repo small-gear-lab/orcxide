@@ -5,6 +5,7 @@
 //! `usage-formatters.ts` and `usage-overview-model.ts`.
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
+mod overview;
 mod share;
 mod view;
 

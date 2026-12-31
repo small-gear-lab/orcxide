@@ -7273,5 +7273,18 @@
   "Set up the orcxide CLI and agent skill so agents can coordinate through orcxide.": "設定 orcxide CLI 與代理技能，讓代理可以透過 orcxide 協作。",
   "Enable orchestration": "啟用協調",
   "Add another account…": "新增其他帳戶…",
-  "Manage Accounts…": "管理帳戶…"
+  "Manage Accounts…": "管理帳戶…",
+  "Usage data is unavailable for {}.": "{} 的使用量資料無法取得。",
+  "{}: {} tokens": "{}：{} 個 token",
+  "Best:": "最佳：",
+  "Daily intensity": "每日強度",
+  "Recent combined Claude, Codex, OpenCode, and Muse token activity.": "Claude、Codex、OpenCode 與 Muse 近期的合計 token 活動。",
+  "Less": "少",
+  "New input": "新輸入",
+  "Token mix": "token 組成",
+  "Combined input, output, and cache tokens across enabled providers.": "已啟用供應商的輸入、輸出與快取 token 合計。",
+  "reasoning": "推理",
+  "{} enabled - {} with data": "已啟用 {} 個 - {} 個有資料",
+  "Providers": "供應商",
+  "No model yet": "尚無模型"
 }

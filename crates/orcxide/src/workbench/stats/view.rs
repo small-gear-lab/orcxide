@@ -88,7 +88,7 @@ fn cards(cards: Vec<(&'static str, String)>, cx: &Context<Workbench>) -> Div {
         .children(cards.map(|(label, value)| card(tr(label).to_owned(), value, cx)))
 }
 
-fn section(title: String, said: String, cx: &Context<Workbench>) -> Div {
+pub(super) fn section(title: String, said: String, cx: &Context<Workbench>) -> Div {
     div()
         .flex()
         .flex_col()
@@ -106,7 +106,11 @@ fn section(title: String, said: String, cx: &Context<Workbench>) -> Div {
         )
 }
 
-fn button(id: &'static str, label: &'static str, cx: &Context<Workbench>) -> Stateful<Div> {
+pub(super) fn button(
+    id: &'static str,
+    label: &'static str,
+    cx: &Context<Workbench>,
+) -> Stateful<Div> {
     div()
         .id(id)
         .debug_selector(move || id.to_owned())
@@ -653,7 +657,9 @@ impl Workbench {
             ("Active days", days.len().to_string()),
             ("Cache share", share(cached, fresh + cached)),
         ];
-        vec![self.stats_filters(None, cx), cards(values, cx)]
+        let mut shown = vec![self.stats_filters(None, cx), cards(values, cx)];
+        shown.extend(self.overview_details(&reports, cx));
+        shown
     }
 
     /// The week's credits of Grok, as the status bar has them.
