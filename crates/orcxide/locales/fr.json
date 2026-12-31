@@ -7487,5 +7487,6 @@
   "{} is set in this environment and overrides the URL saved in Settings.": "{} est définie dans cet environnement et remplace l’URL enregistrée dans les réglages.",
   "The saved Gitea server URL {} will be forgotten.": "L’URL enregistrée du serveur Gitea {} sera oubliée.",
   "Replace the Gitea server URL?": "Remplacer l’URL du serveur Gitea ?",
-  "Failed to save Gitea server URL. {}": "Impossible d’enregistrer l’URL du serveur Gitea. {}"
+  "Failed to save Gitea server URL. {}": "Impossible d’enregistrer l’URL du serveur Gitea. {}",
+  "Local Linux": "Local Linux"
 }

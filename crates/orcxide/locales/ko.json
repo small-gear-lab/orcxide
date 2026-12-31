@@ -7384,5 +7384,6 @@
   "{} is set in this environment and overrides the URL saved in Settings.": "이 환경에 {}이(가) 설정되어 있어 설정에 저장한 URL보다 우선합니다.",
   "The saved Gitea server URL {} will be forgotten.": "저장된 Gitea 서버 URL {}이(가) 삭제됩니다.",
   "Replace the Gitea server URL?": "Gitea 서버 URL을 바꿀까요?",
-  "Failed to save Gitea server URL. {}": "Gitea 서버 URL을 저장하지 못했습니다. {}"
+  "Failed to save Gitea server URL. {}": "Gitea 서버 URL을 저장하지 못했습니다. {}",
+  "Local Linux": "Local Linux"
 }

@@ -14,6 +14,7 @@ use orcxide_core::{Worktree, find_command, list_with};
 use orcxide_terminal::SpawnOptions;
 
 use super::Workbench;
+use super::card::{Property, host_badge};
 use super::sidebar::small;
 use super::ssh_hosts::{HostDraft, HostForm, HostKey, HostView, Links, Tab};
 use crate::host_hooks;
@@ -520,7 +521,7 @@ impl Workbench {
             Some(Err(error)) => rows.push(note(error.clone().into())),
             Some(Ok(worktrees)) => {
                 for (place, worktree) in worktrees.iter().enumerate() {
-                    rows.push(Self::host_worktree_row(number, place, remote, worktree, cx));
+                    rows.push(self.host_worktree_row(number, place, remote, worktree, cx));
                 }
             }
         }
@@ -605,6 +606,7 @@ impl Workbench {
 
     /// A worktree on a host: a press opens a shell in it. All but the first, the repository itself, can be removed.
     fn host_worktree_row(
+        &self,
         number: usize,
         place: usize,
         remote: &Remote,
@@ -655,6 +657,10 @@ impl Workbench {
             .cursor_pointer()
             .hover(|row| row.bg(cx.theme().sidebar_accent))
             .child(div().flex_1().truncate().child(label))
+            .children(self.kept.view.cards.shows(Property::Host).then(|| {
+                let selector = format!("host-badge-{number}-{place}");
+                host_badge(selector, clean(&remote.host).into(), cx)
+            }))
             .child(files)
             .child(changes)
             .children(removal)

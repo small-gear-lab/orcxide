@@ -6201,6 +6201,10 @@ grouping"). Hosts of paired Orca servers are not offered, as orcxide has none of
 here are clones of one repository, the copy on the host goes under the first. A dialog that is opened from a task or an
 issue stays on this computer, as only a workspace here keeps the link.
 
+"Host" under "Show properties" puts the host on a card where the list holds workspaces of more than one, as Orca does:
+"Local Linux" for this computer, the name `ssh` takes for a host. Grouped by project, that is a project with a copy on
+a host.
+
 ## The catalog of MCP servers
 
 "Add a server" lists Orca's catalog (`src/shared/mcp-servers/mcp-server-catalog.ts` at ff0a65441) with its categories

@@ -7674,5 +7674,6 @@
   "{} is set in this environment and overrides the URL saved in Settings.": "{} задана в этом окружении и имеет приоритет над URL из настроек.",
   "The saved Gitea server URL {} will be forgotten.": "Сохранённый URL сервера Gitea {} будет забыт.",
   "Replace the Gitea server URL?": "Заменить URL сервера Gitea?",
-  "Failed to save Gitea server URL. {}": "Не удалось сохранить URL сервера Gitea. {}"
+  "Failed to save Gitea server URL. {}": "Не удалось сохранить URL сервера Gitea. {}",
+  "Local Linux": "Local Linux"
 }

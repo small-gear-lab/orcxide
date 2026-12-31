@@ -7383,5 +7383,6 @@
   "{} is set in this environment and overrides the URL saved in Settings.": "この環境には {} が設定されていて、設定に保存した URL より優先されます。",
   "The saved Gitea server URL {} will be forgotten.": "保存されている Gitea サーバーの URL {} は破棄されます。",
   "Replace the Gitea server URL?": "Gitea サーバーの URL を置き換えますか？",
-  "Failed to save Gitea server URL. {}": "Gitea サーバーの URL を保存できませんでした。{}"
+  "Failed to save Gitea server URL. {}": "Gitea サーバーの URL を保存できませんでした。{}",
+  "Local Linux": "Local Linux"
 }

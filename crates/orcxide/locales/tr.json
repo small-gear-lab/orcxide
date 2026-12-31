@@ -7411,5 +7411,6 @@
   "{} is set in this environment and overrides the URL saved in Settings.": "{} bu ortamda ayarlı ve Ayarlar'da kayıtlı URL'nin yerini alıyor.",
   "The saved Gitea server URL {} will be forgotten.": "Kayıtlı Gitea sunucusu URL'si {} unutulacak.",
   "Replace the Gitea server URL?": "Gitea sunucusu URL'si değiştirilsin mi?",
-  "Failed to save Gitea server URL. {}": "Gitea sunucusu URL'si kaydedilemedi. {}"
+  "Failed to save Gitea server URL. {}": "Gitea sunucusu URL'si kaydedilemedi. {}",
+  "Local Linux": "Local Linux"
 }

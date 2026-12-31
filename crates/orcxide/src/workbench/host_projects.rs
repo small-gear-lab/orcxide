@@ -18,7 +18,7 @@ use orcxide_core::{Git, remote_address, remote_identity};
 
 use super::Workbench;
 use super::dialog::button;
-use super::listing::Head;
+use super::listing::{GroupBy, Head};
 use super::ssh_hosts::HostForm;
 use crate::i18n::tr;
 use crate::remotes::{Over, Remote};
@@ -104,6 +104,15 @@ impl Workbench {
             .filter(|(_, remote)| self.project_of_remote(remote) == Some(repository))
             .map(|(number, remote)| (number, remote.clone()))
             .collect()
+    }
+
+    /// Whether the list around a workspace of `repository` holds workspaces of more than one host: of its project
+    /// where the list is grouped by project, else anywhere.
+    pub(super) fn spans_hosts(&self, repository: &Path) -> bool {
+        match self.kept.view.list.group_by {
+            GroupBy::Project => !self.remotes_of(repository).is_empty(),
+            _ => !self.remotes.is_empty(),
+        }
     }
 
     pub(super) fn listed_by_project(&self, cx: &App) -> bool {

@@ -53,6 +53,27 @@ fn pulls_due(asked: Option<Duration>, cadence: PrRefresh, returned: bool) -> boo
     factor.is_some_and(|factor| age >= PULLS_EVERY * factor)
 }
 
+/// What Orca calls this computer on a card (`getExecutionHostLabel`).
+const LOCAL_HOST: &str = "Local Linux";
+
+/// The host of a workspace, told where the list shows the workspaces of more than one.
+pub(super) fn host_badge(selector: String, name: SharedString, cx: &App) -> AnyElement {
+    div()
+        .id(SharedString::from(selector.clone()))
+        .debug_selector(move || selector)
+        .flex_none()
+        .max_w(px(112.))
+        .truncate()
+        .px_1()
+        .rounded_sm()
+        .border_1()
+        .border_color(cx.theme().border)
+        .text_xs()
+        .text_color(cx.theme().muted_foreground)
+        .child(name)
+        .into_any_element()
+}
+
 /// How long the pull requests of a repository are taken to be as they were.
 const PULLS_EVERY: Duration = Duration::from_secs(120);
 
@@ -109,10 +130,11 @@ pub(super) enum Property {
     Ports,
     Agents,
     Automation,
+    Host,
 }
 
 impl Property {
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Issue,
         Self::Linear,
         Self::Jira,
@@ -121,6 +143,7 @@ impl Property {
         Self::Ports,
         Self::Agents,
         Self::Automation,
+        Self::Host,
     ];
 
     pub(super) const fn name(self) -> &'static str {
@@ -133,6 +156,7 @@ impl Property {
             Self::Ports => "Ports",
             Self::Agents => "Agent activity",
             Self::Automation => "Automation",
+            Self::Host => "Host",
         }
     }
 }
@@ -644,8 +668,8 @@ impl Workbench {
         pages
     }
 
-    /// The marks of what a workspace is: the clone itself, only partly checked out, or not to be told about.
-    fn kind_marks(&self, entry: Entry, project: &Project) -> Vec<AnyElement> {
+    /// The marks of what a workspace is: its host, the clone itself, only partly checked out, or not to be told about.
+    fn kind_marks(&self, entry: Entry, project: &Project, cx: &App) -> Vec<AnyElement> {
         let worktree = &project.worktrees[entry.place];
         let id = entry.project * 1000 + entry.place;
         let detailed = self.kept.view.cards.layout == Layout::Detailed;
@@ -659,6 +683,10 @@ impl Workbench {
                 .into_any_element()
         };
         let mut marks = Vec::new();
+        if self.kept.view.cards.shows(Property::Host) && self.spans_hosts(&project.repository.path)
+        {
+            marks.push(host_badge(format!("card-host-{id}"), LOCAL_HOST.into(), cx));
+        }
         if detailed && entry.place == 0 && !project.repository.folder {
             let said = tr("Primary worktree (original clone directory)").to_owned();
             marks.push(mark("primary", IconName::House, said));
@@ -722,7 +750,7 @@ impl Workbench {
                     cx.open_url(&url);
                 })
         };
-        let mut badges = self.kind_marks(entry, project);
+        let mut badges = self.kind_marks(entry, project, cx);
         if let Some(pull) = pull {
             let words = if pull.merge_request {
                 "MR !{}"

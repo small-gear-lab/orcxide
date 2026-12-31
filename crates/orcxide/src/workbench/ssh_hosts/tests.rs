@@ -1841,6 +1841,18 @@ fn a_clone_on_a_host_is_the_project_and_a_new_workspace_goes_to_the_chosen_host(
     assert!(!on_host(cx));
     cx.run_until_parked();
     assert!(cx.debug_bounds("host-worktree-0-0").is_some());
+    // The list spans two hosts now, so each workspace says which it is on, until "Host" is not asked for.
+    assert!(cx.debug_bounds("host-badge-0-0").is_some());
+    assert!(cx.debug_bounds("card-host-0").is_some());
+    view.update(cx, |this, cx| {
+        this.arrange_window(
+            |view| view.cards.toggle(super::super::card::Property::Host),
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("host-badge-0-0").is_none());
+    assert!(cx.debug_bounds("card-host-0").is_none());
 
     // "Run on" goes from the dialog here to that of the host, and back, with the name.
     let asked = repository.clone();
