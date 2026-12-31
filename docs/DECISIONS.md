@@ -6645,8 +6645,8 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
 - As in Orca, an agent is offered while what it is detected by is installed. Its tab keeps its own id, so no account,
   model or bot setting of a built-in agent applies to it.
 - OSC 7501 is read from every terminal and the question whether it is taken is answered. It sets the status where
-  the tab's agent is not one of the catalog: those keep what their hooks say. Only the record of the program as a
-  whole is taken (no `id`), without its message and progress.
+  no hook has just spoken (see below). Only the record of the program as a whole is taken (no `id`), without its
+  message and progress.
 - **Not as Orca:** removing one asks first, naming its command and variables. The form is on the page, not in a
   dialog. The HTTP status webhook is left out (orcxide opens no port). The extension written into a Pi-like agent's own directory is removed only when the status hooks are
   turned off, not with the agent.
@@ -6938,3 +6938,15 @@ environment. The Gitea token still comes from `ORCXIDE_GITEA_TOKEN`, as in Orca.
 
 Differences from Orca: the form is in the card, not a dialog, as for Linear and Jira; a kept sign-in is replaced by
 disconnecting and connecting again; replacing or removing a saved Gitea address is asked about first.
+
+## Statuses a program reports by escape sequences (ported from Orca)
+
+- A program says its status with OSC 7501 (the Program Status Protocol) or, for agents, OSC 9999 with JSON of the
+  state (`working`, `blocked`, `waiting`, `done`) and maybe the prompt, the reply and the tool asked for, which the
+  notification shows. A new shell prompt (OSC 133;A) or a reset of the terminal after such a report ends a status that
+  works or waits; a finished turn stays.
+- As in Orca, hooks come first and the sequences fill in where they do not speak: with hooks off or not installed,
+  for an agent without any, and once hooks have been silent for two minutes, when a finished turn gives way only to
+  new work. That a hook spoke is kept beside the status.
+- Not as in Orca: a report that came within the two minutes is not looked at again when they are over, and none of
+  Orca's rules for single agents (Claude's dialog, Copilot's error, Antigravity's helpers) are there.

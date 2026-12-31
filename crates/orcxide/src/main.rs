@@ -135,6 +135,7 @@ fn codex_turn_ended(words: &[String]) -> ExitCode {
     if let Some(file) = std::env::var_os(status::FILE_VARIABLE) {
         // Which session this is, for the chat view.
         let _ = status::report_thread(file.as_ref(), payload);
+        let _ = status::heard_hook(file.as_ref());
         let _ = said::keep(file.as_ref(), "done", payload);
         let _ = status::report(file.as_ref(), &["done".to_owned()]);
     }
@@ -427,6 +428,7 @@ fn hook(words: Vec<String>) -> ExitCode {
     }
     let written = std::env::var_os(status::FILE_VARIABLE).map_or(Ok(()), |file| {
         let mut words = words;
+        status::heard_hook(file.as_ref())?;
         // An agent tells its hooks more on their input; at the end of an agent there is none.
         if !std::io::stdin().is_terminal() {
             let mut input = String::new();

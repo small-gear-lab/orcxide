@@ -1,20 +1,30 @@
-// The Program Status Protocol (OSC 7501) is ported from Orca (https://github.com/stablyai/orca), commit
-// 2f0351315a94:
+// The Program Status Protocol (OSC 7501) and the status report of agents (OSC 9999) are ported from Orca
+// (https://github.com/stablyai/orca), commit 219953a35e:
 //   src/shared/program-status/protocol.ts
 //   src/shared/program-status/osc-scanner.ts
+//   src/shared/program-status/records.ts
+//   src/shared/agent-status/transport/agent-status-osc.ts
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 // The protocol: https://www.superlogical.com/rex/docs/build/program-status
 
-//! A program says itself what it does: idle, working, blocked, done or in error. Only the record of the program as
-//! a whole is taken, not those of what it names below it.
+//! A program says itself what it does: idle, working, blocked, done or in error. Of OSC 7501 only the record of the
+//! program as a whole is taken, not those of what it names below it. A new shell prompt or a reset of the terminal
+//! says that the program which reported is gone.
 
 /// The only bytes that are written back: what is taken.
 pub const REPLY: &str =
     "\x1b]7501;?:states=idle,working,done,blocked,error:kinds=permission,question,auth\x1b\\";
 
 const PREFIX: &[u8] = b"\x1b]7501;";
+const AGENT: &[u8] = b"\x1b]9999;";
+const PROMPT: &[u8] = b"\x1b]133;A";
+const RESET: &[u8] = b"\x1bc";
 /// The whole sequence is at most 4096 bytes, of which its ends take 9.
 const MAX_BODY: usize = 4087;
+/// What Orca keeps of an unfinished report of an agent.
+const MAX_AGENT_BODY: usize = 64 * 1024;
+/// How long the options of a mark of a prompt may be before its end.
+const MAX_PROMPT_OPTIONS: usize = 512;
 
 /// What a program says of itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +42,10 @@ pub enum ProgramState {
 pub enum Said {
     Asked,
     State(ProgramState),
+    /// The JSON of a status report of an agent (OSC 9999).
+    Agent(String),
+    /// A new shell prompt, or a reset, after something was reported.
+    Ended,
 }
 
 /// What the body between `OSC 7501;` and its end says of the program as a whole.
@@ -61,6 +75,16 @@ fn parsed(body: &[u8]) -> Option<Said> {
 #[derive(Debug, Default)]
 pub struct Scanner {
     carried: Vec<u8>,
+    /// Something was reported since the last prompt or reset.
+    reported: bool,
+}
+
+/// What stands at an escape.
+enum Found {
+    /// A sequence that the next piece may finish.
+    Part,
+    /// How many bytes were looked at, and what they say.
+    Whole(usize, Option<Said>),
 }
 
 impl Scanner {
@@ -74,41 +98,100 @@ impl Scanner {
         let mut from = 0;
         while let Some(at) = data[from..].iter().position(|&b| b == 0x1b) {
             let at = from + at;
-            let rest = &data[at..];
-            if !rest.starts_with(PREFIX) {
-                // The start of one that the next piece may finish.
-                if PREFIX.starts_with(rest) {
-                    self.carried = rest.to_vec();
+            match found(&data[at..]) {
+                Found::Part => {
+                    self.carried = data[at..].to_vec();
                     break;
                 }
-                from = at + 1;
-                continue;
-            }
-            let body = &rest[PREFIX.len()..];
-            let end = body
-                .iter()
-                .take(MAX_BODY + 1)
-                .position(|&b| matches!(b, 0x07 | 0x18 | 0x1a | 0x1b));
-            let Some(end) = end else {
-                if body.len() <= MAX_BODY {
-                    self.carried = rest.to_vec();
-                    break;
+                Found::Whole(length, told) => {
+                    match told {
+                        Some(Said::Ended) => {
+                            if std::mem::take(&mut self.reported) {
+                                said.push(Said::Ended);
+                            }
+                        }
+                        Some(told) => {
+                            self.reported |= told != Said::Asked;
+                            said.push(told);
+                        }
+                        None => {}
+                    }
+                    from = at + length;
                 }
-                from = at + PREFIX.len();
-                continue;
-            };
-            // Whether the ST is there is known by the byte after its ESC.
-            if body[end] == 0x1b && end + 1 == body.len() {
-                self.carried = rest.to_vec();
-                break;
             }
-            // CAN and SUB give it up.
-            if !matches!(body[end], 0x18 | 0x1a) {
-                said.extend(parsed(&body[..end]));
-            }
-            from = at + PREFIX.len() + end + 1;
         }
         said
+    }
+}
+
+/// What `rest`, which begins with an escape, says.
+fn found(rest: &[u8]) -> Found {
+    if rest.starts_with(RESET) {
+        return Found::Whole(RESET.len(), Some(Said::Ended));
+    }
+    if rest.starts_with(PROMPT) {
+        return prompt(rest);
+    }
+    let Some((prefix, longest)) = [(PREFIX, MAX_BODY), (AGENT, MAX_AGENT_BODY)]
+        .into_iter()
+        .find(|(prefix, _)| rest.starts_with(prefix))
+    else {
+        // The start of one that the next piece may finish.
+        let may = [PREFIX, AGENT, PROMPT, RESET];
+        return if may.iter().any(|marker| marker.starts_with(rest)) {
+            Found::Part
+        } else {
+            Found::Whole(1, None)
+        };
+    };
+    let body = &rest[prefix.len()..];
+    let end = body
+        .iter()
+        .take(longest + 1)
+        .position(|&b| matches!(b, 0x07 | 0x18 | 0x1a | 0x1b));
+    let Some(end) = end else {
+        return if body.len() <= longest {
+            Found::Part
+        } else {
+            Found::Whole(prefix.len(), None)
+        };
+    };
+    // Whether the ST is there is known by the byte after its ESC.
+    if body[end] == 0x1b && end + 1 == body.len() {
+        return Found::Part;
+    }
+    // CAN and SUB give it up.
+    let told = if matches!(body[end], 0x18 | 0x1a) {
+        None
+    } else if prefix == PREFIX {
+        parsed(&body[..end])
+    } else {
+        String::from_utf8(body[..end].to_vec())
+            .ok()
+            .map(Said::Agent)
+    };
+    Found::Whole(prefix.len() + end + 1, told)
+}
+
+/// The mark of the start of a prompt, with what options it has, up to its end.
+fn prompt(rest: &[u8]) -> Found {
+    let after = &rest[PROMPT.len()..];
+    let end = match after.first() {
+        None => return Found::Part,
+        // `133;AB` is another mark.
+        Some(0x07 | 0x1b | b';') => after
+            .iter()
+            .take(MAX_PROMPT_OPTIONS)
+            .position(|&b| matches!(b, 0x07 | 0x18 | 0x1a | 0x1b)),
+        Some(_) => return Found::Whole(PROMPT.len(), None),
+    };
+    match end {
+        Some(end) if !(after[end] == 0x1b && end + 1 == after.len()) => {
+            let told = (!matches!(after[end], 0x18 | 0x1a)).then_some(Said::Ended);
+            Found::Whole(PROMPT.len() + end, told)
+        }
+        None if after.len() >= MAX_PROMPT_OPTIONS => Found::Whole(PROMPT.len(), None),
+        _ => Found::Part,
     }
 }
 
@@ -139,5 +222,48 @@ mod tests {
         );
         let long = format!("\x1b]7501;state=done:msg={}\x07", "A".repeat(5000));
         assert_eq!(read(&[&long]), []);
+    }
+
+    #[test]
+    fn a_report_of_an_agent_is_read_however_the_output_is_cut() {
+        let output = "a\x1b]9999;{\"state\":\"working\"}\x1b\\b\x1b]9999;{}\x07";
+        let whole = [
+            Said::Agent("{\"state\":\"working\"}".into()),
+            Said::Agent("{}".into()),
+        ];
+        assert_eq!(read(&[output]), whole);
+        for cut in 1..output.len() {
+            assert_eq!(
+                read(&[&output[..cut], &output[cut..]]),
+                whole,
+                "cut at {cut}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_prompt_or_a_reset_ends_what_was_reported() {
+        let working = Said::State(ProgramState::Working);
+        // Nothing was reported yet.
+        assert_eq!(
+            read(&["\x1b]133;A\x07\x1bc\x1b]7501;?\x07\x1bc"]),
+            [Said::Asked]
+        );
+        let after = |mark: &str| read(&["\x1b]7501;state=working\x07", mark]);
+        for mark in ["\x1b]133;A\x07", "\x1b]133;A;cl=m\x1b\\", "\x1bc"] {
+            let ended = [Said::State(ProgramState::Working), Said::Ended];
+            assert_eq!(after(mark), ended, "{mark:?}");
+        }
+        for mark in ["\x1b]133;AB\x07", "\x1b]133;B\x07", "\x1b]133;A\x18"] {
+            assert_eq!(
+                after(mark),
+                [Said::State(ProgramState::Working)],
+                "{mark:?}"
+            );
+        }
+        assert_eq!(
+            read(&["\x1b]7501;state=working\x07\x1b]13", "3;A", "\x07\x1bc"]),
+            [working, Said::Ended]
+        );
     }
 }

@@ -101,6 +101,10 @@ pub enum PaneEvent {
     PullLink(PullLink),
     /// The program said what it does (OSC 7501).
     Program(ProgramState),
+    /// The JSON of a status report of an agent (OSC 9999).
+    AgentReport(String),
+    /// A new shell prompt or a reset came after a report of the status.
+    ProgramEnded,
     /// The program told its state through the terminal.
     Told(String),
     /// The program told where its conversation is, through the terminal.
@@ -321,6 +325,8 @@ impl TerminalView {
             Event::Bell => cx.emit(PaneEvent::Bell),
             Event::PullLink(link) => cx.emit(PaneEvent::PullLink(link)),
             Event::Program(state) => cx.emit(PaneEvent::Program(state)),
+            Event::AgentReport(json) => cx.emit(PaneEvent::AgentReport(json)),
+            Event::ProgramEnded => cx.emit(PaneEvent::ProgramEnded),
             Event::Exited => cx.emit(PaneEvent::Exited),
             Event::Lost => {
                 self.error = Some(tr("The connection to the daemon is lost").into());

@@ -152,6 +152,10 @@ pub enum Event {
     PullLink(PullLink),
     /// The program said what it does (OSC 7501).
     Program(ProgramState),
+    /// The JSON of a status report of an agent (OSC 9999).
+    AgentReport(String),
+    /// A new shell prompt or a reset came after a report of the status.
+    ProgramEnded,
     /// The process ended, and all it wrote is on the screen.
     Exited,
     /// Whoever ran the process for us is gone; the process may live on.
@@ -225,6 +229,11 @@ impl Emulator {
     }
 }
 
+fn tell(listener: &Listener, event: Event) {
+    // Fails only when nobody listens any more.
+    let _ = listener.events.try_send(event);
+}
+
 /// Answer a program that asks whether its status is taken, and pass on what it says of itself. Old output asks and
 /// says nothing again.
 fn program_said(said: Vec<Said>, listener: &Listener) {
@@ -234,10 +243,9 @@ fn program_said(said: Vec<Said>, listener: &Listener) {
     for said in said {
         match said {
             Said::Asked => listener.send_event(TermEvent::PtyWrite(program_status::REPLY.into())),
-            Said::State(state) => {
-                // Fails only when nobody listens any more.
-                let _ = listener.events.try_send(Event::Program(state));
-            }
+            Said::State(state) => tell(listener, Event::Program(state)),
+            Said::Agent(json) => tell(listener, Event::AgentReport(json)),
+            Said::Ended => tell(listener, Event::ProgramEnded),
         }
     }
 }

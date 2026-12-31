@@ -6,6 +6,7 @@ use crate::subagents::others;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 /// The variable that names the file of the agent in whose terminal a hook runs.
 pub const FILE_VARIABLE: &str = orcxide_protocol::STATUS_VARIABLE;
@@ -80,9 +81,33 @@ pub fn report(file: &Path, words: &[String]) -> io::Result<()> {
     fs::rename(beside, file)
 }
 
+/// How long the word of a hook stands against what a program reports by a sequence in its terminal.
+const HOOK_HOLDS: Duration = Duration::from_mins(2);
+
+fn hooked_file(file: &Path) -> PathBuf {
+    file.with_extension("hooked")
+}
+
+/// Keep that a hook of an agent has just said something of this status.
+pub fn heard_hook(file: &Path) -> io::Result<()> {
+    fs::write(hooked_file(file), "")
+}
+
+/// Whether what a program reports by a sequence as `word` yields to the hooks, as in Orca: they win while they
+/// speak. Silent for two minutes, they have left the state; a finished turn is silent by design, so only new work
+/// takes its place.
+pub fn hooks_hold(file: &Path, word: &str, now: SystemTime) -> bool {
+    let Ok(heard) = fs::metadata(hooked_file(file)).and_then(|data| data.modified()) else {
+        return false;
+    };
+    let silent = now.duration_since(heard).unwrap_or_default() >= HOOK_HOLDS;
+    !silent || (Status::read(file) == Some(Status::Done) && !matches!(word, "working" | "waiting"))
+}
+
 /// `orcxide hook from AGENT EVENT`: write what an event of an agent means, if it means anything.
 pub fn report_hook(file: &Path, agent: &str, event: &str, input: &str) -> io::Result<()> {
     let payload: serde_json::Value = serde_json::from_str(input).unwrap_or_default();
+    heard_hook(file)?;
     if matches!(
         agent,
         "claude" | "openclaude" | "codex" | "pi" | "omp" | "prime-agent"
@@ -366,6 +391,23 @@ pub fn codex_hooks(command: impl Fn(&str) -> String) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hooks_hold_what_a_program_reports_until_they_fall_silent() {
+        let file = std::env::temp_dir().join(format!("orcxide-hooked-{}", std::process::id()));
+        report(&file, &["working".to_owned()]).expect("write");
+        let now = SystemTime::now();
+        assert!(!hooks_hold(&file, "done", now));
+        heard_hook(&file).expect("heard");
+        assert!(hooks_hold(&file, "done", now));
+        let later = now + HOOK_HOLDS + Duration::from_secs(1);
+        assert!(!hooks_hold(&file, "done", later));
+        report(&file, &["done".to_owned()]).expect("write");
+        assert!(hooks_hold(&file, "running", later));
+        assert!(!hooks_hold(&file, "working", later));
+        let _ = fs::remove_file(hooked_file(&file));
+        let _ = fs::remove_file(&file);
+    }
 
     #[test]
     fn a_refused_request_is_read_from_the_conversation() {

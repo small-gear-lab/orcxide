@@ -276,7 +276,14 @@ fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAp
         });
         std::fs::read_to_string(&file).unwrap_or_default()
     };
+    // What its hooks have just said stands against the sequences.
+    crate::status::heard_hook(&file).expect("heard");
     assert_eq!(told("claude", ProgramState::Working, cx), "");
+    std::fs::remove_file(file.with_extension("hooked")).expect("removed");
+    // An agent of the list whose hooks say nothing is heard by its sequences.
+    assert_eq!(told("claude", ProgramState::Working, cx), "working");
+    assert_eq!(told("claude", ProgramState::Clear, cx), "running");
+    std::fs::remove_file(&file).expect("removed");
     assert_eq!(told("hands", ProgramState::Idle, cx), "");
     assert_eq!(told("hands", ProgramState::Working, cx), "working");
     assert_eq!(told("hands", ProgramState::Blocked, cx), "waiting");
@@ -284,6 +291,30 @@ fn what_a_program_says_of_itself_is_taken_where_no_hooks_tell_it(cx: &mut TestAp
     assert_eq!(told("hands", ProgramState::Clear, cx), "done");
     assert_eq!(told("hands", ProgramState::Working, cx), "working");
     assert_eq!(told("hands", ProgramState::Clear, cx), "running");
+    let report = |json: &str, ended: bool, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let pane = this.tab().expect("tab").active;
+                if ended {
+                    this.program_ended(pane, window, cx);
+                } else {
+                    this.agent_reported(pane, json, window, cx);
+                }
+            });
+        });
+        std::fs::read_to_string(&file).unwrap_or_default()
+    };
+    let asks = r#"{"state":"blocked","toolName":"Bash","toolInput":"ls"}"#;
+    assert_eq!(report(asks, false, cx), "waiting");
+    assert_eq!(report("", true, cx), "running");
+    assert_eq!(report("not a report", false, cx), "running");
+    let working = r#"{"state":"working","prompt":"Tidy up"}"#;
+    assert_eq!(report(working, false, cx), "working");
+    assert_eq!(crate::said::last_request(&file).as_deref(), Some("Tidy up"));
+    let done = r#"{"state":"done","interrupted":true}"#;
+    assert_eq!(report(done, false, cx), "done");
+    // A finished turn outlives its program.
+    assert_eq!(report("", true, cx), "done");
     let _ = std::fs::remove_dir_all(&root);
 }
 

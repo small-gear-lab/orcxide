@@ -303,9 +303,11 @@ fn the_list_also_holds_terminals_and_snoozed_threads(
     cx.run_until_parked();
     cx.refresh().expect("drawn");
     assert!(cx.debug_bounds("unified-terminal").is_some());
-    // A snoozed thread waits under "Snoozed".
-    cx.update(|_, cx| {
+    // A snoozed thread waits under "Snoozed". What the agent has said is read first: a report that is
+    // read later is a new turn, which ends the snooze.
+    cx.update(|window, cx| {
         view.update(cx, |this, cx| {
+            this.read_statuses(window, cx);
             let key = this.kept.threads.open[0].key.clone();
             this.snooze_thread(&key, Some(u64::MAX), cx);
         });
