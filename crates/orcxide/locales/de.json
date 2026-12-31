@@ -7488,5 +7488,9 @@
   "Local Linux": "Local Linux",
   "Plain terminals": "Einfache Terminals",
   "Closed threads": "Geschlossene Threads",
-  "PR/MR": "PR/MR"
+  "PR/MR": "PR/MR",
+  "Add files": "Dateien hinzufügen",
+  "Default branch": "Standardbranch",
+  "New chats start in": "Neue Chats starten in",
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "„Letzter Workspace“ öffnet, wo du warst. „Neuer Workspace“ beginnt immer mit einer eigenen Kopie."
 }

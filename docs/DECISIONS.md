@@ -6252,8 +6252,12 @@ terminals"; with workspaces, "Plain terminals" and "Closed threads". As in Orca,
 its workspace only when asked for; one that woke or is unread is listed anyway. A plain terminal is one of this window
 that runs no agent.
 
-Not as in Orca: the start page offers no other agent, model, branch or attachment, and the setting "New chats start
-in" is not there (the choice is made on the page).
+The start page chooses the agent, its model, the branch a new workspace starts from ("Start from") and files, whose
+paths follow the message. "New chats start in" under Experimental says which of "Last workspace" and "New workspace" the
+page opens on; until it is set, that follows the list, as in Orca.
+
+Not as in Orca: the choices are lists on the page instead of the chips of its composer, the model is one of those known
+beforehand, with no effort, and "Start from" offers branches only (an issue or a pull request starts from the tasks).
 
 ## The notice of a blocked clipboard write
 

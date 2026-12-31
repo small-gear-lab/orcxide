@@ -206,7 +206,11 @@ fn the_unified_list_has_the_workspaces_of_projects_and_starts_in_a_new_one(
     let (view, cx, root, repository) = with_project("unified-new", cx);
     let bin = root.join("bin");
     std::fs::create_dir_all(&bin).expect("directory");
-    crate::stand_in::write(bin.join("claude"), AGENT);
+    let script = AGENT.replace(
+        "cat\n",
+        &format!("echo \"$@\" >> '{}'\ncat\n", root.join("asked").display()),
+    );
+    crate::stand_in::write(bin.join("claude"), &script);
     cx.update(|_, cx| {
         view.update(cx, |this, cx| {
             this.agent_path = Some(bin.into_os_string());
@@ -221,6 +225,17 @@ fn the_unified_list_has_the_workspaces_of_projects_and_starts_in_a_new_one(
     assert!(cx.debug_bounds("unified-new").is_some());
     click_selector("unified-new", cx);
     cx.run_until_parked();
+    // What the page offers goes with the message: the agent's model, a base branch and files.
+    cx.update(|_, cx| {
+        view.update(cx, |this, cx| {
+            let page = this.sidebar.unified.start.as_mut().expect("page");
+            assert!(page.new_workspace, "workspaces are listed");
+            assert!(!page.branches.is_empty(), "branches are offered");
+            page.start = page.branches.first().cloned();
+            page.model = Some("opus");
+            this.attach_to_start(vec![root.join("notes.txt")], cx);
+        });
+    });
     cx.simulate_input("tidy the notes");
     cx.simulate_keystrokes("enter");
     heard(&view, cx, "a thread in a workspace of its own", |this| {
@@ -238,6 +253,34 @@ fn the_unified_list_has_the_workspaces_of_projects_and_starts_in_a_new_one(
         cx.refresh().expect("drawn");
         assert!(cx.debug_bounds("thread-0").is_some(), "{under:?}");
     }
+    let asked = || std::fs::read_to_string(root.join("asked")).unwrap_or_default();
+    until(cx, "not asked", |_| asked().contains("notes.txt"));
+    assert!(asked().contains("--model opus"), "{}", asked());
+    // Once "New chats start in" says so, the page opens on where you were.
+    cx.update(|window, cx| {
+        view.update(cx, |this, cx| {
+            this.prefs.new_chats_start_in = "last".to_owned();
+            this.open_start_page(window, cx);
+            assert!(
+                !this
+                    .sidebar
+                    .unified
+                    .start
+                    .as_ref()
+                    .expect("page")
+                    .new_workspace
+            );
+            this.sidebar.unified.start = None;
+            this.overlay = None;
+        });
+    });
+    the_list_also_holds_terminals_and_snoozed_threads(&view, cx);
+}
+
+fn the_list_also_holds_terminals_and_snoozed_threads(
+    view: &gpui_kit::Entity<super::super::Workbench>,
+    cx: &mut gpui_kit::VisualTestContext,
+) {
     // A terminal with no agent is listed when asked for.
     cx.update(|window, cx| {
         view.update(cx, |this, cx| this.open_shell_tab(window, cx));

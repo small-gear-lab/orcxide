@@ -5,6 +5,7 @@
 //   src/renderer/src/components/sidebar/threads/unified/plain-terminal-threads.ts
 //   src/renderer/src/components/sidebar/threads/unified/ThreadReviewMark.tsx
 //   src/renderer/src/components/start-page/
+//   src/renderer/src/components/settings/advanced/UnifiedSidebarExperimentalSetting.tsx
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! With "Unified sidebar" on, the threads are listed with their workspaces in one list, and "New" opens a start
@@ -19,7 +20,7 @@ use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::*;
-use orcxide_core::{NewWorktree, creature_name};
+use orcxide_core::{NewWorktree, branches, creature_name, model_arguments, models};
 use serde::{Deserialize, Serialize};
 
 use super::dialog::button;
@@ -78,6 +79,14 @@ pub(super) struct StartPage {
     /// The project to work in; none for the folder of threads that belong to no project.
     pub(super) project: Option<PathBuf>,
     pub(super) new_workspace: bool,
+    /// The agent and the model that were chosen here; the defaults of the settings without.
+    pub(super) agent: Option<String>,
+    pub(super) model: Option<&'static str>,
+    /// The branches of the project, and the one a new workspace starts from; its usual base without.
+    pub(super) branches: Vec<String>,
+    pub(super) start: Option<String>,
+    /// Files that go with the message.
+    pub(super) files: Vec<PathBuf>,
     /// Listens for Enter in the message.
     _events: Subscription,
 }
@@ -522,17 +531,67 @@ impl Workbench {
         let project = self
             .project_here()
             .or_else(|| first().map(|p| p.repository.path.clone()));
-        // As in Orca, a chat starts in a new workspace while workspaces are listed, else where you were.
-        let new_workspace = !self.kept.view.unified.threads_only && project.is_some();
+        let new_workspace = self.new_chats_start_new() && project.is_some();
         self.sidebar.unified.start = Some(StartPage {
             message,
             project,
             new_workspace,
+            agent: None,
+            model: None,
+            branches: Vec::new(),
+            start: None,
+            files: Vec::new(),
             _events: events,
         });
+        self.read_start_branches(cx);
         self.overlay = Some(Overlay::StartPage);
         self.record_page(Overlay::StartPage);
         cx.notify();
+    }
+
+    /// "New chats start in". As in Orca, unless it was said, a new workspace while workspaces are listed.
+    pub(super) fn new_chats_start_new(&self) -> bool {
+        match self.prefs.new_chats_start_in.as_str() {
+            "new" => true,
+            "last" => false,
+            _ => !self.kept.view.unified.threads_only,
+        }
+    }
+
+    /// Read the branches that a new workspace of the chosen project could start from.
+    fn read_start_branches(&mut self, cx: &Context<Self>) {
+        let Some(page) = &mut self.sidebar.unified.start else {
+            return;
+        };
+        page.branches.clear();
+        page.start = None;
+        let Some(repository) = page.project.clone() else {
+            return;
+        };
+        let of = repository.clone();
+        let read = cx.background_spawn(async move { branches(&of).unwrap_or_default() });
+        cx.spawn(async move |this, cx| {
+            let read = read.await;
+            let _ = this.update(cx, |this, cx| {
+                let page = this.sidebar.unified.start.as_mut();
+                if let Some(page) = page.filter(|p| p.project.as_ref() == Some(&repository)) {
+                    page.branches = read.into_iter().map(|branch| branch.name).collect();
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn attach_to_start(&mut self, files: Vec<PathBuf>, cx: &mut Context<Self>) {
+        if let Some(page) = &mut self.sidebar.unified.start {
+            for file in files {
+                if !page.files.contains(&file) {
+                    page.files.push(file);
+                }
+            }
+            cx.notify();
+        }
     }
 
     fn close_start_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -549,9 +608,10 @@ impl Workbench {
         let Some(page) = &self.sidebar.unified.start else {
             return;
         };
-        let message = page.message.read(cx).value().trim().to_owned();
+        let message = with_files(page.message.read(cx).value().trim(), &page.files);
         let (project, new_workspace) = (page.project.clone(), page.new_workspace);
-        let Some(name) = self.default_agent_name() else {
+        let (model, start) = (page.model, page.start.clone());
+        let Some(name) = page.agent.clone().or_else(|| self.default_agent_name()) else {
             let why = "Choose an available default agent in Settings to start a thread.";
             self.sidebar.report(tr(why).to_owned());
             cx.notify();
@@ -561,10 +621,16 @@ impl Workbench {
             return;
         };
         launch.prompt = Some(message).filter(|message| !message.is_empty());
+        if let (Some(model), Some(id)) = (model, launch.id) {
+            // Before a `--`, after which the words are for the agent.
+            let end = launch.arguments.iter().position(|a| a == "--");
+            let at = end.unwrap_or(launch.arguments.len());
+            launch.arguments.splice(at..at, model_arguments(id, model));
+        }
         self.close_start_page(window, cx);
         match project {
             Some(repository) if new_workspace => {
-                self.start_in_new_workspace(repository, launch, window, cx);
+                self.start_in_new_workspace(repository, start, launch, window, cx);
             }
             project => {
                 // Where you were in that project, or its own folder.
@@ -589,6 +655,7 @@ impl Workbench {
     fn start_in_new_workspace(
         &mut self,
         repository: PathBuf,
+        start: Option<String>,
         launch: crate::launch::Launch,
         window: &Window,
         cx: &mut Context<Self>,
@@ -605,12 +672,159 @@ impl Workbench {
             repository,
             NewWorktree {
                 name,
+                start,
                 ..NewWorktree::default()
             },
             launch,
             window,
             cx,
         );
+    }
+
+    /// "Add files", and those that were added.
+    fn start_files(page: &StartPage, cx: &Context<Self>) -> Div {
+        let files = page.files.iter().enumerate().map(|(at, file)| {
+            let name = file.file_name().unwrap_or(file.as_os_str());
+            let said = format!("{} \u{00d7}", name.to_string_lossy());
+            button(
+                SharedString::from(format!("start-file-{at}")),
+                said,
+                false,
+                cx,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(page) = &mut this.sidebar.unified.start
+                    && at < page.files.len()
+                {
+                    page.files.remove(at);
+                    cx.notify();
+                }
+            }))
+        });
+        let add = button("start-add-files", tr("Add files"), false, cx)
+            .debug_selector(|| "start-add-files".to_owned())
+            .on_click(cx.listener(|_, _, _, cx| {
+                let chosen = cx.prompt_for_paths(PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: true,
+                    prompt: None,
+                });
+                cx.spawn(async move |this, cx| {
+                    if let Ok(Ok(Some(files))) = chosen.await {
+                        let _ = this.update(cx, |this, cx| this.attach_to_start(files, cx));
+                    }
+                })
+                .detach();
+            }));
+        div().flex().flex_wrap().gap_1().child(add).children(files)
+    }
+
+    /// The agent, and the model of one whose models are known.
+    fn start_agent_choice(&self, page: &StartPage, cx: &Context<Self>) -> Div {
+        let launches = self.launches();
+        let chosen = page.agent.clone().or_else(|| self.default_agent_name());
+        let known = chosen
+            .as_ref()
+            .and_then(|name| launches.iter().find(|l| &l.name == name))
+            .and_then(|launch| launch.id)
+            .map_or(&[][..], models);
+        let names: Vec<String> = launches.into_iter().map(|l| l.name).collect();
+        let workbench = cx.weak_entity();
+        let agent = Button::new("start-agent")
+            .outline()
+            .small()
+            .dropdown_caret(true)
+            .label(chosen.clone().unwrap_or_else(|| tr("None").to_owned()))
+            .dropdown_menu(move |mut menu, _, _| {
+                for name in names.clone() {
+                    let of = workbench.clone();
+                    let item =
+                        PopupMenuItem::new(name.clone()).checked(chosen.as_ref() == Some(&name));
+                    menu = menu.item(item.on_click(move |_, _, cx| {
+                        let _ = of.update(cx, |this, cx| {
+                            if let Some(page) = &mut this.sidebar.unified.start {
+                                page.agent = Some(name.clone());
+                                page.model = None;
+                                cx.notify();
+                            }
+                        });
+                    }));
+                }
+                menu
+            });
+        let model = (!known.is_empty()).then(|| {
+            let workbench = cx.weak_entity();
+            let picked = page.model;
+            let said = known.iter().find(|m| Some(m.id) == picked);
+            Button::new("start-model")
+                .outline()
+                .small()
+                .dropdown_caret(true)
+                .label(said.map_or_else(|| tr("Default model").to_owned(), |m| m.name.to_owned()))
+                .dropdown_menu(move |mut menu, _, _| {
+                    let all = std::iter::once((None, tr("Default model")))
+                        .chain(known.iter().map(|m| (Some(m.id), m.name)));
+                    for (id, name) in all {
+                        let of = workbench.clone();
+                        let item = PopupMenuItem::new(name).checked(picked == id);
+                        menu = menu.item(item.on_click(move |_, _, cx| {
+                            let _ = of.update(cx, |this, cx| {
+                                if let Some(page) = &mut this.sidebar.unified.start {
+                                    page.model = id;
+                                    cx.notify();
+                                }
+                            });
+                        }));
+                    }
+                    menu
+                })
+        });
+        div().flex().gap_1().child(agent).children(model)
+    }
+
+    /// "Start from": the branch a new workspace is made of.
+    fn start_from_choice(page: &StartPage, cx: &Context<Self>) -> Div {
+        let workbench = cx.weak_entity();
+        let (branches, picked) = (page.branches.clone(), page.start.clone());
+        let button = Button::new("start-from")
+            .outline()
+            .small()
+            .dropdown_caret(true)
+            .label(
+                picked
+                    .clone()
+                    .unwrap_or_else(|| tr("Default branch").to_owned()),
+            )
+            .dropdown_menu(move |mut menu, _, _| {
+                let all = std::iter::once(None).chain(branches.clone().into_iter().map(Some));
+                for branch in all {
+                    let of = workbench.clone();
+                    let said = branch
+                        .clone()
+                        .unwrap_or_else(|| tr("Default branch").to_owned());
+                    let item = PopupMenuItem::new(said).checked(picked == branch);
+                    menu = menu.item(item.on_click(move |_, _, cx| {
+                        let _ = of.update(cx, |this, cx| {
+                            if let Some(page) = &mut this.sidebar.unified.start {
+                                page.start.clone_from(&branch);
+                                cx.notify();
+                            }
+                        });
+                    }));
+                }
+                menu.scrollable(true).max_h(px(320.))
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(tr("Start from")),
+            )
+            .child(div().flex().child(button))
     }
 
     pub(super) fn start_page_view(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -629,6 +843,7 @@ impl Workbench {
                 move |this, _, _, cx| {
                     if let Some(page) = &mut this.sidebar.unified.start {
                         page.project = Some(path.clone());
+                        this.read_start_branches(cx);
                         cx.notify();
                     }
                 },
@@ -642,6 +857,7 @@ impl Workbench {
         .on_click(cx.listener(|this, _, _, cx| {
             if let Some(page) = &mut this.sidebar.unified.start {
                 page.project = None;
+                this.read_start_branches(cx);
                 cx.notify();
             }
         }));
@@ -669,6 +885,9 @@ impl Workbench {
                 }
             }))
             .child(Textarea::new(&page.message))
+            .child(Self::start_files(page, cx))
+            .child(heading("Agent"))
+            .child(self.start_agent_choice(page, cx))
             .child(heading("Project"))
             .child(
                 div()
@@ -686,6 +905,10 @@ impl Workbench {
                     .child(heading("Start in"))
                     .child(div().flex().gap_1().children(places))
             }))
+            .children(
+                (page.project.is_some() && page.new_workspace)
+                    .then(|| Self::start_from_choice(page, cx)),
+            )
             .child(
                 div()
                     .flex()
@@ -706,9 +929,27 @@ impl Workbench {
     }
 }
 
+/// The message with the paths of the files that go with it, as an agent reads them.
+fn with_files(message: &str, files: &[PathBuf]) -> String {
+    let files = files.iter().map(|file| file.display().to_string());
+    let message = Some(message.to_owned()).filter(|message| !message.is_empty());
+    message
+        .into_iter()
+        .chain(files)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Status, lane};
+    use super::{Status, lane, with_files};
+
+    #[test]
+    fn the_files_of_the_start_page_follow_the_message() {
+        let files = ["/a b".into(), "/c".into()];
+        assert_eq!(with_files("look", &files), "look\n/a b\n/c");
+        assert_eq!(with_files("", &files[1..]), "/c");
+    }
 
     #[test]
     fn threads_that_wait_stand_before_those_at_work_and_those_that_are_ready() {

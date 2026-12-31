@@ -7678,5 +7678,9 @@
   "Local Linux": "Local Linux",
   "Plain terminals": "Обычные терминалы",
   "Closed threads": "Закрытые треды",
-  "PR/MR": "PR/MR"
+  "PR/MR": "PR/MR",
+  "Add files": "Добавить файлы",
+  "Default branch": "Ветка по умолчанию",
+  "New chats start in": "Новые чаты начинаются в",
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "«Последнее рабочее пространство» открывает там, где вы были. «Новое» всегда начинает с собственной копией."
 }

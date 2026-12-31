@@ -104,6 +104,8 @@ enum Control {
     Volume,
     /// Where new workspaces of a project on several hosts are made, from a menu.
     DefaultHost,
+    /// "New chats start in": a choice that follows the arrangement of the list until it is made.
+    NewChats,
     /// A button that sends a test notification.
     Test,
     /// The agent of a new workspace, from a menu.
@@ -272,6 +274,7 @@ impl Section {
 }
 
 const DEFAULT_HOST: &str = "workspaces.default_host";
+const NEW_CHATS: &str = "appearance.new_chats_start_in";
 
 const SETTINGS: &[Setting] = &[
     Setting {
@@ -712,6 +715,13 @@ const SETTINGS: &[Setting] = &[
         title: "Unified sidebar",
         said: "Lists your threads and workspaces together in one list, and New opens a start page.",
         control: Control::Switch(|c| c.appearance.unified_sidebar),
+    },
+    Setting {
+        key: NEW_CHATS,
+        section: Section::Experimental,
+        title: "New chats start in",
+        said: "Last workspace opens where you were. New workspace always starts with its own copy.",
+        control: Control::NewChats,
     },
     Setting {
         key: "appearance.new_agent_loader",
@@ -2574,6 +2584,7 @@ impl Setting {
             | Control::Test
             | Control::Agent
             | Control::DefaultHost
+            | Control::NewChats
             | Control::Encoding
             | Control::Zoom
             | Control::Cleanup
@@ -2601,6 +2612,7 @@ impl Setting {
                 || !config.remotes.is_empty()
                 || !config.workspaces.default_host.is_empty())
             && (self.key != "agents.hibernate_after_minutes" || config.agents.hibernates())
+            && (self.key != NEW_CHATS || config.appearance.unified_sidebar)
             && (self.key != KAGI_LINK || config.browser.search_engine == SearchEngine::Kagi)
             && (!matches!(self.control, Control::Volume) || played)
             // Of a shell that was chosen, as in Orca.
@@ -2622,6 +2634,7 @@ impl Setting {
                 | Control::Test
                 | Control::Agent
                 | Control::DefaultHost
+                | Control::NewChats
                 | Control::Encoding
                 | Control::Zoom
                 | Control::Cleanup
@@ -3652,6 +3665,16 @@ impl Workbench {
             Control::Test => self.test_control(cx),
             Control::Agent => self.agent_control(config, fixed, cx),
             Control::DefaultHost => Self::default_host_control(config, fixed, cx),
+            Control::NewChats => {
+                let values = [("last", tr("Last workspace")), ("new", tr("New workspace"))];
+                let chosen = match config.appearance.new_chats_start_in.as_str() {
+                    "new" => "new",
+                    "last" => "last",
+                    _ if self.kept.view.unified.threads_only => "last",
+                    _ => "new",
+                };
+                segments(key, &values, chosen, fixed, cx)
+            }
             Control::Encoding => Self::encoding_control(config, fixed, cx),
             Control::Zoom => Self::zoom_control(config, fixed, cx),
         };

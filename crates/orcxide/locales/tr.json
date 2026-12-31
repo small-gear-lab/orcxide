@@ -7415,5 +7415,9 @@
   "Local Linux": "Local Linux",
   "Plain terminals": "Düz terminaller",
   "Closed threads": "Kapalı konular",
-  "PR/MR": "PR/MR"
+  "PR/MR": "PR/MR",
+  "Add files": "Dosya ekle",
+  "Default branch": "Varsayılan dal",
+  "New chats start in": "Yeni sohbetlerin başladığı yer",
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "Son çalışma alanı kaldığınız yerde açar. Yeni çalışma alanı her zaman kendi kopyasıyla başlar."
 }

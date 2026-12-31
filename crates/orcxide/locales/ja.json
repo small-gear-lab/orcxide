@@ -7387,5 +7387,9 @@
   "Local Linux": "Local Linux",
   "Plain terminals": "通常のターミナル",
   "Closed threads": "閉じたスレッド",
-  "PR/MR": "PR/MR"
+  "PR/MR": "PR/MR",
+  "Add files": "ファイルを追加",
+  "Default branch": "既定のブランチ",
+  "New chats start in": "新しいチャットの開始場所",
+  "Last workspace opens where you were. New workspace always starts with its own copy.": "「前回のワークスペース」は元いた場所で開きます。「新しいワークスペース」は常に専用のコピーで始めます。"
 }

@@ -39,6 +39,7 @@ pub(super) struct Prefs {
     pub(super) pet: bool,
     /// Whether the sidebar is the unified one.
     pub(super) unified_sidebar: bool,
+    pub(super) new_chats_start_in: String,
     /// Nothing until the settings are given: a new workspace is then as it is asked for.
     pub(super) workspaces: Option<WorkspacesConfig>,
     /// The floating terminal, with what the settings say of it.
@@ -185,6 +186,9 @@ impl Workbench {
         self.prefs.keep_pinned_in_lists = config.appearance.keep_pinned_in_lists;
         self.prefs.tiling = config.appearance.tiling_window_mode;
         self.prefs.unified_sidebar = config.appearance.unified_sidebar;
+        self.prefs
+            .new_chats_start_in
+            .clone_from(&config.appearance.new_chats_start_in);
         self.prefs.orchestration = config.orchestration;
         self.prefs.search_engine = config.browser.search_engine;
         self.set_localhost_labels(config.browser.localhost_worktree_labels);
