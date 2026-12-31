@@ -7689,5 +7689,13 @@
   "Revoke": "取り消す",
   "Revoke approval of orca.yaml scripts": "orca.yaml のスクリプトの承認を取り消す",
   "Approve orca.yaml scripts": "orca.yaml のスクリプトを承認",
-  "These commands are asked about again before they next run:": "次に実行する前に、これらのコマンドはもう一度確認されます:"
+  "These commands are asked about again before they next run:": "次に実行する前に、これらのコマンドはもう一度確認されます:",
+  "Example orca.yaml template": "orca.yaml のテンプレート例",
+  "`orca.yaml` could not be parsed": "`orca.yaml` を解析できませんでした",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "このファイルには、このバージョンの orcxide が認識しない設定キーが含まれています。orcxide の更新、またはファイルにタイプミスがないかの確認が必要な場合があります。",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "コア構成ファイルはリポジトリルートに存在しますが、orcxide はサポートされているフック定義をまだ解析できませんでした。",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "ファイルは存在しますが、orcxide は有効な `scripts` または `issueCommand` 定義を見つけることができませんでした。",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "`scripts:` の下のインデントを確認してください。フックキーは2スペース、コマンド行は4スペースにします。",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "最上位のキーとして {} を使用できます。`setup` と `archive` は `scripts` の下に記述してください。",
+  "Compare your file against the working template below and copy that shape if needed.": "下の動作するテンプレートと比較し、必要に応じてその形式をコピーしてください。"
 }

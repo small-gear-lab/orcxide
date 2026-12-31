@@ -7984,5 +7984,13 @@
   "Revoke": "Отозвать",
   "Revoke approval of orca.yaml scripts": "Отозвать одобрение скриптов orca.yaml",
   "Approve orca.yaml scripts": "Одобрить скрипты orca.yaml",
-  "These commands are asked about again before they next run:": "Перед следующим запуском об этих командах снова спросят:"
+  "These commands are asked about again before they next run:": "Перед следующим запуском об этих командах снова спросят:",
+  "Example orca.yaml template": "Пример шаблона orca.yaml",
+  "`orca.yaml` could not be parsed": "Не удалось разобрать `orca.yaml`",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "В файле есть ключи конфигурации, неизвестные этой версии orcxide. Возможно, нужно обновить orcxide или проверить файл на опечатки.",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "Основной файл конфигурации есть в корне репозитория, но orcxide пока не удалось разобрать поддерживаемые определения хуков.",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "Файл существует, но orcxide не удалось найти корректные определения `scripts` или `issueCommand`.",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Проверьте отступы в `scripts:`. Ключи хуков должны иметь отступ в два пробела, строки команд — в четыре.",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Поддерживаются следующие ключи верхнего уровня — {}. Укажите `setup` и `archive` в разделе `scripts`.",
+  "Compare your file against the working template below and copy that shape if needed.": "Сравните файл с рабочим шаблоном ниже и при необходимости скопируйте его структуру."
 }

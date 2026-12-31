@@ -20,6 +20,7 @@ mod browser_profile;
 mod fork;
 mod integrations;
 mod source_ai;
+mod yaml_status;
 
 use std::path::PathBuf;
 
@@ -29,7 +30,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, Textar
 use gpui_kit::*;
 use orcxide_core::{
     AgentStart, CommandSource, FORMATTER_INCLUDE, Formatter, GithubAccount, JiraDefault, Project,
-    ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun, is_fork,
+    ProjectIcon, RepositoryConfig, RepositorySettings, SetupRun, YamlProblem, is_fork,
 };
 
 use super::Workbench;
@@ -76,6 +77,7 @@ pub(super) struct Form {
     source: SourceFields,
     /// What is approved of the scripts of `orca.yaml`, once read.
     approval: Option<approval::Approval>,
+    yaml_problem: Option<YamlProblem>,
     pub(super) color: Option<String>,
     pub(super) icon: Option<ProjectIcon>,
     pub(super) picker: IconPicker,
@@ -358,6 +360,7 @@ impl Workbench {
             archive,
             setup_run: settings.setup_run,
             approval: None,
+            yaml_problem: RepositoryConfig::problem(&edited),
             source: SourceFields {
                 chosen: settings.command_source,
                 advanced: false,
@@ -821,6 +824,10 @@ impl Workbench {
                 "Worktree hooks",
                 "Run when creating or archiving worktrees. Local scripts stay on this computer.",
             ))
+            .children(
+                form.yaml_problem
+                    .map(|problem| Self::yaml_problem_card(problem, cx)),
+            )
             .child(titled("Setup script", "Run when a worktree is created."))
             .child(Textarea::new(&form.setup))
             .child(Self::setup_run_choice(form.setup_run, cx))

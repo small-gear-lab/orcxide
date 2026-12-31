@@ -43,6 +43,42 @@ pub struct RepositoryConfig {
     pub secrets: Vec<String>,
 }
 
+/// The top-level keys of an `orca.yaml`, as `orca-yaml-top-level-keys.ts` of Orca lists them (commit 219953a35e,
+/// Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`).
+pub const TOP_LEVEL_KEYS: [&str; 8] = [
+    "scripts",
+    "setupAgentStartupPolicy",
+    "issueCommand",
+    "defaultTabs",
+    "commands",
+    "secrets",
+    "environmentRecipes",
+    "worktree",
+];
+
+/// Why nothing is taken from the `orca.yaml` of a checkout.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum YamlProblem {
+    /// It has keys that are not known here: a newer version may read it, or they are typos.
+    UnknownKeys,
+    /// It cannot be read, or has nothing that is used.
+    Invalid,
+}
+
+/// Whether a line starts a top-level key that is not known, as `hasUnrecognizedOrcaYamlKeys` of Orca
+/// (`src/main/workspace-hooks/workspace-hook-inspection.ts`, the same commit and license).
+fn unknown_key(line: &str) -> bool {
+    let Some((key, rest)) = line.split_once(':') else {
+        return false;
+    };
+    key.starts_with(|c: char| c.is_ascii_alphabetic())
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && rest.chars().next().is_none_or(char::is_whitespace)
+        && !TOP_LEVEL_KEYS.contains(&key)
+}
+
 /// The most secrets that are read, and the longest name.
 const MOST_SECRETS: usize = 100;
 const SECRET_NAME: usize = 128;
@@ -103,6 +139,24 @@ impl RepositoryConfig {
     /// When the file cannot be read or is not YAML.
     pub fn load(checkout: &Path) -> Result<Self, Error> {
         read(&checkout.join("orca.yaml"))?.map_or_else(|| Ok(Self::default()), |t| Self::parse(&t))
+    }
+
+    /// What is wrong with the `orca.yaml` of a checkout, when there is one and nothing is taken from it.
+    #[must_use]
+    pub fn problem(checkout: &Path) -> Option<YamlProblem> {
+        let text = match read(&checkout.join("orca.yaml")) {
+            Ok(None) => return None,
+            Ok(Some(text)) => text,
+            Err(_) => return Some(YamlProblem::Invalid),
+        };
+        if Self::parse(&text).is_ok_and(|config| config != Self::default()) {
+            return None;
+        }
+        Some(if text.lines().any(unknown_key) {
+            YamlProblem::UnknownKeys
+        } else {
+            YamlProblem::Invalid
+        })
     }
 
     /// Read the text of an `orca.yaml`, as one that was fetched from a host.
@@ -320,5 +374,33 @@ mod tests {
             assert_eq!(inside(bad), None, "{bad}");
         }
         assert_eq!(inside("./a/b/"), Some("a/b".into()));
+    }
+}
+
+#[cfg(test)]
+mod problem_tests {
+    use super::*;
+
+    #[test]
+    fn an_orca_yaml_that_gives_nothing_says_why() {
+        let checkout = std::env::temp_dir().join(format!("orcxide-yaml-{}", std::process::id()));
+        fs::create_dir_all(&checkout).expect("a folder");
+        let problem = |text: &str| {
+            fs::write(checkout.join("orca.yaml"), text).expect("written");
+            RepositoryConfig::problem(&checkout)
+        };
+        let _ = fs::remove_file(checkout.join("orca.yaml"));
+        assert_eq!(RepositoryConfig::problem(&checkout), None);
+        assert_eq!(problem("scripts:\n  setup: make\n"), None);
+        assert_eq!(
+            problem("script:\n  setup: make\n"),
+            Some(YamlProblem::UnknownKeys)
+        );
+        assert_eq!(
+            problem("scripts:\n  setpu: make\n"),
+            Some(YamlProblem::Invalid)
+        );
+        assert_eq!(problem("scripts: [\n"), Some(YamlProblem::Invalid));
+        let _ = fs::remove_dir_all(&checkout);
     }
 }

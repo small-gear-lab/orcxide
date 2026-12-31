@@ -7789,5 +7789,13 @@
   "Revoke": "Widerrufen",
   "Revoke approval of orca.yaml scripts": "Genehmigung für Skripte aus orca.yaml widerrufen",
   "Approve orca.yaml scripts": "Skripte aus orca.yaml genehmigen",
-  "These commands are asked about again before they next run:": "Vor der nächsten Ausführung wird wieder nach diesen Befehlen gefragt:"
+  "These commands are asked about again before they next run:": "Vor der nächsten Ausführung wird wieder nach diesen Befehlen gefragt:",
+  "Example orca.yaml template": "Beispielvorlage für orca.yaml",
+  "`orca.yaml` could not be parsed": "`orca.yaml` konnte nicht geparst werden",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "Die Datei enthält Konfigurationsschlüssel, die diese Version von orcxide nicht erkennt. Möglicherweise muss orcxide aktualisiert oder die Datei auf Tippfehler geprüft werden.",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "Die zentrale Konfigurationsdatei ist im Repository-Stammverzeichnis vorhanden, aber orcxide konnte die unterstützten Hook-Definitionen noch nicht parsen.",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "Die Datei ist vorhanden, aber orcxide konnte keine gültigen Definitionen für `scripts` oder `issueCommand` finden.",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Die Einrückung unter `scripts:` prüfen. Hook-Schlüssel sollten mit zwei Leerzeichen und Befehlszeilen mit vier Leerzeichen eingerückt sein.",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Zu den unterstützten Schlüsseln der obersten Ebene gehören {}. Trage `setup` und `archive` unter `scripts` ein.",
+  "Compare your file against the working template below and copy that shape if needed.": "Die Datei mit der funktionierenden Vorlage unten vergleichen und bei Bedarf deren Struktur übernehmen."
 }

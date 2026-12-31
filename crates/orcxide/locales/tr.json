@@ -7717,5 +7717,13 @@
   "Revoke": "İptal et",
   "Revoke approval of orca.yaml scripts": "orca.yaml betikleri için onayı geri al",
   "Approve orca.yaml scripts": "orca.yaml betiklerini onayla",
-  "These commands are asked about again before they next run:": "Bu komutlar bir sonraki çalıştırmadan önce yeniden sorulur:"
+  "These commands are asked about again before they next run:": "Bu komutlar bir sonraki çalıştırmadan önce yeniden sorulur:",
+  "Example orca.yaml template": "Örnek orca.yaml şablonu",
+  "`orca.yaml` could not be parsed": "`orca.yaml` ayrıştırılamadı",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "Dosya, orcxide'nın bu sürümünün tanımadığı yapılandırma anahtarları içeriyor. orcxide'yı güncellemeniz veya dosyada yazım hatası olup olmadığını kontrol etmeniz gerekebilir.",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "Temel yapılandırma dosyası repo kökünde mevcut, ancak orcxide desteklenen hook tanımlarını henüz ayrıştıramadı.",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "Dosya mevcut, ancak orcxide geçerli `scripts` veya `issueCommand` tanımları bulamadı.",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "`scripts:` altındaki girintiyi kontrol edin. Hook anahtarları iki boşluk, komut satırları ise dört boşluk kullanmalıdır.",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Desteklenen üst düzey anahtarlar arasında {} bulunur. `setup` ve `archive` anahtarlarını `scripts` altına ekleyin.",
+  "Compare your file against the working template below and copy that shape if needed.": "Dosyanızı aşağıdaki çalışan şablonla karşılaştırın ve gerekirse aynı yapıyı kopyalayın."
 }

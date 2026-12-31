@@ -1,0 +1,7 @@
+scripts:
+  setup: |
+    pnpm worktree:setup
+  archive: |
+    echo "Cleaning up before archive"
+issueCommand: |
+  Complete {{artifact_url}}

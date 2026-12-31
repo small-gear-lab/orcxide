@@ -7690,5 +7690,13 @@
   "Revoke": "撤銷",
   "Revoke approval of orca.yaml scripts": "撤銷核准：orca.yaml 指令碼",
   "Approve orca.yaml scripts": "核准 orca.yaml 指令碼",
-  "These commands are asked about again before they next run:": "下次執行前會再次詢問這些指令："
+  "These commands are asked about again before they next run:": "下次執行前會再次詢問這些指令：",
+  "Example orca.yaml template": "orca.yaml 範例範本",
+  "`orca.yaml` could not be parsed": "無法解析 `orca.yaml`",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "該檔案包含此版本的 orcxide 無法辨識的設定鍵。你可能需要更新 orcxide，或檢查檔案是否有拼字錯誤。",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "核心設定檔存在於存放庫根目錄中，但 orcxide 尚無法解析支援的掛鉤定義。",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "該檔案存在，但 orcxide 找不到有效的 `scripts` 或 `issueCommand` 定義。",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "檢查 `scripts:` 下的縮排。掛鉤鍵應使用兩個空格，命令列應使用四個空格。",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "支援的頂層鍵包括 {}。請將 `setup` 和 `archive` 放在 `scripts` 下。",
+  "Compare your file against the working template below and copy that shape if needed.": "將你的檔案與下面可用的範本進行比較，並在需要時複製該結構。"
 }

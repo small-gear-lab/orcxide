@@ -7795,5 +7795,13 @@
   "Revoke": "Revogar",
   "Revoke approval of orca.yaml scripts": "Revogar a aprovação dos scripts do orca.yaml",
   "Approve orca.yaml scripts": "Aprovar scripts do orca.yaml",
-  "These commands are asked about again before they next run:": "Antes da próxima execução, estes comandos serão perguntados novamente:"
+  "These commands are asked about again before they next run:": "Antes da próxima execução, estes comandos serão perguntados novamente:",
+  "Example orca.yaml template": "Modelo de exemplo do orca.yaml",
+  "`orca.yaml` could not be parsed": "Não foi possível interpretar o `orca.yaml`",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "O arquivo contém chaves de configuração que esta versão do orcxide não reconhece. Talvez seja necessário atualizar o orcxide, ou verificar o arquivo em busca de erros de digitação.",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "O arquivo de configuração principal existe na raiz do repositório, mas o orcxide ainda não conseguiu interpretar as definições de hook suportadas.",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "O arquivo está presente, mas o orcxide não conseguiu encontrar definições válidas de `scripts` ou `issueCommand`.",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Verifique a indentação sob `scripts:`. As chaves de hook devem usar dois espaços, e as linhas de comando devem usar quatro.",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "As chaves de nível superior aceitas incluem {}. Coloque `setup` e `archive` em `scripts`.",
+  "Compare your file against the working template below and copy that shape if needed.": "Compare seu arquivo com o modelo funcional abaixo e copie essa estrutura se necessário."
 }

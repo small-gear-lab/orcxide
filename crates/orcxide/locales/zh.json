@@ -7690,5 +7690,13 @@
   "Revoke": "撤销",
   "Revoke approval of orca.yaml scripts": "撤销批准：orca.yaml 脚本",
   "Approve orca.yaml scripts": "批准 orca.yaml 脚本",
-  "These commands are asked about again before they next run:": "下次运行前会再次询问这些命令："
+  "These commands are asked about again before they next run:": "下次运行前会再次询问这些命令：",
+  "Example orca.yaml template": "orca.yaml 示例模板",
+  "`orca.yaml` could not be parsed": "无法解析 `orca.yaml`",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "文件含当前版本无法识别的配置键，请更新 orcxide 或检查拼写",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "核心配置文件存在于仓库根目录中，但 orcxide 尚无法解析支持的钩子定义",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "该文件存在，但 orcxide 找不到有效的“scripts”或“issueCommand”定义",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "检查 `scripts:` 下的缩进，钩子键应使用两个空格，命令行应使用四个空格",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "支持的顶层键包括 {}。请将 `setup` 和 `archive` 放在 `scripts` 下。",
+  "Compare your file against the working template below and copy that shape if needed.": "将你的文件与下面可用的模板进行比较，并在需要时复制该结构"
 }

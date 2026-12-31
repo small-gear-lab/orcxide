@@ -203,7 +203,9 @@ pub use composer::{
     SlashCommand, Trigger, bare_command, is_image, is_typed_command, pasted_path, slash_commands,
     trigger,
 };
-pub use config::{CONFIG_LIMIT, DefaultTab, RepositoryConfig, carried};
+pub use config::{
+    CONFIG_LIMIT, DefaultTab, RepositoryConfig, TOP_LEVEL_KEYS, YamlProblem, carried,
+};
 pub use conflict::{
     Abort, Conflict, ConflictKind, Operation, Paused, Resolution, abort, abort_plan,
     conflict_prompt, paused, proceed, resolve, review_conflict_prompt,

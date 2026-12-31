@@ -7799,5 +7799,13 @@
   "Revoke": "Revocar",
   "Revoke approval of orca.yaml scripts": "Revocar la aprobación de los scripts de orca.yaml",
   "Approve orca.yaml scripts": "Aprobar los scripts de orca.yaml",
-  "These commands are asked about again before they next run:": "Antes de que vuelvan a ejecutarse se preguntará de nuevo por estos comandos:"
+  "These commands are asked about again before they next run:": "Antes de que vuelvan a ejecutarse se preguntará de nuevo por estos comandos:",
+  "Example orca.yaml template": "Plantilla de ejemplo de orca.yaml",
+  "`orca.yaml` could not be parsed": "No se pudo analizar `orca.yaml`",
+  "The file contains configuration keys that this version of orcxide does not recognize. You may need to update orcxide, or check the file for typos.": "El archivo contiene claves de configuración que esta versión de orcxide no reconoce. Es posible que necesites actualizar orcxide o revisar el archivo en busca de errores tipográficos.",
+  "The core configuration file exists in the repo root, but orcxide could not parse the supported hook definitions yet.": "El archivo de configuración principal existe en la raíz del repositorio, pero orcxide aún no pudo analizar las definiciones de hooks admitidas.",
+  "The file is present, but orcxide could not find valid `scripts` or `issueCommand` definitions.": "El archivo está presente, pero orcxide no pudo encontrar definiciones válidas de `scripts` o `issueCommand`.",
+  "Check the indentation under `scripts:`. Hook keys should use two spaces, and command lines should use four.": "Revisa la indentación bajo `scripts:`. Las claves de hooks deben usar dos espacios y las líneas de comandos deben usar cuatro.",
+  "Supported top-level keys include {}. Put `setup` and `archive` under `scripts`.": "Las claves de nivel superior admitidas incluyen {}. Coloca `setup` y `archive` en `scripts`.",
+  "Compare your file against the working template below and copy that shape if needed.": "Compara tu archivo con la plantilla funcional de abajo y copia esa estructura si hace falta."
 }
