@@ -11,7 +11,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{Message, Reading, chat_window, document, entries, reading_of_side};
+use super::{
+    Message, Reading, chat_window, document, each_line, entries, reading_of_side, written,
+};
 
 /// How many of the last messages of a sub-agent are kept.
 const STEPS: usize = 100;
@@ -31,6 +33,11 @@ pub struct Subagent {
     pub state: SubagentState,
     /// What it was told, did and answered.
     pub steps: Vec<Message>,
+    /// When its transcript began and was written last, in seconds since 1970.
+    pub began: Option<i64>,
+    pub ended: Option<i64>,
+    /// What its context held at its last answer, with that answer: the figure Claude Code gives of a sub-agent.
+    pub tokens: Option<u64>,
 }
 
 impl Subagent {
@@ -153,6 +160,35 @@ impl Reading {
     }
 }
 
+#[derive(Debug, Default)]
+struct Figures {
+    began: Option<i64>,
+    ended: Option<i64>,
+    tokens: Option<u64>,
+}
+
+fn figures(transcript: &Path) -> Figures {
+    let mut figures = Figures::default();
+    let _ = each_line(transcript, |record| {
+        if let Some(at) = written(&record) {
+            figures.began.get_or_insert(at);
+            figures.ended = Some(at);
+        }
+        let usage = record.pointer("/message/usage");
+        if let Some(usage) = usage.filter(|usage| usage.is_object()) {
+            let of = |key| usage.get(key).and_then(serde_json::Value::as_u64);
+            let held = [
+                "input_tokens",
+                "cache_creation_input_tokens",
+                "cache_read_input_tokens",
+                "output_tokens",
+            ];
+            figures.tokens = Some(held.into_iter().filter_map(of).sum());
+        }
+    });
+    figures
+}
+
 /// Give the calls among `messages` the sub-agents they `started`, each of which is given once.
 fn attach(
     messages: &mut [Message],
@@ -173,6 +209,8 @@ fn attach(
         let mut steps = reading_of_side(&transcript, STEPS)
             .unwrap_or_default()
             .messages;
+        // Of the whole transcript: only the last steps are kept.
+        let figures = figures(&transcript);
         steps.drain(..steps.len().saturating_sub(STEPS));
         attach(&mut steps, started, running);
         let text = |key| about.get(key).and_then(serde_json::Value::as_str);
@@ -181,6 +219,9 @@ fn attach(
             description: text("description").unwrap_or_default().to_owned(),
             state,
             steps,
+            began: figures.began,
+            ended: figures.ended,
+            tokens: figures.tokens,
         }));
     }
 }
@@ -205,9 +246,9 @@ mod tests {
         place.write(
             "s/subagents/agent-a.jsonl",
             concat!(
-                r#"{"type":"user","isSidechain":true,"message":{"content":"Look around"}}"#,
+                r#"{"type":"user","isSidechain":true,"timestamp":"2026-12-30T10:00:00Z","message":{"content":"Look around"}}"#,
                 "\n",
-                r#"{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"ls"}}]}}"#,
+                r#"{"type":"assistant","isSidechain":true,"timestamp":"2026-12-30T10:01:05Z","message":{"usage":{"input_tokens":10,"cache_read_input_tokens":1000,"output_tokens":5},"content":[{"type":"tool_use","id":"u1","name":"Bash","input":{"command":"ls"}}]}}"#,
                 "\n",
             ),
         );
@@ -217,5 +258,10 @@ mod tests {
         assert_eq!((agent.kind.as_str(), agent.calls()), ("Explore", 1));
         assert_eq!(agent.state, SubagentState::Working);
         assert_eq!(agent.steps[0].text, "Look around");
+        assert_eq!(
+            agent.ended.zip(agent.began).map(|(end, start)| end - start),
+            Some(65)
+        );
+        assert_eq!(agent.tokens, Some(1015));
     }
 }

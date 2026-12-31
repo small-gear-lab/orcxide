@@ -18,7 +18,7 @@ use crate::i18n::{tr, trf};
 use crate::structured::{Activity, Retry, Trouble};
 
 /// A time in seconds, without an ever-growing count of them.
-fn duration(seconds: i64) -> String {
+pub(super) fn duration(seconds: i64) -> String {
     let seconds = seconds.max(0);
     let (minutes, rest) = (seconds / 60, (seconds % 60).to_string());
     if seconds < 60 {

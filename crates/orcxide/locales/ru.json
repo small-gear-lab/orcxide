@@ -7548,5 +7548,6 @@
   "Keeps its own history, which is not shared.": "Хранит собственную историю, которая не является общей.",
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "Папка этой учётной записи будет удалена вместе со входом и входами MCP. Это нельзя отменить. Общая история останется в собственной папке агента.",
   "More models ({})": "Другие модели ({})",
-  "Fewer models": "Меньше моделей"
+  "Fewer models": "Меньше моделей",
+  "{} tokens": "Токенов: {}"
 }

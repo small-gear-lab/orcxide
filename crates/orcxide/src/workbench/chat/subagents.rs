@@ -1,6 +1,8 @@
 // The sub-agents of a chat and their words follow Orca (https://github.com/stablyai/orca), commit f1b336028:
 //   src/renderer/src/components/native-chat/subagents/NativeChatSubagentRun.tsx
 //   src/renderer/src/components/native-chat/subagents/NativeChatSubagentHead.tsx
+// The time it was at work and its tokens follow src/renderer/src/components/native-chat/subagents/NativeChatSubagentChip.tsx
+// at commit 2f0351315a94.
 // Copyright (c) 2026 Lovecast Inc. MIT License: see licenses/orca-MIT.txt.
 
 //! A sub-agent in the chat: one line for what it was asked, which opens to what it does.
@@ -10,7 +12,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use orcxide_core::{Message, Subagent, SubagentState};
 
-use super::{Chat, rows, sheet, tools};
+use super::{Chat, meters, progress, rows, sheet, tools};
 use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 
@@ -28,6 +30,21 @@ fn detail(agent: &Subagent) -> Option<String> {
     steps
         .find(|step| !step.from_user && step.said())
         .map(|step| step.text.clone())
+}
+
+/// How long it has been at work, up to `now` while it works, and its tokens; what is not known is left out.
+fn figures(agent: &Subagent, now: i64) -> String {
+    let end = if agent.state == SubagentState::Working {
+        Some(now)
+    } else {
+        agent.ended
+    };
+    let lasted = agent.began.zip(end);
+    let lasted = lasted.map(|(began, end)| progress::duration(end - began));
+    let tokens = agent.tokens.filter(|&tokens| tokens > 0);
+    let tokens = tokens.map(|count| trf("{} tokens", &[&meters::tokens(count)]));
+    let said = lasted.into_iter().chain(tokens);
+    said.fold(String::new(), |said, figure| said + " · " + &figure)
 }
 
 pub(super) fn state(agent: &Subagent) -> &'static str {
@@ -71,11 +88,11 @@ impl Workbench {
             .child(if open { "▾" } else { "▸" })
             .child(div().min_w_0().truncate().child(title))
             .child(div().opacity(0.6).child(agent.kind.clone()))
-            .child(
-                div()
-                    .opacity(0.6)
-                    .child(format!("{} · {count}", state(agent))),
-            )
+            .child(div().opacity(0.6).child(format!(
+                "{} · {count}{}",
+                state(agent),
+                figures(agent, progress::now())
+            )))
             .on_click(cx.listener({
                 // With nothing to say of it, the row goes there.
                 let (said, call) = (said.is_some(), call.clone());

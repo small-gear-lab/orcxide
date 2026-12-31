@@ -7258,5 +7258,6 @@
   "Keeps its own history, which is not shared.": "保留自己的历史记录，不会共享。",
   "This account’s folder is deleted, including its sign-in and MCP logins. This cannot be undone. The history it shares stays in the agent’s own folder.": "将删除此账户的文件夹，包括其登录信息和 MCP 登录信息。此操作无法撤销。共享的历史记录仍保留在智能体自己的文件夹中。",
   "More models ({})": "更多模型 ({})",
-  "Fewer models": "收起更多模型"
+  "Fewer models": "收起更多模型",
+  "{} tokens": "{} 个 token"
 }
