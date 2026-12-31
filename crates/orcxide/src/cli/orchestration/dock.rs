@@ -153,6 +153,14 @@ pub struct SessionWorker {
     pub terminal: Option<u64>,
     pub title: String,
     pub state: WorkerState,
+    pub agent: String,
+    /// What it last said of its progress, while it is at work.
+    pub progress: Option<String>,
+    /// What came of its task.
+    pub result: Option<String>,
+    /// When it was started and when it ended, in seconds since 1970.
+    pub began: Option<i64>,
+    pub ended: Option<i64>,
 }
 
 /// How many workers that ended are listed; `orcxide orchestration worker-list` has the older ones.
@@ -171,13 +179,17 @@ fn all_workers(state: &State, own: &[&Dispatch]) -> Vec<SessionWorker> {
         } else {
             WorkerState::Completed
         };
+        let task = state.task(&dispatch.task_id);
         Some(SessionWorker {
             dispatch: dispatch.id.clone(),
             terminal: number(&dispatch.assignee_handle).filter(|_| !worker.released),
-            title: state
-                .task(&dispatch.task_id)
-                .map_or_default(super::state::Task::title),
+            title: task.map_or_default(super::state::Task::title),
             state: how,
+            agent: worker.agent.clone(),
+            progress: dispatch.note.clone().filter(|_| dispatch.is_active()),
+            result: task.and_then(|task| task.result.clone()),
+            began: seconds_of(&dispatch.dispatched_at),
+            ended: dispatch.completed_at.as_deref().and_then(seconds_of),
         })
     };
     let (mut open, mut ended): (Vec<&&Dispatch>, Vec<&&Dispatch>) =

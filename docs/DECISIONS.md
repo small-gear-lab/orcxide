@@ -6513,8 +6513,11 @@ the comment box.
 As in Orca, where the agent of a chat that is not a bot's started workers, the right sidebar has "Activity": the open
 workers, with Stop (which asks first), and the last 50 that ended; a press shows a worker's terminal.
 
-- **Not as Orca:** a row does not show what the worker is doing or its result, and one whose terminal is closed cannot
-  be opened.
+A row shows how long the worker has taken and, while it is at work, its last progress note; its agent, progress and
+result are in the card under the pointer.
+
+- **Not as Orca:** the card is plain text, without the chat, the workspace and the branch; and a worker whose terminal
+  is closed cannot be opened.
 
 ## Bots: a look around is kept as a chat
 

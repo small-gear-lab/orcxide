@@ -42,7 +42,7 @@ pub(super) use panes::shows_as_chat;
 mod paths;
 mod place;
 mod predict;
-mod progress;
+pub(super) mod progress;
 pub(super) mod queue;
 mod rail;
 pub(super) mod recall;

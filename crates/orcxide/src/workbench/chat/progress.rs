@@ -18,7 +18,7 @@ use crate::i18n::{tr, trf};
 use crate::structured::{Activity, Retry, Trouble};
 
 /// A time in seconds, without an ever-growing count of them.
-pub(super) fn duration(seconds: i64) -> String {
+pub(in crate::workbench) fn duration(seconds: i64) -> String {
     let seconds = seconds.max(0);
     let (minutes, rest) = (seconds / 60, (seconds % 60).to_string());
     if seconds < 60 {
@@ -32,7 +32,7 @@ pub(super) fn duration(seconds: i64) -> String {
 }
 
 /// Now, in seconds since 1970.
-pub(super) fn now() -> i64 {
+pub(in crate::workbench) fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.map_or(0, |since| {
         i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
