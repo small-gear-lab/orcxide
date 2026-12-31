@@ -7397,5 +7397,12 @@
   "Import more": "繼續匯入",
   "Profile folder": "個人資料資料夾",
   "Choose a profile folder…": "選擇個人資料資料夾…",
-  "No profiles found. Choose a profile folder or its parent folder.": "找不到個人資料。請選擇個人資料資料夾或其上層資料夾。"
+  "No profiles found. Choose a profile folder or its parent folder.": "找不到個人資料。請選擇個人資料資料夾或其上層資料夾。",
+  "Don't allow": "不允許",
+  "An agent wants your {} sign-in": "有代理想要你在 {} 的登入狀態",
+  "An agent wants sign-ins for {} sites": "有代理想要 {} 個網站的登入狀態",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "將 {} 的 Cookie 從 {} 重新整理到此個人資料。其他網站不受影響。",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "將 {} 的 Cookie 從 {} 重新整理到此個人資料。其他網站不受影響。",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "將 {} 的 Cookie 從 {} 匯入到此個人資料。其他網站不受影響。",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "將 {} 的 Cookie 從 {} 匯入到此個人資料。其他網站不受影響。"
 }

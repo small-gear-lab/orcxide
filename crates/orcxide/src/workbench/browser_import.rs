@@ -20,6 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
+pub(super) mod asked;
 mod offer;
 mod refresh;
 pub(in crate::workbench) use refresh::since;
@@ -53,6 +54,8 @@ pub(super) struct Kept {
 
 /// Where the data of the other browsers is, and what the window keeps of the import.
 pub(in crate::workbench) struct Imports {
+    /// The request of the command line that is being answered.
+    asking: Option<asked::Pending>,
     /// The browsers of this person; none where there is no home directory, and in tests.
     places: Option<Places>,
     bus: Bus,
@@ -84,6 +87,7 @@ impl Default for Imports {
                 .map(|places| places.registry.with_file_name(name))
         };
         let mut imports = Self {
+            asking: None,
             places: Places::of_environment().filter(|_| user),
             bus: if user { Bus::Session } else { Bus::None },
             file: kept("browser-import.json"),

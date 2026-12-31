@@ -7687,5 +7687,12 @@
   "Import more": "Импортировать ещё",
   "Profile folder": "Папка профиля",
   "Choose a profile folder…": "Выбрать папку профиля…",
-  "No profiles found. Choose a profile folder or its parent folder.": "Профили не найдены. Выберите папку профиля или папку над ней."
+  "No profiles found. Choose a profile folder or its parent folder.": "Профили не найдены. Выберите папку профиля или папку над ней.",
+  "Don't allow": "Не разрешать",
+  "An agent wants your {} sign-in": "Агент просит ваш вход на {}",
+  "An agent wants sign-ins for {} sites": "Агент просит входы на сайты: {}",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Обновить в этом профиле cookie {} из {}. Другие сайты не затрагиваются.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Обновить в этом профиле cookie для {} из {}. Другие сайты не затрагиваются.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "Импортировать в этот профиль cookie {} из {}. Другие сайты не затрагиваются.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Импортировать в этот профиль cookie для {} из {}. Другие сайты не затрагиваются."
 }

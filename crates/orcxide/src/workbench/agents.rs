@@ -702,6 +702,7 @@ impl Workbench {
                     }
                     this.read_dashboard(cx);
                     this.open_asked(window, cx);
+                    this.answer_cookie_requests(window, cx);
                     this.follow_disk(window, cx);
                     this.save_when_quiet(window, cx);
                     this.keep_for_restart(cx);

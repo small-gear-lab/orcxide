@@ -21,6 +21,7 @@ use crate::i18n::trf;
 use crate::integrations::Stored;
 
 mod browser;
+pub use browser::cookie_import::said as cookie_answers;
 pub use browser::own_tab;
 mod context;
 mod jira;
@@ -83,6 +84,7 @@ const GROUPS: &[&[Spec]] = &[
     crate::cli::accounts::SPECS,
     browser::SPECS,
     browser::advanced::SPECS,
+    browser::cookie_import::SPECS,
     browser::profile::SPECS,
     crate::cli::agent::SPECS,
     crate::cli::agent::conversations::SPECS,

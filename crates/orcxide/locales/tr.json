@@ -7424,5 +7424,12 @@
   "Import more": "Daha fazla içe aktar",
   "Profile folder": "Profil klasörü",
   "Choose a profile folder…": "Profil klasörü seç…",
-  "No profiles found. Choose a profile folder or its parent folder.": "Profil bulunamadı. Bir profil klasörü ya da üst klasörünü seçin."
+  "No profiles found. Choose a profile folder or its parent folder.": "Profil bulunamadı. Bir profil klasörü ya da üst klasörünü seçin.",
+  "Don't allow": "İzin verme",
+  "An agent wants your {} sign-in": "Bir ajan {} oturumunuzu istiyor",
+  "An agent wants sign-ins for {} sites": "Bir ajan {} sitenin oturumlarını istiyor",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profilde yenile. Diğer sitelere dokunulmaz.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profilde yenile. Diğer sitelere dokunulmaz.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profile aktar. Diğer sitelere dokunulmaz.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{} çerezlerini {} kaynağından bu profile aktar. Diğer sitelere dokunulmaz."
 }

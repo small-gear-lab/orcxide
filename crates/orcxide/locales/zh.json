@@ -7397,5 +7397,12 @@
   "Import more": "继续导入",
   "Profile folder": "个人资料文件夹",
   "Choose a profile folder…": "选择个人资料文件夹…",
-  "No profiles found. Choose a profile folder or its parent folder.": "未找到个人资料。请选择个人资料文件夹或其上级文件夹。"
+  "No profiles found. Choose a profile folder or its parent folder.": "未找到个人资料。请选择个人资料文件夹或其上级文件夹。",
+  "Don't allow": "不允许",
+  "An agent wants your {} sign-in": "有代理想要你在 {} 的登录状态",
+  "An agent wants sign-ins for {} sites": "有代理想要 {} 个网站的登录状态",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 刷新到此个人资料。其他网站不受影响。",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 刷新到此个人资料。其他网站不受影响。",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 导入到此个人资料。其他网站不受影响。",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 导入到此个人资料。其他网站不受影响。"
 }

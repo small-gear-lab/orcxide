@@ -28,7 +28,7 @@ const LISTED_KEPT: usize = 5;
 /// What came of a refresh.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Refreshed {
-    sites: usize,
+    pub(super) sites: usize,
     kept: Vec<String>,
     warning: Option<String>,
 }
@@ -50,7 +50,7 @@ pub(super) struct Notice {
 }
 
 /// What a source is called in a line, with the profile it has there.
-fn labelled(source: &Source, short: bool) -> String {
+pub(super) fn labelled(source: &Source, short: bool) -> String {
     let family = sources::chromium(&source.family)
         .map_or_else(|| "Firefox".to_owned(), |browser| browser.label.to_owned());
     let family = match source.family.as_str() {
@@ -123,7 +123,11 @@ pub(super) enum Failed {
 
 impl Run {
     /// Bring the recorded sites up to date. Those that changed here are kept, unless `include_changed`.
-    fn refresh(mut self, held: Record, include_changed: bool) -> Result<Refreshed, Failed> {
+    pub(super) fn refresh(
+        mut self,
+        held: Record,
+        include_changed: bool,
+    ) -> Result<Refreshed, Failed> {
         let target = self.target.clone().map_err(Failed::Said)?;
         let recorded: BTreeSet<String> = held.sites.keys().cloned().collect();
         let said = Failed::Said;
@@ -224,7 +228,7 @@ impl Run {
 
 impl Workbench {
     /// What the profile `id` can be refreshed from.
-    fn refresh_record(&self, id: &str) -> Option<Record> {
+    pub(super) fn refresh_record(&self, id: &str) -> Option<Record> {
         let held = record::read(&self.import_target(id).ok()?)?;
         (!held.sites.is_empty()).then_some(held)
     }

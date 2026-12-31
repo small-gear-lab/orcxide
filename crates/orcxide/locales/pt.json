@@ -7503,5 +7503,12 @@
   "Import more": "Importar mais",
   "Profile folder": "Pasta de perfil",
   "Choose a profile folder…": "Escolher uma pasta de perfil…",
-  "No profiles found. Choose a profile folder or its parent folder.": "Nenhum perfil encontrado. Escolha uma pasta de perfil ou a pasta acima dela."
+  "No profiles found. Choose a profile folder or its parent folder.": "Nenhum perfil encontrado. Escolha uma pasta de perfil ou a pasta acima dela.",
+  "Don't allow": "Não permitir",
+  "An agent wants your {} sign-in": "Um agente quer seu login em {}",
+  "An agent wants sign-ins for {} sites": "Um agente quer logins de {} sites",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Atualizar neste perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Atualizar neste perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "Importar para este perfil os cookies de {} a partir de {}. Outros sites não são alterados.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Importar para este perfil os cookies de {} a partir de {}. Outros sites não são alterados."
 }

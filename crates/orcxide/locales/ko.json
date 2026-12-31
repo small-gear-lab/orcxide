@@ -7397,5 +7397,12 @@
   "Import more": "더 가져오기",
   "Profile folder": "프로필 폴더",
   "Choose a profile folder…": "프로필 폴더 선택…",
-  "No profiles found. Choose a profile folder or its parent folder.": "프로필을 찾지 못했습니다. 프로필 폴더나 그 상위 폴더를 선택하세요."
+  "No profiles found. Choose a profile folder or its parent folder.": "프로필을 찾지 못했습니다. 프로필 폴더나 그 상위 폴더를 선택하세요.",
+  "Don't allow": "허용 안 함",
+  "An agent wants your {} sign-in": "에이전트가 {} 로그인 정보를 원합니다",
+  "An agent wants sign-ins for {} sites": "에이전트가 사이트 {}곳의 로그인 정보를 원합니다",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "{} 쿠키를 {}에서 이 프로필로 새로 고칩니다. 다른 사이트는 건드리지 않습니다.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 새로 고칩니다. 다른 사이트는 건드리지 않습니다.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다."
 }

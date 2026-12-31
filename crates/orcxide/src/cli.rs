@@ -29,7 +29,7 @@ mod terminal_daemon;
 mod tracker;
 
 pub use automation::schedule;
-pub use orca::exit_code;
+pub use orca::{cookie_answers, exit_code};
 pub use orchestration::Asked;
 pub use orchestration::handover;
 #[cfg(test)]

@@ -5074,6 +5074,15 @@ what makes a workspace one of an SSH host.
   deletes it: there is nothing in it. One that was made with something in it (a template, a plugin's content) stays.
   Orca keeps it with the session, and removes such a file when it is closed untouched: neither is built.
 
+## Cookies of another browser for an agent
+
+As in Orca, `browser cookie sources` lists the browsers to import from, and `browser cookie import` (with up to ten
+`--domain`) and `browser cookie refresh` ask the person: "An agent wants your {site} sign-in", with "Don't allow". The
+command only asks. It leaves a request in the data directory, and the window reads the other browser and writes the
+cookies after a yes, so that a command cannot answer its own question; it waits five minutes. Differences from Orca:
+there is no `--page`, the profile of the in-app browser is named with `--profile` or is the one in use; and the question
+is over the window, not over the page.
+
 ## Importing from a browser that is not listed, and after an import
 
 As in Orca, "Import browsing data" takes the folder of a profile, or of several, of a browser it does not list, and

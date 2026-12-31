@@ -7497,5 +7497,12 @@
   "Import more": "Mehr importieren",
   "Profile folder": "Profilordner",
   "Choose a profile folder…": "Profilordner wählen…",
-  "No profiles found. Choose a profile folder or its parent folder.": "Keine Profile gefunden. Wähle einen Profilordner oder dessen übergeordneten Ordner."
+  "No profiles found. Choose a profile folder or its parent folder.": "Keine Profile gefunden. Wähle einen Profilordner oder dessen übergeordneten Ordner.",
+  "Don't allow": "Nicht erlauben",
+  "An agent wants your {} sign-in": "Ein Agent möchte deine Anmeldung bei {}",
+  "An agent wants sign-ins for {} sites": "Ein Agent möchte Anmeldungen für {} Websites",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Cookies von {} aus {} in diesem Profil aktualisieren. Andere Websites bleiben unberührt.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Cookies für {} aus {} in diesem Profil aktualisieren. Andere Websites bleiben unberührt.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "Cookies von {} aus {} in dieses Profil importieren. Andere Websites bleiben unberührt.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Cookies für {} aus {} in dieses Profil importieren. Andere Websites bleiben unberührt."
 }

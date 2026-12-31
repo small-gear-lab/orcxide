@@ -5,6 +5,7 @@
 //! Copyright (c) 2026 Lovecast Inc., MIT License: see `licenses/orca-MIT.txt`.
 
 pub mod advanced;
+pub mod cookie_import;
 
 use std::fmt::Write as _;
 use std::fs;

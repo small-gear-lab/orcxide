@@ -293,3 +293,61 @@ fn the_history_of_a_browser_that_is_not_listed_is_brought_over_from_its_folder(
     assert!(cx.debug_bounds("import-cookies-result").is_none());
     assert!(cx.debug_bounds("import-passwords-result").is_none());
 }
+
+#[gpui_kit::test]
+fn cookies_an_agent_asks_for_are_read_only_after_a_yes(cx: &mut TestAppContext) {
+    use crate::browser::import::asked::{self, Request, Wanted};
+
+    let (view, root, cx) = imports("import-asked", Bus::None, cx);
+    let store = crate::automations::Store::new(root.join("store"));
+    let held = store.clone();
+    cx.update(|_, cx| view.update(cx, |this, _| this.bots.automations = Some(held)));
+    let request = |id: &str| Request {
+        id: id.to_owned(),
+        wanted: Wanted::Import {
+            family: "chrome".to_owned(),
+            directory: None,
+            sites: vec!["nothing.test".to_owned()],
+        },
+        profile: None,
+        at: jiff::Timestamp::now().as_second(),
+        answer: None,
+    };
+    let look = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.answer_cookie_requests(window, cx));
+        });
+        cx.run_until_parked();
+    };
+    let asked_for = |cx: &VisualTestContext| {
+        cx.read_entity(&view, |this, _| {
+            this.confirmation.as_ref().map(|c| c.title.clone())
+        })
+    };
+    // Turned away: nothing is read, and the command is told.
+    asked::ask(&store, request("no")).expect("asked");
+    look(cx);
+    assert_eq!(
+        asked_for(cx).as_deref(),
+        Some(crate::i18n::trf("An agent wants your {} sign-in", &["nothing.test"]).as_str())
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    look(cx);
+    let answer = asked::answered(&store, "no").expect("answered");
+    assert!(!answer.done, "{answer:?}");
+    // Allowed: the source is read for the sites that were named, and it has none of this one.
+    asked::ask(&store, request("yes")).expect("asked");
+    look(cx);
+    click(cx, "allow-cookies");
+    look(cx);
+    let answer = asked::answered(&store, "yes").expect("answered");
+    assert!(answer.said.contains("nothing.test"), "{answer:?}");
+    // A command that gave up takes its question along.
+    asked::ask(&store, request("gone")).expect("asked");
+    look(cx);
+    assert!(asked_for(cx).is_some());
+    asked::forget(&store, "gone");
+    look(cx);
+    assert_eq!(asked_for(cx), None);
+}

@@ -7507,5 +7507,12 @@
   "Import more": "Importar más",
   "Profile folder": "Carpeta de perfil",
   "Choose a profile folder…": "Elegir una carpeta de perfil…",
-  "No profiles found. Choose a profile folder or its parent folder.": "No se encontraron perfiles. Elige una carpeta de perfil o su carpeta superior."
+  "No profiles found. Choose a profile folder or its parent folder.": "No se encontraron perfiles. Elige una carpeta de perfil o su carpeta superior.",
+  "Don't allow": "No permitir",
+  "An agent wants your {} sign-in": "Un agente quiere tu sesión de {}",
+  "An agent wants sign-ins for {} sites": "Un agente quiere sesiones de {} sitios",
+  "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Actualizar en este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
+  "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Actualizar en este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
+  "Import {} cookies from {} into this profile. Other sites aren't touched.": "Importar a este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Importar a este perfil las cookies de {} desde {}. Los demás sitios no se tocan."
 }
