@@ -14,7 +14,7 @@ use super::{Run, now};
 use crate::browser::import::asked::{self, Answer, Request, Wanted};
 use crate::browser::import::sources;
 use crate::cli::cookie_answers as said;
-use crate::i18n::trf;
+use crate::i18n::{tr, trf};
 use crate::workbench::Workbench;
 use crate::workbench::confirm::{Choice, Confirmation, Line};
 
@@ -68,6 +68,14 @@ impl Workbench {
         };
         match self.cookie_question(&request) {
             Ok((title, line, label, run)) => {
+                let mut lines = vec![Line::Text(line)];
+                // Name what a yes loses: a refresh otherwise keeps what changed here.
+                if run.refresh == Some(true) {
+                    let lost = tr(
+                        "Cookies of these sites that changed in orcxide since the import are overwritten.",
+                    );
+                    lines.push(Line::Warning(lost.to_owned()));
+                }
                 let ticket = self.next_id();
                 self.browser.imports.asking = Some(Pending {
                     id: request.id.clone(),
@@ -76,9 +84,8 @@ impl Workbench {
                 let allow = Choice::new("allow-cookies", label, false, move |this, _, cx| {
                     this.carry_out_cookies(&run, cx);
                 });
-                let question =
-                    Confirmation::new(title, vec![Line::Text(line)], vec![allow], ticket, cx)
-                        .cancel_named("Don't allow");
+                let question = Confirmation::new(title, lines, vec![allow], ticket, cx)
+                    .cancel_named("Don't allow");
                 self.ask_confirmation(question, window, cx);
             }
             Err(said) => {

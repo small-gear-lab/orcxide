@@ -351,3 +351,65 @@ fn cookies_an_agent_asks_for_are_read_only_after_a_yes(cx: &mut TestAppContext) 
     look(cx);
     assert_eq!(asked_for(cx), None);
 }
+
+#[gpui_kit::test]
+fn a_refresh_over_changed_sites_says_what_is_overwritten(cx: &mut TestAppContext) {
+    use std::collections::BTreeMap;
+
+    use crate::browser::import::asked::{self, Request, Wanted};
+    use crate::browser::import::refresh::{self, Site, Source, Written};
+
+    let (view, root, cx) = imports("import-asked-refresh", Bus::None, cx);
+    let store = crate::automations::Store::new(root.join("store"));
+    let held = store.clone();
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            this.bots.automations = Some(held);
+            let profile = this.used_profile().expect("a profile");
+            let target = this.import_target(&profile.id).expect("its folder");
+            std::fs::create_dir_all(&target).expect("folder");
+            let site = Site {
+                imported_at: 1,
+                cookies: Vec::new(),
+            };
+            let written = Written {
+                source: Source {
+                    family: "chrome".to_owned(),
+                    directory: "Default".to_owned(),
+                    name: "Default".to_owned(),
+                },
+                full: false,
+                at: 1,
+                refreshed: false,
+                sites: BTreeMap::from([("example.com".to_owned(), site)]),
+            };
+            refresh::record(&target, written, false).expect("recorded");
+        });
+    });
+    for (include_changed, warned) in [(false, false), (true, true)] {
+        let id = format!("refresh-{include_changed}");
+        let request = Request {
+            id: id.clone(),
+            wanted: Wanted::Refresh { include_changed },
+            profile: None,
+            at: jiff::Timestamp::now().as_second(),
+            answer: None,
+        };
+        asked::ask(&store, request).expect("asked");
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.answer_cookie_requests(window, cx));
+        });
+        cx.run_until_parked();
+        let lines = cx.read_entity(&view, |this, _| {
+            let shown = this.confirmation.as_ref().expect("a question");
+            format!("{:?}", shown.lines)
+        });
+        assert_eq!(lines.contains("Warning"), warned, "{lines}");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| this.answer_cookie_requests(window, cx));
+        });
+        assert!(!asked::answered(&store, &id).expect("answered").done);
+    }
+}

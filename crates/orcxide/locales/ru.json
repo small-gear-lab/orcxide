@@ -7694,5 +7694,6 @@
   "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Обновить в этом профиле cookie {} из {}. Другие сайты не затрагиваются.",
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Обновить в этом профиле cookie для {} из {}. Другие сайты не затрагиваются.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "Импортировать в этот профиль cookie {} из {}. Другие сайты не затрагиваются.",
-  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Импортировать в этот профиль cookie для {} из {}. Другие сайты не затрагиваются."
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Импортировать в этот профиль cookie для {} из {}. Другие сайты не затрагиваются.",
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Cookie этих сайтов, изменённые в orcxide после импорта, будут перезаписаны."
 }

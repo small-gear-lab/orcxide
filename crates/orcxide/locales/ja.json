@@ -7403,5 +7403,6 @@
   "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "{} の Cookie を {} からこのプロファイルに更新します。他のサイトは変更しません。",
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{} の Cookie を {} からこのプロファイルに更新します。他のサイトは変更しません。",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} の Cookie を {} からこのプロファイルにインポートします。他のサイトは変更しません。",
-  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{} の Cookie を {} からこのプロファイルにインポートします。他のサイトは変更しません。"
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{} の Cookie を {} からこのプロファイルにインポートします。他のサイトは変更しません。",
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "インポート後に orcxide で変わったこれらのサイトの Cookie は上書きされます。"
 }

@@ -793,7 +793,7 @@ impl Workbench {
     }
 
     /// The directory of the profile `id` of the browser.
-    fn import_target(&self, id: &str) -> Result<PathBuf, String> {
+    pub(super) fn import_target(&self, id: &str) -> Result<PathBuf, String> {
         match &self.settings.profiles.roots {
             Some((root, _)) => Ok(root.join(id)),
             None => profile_directory(Some(id), super::settings::browser_program().as_deref()),

@@ -7404,5 +7404,6 @@
   "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "{} 쿠키를 {}에서 이 프로필로 새로 고칩니다. 다른 사이트는 건드리지 않습니다.",
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 새로 고칩니다. 다른 사이트는 건드리지 않습니다.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "{} 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다.",
-  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다."
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "{}의 쿠키를 {}에서 이 프로필로 가져옵니다. 다른 사이트는 건드리지 않습니다.",
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "가져온 뒤 orcxide에서 바뀐 이 사이트들의 쿠키는 덮어써집니다."
 }

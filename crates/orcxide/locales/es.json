@@ -7514,5 +7514,6 @@
   "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "Actualizar en este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "Actualizar en este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "Importar a este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
-  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Importar a este perfil las cookies de {} desde {}. Los demás sitios no se tocan."
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "Importar a este perfil las cookies de {} desde {}. Los demás sitios no se tocan.",
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "Las cookies de estos sitios que han cambiado en orcxide desde la importación se sobrescriben."
 }

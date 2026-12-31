@@ -7404,5 +7404,6 @@
   "Refresh {} cookies from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 刷新到此个人资料。其他网站不受影响。",
   "Refresh cookies for {} from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 刷新到此个人资料。其他网站不受影响。",
   "Import {} cookies from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 导入到此个人资料。其他网站不受影响。",
-  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 导入到此个人资料。其他网站不受影响。"
+  "Import cookies for {} from {} into this profile. Other sites aren't touched.": "将 {} 的 Cookie 从 {} 导入到此个人资料。其他网站不受影响。",
+  "Cookies of these sites that changed in orcxide since the import are overwritten.": "导入后在 orcxide 中变化过的这些网站的 Cookie 将被覆盖。"
 }
