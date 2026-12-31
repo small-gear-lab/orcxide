@@ -6597,7 +6597,17 @@ reads with a command it has (projects, GitHub, Linear, workspaces, MCP servers).
   only its sign-in command comes from the configuration (`orcxide acp` reads it), and its variables from the
   terminal it is started in.
 - Bots stay with the agents of the catalog: what a bot needs is not known of one of the user.
+- **Official ACP Registry** lists what the registry has for this machine. An entry is installed from a build with
+  a checksum, else from its npm package (`npm install --global --prefix`), else its Python one (`uv tool install`),
+  each pinned to one version, into `$XDG_DATA_HOME/orcxide/acp-agents/<id>/<version>`. A build is downloaded with
+  `curl` over https alone, checked against the SHA-256 of the registry or of the `.sha256` file beside it, and left
+  out when there is neither. It is unpacked apart, and its program has to be inside what was unpacked. An agent of
+  the catalog is shown as built in. Updating keeps the name, the sign-in command, the flags and the variables, and
+  leaves the older version on the disk until the agent is removed.
+- Removing one that came from the registry names the folder and deletes it; two agents of the same entry keep it
+  until the last goes.
 - **Not as Orca:** removing one asks first. Left out: the icon (it would be fetched), the IDs of permission modes
   that the agent itself enforces (the client here has no modes), "Test connection", and standing instructions of a
   folder, which Orca writes into `AGENTS.md`. The list of past conversations does not look for theirs.
-- Not verified: with a real agent, also going on with its conversation after a restart.
+- Not verified: with a real agent, also going on with its conversation after a restart; with the real registry and
+  what `npm`, `uv`, `tar` and `unzip` do with its entries (the tests stand in for them).

@@ -2,6 +2,7 @@
 //! one instead of the shell.
 
 mod acp;
+mod acp_registry;
 mod agent_hooks;
 mod agent_trust;
 mod agent_updates;

@@ -167,6 +167,10 @@ command = ["vibe-acp"]
 # login = "vibe login"
 ```
 
+**Official ACP Registry** under **Settings → Agents** installs such an agent from the registry of the protocol and
+writes its entry; removing it there deletes what was installed. It needs `curl`, and `tar`, `unzip`, `npm` or `uv`
+as the entry does.
+
 A tab and its workspace show what the agent does: ○ running, ● working, ? asking, ✓ done, ✗ failed. Every agent
 reports how it ended. The rest is told by hooks: orcxide gives Claude Code and Codex theirs for the run, and adds
 them to the settings of the other agents installed here (and of Claude Code and Codex, for those typed into a shell).

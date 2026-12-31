@@ -325,3 +325,62 @@ fn an_agent_of_the_protocol_is_added_and_opens_as_a_chat(cx: &mut TestAppContext
     assert_eq!(config(&root).agents.acp, []);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[gpui_kit::test]
+fn an_agent_of_the_registry_is_installed_and_its_files_go_with_it(cx: &mut TestAppContext) {
+    let (root, view, cx) = agents_page(cx, "agents-registry");
+    let listed = root.join("registry.json");
+    let entry = r#"{"agents":[{"id":"thing","name":"Thing","version":"2.0.0",
+        "distribution":{"npx":{"package":"thing@2.0.0","args":["acp"]}}}]}"#;
+    std::fs::write(&listed, entry).expect("registry");
+    let curl = root.join("curl");
+    let served = format!("#!/bin/sh\ncat >/dev/null\ncat {}\n", listed.display());
+    crate::stand_in::write(&curl, &served);
+    let npm = root.join("npm");
+    crate::stand_in::write(
+        &npm,
+        "#!/bin/sh\nfor last; do :; done\nmkdir -p $last/lib/node_modules/thing $last/bin\n\
+         echo '{\"name\":\"thing\",\"version\":\"2.0.0\",\"bin\":\"a.js\"}' \
+         >$last/lib/node_modules/thing/package.json\nprintf '#!/bin/sh\\n' >$last/bin/thing\n\
+         chmod +x $last/bin/thing\n",
+    );
+    cx.update(|_, cx| {
+        view.update(cx, |this, _| {
+            let registry = this.registry_mut();
+            registry.tools.curl = curl;
+            registry.tools.npm = npm;
+            registry.data = Some(root.join("data"));
+        });
+    });
+    click(cx, "custom-registry");
+    click(cx, "registry-add-thing");
+    click(cx, "registry-install");
+    let kept = config(&root).agents.acp;
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    let installed = root.join("data/acp-agents/thing");
+    let program = installed.join("2.0.0/npm/bin/thing");
+    assert_eq!(
+        kept[0].command,
+        [program.display().to_string(), "acp".to_owned()]
+    );
+    let origin = kept[0].registry.as_ref().expect("origin");
+    assert_eq!(
+        (origin.version.as_str(), origin.distribution.as_str()),
+        ("2.0.0", "npx")
+    );
+
+    click(cx, "acp-remove-0");
+    let asked = cx.read_entity(&view, |this, _| {
+        let asked = this.confirmation.as_ref().expect("a question");
+        format!("{:?}", asked.lines)
+    });
+    assert!(asked.contains(&installed.display().to_string()), "{asked}");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(program.is_file());
+    click(cx, "acp-remove-0");
+    click(cx, "custom-remove-confirm");
+    assert_eq!(config(&root).agents.acp, []);
+    assert!(!installed.exists());
+    let _ = std::fs::remove_dir_all(&root);
+}

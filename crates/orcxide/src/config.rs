@@ -1775,6 +1775,18 @@ pub struct CustomAcpAgent {
     pub full_access_args: Vec<String>,
     /// What signs it in, for when it says that it is not.
     pub login: String,
+    /// Where in the official ACP registry it came from.
+    pub registry: Option<RegistryOrigin>,
+}
+
+/// The entry of the official ACP registry that an agent was installed from.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryOrigin {
+    pub id: String,
+    pub version: String,
+    /// `binary`, `npx` or `uvx`.
+    pub distribution: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

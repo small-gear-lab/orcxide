@@ -13,7 +13,10 @@
 
 //! The agents of the user under the installed ones: a row for each, and the form that adds and edits one.
 
+mod registry;
+
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -29,6 +32,7 @@ use super::{read_document, save_document};
 use crate::config::{Config, CustomAcpAgent, CustomAgent};
 use crate::custom_agents::{self, LIMIT, PRESETS, Preset, PromptDelivery, StatusPreset};
 use crate::i18n::{tr, trf};
+pub(in crate::workbench) use registry::Registry;
 
 const PROMPTS: [(PromptDelivery, &str); 3] = [
     (PromptDelivery::Paste, "Paste after start"),
@@ -205,6 +209,13 @@ fn acp_table_of(agent: &CustomAcpAgent) -> Table {
     }
     if !agent.login.is_empty() {
         table.insert("login", value(&agent.login));
+    }
+    if let Some(origin) = &agent.registry {
+        let mut kept = InlineTable::new();
+        kept.insert("id", origin.id.as_str().into());
+        kept.insert("version", origin.version.as_str().into());
+        kept.insert("distribution", origin.distribution.as_str().into());
+        table.insert("registry", value(kept));
     }
     table
 }
@@ -463,6 +474,10 @@ impl Workbench {
                 let table = match kind {
                     Kind::Cli => table_of(&new),
                     Kind::Acp => acp_table_of(&CustomAcpAgent {
+                        // What came from the registry stays of it.
+                        registry: (config.agents.acp.iter())
+                            .find(|a| Some(&a.id) == editing.as_ref())
+                            .and_then(|a| a.registry.clone()),
                         id: new.id,
                         name: new.name,
                         command: new.command,
@@ -503,20 +518,61 @@ impl Workbench {
                 tr("Its chats are kept, but cannot be continued without it.").to_owned(),
             ));
         }
-        lines.push(Line::Text(
-            tr("The program and its own files are left alone.").to_owned(),
-        ));
+        // What orcxide installed goes with it; the same entry added twice keeps it for the other.
+        let installed = self.installed_for(agent);
+        lines.push(match &installed {
+            Some((_, folder)) => Line::Warning(trf(
+                "What was installed for it in {} is deleted.",
+                &[&folder.display().to_string()],
+            )),
+            None => Line::Text(tr("The program and its own files are left alone.").to_owned()),
+        });
         let (kind, id) = (agent.kind, agent.id.to_owned());
         let remove = Choice::new(
             "custom-remove-confirm",
             "Remove",
             true,
-            move |this, window, cx| this.keep_custom_agent(kind, Some(&id), None, window, cx),
+            move |this, window, cx| {
+                this.keep_custom_agent(kind, Some(&id), None, window, cx);
+                if let Some((entry, _)) = &installed {
+                    this.remove_installed(entry, cx);
+                }
+            },
         );
         let ticket = self.next_id();
         let title = trf("Remove {}?", &[agent.name]);
         let asked = Confirmation::new(title, lines, vec![remove], ticket, cx);
         self.ask_confirmation(asked, window, cx);
+    }
+
+    /// The entry of the registry whose installed files only `agent` uses, and where they are.
+    fn installed_for(&self, agent: &Kept) -> Option<(String, PathBuf)> {
+        let config = self.settings_config().filter(|_| agent.kind == Kind::Acp)?;
+        let origin = |a: &CustomAcpAgent| a.registry.as_ref().map(|r| r.id.clone());
+        let own = config.agents.acp.iter().find(|a| a.id == agent.id);
+        let entry = own.and_then(origin)?;
+        let mut others = config.agents.acp.iter().filter(|a| a.id != agent.id);
+        if others.any(|a| origin(a).as_ref() == Some(&entry)) {
+            return None;
+        }
+        let data = self.settings.agents.registry.data()?;
+        let folder = crate::acp_registry::folder(&data, &entry).filter(|f| f.is_dir())?;
+        Some((entry, folder))
+    }
+
+    /// Delete what was installed of `entry`, unless the settings still have the agent.
+    fn remove_installed(&mut self, entry: &str, cx: &mut Context<Self>) {
+        let still = self.settings_config().is_none_or(|config| {
+            let mut agents = config.agents.acp.iter();
+            agents.any(|a| a.registry.as_ref().is_some_and(|r| r.id == entry))
+        });
+        let data = self.settings.agents.registry.data().filter(|_| !still);
+        if let Some(data) = data
+            && let Err(why) = crate::acp_registry::remove(&data, entry)
+        {
+            self.settings.said = Some(why.into());
+            cx.notify();
+        }
     }
 
     /// The agents of the user, the button that adds one and the form that is open.
@@ -549,7 +605,10 @@ impl Workbench {
         rows.extend(acp.iter().enumerate().map(|(at, agent)| {
             let edited = agent.clone();
             let edit = move || Edited::Acp(edited.clone());
-            Self::custom_row(at, &Kept::from(agent), Vec::new(), edit, fixed_acp, cx)
+            let managed = agent.registry.as_ref();
+            let managed = managed.map(|r| trf("Managed · v{}", &[&r.version]));
+            let badges = managed.into_iter().collect();
+            Self::custom_row(at, &Kept::from(agent), badges, edit, fixed_acp, cx)
         }));
         if !custom.is_empty() {
             rows.push(heading("Custom CLI · Terminal", custom.len()));
@@ -562,14 +621,24 @@ impl Workbench {
                 StatusPreset::PiExtension => Some(tr("Pi extension")),
             };
             let badges = [Some(tr("Terminal")), status].into_iter().flatten();
+            let badges = badges.map(str::to_owned);
             let edited = agent.clone();
             let edit = move || Edited::Cli(edited.clone());
             let kept = Kept::from(agent);
             Self::custom_row(at, &kept, badges.collect(), edit, fixed_custom, cx)
         }));
-        if let Some(form) = &self.settings.agents.form {
+        if let Some(panel) = self.registry_panel(config, cx) {
+            rows.push(panel.into_any_element());
+        } else if let Some(form) = &self.settings.agents.form {
             rows.push(Self::custom_form(form, cx).into_any_element());
         } else {
+            let registry = Button::new("custom-registry")
+                .debug_selector(|| "custom-registry".to_owned())
+                .outline()
+                .small()
+                .label(tr("Official ACP Registry"))
+                .disabled(fixed_acp || acp.len() >= LIMIT)
+                .on_click(cx.listener(|this, _, window, cx| this.open_registry(window, cx)));
             let fixed = fixed_custom && fixed_acp;
             let add = Button::new("custom-add")
                 .debug_selector(|| "custom-add".to_owned())
@@ -595,6 +664,7 @@ impl Workbench {
                     .px_4()
                     .py_2()
                     .child(add)
+                    .child(registry)
                     .children(said)
                     .into_any_element(),
             );
@@ -605,13 +675,13 @@ impl Workbench {
     fn custom_row(
         at: usize,
         agent: &Kept,
-        badges: Vec<&'static str>,
+        badges: Vec<String>,
         edited: impl Fn() -> Edited + 'static,
         fixed: bool,
         cx: &Context<Self>,
     ) -> AnyElement {
         let muted = cx.theme().muted_foreground;
-        let badge = |text: &'static str| {
+        let badge = |text: String| {
             div()
                 .px_1()
                 .rounded_sm()
@@ -1002,6 +1072,11 @@ mod tests {
             env: [("A".to_owned(), "1".to_owned())].into(),
             full_access_args: vec!["--yes".to_owned()],
             login: "chatty login".to_owned(),
+            registry: Some(crate::config::RegistryOrigin {
+                id: "chatty".to_owned(),
+                version: "1.0.0".to_owned(),
+                distribution: "npx".to_owned(),
+            }),
         };
         put(&mut document, "acp", None, Some(acp_table_of(&chat))).expect("added");
         let config = Config::parse(&document.to_string()).expect("settings");

@@ -28,7 +28,7 @@ use toml_edit::{Array, InlineTable, Value};
 use super::super::Workbench;
 use super::super::chat::shows_as_chat;
 use super::super::dialog::button;
-use super::custom_agents::Form;
+use super::custom_agents::{Form, Registry};
 use super::{managed, switch};
 use crate::config::{AgentSettings, Config, Surface};
 use crate::i18n::{tr, trf};
@@ -111,6 +111,8 @@ pub(super) struct Page {
     pub(super) surface_changed: bool,
     /// The agent of the user that is being added or edited.
     pub(super) form: Option<Form>,
+    /// The official ACP registry, as far as it is open.
+    pub(in crate::workbench) registry: Registry,
     refreshing: bool,
     /// The shell that is asked for its `PATH` when the agents are looked for again.
     shell: Option<OsString>,
@@ -123,6 +125,7 @@ impl Default for Page {
             open: None,
             surface_changed: false,
             form: None,
+            registry: Registry::default(),
             refreshing: false,
             // A test never runs the shell of whoever runs it.
             shell: std::env::var_os("SHELL").filter(|_| !cfg!(test)),
@@ -136,6 +139,7 @@ impl Page {
         self.open = None;
         self.surface_changed = false;
         self.form = None;
+        self.registry.close();
     }
 }
 
